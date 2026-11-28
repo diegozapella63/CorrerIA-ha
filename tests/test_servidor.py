@@ -776,6 +776,19 @@ class TestComFerramentas(Base):
             json.dump(j, f)
         self.assertTrue(S.foto_para_ferramenta("Comprei um desses para a sala. Põe no resolvia", "image/jpeg"))
         self.assertTrue(S.foto_para_ferramenta("Comprei um desses para a sala", "image/jpeg"), "nada de quem lê: a IA com as ferramentas escolhe")
+        # 1.47.0 (o dono: a foto de um crédito com «Adiciona esse saldo… no gerencia na parte de benefícios» foi para o leitor de
+        # gastos): com o GerencIA 1.103.0 (o novo_beneficio e o ler_arquivo que recebe a foto), vai para a IA com as ferramentas
+        pedido = "Adiciona esse saldo de 27 reais da loja, no gerencia na parte de benefícios pendentes para usar"
+        self.assertFalse(S.foto_para_ferramenta(pedido, "image/jpeg"), "sem as ferramentas do benefício, como antes")
+        todas = S.FERR.todas()
+        novas = todas + [{"id": "gerencia_novo_beneficio", "nome": "novo_beneficio", "app": {"app": "gerencia"}, "grava": True},
+                         {"id": "gerencia_ler_arquivo", "nome": "ler_arquivo", "app": {"app": "gerencia"}, "grava": False, "anexo": ["image/jpeg", "application/pdf"]}]
+        with mock.patch.object(S.FERR, "todas", lambda: novas):
+            self.assertTrue(S.foto_para_ferramenta(pedido, "image/jpeg"))
+            self.assertTrue(S.foto_para_ferramenta("guarda esse vale presente no gerencia", "image/jpeg"))
+            self.assertTrue(S.foto_para_ferramenta("tenho esse crédito na loja", "application/pdf"))
+            self.assertFalse(S.foto_para_ferramenta("quanto deu essa fatura?", "image/jpeg"), "a fatura continua com quem lê")
+            self.assertFalse(S.foto_para_ferramenta("", "image/jpeg"), "sem legenda: para quem lê")
 
     def test_foto_para_uma_tarefa_pelo_whatsapp(self):
         rv = self.resolvia()
@@ -1234,7 +1247,7 @@ class TestMcpHttp(Base):
         self.assertEqual((st, r["result"]["serverInfo"]["name"]), (200, "correria"))
         self.assertEqual(self.mcp(tok, "notifications/initialized", mid=None)[0], 202)
         st, r = self.mcp(tok, "tools/list")
-        self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_rondas", "correria_lembrancas", "correria_esquecer"])
+        self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_rondas", "correria_lembrancas", "correria_esquecer", "correria_quadro", "correria_mudar_quadro"])
         st, r = self.mcp(tok, "tools/call", {"name": "gerencia_lancar", "arguments": {"descricao": "Feira", "valor": 12}})
         self.assertEqual(r["result"]["isError"], False)
         self.assertEqual((self.app.feitos[-1]["pessoa"]["nome"], self.app.feitos[-1]["cliente"]), ("Ana", "Claude"))

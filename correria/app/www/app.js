@@ -783,7 +783,84 @@
     return `<section class="card" id="tela-cheia">${cab('maximize', 'Tela cheia')}
       <div class="campo">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
         <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div>
-        <span class="dica">Depois desse tempo sem uso. Fixada (o alfinete), nunca.</span></div></section>`;
+        <span class="dica">Depois desse tempo sem uso. Fixada (o alfinete), nunca.</span></div>
+      ${blocoQuadro(e)}</section>`;
+  }
+  /* 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a
+     cada x tempo"): o Quadro da Tela cheia. Listas de sensores do Home Assistant que se alternam num cartão do painel: as
+     duas prontas (da energia) e as da pessoa. A tela manda o quadro inteiro (config {quadro}); o que se edita fica em S.qd. */
+  const tempoTxt = s => (s < 60 ? `${s} s` : `${s / 60} min`);
+  function blocoQuadro(e) {
+    const Q = e.quadro;
+    if (!Q || !Q.disponivel) return '';
+    const on = !!Q.ligado, qd = S.qd;
+    const linha = l => `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}"><div>${tituloLinha(l.pronta ? 'zap' : 'gauge', esc(l.nome))}<span>${l.pronta ? 'Pronta: os sensores de potência.' : `${l.sensores.length} ${l.sensores.length === 1 ? 'sensor' : 'sensores'}.`}</span></div>
+        ${l.pronta ? '' : `<button class="bt-icone" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}" title="Editar">${ic('gear')}</button>`}
+        <button class="sw${l.ligada ? ' on' : ''}" data-a="qd-lista" data-v="${esc(l.id)}" role="switch" aria-checked="${!!l.ligada}" aria-label="Mostrar ${esc(l.nome)}"></button></div>`;
+    const editor = () => {
+      const achados = (S.qdAchados || []).filter(s => !qd.sensores.some(x => x.id === s.id));
+      return `<div class="qd-editor" id="qd-editor">
+        <div class="campo">${rotulo('qd-nome', 'gauge', 'Nome da lista')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>
+        <div class="campo">${tituloLinha('layers', `Sensores (${qd.sensores.length} de ${Q.max_sensores})`)}
+          ${qd.sensores.length ? `<ul class="qd-esc">${qd.sensores.map((s, i) => `<li><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc(s.valor || s.id)}</small></span>
+            <button class="bt-icone" data-a="qd-subir" data-v="${i}" aria-label="Subir"${i ? '' : ' disabled'}>${ic('subir')}</button>
+            <button class="bt-icone" data-a="qd-tirar" data-v="${i}" aria-label="Tirar">${ic('x')}</button></li>`).join('')}</ul>` : '<p class="vazio">Nenhum sensor ainda.</p>'}</div>
+        ${qd.sensores.length < Q.max_sensores ? `<div class="campo">${rotulo('qd-busca', 'plus', 'Adicionar sensor')}<input id="qd-busca" class="inp" maxlength="80" autocomplete="off" placeholder="Nome, cômodo ou sensor" value="${esc(S.qdBusca || '')}">
+          <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}
+        ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar esta lista?', 'trash', 'Apagar')
+    : `<div class="dados-acoes dois"><button class="btn out" data-a="qd-cancelar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
+          ${qd.id ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar lista</button></div>` : ''}`}</div>`;
+    };
+    return `<div class="linha-sw" id="quadro"><div>${tituloLinha('gauge', 'Quadro de sensores')}<span>${on ? 'No painel, embaixo, à esquerda.' : 'Desligado.'}</span></div>
+        <button class="sw${on ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${on}" aria-label="Quadro de sensores"></button></div>
+      ${on ? `<div class="sub-op"><div class="sub-box" id="quadro-listas">
+        <div class="campo">${tituloLinha('clock', 'Trocar de lista a cada')}
+          <div class="chips-tempo tres" role="radiogroup" aria-label="Trocar de lista a cada">${Q.tempos.map(n => `<button role="radio" aria-checked="${Q.segundos === n}" class="chip${Q.segundos === n ? ' on' : ''}" data-a="qd-tempo" data-v="${n}">${ic('clock', 'ic-s')}${tempoTxt(n)}</button>`).join('')}</div></div>
+        ${qd ? editor() : `${Q.listas.map(linha).join('')}
+          ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes"><button class="btn out" data-a="qd-nova">${ic('plus', 'ic-s')}Nova lista</button></div>` : ''}`}</div></div>` : ''}`;
+  }
+  const quadroDe = () => { const Q = S.e.quadro; return { ligado: Q.ligado, segundos: Q.segundos, listas: Q.listas.map(l => ({ ...l, sensores: l.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })) })) }; };
+  let qdEspera = null;
+  function buscarSensores(q) {
+    clearTimeout(qdEspera);
+    qdEspera = setTimeout(async () => {
+      try {
+        const r = await fetch('api/quadro/sensores?q=' + encodeURIComponent(q || ''), { cache: 'no-store' }).then(ok);
+        if (!S.qd || (S.qdBusca || '') !== (q || '')) return;
+        S.qdAchados = r.sensores || [];
+        const box = $('#qd-achados');
+        if (box) { const foco = document.activeElement && document.activeElement.id === 'qd-busca'; render(); if (foco) { const b = $('#qd-busca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } } }
+      } catch (err) { toast(err.message); }
+    }, 250);
+  }
+  /* Na Tela cheia: as páginas vêm do servidor a cada 20 s e a de agora vai para o painel da CronologIA ({quadro: {titulo, linhas,
+     n, de}}; null tira o cartão), trocando no tempo escolhido. */
+  const QD = { paginas: [], i: 0, segundos: 60, pede: null, troca: null };
+  function mandarQuadro() {
+    const q = $('#painel');
+    if (!S.cheia || !q || !q.contentWindow) return;
+    const p = QD.paginas.length ? QD.paginas[QD.i % QD.paginas.length] : null;
+    try { q.contentWindow.postMessage({ quadro: p ? { titulo: p.titulo, linhas: p.linhas, n: (QD.i % QD.paginas.length) + 1, de: QD.paginas.length } : null }, location.origin); } catch (err) { /* fechou */ }
+  }
+  async function pedirQuadro() {
+    if (!S.cheia) return;
+    try {
+      const r = await fetch('api/quadro', { cache: 'no-store' }).then(ok);
+      QD.paginas = r.ligado ? r.paginas || [] : [];
+      if (r.segundos !== QD.segundos) { QD.segundos = r.segundos; armarQuadro(); }
+    } catch (err) { /* fica o de antes */ }
+    mandarQuadro();
+  }
+  function armarQuadro() {
+    clearInterval(QD.troca);
+    QD.troca = S.cheia ? setInterval(() => { QD.i += 1; mandarQuadro(); }, QD.segundos * 1000) : null;
+  }
+  function quadroNaCheia(on) {
+    clearInterval(QD.pede); clearInterval(QD.troca);
+    QD.pede = QD.troca = null; QD.i = 0;
+    if (!on) return;
+    QD.pede = setInterval(pedirQuadro, 20000);
+    armarQuadro(); pedirQuadro();
   }
 
   /* ---------- Configurações › Integrações › Sensores no Home Assistant (depois do Uso da IA, como nos outros apps) */
@@ -1014,7 +1091,7 @@
     if (!S.cheia || !q || ev.source !== q.contentWindow || ev.origin !== location.origin || !d || typeof d !== 'object') return;
     if (d.painel === 'conversa') alternarConversa();
     else if (d.painel === 'sair') cheia(false);
-    else if (d.painel === 'pronto') contarAoPainel();
+    else if (d.painel === 'pronto') { contarAoPainel(); mandarQuadro(); }
     else if (d.painel === 'lugar') aplicarLugar(d);
   });
   /* 1.3.0: na Tela cheia, a Conversa começa recolhida (uma faixa fina à direita, com o botão de abrir) e o painel fica com
@@ -1075,6 +1152,7 @@
     document.body.classList.toggle('cab-painel', cabPainel());
     if (on && S.aberta) esperarLugar();
     if (!on) { aplicarLugar(null); document.body.classList.remove('espera-lugar'); }
+    quadroNaCheia(on);  // 1.47.0: o Quadro de sensores do painel
     let quadro = $('#painel');
     if (on && !quadro) {
       quadro = document.createElement('iframe');
@@ -1639,6 +1717,41 @@
       await acao('config', { casa: !on }, on ? 'Casa desligada' : 'Casa ligada');
     } else if (a === 'recolher') {
       await acao('config', { recolher: Number(el.dataset.v) }, 'Salvo');
+    } else if (a === 'qd-ligar') {  // 1.47.0: o Quadro da Tela cheia
+      const q = quadroDe(); q.ligado = !q.ligado; S.qd = null;
+      await acao('config', { quadro: q }, q.ligado ? 'Quadro ligado' : 'Quadro desligado');
+    } else if (a === 'qd-tempo') {
+      const q = quadroDe(); q.segundos = Number(el.dataset.v);
+      await acao('config', { quadro: q }, 'Salvo');
+    } else if (a === 'qd-lista') {
+      const q = quadroDe(), l = q.listas.find(x => x.id === el.dataset.v);
+      if (l) { l.ligada = !l.ligada; await acao('config', { quadro: q }, l.ligada ? 'No quadro' : 'Fora do quadro'); }
+    } else if (a === 'qd-nova' || a === 'qd-editar') {
+      const l = a === 'qd-editar' ? S.e.quadro.listas.find(x => x.id === el.dataset.v) : null;
+      S.qd = l ? { id: l.id, nome: l.nome, ligada: l.ligada, sensores: l.sensores.map(s => ({ ...s })) } : { id: '', nome: '', ligada: true, sensores: [] };
+      S.qdBusca = ''; S.qdAchados = null; S.confirma = null;
+      render(); buscarSensores('');
+    } else if (a === 'qd-cancelar') {
+      S.qd = null; S.confirma = null; render();
+    } else if (a === 'qd-por') {
+      const s = (S.qdAchados || []).find(x => x.id === el.dataset.v);
+      if (s && S.qd && S.qd.sensores.length < S.e.quadro.max_sensores) { S.qd.sensores.push({ id: s.id, rotulo: s.nome, valor: s.valor }); render(); }
+    } else if (a === 'qd-tirar') {
+      if (S.qd) { S.qd.sensores.splice(Number(el.dataset.v), 1); render(); }
+    } else if (a === 'qd-subir') {
+      const i = Number(el.dataset.v);
+      if (S.qd && i > 0) { const x = S.qd.sensores; [x[i - 1], x[i]] = [x[i], x[i - 1]]; render(); }
+    } else if (a === 'qd-salvar' || a === 'qd-apagar') {
+      const q = quadroDe(), qd = S.qd;
+      if (!qd) return;
+      if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
+      else {
+        const nova = { id: qd.id || 'q' + Math.random().toString(36).slice(2, 8), nome: qd.nome.trim(), ligada: qd.ligada !== false, sensores: qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })) };
+        const i = q.listas.findIndex(l => l.id === qd.id);
+        if (i >= 0) q.listas[i] = nova; else q.listas.push(nova);
+      }
+      const r = await acao('config', { quadro: q }, a === 'qd-apagar' ? 'Lista apagada' : 'Lista salva');
+      if (r) { S.qd = null; S.confirma = null; render(); }
     } else if (a === 'ronda-aviso') {  // 1.20.0: a chave liga (com 30 dias, ou o prazo de antes) e desliga; 1.32.0: a de cada ronda
       const rid = el.dataset.r || 'casa', d = (S.e.rondas.prazos || {})[rid] || 0, on = d > 0;
       const chave = rid === 'casa' ? 'correria-ronda-dias' : 'correria-ronda-dias-' + rid;
@@ -1917,6 +2030,8 @@
     const el = ev.target;
     if (el.dataset.f) S.form[el.dataset.f] = el.value;
     if (el.id === 'ch-ed-txt' && S.ch.editando) S.ch.editando.rascunho = el.value;
+    if (S.qd && el.id === 'qd-nome') S.qd.nome = el.value;  // 1.47.0: a lista do Quadro que se edita
+    if (S.qd && el.id === 'qd-busca') { S.qdBusca = el.value; buscarSensores(el.value); }
     if (S.ed) {  // 1.30.0: o editor das rondas guarda o que se escreve (a tela é refeita a cada toque)
       if (el.id === 'rd-nome') S.ed.nome = el.value;
       if (el.dataset.rdP != null && S.ed.etapas[Number(el.dataset.rdP)]) S.ed.etapas[Number(el.dataset.rdP)].pergunta = el.value;

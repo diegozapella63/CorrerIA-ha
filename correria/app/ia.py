@@ -190,6 +190,12 @@ class Agente:
                               + ("o gasto no gerencia_lancar (uma despesa com o total, a loja na descrição e a data da nota) e " if "gerencia_lancar" in {f["id"] for f in lista} else "")
                               + "um economia_comprei para cada item marcado «na lista», com o nome da lista, preco_pago, loja e a data da nota. "
                                 "Os itens que não estão na lista não entram. Não mude nenhum valor da nota.")
+        if "gerencia_novo_beneficio" in {f["id"] for f in lista}:
+            # 1.47.0 (o dono: «Adiciona esse saldo de 27 reais da loja… na parte de benefícios», que a IA não sabia fazer)
+            partes.append("Um saldo, um crédito, um vale, um cupom ou um gift card para usar depois é um benefício do GerencIA: proponha "
+                          "gerencia_novo_beneficio (tipo saldo, com o valor em total e o nome de onde é), não um lançamento nem o ajuste do "
+                          "saldo do caixa. Com o nome e o valor ditos pela pessoa, proponha direto, sem pedir de novo"
+                          + ("; faltando um deles e havendo um arquivo, leia antes com gerencia_ler_arquivo e o_que beneficios." if foto else "."))
         fatos = [str(x).strip() for x in (self.lembrancas() if self.lembrancas else []) if str(x).strip()]
         if fatos:
             partes.append("O que a casa pediu para você lembrar (vale em toda conversa; a pessoa vê e apaga em Configurações › Integrações › Memória da IA):\n"

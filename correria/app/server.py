@@ -37,6 +37,7 @@ import ia
 import memoria_ia
 import mcp
 import oauth
+import quadro
 import avisos
 import rondas
 import uso
@@ -190,6 +191,8 @@ def ler_config():
            "fala": str(c.get("fala") or "") if STT_RE.match(str(c.get("fala") or "")) else "",
            # a cor do app, da casa toda (como nos outros apps): uma das 12 da família; a Cor do dia, ligada até desligar
            "cor": c.get("cor") if c.get("cor") in CORES else "", "cor_dia": c.get("cor_dia") is not False,
+           # 1.47.0: o Quadro da Tela cheia (as listas de sensores que se alternam no painel)
+           "quadro": quadro.limpar(c.get("quadro")),
            "pessoas": {k: whatsapp.so_digitos(v) for k, v in (c.get("pessoas") or {}).items() if PESSOA_RE.match(str(k)) and whatsapp.so_digitos(v)}}
     if len(out["verificacao"]) < 16:  # o token de verificação que a Meta manda de volta ao cadastrar o webhook
         out["verificacao"] = secrets.token_urlsafe(18)
@@ -265,6 +268,8 @@ def salvar_config(corpo):
             if not isinstance(corpo.get("fala"), str) or not STT_RE.match(corpo["fala"]):
                 raise ValueError("Essa fala para texto não existe.")
             c["fala"] = corpo["fala"]
+        if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro (a tela manda as listas todas)
+            c["quadro"] = quadro.conferir(corpo.get("quadro"))
         if "recolher" in corpo:
             if corpo.get("recolher") not in RECOLHER:
                 raise ValueError("Tempo desconhecido.")
@@ -532,6 +537,22 @@ CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, l
                  preco_kwh=lambda: kwh_do_gerencia())
 # 1.5.0: a casa do Home Assistant (o Assist) entra como mais um app, ligada de início (Configurações › Integrações › Casa)
 # 1.40.0 (o dono, às ferramentas que faltavam: "pode seguir neles"): as rondas também pela IA («tem ronda atrasada?»)
+# 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a cada
+# x tempo"): o Quadro da Tela cheia também pela IA
+QUADRO_F = {"nome": "quadro", "titulo": "Quadro da Tela cheia", "grava": False, "apaga": False,
+            "descricao": "O Quadro da Tela cheia do CorrerIA (o cartão do painel que alterna listas de sensores do Home Assistant): se está "
+                         "ligado, de quanto em quanto tempo troca e cada lista com os sensores e os valores de agora.",
+            "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
+MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro da Tela cheia", "grava": True, "apaga": True,
+                  "descricao": "Muda o Quadro da Tela cheia: liga ou desliga (ligado), o tempo de cada lista (segundos: 15, 30, 60, 120 ou 300) e uma "
+                               "lista pelo nome (lista): com sensores (os ids ou os nomes, até 8; uma lista que não existe é criada), novo_nome, "
+                               "ligada (false tira do quadro sem apagar) ou apagar true. As listas prontas (Energia agora, Energia por cômodo) só "
+                               "ligam e desligam.",
+                  "entrada": {"type": "object", "properties": {
+                      "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "enum": list(quadro.SEGUNDOS)},
+                      "lista": {"type": "string", "description": "O nome da lista."},
+                      "sensores": {"type": "array", "items": {"type": "string"}, "description": "Os sensores da lista, na ordem: o id (sensor.x) ou o nome."},
+                      "novo_nome": {"type": "string"}, "ligada": {"type": "boolean"}, "apagar": {"type": "boolean"}}, "additionalProperties": False}}
 RONDAS_F = {"nome": "rondas", "titulo": "Rondas da casa", "grava": False, "apaga": False,
             "descricao": "As rondas do CorrerIA (os roteiros pelos apps: a da casa, por cômodo, a da semana, a das finanças…): quando foi a "
                          "última vez de cada uma (de cada cômodo, numa por cômodo), o aviso de cada uma e as que estão atrasadas. Só lê: uma "
@@ -547,7 +568,8 @@ ESQUECER_F = {"nome": "esquecer", "titulo": "Apagar da Memória da IA", "grava":
                           "required": ["frase"], "additionalProperties": False}}
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
                                proprias=[(RONDAS_F, lambda args, pessoa: texto_rondas(pessoa)), (LEMBRANCAS_F, lambda args, pessoa: texto_lembrancas()),
-                                         (ESQUECER_F, lambda args, pessoa: esquecer_frase(args.get("frase")))])  # o APPS de agora (os testes trocam)
+                                         (ESQUECER_F, lambda args, pessoa: esquecer_frase(args.get("frase"))),
+                                         (QUADRO_F, lambda args, pessoa: quadro_texto()), (MUDAR_QUADRO_F, lambda args, pessoa: quadro_mudar(args))])  # o APPS de agora (os testes trocam)
 SIM_RE = re.compile(r"^\s*(sim|s|ss|pode|pode sim|pode fazer|ok|okay|confirmo|confirma|confirmado|isso|isso mesmo|manda|faz|faça|beleza|blz|certo|claro|bora|fechado)\s*[.!]*\s*$", re.I)
 NAO_RE = re.compile(r"^\s*(n|nao|não|cancela|cancelar|deixa|deixa pra l[aá]|esquece|nada)\b", re.I)
 # 1.39.1 (o dono: «Não entendi, não é o mesmo item» virou «Tudo bem, não mudei nada»): só um «não» (sem mais nada) fica nisso;
@@ -902,6 +924,11 @@ def foto_de(chave):
 NOTA_RE = re.compile(r"\b(nota fiscal|notinha|nota d[aeo] (compra|mercado|supermercado|farmacia|loja|pet ?shop)|cupom fiscal|recibo d[aeo] (compra|mercado))\b")
 
 
+# 1.47.0 (o dono, com a foto de um crédito e «Adiciona esse saldo de 27 reais… no gerencia na parte de benefícios», que voltou «Não
+# encontrei gastos nem recebimentos na foto»): um saldo, crédito, vale ou cupom para usar depois é um benefício, não um lançamento
+BENEF_RE = re.compile(r"\b(beneficios?|saldo|creditos?|vale(s| presente| compras?)?|cupo(m|ns)|voucher|gift ?card|cashback|milhas|pontos)\b")
+
+
 def foto_para_ferramenta(texto, tipo, ultimo=None, recentes=()):
     """Uma foto que chegou vai para a IA com as ferramentas (para guardar numa tarefa) quando algum app tem ferramenta
     que recebe esse tipo e: nenhum app lê esse tipo com a IA dele, ou a legenda fala mais do assunto do app da
@@ -911,6 +938,10 @@ def foto_para_ferramenta(texto, tipo, ultimo=None, recentes=()):
         return False
     # 1.42.0: a nota de compra é dos dois (o gasto no GerencIA e os itens no EconomIA): com o EconomIA lendo a nota, vai para a IA
     if "economia" in donos and NOTA_RE.search(casa.dobrar(texto)) and any(f["id"] == "economia_comprei" for f in FERR.todas()):
+        return True
+    # 1.47.0: o pedido fala de um benefício (um saldo, um crédito, um vale) e o GerencIA sabe cadastrar e ler o arquivo: vai para a
+    # IA com as ferramentas (gerencia_novo_beneficio), não para o leitor de gastos dele
+    if "gerencia" in donos and BENEF_RE.search(casa.dobrar(texto)) and any(f["id"] == "gerencia_novo_beneficio" for f in FERR.todas()):
         return True
     leitor = APPS.escolher(texto, ultimo, tipo=tipo)
     if not leitor:
@@ -1812,6 +1843,8 @@ def estado():
         "casa": {"ligado": c["casa"], "disponivel": bool(TOKEN), "kwh_preco": kwh_do_gerencia(),
                  "kwh_gerencia": any(a["app"] == "gerencia" for a in APPS.lista())},
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"],
+        # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
+        "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES, max_listas=quadro.MAX_LISTAS),
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
         "rondas": {"avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"],
                    **_atrasados_para_tela(ESTADO.get("rondas_atrasadas")),
@@ -2313,6 +2346,62 @@ def atrasadas_todas(disps, agora=None):
     return out
 
 
+# -- 1.47.0: o Quadro da Tela cheia. Os estados do Home Assistant ficam guardados 10 s e as áreas, 5 minutos (o painel pede a cada
+# 20 s). No computador, sem o Home Assistant, sensores de exemplo (inventados).
+QUADRO_EXEMPLO = [
+    {"entity_id": "sensor.geladeira_potencia", "state": "92", "attributes": {"friendly_name": "Geladeira", "device_class": "power", "unit_of_measurement": "W"}},
+    {"entity_id": "sensor.chuveiro_potencia", "state": "1.2", "attributes": {"friendly_name": "Chuveiro", "device_class": "power", "unit_of_measurement": "kW"}},
+    {"entity_id": "sensor.tv_potencia", "state": "58", "attributes": {"friendly_name": "TV da sala", "device_class": "power", "unit_of_measurement": "W"}},
+    {"entity_id": "sensor.roteador_clientes", "state": "12", "attributes": {"friendly_name": "Roteador Total de clientes"}},
+    {"entity_id": "sensor.roteador_cpu", "state": "20.0", "attributes": {"friendly_name": "Roteador Uso do CPU", "unit_of_measurement": "%"}},
+    {"entity_id": "sensor.sala_temperatura", "state": "23.4", "attributes": {"friendly_name": "Temperatura da sala", "device_class": "temperature", "unit_of_measurement": "°C"}},
+    {"entity_id": "binary_sensor.porta_da_frente", "state": "off", "attributes": {"friendly_name": "Porta da frente", "device_class": "door"}},
+]
+QUADRO_AREAS_EXEMPLO = {"sensor.geladeira_potencia": "Cozinha", "sensor.chuveiro_potencia": "Banheiro", "sensor.tv_potencia": "Sala", "sensor.sala_temperatura": "Sala"}
+_quadro_cache = {"t": 0.0, "estados": None, "ta": 0.0, "areas": None}
+
+
+def quadro_estados():
+    """(os estados, {id: área}) para o Quadro; sem resposta do Home Assistant, ([], {})."""
+    if not TOKEN:
+        return (QUADRO_EXEMPLO, QUADRO_AREAS_EXEMPLO) if DEV else ([], {})
+    agora = time.time()
+    with TRAVA:
+        velho = _quadro_cache["estados"] is None or agora - _quadro_cache["t"] > 10
+        sem_areas = _quadro_cache["areas"] is None or agora - _quadro_cache["ta"] > 300
+    if velho:
+        try:
+            est = [s for s in ha_get("/states") or [] if isinstance(s, dict)]
+        except Exception as e:  # noqa: BLE001
+            log(f"Quadro: o Home Assistant não respondeu ({e})")
+            est = None
+        if est is not None:
+            _quadro_cache.update(t=agora, estados=est)
+    if sem_areas:
+        _quadro_cache.update(ta=agora, areas=CASA.areas() or _quadro_cache["areas"] or {})
+    return _quadro_cache["estados"] or [], _quadro_cache["areas"] or {}
+
+
+def quadro_paginas():
+    q = ler_config()["quadro"]
+    est, mapa = quadro_estados() if q["ligado"] else ([], {})
+    return {"ligado": q["ligado"], "segundos": q["segundos"], "paginas": quadro.paginas(q, est, mapa)}
+
+
+def quadro_texto():
+    est, mapa = quadro_estados()
+    return quadro.texto(ler_config()["quadro"], est, mapa)
+
+
+def quadro_mudar(args):
+    """correria_mudar_quadro: ValueError diz o que vale (a IA lê e tenta de novo)."""
+    est = quadro_estados()[0]
+    c = ler_config()
+    c["quadro"], txt = quadro.mudar(c["quadro"], args if isinstance(args, dict) else {}, est)
+    gravar_config(c)
+    return txt
+
+
 def texto_rondas(pessoa=None, agora=None):
     """1.40.0: as rondas para a IA (a ferramenta correria_rondas): a última vez de cada uma, o aviso e as atrasadas."""
     disps = rondas.disponiveis(FERR, pessoa) if FERR.tem() else []
@@ -2773,6 +2862,12 @@ class Tela(BaseHTTPRequestHandler):
             return self.enviar(200, {"passo": PASSOS.get("tela:" + pessoa_da_tela(self.headers)[1], "")})
         if p == "/api/lembrancas":  # 1.27.0: o que a casa pediu para a IA lembrar
             return self.enviar(200, {"lembrancas": lembrancas(), "max": MAX_LEMBRANCAS})
+        if p == "/api/quadro":  # 1.47.0: o que o Quadro da Tela cheia mostra agora
+            return self.enviar(200, quadro_paginas())
+        if p == "/api/quadro/sensores":  # os sensores do Home Assistant para escolher (?q= o nome, o id ou a área)
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            est, mapa = quadro_estados()
+            return self.enviar(200, {"sensores": quadro.sensores(est, (q.get("q") or [""])[0][:80], mapa)})
         if p == "/api/rondas/editor":  # 1.30.0: as rondas para editar, as etapas prontas e o modo avançado
             return self.enviar(200, editor_rondas())
         if p == "/api/rondas":  # 1.18.0: as rondas que dá para fazer agora (os cômodos vêm do InventarIA)

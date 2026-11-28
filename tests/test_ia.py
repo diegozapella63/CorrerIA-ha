@@ -37,6 +37,27 @@ class TestAgente(unittest.TestCase):
     def hist(self, texto):
         return [{"papel": "eu", "texto": "oi"}, {"papel": "ia", "texto": "Oi, Ana!"}, {"papel": "eu", "texto": texto}]
 
+    def test_1_47_um_saldo_para_usar_depois_e_um_beneficio(self):
+        """O dono: «Adiciona esse saldo de 27 reais da loja… na parte de benefícios»: com o novo_beneficio do GerencIA 1.103.0, a IA
+        sabe o que propor; com um arquivo, também onde ler."""
+        from tests.base import FERRAMENTAS_FALSAS
+        ag = self.agente({"chamar": [], "resposta": "ok"}, {"chamar": [], "resposta": "ok"}, {"chamar": [], "resposta": "ok"})
+        ag.responder(self.hist("guarda esse vale"), ANA, "correria", "CorrerIA", AGORA)
+        self.assertNotIn("gerencia_novo_beneficio", self.ia.pedidos[0], "sem a ferramenta, sem a instrução")
+        app = AppFalso("GerencIA", ferramentas=FERRAMENTAS_FALSAS + [
+            {"nome": "novo_beneficio", "titulo": "Novo benefício", "descricao": "Cadastra um benefício.", "grava": True, "apaga": False,
+             "entrada": {"type": "object", "properties": {"nome": {"type": "string"}}, "additionalProperties": False}}])
+        self.addCleanup(app.fechar)
+        app.publicar(self.share, "gerencia")
+        self.ferr = F.Ferramentas(A.Apps(self.share, print, cache=0), print)
+        ag.ferr = self.ferr if hasattr(ag, "ferr") else None
+        ag = I.Agente(self.ferr, self.ia, print)
+        ag.responder(self.hist("guarda esse vale de 27 reais da loja"), ANA, "correria", "CorrerIA", AGORA)
+        self.assertIn("é um benefício do GerencIA: proponha gerencia_novo_beneficio (tipo saldo", self.ia.pedidos[1])
+        self.assertIn("proponha direto, sem pedir de novo.", self.ia.pedidos[1])
+        ag.responder(self.hist("guarda esse vale"), ANA, "correria", "CorrerIA", AGORA, foto="uma foto")
+        self.assertIn("leia antes com gerencia_ler_arquivo e o_que beneficios.", self.ia.pedidos[2])
+
     def test_le_e_responde(self):
         ag = self.agente({"chamar": [{"ferramenta": "gerencia_resumo", "argumentos": {}}], "resposta": ""},
                          '```json\n{"chamar": [], "resposta": "Você tem *3 contas*."}\n```')

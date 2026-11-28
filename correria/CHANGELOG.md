@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.47.0
+
+- **Quadro de sensores na Tela cheia**: um cartão embaixo, à esquerda do painel, mostra uma lista de sensores do Home Assistant de cada vez e troca sozinho. Vêm duas listas prontas (**Energia agora** e **Energia por cômodo**) e você cria as suas, com os sensores que quiser (até 8 em cada), em **Configurações › Opções › Tela cheia**. Ali também se escolhe o tempo de cada lista (15 s, 30 s, 1, 2 ou 5 minutos) e quais aparecem. Precisa da CronologIA 1.121.0 ou mais nova.
+- **Pela IA**: "o que tem no quadro?", "cria uma lista Rede no quadro com o uso do CPU e o total de clientes do roteador", "troca a cada 30 segundos". As mudanças só depois do seu sim.
+- **Benefícios pelo pedido com foto**: uma foto com "adiciona esse saldo de 27 reais da loja nos benefícios" não vai mais para o leitor de gastos do GerencIA (que respondia "Não encontrei gastos nem recebimentos na foto"). A IA propõe o benefício no GerencIA (precisa do GerencIA 1.103.0 ou mais novo).
+
 ## 1.46.0
 
 - **Preço do kWh só no GerencIA**: o campo e o Buscar com a IA saíram daqui. O preço é o da **Conta de luz** do GerencIA (Configurações › Integrações, com o CorrerIA ligado lá); o cartão **Casa** só mostra o que vale.

@@ -701,3 +701,18 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 /* 1.38.0: o Como configurar do Falar (o título da linha com o ícone, os passos embaixo) */
 .como { margin: 14px 0 8px; }
 .como b { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+
+/* 1.47.0: o Quadro da Tela cheia, em Configurações › Opções › Tela cheia: as listas (o Editar e a chave), o editor (os
+   sensores escolhidos, com subir e tirar, e os achados para adicionar) */
+#quadro { margin-top: 14px; }
+.chips-tempo.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qd-lista > div:first-child { min-width: 0; flex: 1; }
+.qd-lista .bt-icone { flex: none; }
+ul.qd-esc { list-style: none; margin: 8px 0 0; padding: 0; }
+ul.qd-esc > li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
+ul.qd-esc > li:first-child { border-top: 0; }
+.qd-n { flex: 1; min-width: 0; display: grid; }
+.qd-n b, .qd-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qd-n small { color: var(--muted); font-size: 13px; }
+.qd-achados { display: grid; gap: 8px; margin-top: 8px; }
+.qd-achados .btn.rd-pronta { justify-content: flex-start; text-align: left; }
