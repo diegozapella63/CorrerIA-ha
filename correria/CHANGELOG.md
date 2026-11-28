@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.46.0
+
+- **Preço do kWh só no GerencIA**: o campo e o Buscar com a IA saíram daqui. O preço é o da **Conta de luz** do GerencIA (Configurações › Integrações, com o CorrerIA ligado lá); o cartão **Casa** só mostra o que vale.
+
 ## 1.45.0
 
 - **Preço do kWh pela IA**: em **Configurações › Integrações › Casa**, escreva a cidade (ou a distribuidora) e toque em **Buscar com a IA**. A IA de pesquisar procura o preço atual com os impostos e a bandeira, o app guarda e mostra o que ela achou, para você conferir com a sua conta. O campo continua aceitando o preço escrito à mão.

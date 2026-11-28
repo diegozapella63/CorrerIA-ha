@@ -571,17 +571,15 @@
   /* ---------- 1.5.0: Configurações › Integrações › Casa: o Home Assistant como mais um app (o Assist liga e desliga o que está
      exposto a ele; ver como está, sem mexer), ligada de início; as mudanças, como as dos apps, depois do sim */
   function cardCasa(e) {
-    const c = e.casa || {}, on = !!c.ligado, k = e.kwh || {}, ac = k.achado;
-    // 1.45.0: o Buscar com a IA (a cidade ou a distribuidora; o preço final, para conferir com a conta)
-    const achou = ac ? `<p class="dica" id="kwh-achado">A IA achou R$ ${esc(String(ac.preco).replace('.', ','))} por kWh${ac.distribuidora ? ` · ${esc(ac.distribuidora)}` : ''}${ac.bandeira ? `, bandeira ${esc(ac.bandeira)}` : ''}${ac.fonte ? ` (${esc(ac.fonte)})` : ''}. ${esc(ac.como || '')} Confira com a sua conta.</p>` : '';
+    const c = e.casa || {}, on = !!c.ligado;
+    // 1.46.0: o preço do kWh é o da Conta de luz do GerencIA: aqui só se vê
+    const kwh = c.kwh_preco ? `R$ ${esc(String(c.kwh_preco).replace('.', ','))}, da Conta de luz do GerencIA.`
+      : c.kwh_gerencia ? 'Ponha no GerencIA, em Integrações › Conta de luz.' : 'Vem da Conta de luz do GerencIA, com o CorrerIA ligado lá.';
     return `<section class="card" id="casa">${cab('casa', 'Casa')}<p class="lead">Luzes, tomadas, cortinas, ar e cenas, pelo Assist do Home Assistant.</p>
       <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : on ? 'Ligado: "liga a luz da entrada".' : 'Desligado.'}</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="casa" role="switch" aria-checked="${on}" aria-label="Mexer na casa"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box"><p class="lead">Só o que está exposto ao Assist (no Home Assistant, <b>Configurações › Assistentes de voz › Expor</b>). Cada mudança espera o seu <b>sim</b>.</p></div></div>` : ''}
-      <div class="campo">${rotulo('kwh-preco', 'luz', 'Preço do kWh')}<input id="kwh-preco" class="inp" data-kwh inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${c.kwh_preco ? esc(String(c.kwh_preco).replace('.', ',')) : ''}">
-        <span class="dica">Da conta de luz: o total dividido pelos kWh. Com ele, o consumo de energia vem também em reais.</span></div>
-      <div class="campo">${rotulo('kwh-onde', 'casa', 'Cidade ou distribuidora')}<input id="kwh-onde" class="inp" maxlength="80" autocomplete="off" placeholder="Para a IA buscar o preço" value="${esc(S.kwhOnde != null ? S.kwhOnde : k.onde || '')}">
-        <div class="acoes"><button class="btn out" data-a="kwh-buscar"${S.kwhBuscando ? ' disabled' : ''}>${ic('globe', 'ic-s')}${S.kwhBuscando ? 'Buscando…' : 'Buscar com a IA'}</button></div>${achou}</div></section>`;
+      <div class="linha-sw" id="kwh"><div>${tituloLinha('luz', 'Preço do kWh')}<span>${kwh}</span></div></div></section>`;
   }
 
   /* ---------- 1.5.0: Configurações › Opções › Tela cheia: em quanto tempo sem uso a Conversa recolhe sozinha */
@@ -1634,15 +1632,6 @@
       await acao('config', { mcp: !S.e.mcp.ligado }, S.e.mcp.ligado ? 'Conector desligado' : 'Conector ligado');
     } else if (a === 'ia-verificar') {  // a lista das IAs de novo e esquece o erro da última chamada
       await acao('ia/verificar', {}, 'Verificado');
-    } else if (a === 'kwh-buscar') {  // 1.45.0: o preço do kWh pela IA de pesquisar
-      const campo = document.getElementById('kwh-onde');
-      S.kwhOnde = campo ? campo.value.trim() : '';
-      S.kwhBuscando = true;
-      render();
-      const r = await acao('kwh/buscar', { onde: S.kwhOnde }, '');
-      S.kwhBuscando = false;
-      if (r) { S.kwhOnde = null; toast('Preço do kWh guardado'); }
-      render();
     } else if (a === 'fala-verificar') {  // 1.38.0: os motores de fala para texto de novo
       await acao('fala/verificar', {}, 'Verificado');
     } else if (a === 'casa') {
@@ -1990,10 +1979,6 @@
       const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
       S.importar = { nome: f.name || 'backup.zip', b64 };
       render();
-      return;
-    }
-    if (el.matches('[data-kwh]')) {  // 1.44.0: o preço do kWh
-      await acao('config', { kwh_preco: el.value.trim() }, el.value.trim() ? 'Preço do kWh guardado' : 'Preço do kWh tirado');
       return;
     }
     if (el.matches('[data-resumo-hora]')) {  // 1.42.0

@@ -121,6 +121,8 @@ class Apps:
                         "ferramentas": str(a.get("ferramentas") or "") if str(a.get("ferramentas") or "").startswith("/") else "",
                         "ip_url": str(a.get("ip_url") or "").rstrip("/"), "chave": str(a["chave"]), "versao": str(a.get("versao") or ""),
                         "painel": painel_de(a),
+                        # 1.46.0: o preço do kWh da Conta de luz do GerencIA (o único lugar onde ele é escrito)
+                        "kwh_preco": a.get("kwh_preco") if isinstance(a.get("kwh_preco"), (int, float)) and not isinstance(a.get("kwh_preco"), bool) else 0,
                         "anexos": [str(t).lower() for t in a.get("anexos") or [] if isinstance(t, str)] if rota else []})
         self._lista, self._quando = out, time.time()
         return out

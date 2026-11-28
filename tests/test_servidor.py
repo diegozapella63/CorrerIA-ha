@@ -125,7 +125,7 @@ class TestConfig(Base):
         # 1.5.0: a casa (o Assist) como mais um app, ligada de início; só dentro do Home Assistant
         c = S.ler_config()
         self.assertEqual((c["casa"], c["recolher"]), (True, 3))
-        self.assertEqual((S.estado()["casa"], S.estado()["recolher"]), ({"ligado": True, "disponivel": False, "kwh_preco": 0}, 3))
+        self.assertEqual((S.estado()["casa"], S.estado()["recolher"]), ({"ligado": True, "disponivel": False, "kwh_preco": 0, "kwh_gerencia": False}, 3))
         self.assertFalse(any(f["id"].startswith("casa_") for f in S.FERR.todas()), "fora do Home Assistant, sem a casa")
         resposta = {"response": {"response_type": "action_done", "speech": {"plain": {"speech": "Luz da entrada ligada"}}, "data": {"success": [{"type": "entity", "name": "Luz da entrada"}]}}}
         ha = ServidorFalso({"/api/conversation/process": (200, resposta), "/api/states": (200, [{"entity_id": "light.entrada", "state": "off", "attributes": {"friendly_name": "Luz da entrada"}}])})
@@ -140,18 +140,26 @@ class TestConfig(Base):
             texto, _ = S.FERR.usar(S.FERR.achar("casa_estado"), {"busca": "entrada"}, {}, "Claude")
             self.assertEqual(texto, "- Luz da entrada: desligado (light.entrada)")
             S.salvar_config({"casa": False})
-            self.assertEqual(S.estado()["casa"], {"ligado": False, "disponivel": True, "kwh_preco": 0})
+            self.assertEqual(S.estado()["casa"], {"ligado": False, "disponivel": True, "kwh_preco": 0, "kwh_gerencia": False})
             self.assertFalse(S.FERR.tem())
         S.salvar_config({"recolher": 5})
         self.assertEqual(S.ler_config()["recolher"], 5)
-        # 1.44.0: o preço do kWh da conta de luz
-        for v, fica in (("0,95", 0.95), ("R$ 1,2345", 1.2345), (0.8, 0.8), ("", 0), (0, 0), (None, 0)):
-            S.salvar_config({"kwh_preco": v})
-            self.assertEqual((S.ler_config()["kwh_preco"], S.estado()["casa"]["kwh_preco"], S.CASA._preco()), (fica, fica, float(fica)))
-        for ruim in ("abc", 50, "-3", "0,001"):
-            with self.assertRaises(ValueError):
-                S.salvar_config({"kwh_preco": ruim})
-        self.assertEqual((S.preco_kwh(50, calado=True), S.preco_kwh(True)), (0, 0))
+        # 1.46.0: o preço do kWh é o da Conta de luz do GerencIA (o correria.json dele); aqui não se escreve
+        self.assertEqual((S.kwh_do_gerencia(), S.CASA._preco()), (0, 0))
+        os.makedirs(os.path.join(S.SHARE_DIR, "gerencia"), exist_ok=True)
+        for v, fica in ((0.95, 0.95), (1.2345, 1.2345), (0, 0), (50, 0), ("0,95", 0), (True, 0), (None, 0)):
+            with open(os.path.join(S.SHARE_DIR, "gerencia", "correria.json"), "w", encoding="utf-8") as f:
+                json.dump({"app": "gerencia", "nome": "GerencIA", "url": "http://127.0.0.1:9", "chave": "k", "kwh_preco": v}, f)
+            S.APPS.lista(forcar=True)
+            self.assertEqual((S.kwh_do_gerencia(), S.estado()["casa"]["kwh_preco"], S.CASA._preco()), (fica, fica, float(fica)), v)
+        self.assertTrue(S.estado()["casa"]["kwh_gerencia"])
+        S.salvar_config({"kwh_preco": "0,50"})
+        self.assertNotIn("kwh_preco", S.ler_config(), "o preço de antes, escrito aqui, não vale mais")
+        os.remove(os.path.join(S.SHARE_DIR, "gerencia", "correria.json"))
+        S.APPS.lista(forcar=True)
+        self.assertEqual((S.preco_kwh(50, calado=True), S.preco_kwh(True), S.preco_kwh("R$ 0,95")), (0, 0, 0.95))
+        with self.assertRaises(ValueError):
+            S.preco_kwh(50)
         with self.assertRaises(ValueError):
             S.salvar_config({"recolher": 7})
 
@@ -1081,38 +1089,6 @@ class TestComFerramentas(Base):
         self.assertIn("internet_pesquisar → ERRO: essa ferramenta não existe", self.falsa.pedidos[1])
         self.assertEqual(feitas, ["preço da geladeira Exemplo", "falha"])
         self.assertNotIn("internet_pesquisar", [f["id"] for f in S.FERR.todas()], "nem o conector (MCP): o Claude e o Gemini pesquisam sozinhos")
-
-    def test_1_45_preco_do_kwh_pela_ia(self):
-        """1.45.0: o Buscar com a IA do Preço do kWh: a IA de pesquisar devolve o preço final e o app guarda, com o que achou."""
-        resposta = {"v": {"preco_kwh": 1.02, "distribuidora": "Luz de Exemplo", "bandeira": "amarela", "como": "0,72 mais os impostos.", "fonte": "Site Fictício"}}
-        ha = ServidorFalso({"/api/states": (200, []),
-                            "/api/services/ai_task/generate_data": lambda h, c: (200, {"service_response": {"data": resposta["v"]}})})
-        self.addCleanup(ha.fechar)
-        self.addCleanup(lambda: S.salvar_config({"kwh_preco": 0, "kwh_onde": "", "kwh_achado": None}))
-        with self.assertRaisesRegex(ValueError, "Escreva a cidade"):
-            S.buscar_kwh(" a ")
-        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_API", ha.url + "/api"):
-            e = S.buscar_kwh("  Cidade   de Exemplo ")
-            self.assertEqual((e["casa"]["kwh_preco"], e["kwh"]["onde"]), (1.02, "Cidade de Exemplo"))
-            ac = e["kwh"]["achado"]
-            self.assertEqual((ac["preco"], ac["distribuidora"], ac["bandeira"], ac["fonte"]), (1.02, "Luz de Exemplo", "amarela", "Site Fictício"))
-            pedido = ha.pedidos[-1][3]["instructions"]
-            self.assertIn("Cidade de Exemplo", pedido)
-            self.assertIn("ICMS", pedido)
-            self.assertEqual(S.CASA._preco(), 1.02)
-            # o que não é um preço não muda o guardado
-            for ruim in ({"erro": "sem_tarifa"}, {"preco_kwh": 99}, {"preco_kwh": "caro"}, "não sei", ["x"]):
-                resposta["v"] = ruim
-                with self.assertRaisesRegex(ValueError, "não achou o preço"):
-                    S.buscar_kwh("Cidade de Exemplo")
-            self.assertEqual(S.ler_config()["kwh_preco"], 1.02)
-        with mock.patch.object(S, "pesquisar_internet", side_effect=S.ia.ErroIA("A IA Azul está sem cota.")):
-            with mock.patch.object(S, "TOKEN", "t"), self.assertRaisesRegex(ValueError, "sem cota"):
-                S.buscar_kwh("Cidade de Exemplo")
-        # o preço escrito à mão tira o que a IA tinha achado
-        S.salvar_config({"kwh_preco": "0,90"})
-        self.assertIsNone(S.estado()["kwh"]["achado"])
-        self.assertEqual(S.estado()["kwh"]["onde"], "Cidade de Exemplo")
 
     def test_pesquisar_pelo_home_assistant(self):
         """1.6.0: a pesquisa vai para a IA Para pesquisar na internet (vazia: a de conversar), com o Uso da IA."""
