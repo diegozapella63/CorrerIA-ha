@@ -185,6 +185,7 @@ Aqui (o CorrerIA não tem barra de baixo): os três pontos no alto da Conversa a
 
 1.44.0 (o dono: "Tarifa de energia (ANEEL) no CorrerIA: transformar o kWh das etapas de energia em reais… Funciona para as tarifas de Joinville?"): o **Preço do kWh** é o da conta de luz, escrito pela pessoa (`kwh_preco` no config.json, de 0,01 a 10, 0 = nenhum; `preco_kwh(v, calado)` no server.py aceita «0,95» e «R$ 0,95»; no `/api/estado`, `casa.kwh_preco`; na tela, `#kwh-preco`, `data-kwh`, no `cardCasa`). A tarifa homologada pela ANEEL (TE + TUSD) não foi usada: vem sem o ICMS, o PIS/COFINS e a bandeira, e a conta de casa sai bem acima dela; o total da conta dividido pelos kWh já tem tudo, em qualquer distribuidora (a Celesc, em Joinville, também). No `casa.py`: `Casa(..., preco_kwh=)`, `_preco()`, `em_reais(n, un, preco)` (kWh, Wh ou MWh) nas linhas do `historico` com `tipo` energia (com a linha que diz que é estimativa) e no medidor do `linha_do_dia(..., preco)`. Testes: `test_1_44_energia_em_reais_pelo_preco_do_kwh` no `tests/test_casa.py`, o `test_casa_do_home_assistant` e o `test_opcoes_tela_cheia_e_casa`.
 
+## Conversa com o dono
 
 Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versão e se está publicado. Ele usa o app do Home Assistant no Android.
 
