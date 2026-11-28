@@ -24,27 +24,31 @@ AREAS = {"sensor.geladeira": "Cozinha", "sensor.chuveiro": "Banheiro", "sensor.t
 
 
 class TestQuadro(unittest.TestCase):
-    def test_de_inicio_as_duas_prontas(self):
+    def test_de_inicio_as_tres_prontas(self):
         q = Q.limpar(None)
-        self.assertEqual((q["ligado"], q["segundos"], [(l["id"], l["nome"], l["ligada"]) for l in q["listas"]]),
-                         (True, 60, [("energia", "Energia agora", True), ("comodos", "Energia por cômodo", True)]))
+        self.assertEqual((q["ligado"], q["segundos"], q["segundos_meio"], [(l["id"], l["nome"], l["bloco"], l["ligada"]) for l in q["listas"]]),
+                         (True, 60, 60, [("energia", "Energia agora", "esquerda", True), ("comodos", "Energia por cômodo", "esquerda", True),
+                                         ("placar", "Placar", "meio", True)]))
         p = Q.paginas(q, ESTADOS, AREAS)
-        self.assertEqual([x["titulo"] for x in p], ["Energia agora", "Energia por cômodo"])
-        self.assertEqual(p[0]["linhas"], [{"nome": "Agora", "valor": "1,29 kW", "destaque": True}, {"nome": "Chuveiro", "valor": "1,20 kW"}, {"nome": "Geladeira", "valor": "92 W"}])
-        self.assertEqual(p[1]["linhas"], [{"nome": "Banheiro", "valor": "1,20 kW"}, {"nome": "Cozinha", "valor": "92 W"}, {"nome": "Outros", "valor": "0 W"}])
+        self.assertEqual([(x["titulo"], x["bloco"]) for x in p], [("Energia agora", "esquerda"), ("Energia por cômodo", "esquerda"), ("Placar", "meio")])
+        self.assertEqual(p[0]["linhas"], [{"nome": "Agora", "valor": "1,29 kW", "destaque": True}, {"nome": "Chuveiro", "valor": "1,20 kW", "n": 1200.0},
+                                          {"nome": "Geladeira", "valor": "92 W", "n": 92.0}])
+        self.assertEqual(p[1]["linhas"], [{"nome": "Banheiro", "valor": "1,20 kW", "n": 1200.0}, {"nome": "Cozinha", "valor": "92 W", "n": 92.0},
+                                          {"nome": "Outros", "valor": "0 W", "n": 0}])
+        self.assertEqual(p[2], {"id": "placar", "titulo": "Placar", "bloco": "meio", "placar": True}, "a CronologIA desenha o Placar")
 
     def test_sem_o_que_mostrar_a_lista_nao_vira_pagina(self):
         so = [e for e in ESTADOS if isinstance(e, dict) and e["entity_id"] in ("sensor.cpu", "person.ana")]
-        self.assertEqual(Q.paginas(None, so, {}), [], "sem sensor de potência, nenhuma das prontas")
-        self.assertEqual([p["id"] for p in Q.paginas(None, ESTADOS, {})], ["energia"], "sem áreas, só o total")
+        self.assertEqual([p["id"] for p in Q.paginas(None, so, {})], ["placar"], "sem sensor de potência, nenhuma das prontas da energia")
+        self.assertEqual([p["id"] for p in Q.paginas(None, ESTADOS, {})], ["energia", "placar"], "sem áreas, só o total")
         self.assertEqual(Q.paginas({"ligado": False}, ESTADOS, AREAS), [], "desligado")
 
     def test_a_lista_da_pessoa(self):
         q = Q.conferir({"segundos": 30, "listas": [{"id": "energia", "pronta": "energia", "ligada": False},
                                                     {"id": "q1", "nome": "  Rede  ", "sensores": ["sensor.clientes", {"id": "sensor.cpu", "nome": "CPU"}, "sensor.temp", "binary_sensor.porta", "sensor.caido", "sensor.sumiu"]}]})
-        self.assertEqual((q["segundos"], [l["id"] for l in q["listas"]]), (30, ["energia", "q1", "comodos"]), "a pronta que faltava volta")
+        self.assertEqual((q["segundos"], [l["id"] for l in q["listas"]]), (30, ["energia", "q1", "comodos", "placar"]), "as prontas que faltavam voltam")
         p = Q.paginas(q, ESTADOS, {})
-        self.assertEqual([x["id"] for x in p], ["q1"])
+        self.assertEqual([x["id"] for x in p], ["q1", "placar"])
         self.assertEqual(p[0]["linhas"], [
             {"nome": "Total de clientes", "valor": "12"}, {"nome": "CPU", "valor": "20%"}, {"nome": "Temperatura da sala", "valor": "23,5 °C"},
             {"nome": "Porta da frente", "valor": Q.estado_txt(ESTADOS[7])}, {"nome": "Caído", "valor": "sem resposta"}, {"nome": "sensor.sumiu", "valor": "não existe mais"}])
@@ -63,7 +67,7 @@ class TestQuadro(unittest.TestCase):
         q = Q.limpar({"segundos": 99, "listas": [{"id": "q1", "nome": "A", "sensores": ["sensor.a", "sensor.a", 5, "X"]}, {"id": "q1", "nome": "B"}, {"id": "energia", "nome": "C"},
                                                  {"id": "q2", "nome": " "}, {"id": "Q 3", "nome": "D"}, "x"]})
         self.assertEqual((q["segundos"], [(l["id"], l["nome"], l["sensores"]) for l in q["listas"]]),
-                         (60, [("q1", "A", [{"id": "sensor.a"}]), ("energia", "Energia agora", []), ("comodos", "Energia por cômodo", [])]))
+                         (60, [("q1", "A", [{"id": "sensor.a"}]), ("energia", "Energia agora", []), ("comodos", "Energia por cômodo", []), ("placar", "Placar", [])]))
 
     def test_os_sensores_para_escolher(self):
         todos = Q.sensores(ESTADOS, "", AREAS)
@@ -81,20 +85,24 @@ class TestQuadro(unittest.TestCase):
         self.assertEqual(t, "Quadro da Tela cheia: lista «Rede» criada; «Rede» com 2 sensores.")
         q, t = Q.mudar(q, {"lista": "rede", "novo_nome": "Internet", "ligada": False, "segundos": 15, "ligado": False}, ESTADOS)
         self.assertEqual((q["ligado"], q["segundos"], q["listas"][-1]["nome"], q["listas"][-1]["ligada"]), (False, 15, "Internet", False))
-        self.assertIn("quadro desligado; troca a cada 15 s; agora se chama «Internet»; «Internet» desligada", t)
+        self.assertIn("quadro desligado; troca na esquerda a cada 15 s; agora se chama «Internet»; «Internet» desligada", t)
         txt = Q.texto(q, ESTADOS, AREAS)
-        self.assertIn("desligado; troca de lista a cada 15 s.", txt)
+        self.assertIn("desligado. Dois blocos: o da esquerda troca de lista a cada 15 s e o do meio (onde fica o Placar) a cada 1 min.", txt)
         self.assertIn("- Internet (desligada): Uso do CPU 20%; Total de clientes 12", txt)
-        self.assertIn("- Energia agora (pronta): Agora 1,29 kW", txt)
+        self.assertIn("- Energia agora (pronta, automática: todos os sensores de potência): Agora 1,29 kW", txt)
+        self.assertIn("Bloco do meio:\n- Placar: o Placar da CronologIA", txt)
         self.assertIn("a cada 2 min", Q.texto({"segundos": 120}, [], {}))
         self.assertIn("nada para mostrar agora", Q.texto(None, [], {}))
         q, t = Q.mudar(q, {"lista": "energia", "ligada": False}, ESTADOS)
         self.assertFalse(q["listas"][0]["ligada"])
         q, t = Q.mudar(q, {"lista": "Internet", "apagar": True}, ESTADOS)
-        self.assertEqual(([l["id"] for l in q["listas"]], t), (["energia", "comodos"], "Quadro da Tela cheia: lista «Internet» apagada."))
+        self.assertEqual(([l["id"] for l in q["listas"]], t), (["energia", "comodos", "placar"], "Quadro da Tela cheia: lista «Internet» apagada."))
         for args, parte in (({}, "Nada a mudar"), ({"sensores": ["sensor.cpu"]}, "Falta a lista"), ({"lista": "Nova"}, "mande os sensores"),
                             ({"lista": "Nova", "apagar": True}, "Não há a lista"), ({"lista": "energia", "apagar": True}, "não se apaga"),
-                            ({"lista": "energia", "sensores": ["sensor.cpu"]}, "sozinha"), ({"lista": "energia", "novo_nome": "X"}, "não muda de nome"),
+                            ({"lista": "energia", "sensores": ["sensor.cpu"]}, "Não achei"), ({"lista": "energia", "novo_nome": "X"}, "não muda de nome"),
+                            ({"lista": "placar", "sensores": ["sensor.geladeira"]}, "não tem sensores"), ({"lista": "Internet2", "automatico": True}, "Não há a lista"),
+                            ({"lista": "energia", "bloco": "cima"}, "esquerda ou meio"), ({"bloco": "meio"}, "Falta a lista"),
+                            ({"segundos_meio": 7}, "segundos_meio"),
                             ({"segundos": 45}, "segundos"), ({"lista": "Nova", "sensores": ["sensor"]}, "Mais de um sensor"),
                             ({"lista": "Nova", "sensores": ["não existe"]}, "Não achei"), ({"lista": "Nova", "sensores": "x"}, "De 1 a 8")):
             with self.assertRaises(ValueError) as cm:
@@ -110,6 +118,101 @@ class TestQuadro(unittest.TestCase):
         self.assertIn("Já há uma lista", str(cm.exception))
 
 
+# 1.50.0: a Energia do Home Assistant (inventada): dois aparelhos de cima e um dentro do chuveiro (não soma de novo); a
+# geladeira sem a potência guardada (o servidor acha a do mesmo aparelho)
+ENERGIA = {"device_consumption": [
+    {"stat_consumption": "sensor.chuveiro_kwh", "stat_rate": "sensor.chuveiro", "name": "Banho"},
+    {"stat_consumption": "sensor.geladeira_kwh"},
+    {"stat_consumption": "sensor.resistencia_kwh", "stat_rate": "sensor.tomada", "included_in_stat": "sensor.chuveiro_kwh"},
+    {"stat_consumption": "sensor.sumiu_kwh", "stat_rate": "sensor.nao_existe"},
+    {"stat_consumption": "sensor.repetido_kwh", "stat_rate": "sensor.chuveiro"}, "lixo"]}
+MEDIDOR = {"entity_id": "sensor.casa_toda", "state": "3000", "attributes": dict(W, friendly_name="Casa toda")}
+
+
+class TestEnergia150(unittest.TestCase):
+    def test_os_aparelhos_da_energia(self):
+        ap = Q.aparelhos(ENERGIA, ESTADOS, {"sensor.geladeira_kwh": "sensor.geladeira"})
+        self.assertEqual(ap, [{"id": "sensor.chuveiro", "nome": "Banho", "topo": True}, {"id": "sensor.geladeira", "nome": "Geladeira", "topo": True},
+                              {"id": "sensor.tomada", "nome": "Tomada", "topo": False}])
+        self.assertEqual(Q.aparelhos(None, ESTADOS), [])
+        self.assertEqual(Q.aparelhos({"device_consumption": "x"}, ESTADOS), [])
+
+    def test_o_automatico_usa_a_energia_e_nao_soma_o_medidor(self):
+        est = ESTADOS + [MEDIDOR]
+        ap = Q.aparelhos(ENERGIA, est, {"sensor.geladeira_kwh": "sensor.geladeira"})
+        p = Q.paginas(None, est, AREAS, ap)
+        self.assertEqual(p[0]["linhas"], [{"nome": "Agora", "valor": "1,29 kW", "destaque": True}, {"nome": "Banho", "valor": "1,20 kW", "n": 1200.0},
+                                          {"nome": "Geladeira", "valor": "92 W", "n": 92.0}], "o medidor da casa e o de dentro do chuveiro ficam de fora")
+        sem = Q.paginas(None, est, AREAS)
+        self.assertEqual(sem[0]["linhas"][0]["valor"], "4,29 kW", "sem a Energia, todos os de potência (como antes)")
+        self.assertIn("automática: os aparelhos da Energia do Home Assistant", Q.texto(None, est, AREAS, ap))
+
+    def test_a_pronta_com_os_sensores_escolhidos(self):
+        est = ESTADOS + [MEDIDOR, {"entity_id": "sensor.sem_classe", "state": "40", "attributes": {"friendly_name": "Sem classe", "unit_of_measurement": "W"}}]
+        q = Q.conferir({"segundos_meio": 15, "listas": [{"id": "energia", "pronta": "energia", "bloco": "meio", "sensores": ["sensor.casa_toda", "sensor.sem_classe"]},
+                                                         {"id": "placar", "pronta": "placar", "bloco": "esquerda", "sensores": ["sensor.casa_toda"]}]})
+        self.assertEqual((q["segundos_meio"], q["listas"][0]["bloco"], q["listas"][0]["sensores"], q["listas"][1]["bloco"], q["listas"][1]["sensores"]),
+                         (15, "meio", [{"id": "sensor.casa_toda"}, {"id": "sensor.sem_classe"}], "esquerda", []), "o Placar não guarda sensores")
+        p = Q.paginas(q, est, AREAS, Q.aparelhos(ENERGIA, est))
+        self.assertEqual(p[0]["linhas"], [{"nome": "Agora", "valor": "3,04 kW", "destaque": True}, {"nome": "Casa toda", "valor": "3,00 kW", "n": 3000.0},
+                                          {"nome": "Sem classe", "valor": "40 W", "n": 40.0}], "os escolhidos valem, também sem o device_class")
+        self.assertEqual([(x["id"], x["bloco"]) for x in p], [("energia", "meio"), ("placar", "esquerda"), ("comodos", "esquerda")])
+        self.assertIn("(pronta, com 2 sensores escolhidos)", Q.texto(q, est, AREAS))
+        self.assertIn("(pronta, com 1 sensor escolhido)", Q.texto(dict(q, listas=[dict(q["listas"][0], sensores=[{"id": "sensor.casa_toda"}])]), est, AREAS))
+        for q, parte in (({"listas": [{"pronta": "energia", "sensores": ["binary_sensor.porta"]}]}, "só sensores de potência"),
+                         ({"listas": [{"pronta": "energia", "sensores": "x"}]}, "Até 40"),
+                         ({"listas": [{"pronta": "energia", "sensores": [f"sensor.s{i}" for i in range(41)]}]}, "Até 40"),
+                         ({"listas": [{"pronta": "energia", "bloco": "cima"}]}, "esquerda ou no do meio"), ({"segundos_meio": 7, "listas": []}, "15 s")):
+            with self.assertRaises(ValueError) as cm:
+                Q.conferir(q)
+            self.assertIn(parte, str(cm.exception))
+
+    def test_barras_so_com_a_mesma_unidade(self):
+        t = {"entity_id": "sensor.t2", "state": "19", "attributes": {"friendly_name": "Quarto", "unit_of_measurement": "°C"}}
+        q = Q.limpar({"listas": [{"id": "q1", "nome": "Temperaturas", "sensores": ["sensor.temp", "sensor.t2"]},
+                                 {"id": "q2", "nome": "Mistura", "sensores": ["sensor.temp", "sensor.cpu"]},
+                                 {"id": "q3", "nome": "Uma", "sensores": ["sensor.temp"]},
+                                 {"id": "q4", "nome": "Com porta", "sensores": ["sensor.temp", "binary_sensor.porta"]},
+                                 {"id": "q5", "nome": "Sumiu", "sensores": ["sensor.temp", "sensor.sumiu"]}]})
+        p = {x["id"]: x for x in Q.paginas(q, ESTADOS + [t], AREAS)}
+        self.assertEqual([l.get("n") for l in p["q1"]["linhas"]], [23.46, 19.0])
+        for i in ("q2", "q3", "q4", "q5"):
+            self.assertTrue(all("n" not in l for l in p[i]["linhas"]), i)
+        zero = {"entity_id": "sensor.z", "state": "0", "attributes": {"unit_of_measurement": "W"}}
+        neg = {"entity_id": "sensor.n", "state": "-3", "attributes": {"unit_of_measurement": "W"}}
+        for par in ([zero, zero], [zero, neg]):
+            linhas = [{"nome": "a"}, {"nome": "b"}]
+            Q._barras(linhas, par)
+            self.assertTrue(all("n" not in l for l in linhas))
+
+    def test_sensores_de_potencia_para_escolher(self):
+        est = ESTADOS + [MEDIDOR]
+        self.assertEqual([s["id"] for s in Q.sensores(est, "", AREAS, potencia=True)], ["sensor.caido", "sensor.casa_toda", "sensor.chuveiro", "sensor.geladeira", "sensor.tomada"])
+
+    def test_mudar_as_prontas_pela_ia(self):
+        est = ESTADOS + [MEDIDOR]
+        q, t = Q.mudar(None, {"lista": "Energia agora", "sensores": ["Casa toda", "sensor.chuveiro"], "bloco": "meio", "segundos_meio": 30}, est)
+        e = q["listas"][0]
+        self.assertEqual((e["sensores"], e["bloco"], q["segundos_meio"]), ([{"id": "sensor.casa_toda"}, {"id": "sensor.chuveiro"}], "meio", 30))
+        self.assertEqual(t, "Quadro da Tela cheia: troca no meio a cada 30 s; «Energia agora» com 2 sensores; «Energia agora» no bloco do meio.")
+        q, t = Q.mudar(q, {"lista": "energia", "automatico": True, "bloco": "esquerda"}, est)
+        self.assertEqual((q["listas"][0]["sensores"], q["listas"][0]["bloco"]), ([], "esquerda"))
+        self.assertIn("com todos os sensores de potência", t)
+        self.assertIn("no bloco da esquerda", t)
+        q, t = Q.mudar(q, {"lista": "Placar", "bloco": "esquerda"}, est)
+        self.assertEqual(q["listas"][2]["bloco"], "esquerda")
+        q, _ = Q.mudar(q, {"lista": "Rede", "sensores": ["sensor.cpu"]}, est)
+        for args, parte in (({"lista": "Rede", "automatico": True}, "só nas listas prontas"), ({"lista": "Placar", "automatico": True}, "não tem sensores"),
+                            ({"lista": "energia", "sensores": [f"sensor.x{i}" for i in range(41)]}, "Não achei")):
+            with self.assertRaises(ValueError) as cm:
+                Q.mudar(q, args, est)
+            self.assertIn(parte, str(cm.exception), args)
+        muitos = [{"entity_id": f"sensor.p{i}", "state": "1", "attributes": dict(W, friendly_name=f"P{i}")} for i in range(41)]
+        with self.assertRaises(ValueError) as cm:
+            Q.mudar(q, {"lista": "energia", "sensores": [f"sensor.p{i}" for i in range(41)]}, muitos)
+        self.assertIn("De 1 a 40", str(cm.exception))
+
+
 class TestNoServidor(Base):
     def get(self, caminho):
         st, corpo = pedir(self.url + caminho, cab=self.CAB)
@@ -123,21 +226,27 @@ class TestNoServidor(Base):
         st, e = self.get("/api/estado")
         self.assertEqual((e["quadro"]["ligado"], e["quadro"]["segundos"], e["quadro"]["disponivel"], e["quadro"]["tempos"], e["quadro"]["max_sensores"]), (True, 60, True, [15, 30, 60, 120, 300], 8))
         st, r = self.get("/api/quadro")
-        self.assertEqual((st, r["segundos"], [p["titulo"] for p in r["paginas"]]), (200, 60, ["Energia agora", "Energia por cômodo"]), "no computador, os sensores de exemplo")
+        self.assertEqual((st, r["segundos"], [p["titulo"] for p in r["paginas"]]), (200, 60, ["Energia agora", "Energia por cômodo", "Placar"]), "no computador, os sensores de exemplo")
+        self.assertEqual(r["paginas"][0]["linhas"][0], {"nome": "Agora", "valor": "1,35 kW", "destaque": True},
+                         "1.50.0: os aparelhos da Energia de exemplo, sem o medidor da casa toda")
+        self.assertEqual(r["segundos_meio"], 60)
+        st, r = self.get("/api/quadro/sensores?tipo=potencia")
+        self.assertEqual(([s["id"] for s in r["sensores"]], [a["nome"] for a in r["automatico"]]),
+                         (["sensor.casa_toda_potencia", "sensor.chuveiro_potencia", "sensor.geladeira_potencia", "sensor.tv_potencia"], ["Chuveiro", "Geladeira", "TV da sala"]))
         st, r = self.get("/api/quadro/sensores?q=roteador")
         self.assertEqual([s["id"] for s in r["sensores"]], ["sensor.roteador_clientes", "sensor.roteador_cpu"])
         q = dict(e["quadro"], segundos=15, listas=e["quadro"]["listas"] + [{"id": "q1", "nome": "Rede", "ligada": True, "sensores": [{"id": "sensor.roteador_cpu", "nome": "CPU"}]}])
         st, e = self.post("/api/config", {"quadro": q})
         self.assertEqual((st, e["quadro"]["segundos"], e["quadro"]["listas"][-1]["sensores"]), (200, 15, [{"id": "sensor.roteador_cpu", "nome": "CPU"}]))
-        self.assertEqual(self.get("/api/quadro")[1]["paginas"][-1], {"id": "q1", "titulo": "Rede", "linhas": [{"nome": "CPU", "valor": "20%"}]})
+        self.assertEqual(self.get("/api/quadro")[1]["paginas"][-1], {"id": "q1", "titulo": "Rede", "bloco": "esquerda", "linhas": [{"nome": "CPU", "valor": "20%"}]})
         st, r = self.post("/api/config", {"quadro": dict(q, listas=[{"nome": "Vazia", "sensores": []}])})
         self.assertEqual(st, 400)
         self.assertIn("pelo menos um sensor", r["erro"])
         st, e = self.post("/api/config", {"quadro": dict(q, ligado=False)})
-        self.assertEqual(self.get("/api/quadro")[1], {"ligado": False, "segundos": 15, "paginas": []})
+        self.assertEqual(self.get("/api/quadro")[1], {"ligado": False, "segundos": 15, "segundos_meio": 60, "paginas": []})
 
     def test_ferramentas_da_ia(self):
-        self.assertIn("- Energia agora (pronta): Agora 1,35 kW", S.quadro_texto())
+        self.assertIn("- Energia agora (pronta, automática: os aparelhos da Energia do Home Assistant): Agora 1,35 kW", S.quadro_texto())
         self.assertEqual(S.quadro_mudar({"lista": "Rede", "sensores": ["Roteador Uso do CPU"]}), "Quadro da Tela cheia: lista «Rede» criada; «Rede» com 1 sensor.")
         self.assertEqual(S.ler_config()["quadro"]["listas"][-1]["sensores"], [{"id": "sensor.roteador_cpu"}])
         with self.assertRaises(ValueError):
@@ -171,3 +280,189 @@ class TestNoServidor(Base):
             self.assertEqual(S.quadro_estados()[0], [])
         with mock.patch.object(S, "DEV", False):
             self.assertEqual(S.quadro_estados(), ([], {}))
+
+
+class HAWSFalso:
+    """1.50.0: um Home Assistant de mentira só com o WebSocket (o aperto de mão, a autenticação e um comando)."""
+
+    def __init__(self, resultado=None, sucesso=True, auth="auth_ok", http101=True, ping=False, grande=False):
+        import socket
+        import threading
+        self.resultado, self.sucesso, self.auth, self.http101, self.ping, self.grande = resultado, sucesso, auth, http101, ping, grande
+        self.cmds = []
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(4)
+        self.url = f"ws://127.0.0.1:{self.srv.getsockname()[1]}/api/websocket"
+        threading.Thread(target=self._laco, daemon=True).start()
+
+    def _laco(self):
+        while True:
+            try:
+                s, _ = self.srv.accept()
+            except OSError:
+                return
+            try:
+                self._atender(s)
+            except Exception:  # noqa: BLE001
+                pass
+            finally:
+                s.close()
+
+    @staticmethod
+    def _quadro(dados, op=1):
+        import struct
+        n = len(dados)
+        cab = bytes([0x80 | op]) + (bytes([n]) if n < 126 else bytes([126]) + struct.pack(">H", n) if n < 65536 else bytes([127]) + struct.pack(">Q", n))
+        return cab + dados
+
+    def _atender(self, s):
+        import base64
+        import hashlib
+        import struct
+        buf = bytearray()
+
+        def receber(n):
+            while len(buf) < n:
+                p = s.recv(65536)
+                if not p:
+                    raise ConnectionError
+                buf.extend(p)
+            out = bytes(buf[:n])
+            del buf[:n]
+            return out
+
+        def ler():
+            b1, b2 = receber(2)
+            n = b2 & 0x7F
+            n = struct.unpack(">H", receber(2))[0] if n == 126 else struct.unpack(">Q", receber(8))[0] if n == 127 else n
+            m = receber(4)
+            return b1 & 0x0F, bytes(c ^ m[i % 4] for i, c in enumerate(receber(n)))
+        pedido = b""
+        while b"\r\n\r\n" not in pedido:
+            pedido += s.recv(4096)
+        if not self.http101:
+            s.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+            return
+        chave = next(l.split(b":", 1)[1].strip() for l in pedido.split(b"\r\n") if l.lower().startswith(b"sec-websocket-key"))
+        aceite = base64.b64encode(hashlib.sha1(chave + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest())
+        s.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + aceite + b"\r\n\r\n"
+                  + self._quadro(json.dumps({"type": "auth_required"}).encode()))
+        ler()
+        s.sendall(self._quadro(json.dumps({"type": self.auth}).encode()))
+        if self.auth != "auth_ok":
+            return
+        op, dados = ler()
+        cmd = json.loads(dados)
+        self.cmds.append(cmd)
+        if self.ping:
+            s.sendall(self._quadro(b"oi", 9))
+            ler()  # o pong
+        res = {"id": 99, "type": "event"}
+        s.sendall(self._quadro(json.dumps(res).encode()))
+        r = {"id": cmd["id"], "type": "result", "success": self.sucesso, "result": self.resultado,
+             **({} if self.sucesso else {"error": {"message": "Sem a Energia."}})}
+        corpo = json.dumps(r).encode()
+        if self.grande:  # em dois pedaços (o primeiro sem o FIN) e com o tamanho de 16 bits
+            corpo = corpo + b" " * 200
+            meio = len(corpo) // 2
+            s.sendall(bytes([0x01, 126]) + struct.pack(">H", meio) + corpo[:meio])
+            s.sendall(bytes([0x80, 126]) + struct.pack(">H", len(corpo) - meio) + corpo[meio:])
+        else:
+            s.sendall(self._quadro(corpo))
+        try:
+            ler()  # o fechar
+        except Exception:  # noqa: BLE001
+            pass
+
+    def fechar(self):
+        self.srv.close()
+
+
+class TestHAWS(unittest.TestCase):
+    def test_um_comando(self):
+        import haws
+        f = HAWSFalso(resultado=ENERGIA, ping=True, grande=True)
+        self.addCleanup(f.fechar)
+        self.assertEqual(haws.comando(f.url, "chave", {"type": "energy/get_prefs"}), ENERGIA)
+        self.assertEqual(f.cmds, [{"id": 1, "type": "energy/get_prefs"}])
+        grande = {"x": "a" * 70000}
+        f2 = HAWSFalso(resultado=grande)
+        self.addCleanup(f2.fechar)
+        self.assertEqual(haws.comando(f2.url, "chave", {"type": "x", "dado": "b" * 70000}), grande, "64 bits nos dois sentidos")
+
+    def test_o_que_da_errado(self):
+        import haws
+        for falso, parte in ((HAWSFalso(sucesso=False), "Sem a Energia"), (HAWSFalso(auth="auth_invalid"), "recusou o acesso"),
+                             (HAWSFalso(http101=False), "não aceitou")):
+            self.addCleanup(falso.fechar)
+            with self.assertRaises(haws.ErroWS) as cm:
+                haws.comando(falso.url, "chave", {"type": "energy/get_prefs"})
+            self.assertIn(parte, str(cm.exception))
+        import socket
+        livre = socket.socket()
+        livre.bind(("127.0.0.1", 0))
+        porta = livre.getsockname()[1]
+        livre.close()
+        with self.assertRaises(OSError):
+            haws.comando(f"ws://127.0.0.1:{porta}/", "chave", {"type": "x"}, timeout=2)
+
+    def test_a_conexao_que_cai(self):
+        import socket
+        import threading
+        import haws
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(2)
+        self.addCleanup(srv.close)
+
+        def cai(antes):
+            s, _ = srv.accept()
+            while b"\r\n\r\n" not in s.recv(4096):
+                pass
+            s.sendall(antes)
+            s.close()
+        url = f"ws://127.0.0.1:{srv.getsockname()[1]}/"
+        for antes, parte in ((b"", "não aceitou"), (b"HTTP/1.1 101 OK\r\n\r\n", "fechou a conexão"), (b"HTTP/1.1 101 OK\r\n\r\n\x88\x00", "fechou a conexão")):
+            t = threading.Thread(target=cai, args=(antes,))
+            t.start()
+            with self.assertRaises(haws.ErroWS) as cm:
+                haws.comando(url, "chave", {"type": "x"}, timeout=3)
+            self.assertIn(parte, str(cm.exception))
+            t.join()
+
+
+class TestEnergiaNoServidor(Base):
+    def test_a_energia_do_home_assistant(self):
+        from unittest import mock
+        f = HAWSFalso(resultado=ENERGIA)
+        self.addCleanup(f.fechar)
+        S._energia_cache.update(t=0.0, v=None)
+        self.addCleanup(S._energia_cache.update, t=0.0, v=None)
+        modelos = []
+
+        def texto(caminho, corpo, timeout=15):
+            modelos.append(corpo["template"])
+            return "sensor.geladeira_kwh|sensor.geladeira\nsensor.geladeira_kwh|sensor.outro\nlixo\n"
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_WS", f.url), mock.patch.object(S, "ha_texto", texto):
+            prefs, do_ap = S.energia_prefs()
+            self.assertEqual((prefs, do_ap), (ENERGIA, {"sensor.geladeira_kwh": "sensor.geladeira"}))
+            self.assertIn('["sensor.geladeira_kwh"]', modelos[0], "só pergunta pela potência dos que não a guardam")
+            S.energia_prefs()
+            self.assertEqual(len(f.cmds), 1, "guardada por 5 minutos")
+            self.assertEqual([a["id"] for a in S.quadro_energia(ESTADOS)], ["sensor.chuveiro", "sensor.geladeira", "sensor.tomada"])
+        g = HAWSFalso(sucesso=False)
+        self.addCleanup(g.fechar)
+        S._energia_cache.update(t=0.0, v=None)
+
+        def falha(*a, **k):
+            raise OSError("fora do ar")
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_WS", g.url), mock.patch.object(S, "ha_texto", falha):
+            self.assertEqual(S.energia_prefs(), ({}, {}), "sem a Energia, nada")
+        S._energia_cache.update(t=0.0, v=None)
+        h = HAWSFalso(resultado={"device_consumption": [{"stat_consumption": "sensor.a_kwh"}]})
+        self.addCleanup(h.fechar)
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_WS", h.url), mock.patch.object(S, "ha_texto", falha):
+            self.assertEqual(S.energia_prefs()[1], {}, "o modelo falhou: sem a potência do aparelho")
+        with mock.patch.object(S, "DEV", False):
+            self.assertEqual(S.energia_prefs(), ({}, {}))

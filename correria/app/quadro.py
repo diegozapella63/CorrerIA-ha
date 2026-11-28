@@ -1,6 +1,10 @@
 """1.47.0: o Quadro da Tela cheia. Listas de sensores do Home Assistant que se alternam num cartão do painel (embaixo, à
 esquerda): duas prontas (Energia agora e Por cômodo, pelos sensores de potência) e as que a pessoa cria, com os sensores que
-ela escolhe. Só lê o Home Assistant; a escolha fica no config.json (`quadro`). Só biblioteca padrão."""
+ela escolhe. Só lê o Home Assistant; a escolha fica no config.json (`quadro`). Só biblioteca padrão.
+
+1.50.0 (o dono: "os dois blocos serão totalmente configuráveis, vou poder jogar o energia agora para rolar junto com o
+placar"): dois blocos, o da esquerda e o do meio (onde fica o Placar da CronologIA), cada um com o seu tempo de troca
+(segundos e segundos_meio); cada lista diz em qual está (bloco), e o Placar é mais uma lista pronta (a CronologIA desenha)."""
 import re
 import secrets
 
@@ -9,11 +13,20 @@ from casa import _br, _num, dobrar, estado_txt
 SEGUNDOS = (15, 30, 60, 120, 300)
 MAX_LISTAS = 12
 MAX_SENSORES = 8
+MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
 MAX_NOME = 40
 ID_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 FORA = ("person", "device_tracker", "zone", "update", "automation", "script", "scene", "tts", "stt", "conversation", "ai_task", "notify", "persistent_notification")
-PRONTAS = (("energia", "Energia agora"), ("comodos", "Energia por cômodo"))
-PADRAO = {"ligado": True, "segundos": 60, "listas": [{"id": p, "nome": n, "pronta": p, "ligada": True, "sensores": []} for p, n in PRONTAS]}
+PRONTAS = (("energia", "Energia agora"), ("comodos", "Energia por cômodo"), ("placar", "Placar"))
+BLOCOS = ("esquerda", "meio")
+BLOCO_PRONTA = {"placar": "meio"}  # onde cada pronta começa
+
+
+def _pronta(p, n):
+    return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esquerda"), "ligada": True, "sensores": []}
+
+
+PADRAO = {"ligado": True, "segundos": 60, "segundos_meio": 60, "listas": [_pronta(p, n) for p, n in PRONTAS]}
 
 
 def _nome(v, falta):
@@ -34,30 +47,33 @@ def limpar(q):
         lid = pronta or str(l.get("id") or "")
         if not re.match(r"^[a-z0-9]{1,16}$", lid) or lid in vistos or (not pronta and lid in dict(PRONTAS)):
             continue
-        sens = []
-        for s in l.get("sensores") if isinstance(l.get("sensores"), list) and not pronta else []:
+        sens, teto = [], 0 if pronta == "placar" else MAX_PRONTA if pronta else MAX_SENSORES
+        for s in l.get("sensores") if isinstance(l.get("sensores"), list) else []:
             s = {"id": s} if isinstance(s, str) else s
-            if isinstance(s, dict) and ID_RE.match(str(s.get("id") or "")) and len(sens) < MAX_SENSORES and all(x["id"] != s["id"] for x in sens):
+            if isinstance(s, dict) and ID_RE.match(str(s.get("id") or "")) and (not pronta or s["id"].startswith("sensor.")) \
+                    and len(sens) < teto and all(x["id"] != s["id"] for x in sens):
                 nome = " ".join(str(s.get("nome") or "").split())[:MAX_NOME]
                 sens.append({"id": s["id"], **({"nome": nome} if nome else {})})
         nome = dict(PRONTAS)[pronta] if pronta else " ".join(str(l.get("nome") or "").split())[:MAX_NOME]
         if not nome:
             continue
         vistos.add(lid)
-        listas.append({"id": lid, "nome": nome, **({"pronta": pronta} if pronta else {}), "ligada": l.get("ligada") is not False, "sensores": sens})
+        bloco = l.get("bloco") if l.get("bloco") in BLOCOS else BLOCO_PRONTA.get(pronta, "esquerda")
+        listas.append({"id": lid, "nome": nome, **({"pronta": pronta} if pronta else {}), "bloco": bloco, "ligada": l.get("ligada") is not False, "sensores": sens})
     for p, n in PRONTAS:
         if p not in vistos:
-            listas.append({"id": p, "nome": n, "pronta": p, "ligada": True, "sensores": []})
-    seg = q.get("segundos")
-    return {"ligado": q.get("ligado") is not False, "segundos": seg if seg in SEGUNDOS and not isinstance(seg, bool) else 60, "listas": listas}
+            listas.append(_pronta(p, n))
+    seg = lambda v: v if v in SEGUNDOS and not isinstance(v, bool) else 60  # noqa: E731
+    return {"ligado": q.get("ligado") is not False, "segundos": seg(q.get("segundos")), "segundos_meio": seg(q.get("segundos_meio")), "listas": listas}
 
 
 def conferir(q):
     """O quadro que a tela manda: ValueError diz o que não vale (o limpar tiraria calado)."""
     if not isinstance(q, dict):
         raise ValueError("O quadro veio num formato que não vale.")
-    if "segundos" in q and (q["segundos"] not in SEGUNDOS or isinstance(q["segundos"], bool)):
-        raise ValueError("Escolha 15 s, 30 s, 1, 2 ou 5 minutos.")
+    for k in ("segundos", "segundos_meio"):
+        if k in q and (q[k] not in SEGUNDOS or isinstance(q[k], bool)):
+            raise ValueError("Escolha 15 s, 30 s, 1, 2 ou 5 minutos.")
     listas = q.get("listas")
     if not isinstance(listas, list) or len(listas) > MAX_LISTAS:
         raise ValueError(f"Até {MAX_LISTAS} listas.")
@@ -65,7 +81,17 @@ def conferir(q):
     for l in listas:
         if not isinstance(l, dict):
             raise ValueError("Uma lista veio num formato que não vale.")
+        if "bloco" in l and l["bloco"] not in BLOCOS:
+            raise ValueError("Cada lista fica no bloco da esquerda ou no do meio.")
         if l.get("pronta"):
+            # 1.50.0: a pronta também escolhe os sensores (nenhum: todos os de potência, sozinha)
+            sens = l.get("sensores", [])
+            if not isinstance(sens, list) or len(sens) > MAX_PRONTA:
+                raise ValueError(f"Até {MAX_PRONTA} sensores numa lista pronta.")
+            for s in sens:
+                sid = s if isinstance(s, str) else (s or {}).get("id") if isinstance(s, dict) else None
+                if not ID_RE.match(str(sid or "")) or not str(sid).startswith("sensor."):
+                    raise ValueError("Numa lista pronta, só sensores de potência do Home Assistant.")
             continue
         nome = _nome(l.get("nome"), "Dê um nome à lista.")
         if dobrar(nome) in nomes:
@@ -104,15 +130,46 @@ def valor(s):
     return estado_txt(s)
 
 
-def _potencias(estados):
-    """[(nome, id, W)] dos sensores de potência que respondem, do maior para o menor."""
-    out = []
+def _de_potencia(s):
+    """Um sensor que mede potência (W ou kW), pela unidade: o device_class às vezes falta."""
+    a = s.get("attributes") or {}
+    return str(s.get("entity_id", "")).startswith("sensor.") and str(a.get("unit_of_measurement") or "") in ("W", "kW")
+
+
+def aparelhos(prefs, estados, do_aparelho=None):
+    """1.50.0 (o dono: "usar o mesmo do energy flow"): os aparelhos da Energia do Home Assistant (Configurações › Painéis ›
+    Energia › Aparelhos individuais; os mesmos do Energy flow), cada um com o sensor de potência dele: [{id, nome, topo}].
+    A potência é a que a Energia guarda com o aparelho (stat_rate) ou, sem ela, um sensor em W do mesmo aparelho do Home
+    Assistant (do_aparelho: {sensor de energia: sensor de potência}). topo: não está dentro de outro (included_in_stat),
+    para a soma não contar duas vezes."""
+    por_id = {s.get("entity_id"): s for s in estados or [] if isinstance(s, dict)}
+    devs = [d for d in ((prefs or {}).get("device_consumption") if isinstance(prefs, dict) else None) or [] if isinstance(d, dict)]
+    consumos = {str(d.get("stat_consumption") or "") for d in devs}
+    out, vistos = [], set()
+    for d in devs:
+        cons = str(d.get("stat_consumption") or "")
+        pot = next((d[k] for k in ("stat_rate", "stat_power") if isinstance(d.get(k), str) and d[k]), None) or (do_aparelho or {}).get(cons)
+        e = por_id.get(pot)
+        if not e or not _de_potencia(e) or pot in vistos:
+            continue
+        vistos.add(pot)
+        nome = " ".join(str(d.get("name") or "").split()) or _nome_de(por_id.get(cons) or e)
+        pai = str(d.get("included_in_stat") or "")
+        out.append({"id": pot, "nome": nome[:60], "topo": not (pai and pai != cons and pai in consumos)})
+    return out
+
+
+def _potencias(estados, so=None, nomes=None):
+    """[(nome, id, W)] dos sensores de potência que respondem, do maior para o menor. so (1.50.0): os ids que valem (os
+    escolhidos, ou os aparelhos da Energia); sem eles, todos os que o Home Assistant diz que são de potência. nomes: o nome
+    de cada um na Energia."""
+    out, so, nomes = [], set(so or []), nomes or {}
     for s in estados:
         a = s.get("attributes") or {}
         un, w = str(a.get("unit_of_measurement") or ""), _num(s.get("state"))
-        if not str(s.get("entity_id", "")).startswith("sensor.") or a.get("device_class") != "power" or w is None or un not in ("W", "kW"):
+        if not _de_potencia(s) or w is None or (s["entity_id"] not in so if so else a.get("device_class") != "power"):
             continue
-        out.append((_nome_de(s), s["entity_id"], w * 1000 if un == "kW" else w))
+        out.append((nomes.get(s["entity_id"]) or _nome_de(s), s["entity_id"], w * 1000 if un == "kW" else w))
     return sorted(out, key=lambda x: -x[2])
 
 
@@ -120,9 +177,19 @@ def _w(w):
     return f"{_br(w / 1000, 2)} kW" if w >= 1000 else f"{_br(w, 0)} W"
 
 
-def paginas(q, estados, mapa=None):
-    """O que o painel mostra: [{id, titulo, linhas: [{nome, valor}]}], uma por lista ligada que tem o que mostrar."""
+def automatico(energia):
+    """(ids, nomes) do que uma lista pronta usa sem escolha: os aparelhos da Energia de cima (topo), ou nada (todos os de
+    potência)."""
+    topo = [a for a in energia or [] if a.get("topo")]
+    return [a["id"] for a in topo], {a["id"]: a["nome"] for a in topo}
+
+
+def paginas(q, estados, mapa=None, energia=None):
+    """O que o painel mostra: [{id, titulo, bloco, linhas: [{nome, valor, n?, destaque?}]}], uma por lista ligada que tem o
+    que mostrar, na ordem das listas. energia (1.50.0): os aparelhos da Energia do Home Assistant (aparelhos()), o automático
+    das prontas. O Placar vai como {id, titulo, bloco, placar: true}: a CronologIA desenha o dela."""
     q, mapa = limpar(q), mapa or {}
+    auto = automatico(energia)
     estados = [s for s in estados or [] if isinstance(s, dict)]
     if not q["ligado"]:
         return []
@@ -132,36 +199,60 @@ def paginas(q, estados, mapa=None):
         if not l["ligada"]:
             continue
         linhas = []
+        so, nomes = ([s["id"] for s in l["sensores"]], {}) if l["sensores"] else auto
+        if l.get("pronta") == "placar":
+            out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "placar": True})
+            continue
         if l.get("pronta") == "energia":
-            pot = _potencias(estados)
+            pot = _potencias(estados, so, nomes)
             if pot:
                 linhas = [{"nome": "Agora", "valor": _w(sum(p[2] for p in pot)), "destaque": True}]
-                linhas += [{"nome": n, "valor": _w(w)} for n, _, w in pot[:MAX_SENSORES - 1] if w > 0]
+                linhas += [{"nome": n, "valor": _w(w), "n": round(w, 1)} for n, _, w in pot[:MAX_SENSORES - 1] if w > 0]
         elif l.get("pronta") == "comodos":
             soma = {}
-            for _, eid, w in _potencias(estados):
+            for _, eid, w in _potencias(estados, so, nomes):
                 area = mapa.get(eid) or "Outros"
                 soma[area] = soma.get(area, 0) + w
             ordem = sorted((a for a in soma if a != "Outros"), key=lambda a: -soma[a]) + (["Outros"] if "Outros" in soma else [])
             if any(a != "Outros" for a in soma):
-                linhas = [{"nome": a, "valor": _w(soma[a])} for a in ordem[:MAX_SENSORES]]
+                linhas = [{"nome": a, "valor": _w(soma[a]), "n": round(soma[a], 1)} for a in ordem[:MAX_SENSORES]]
         else:
             for s in l["sensores"]:
                 e = por_id.get(s["id"])
                 linhas.append({"nome": s.get("nome") or (_nome_de(e) if e else s["id"]), "valor": valor(e) if e else "não existe mais"})
+            _barras(linhas, [por_id.get(s["id"]) for s in l["sensores"]])
         if linhas:
-            out.append({"id": l["id"], "titulo": l["nome"], "linhas": linhas})
+            out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas})
     return out
 
 
-def sensores(estados, busca="", mapa=None, limite=40):
-    """Os sensores para escolher: [{id, nome, valor, area}], pelo nome, o id ou a área (sem acento)."""
+def _barras(linhas, estados):
+    """1.50.0: as barras de uma lista da pessoa (o n de cada linha), só quando todos são números da mesma unidade, sem negativos:
+    potência com potência, temperatura com temperatura. Outra mistura fica sem barras."""
+    nums, uns = [], set()
+    for e in estados:
+        if not e:
+            return
+        n = _num(e.get("state"))
+        if n is None or n < 0 or e.get("entity_id", "").split(".")[0] not in ("sensor", "number", "input_number", "counter"):
+            return
+        nums.append(n)
+        uns.add(str((e.get("attributes") or {}).get("unit_of_measurement") or ""))
+    if len(nums) < 2 or len(uns) != 1 or not max(nums):
+        return
+    for l, n in zip(linhas, nums):
+        l["n"] = round(n, 3)
+
+
+def sensores(estados, busca="", mapa=None, limite=40, potencia=False):
+    """Os sensores para escolher: [{id, nome, valor, area}], pelo nome, o id ou a área (sem acento). potencia (1.50.0): só os
+    de potência, para as listas prontas da energia."""
     mapa, pal = mapa or {}, re.findall(r"[a-z0-9]{2,}", dobrar(busca))
     estados = [s for s in estados or [] if isinstance(s, dict)]
     out = []
     for s in estados:
         eid = str(s.get("entity_id") or "") if isinstance(s, dict) else ""
-        if not ID_RE.match(eid) or eid.split(".")[0] in FORA:
+        if not ID_RE.match(eid) or eid.split(".")[0] in FORA or (potencia and not _de_potencia(s)):
             continue
         nome, area = _nome_de(s), mapa.get(eid) or ""
         onde = dobrar(f"{nome} {eid.replace('_', ' ').replace('.', ' ')} {area}")
@@ -171,17 +262,27 @@ def sensores(estados, busca="", mapa=None, limite=40):
     return out[:limite]
 
 
-def texto(q, estados, mapa=None):
+def texto(q, estados, mapa=None, energia=None):
     """Para a IA (correria_quadro): as listas, ligadas ou não, com os sensores e os valores de agora."""
     q = limpar(q)
-    pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa)}
-    seg = q["segundos"]
-    out = [f"Quadro da Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; troca de lista a cada {seg} s." if seg < 60 else
-           f"Quadro da Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; troca de lista a cada {seg // 60} min."]
-    for l in q["listas"]:
-        p = pags.get(l["id"])
-        out.append(f"- {l['nome']}{' (pronta)' if l.get('pronta') else ''}{'' if l['ligada'] else ' (desligada)'}: "
-                   + ("; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"))
+    pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia)}
+    auto = "os aparelhos da Energia do Home Assistant" if automatico(energia)[0] else "todos os sensores de potência"
+    tempo = lambda v: f"{v} s" if v < 60 else f"{v // 60} min"  # noqa: E731
+    out = [f"Quadro da Tela cheia: {'ligado' if q['ligado'] else 'desligado'}. Dois blocos: o da esquerda troca de lista a cada "
+           f"{tempo(q['segundos'])} e o do meio (onde fica o Placar) a cada {tempo(q['segundos_meio'])}."]
+    for b, nome in (("esquerda", "Bloco da esquerda"), ("meio", "Bloco do meio")):
+        out.append(f"{nome}:")
+        for l in [l for l in q["listas"] if l["bloco"] == b] or [None]:
+            if l is None:
+                out.append("- nenhuma lista")
+                continue
+            p = pags.get(l["id"])
+            n = len(l["sensores"])
+            pronta = "" if not l.get("pronta") or l["pronta"] == "placar" else \
+                f" (pronta, com {n} sensor{'es' if n != 1 else ''} escolhido{'s' if n != 1 else ''})" if n else f" (pronta, automática: {auto})"
+            mostra = "o Placar da CronologIA" if l.get("pronta") == "placar" else \
+                "; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"
+            out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")
     return "\n".join(out)
 
 
@@ -208,11 +309,12 @@ def mudar(q, args, estados):
     if "ligado" in args:
         q["ligado"] = args["ligado"] is True
         feito.append("quadro ligado" if q["ligado"] else "quadro desligado")
-    if "segundos" in args:
-        if args["segundos"] not in SEGUNDOS or isinstance(args["segundos"], bool):
-            raise ValueError("segundos: 15, 30, 60, 120 ou 300.")
-        q["segundos"] = args["segundos"]
-        feito.append(f"troca a cada {args['segundos']} s")
+    for k, onde in (("segundos", "na esquerda"), ("segundos_meio", "no meio")):
+        if k in args:
+            if args[k] not in SEGUNDOS or isinstance(args[k], bool):
+                raise ValueError(f"{k}: 15, 30, 60, 120 ou 300.")
+            q[k] = args[k]
+            feito.append(f"troca {onde} a cada {args[k]} s")
     nome = " ".join(str(args.get("lista") or "").split())
     if nome:
         atual = next((l for l in q["listas"] if dobrar(l["nome"]) == dobrar(nome) or l["id"] == nome), None)
@@ -225,23 +327,29 @@ def mudar(q, args, estados):
             feito.append(f"lista «{atual['nome']}» apagada")
         else:
             if not atual:
-                if not args.get("sensores"):
+                if not args.get("sensores") or args.get("automatico") is True:
                     raise ValueError(f"Não há a lista «{nome}». Para criar, mande os sensores dela.")
                 if len(q["listas"]) >= MAX_LISTAS:
                     raise ValueError(f"Já há {MAX_LISTAS} listas.")
                 atual = {"id": novo_id(), "nome": _nome(nome, "Falta o nome."), "ligada": True, "sensores": []}
                 q["listas"].append(atual)
                 feito.append(f"lista «{atual['nome']}» criada")
-            if "sensores" in args:
-                if atual.get("pronta"):
-                    raise ValueError("Uma lista pronta escolhe os sensores sozinha.")
+            if atual.get("pronta") == "placar" and ("sensores" in args or args.get("automatico") is True):
+                raise ValueError("O Placar não tem sensores: só muda de bloco (bloco), liga e desliga.")
+            if args.get("automatico") is True:  # 1.50.0: a pronta volta a somar todos os sensores de potência
+                if not atual.get("pronta"):
+                    raise ValueError("automatico vale só nas listas prontas (Energia agora, Energia por cômodo).")
+                atual["sensores"] = []
+                feito.append(f"«{atual['nome']}» com todos os sensores de potência")
+            elif "sensores" in args:
+                pronta, teto = bool(atual.get("pronta")), MAX_PRONTA if atual.get("pronta") else MAX_SENSORES
                 ids = []
                 for v in args["sensores"] if isinstance(args["sensores"], list) else []:
-                    sid = achar_sensor(v, estados)
+                    sid = achar_sensor(v, [e for e in estados if isinstance(e, dict) and _de_potencia(e)] if pronta else estados)
                     if sid not in ids:
                         ids.append(sid)
-                if not ids or len(ids) > MAX_SENSORES:
-                    raise ValueError(f"De 1 a {MAX_SENSORES} sensores.")
+                if not ids or len(ids) > teto:
+                    raise ValueError(f"De 1 a {teto} sensores.")
                 antes = {s["id"]: s for s in atual["sensores"]}
                 atual["sensores"] = [antes.get(i, {"id": i}) for i in ids]
                 feito.append(f"«{atual['nome']}» com {len(ids)} sensor{'es' if len(ids) != 1 else ''}")
@@ -253,11 +361,16 @@ def mudar(q, args, estados):
                     raise ValueError(f"Já há uma lista «{novo}».")
                 atual["nome"] = novo
                 feito.append(f"agora se chama «{novo}»")
+            if "bloco" in args:
+                if args["bloco"] not in BLOCOS:
+                    raise ValueError("bloco: esquerda ou meio.")
+                atual["bloco"] = args["bloco"]
+                feito.append(f"«{atual['nome']}» no bloco {'da esquerda' if args['bloco'] == 'esquerda' else 'do meio'}")
             if "ligada" in args:
                 atual["ligada"] = args["ligada"] is True
                 feito.append(f"«{atual['nome']}» {'ligada' if atual['ligada'] else 'desligada'}")
-    elif any(k in args for k in ("sensores", "novo_nome", "ligada", "apagar")):
+    elif any(k in args for k in ("sensores", "novo_nome", "ligada", "apagar", "automatico", "bloco")):
         raise ValueError("Falta a lista (o nome dela).")
     if not feito:
-        raise ValueError("Nada a mudar: mande ligado, segundos ou uma lista (com sensores, novo_nome, ligada ou apagar).")
+        raise ValueError("Nada a mudar: mande ligado, segundos, segundos_meio ou uma lista (com sensores, automatico, bloco, novo_nome, ligada ou apagar).")
     return limpar(q), "Quadro da Tela cheia: " + "; ".join(feito) + "."

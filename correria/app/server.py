@@ -33,6 +33,7 @@ import casa
 import dados as copias  # com outro nome: aqui «dados» é nome de variável em vários lugares
 import fala
 import ferramentas
+import haws
 import ia
 import memoria_ia
 import mcp
@@ -72,6 +73,7 @@ DEV = os.environ.get("CORRERIA_DEV") == "1"            # no computador: a tela s
 LOG_HTTP = os.environ.get("CORRERIA_LOG_HTTP") != "0"   # no computador, cada pedido no registro (os testes desligam)
 TOKEN = os.environ.get("SUPERVISOR_TOKEN")
 HA_API = os.environ.get("CORRERIA_HA_API", "http://supervisor/core/api")
+HA_WS = os.environ.get("CORRERIA_HA_WS", "ws://supervisor/core/websocket")  # 1.50.0: a Energia (energy/get_prefs)
 GRAPH = os.environ.get("CORRERIA_GRAPH", whatsapp.GRAPH)
 PERMITIDOS = {"172.30.32.2", "127.0.0.1", "::1"}  # o painel do Home Assistant (ingress)
 CONFIG_ARQ = os.path.join(DATA_DIR, "config.json")
@@ -170,6 +172,12 @@ def ler_config():
            # 1.5.0: a casa do Home Assistant (o Assist) como um app, ligada de início; a Conversa da tela cheia recolhe
            # sozinha depois de recolher minutos sem uso (1, 3, 5 ou 10; 3 de início)
            "casa": c.get("casa") is not False, "recolher": c.get("recolher") if c.get("recolher") in RECOLHER else 3,
+           # 1.50.0 (o dono: "Tela cheia deve virar uma opção liga desliga"; "Rondas também"; "Por padrão desligado... por padrão
+           # o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado"): desligadas de início (migrar_opcoes)
+           "cheia": c.get("cheia") is True, "rondas_on": c.get("rondas_on") is True,
+           # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
+           # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
+           "ia_on": c.get("ia_on") is not False,
            # 1.7.0: as conversas paradas há mais de tantos dias saem sozinhas (0: nunca; 30 de início)
            "apagar_dias": c.get("apagar_dias") if c.get("apagar_dias") in APAGAR_DIAS else 30,
            # 1.19.0: avisar quando um cômodo fica sem ronda há mais de tantos dias (0: nunca; 30 de início; até 365)
@@ -270,6 +278,11 @@ def salvar_config(corpo):
             c["fala"] = corpo["fala"]
         if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro (a tela manda as listas todas)
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
+        for k in ("cheia", "rondas_on", "ia_on"):  # 1.50.0
+            if k in corpo:
+                if not isinstance(corpo[k], bool):
+                    raise ValueError("Ligado ou desligado.")
+                c[k] = corpo[k]
         if "recolher" in corpo:
             if corpo.get("recolher") not in RECOLHER:
                 raise ValueError("Tempo desconhecido.")
@@ -540,18 +553,22 @@ CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, l
 # 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a cada
 # x tempo"): o Quadro da Tela cheia também pela IA
 QUADRO_F = {"nome": "quadro", "titulo": "Quadro da Tela cheia", "grava": False, "apaga": False,
-            "descricao": "O Quadro da Tela cheia do CorrerIA (o cartão do painel que alterna listas de sensores do Home Assistant): se está "
-                         "ligado, de quanto em quanto tempo troca e cada lista com os sensores e os valores de agora.",
+            "descricao": "O Quadro da Tela cheia do CorrerIA: os dois blocos do painel que alternam listas (o da esquerda e o do meio, onde "
+                         "fica o Placar da CronologIA), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
             "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
 MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro da Tela cheia", "grava": True, "apaga": True,
-                  "descricao": "Muda o Quadro da Tela cheia: liga ou desliga (ligado), o tempo de cada lista (segundos: 15, 30, 60, 120 ou 300) e uma "
-                               "lista pelo nome (lista): com sensores (os ids ou os nomes, até 8; uma lista que não existe é criada), novo_nome, "
-                               "ligada (false tira do quadro sem apagar) ou apagar true. As listas prontas (Energia agora, Energia por cômodo) só "
-                               "ligam e desligam.",
+                  "descricao": "Muda o Quadro da Tela cheia: liga ou desliga (ligado), o tempo de troca de cada bloco (segundos, o da esquerda, e "
+                               "segundos_meio, o do meio: 15, 30, 60, 120 ou 300) e uma lista pelo nome (lista): com sensores (os ids ou os nomes, "
+                               "até 8; uma lista que não existe é criada), bloco (esquerda ou meio), novo_nome, ligada (false tira do quadro sem "
+                               "apagar) ou apagar true. As listas prontas: Energia agora e Energia por cômodo (sensores: só os de potência, até 40; "
+                               "automatico true volta aos aparelhos da Energia do Home Assistant) e o Placar (só muda de bloco, liga e desliga).",
                   "entrada": {"type": "object", "properties": {
                       "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "enum": list(quadro.SEGUNDOS)},
+                      "segundos_meio": {"type": "integer", "enum": list(quadro.SEGUNDOS)},
                       "lista": {"type": "string", "description": "O nome da lista."},
                       "sensores": {"type": "array", "items": {"type": "string"}, "description": "Os sensores da lista, na ordem: o id (sensor.x) ou o nome."},
+                      "automatico": {"type": "boolean", "description": "Numa lista pronta da energia: volta aos aparelhos da Energia do Home Assistant."},
+                      "bloco": {"type": "string", "enum": list(quadro.BLOCOS)},
                       "novo_nome": {"type": "string"}, "ligada": {"type": "boolean"}, "apagar": {"type": "boolean"}}, "additionalProperties": False}}
 RONDAS_F = {"nome": "rondas", "titulo": "Rondas da casa", "grava": False, "apaga": False,
             "descricao": "As rondas do CorrerIA (os roteiros pelos apps: a da casa, por cômodo, a da semana, a das finanças…): quando foi a "
@@ -579,11 +596,12 @@ OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, 
                          "das rondas (o horário e quem recebe) e as pessoas da casa. Mude com correria_mudar_opcoes."}
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
-                               "apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
+                               "tela_cheia (o botão da Tela cheia, com o painel da CronologIA) e rondas (as Rondas: o botão, o aviso e a ronda "
+                               "pelo WhatsApp), desligadas de início, apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
                                "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
                                "rondas atrasadas). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
                   "entrada": {"type": "object", "properties": {
-                      "casa": {"type": "boolean"}, "sensores": {"type": "boolean"},
+                      "casa": {"type": "boolean"}, "sensores": {"type": "boolean"}, "tela_cheia": {"type": "boolean"}, "rondas": {"type": "boolean"},
                       "apagar_conversas_dias": {"type": "integer", "enum": list(APAGAR_DIAS)},
                       "recolher_minutos": {"type": "integer", "enum": list(RECOLHER)},
                       "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"},
@@ -838,6 +856,29 @@ def esquecer_frase(v):
     return f"Apagada da Memória da IA: «{achadas[0].get('texto')}»."
 
 
+def rondas_ligadas(c=None):
+    """1.50.0: as Rondas valem com a chave delas e a IA ligadas (cada etapa lê os apps com a IA)."""
+    c = c or ler_config()
+    return c["rondas_on"] and c["ia_on"]
+
+
+IA_DESLIGADA = "A IA do CorrerIA está desligada (no Home Assistant, CorrerIA › Configurações › Integrações › IA)."
+
+
+def migrar_opcoes():
+    """1.50.0: a Tela cheia e as Rondas começam desligadas; uma casa que já usava fica como estava (uma vez só): a Tela cheia,
+    quem já mexeu nas opções dela (o Recolher ou o Quadro); as Rondas, quem já fez uma ou ligou um aviso."""
+    c = ler_json(CONFIG_ARQ)
+    if not c or ("cheia" in c and "rondas_on" in c):
+        return
+    if "cheia" not in c:
+        c["cheia"] = "recolher" in c or "quadro" in c
+    if "rondas_on" not in c:
+        c["rondas_on"] = bool(ler_json(RONDAS_ARQ).get("historico")) or any(v for v in (c.get("ronda_prazos") or {}).values()) \
+            or bool(c.get("ronda_dias"))
+    gravar_config(c)
+
+
 def migrar_lembrancas():
     """As lembranças que o CorrerIA guardava em /data vão para a memória de todos, uma vez; os arquivos de antes saem."""
     v = ler_json(LEMBRANCAS_ARQ).get("lista")
@@ -882,6 +923,7 @@ def _dados_trocados():
     for d in (RONDAS_ATIVAS, FOTOS, FEITOS, PASSOS):
         d.clear()
     SEM_ESTRUTURA.clear()
+    migrar_opcoes()
     migrar_lembrancas()  # um backup de antes da 1.31.0 traz as lembranças em /data
     montar_rondas()
 
@@ -1213,6 +1255,8 @@ def responder_texto(wa, de, pessoa, texto, ja_registrada=False):
         return
     if not ja_registrada:
         registrar("recebida", pessoa["nome"], texto)
+    if not ler_config()["ia_on"]:  # 1.50.0: sem a IA, não há quem responda
+        return enviar(wa, de, pessoa, IA_DESLIGADA, {"app": "_ia", "nome": "CorrerIA"})
     rw = ronda_whatsapp(de, pessoa, texto)  # 1.41.0: «ronda», «próxima», «voltar» e «sair»
     if rw:
         guardar_conversa(de, texto, rw[0], {"app": "_ia", "nome": "CorrerIA"})
@@ -1261,6 +1305,10 @@ def _lista_numerada(titulo, nomes, fim):
 def ronda_whatsapp(de, pessoa, texto):
     """Uma mensagem do WhatsApp que é das rondas: (a resposta, os botões) ou None (não é: segue para a IA)."""
     k = "wa:" + whatsapp.canonico(de)
+    if not rondas_ligadas():  # 1.50.0: as rondas desligadas: tudo segue para a IA
+        RONDAS_ATIVAS.pop(k, None)
+        RONDAS_WA.pop(k, None)
+        return None
     t = re.sub(r"\s+", " ", casa.dobrar(texto)).strip().rstrip(".!?").strip()
     r = RONDAS_ATIVAS.get(k)
     if r and time.time() - r.get("em", 0) > RONDA_WA_HORAS * 3600:
@@ -1899,11 +1947,12 @@ def estado():
         # 1.46.0: o preço do kWh é o da Conta de luz do GerencIA (kwh_gerencia: o GerencIA está ligado aqui)
         "casa": {"ligado": c["casa"], "disponivel": bool(TOKEN), "kwh_preco": kwh_do_gerencia(),
                  "kwh_gerencia": any(a["app"] == "gerencia" for a in APPS.lista())},
-        "recolher": c["recolher"], "apagar_dias": c["apagar_dias"],
+        "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
-        "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES, max_listas=quadro.MAX_LISTAS),
+        "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
+                       max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA),
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
-        "rondas": {"avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"],
+        "rondas": {"ligado": rondas_ligadas(c), "escolha": c["rondas_on"], "avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"],
                    **_atrasados_para_tela(ESTADO.get("rondas_atrasadas")),
                    "historico": [{"ronda": rondas.RONDAS[x["ronda"]]["nome"], "onde": x.get("onde") or "", "em": x["em"], "pessoa": x.get("pessoa") or "", "perguntas": x.get("perguntas") or 0} for x in historico_rondas()[-30:][::-1]]},
         "resumo": {"dia": c["resumo"], "semana": c["resumo_semana"], "hora": c["resumo_hora"], "para": c["resumo_para"]},  # 1.42.0
@@ -2133,6 +2182,8 @@ def conversar(corpo, pessoa, chave):
 
 def _conversar(corpo, pessoa, chave):
     """Uma mensagem da conversa da tela: texto e/ou um anexo ({nome, b64} em data URL). Devolve a conversa toda."""
+    if not ler_config()["ia_on"]:
+        raise ValueError(IA_DESLIGADA)
     texto = str(corpo.get("texto") or "").strip()[:2000]
     anexo = corpo.get("anexo") if isinstance(corpo.get("anexo"), dict) and corpo["anexo"].get("b64") else None
     if not texto and not anexo:
@@ -2409,6 +2460,8 @@ QUADRO_EXEMPLO = [
     {"entity_id": "sensor.geladeira_potencia", "state": "92", "attributes": {"friendly_name": "Geladeira", "device_class": "power", "unit_of_measurement": "W"}},
     {"entity_id": "sensor.chuveiro_potencia", "state": "1.2", "attributes": {"friendly_name": "Chuveiro", "device_class": "power", "unit_of_measurement": "kW"}},
     {"entity_id": "sensor.tv_potencia", "state": "58", "attributes": {"friendly_name": "TV da sala", "device_class": "power", "unit_of_measurement": "W"}},
+    # o medidor da casa toda (fora dos aparelhos da Energia): o automático não soma ele com os aparelhos
+    {"entity_id": "sensor.casa_toda_potencia", "state": "1.6", "attributes": {"friendly_name": "Casa toda Potência", "device_class": "power", "unit_of_measurement": "kW"}},
     {"entity_id": "sensor.roteador_clientes", "state": "12", "attributes": {"friendly_name": "Roteador Total de clientes"}},
     {"entity_id": "sensor.roteador_cpu", "state": "20.0", "attributes": {"friendly_name": "Roteador Uso do CPU", "unit_of_measurement": "%"}},
     {"entity_id": "sensor.sala_temperatura", "state": "23.4", "attributes": {"friendly_name": "Temperatura da sala", "device_class": "temperature", "unit_of_measurement": "°C"}},
@@ -2439,15 +2492,60 @@ def quadro_estados():
     return _quadro_cache["estados"] or [], _quadro_cache["areas"] or {}
 
 
+# 1.50.0 (o dono: "usar o mesmo do energy flow"): os aparelhos da Energia do Home Assistant são o automático das listas
+# prontas da energia. A Energia só vem pelo WebSocket (energy/get_prefs); guardada 5 minutos.
+ENERGIA_AP = '{%- for e in ids -%}{%- set d = device_id(e) -%}{%- if d -%}{%- for x in device_entities(d) -%}' \
+    "{%- if x.startswith('sensor.') and state_attr(x, 'unit_of_measurement') in ['W', 'kW'] -%}{{ e }}|{{ x }}\n{% endif -%}" \
+    "{%- endfor -%}{%- endif -%}{%- endfor -%}"
+QUADRO_ENERGIA_EXEMPLO = {"device_consumption": [{"stat_consumption": "sensor.chuveiro_energia", "stat_rate": "sensor.chuveiro_potencia", "name": "Chuveiro"},
+                                                 {"stat_consumption": "sensor.geladeira_energia", "stat_rate": "sensor.geladeira_potencia"},
+                                                 {"stat_consumption": "sensor.tv_energia", "stat_rate": "sensor.tv_potencia"}]}
+_energia_cache = {"t": 0.0, "v": None}
+
+
+def energia_prefs():
+    """A Energia do Home Assistant (energy/get_prefs) e {sensor de energia: sensor de potência do mesmo aparelho} dos que
+    não guardam a potência; sem o Home Assistant ou sem resposta, ({}, {})."""
+    if not TOKEN:
+        return (QUADRO_ENERGIA_EXEMPLO, {}) if DEV else ({}, {})
+    agora = time.time()
+    if _energia_cache["v"] is not None and agora - _energia_cache["t"] < 300:
+        return _energia_cache["v"]
+    try:
+        prefs = haws.comando(HA_WS, TOKEN, {"type": "energy/get_prefs"}) or {}
+    except Exception as e:  # noqa: BLE001 (sem a Energia configurada, o Home Assistant responde erro)
+        log(f"Quadro: a Energia do Home Assistant não veio ({e})")
+        prefs = {}
+    devs = [d for d in (prefs.get("device_consumption") if isinstance(prefs, dict) else None) or [] if isinstance(d, dict)]
+    falta = [d.get("stat_consumption") for d in devs if not d.get("stat_rate") and isinstance(d.get("stat_consumption"), str)]
+    do_ap = {}
+    if falta:
+        try:
+            for l in ha_texto("/template", {"template": "{% set ids = " + json.dumps(falta) + " %}" + ENERGIA_AP}).splitlines():
+                cons, _, pot = l.strip().partition("|")
+                if cons and pot:
+                    do_ap.setdefault(cons, pot)
+        except Exception as e:  # noqa: BLE001
+            log(f"Quadro: a potência dos aparelhos da Energia não veio ({e})")
+    _energia_cache.update(t=agora, v=(prefs if isinstance(prefs, dict) else {}, do_ap))
+    return _energia_cache["v"]
+
+
+def quadro_energia(est):
+    prefs, do_ap = energia_prefs()
+    return quadro.aparelhos(prefs, est, do_ap)
+
+
 def quadro_paginas():
     q = ler_config()["quadro"]
     est, mapa = quadro_estados() if q["ligado"] else ([], {})
-    return {"ligado": q["ligado"], "segundos": q["segundos"], "paginas": quadro.paginas(q, est, mapa)}
+    return {"ligado": q["ligado"], "segundos": q["segundos"], "segundos_meio": q["segundos_meio"],
+            "paginas": quadro.paginas(q, est, mapa, quadro_energia(est) if q["ligado"] else [])}
 
 
 def quadro_texto():
     est, mapa = quadro_estados()
-    return quadro.texto(ler_config()["quadro"], est, mapa)
+    return quadro.texto(ler_config()["quadro"], est, mapa, quadro_energia(est))
 
 
 def quadro_mudar(args):
@@ -2459,8 +2557,19 @@ def quadro_mudar(args):
     return txt
 
 
+RONDAS_DESLIGADAS = "As Rondas estão desligadas (Configurações › Opções › Rondas; ou correria_mudar_opcoes com rondas true, se a pessoa pedir)."
+
+
+def _rondas_ligadas():
+    """1.50.0: as ferramentas das rondas com as Rondas desligadas: ValueError, que a IA lê."""
+    if not rondas_ligadas():
+        raise ValueError(RONDAS_DESLIGADAS)
+
+
 def texto_rondas(pessoa=None, agora=None):
     """1.40.0: as rondas para a IA (a ferramenta correria_rondas): a última vez de cada uma, o aviso e as atrasadas."""
+    if not rondas_ligadas():
+        return RONDAS_DESLIGADAS
     disps = rondas.disponiveis(FERR, pessoa) if FERR.tem() else []
     if not disps:
         return "Nenhuma ronda disponível: ligue o CorrerIA nos apps (Mais › Configurações › Integrações)."
@@ -2510,23 +2619,24 @@ def texto_opcoes():
     """1.48.0: correria_opcoes."""
     c = ler_config()
     return json.dumps({
-        "casa": c["casa"], "sensores": c["sensores"], "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
+        "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "rondas": rondas_ligadas(c), "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
         "resumo_do_dia": c["resumo"], "resumo_da_semana": c["resumo_semana"], "horario_resumo": c["resumo_hora"],
         "resumo_para": _nomes_de(c["resumo_para"]), "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]),
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
-        "so_na_tela": "O WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
+        "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
 
 
 def mudar_opcoes(a):
     """1.48.0: correria_mudar_opcoes, pelo salvar_config da tela (o mesmo que confere e põe para andar)."""
     corpo, mud = {}, []
-    for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("resumo_do_dia", "resumo", "o Resumo do dia"),
-                      ("resumo_da_semana", "resumo_semana", "o Resumo da semana")):
+    for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("tela_cheia", "cheia", "a Tela cheia"),
+                      ("rondas", "rondas_on", "as Rondas"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana")):
         if k in a:
             if not isinstance(a[k], bool):
                 raise ValueError(f"{k}: true ou false.")
             corpo[c] = a[k]
-            mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}".replace("a Casa ligado", "a Casa ligada").replace("a Casa desligado", "a Casa desligada"))
+            fim = {"a": "a", "as": "as", "os": "os"}.get(rot.split(" ", 1)[0], "o")
+            mud.append(f"{rot} {'ligad' if a[k] else 'desligad'}{fim}")
     if "apagar_conversas_dias" in a:
         corpo["apagar_dias"] = a["apagar_conversas_dias"]
         mud.append("as conversas paradas " + ("nunca saem" if a["apagar_conversas_dias"] == 0 else f"saem em {a['apagar_conversas_dias']} dias"))
@@ -2566,6 +2676,7 @@ def _grupo_titulo(e):
 
 def texto_etapas_prontas(a):
     """1.48.0: correria_etapas_prontas: o catálogo do Adicionar etapa."""
+    _rondas_ligadas()
     ids = {f["id"] for f in FERR.todas()}
     app, busca, linhas = casa.dobrar(a.get("app") or ""), casa.dobrar(a.get("busca") or ""), []
     for c in rondas.catalogo():
@@ -2582,6 +2693,7 @@ def texto_etapas_prontas(a):
 
 def texto_ver_ronda(ref):
     """1.48.0: correria_ver_ronda."""
+    _rondas_ligadas()
     rid, r = _achar_ronda(ref)
     ids = {f["id"] for f in FERR.todas()}
     ed = next(x for x in rondas.para_editor(ids) if x["id"] == rid)
@@ -2619,6 +2731,7 @@ def _etapa_de(x, atuais):
 
 def editar_ronda(a):
     """1.48.0: correria_editar_ronda, pelo editar_rondas da tela (as mesmas regras: uma pergunta só, o Quando perguntar…)."""
+    _rondas_ligadas()
     acao = a.get("acao")
     if acao == "nova":
         antes = set(rondas.RONDAS)
@@ -2708,7 +2821,7 @@ def rondas_atrasadas(comodos, agora=None):
 def conferir_rondas():
     """De hora em hora (e quando uma ronda acaba ou o prazo muda): guarda os atrasados para a tela e avisa no sino do Home
     Assistant (um aviso só, que muda com a lista e some quando não há mais nenhum)."""
-    atras = atrasadas_todas(rondas.disponiveis(FERR) if FERR.tem() else [])
+    atras = atrasadas_todas(rondas.disponiveis(FERR) if FERR.tem() and rondas_ligadas() else [])
     antes = ESTADO.get("rondas_atrasadas")
     ESTADO["rondas_atrasadas"] = atras
     nomes = [(a["ronda"], a["onde"]) for a in atras]
@@ -2810,7 +2923,7 @@ def avisar_resumo(agora=None):
     agora = agora or datetime.now()
     hoje = agora.strftime("%Y-%m-%d")
     tipos = (["dia"] if c["resumo"] else []) + (["semana"] if c["resumo_semana"] and agora.weekday() == 6 else [])
-    if not TOKEN or not tipos or not c["resumo_para"] or agora.strftime("%H:%M") < c["resumo_hora"] or ESTADO.get("resumo_dia") == hoje:
+    if not TOKEN or not c["ia_on"] or not tipos or not c["resumo_para"] or agora.strftime("%H:%M") < c["resumo_hora"] or ESTADO.get("resumo_dia") == hoje:
         return None
     ESTADO["resumo_dia"] = hoje
     if ler_json(RESUMOS_ARQ).get("dia") == hoje:  # o app reiniciou depois de mandar
@@ -2892,7 +3005,7 @@ def avisar_rondas(agora=None):
     c = ler_config()
     agora = agora or datetime.now()
     hoje = agora.strftime("%Y-%m-%d")
-    if not TOKEN or not any(c["ronda_prazos"].values()) or not c["ronda_para"] or agora.strftime("%H:%M") < c["ronda_hora"] or ESTADO.get("ronda_avisado") == hoje:
+    if not TOKEN or not rondas_ligadas(c) or not any(c["ronda_prazos"].values()) or not c["ronda_para"] or agora.strftime("%H:%M") < c["ronda_hora"] or ESTADO.get("ronda_avisado") == hoje:
         return None
     if ler_json(RONDAS_ARQ).get("avisado") == hoje:  # o app reiniciou depois de avisar
         ESTADO["ronda_avisado"] = hoje
@@ -2955,6 +3068,8 @@ def ronda_passo(corpo, pessoa, chave):
         RONDAS_ATIVAS.pop(chave, None)
         return {"mensagens": conversa_tela(chave)[-MAX_TELA:], "conversa": conversa_aberta(chave), "ronda": rondas_estado(chave)}
     if acao == "iniciar":
+        if not rondas_ligadas():
+            raise ValueError("As rondas estão desligadas (Configurações › Opções › Rondas).")
         rid = str(corpo.get("ronda") or "")
         onde = " ".join(str(corpo.get("onde") or "").split())[:60]
         disp = next((x for x in rondas.disponiveis(FERR, pessoa) if x["id"] == rid), None) if FERR.tem() else None
@@ -3113,7 +3228,13 @@ class Tela(BaseHTTPRequestHandler):
         if p == "/api/quadro/sensores":  # os sensores do Home Assistant para escolher (?q= o nome, o id ou a área)
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             est, mapa = quadro_estados()
-            return self.enviar(200, {"sensores": quadro.sensores(est, (q.get("q") or [""])[0][:80], mapa)})
+            pot = (q.get("tipo") or [""])[0] == "potencia"  # 1.50.0: as prontas da energia escolhem só entre os de potência
+            r = {"sensores": quadro.sensores(est, (q.get("q") or [""])[0][:80], mapa, potencia=pot)}
+            if pot:  # e o que elas usam sem escolha: os aparelhos da Energia do Home Assistant (nenhum: todos os de potência)
+                por_id = {x.get("entity_id"): x for x in est}
+                r["automatico"] = [{"id": a["id"], "nome": a["nome"], "valor": quadro.valor(por_id[a["id"]]), "area": mapa.get(a["id"], "")}
+                                   for a in quadro_energia(est) if a["topo"]]
+            return self.enviar(200, r)
         if p == "/api/rondas/editor":  # 1.30.0: as rondas para editar, as etapas prontas e o modo avançado
             return self.enviar(200, editor_rondas())
         if p == "/api/rondas":  # 1.18.0: as rondas que dá para fazer agora (os cômodos vêm do InventarIA)
@@ -3309,6 +3430,7 @@ def main():
     hook = ServidorWebhook(("0.0.0.0", PORTA_WEBHOOK), Webhook)
     threading.Thread(target=hook.serve_forever, daemon=True).start()
     ligar_tunel(c["tunel"])
+    migrar_opcoes()  # 1.50.0: uma casa que já usava a Tela cheia ou as Rondas fica como estava
     migrar_lembrancas()  # 1.31.0: a memória é de todos os apps, na pasta share
     threading.Thread(target=laco_sensores, daemon=True).start()
     cc = certificado()

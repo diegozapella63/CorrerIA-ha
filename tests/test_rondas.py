@@ -5,6 +5,7 @@ import re
 import os
 import shutil
 import threading
+import time
 import unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
@@ -52,6 +53,7 @@ class Base(unittest.TestCase):
             if os.path.exists(arq):
                 os.remove(arq)
         S.ESTADO["rondas_atrasadas"] = None
+        S.gravar_config({"rondas_on": True})  # 1.50.0: as Rondas começam desligadas; aqui, ligadas
         self.addCleanup(S.RONDAS_ATIVAS.clear)
         self.addCleanup(lambda: os.path.exists(S.RONDAS_ARQ) and os.remove(S.RONDAS_ARQ))
         self.addCleanup(S._gravar_tela, "u-ana", [])
@@ -1579,3 +1581,81 @@ class TestFerramentas148(Base):
         with mock.patch.object(S.copias, "guardar", side_effect=OSError(28, "Sem espaço")):
             with self.assertRaisesRegex(ValueError, "Sem espaço"):
                 self.fn["fazer_backup"]({}, None)
+
+
+class TestOpcoes150(Base):
+    """1.50.0 (o dono: "Tela cheia deve virar uma opção liga desliga"; "Rondas também"; "Por padrão desligado tela cheia e ronda";
+    "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA")."""
+
+    def setUp(self):
+        super().setUp()
+        self.casa()
+        self.fn = dict((d["nome"], f) for d, f in S.FERR.proprias)
+
+    def test_de_inicio_desligadas_e_a_casa_que_ja_usava(self):
+        os.remove(S.CONFIG_ARQ)
+        c = S.ler_config()
+        self.assertEqual((c["cheia"], c["rondas_on"], c["ia_on"]), (False, False, True), "a Tela cheia e as Rondas desligadas; a IA ligada")
+        e = S.estado()
+        self.assertEqual((e["cheia"], e["ia_on"], e["rondas"]["ligado"], e["rondas"]["escolha"]), (False, True, False, False))
+        S.migrar_opcoes()
+        cru = S.ler_json(S.CONFIG_ARQ)
+        self.assertEqual((cru["cheia"], cru["rondas_on"]), (False, False), "uma casa nova: desligadas")
+        os.remove(S.CONFIG_ARQ)
+        S.migrar_opcoes()
+        self.assertFalse(os.path.exists(S.CONFIG_ARQ), "sem config, nada a migrar")
+        # uma casa que já usava: mexeu no Recolher (a Tela cheia) e já fez uma ronda
+        S.gravar_config({"recolher": 5})
+        S.gravar_arquivo(S.RONDAS_ARQ, json.dumps({"historico": [{"ronda": "casa", "onde": "Sala", "em": "2026-11-20T10:00:00"}]}))
+        S.migrar_opcoes()
+        c = S.ler_config()
+        self.assertEqual((c["cheia"], c["rondas_on"]), (True, True))
+        S.salvar_config({"cheia": False})
+        S.migrar_opcoes()
+        self.assertFalse(S.ler_config()["cheia"], "uma vez só: a escolha de depois fica")
+        os.remove(S.RONDAS_ARQ)
+        S.gravar_config({"quadro": {"ligado": False}, "ronda_prazos": {"casa": 15}})
+        S.migrar_opcoes()
+        self.assertEqual((S.ler_config()["cheia"], S.ler_config()["rondas_on"]), (True, True), "o Quadro mexido e um aviso de ronda ligado")
+        S.gravar_config({"ronda_dias": 0, "ronda_prazos": {}})
+        S.migrar_opcoes()
+        self.assertFalse(S.ler_config()["rondas_on"], "sem ronda feita nem aviso")
+        with self.assertRaisesRegex(ValueError, "Ligado ou desligado"):
+            S.salvar_config({"rondas_on": "sim"})
+
+    def test_rondas_desligadas_somem_de_tudo(self):
+        S.salvar_config({"rondas_on": False})
+        st, r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "casa", "onde": "Sala"})
+        self.assertEqual((st, r["erro"]), (400, "As rondas estão desligadas (Configurações › Opções › Rondas)."))
+        self.assertEqual(self.fn["rondas"]({}, None), S.RONDAS_DESLIGADAS)
+        for nome, args in (("etapas_prontas", {}), ("ver_ronda", {"ronda": "casa"}), ("editar_ronda", {"acao": "apagar", "ronda": "casa"})):
+            with self.assertRaisesRegex(ValueError, "As Rondas estão desligadas"):
+                self.fn[nome](args, None)
+        k = "wa:" + S.whatsapp.canonico("5547999990001")
+        S.RONDAS_ATIVAS[k] = {"id": "casa", "i": 0, "etapas": [], "onde": "Sala", "em": time.time()}
+        self.assertIsNone(S.ronda_whatsapp("5547999990001", {"nome": "Ana"}, "ronda"), "no WhatsApp, «ronda» segue para a IA")
+        self.assertNotIn(k, S.RONDAS_ATIVAS)
+        self.assertEqual(S.conferir_rondas(), [], "nenhuma ronda atrasada")
+        self.assertIsNone(S.avisar_rondas(), "nenhum aviso")
+        t = self.fn["mudar_opcoes"]({"rondas": True, "tela_cheia": True}, None)
+        self.assertEqual(t, "Opções mudadas: a Tela cheia ligada; as Rondas ligadas.")
+        o = json.loads(self.fn["opcoes"]({}, None))
+        self.assertEqual((o["rondas"], o["tela_cheia"], o["usar_ia"]), (True, True, True))
+        self.assertIn("os sensores desligados", self.fn["mudar_opcoes"]({"sensores": False}, None))
+
+    def test_sem_a_ia(self):
+        S.salvar_config({"ia_on": False})
+        self.assertFalse(S.rondas_ligadas(), "as Rondas leem os apps com a IA")
+        self.assertFalse(S.estado()["rondas"]["ligado"])
+        st, r = self.j("/api/conversa", {"texto": "Oi"})
+        self.assertEqual((st, r["erro"]), (400, S.IA_DESLIGADA))
+        S.salvar_config({"resumo": True, "resumo_para": ["person.ana"]})
+        with mock.patch.object(S, "TOKEN", "t"):
+            self.assertIsNone(S.avisar_resumo(), "sem a IA, nenhum resumo")
+        enviados = []
+        with mock.patch.object(S, "enviar", lambda wa, de, pessoa, texto, app, botoes=None: enviados.append(texto)), \
+                mock.patch.object(S, "responder_pergunta", lambda *a: self.fail("não pergunta à IA")):
+            S.responder_texto(None, "5547999990001", {"nome": "Ana", "id": "person.ana"}, "Quanto gastei?")
+        self.assertEqual(enviados, [S.IA_DESLIGADA], "no WhatsApp, a resposta diz que a IA está desligada")
+        self.assertIn("A IA do CorrerIA está desligada", S.IA_DESLIGADA)
+        self.assertFalse(json.loads(self.fn["opcoes"]({}, None))["usar_ia"])

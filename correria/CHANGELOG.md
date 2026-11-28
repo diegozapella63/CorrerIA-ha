@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.50.0
+
+- **Dois blocos na Tela cheia**: o da esquerda (embaixo) e o do meio (onde fica o Placar da CronologIA). Cada um tem o seu tempo de troca e as suas listas, e o **Placar** virou mais uma lista: dá para pôr a Energia agora no meio, junto com o Placar, ou levar o Placar para a esquerda. Em **Configurações › Opções › Tela cheia › Quadro de sensores**, cada lista diz o **Bloco** e sobe dentro dele. Precisa da CronologIA 1.124.0 ou mais nova.
+- **Setas ‹ ›** no alto de cada bloco para passar para a lista anterior ou a próxima; o tempo conta de novo.
+- **Barras**: cada linha da energia (e de uma lista sua com a mesma unidade) com a barra do tamanho do consumo.
+- **A Energia do Home Assistant**: a Energia agora e a Energia por cômodo usam, no **Automático**, os aparelhos da Energia do Home Assistant (os mesmos do Energy flow), sem somar o medidor da casa com os aparelhos. Em **Escolher**, você escolhe os sensores de potência (até 40).
+- **Tela cheia, Rondas e Usar IA como chaves**: a Tela cheia e as Rondas começam desligadas numa casa nova (numa casa que já usava, ficam como estavam). Desligada, a IA para a Conversa, as respostas no WhatsApp, o Resumo e as Rondas, e somem a Memória da IA, o Falar e o Uso da IA; o conector MCP e a Tela cheia continuam.
+- **A escolha da ronda numa tela**: o botão das Rondas abre a tela Rondas; escolhida a ronda (ou o cômodo), a Conversa, com a ronda começando.
+- **Apps**: cada app diz **Ligado** (verde) ou **Desligado** ao lado do nome; os desligados ficam embaixo de **Desligados (n)**.
+- Saiu o **Preço do kWh** do cartão Casa (ele é da Conta de luz do GerencIA).
+- **Pela IA**: "põe a energia agora no bloco do meio", "o placar troca a cada 30 segundos", "a energia agora com o chuveiro e a geladeira", "liga a Tela cheia", "liga as rondas".
+
 ## 1.49.0
 
 - **Etapas novas nas rondas**, com o que entrou nos apps: **À venda** e **Vendidos sem lançar** (InventarIA), **Tabela FIPE** dos veículos, **Cotações** da bolsa, **Previsão do mês**, **Benefício novo**, **Conta de luz** e **Câmbio de hoje** (GerencIA), **Preço do combustível** (EconomIA), **Quero ler** (OdisseIA) e **Rotinas atrasadas** que ficam para hoje (CronologIA).

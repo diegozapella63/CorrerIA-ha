@@ -285,6 +285,7 @@ class TestResponder(Base):
     def test_ronda_pelo_whatsapp(self):
         """1.41.0: «ronda» é respondido pelas rondas (sem ir ao app); no meio de uma ronda, a resposta leva os botões Próxima e Sair."""
         self.configurar()
+        S.salvar_config({"rondas_on": True})  # 1.50.0: desligadas de início
         self.addCleanup(S.RONDAS_ATIVAS.clear)
         self.addCleanup(S.RONDAS_WA.clear)
         self.mandar(texto("Ronda"))
