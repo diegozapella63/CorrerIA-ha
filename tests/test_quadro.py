@@ -143,7 +143,7 @@ class TestNoServidor(Base):
         with self.assertRaises(ValueError):
             S.quadro_mudar("x")
         nomes = [d["nome"] for d, _ in S.FERR.proprias]
-        self.assertEqual(nomes[-2:], ["quadro", "mudar_quadro"])
+        self.assertEqual(nomes[3:5], ["quadro", "mudar_quadro"])
         fn = dict((d["nome"], f) for d, f in S.FERR.proprias)
         self.assertIn("- Rede: Roteador Uso do CPU 20%", fn["quadro"]({}, None))
         self.assertIn("apagada", fn["mudar_quadro"]({"lista": "Rede", "apagar": True}, None))

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.48.0
+
+- **As rondas pela conversa** (aqui, no WhatsApp, no Claude e no Gemini): criar uma ronda, mudar o nome, pôr, tirar ou reescrever as etapas, o aviso de cada uma, apagar a sua e voltar uma ronda pronta ao original. A IA vê as etapas prontas e as de cada ronda antes, e espera o Sim.
+- **As opções pela conversa**: o Resumo do dia e da semana (ligar, o horário e quem recebe), o aviso das rondas (o horário e quem recebe), em quantos dias as conversas paradas saem, o tempo para recolher na Tela cheia, a Casa e os sensores.
+- **Backup pela conversa**: «faz um backup do CorrerIA» salva na pasta share.
+- Ficam só na tela, de propósito: o token da Meta, a chave secreta, os números das pessoas, ligar o WhatsApp, o conector MCP e o túnel, aprovar ou tirar uma IA conectada, o registro, restaurar, importar e começar do zero.
+
 ## 1.47.0
 
 - **Quadro de sensores na Tela cheia**: um cartão embaixo, à esquerda do painel, mostra uma lista de sensores do Home Assistant de cada vez e troca sozinho. Vêm duas listas prontas (**Energia agora** e **Energia por cômodo**) e você cria as suas, com os sensores que quiser (até 8 em cada), em **Configurações › Opções › Tela cheia**. Ali também se escolhe o tempo de cada lista (15 s, 30 s, 1, 2 ou 5 minutos) e quais aparecem. Precisa da CronologIA 1.121.0 ou mais nova.

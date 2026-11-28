@@ -1247,7 +1247,7 @@ class TestMcpHttp(Base):
         self.assertEqual((st, r["result"]["serverInfo"]["name"]), (200, "correria"))
         self.assertEqual(self.mcp(tok, "notifications/initialized", mid=None)[0], 202)
         st, r = self.mcp(tok, "tools/list")
-        self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_rondas", "correria_lembrancas", "correria_esquecer", "correria_quadro", "correria_mudar_quadro"])
+        self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_rondas", "correria_lembrancas", "correria_esquecer", "correria_quadro", "correria_mudar_quadro", "correria_opcoes", "correria_mudar_opcoes", "correria_etapas_prontas", "correria_ver_ronda", "correria_editar_ronda", "correria_fazer_backup"])
         st, r = self.mcp(tok, "tools/call", {"name": "gerencia_lancar", "arguments": {"descricao": "Feira", "valor": 12}})
         self.assertEqual(r["result"]["isError"], False)
         self.assertEqual((self.app.feitos[-1]["pessoa"]["nome"], self.app.feitos[-1]["cliente"]), ("Ana", "Claude"))

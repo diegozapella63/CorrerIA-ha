@@ -566,10 +566,67 @@ ESQUECER_F = {"nome": "esquecer", "titulo": "Apagar da Memória da IA", "grava":
               "descricao": "Apaga uma frase da Memória da IA da casa: pelo número de correria_lembrancas ou por um trecho dela.",
               "entrada": {"type": "object", "properties": {"frase": {"type": "string", "description": "O número da frase, ou um trecho dela."}},
                           "required": ["frase"], "additionalProperties": False}}
+# 1.48.0 (o dono: "Pq cada coisa que tento usar na IA não funciona?… Eu te pedi uma análise aprofundada"; à auditoria da tela contra
+# as ferramentas: "Segue"): o que só a tela daqui fazia. Ficam só na tela, de propósito: o token da Meta, a chave secreta, os números
+# das pessoas, o WhatsApp, o conector MCP e o túnel ligados ou não, aprovar ou tirar uma IA conectada, o registro, a IA de cada uso,
+# o Testar no meu celular, restaurar, importar e começar do zero.
+_SEM_ARGS = {"type": "object", "properties": {}, "additionalProperties": False}
+_HORA = {"type": "string", "pattern": r"^([01]\d|2[0-3]):(00|30)$", "description": "HH:MM, de meia em meia hora."}
+_QUEM = {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa (ou «todos»); lista vazia: ninguém."}
+OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
+            "descricao": "As opções de agora do CorrerIA: a Casa do Home Assistant, os sensores, em quantos dias as conversas paradas saem, "
+                         "em quantos minutos a Conversa recolhe na Tela cheia, o Resumo do dia e da semana (o horário e quem recebe), o aviso "
+                         "das rondas (o horário e quem recebe) e as pessoas da casa. Mude com correria_mudar_opcoes."}
+MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
+                  "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
+                               "apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
+                               "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
+                               "rondas atrasadas). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
+                  "entrada": {"type": "object", "properties": {
+                      "casa": {"type": "boolean"}, "sensores": {"type": "boolean"},
+                      "apagar_conversas_dias": {"type": "integer", "enum": list(APAGAR_DIAS)},
+                      "recolher_minutos": {"type": "integer", "enum": list(RECOLHER)},
+                      "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"},
+                      "horario_resumo": _HORA, "resumo_para": _QUEM, "horario_rondas": _HORA, "rondas_para": _QUEM}, "additionalProperties": False}}
+ETAPAS_F = {"nome": "etapas_prontas", "titulo": "Etapas prontas das rondas", "grava": False, "apaga": False,
+            "descricao": "As etapas prontas que dá para pôr numa ronda (a de cada app: o código, o app, o título e a pergunta), como o "
+                         "Adicionar etapa da tela. Só as dos apps ligados, salvo com todas true; app e busca filtram.",
+            "entrada": {"type": "object", "properties": {"app": {"type": "string"}, "busca": {"type": "string"}, "todas": {"type": "boolean"}},
+                        "additionalProperties": False}}
+VER_RONDA_F = {"nome": "ver_ronda", "titulo": "Ver uma ronda", "grava": False, "apaga": False,
+               "descricao": "As etapas de uma ronda (pelo nome ou pelo código), na ordem: o código de cada etapa, o app, o título, a pergunta "
+                            "e o Quando perguntar; se é por cômodo, o aviso e se foi mudada ou criada pela pessoa.",
+               "entrada": {"type": "object", "properties": {"ronda": {"type": "string"}}, "required": ["ronda"], "additionalProperties": False}}
+_ETAPA = {"type": "object", "properties": {
+    "etapa": {"type": "string", "description": "O código de uma etapa pronta (de correria_etapas_prontas) ou, numa ronda que já existe, o código ou o título de uma etapa dela."},
+    "pergunta": {"type": "string", "description": "A pergunta (uma só, terminando em «?»). Sem ela, a da etapa pronta."},
+    "quando": {"type": "string", "description": "Numa ronda por cômodo: quando perguntar, com os nomes dos cômodos («não perguntar no quarto»)."}},
+    "required": ["etapa"], "additionalProperties": False}
+EDITAR_RONDA_F = {"nome": "editar_ronda", "titulo": "Criar, mudar ou apagar uma ronda", "grava": True, "apaga": True,
+                  "descricao": "O editor de rondas da tela. acao nova (nome, por_comodo, etapas), mudar (a ronda pelo nome ou pelo código: "
+                               "nome, por_comodo, etapas com a lista inteira na ordem, adicionar no fim, tirar pelo código ou pelo título, "
+                               "mudar_etapas para trocar a pergunta ou o quando de uma etapa), apagar (só as criadas pela pessoa) ou "
+                               "voltar_ao_original (uma ronda pronta que foi mudada). avisar_dias (1 a 365; 0 = sem aviso) muda o aviso da "
+                               "ronda. Veja antes correria_ver_ronda e correria_etapas_prontas.",
+                  "entrada": {"type": "object", "properties": {
+                      "acao": {"type": "string", "enum": ["nova", "mudar", "apagar", "voltar_ao_original"]},
+                      "ronda": {"type": "string", "description": "A ronda: o nome ou o código (não na nova)."},
+                      "nome": {"type": "string"}, "por_comodo": {"type": "boolean"},
+                      "etapas": {"type": "array", "items": _ETAPA}, "adicionar": {"type": "array", "items": _ETAPA},
+                      "tirar": {"type": "array", "items": {"type": "string"}}, "mudar_etapas": {"type": "array", "items": _ETAPA},
+                      "avisar_dias": {"type": "integer", "minimum": 0, "maximum": 365}},
+                      "required": ["acao"], "additionalProperties": False}}
+BACKUP_F = {"nome": "fazer_backup", "titulo": "Fazer backup do CorrerIA", "grava": True, "apaga": False, "entrada": _SEM_ARGS,
+            "descricao": "Salva um backup do CorrerIA na pasta share do Home Assistant (o Backup de Configurações › Dados: as configurações, "
+                         "as conversas e as rondas). Restaurar, importar e começar do zero, só pela tela."}
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
                                proprias=[(RONDAS_F, lambda args, pessoa: texto_rondas(pessoa)), (LEMBRANCAS_F, lambda args, pessoa: texto_lembrancas()),
                                          (ESQUECER_F, lambda args, pessoa: esquecer_frase(args.get("frase"))),
-                                         (QUADRO_F, lambda args, pessoa: quadro_texto()), (MUDAR_QUADRO_F, lambda args, pessoa: quadro_mudar(args))])  # o APPS de agora (os testes trocam)
+                                         (QUADRO_F, lambda args, pessoa: quadro_texto()), (MUDAR_QUADRO_F, lambda args, pessoa: quadro_mudar(args)),
+                                         (OPCOES_F, lambda args, pessoa: texto_opcoes()), (MUDAR_OPCOES_F, lambda args, pessoa: mudar_opcoes(args)),
+                                         (ETAPAS_F, lambda args, pessoa: texto_etapas_prontas(args)), (VER_RONDA_F, lambda args, pessoa: texto_ver_ronda(args.get("ronda"))),
+                                         (EDITAR_RONDA_F, lambda args, pessoa: editar_ronda(args)),
+                                         (BACKUP_F, lambda args, pessoa: f"Backup salvo em share/correria/backups/{fazer_backup()}.")])  # o APPS de agora (os testes trocam)
 SIM_RE = re.compile(r"^\s*(sim|s|ss|pode|pode sim|pode fazer|ok|okay|confirmo|confirma|confirmado|isso|isso mesmo|manda|faz|faça|beleza|blz|certo|claro|bora|fechado)\s*[.!]*\s*$", re.I)
 NAO_RE = re.compile(r"^\s*(n|nao|não|cancela|cancelar|deixa|deixa pra l[aá]|esquece|nada)\b", re.I)
 # 1.39.1 (o dono: «Não entendi, não é o mesmo item» virou «Tudo bem, não mudei nada»): só um «não» (sem mais nada) fica nisso;
@@ -2424,6 +2481,195 @@ def texto_rondas(pessoa=None, agora=None):
     linhas.append(("Atrasadas: " + "; ".join(a["nome"] + (f" ({a['onde']})" if a["onde"] else "") for a in atras) + ".") if atras else "Nenhuma ronda atrasada.")
     linhas.append("Uma ronda se faz na tela do CorrerIA, pelo botão das Rondas da Conversa, ou no WhatsApp, mandando «ronda».")
     return "\n".join(linhas)
+
+
+def _nomes_de(ids):
+    nomes = {p["id"]: p["nome"] for p in pessoas_ha()}
+    return [nomes.get(i, i) for i in ids]
+
+
+def _pessoas_por_nomes(lista, campo):
+    """Os nomes das pessoas (ou «todos») → os person.*; um nome que não é de ninguém é ValueError."""
+    ps = pessoas_ha()
+    if not isinstance(lista, list) or not all(isinstance(x, str) for x in lista):
+        raise ValueError(f"{campo}: uma lista com os nomes das pessoas da casa.")
+    if any(casa.dobrar(x) in ("todos", "todas", "todo mundo") for x in lista):
+        return [p["id"] for p in ps]
+    ids = []
+    for x in lista:
+        alvo = casa.dobrar(x)
+        p = next((p for p in ps if alvo in (p["id"], casa.dobrar(p["nome"]))), None) or next(
+            (p for p in ps if casa.dobrar(p["nome"]).split()[:1] == alvo.split()[:1] and alvo), None)
+        if not p:
+            raise ValueError(f"{campo}: não achei «{x}» entre as pessoas da casa ({', '.join(q['nome'] for q in ps) or 'nenhuma'}).")
+        ids.append(p["id"])
+    return list(dict.fromkeys(ids))
+
+
+def texto_opcoes():
+    """1.48.0: correria_opcoes."""
+    c = ler_config()
+    return json.dumps({
+        "casa": c["casa"], "sensores": c["sensores"], "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
+        "resumo_do_dia": c["resumo"], "resumo_da_semana": c["resumo_semana"], "horario_resumo": c["resumo_hora"],
+        "resumo_para": _nomes_de(c["resumo_para"]), "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]),
+        "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
+        "so_na_tela": "O WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
+
+
+def mudar_opcoes(a):
+    """1.48.0: correria_mudar_opcoes, pelo salvar_config da tela (o mesmo que confere e põe para andar)."""
+    corpo, mud = {}, []
+    for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("resumo_do_dia", "resumo", "o Resumo do dia"),
+                      ("resumo_da_semana", "resumo_semana", "o Resumo da semana")):
+        if k in a:
+            if not isinstance(a[k], bool):
+                raise ValueError(f"{k}: true ou false.")
+            corpo[c] = a[k]
+            mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}".replace("a Casa ligado", "a Casa ligada").replace("a Casa desligado", "a Casa desligada"))
+    if "apagar_conversas_dias" in a:
+        corpo["apagar_dias"] = a["apagar_conversas_dias"]
+        mud.append("as conversas paradas " + ("nunca saem" if a["apagar_conversas_dias"] == 0 else f"saem em {a['apagar_conversas_dias']} dias"))
+    if "recolher_minutos" in a:
+        corpo["recolher"] = a["recolher_minutos"]
+        mud.append(f"a Conversa recolhe em {a['recolher_minutos']} min na Tela cheia")
+    for k, c, rot in (("horario_resumo", "resumo_hora", "o Resumo"), ("horario_rondas", "ronda_hora", "o aviso das rondas")):
+        if k in a:
+            corpo[c] = a[k]
+            mud.append(f"{rot} às {a[k]}")
+    for k, c, rot in (("resumo_para", "resumo_para", "o Resumo"), ("rondas_para", "ronda_para", "o aviso das rondas")):
+        if k in a:
+            corpo[c] = _pessoas_por_nomes(a[k], k)
+            mud.append(f"{rot} para {', '.join(_nomes_de(corpo[c])) or 'ninguém'}")
+    if not corpo:
+        raise ValueError("Nada a mudar: mande ao menos uma opção. As de agora estão em correria_opcoes.")
+    salvar_config(corpo)
+    return "Opções mudadas: " + "; ".join(mud) + "."
+
+
+def _achar_ronda(ref):
+    """A ronda pelo código ou pelo nome (sem «Ronda» e sem o artigo): (id, ronda). ValueError com as que há."""
+    ref = str(ref or "").strip()
+    if ref in rondas.RONDAS:
+        return ref, rondas.RONDAS[ref]
+    alvo = _sem_artigo(casa.dobrar(ref).replace("ronda", "", 1).strip())
+    for rid, r in rondas.RONDAS.items():
+        if alvo and alvo == _sem_artigo(casa.dobrar(r["nome"]).replace("ronda", "", 1).strip()):
+            return rid, r
+    raise ValueError(f"Não achei a ronda «{ref}». As rondas: " + ", ".join(r["nome"] for r in rondas.RONDAS.values()) + ".")
+
+
+def _grupo_titulo(e):
+    g, t = str(e.get("grupo") or ""), str(e.get("titulo") or "")
+    return f"{g} › {t}" if g and casa.dobrar(g) != casa.dobrar(t) else t
+
+
+def texto_etapas_prontas(a):
+    """1.48.0: correria_etapas_prontas: o catálogo do Adicionar etapa."""
+    ids = {f["id"] for f in FERR.todas()}
+    app, busca, linhas = casa.dobrar(a.get("app") or ""), casa.dobrar(a.get("busca") or ""), []
+    for c in rondas.catalogo():
+        ligada = all(f in ids for f in (c["precisa"], *c["tambem"]))
+        if (not ligada and a.get("todas") is not True) or (app and app not in (c["app"], casa.dobrar(c["nome_app"]))):
+            continue
+        if busca and busca not in casa.dobrar(f"{c['titulo']} {c['grupo']} {c['pergunta']}"):
+            continue
+        linhas.append(f"- {c['de']} · {c['nome_app']} · {_grupo_titulo(c)}: «{c['pergunta']}»" + ("" if ligada else " (o app está desligado)"))
+    if not linhas:
+        return "Nenhuma etapa pronta com isso" + ("" if a.get("todas") else " entre os apps ligados") + "."
+    return "\n".join([f"{len(linhas)} etapas prontas (o código vai em etapa):"] + linhas)
+
+
+def texto_ver_ronda(ref):
+    """1.48.0: correria_ver_ronda."""
+    rid, r = _achar_ronda(ref)
+    ids = {f["id"] for f in FERR.todas()}
+    ed = next(x for x in rondas.para_editor(ids) if x["id"] == rid)
+    p = ler_config()["ronda_prazos"].get(rid, 0)
+    tipo = "criada por você" if ed["minha"] else "pronta, mudada por você" if ed["mudada"] else "pronta"
+    linhas = [f"{r['nome']} (código {rid}; {tipo}; {'por cômodo' if ed['onde'] else 'sem cômodo'}; {f'aviso a cada {p} dias' if p else 'sem aviso'}):"]
+    for i, e in enumerate(ed["etapas"], 1):
+        linhas.append(f"{i}. {e['id']} · {e['app']} · {_grupo_titulo(e)}: «{e['pergunta']}»" + (f" (quando: {e['quando']})" if e.get("quando") else "")
+                      + ("" if e["ligada"] else " (o app está desligado)"))
+    return "\n".join(linhas)
+
+
+def _etapa_de(x, atuais):
+    """Uma etapa do correria_editar_ronda ({etapa, pergunta?, quando?}) no formato do editor da tela."""
+    x = {"etapa": x} if isinstance(x, str) else x
+    ref = str((x or {}).get("etapa") or "").strip()
+    alvo = casa.dobrar(ref)
+    e = next((dict(a) for a in atuais if a["id"] == ref or casa.dobrar(a["titulo"]) == alvo), None)
+    if not e:
+        cat = rondas.catalogo()
+        c = next((c for c in cat if c["de"] == ref), None)
+        if not c:
+            achados = [c for c in cat if casa.dobrar(c["titulo"]) == alvo]
+            if len(achados) > 1:
+                raise ValueError(f"Mais de uma etapa pronta se chama «{ref}» ({', '.join(c['de'] for c in achados)}): mande o código.")
+            c = achados[0] if achados else None
+        if not c:
+            raise ValueError(f"Não achei a etapa «{ref}». As prontas estão em correria_etapas_prontas; as da ronda, em correria_ver_ronda.")
+        e = {"de": c["de"], "titulo": c["titulo"]}
+    for k in ("pergunta", "quando"):
+        if k in x:
+            e[k] = str(x[k] or "")
+    return e
+
+
+def editar_ronda(a):
+    """1.48.0: correria_editar_ronda, pelo editar_rondas da tela (as mesmas regras: uma pergunta só, o Quando perguntar…)."""
+    acao = a.get("acao")
+    if acao == "nova":
+        antes = set(rondas.RONDAS)
+        lista = list(a.get("etapas") or []) + list(a.get("adicionar") or [])
+        editar_rondas({"acao": "salvar", "ronda": {"nome": a.get("nome"), "onde": a.get("por_comodo") is True,
+                                                   "etapas": [_etapa_de(x, []) for x in lista]}})
+        rid = next(iter(set(rondas.RONDAS) - antes))
+        txt = f"Ronda criada: {rondas.RONDAS[rid]['nome']} ({len(rondas.RONDAS[rid]['etapas'])} etapas)."
+    else:
+        rid, r = _achar_ronda(a.get("ronda"))
+        mudada = rid in ler_minhas()["rondas"]
+        if acao == "apagar":
+            if rid in rondas.PADRAO:
+                raise ValueError(f"A {r['nome']} vem pronta: não se apaga." + (" Dá para voltar ao original (voltar_ao_original)." if mudada else ""))
+            editar_rondas({"acao": "apagar", "id": rid})
+            return f"Ronda apagada: {r['nome']}."
+        if acao == "voltar_ao_original":
+            if rid not in rondas.PADRAO:
+                raise ValueError(f"A {r['nome']} foi criada por você: não tem original.")
+            if not mudada:
+                raise ValueError(f"A {r['nome']} já está como veio.")
+            editar_rondas({"acao": "restaurar", "id": rid})
+            return f"De volta ao original: {rondas.RONDAS[rid]['nome']}."
+        ed = next(x for x in rondas.para_editor() if x["id"] == rid)
+        atuais = ed["etapas"]
+        mexe = any(k in a for k in ("nome", "por_comodo", "etapas", "adicionar", "tirar", "mudar_etapas"))
+        if mexe:
+            etapas = [_etapa_de(x, atuais) for x in a["etapas"]] if "etapas" in a else [dict(e) for e in atuais]
+            for t in a.get("tirar") or []:
+                alvo = casa.dobrar(t)
+                fica = [e for e in etapas if not (e.get("id") == t or casa.dobrar(e.get("titulo")) == alvo)]
+                if len(fica) == len(etapas):
+                    raise ValueError(f"A {r['nome']} não tem a etapa «{t}». As dela estão em correria_ver_ronda.")
+                etapas = fica
+            for x in a.get("mudar_etapas") or []:
+                novo = _etapa_de(x, etapas)
+                if "id" not in novo:
+                    raise ValueError(f"A {r['nome']} não tem a etapa «{x.get('etapa')}» para mudar: para pôr, use adicionar.")
+                etapas = [novo if e.get("id") == novo["id"] else e for e in etapas]
+            etapas += [_etapa_de(x, []) for x in a.get("adicionar") or []]
+            editar_rondas({"acao": "salvar", "ronda": {"id": rid, "nome": a.get("nome") or ed["nome"],
+                                                       "onde": a["por_comodo"] if "por_comodo" in a else ed["onde"], "etapas": etapas}})
+            txt = f"Ronda mudada: {rondas.RONDAS[rid]['nome']} ({len(rondas.RONDAS[rid]['etapas'])} etapas)."
+        elif "avisar_dias" not in a:
+            raise ValueError("Nada a mudar: mande nome, por_comodo, etapas, adicionar, tirar, mudar_etapas ou avisar_dias.")
+        else:
+            txt = ""
+    if "avisar_dias" in a:
+        salvar_config({"ronda_prazo": {"ronda": rid, "dias": a["avisar_dias"]}})
+        txt = (txt + " " if txt else "") + (f"Aviso: a cada {a['avisar_dias']} dias." if a["avisar_dias"] else "Sem aviso.")
+    return txt
 
 
 def _atrasados_para_tela(atras):

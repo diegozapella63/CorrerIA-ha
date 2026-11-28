@@ -155,6 +155,8 @@ Em **Configurações › Dados**:
 - **Versões anteriores**: antes de importar, restaurar ou começar do zero, o app guarda como estava (as 3 últimas), para voltar atrás.
 - **Começar do zero** apaga as conversas, as rondas (as feitas e as que você criou) e o Uso da IA. A Memória da IA fica: é de todos os apps (apague as frases pelo cartão). As configurações (o WhatsApp, os números, a aparência) e as IAs conectadas ficam.
 
+O **Backup na pasta share** também sai pela conversa («faz um backup do CorrerIA»). Restaurar, importar e começar do zero, só aqui.
+
 ## Memória da IA, Desfazer e o passo de agora
 
 **Configurações › Integrações › Memória da IA** guarda o que a IA deve lembrar em toda conversa (até 60 frases, da casa toda): escreva ali ou peça na conversa («lembra que a feira é no sábado»; ela guarda depois do seu Sim). Apagar é ali mesmo. É **uma memória só, da casa, compartilhada por todos os apps**: cada app tem o mesmo cartão, o que se escreve num vale em todos (cada frase mostra o app), e ela funciona também em quem não usa o CorrerIA. Fica na pasta share do Home Assistant (`share/familia/memoria_ia.json`), fora dos apps.
@@ -178,6 +180,8 @@ O texto inteiro fica também na Conversa de cada pessoa, e dali dá para seguir 
 
 **Nota de compra**: mande na Conversa a foto da nota ou do cupom dizendo que é a nota ("a nota do mercado", "nota fiscal da farmácia"). Com o EconomIA 1.62.0, a IA lê a loja, o dia, o total e os preços e propõe, num pedido só, lançar o gasto no GerencIA e anotar a compra dos itens da sua lista com o preço pago. Você confere e responde Sim.
 
+Pela conversa dá para ver e mudar as opções: ligar o resumo, o horário e quem recebe, o horário e quem recebe o aviso das rondas, em quantos dias as conversas paradas saem, a Casa e os sensores. O WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só aqui na tela.
+
 ## Rondas
 
 ### Criar e mudar rondas
@@ -190,6 +194,8 @@ Em **Mais › Rondas**, cada ronda tem o **Editar** e, embaixo, há a **Nova ron
 - **Adicionar etapa** mostra as etapas prontas, por app: as das rondas do app e outras por tema (investimentos, fixos, lançamentos, recebimentos, contas atrasadas e saldo do caixa do GerencIA; bens, itens mais valiosos, itens sem valor, itens sem foto e novidades dos equipamentos do InventarIA; tarefas que se repetem, de hoje, da semana e sem prazo do ResolvIA; agenda de hoje e da semana, remédios, manutenções e placar do CronologIA; cupons e limpar a lista do EconomIA; blocos, blocos parados, últimas folhas, horários, blocos sem horário, bloco de agora, categorias, blocos sem categoria e arquivados do MemorIA; mais bem avaliados, populares, coleções, jogos em alta, títulos sem categoria e quem viu do OdisseIA; listas, tarefas feitas, serviços externos, pontos e a lista de compras do ResolvIA; aniversários do CronologIA; os consumíveis que acabam esta semana, os recursos dos eletrônicos e os equipamentos sem manutenção (InventarIA, com a CronologIA); o prêmio do placar e o prêmio entregue (CronologIA); as assinaturas em uso (GerencIA com o OdisseIA); e da Casa, pelo Home Assistant: o que gasta energia agora, as luzes acesas com a cor, a temperatura e a umidade de cada cômodo, as portas e fechaduras, as baterias fracas, o que não responde, o aspirador e as cenas). As Novidades pedem o InventarIA 1.98.0 ou mais novo, com as Novidades ligadas nele. A de um app desligado fica inativa.
 
 Uma ronda do app que você mudou tem o **Voltar ao original**; uma criada por você, o **Apagar ronda**.
+
+Pela conversa (aqui, no WhatsApp, no Claude ou no Gemini) também dá: «cria uma ronda da manhã com as tarefas de hoje e a lista do mercado», «tira a etapa da farmácia da ronda da casa», «muda o aviso da ronda da semana para 15 dias», «volta a ronda da casa ao original». A IA mostra o que vai mudar e espera o **Sim**. O modo avançado (O que a IA lê e as etapas livres) fica só aqui na tela.
 
 O **Modo avançado** (em **Mais › Configurações › Opções › Rondas**, desligado de início) deixa escrever **O que a IA lê** em cada etapa e criar **etapas livres**, com qualquer leitura dos apps ligados. É mais poderoso e é onde a IA mais pode errar: uma instrução mal escrita faz ela ler a coisa errada ou inventar. Desligar o modo não apaga o que foi escrito.
 

@@ -1453,3 +1453,91 @@ class TestEtapas141(unittest.TestCase):
         self.assertEqual(rondas.vazio("semana", "paradas", 3), "3 tarefas paradas no ResolvIA.")
         self.assertIn("garantia_em_dias 60", rondas.pedido("patrimonio", "garantias", "", [], 3, 14))
         self.assertIn("na_lista_ha_dias 30", rondas.pedido("semana", "paradas", "", [], 3, 14))
+
+
+class TestFerramentas148(Base):
+    """1.48.0 (à auditoria da tela contra as ferramentas: "Segue"): as opções, o editor das rondas e o backup também pela IA."""
+
+    def setUp(self):
+        super().setUp()
+        if os.path.exists(S.MINHAS_ARQ):
+            os.remove(S.MINHAS_ARQ)
+        S.montar_rondas()
+        self.addCleanup(lambda: (os.path.exists(S.MINHAS_ARQ) and os.remove(S.MINHAS_ARQ), S.montar_rondas()))
+        self.casa()
+        self.fn = dict((d["nome"], f) for d, f in S.FERR.proprias)
+
+    def test_opcoes_e_mudar_opcoes(self):
+        o = json.loads(self.fn["opcoes"]({}, None))
+        self.assertEqual((o["casa"], o["apagar_conversas_dias"], o["resumo_do_dia"], o["pessoas_da_casa"]), (True, 30, False, ["Ana", "Beto"]))
+        t = self.fn["mudar_opcoes"]({"resumo_do_dia": True, "horario_resumo": "08:00", "resumo_para": ["ana"], "rondas_para": ["todos"],
+                                      "apagar_conversas_dias": 90, "recolher_minutos": 5, "casa": False}, None)
+        self.assertEqual(t, "Opções mudadas: a Casa desligada; o Resumo do dia ligado; as conversas paradas saem em 90 dias; "
+                            "a Conversa recolhe em 5 min na Tela cheia; o Resumo às 08:00; o Resumo para Ana; o aviso das rondas para Ana, Beto.")
+        c = S.ler_config()
+        self.assertEqual((c["resumo"], c["resumo_hora"], c["resumo_para"], c["ronda_para"], c["casa"]),
+                         (True, "08:00", ["person.ana"], ["person.ana", "person.beto"], False))
+        self.assertIn("nunca saem", self.fn["mudar_opcoes"]({"apagar_conversas_dias": 0, "casa": True, "resumo_para": []}, None))
+        self.assertEqual(json.loads(self.fn["opcoes"]({}, None))["resumo_para"], [])
+        for args, erro in (({}, "Nada a mudar"), ({"resumo_para": ["Zeca"]}, "não achei «Zeca»"), ({"resumo_para": "Ana"}, "uma lista"),
+                           ({"horario_rondas": "08:15"}, "meia em meia"), ({"casa": "sim"}, "true ou false")):
+            with self.assertRaisesRegex(ValueError, erro):
+                self.fn["mudar_opcoes"](args, None)
+
+    def test_etapas_prontas_e_ver_ronda(self):
+        t = self.fn["etapas_prontas"]({}, None)
+        self.assertIn("- casa.item_novo · InventarIA · Itens › Novo: «Chegou algum item novo?»", t)
+        self.assertNotIn("CronologIA", t, "só as dos apps ligados")
+        self.assertIn("(o app está desligado)", self.fn["etapas_prontas"]({"todas": True, "app": "cronologia"}, None))
+        self.assertTrue(self.fn["etapas_prontas"]({"busca": "farmácia"}, None).startswith("1 etapas prontas"))
+        self.assertEqual(self.fn["etapas_prontas"]({"busca": "nada disso"}, None), "Nenhuma etapa pronta com isso entre os apps ligados.")
+        v = self.fn["ver_ronda"]({"ronda": "da casa"}, None)
+        self.assertTrue(v.startswith("Ronda da casa (código casa; pronta; por cômodo; aviso a cada 30 dias):"), v)
+        self.assertIn("8. item_novo · InventarIA · Itens › Novo: «Chegou algum item novo?»", v)
+        with self.assertRaisesRegex(ValueError, "Não achei a ronda «da lua»"):
+            self.fn["ver_ronda"]({"ronda": "da lua"}, None)
+
+    def test_criar_mudar_e_apagar_uma_ronda(self):
+        ed = self.fn["editar_ronda"]
+        t = ed({"acao": "nova", "nome": "Ronda da manhã", "etapas": [{"etapa": "casa.feita"}, {"etapa": "compras.lista", "pergunta": "Falta café?"}],
+                "avisar_dias": 7}, None)
+        self.assertEqual(t, "Ronda criada: Ronda da manhã (2 etapas). Aviso: a cada 7 dias.")
+        rid, r = S._achar_ronda("manhã")
+        self.assertEqual(([e["id"] for e in r["etapas"]], r["etapas"][1]["pergunta"], S.ler_config()["ronda_prazos"][rid]), (["feita", "lista"], "Falta café?", 7))
+        t = ed({"acao": "mudar", "ronda": "da manhã", "tirar": ["Concluir"], "adicionar": [{"etapa": "casa.farmacia"}],
+                "mudar_etapas": [{"etapa": "lista", "pergunta": "Falta pão?"}], "nome": "Ronda cedo"}, None)
+        self.assertEqual(t, "Ronda mudada: Ronda cedo (2 etapas).")
+        v = self.fn["ver_ronda"]({"ronda": rid}, None)
+        self.assertIn("criada por você", v)
+        self.assertIn("1. lista · EconomIA · Lista › O que falta: «Falta pão?»", v)
+        self.assertIn("2. farmacia · EconomIA · Compras › Farmácia", v)
+        self.assertEqual(ed({"acao": "mudar", "ronda": rid, "avisar_dias": 0}, None), "Sem aviso.")
+        for args, erro in (({"acao": "mudar", "ronda": rid}, "Nada a mudar"),
+                           ({"acao": "mudar", "ronda": rid, "tirar": ["Voar"]}, "não tem a etapa «Voar»"),
+                           ({"acao": "mudar", "ronda": rid, "mudar_etapas": [{"etapa": "casa.pet"}]}, "para pôr, use adicionar"),
+                           ({"acao": "mudar", "ronda": rid, "adicionar": [{"etapa": "Novo"}]}, "Mais de uma etapa pronta se chama «Novo»"),
+                           ({"acao": "mudar", "ronda": rid, "adicionar": [{"etapa": "casa.voar"}]}, "Não achei a etapa «casa.voar»"),
+                           ({"acao": "mudar", "ronda": rid, "mudar_etapas": [{"etapa": "lista", "pergunta": "Falta pão"}]}, "pergunta"),
+                           ({"acao": "voltar_ao_original", "ronda": rid}, "criada por você"),
+                           ({"acao": "apagar", "ronda": "casa"}, "vem pronta"),
+                           ({"acao": "voltar_ao_original", "ronda": "casa"}, "já está como veio"),
+                           ({"acao": "nova", "nome": "X", "etapas": [{"etapa": "casa.feita"}]}, "nome")):
+            with self.assertRaisesRegex(ValueError, erro):
+                ed(args, None)
+        self.assertEqual(ed({"acao": "apagar", "ronda": "Ronda cedo"}, None), "Ronda apagada: Ronda cedo.")
+        self.assertNotIn(rid, S.rondas.RONDAS)
+        # uma ronda pronta mudada volta ao original
+        self.assertEqual(ed({"acao": "mudar", "ronda": "casa", "tirar": ["arrumar"]}, None), f"Ronda mudada: Ronda da casa ({len(S.rondas.PADRAO['casa']['etapas']) - 1} etapas).")
+        self.assertIn("pronta, mudada por você", self.fn["ver_ronda"]({"ronda": "casa"}, None))
+        with self.assertRaisesRegex(ValueError, "voltar_ao_original"):
+            ed({"acao": "apagar", "ronda": "casa"}, None)
+        self.assertEqual(ed({"acao": "voltar_ao_original", "ronda": "casa"}, None), "De volta ao original: Ronda da casa.")
+        self.assertEqual(len(S.rondas.RONDAS["casa"]["etapas"]), len(S.rondas.PADRAO["casa"]["etapas"]))
+
+    def test_fazer_backup(self):
+        t = self.fn["fazer_backup"]({}, None)
+        self.assertRegex(t, r"^Backup salvo em share/correria/backups/correria-.+\.zip\.$")
+        self.assertIn(t.split("/")[-1][:-1], os.listdir(S.BACKUPS_DIR))
+        with mock.patch.object(S.copias, "guardar", side_effect=OSError(28, "Sem espaço")):
+            with self.assertRaisesRegex(ValueError, "Sem espaço"):
+                self.fn["fazer_backup"]({}, None)
