@@ -106,6 +106,8 @@ class TestPelaTela(Base):
         self.addCleanup(S.montar_rondas)
         S.memoria_ia._GUARDADO.clear()
         self.addCleanup(S.memoria_ia._GUARDADO.clear)
+        import time
+        S._versao_auto["t"] = time.time()  # 1.54.0: nenhuma versão automática no meio do teste (o conjunto todo passa de 10 minutos)
 
     def test_exportar_backup_importar_restaurar_e_zerar(self):
         S.salvar_config({"numero_id": "123456", "token": "token-inventado-1234", "segredo": "chave-inventada-5678"})
@@ -161,6 +163,28 @@ class TestPelaTela(Base):
         self.assertEqual(self.j("/api/dados/outra", {})[0], 404)
         with mock.patch.object(D, "guardar", side_effect=OSError(30, "Read-only file system")):
             self.assertEqual(self.j("/api/dados/backup", {}), (400, {"erro": "Não consegui gravar na pasta share (Read-only file system)."}))
+
+
+    def test_1_54_versao_automatica_a_cada_10_minutos_de_uso(self):
+        """1.54.0 (o dono: "no correria faltou o recurso de versões anteriores"): a cada 10 minutos de uso, antes de gravar,
+        uma cópia do que havia (motivo vazio: «automática»); antes disso, nenhuma."""
+        import time
+        self.addCleanup(S._versao_auto.update, {"t": S._versao_auto["t"]})
+        S._versao_auto["t"] = time.time()
+        S.salvar_config({"apagar_dias": 30})
+        self.assertEqual(S.copias.listar(S.VERSOES_DIR), [], "antes de 10 minutos, nada")
+        S._versao_auto["t"] = time.time() - S.VERSAO_A_CADA - 1
+        S.salvar_config({"apagar_dias": 90})
+        vs = S.copias.listar(S.VERSOES_DIR)
+        self.assertEqual([v["motivo"] for v in vs], [""], "uma automática")
+        with zipfile.ZipFile(io.BytesIO(S.copias.abrir(S.VERSOES_DIR, vs[0]["nome"]))) as z:
+            self.assertEqual(json.loads(z.read("config.json"))["apagar_dias"], 30, "a cópia é do que havia antes da mudança")
+        S.salvar_config({"apagar_dias": 7})
+        self.assertEqual(len(S.copias.listar(S.VERSOES_DIR)), 1, "a próxima, só 10 minutos depois")
+        self.assertIsNone(S.versao_automatica(time.time()))
+        self.assertEqual(self.j("/api/dados")[1]["versoes"][0]["motivo"], "")
+        with mock.patch.object(S.copias, "guardar", side_effect=OSError("disco cheio")):
+            self.assertIsNone(S.versao_automatica(time.time() + 2 * S.VERSAO_A_CADA), "sem conseguir gravar, segue")
 
 
 if __name__ == "__main__":

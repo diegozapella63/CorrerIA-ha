@@ -232,14 +232,14 @@
     const audio = !e.pronto ? '' : f.pronta ? `<div class="status">Áudios do WhatsApp viram texto pelo ${esc(f.nome)}.</div>`
       : `<div class="status manual">Áudios do WhatsApp não viram texto. ${esc(f.motivo || 'Falta a fala para texto no Home Assistant.')}</div>`;
     // 0.17.0: liga e desliga como o conector MCP; ligado, o resto fica no quadro embaixo da chave
-    const usar = `<div class="linha-sw"><div>${tituloLinha('chat', 'Usar o WhatsApp')}<span>${c.whatsapp ? 'Ligado: as pessoas da casa conversam com os apps pelo WhatsApp.' : 'Desligado.'}</span></div>
+    const usar = `<div class="linha-sw"><div>${tituloLinha('chat', 'Usar o WhatsApp')}<span>As pessoas da casa conversam com os apps pelo WhatsApp.</span></div>
         <button class="sw${c.whatsapp ? ' on' : ''}" data-a="whatsapp" role="switch" aria-checked="${!!c.whatsapp}" aria-label="Usar o WhatsApp"></button></div>`;
     if (!c.whatsapp) return `<section class="card" id="whatsapp">${cab('chat', 'WhatsApp')}
       <p class="lead">A conta do WhatsApp Business, criada no ${site(META, 'painel da Meta')}.</p>${usar}</section>`;
     return `<section class="card" id="whatsapp">${cab('chat', 'WhatsApp')}
       <p class="lead">A conta do WhatsApp Business, criada no ${site(META, 'painel da Meta')}.</p>${usar}
       <div class="sub-op"><div class="sub-box">
-      ${e.pronto ? `<div class="linha-sw"><div>${tituloLinha('send', 'Responder pelo WhatsApp')}<span>${c.ligado ? 'Ligado.' : 'Pausado: as mensagens chegam, mas ninguém responde.'}</span></div>
+      ${e.pronto ? `<div class="linha-sw"><div>${tituloLinha('send', 'Responder pelo WhatsApp')}<span>A IA responde as mensagens que chegam.</span></div>
         <button class="sw${c.ligado ? ' on' : ''}" data-a="ligado" role="switch" aria-checked="${c.ligado}" aria-label="Responder pelo WhatsApp"></button></div>` : ''}
       ${st}${audio}
       <div class="campo">${rotulo('f-numero', 'hash', 'ID do número de telefone')}
@@ -351,7 +351,7 @@
     // 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"): a chave
     // Usar IA; desligada, some o resto deste cartão, a Memória da IA, o Falar, o Uso da IA, o Resumo, as Rondas e a Conversa
     const on = e.ia_on !== false;
-    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>${on ? 'A Conversa daqui e as respostas no WhatsApp.' : 'Desligada: a Conversa, o WhatsApp, o Resumo e as Rondas param. O conector MCP e a Tela cheia continuam.'}</span></div>
+    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>A Conversa daqui, as respostas no WhatsApp, o Resumo e as Rondas. O conector MCP e a Tela cheia não dependem dela.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
     return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${st}
@@ -388,7 +388,7 @@
   // o conector MCP (para qualquer IA que aceite um, sem nome de marca na tela): o endereço, os pedidos esperando aprovação e quem está conectado
   function cardMcp(e) {
     const m = e.mcp || {};
-    const sw = `<div class="linha-sw"><div>${tituloLinha('plug', 'Ligar o conector')}<span>${m.ligado ? 'Ligado: as IAs conectadas leem e mudam os apps, com a sua aprovação.' : 'Desligado.'}</span></div>
+    const sw = `<div class="linha-sw"><div>${tituloLinha('plug', 'Ligar o conector')}<span>As IAs conectadas leem e mudam os apps, com a sua aprovação.</span></div>
         <button class="sw${m.ligado ? ' on' : ''}" data-a="mcp" role="switch" aria-checked="${!!m.ligado}" aria-label="Ligar o conector"></button></div>`;
     if (!m.ligado) return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
       <p class="lead">Os apps dentro de outras IAs, como um conector.</p>${sw}</section>`;
@@ -561,39 +561,76 @@
   }
   const tamanho = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   // a confirmação fica no lugar do botão: Cancelar e o botão que faz, lado a lado
+  // 1.54.0 (PADROES.md: "botões de apagar devem ser sempre assim nesse tom vermelho"): o Apagar da confirmação em vermelho
   const confirma = (id, texto, icone, rotuloBotao, dados2) => `<div class="dados-conf"><p>${esc(texto)}</p><div class="dados-acoes dois">
       <button class="btn out" data-a="dados-cancelar">${ic('x', 'ic-s')}Cancelar</button>
-      <button class="btn pri" data-a="${id}" ${dados2 || ''}>${ic(icone, 'ic-s')}${esc(rotuloBotao)}</button></div></div>`;
+      <button class="btn ${/^Apagar/.test(rotuloBotao) ? 'perigo' : 'pri'}" data-a="${id}" ${dados2 || ''}>${ic(icone, 'ic-s')}${esc(rotuloBotao)}</button></div></div>`;
+  // 1.54.0 (PADROES.md, A aba Dados): a data «às» hora em negrito; embaixo, o tamanho e o arquivo (backup) ou o porquê (versão)
+  const dataAs = iso => dataCurta(iso).replace(' ', ' às ');
   function listaZips(origem, lista) {
     return `<ul class="zips">${lista.map(x => {
       const chave = `${origem}:${x.nome}`;
-      return `<li><span>${esc(dataCurta(x.em))}<small>${esc(tamanho(x.tamanho))}${x.motivo ? ' · ' + esc(x.motivo) : ''}</small></span>
+      return `<li><span><b>${esc(dataAs(x.em))}</b><small>${esc(tamanho(x.tamanho))} · ${esc(origem === 'backup' ? x.nome : (x.motivo || 'automática'))}</small></span>
         ${S.confirma === chave ? '' : `<button class="btn out peq" data-a="dados-pedir" data-v="${esc(chave)}">${ic('refresh', 'ic-s')}Restaurar</button>`}
         ${S.confirma === chave ? confirma('dados-restaurar', 'Trocar tudo o que há agora por este?', 'refresh', 'Restaurar', `data-origem="${origem}" data-nome="${esc(x.nome)}"`) : ''}</li>`;
     }).join('')}</ul>`;
   }
+  // 1.54.0 (o dono: "padronizar os nomes… mesma coisa as cores dos botões… cor só na parte importante"; "no correria faltou o
+  // recurso de versões anteriores"): os seis cartões da família, na ordem e com os nomes de todos os apps; os backups e as
+  // versões numa janela (Ver backups, Ver versões)
   function cardDados() {
     if (!S.dados && !S.dadosPedidos) { S.dadosPedidos = true; carregarDados(); }
-    const d = S.dados || { backups: [], versoes: [] }, imp = S.importar;
+    const imp = S.importar;
     return `<section class="card" id="exportar">${cab('baixar', 'Exportar')}
-        <p class="lead">Um arquivo com tudo o que é do CorrerIA: as configurações, o token, a chave secreta e as conversas. Guarde como uma senha.</p>
-        <div class="dados-acoes"><a class="btn pri" href="api/dados/exportar" download>${ic('baixar', 'ic-s')}Baixar</a></div></section>
+        <p class="lead">Leva tudo, também o token, a chave secreta e as conversas: guarde como uma senha.</p>
+        <div class="exp-linha"><span class="exp-ic">${ic('arquivo', 'ic-s')}</span><div><b>Tudo (ZIP)</b><small>As configurações, as conversas, as rondas e o Uso da IA.</small></div>
+          <a class="btn out" href="api/dados/exportar" download>${ic('baixar', 'ic-s')}Baixar ZIP</a></div></section>
       <section class="card" id="backup">${cab('arquivo', 'Backup na pasta share')}
-        <p class="lead">Em <code>share/correria/backups</code>, os 10 últimos.</p>
-        <div class="dados-acoes"><button class="btn pri" data-a="dados-backup">${ic('arquivo', 'ic-s')}Fazer backup agora</button></div>
-        ${d.backups.length ? listaZips('backup', d.backups) : ''}</section>
+        <p class="lead">Cópia completa em <code>share/correria/backups</code>. Os backups do Home Assistant também incluem o CorrerIA.</p>
+        <div class="dados-acoes dois"><button class="btn pri" data-a="dados-backup">${ic('arquivo', 'ic-s')}Criar backup</button>
+          <button class="btn out" data-a="janela" data-v="backups">${ic('refresh', 'ic-s')}Ver backups</button></div></section>
       <section class="card" id="importar">${cab('subir', 'Importar')}
         <p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${imp ? confirma('dados-importar', `Trocar tudo pelo arquivo ${imp.nome}?`, 'subir', 'Importar')
-          : `<div class="dados-acoes"><button class="btn pri" data-a="dados-escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}
+          : `<div class="dados-acoes"><button class="btn out" data-a="dados-escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}
         <input type="file" id="dados-arquivo" accept=".zip,application/zip" hidden></section>
-      ${d.versoes.length ? `<section class="card" id="versoes">${cab('clock', `Versões anteriores (${d.versoes.length})`)}${listaZips('versao', d.versoes)}</section>` : ''}
+      <section class="card" id="versoes">${cab('clock', 'Versões anteriores')}
+        <p class="lead">Uma cópia do CorrerIA a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.</p>
+        <div class="dados-acoes"><button class="btn out" data-a="janela" data-v="versoes">${ic('clock', 'ic-s')}Ver versões</button></div></section>
       <section class="card" id="onde">${cab('database', 'Onde ficam os dados')}
         <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant: <code>config.json</code> (o WhatsApp, o endereço e o número de cada pessoa), <code>conversas.json</code> (as conversas e as últimas mensagens), <code>mcp.json</code> (as IAs conectadas, com os tokens só em código), <code>rondas.json</code> e <code>uso_ia.json</code> (o Uso da IA). A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
       <section class="card" id="zerar">${cab('trash', 'Começar do zero')}
-        <p class="lead">Apaga as conversas, as rondas feitas e as que você criou e o Uso da IA. As configurações, as IAs conectadas e a Memória da IA (que é de todos os apps) ficam.</p>
-        ${S.confirma === 'zerar' ? confirma('dados-zerar', 'Apagar tudo isso agora?', 'trash', 'Apagar')
-          : `<div class="dados-acoes"><button class="btn out" data-a="dados-pedir" data-v="zerar">${ic('trash', 'ic-s')}Começar do zero</button></div>`}</section>`;
+        <p class="lead">Apaga tudo, menos as configurações e as IAs conectadas: as conversas, as rondas feitas e as que você criou ou mudou e o Uso da IA. Uma cópia fica em Versões anteriores.</p>
+        ${S.confirma === 'zerar' ? confirma('dados-zerar', 'Apagar tudo, menos as configurações?', 'trash', 'Apagar tudo')
+          : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}</section>`;
+  }
+  /* 1.54.0 (o dono: "só clicar no quadro para editar ele, abrir em nova janela, ficou feio abrindo na mesma, mesma coisa para
+     a ronda"): a janela da família, por cima da tela (embaixo no celular, no meio no computador): os backups, as versões
+     anteriores, uma lista do Quadro e o editor de uma ronda. O Voltar do celular, o X e o fundo fecham. */
+  function janelaConteudo(e) {
+    const d = S.dados || { backups: [], versoes: [] };
+    const cabJ = (icone, titulo) => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2><button class="bt-icone" data-a="janela-fechar" aria-label="Fechar">${ic('x')}</button></div>`;
+    if (S.tela === 'ronda-editor' && S.ed) return { titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda') + telaEditor(true) };
+    if (S.qd && S.tela === 'opcoes') return { titulo: S.qd.id ? S.qd.nome || 'Lista' : 'Nova lista', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Lista' : 'Nova lista') + editorQuadro(e) };
+    if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('arquivo', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Ainda não há backups.</p>') };
+    if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('clock', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Ainda não há versões anteriores.</p>') };
+    return null;
+  }
+  function fecharJanela() {
+    if (S.tela === 'ronda-editor') { voltar(); return; }
+    S.janela = null; S.qd = null; S.confirma = '';
+    render();
+  }
+  function pintarJanela(e) {
+    let el = document.getElementById('janela');
+    const j = S.e ? janelaConteudo(e) : null;
+    document.body.classList.toggle('com-janela', !!j);
+    if (!j) { if (el) el.remove(); return; }
+    const novo = !el;
+    if (novo) { el = document.createElement('div'); el.id = 'janela'; el.className = 'jn-fundo'; document.body.appendChild(el); }
+    const corpo = el.querySelector('.janela'), topo = corpo ? corpo.scrollTop : 0;
+    el.innerHTML = `<div class="janela" role="dialog" aria-modal="true" aria-label="${esc(j.titulo)}">${j.html}</div>`;
+    el.querySelector('.janela').scrollTop = topo;
   }
   const TEMAS = [['auto', 'Sistema', 'phone'], ['claro', 'Claro', 'sun'], ['escuro', 'Escuro', 'moon']];
   function cardTema() {
@@ -686,7 +723,7 @@
     const c = e.casa || {}, on = !!c.ligado;
     // 1.50.0 (o dono: "não precisa dessa info do preço kWh"): o preço é o da Conta de luz do GerencIA e não aparece aqui
     return `<section class="card" id="casa">${cab('casa', 'Casa')}<p class="lead">Luzes, tomadas, cortinas, ar e cenas, pelo Assist do Home Assistant.</p>
-      <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : on ? 'Ligado: "liga a luz da entrada".' : 'Desligado.'}</span></div>
+      <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : 'Pedidos para a casa, como "liga a luz da entrada".'}</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="casa" role="switch" aria-checked="${on}" aria-label="Mexer na casa"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box"><p class="lead">Só o que está exposto ao Assist (no Home Assistant, <b>Configurações › Assistentes de voz › Expor</b>). Cada mudança espera o seu <b>sim</b>.</p></div></div>` : ''}</section>`;
   }
@@ -780,9 +817,9 @@
     const r = quandoRegra(texto, comodos);
     return !r ? 'Nenhum cômodo reconhecido.' : r.fora ? `Não pergunta em: ${r.fora.join(', ')}.` : `Só pergunta em: ${r.so.join(', ')}.`;
   }
-  function telaEditor() {
+  function telaEditor(naJanela) {
     const ed = S.ed, E = S.editor;
-    if (!ed || !E) return `${topoTela('Editar ronda', 'Rondas')}<section class="card"><p class="vazio">Carregando…</p></section>`;
+    if (!ed || !E) return naJanela ? '<p class="vazio">Carregando…</p>' : `${topoTela('Editar ronda', 'Rondas')}<section class="card"><p class="vazio">Carregando…</p></section>`;
     const av = E.avancado, n = ed.etapas.length;
     const etapas = ed.etapas.map((e, i) => `<li class="rd-etapa${e.ligada === false ? ' off' : ''}">
         <div class="rd-cab"><b>${ic(e.le ? 'book' : 'chat', 'ic-s')}${esc(nomeEtapa(e))}</b>
@@ -805,8 +842,8 @@
       ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'refresh' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
       : `<div class="dados-acoes dois"><button class="btn out" data-a="voltar">${ic('x', 'ic-s')}Cancelar</button>
           <button class="btn pri" data-a="rd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
-        ${ed.id && (ed.mudada || ed.minha) ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim">${ic(ed.mudada ? 'refresh' : 'trash', 'ic-s')}${ed.mudada ? 'Voltar ao original' : 'Apagar ronda'}</button></div>` : ''}`;
-    return `${topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
+        ${ed.id && (ed.mudada || ed.minha) ? `<div class="dados-acoes rd-fim"><button class="btn ${ed.mudada ? 'out' : 'perigo'}" data-a="dados-pedir" data-v="rd-fim">${ic(ed.mudada ? 'refresh' : 'trash', 'ic-s')}${ed.mudada ? 'Voltar ao original' : 'Apagar ronda'}</button></div>` : ''}`;
+    return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
         <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
         <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>Escolhe o cômodo ao começar.</span></div>
@@ -877,7 +914,7 @@
     const nome = id => ((S.rondas || []).find(r => r.id === id) || {}).nome || id;
     const ult = H.map(x => `<li><b>${esc(x.onde || nome(x.ronda))}</b><span>${esc(dataCurta(x.em))}${x.pessoa ? ' · ' + esc(x.pessoa) : ''}</span></li>`).join('');
     // 1.50.0 (o dono: "Rondas também deve virar opções liga desliga"; desligadas de início): desligadas, só a chave
-    const chave = `<div class="linha-sw" id="rondas-chave"><div>${tituloLinha('ronda', 'Usar as Rondas')}<span>${R.ligado ? 'Os roteiros pelos apps, na Conversa e no WhatsApp.' : 'Desligadas.'}</span></div>
+    const chave = `<div class="linha-sw" id="rondas-chave"><div>${tituloLinha('ronda', 'Usar as Rondas')}<span>Os roteiros pelos apps, na Conversa e no WhatsApp.</span></div>
         <button class="sw${R.escolha ? ' on' : ''}" data-a="rondas-ligar" role="switch" aria-checked="${!!R.escolha}" aria-label="Usar as Rondas"></button></div>`;
     if (!R.ligado) return `<section class="card" id="rondas">${cab('ronda', 'Rondas')}${chave}</section>`;
     return `<section class="card" id="rondas">${cab('ronda', 'Rondas')}${chave}
@@ -896,12 +933,12 @@
     if (!e.painel) return '';
     const m = RECOLHER.includes(e.recolher) ? e.recolher : 3, on = !!e.cheia;
     return `<section class="card" id="tela-cheia">${cab('maximize', 'Tela cheia')}
-      <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>${on ? 'O painel da CronologIA ao lado da Conversa, num monitor.' : 'Desligada.'}</span></div>
+      <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>O painel da CronologIA ao lado da Conversa, num monitor.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="cheia-ligar" role="switch" aria-checked="${on}" aria-label="Usar a Tela cheia"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo" id="recolher">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
         <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div>
         <span class="dica">Depois desse tempo sem uso. Fixada (o alfinete), nunca.</span></div>
-        ${e.quadro && e.quadro.disponivel ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>${e.quadro.ligado ? 'As listas do Quadro nos blocos da esquerda e do meio.' : 'Desligado.'}</span></div>
+        ${e.quadro && e.quadro.disponivel ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>As listas do Quadro nos blocos da esquerda e do meio.</span></div>
           <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}</div></div>` : ''}</section>`;
   }
   // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
@@ -948,7 +985,13 @@
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${seg === t}" class="chip${seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}</div></div>
         ${ls.map((l, i) => linhaQuadro(l, n, !i, true)).join('') || '<p class="vazio">Nenhuma lista neste bloco.</p>'}</div>`;
     };
-    const editor = () => {
+    return `<div id="quadro-listas">
+        ${blocos ? BLOCOS_Q.map(bloco).join('') : Q.listas.map((l, i) => linhaQuadro(l, n, !i, false)).join('')}
+          ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes nova-fim"><button class="btn out" data-a="qd-nova">${ic('plus', 'ic-s')}Nova lista</button></div>` : ''}</div>`;
+  }
+  // 1.54.0: o editor de uma lista do Quadro, na janela
+  function editorQuadro(e) {
+    const Q = e.quadro, qd = S.qd, blocos = comBlocos(e);
       const pronta = qd.pronta || '', auto = pronta && pronta !== 'placar' && qd.modo !== 'escolher', teto = pronta ? Q.max_pronta : Q.max_sensores;
       const achados = (S.qdAchados || []).filter(s => !qd.sensores.some(x => x.id === s.id));
       const lista = xs => `<ul class="qd-esc">${xs.map((s, i) => `<li><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc([s.valor, s.area].filter(Boolean).join(' · ') || s.id)}</small></span>
@@ -969,12 +1012,9 @@
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
         ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar esta lista?', 'trash', 'Apagar')
     : `<div class="dados-acoes dois"><button class="btn out" data-a="qd-cancelar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
-          ${qd.id && !pronta ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar lista</button></div>` : ''}`}</div>`;
-    };
-    return `<div id="quadro-listas">
-        ${qd ? editor() : `${blocos ? BLOCOS_Q.map(bloco).join('') : Q.listas.map((l, i) => linhaQuadro(l, n, !i, false)).join('')}
-          ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes nova-fim"><button class="btn out" data-a="qd-nova">${ic('plus', 'ic-s')}Nova lista</button></div>` : ''}`}</div>`;
+          ${qd.id && !pronta ? `<div class="dados-acoes rd-fim"><button class="btn perigo" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar lista</button></div>` : ''}`}</div>`;
   }
+
   const quadroDe = () => {
     const Q = S.e.quadro;
     return { ligado: Q.ligado, segundos: Q.segundos, segundos_meio: Q.segundos_meio || 60, listas: Q.listas.map(l => ({ ...l, sensores: l.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })) })) };
@@ -1054,7 +1094,7 @@
       ['binary_sensor.correria_whatsapp', 'ligado com o WhatsApp conectado, com o nome e o erro'],
     ];
     return `<section class="card" id="sensores">${cab('gauge', 'Sensores no Home Assistant')}<p class="lead">Para usar em painéis e automações do Home Assistant.</p>
-      <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>${on ? 'Ligado.' : 'Desligado: nenhum sensor no Home Assistant.'}</span></div>
+      <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>Os números do CorrerIA viram sensores no Home Assistant.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div></div>` : ''}</section>`;
   }
@@ -1646,7 +1686,8 @@
     pintarLado();
     aplicarCor();
     if (S.tela) $('#app').style.paddingBottom = '';
-    $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaEditor() : S.tela === 'mais' ? telaMais() : S.tela === 'agora' ? telaAgora(e, false) : !iaOn(e) ? telaAgora(e, true) : S.tela === 'conversas' ? telaConversas() : conversa(e);
+    $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaRondas(e) : S.tela === 'mais' ? telaMais() : S.tela === 'agora' ? telaAgora(e, false) : !iaOn(e) ? telaAgora(e, true) : S.tela === 'conversas' ? telaConversas() : conversa(e);
+    pintarJanela(e);  // 1.54.0: a janela por cima da tela
     if (ativo) {
       const el = document.getElementById(ativo);
       if (el && el.focus) el.focus();
@@ -1713,10 +1754,10 @@
      ocupa uma entrada do histórico enquanto está aberto; o Voltar do celular fecha isso, em vez de sair do app. A cada
      render o histórico é acertado com o que está aberto: abriu, entra a entrada; fechou pelo botão, ela sai. */
   let VOLTANDO = false;
-  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma);
+  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma || S.janela || (S.qd && S.tela === 'opcoes'));
   function fecharPaineis() {
     Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
-    S.confirma = ''; S.importar = null;
+    S.confirma = ''; S.importar = null; S.janela = null; S.qd = null;
   }
   function acertarHistorico() {
     const st = history.state || {};
@@ -1940,6 +1981,7 @@
   document.addEventListener('click', async ev => {
     const rot = ev.target.closest('.rot[data-dobra]');
     if (rot && !ev.target.closest('button, a, input')) return dobrar(rot);
+    if (ev.target.id === 'janela') { fecharJanela(); return; }  // 1.54.0: o toque no fundo fecha a janela
     const el = ev.target.closest('[data-a]');
     if (!el || el.disabled) return;
     const a = el.dataset.a;
@@ -2169,6 +2211,12 @@
         voltar();
         carregarRondas();
       } catch (err) { el.disabled = false; toast(err.message); }
+    } else if (a === 'janela') {  // 1.54.0: Ver backups, Ver versões
+      S.janela = el.dataset.v; S.confirma = '';
+      if (!S.dados) await carregarDados();
+      render();
+    } else if (a === 'janela-fechar') {
+      fecharJanela();
     } else if (a === 'dados-pedir') {  // 1.29.0: Configurações › Dados
       S.confirma = el.dataset.v; render();
     } else if (a === 'dados-cancelar') {
@@ -2176,7 +2224,7 @@
     } else if (a === 'dados-escolher') {
       $('#dados-arquivo').click();
     } else if (a === 'dados-backup' || a === 'dados-restaurar' || a === 'dados-importar' || a === 'dados-zerar') {
-      const pedido = { 'dados-backup': ['dados/backup', {}, 'Backup feito'],
+      const pedido = { 'dados-backup': ['dados/backup', {}, 'Backup criado'],
         'dados-restaurar': ['dados/restaurar', { origem: el.dataset.origem, nome: el.dataset.nome }, 'Restaurado'],
         'dados-importar': ['dados/importar', { zip: (S.importar || {}).b64 }, 'Importado'],
         'dados-zerar': ['dados/zerar', { confirmar: true }, 'Começou do zero'] }[a];
@@ -2184,6 +2232,7 @@
       try {
         S.dados = await api.post(pedido[0], pedido[1]);
         S.confirma = ''; S.importar = null;
+        if (a === 'dados-restaurar') S.janela = null;
         if (a !== 'dados-backup') {  // os dados são outros: a tela busca tudo de novo
           Object.assign(S.ch, { lista: null, ronda: null, rondas: null });
           carregarConversa();

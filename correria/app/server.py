@@ -1,4 +1,4 @@
-"""CorrerIA: junta os apps da CorrerIA Code no WhatsApp (a API oficial da Meta), no Claude e no Gemini (MCP).
+"""CorrerIA: junta os apps da CorrerIA Code no WhatsApp (a API oficial da Meta) e em qualquer IA com MCP.
 Cada app publica as suas ferramentas (share/<app>/correria.json); no WhatsApp e na conversa da tela, a IA do Home
 Assistant usa essas ferramentas (ia.py) e as mudanças só acontecem depois do "sim" da pessoa; o Claude e o Gemini
 chamam as mesmas ferramentas pelo MCP (mcp.py), com o login aprovado no painel (oauth.py).
@@ -104,6 +104,8 @@ def agora_iso():
 
 
 def gravar_arquivo(caminho, conteudo):
+    if os.path.basename(caminho) in copias.ARQUIVOS and os.path.dirname(os.path.abspath(caminho)) == os.path.abspath(DATA_DIR):
+        versao_automatica()  # 1.54.0: a cópia de antes desta mudança, de 10 em 10 minutos de uso
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     tmp = caminho + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -905,6 +907,24 @@ BACKUPS_DIR = os.path.join(SHARE_DIR, "correria", "backups")
 VERSOES_DIR = os.path.join(DATA_DIR, "versoes")
 
 
+# 1.54.0 (o dono: "no correria faltou o recurso de versões anteriores"; PADROES.md, A aba Dados): além das de antes de
+# importar, restaurar ou começar do zero, uma cópia a cada 10 minutos de uso (a primeira, 10 minutos depois de o app abrir)
+VERSAO_A_CADA = 600
+_versao_auto = {"t": time.time()}
+
+
+def versao_automatica(agora=None):
+    agora = time.time() if agora is None else agora
+    if agora - _versao_auto["t"] < VERSAO_A_CADA:
+        return None
+    _versao_auto["t"] = agora
+    try:
+        return copias.guardar(VERSOES_DIR, exportar_zip(), copias.MAX_VERSOES)
+    except OSError as e:
+        log(f"Dados: não consegui guardar a versão automática ({e}).")
+        return None
+
+
 def dados_estado():
     return {"backups": copias.listar(BACKUPS_DIR), "versoes": copias.listar(VERSOES_DIR)}
 
@@ -935,6 +955,7 @@ def trocar_dados(zip_bytes, motivo):
     arquivos, man = copias.ler_zip(zip_bytes)
     with TRAVA:
         copias.guardar(VERSOES_DIR, exportar_zip(), copias.MAX_VERSOES, motivo=motivo)
+        _versao_auto["t"] = time.time()  # a versão de agora já foi; nenhuma automática no meio da troca
         copias.aplicar(DATA_DIR, arquivos, gravar_arquivo)
     _dados_trocados()
     log(f"Dados: {copias.MOTIVOS[motivo].replace('antes de ', '')} um backup da versão {man.get('versao') or '?'}.")
@@ -947,6 +968,7 @@ def restaurar_dados(origem, nome):
 def comecar_do_zero():
     with TRAVA:
         copias.guardar(VERSOES_DIR, exportar_zip(), copias.MAX_VERSOES, motivo="zero")
+        _versao_auto["t"] = time.time()
         copias.zerar(DATA_DIR)
     _dados_trocados()
     log("Dados: começou do zero (as configurações ficam).")

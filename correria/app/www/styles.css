@@ -112,7 +112,10 @@ textarea.inp { resize: vertical; min-height: 84px; }
 .copiar.pilha { display: grid; gap: 8px; } /* o caminho do Atalho na largura toda (inteiro também em 320 px), o Copiar embaixo */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1px solid var(--line-2); background: var(--card-2); color: var(--text); min-height: 48px; }
 .btn.pri { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
-.btn.out { background: transparent; border: 1.5px solid var(--accent); color: var(--accent-text); }
+/* 1.54.0 (PADROES.md: "o certo é ter cor só na parte importante"): o contorno na cor das linhas, o texto na cor do texto;
+   só o .pri é cheio na cor do app. O que apaga, em vermelho */
+.btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
+.btn.perigo { background: transparent; border: 1.5px solid color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
 .btn.peq { padding: 8px 13px; font-size: 14px; min-height: 40px; }
 .btn.larga { width: 100%; margin-top: 14px; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
@@ -274,6 +277,9 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .dados-acoes { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .dados-acoes.dois { grid-template-columns: 1fr 1fr; }
 .dados-acoes .btn { width: 100%; min-width: 0; text-decoration: none; }
+/* 1.54.0: Criar backup e Ver backups numa linha também em 320 px (o texto não quebra: o ícone sai antes) */
+.dados-acoes.dois .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+@media (max-width: 359px) { .dados-acoes.dois .btn svg { display: none; } }
 @media (min-width: 1000px) { .dados-acoes { grid-template-columns: 280px; justify-content: end; } .dados-acoes.dois { grid-template-columns: 280px 280px; } }
 .dados-conf p { margin: 0 0 10px; overflow-wrap: anywhere; }
 ul.zips { list-style: none; margin: 14px 0 0; padding: 0; }
@@ -803,3 +809,26 @@ ul.tp-dias > li.chove .tp-dic { color: #4a9fe0; }
 .tp-mn { color: var(--muted); font-size: 14px; }
 .tp-ch { display: inline-flex; align-items: center; gap: 1px; font-size: 12.5px; min-height: 16px; }
 .tp-ch .ic { width: 12px; height: 12px; }
+
+/* 1.54.0: a janela da família (os backups, as versões, uma lista do Quadro, uma ronda): embaixo no celular, no meio no computador */
+body.com-janela { overflow: hidden; }
+.jn-fundo { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .5); display: flex; align-items: flex-end; justify-content: center; }
+.janela { width: 100%; max-width: 640px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; background: var(--bg);
+  border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); }
+.janela > .card:last-child { margin-bottom: 0; }
+.jn-cab { display: flex; align-items: center; gap: 12px; margin: 2px 0 16px; }
+.jn-cab h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jn-cab .rot-ic { width: 38px; height: 38px; border-radius: 12px; }
+.janela .zips { margin: 0; }
+.janela .vazio { margin: 6px 0 4px; }
+@media (min-width: 1000px) {
+  .jn-fundo { align-items: center; }
+  .janela { border-radius: 22px; max-height: 86vh; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+}
+/* Exportar: uma linha por formato, como nos outros apps */
+.exp-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.exp-linha > div { flex: 1 1 200px; min-width: 0; display: grid; }
+.exp-linha small { color: var(--muted); font-size: 14px; }
+.exp-ic { width: 28px; height: 28px; display: grid; place-items: center; color: var(--accent-text); }
+.exp-linha .btn { flex: 1 1 100%; text-decoration: none; }
+@media (min-width: 1000px) { .exp-linha .btn { flex: none; width: 280px; } }

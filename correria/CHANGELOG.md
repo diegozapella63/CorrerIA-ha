@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.54.0
+
+- **Configurações › Dados** no modelo dos outros apps: **Baixar ZIP**, **Criar backup** e **Ver backups** lado a lado, **Escolher arquivo**, **Ver versões** e **Apagar tudo**. A lista dos backups e a das versões abrem numa janela, com a data, o tamanho e o **Restaurar** de cada um.
+- **Versões anteriores**: agora o app também guarda uma cópia a cada 10 minutos de uso, além das de antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.
+- **Começar do zero** diz o que faz: apaga tudo, menos as configurações.
+- A cor só no botão principal de cada cartão; os outros ficam com contorno. Todo botão que apaga é vermelho, também na confirmação.
+- Uma lista do **Quadro** e o editor de uma **ronda** abrem numa janela, por cima da tela. O X, o Cancelar e o Voltar do celular fecham.
+- Embaixo de cada chave, o que o recurso faz, sem o «Ligado» e o «Desligado».
+- O CorrerIA funciona em qualquer IA que aceite um conector MCP: os textos não citam mais só o Claude e o Gemini.
+
 ## 1.53.0
 
 - **Agora**: cada linha de **Hoje nos apps** tem o ícone do que é (o remédio, a rotina, a conta, a lista de compras, a tarefa, a fatura, a série…), em vermelho quando está atrasada. Com um app que ainda não diz o que é cada linha, fica o ícone do app.
