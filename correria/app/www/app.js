@@ -575,7 +575,9 @@
     return `<section class="card" id="casa">${cab('casa', 'Casa')}<p class="lead">Luzes, tomadas, cortinas, ar e cenas, pelo Assist do Home Assistant.</p>
       <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : on ? 'Ligado: "liga a luz da entrada".' : 'Desligado.'}</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="casa" role="switch" aria-checked="${on}" aria-label="Mexer na casa"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box"><p class="lead">Só o que está exposto ao Assist (no Home Assistant, <b>Configurações › Assistentes de voz › Expor</b>). Cada mudança espera o seu <b>sim</b>.</p></div></div>` : ''}</section>`;
+      ${on ? `<div class="sub-op"><div class="sub-box"><p class="lead">Só o que está exposto ao Assist (no Home Assistant, <b>Configurações › Assistentes de voz › Expor</b>). Cada mudança espera o seu <b>sim</b>.</p></div></div>` : ''}
+      <div class="campo">${rotulo('kwh-preco', 'luz', 'Preço do kWh')}<input id="kwh-preco" class="inp" data-kwh inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,95" value="${c.kwh_preco ? esc(String(c.kwh_preco).replace('.', ',')) : ''}">
+        <span class="dica">Da conta de luz: o total dividido pelos kWh. Com ele, o consumo de energia vem também em reais.</span></div></section>`;
   }
 
   /* ---------- 1.5.0: Configurações › Opções › Tela cheia: em quanto tempo sem uso a Conversa recolhe sozinha */
@@ -1975,6 +1977,10 @@
       const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
       S.importar = { nome: f.name || 'backup.zip', b64 };
       render();
+      return;
+    }
+    if (el.matches('[data-kwh]')) {  // 1.44.0: o preço do kWh
+      await acao('config', { kwh_preco: el.value.trim() }, el.value.trim() ? 'Preço do kWh guardado' : 'Preço do kWh tirado');
       return;
     }
     if (el.matches('[data-resumo-hora]')) {  // 1.42.0

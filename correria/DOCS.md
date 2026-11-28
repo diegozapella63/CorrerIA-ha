@@ -223,7 +223,7 @@ Depois da última pergunta, escolha o próximo cômodo: o que está em dia (feit
 
 **Ronda da noite** (antes de dormir): o que ficou ligado ou aberto na casa (as luzes, as tomadas, as portas e as janelas, pelo Home Assistant), os remédios que faltam, o que ficou sem marcar hoje, o que sai hoje no OdisseIA e os compromissos de amanhã.
 
-A IA também responde sobre as rondas («tem ronda atrasada?») e sobre o **histórico da casa**: o que aconteceu num dia com uma luz, uma porta, um sensor ou o consumo de energia (hoje, ontem ou uma data, até 30 dias atrás). Só lê.
+A IA também responde sobre as rondas («tem ronda atrasada?») e sobre o **histórico da casa**: o que aconteceu num dia com uma luz, uma porta, um sensor ou o consumo de energia (hoje, ontem ou uma data, até 30 dias atrás). Só lê. Com o **Preço do kWh** no cartão **Casa** (Configurações › Integrações), o consumo de energia vem também em reais. O preço é o da sua conta de luz: divida o total da conta pelos kWh do mês (assim já entram os impostos e a bandeira). É uma estimativa.
 
 **Ronda das finanças**: as faturas do e-mail para conferir, as contas atrasadas, os lançamentos e os recebimentos do mês, o saldo do caixa, os benefícios, as milhas, as dicas de economia, as assinaturas em promoção e as **assinaturas em uso**: cada assinatura de vídeo paga com quantos títulos a casa quer ver nela no OdisseIA (*Alguma assinatura pode ser cancelada?*).
 

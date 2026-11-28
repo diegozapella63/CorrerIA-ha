@@ -140,10 +140,18 @@ def ligado(s):
 
 
 class Casa:
-    def __init__(self, get, post, log, texto=None, recado=None):
+    def __init__(self, get, post, log, texto=None, recado=None, preco_kwh=None):
         self.get, self.post, self.log = get, post, log  # get(caminho) e post(caminho, corpo): a API do Home Assistant
         self.texto = texto  # texto(modelo): o que o /api/template responde (as áreas, para o cômodo)
+        self.preco_kwh = preco_kwh  # 1.44.0: preco_kwh() -> o preço do kWh em reais que a pessoa pôs (0: nenhum)
         self.recado = recado  # 1.41.0: recado(para, mensagem, de) -> texto (o servidor sabe os celulares de cada pessoa)
+
+    def _preco(self):
+        try:
+            p = float(self.preco_kwh() or 0) if self.preco_kwh else 0.0
+        except (TypeError, ValueError):
+            p = 0.0
+        return p if 0 < p <= 10 else 0.0
 
     def usar(self, nome, args, pessoa=None):
         args = args if isinstance(args, dict) else {}
@@ -392,6 +400,7 @@ class Casa:
                 return "Nenhum medidor de energia no Home Assistant (um sensor de energia que soma o consumo, em kWh)."
             h = self._periodo(ini - timedelta(days=1), fim, [s["entity_id"] for s in med])
             linhas = []
+            preco = self._preco()
             for s in med:
                 a = s.get("attributes") or {}
                 pts = h.get(s["entity_id"]) or []
@@ -400,12 +409,14 @@ class Casa:
                 if vez is None:
                     continue
                 un = str(a.get("unit_of_measurement") or "kWh")
-                linhas.append((vez, f"- {a.get('friendly_name') or s['entity_id']}: {_br(vez, 2)} {un} {nome_dia}"
-                                    + (f" (no dia anterior, {_br(antes, 2)} {un})" if antes is not None else "")))
+                linhas.append((vez, f"- {a.get('friendly_name') or s['entity_id']}: {_br(vez, 2)} {un}{em_reais(vez, un, preco)} {nome_dia}"
+                                    + (f" (no dia anterior, {_br(antes, 2)} {un}{em_reais(antes, un, preco)})" if antes is not None else "")))
             if not linhas:
                 return f"Os medidores de energia não têm histórico de {nome_dia}."
             linhas.sort(key=lambda x: -x[0])
-            return f"Consumo de energia de {nome_dia}, do maior para o menor:\n" + "\n".join(t for _, t in linhas[:12])
+            return (f"Consumo de energia de {nome_dia}, do maior para o menor:\n" + "\n".join(t for _, t in linhas[:12])
+                    + (f"\nEm reais pelo preço do kWh das Configurações (R$ {_br(preco, 4).rstrip('0').rstrip(',')}): uma estimativa, sem a taxa de iluminação "
+                       "e outras cobranças da conta; um medidor que soma os outros conta duas vezes." if preco else ""))
         palavras = [p for p in re.findall(r"[a-z0-9]+", dobrar(busca)) if len(p) > 1 and p not in ("da", "do", "de", "das", "dos", "na", "no", "a", "o", "e")]
         if not palavras:
             raise ErroCasa("Diga a busca (palavras do nome da coisa) ou tipo energia.")
@@ -425,7 +436,7 @@ class Casa:
             return (f"{len(achados)} coisas com “{busca}”: diga qual. " + "; ".join(str((s.get('attributes') or {}).get('friendly_name') or s['entity_id']) for s in achados[:12])
                     + ("…" if len(achados) > 12 else "."))
         h = self._periodo(ini, fim, [s["entity_id"] for s in achados])
-        return "\n".join(linha_do_dia(s, h.get(s["entity_id"]) or [], ini, fim, nome_dia) for s in achados)
+        return "\n".join(linha_do_dia(s, h.get(s["entity_id"]) or [], ini, fim, nome_dia, self._preco()) for s in achados)
 
 
 def quando(t):
@@ -433,6 +444,12 @@ def quando(t):
         return datetime.fromisoformat(str(t).replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def em_reais(n, un, preco):
+    """« (R$ 3,45)» de um consumo em kWh (ou Wh) pelo preço do kWh; "" sem o preço ou noutra unidade."""
+    k = {"kwh": 1.0, "wh": 0.001, "mwh": 1000.0}.get(str(un or "").strip().lower())
+    return f" (R$ {_br(round(n * k * preco + 1e-9, 2), 2)})" if preco and k and n is not None else ""
 
 
 def gasto(pts):
@@ -448,7 +465,7 @@ def _dura(seg):
     return f"{m // 60} h {m % 60:02d} min" if m >= 60 else f"{m} min"
 
 
-def linha_do_dia(s, pts, ini, fim, nome_dia):
+def linha_do_dia(s, pts, ini, fim, nome_dia, preco=0):
     """Uma coisa num dia: o sensor de número (mínima, máxima, média), o medidor de energia (quanto andou), o que liga e
     desliga (quantas vezes e quanto tempo) ou as mudanças de estado, com a hora."""
     a = s.get("attributes") or {}
@@ -461,7 +478,7 @@ def linha_do_dia(s, pts, ini, fim, nome_dia):
     if un and len(nums) >= max(1, len(pts) // 2):
         if a.get("device_class") == "energy" and a.get("state_class") in ("total_increasing", "total"):
             g = gasto(pts)
-            return f"- {nome}: {_br(g or 0, 2)} {un} {nome_dia}."
+            return f"- {nome}: {_br(g or 0, 2)} {un}{em_reais(g or 0, un, preco)} {nome_dia}."
         mn, mx = min(nums, key=lambda x: x[1]), max(nums, key=lambda x: x[1])
         # a média pelo tempo que cada valor durou
         total = peso = 0.0

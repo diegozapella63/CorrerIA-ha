@@ -132,6 +132,23 @@ def _prazos_de(c):
     return p
 
 
+def preco_kwh(v, calado=False):
+    """1.44.0: o preço do kWh em reais (de 0,01 a 10; aceita «0,95» e «R$ 0,95»); 0 é nenhum. Fora disso, ValueError."""
+    if v in (None, "", 0) or isinstance(v, bool):
+        return 0
+    try:
+        n = float(re.sub(r"[^0-9,.-]", "", v).replace(",", ".")) if isinstance(v, str) else float(v)
+    except (TypeError, ValueError):
+        n = -1
+    if n == 0:
+        return 0
+    if not 0.01 <= n <= 10:
+        if calado:
+            return 0
+        raise ValueError("O preço do kWh fica entre R$ 0,01 e R$ 10,00 (na conta de luz: o total dividido pelos kWh).")
+    return round(n, 4)
+
+
 def ler_config():
     c = ler_json(CONFIG_ARQ)
     out = {"numero_id": str(c.get("numero_id") or ""), "token": str(c.get("token") or ""), "segredo": str(c.get("segredo") or ""),
@@ -142,6 +159,7 @@ def ler_config():
            "endereco_mcp": str(c["endereco_mcp"] or "") if isinstance(c.get("endereco_mcp"), str) else str(c.get("endereco") or ""),
            # 1.5.0: a casa do Home Assistant (o Assist) como um app, ligada de início; a Conversa da tela cheia recolhe
            # sozinha depois de recolher minutos sem uso (1, 3, 5 ou 10; 3 de início)
+           "kwh_preco": preco_kwh(c.get("kwh_preco"), calado=True),
            "casa": c.get("casa") is not False, "recolher": c.get("recolher") if c.get("recolher") in RECOLHER else 3,
            # 1.7.0: as conversas paradas há mais de tantos dias saem sozinhas (0: nunca; 30 de início)
            "apagar_dias": c.get("apagar_dias") if c.get("apagar_dias") in APAGAR_DIAS else 30,
@@ -239,6 +257,8 @@ def salvar_config(corpo):
             if not isinstance(corpo.get("fala"), str) or not STT_RE.match(corpo["fala"]):
                 raise ValueError("Essa fala para texto não existe.")
             c["fala"] = corpo["fala"]
+        if "kwh_preco" in corpo:  # 1.44.0: o preço do kWh da conta de luz (0 ou vazio: nenhum)
+            c["kwh_preco"] = preco_kwh(corpo.get("kwh_preco"))
         if "recolher" in corpo:
             if corpo.get("recolher") not in RECOLHER:
                 raise ValueError("Tempo desconhecido.")
@@ -502,7 +522,8 @@ NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
 ROTULO = {"image": "foto", "document": "arquivo", "audio": "áudio"}
 SEM_APP = "Ainda não há app ligado por aqui. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA."
 CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, lambda m: ha_texto("/template", {"template": m}),
-                 recado=lambda para, msg, pessoa: mandar_recado(para, msg, pessoa))
+                 recado=lambda para, msg, pessoa: mandar_recado(para, msg, pessoa),
+                 preco_kwh=lambda: ler_config().get("kwh_preco") or 0)
 # 1.5.0: a casa do Home Assistant (o Assist) entra como mais um app, ligada de início (Configurações › Integrações › Casa)
 # 1.40.0 (o dono, às ferramentas que faltavam: "pode seguir neles"): as rondas também pela IA («tem ronda atrasada?»)
 RONDAS_F = {"nome": "rondas", "titulo": "Rondas da casa", "grava": False, "apaga": False,
@@ -1781,7 +1802,7 @@ def estado():
         "ias": {"lista": ias_ha(), "escolhida": c["ia_entidade"], "pesquisa": c["ia_pesquisa"]},
         "sensores": {"ligado": c["sensores"]},
         # 1.5.0: a casa do Home Assistant (o Assist); disponivel: só dentro do Home Assistant
-        "casa": {"ligado": c["casa"], "disponivel": bool(TOKEN)},
+        "casa": {"ligado": c["casa"], "disponivel": bool(TOKEN), "kwh_preco": c.get("kwh_preco") or 0},
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"],
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
         "rondas": {"avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"],

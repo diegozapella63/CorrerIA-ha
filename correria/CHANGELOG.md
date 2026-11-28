@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.44.0
+
+- **Energia em reais**: em **Configurações › Integrações › Casa**, o **Preço do kWh** (da conta de luz: o total dividido pelos kWh). Com ele, o consumo de energia que a IA conta ("quanto gastou de energia ontem?", a etapa Energia de ontem das rondas) vem também em reais. É uma estimativa: a taxa de iluminação e outras cobranças da conta ficam de fora.
+
 ## 1.43.0
 
 - **Uma pergunta, vários apps**: numa pergunta de decisão ("posso comprar uma TV nova?", "dá para viajar em janeiro?", "cabe no mês?"), a IA agora olha os apps que têm a ver antes de responder: o saldo, o gasto previsto no mês e as contas que vencem (GerencIA), se a casa já tem um igual (InventarIA), o preço contra a média (EconomIA) e a agenda. Responde primeiro a conclusão, depois os números, dizendo de que app veio cada um. Vale na Conversa, no WhatsApp e nas IAs conectadas.

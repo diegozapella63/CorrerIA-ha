@@ -276,6 +276,20 @@ class TestHistorico(unittest.TestCase):
         sem = C.Casa(lambda c: self.E[:3], None, print)
         self.assertIn("Nenhum medidor de energia", sem.historico(tipo="energia", agora=self.agora))
 
+    def test_1_44_energia_em_reais_pelo_preco_do_kwh(self):
+        """1.44.0 (o dono: "Tarifa de energia… transformar o kWh das etapas de energia em reais"): com o preço do kWh das
+        Configurações, o consumo vem também em reais; sem ele (ou com um que não vale), como antes."""
+        preco = [0.95]
+        c = C.Casa(self.get, lambda c, corpo: {}, print, preco_kwh=lambda: preco[0])
+        r = c.historico(tipo="energia", dia="ontem", agora=self.agora).split("\n")
+        self.assertEqual(r[1:3], ["- Energia do chuveiro: 5,00 kWh (R$ 4,75) ontem", "- Energia da geladeira: 2,30 kWh (R$ 2,19) ontem (no dia anterior, 1,50 kWh (R$ 1,43))"])
+        self.assertTrue(r[3].startswith("Em reais pelo preço do kWh das Configurações (R$ 0,95): uma estimativa"))
+        self.assertEqual(c.historico("energia geladeira", "ontem", agora=self.agora), "- Energia da geladeira: 2,30 kWh (R$ 2,19) ontem.")
+        for ruim in (0, None, "x", 50, -1):
+            preco[0] = ruim
+            self.assertEqual(c.historico("energia geladeira", "ontem", agora=self.agora), "- Energia da geladeira: 2,30 kWh ontem.")
+        self.assertEqual((C.em_reais(500, "Wh", 0.9), C.em_reais(1, "MWh", 0.9), C.em_reais(1, "m³", 0.9), C.em_reais(None, "kWh", 0.9)), (" (R$ 0,45)", " (R$ 900,00)", "", ""))
+
     def test_o_que_vale(self):
         for args, parte in (({"busca": "luz", "dia": "amanhã"}, "hoje, ontem ou AAAA-MM-DD"), ({"busca": "luz", "dia": "2020-01-01"}, "até 30 dias"),
                             ({}, "Diga a busca"), ({"tipo": "agua"}, "tipo vale energia")):

@@ -125,7 +125,7 @@ class TestConfig(Base):
         # 1.5.0: a casa (o Assist) como mais um app, ligada de início; só dentro do Home Assistant
         c = S.ler_config()
         self.assertEqual((c["casa"], c["recolher"]), (True, 3))
-        self.assertEqual((S.estado()["casa"], S.estado()["recolher"]), ({"ligado": True, "disponivel": False}, 3))
+        self.assertEqual((S.estado()["casa"], S.estado()["recolher"]), ({"ligado": True, "disponivel": False, "kwh_preco": 0}, 3))
         self.assertFalse(any(f["id"].startswith("casa_") for f in S.FERR.todas()), "fora do Home Assistant, sem a casa")
         resposta = {"response": {"response_type": "action_done", "speech": {"plain": {"speech": "Luz da entrada ligada"}}, "data": {"success": [{"type": "entity", "name": "Luz da entrada"}]}}}
         ha = ServidorFalso({"/api/conversation/process": (200, resposta), "/api/states": (200, [{"entity_id": "light.entrada", "state": "off", "attributes": {"friendly_name": "Luz da entrada"}}])})
@@ -140,10 +140,18 @@ class TestConfig(Base):
             texto, _ = S.FERR.usar(S.FERR.achar("casa_estado"), {"busca": "entrada"}, {}, "Claude")
             self.assertEqual(texto, "- Luz da entrada: desligado (light.entrada)")
             S.salvar_config({"casa": False})
-            self.assertEqual(S.estado()["casa"], {"ligado": False, "disponivel": True})
+            self.assertEqual(S.estado()["casa"], {"ligado": False, "disponivel": True, "kwh_preco": 0})
             self.assertFalse(S.FERR.tem())
         S.salvar_config({"recolher": 5})
         self.assertEqual(S.ler_config()["recolher"], 5)
+        # 1.44.0: o preço do kWh da conta de luz
+        for v, fica in (("0,95", 0.95), ("R$ 1,2345", 1.2345), (0.8, 0.8), ("", 0), (0, 0), (None, 0)):
+            S.salvar_config({"kwh_preco": v})
+            self.assertEqual((S.ler_config()["kwh_preco"], S.estado()["casa"]["kwh_preco"], S.CASA._preco()), (fica, fica, float(fica)))
+        for ruim in ("abc", 50, "-3", "0,001"):
+            with self.assertRaises(ValueError):
+                S.salvar_config({"kwh_preco": ruim})
+        self.assertEqual((S.preco_kwh(50, calado=True), S.preco_kwh(True)), (0, 0))
         with self.assertRaises(ValueError):
             S.salvar_config({"recolher": 7})
 
