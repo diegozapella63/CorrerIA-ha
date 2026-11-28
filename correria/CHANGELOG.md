@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.49.0
+
+- **Etapas novas nas rondas**, com o que entrou nos apps: **À venda** e **Vendidos sem lançar** (InventarIA), **Tabela FIPE** dos veículos, **Cotações** da bolsa, **Previsão do mês**, **Benefício novo**, **Conta de luz** e **Câmbio de hoje** (GerencIA), **Preço do combustível** (EconomIA), **Quero ler** (OdisseIA) e **Rotinas atrasadas** que ficam para hoje (CronologIA).
+- Onde entram: a Ronda do patrimônio (cotações, FIPE, à venda, vendidos), a das finanças (vendidos, benefício novo, previsão, conta de luz), a do mês (previsão), a do lazer (quero ler), a do dia (rotinas atrasadas), a da viagem (câmbio e combustível) e a da semana (combustível). Todas também em **Adicionar etapa**.
+
 ## 1.48.0
 
 - **As rondas pela conversa** (aqui, no WhatsApp, no Claude e no Gemini): criar uma ronda, mudar o nome, pôr, tirar ou reescrever as etapas, o aviso de cada uma, apagar a sua e voltar uma ronda pronta ao original. A IA vê as etapas prontas e as de cada ronda antes, e espera o Sim.

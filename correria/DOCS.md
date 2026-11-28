@@ -195,6 +195,8 @@ Em **Mais › Rondas**, cada ronda tem o **Editar** e, embaixo, há a **Nova ron
 
 Uma ronda do app que você mudou tem o **Voltar ao original**; uma criada por você, o **Apagar ronda**.
 
+Entre as etapas prontas estão também as vendas e a FIPE do InventarIA, as cotações, a previsão do mês, a conta de luz e o câmbio do GerencIA, o combustível do EconomIA, os livros do OdisseIA e as rotinas atrasadas do CronologIA.
+
 Pela conversa (aqui, no WhatsApp, no Claude ou no Gemini) também dá: «cria uma ronda da manhã com as tarefas de hoje e a lista do mercado», «tira a etapa da farmácia da ronda da casa», «muda o aviso da ronda da semana para 15 dias», «volta a ronda da casa ao original». A IA mostra o que vai mudar e espera o **Sim**. O modo avançado (O que a IA lê e as etapas livres) fica só aqui na tela.
 
 O **Modo avançado** (em **Mais › Configurações › Opções › Rondas**, desligado de início) deixa escrever **O que a IA lê** em cada etapa e criar **etapas livres**, com qualquer leitura dos apps ligados. É mais poderoso e é onde a IA mais pode errar: uma instrução mal escrita faz ela ler a coisa errada ou inventar. Desligar o modo não apaga o que foi escrito.

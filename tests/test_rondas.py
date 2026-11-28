@@ -166,12 +166,16 @@ class TestEditor(Base):
                "memoria": "resumo buscar editar_bloco acrescentar editar_categoria nova_folha",
                "odisseia": "resumo buscar marcar lista_pronta proximo_episodio adicionar adicionar_colecao marcar_varios sugerir", "casa": "estado comando historico tempo manutencao",
                "correria": "lembrancas esquecer"}
-        tem["economia"] += " reposto preco repor"
+        tem["economia"] += " reposto preco repor combustivel"
+        # 1.49.0: as conferidas nos repositórios de hoje (InventarIA 1.116.0, GerencIA 1.105.0, CronologIA 1.123.0)
+        tem["inventario"] += " vendas marcar_vendido receber_venda fipe editar_item"
+        tem["gerencia"] += " conferir_agora previsao_mes novo_beneficio conta_de_luz cambio"
+        tem["cronologia"] += " mudar_dia"
         for c in rondas.catalogo():
             for f in (c["precisa"], *c["tambem"]):
                 app, _, nome = f.partition("_")
                 self.assertIn(nome, tem[app].split(), c["de"])
-        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 105))
+        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 116))
         for e in rondas.MAIS["mais"]["etapas"]:  # o que a IA lê também é de uma ferramenta que o app tem
             for f in re.findall(r"Use ([a-z]+)_([a-z_]+)", e["pedido"] or ""):
                 self.assertIn(f[1], tem[f[0]].split(), e["id"])
@@ -197,7 +201,7 @@ class TestEditor(Base):
                          ("Ronda do patrimônio", True, ["invest", "invest_vence", "invest_novo", "valiosos", "sem_valor", "sem_foto", "garantias"]), "sem os bens e as novidades, desligados na casa de teste")
         self.assertEqual((L["semana"]["nome"], [e["id"] for e in L["semana"]["etapas"]]), ("Ronda da semana", ["hoje", "externos", "atrasadas"]), "só as etapas dos apps ligados (aqui, o ResolvIA e o GerencIA)")
         self.assertEqual([e["id"] for e in rondas.PADRAO["semana"]["etapas"]], ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "agenda_semana", "aniversarios", "manut", "equip_sem_manut",
-                                                                         "remedios", "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue"])
+                                                                         "remedios", "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue", "combustivel"])
         ed = self.j("/api/rondas/editor")[1]
         pat = next(r for r in ed["rondas"] if r["id"] == "patrimonio")
         self.assertEqual((pat["minha"], pat["mudada"], [e["de"] for e in pat["etapas"]][:2]), (False, False, ["mais.invest", "mais.invest_vence"]))
@@ -211,7 +215,7 @@ class TestEditor(Base):
         sem = next(r for r in ed["rondas"] if r["id"] == "semana")
         self.assertEqual((st, sem["nome"], sem["mudada"]), (200, "Minha semana", True))
         ed = self.j("/api/rondas/editor", {"acao": "restaurar", "id": "semana"})[1]
-        self.assertEqual(len(next(r for r in ed["rondas"] if r["id"] == "semana")["etapas"]), 16)
+        self.assertEqual(len(next(r for r in ed["rondas"] if r["id"] == "semana")["etapas"]), 17)
 
     def test_ronda_do_lazer(self):
         """1.36.0 (o dono: "veja mais quais etapas e ferramentas podem ficar nas rondas como templates"): a Ronda do lazer, com
@@ -222,7 +226,7 @@ class TestEditor(Base):
                                    {"resumo": "TOTAL: 1\n- Mar de Estrelas: parou em T1 E3, faltam 2", "buscar": "TOTAL: 0", "lista_pronta": "TOTAL: 2\n- Farol Distante · filme\n- Casa no Morro · série"})
         L = {x["id"]: x for x in self.j("/api/rondas")[1]["rondas"]}
         self.assertEqual((L["lazer"]["nome"], L["lazer"]["sem_onde"], [e["id"] for e in L["lazer"]["etapas"]]),
-                         ("Ronda do lazer", True, ["continuar", "quero_ver", "quero_jogar", "em_alta", "estreias"]), "o Vão sair pede o Criar compromisso do CronologIA")
+                         ("Ronda do lazer", True, ["continuar", "quero_ver", "quero_jogar", "quero_ler", "em_alta", "estreias"]), "o Vão sair pede o Criar compromisso do CronologIA")
         st, r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "lazer"})
         self.assertEqual((st, "Mar de Estrelas" in r["mensagens"][-1]["texto"], "Viu algum episódio novo?" in r["mensagens"][-1]["texto"]), (200, True, True))
         self.j("/api/ronda", {"acao": "sair"})
@@ -257,13 +261,13 @@ class TestEditor(Base):
         etapas nas de sempre, a etapa que lê um app e muda outro (as duas ferramentas precisam existir) e o link pelo que a
         etapa lê."""
         P = {r: [e["id"] for e in rondas.PADRAO[r]["etapas"]] for r in ("dia", "noite", "financas", "anotacoes", "viagem", "compras", "chegada")}
-        self.assertEqual(P["dia"], ["tempo_hoje", "agenda_hoje", "remedio_hoje", "hoje", "comece", "pular", "sai_hoje"])
+        self.assertEqual(P["dia"], ["tempo_hoje", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje"])
         self.assertEqual(P["noite"], ["ligado", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])
         self.assertEqual(P["financas"][:2], ["faturas_email", "atrasadas"])
         self.assertEqual(P["anotacoes"], ["blocos", "folhas", "horarios", "sem_horario", "sem_categoria", "parados", "arquivados"])  # 1.38.0
-        self.assertEqual(P["viagem"], ["ferias", "contas_viagem", "remedios_levar", "lista_viagem", "ligado"])
+        self.assertEqual(P["viagem"], ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado"])
         self.assertEqual((P["compras"][:2], "cupons" in P["compras"], "reposto" in P["chegada"]), (["lista", "limpar"], True, True))
-        self.assertEqual([e["id"] for e in rondas.PADRAO["mes"]["etapas"]][:7], ["gastos", "contas", "recebidos", "fixos", "saldo", "subiu", "faturas_email"])
+        self.assertEqual([e["id"] for e in rondas.PADRAO["mes"]["etapas"]][:8], ["gastos", "contas", "recebidos", "fixos", "saldo", "subiu", "previsao", "faturas_email"])
         for r in rondas.PADRAO.values():  # a etapa do MAIS numa ronda daqui vem com o de do MAIS, como nas rondas feitas só delas
             for e in r["etapas"]:
                 if e.get("de"):
@@ -1453,6 +1457,40 @@ class TestEtapas141(unittest.TestCase):
         self.assertEqual(rondas.vazio("semana", "paradas", 3), "3 tarefas paradas no ResolvIA.")
         self.assertIn("garantia_em_dias 60", rondas.pedido("patrimonio", "garantias", "", [], 3, 14))
         self.assertIn("na_lista_ha_dias 30", rondas.pedido("semana", "paradas", "", [], 3, 14))
+
+
+class TestEtapas149(unittest.TestCase):
+    """1.49.0 (a ordem combinada depois da auditoria: "Ok segue assim"): as etapas do que entrou nos apps hoje."""
+    NOVAS = {"a_venda": ("patrimonio", ("inventario_marcar_vendido", "inventario_vendas")),
+             "vendidos_lancar": ("financas", ("inventario_receber_venda", "inventario_vendas")),
+             "fipe": ("patrimonio", ("inventario_editar_item", "inventario_fipe", "inventario_buscar_itens")),
+             "cotacoes": ("patrimonio", ("gerencia_conferir_agora", "gerencia_investimentos")), "previsao": ("mes", ("gerencia_previsao_mes",)),
+             "conta_luz": ("financas", ("gerencia_conta_de_luz", "casa_estado")), "combustivel": ("viagem", ("economia_combustivel", "resolvia_criar_tarefa")),
+             "quero_ler": ("lazer", ("odisseia_marcar",)), "rotinas_atrasadas": ("dia", ("cronologia_mudar_dia", "cronologia_resumo"))}
+
+    def test_onde_ficam_e_o_que_pedem(self):
+        E = {e["id"]: e for e in rondas.MAIS["mais"]["etapas"]}
+        P = {r: [e["id"] for e in v["etapas"]] for r, v in rondas.PADRAO.items()}
+        grupos = {}
+        for e in rondas.MAIS["mais"]["etapas"]:
+            grupos.setdefault(e["grupo"], []).append(e["id"])
+        for eid, (ronda, precisa) in self.NOVAS.items():
+            self.assertEqual(rondas.precisa_todas(E[eid]), precisa, eid)
+            self.assertIn(eid, P[ronda], eid)
+            self.assertTrue(E[eid]["se_tem"], eid)
+            self.assertEqual(grupos[E[eid]["grupo"]], [eid], f"{eid}: o grupo só dele")
+            self.assertNotEqual(rondas.vazio(ronda, eid, 0), "", eid)
+        self.assertEqual(rondas.vazio("dia", "rotinas_atrasadas", 0), "Nenhuma rotina atrasada.")
+        self.assertEqual(rondas.vazio("lazer", "quero_ler", 2), "2 livros no OdisseIA.")
+        self.assertEqual(E["fipe"]["so_com"], "bens")
+        # o benefício novo vem logo depois dos Benefícios, no mesmo grupo e sem pedido (só pergunta)
+        self.assertEqual(P["financas"][P["financas"].index("beneficios") + 1], "beneficio_novo")
+        self.assertIsNone(rondas.pedido("financas", "beneficio_novo", "", [], 3, 14))
+        self.assertEqual(P["viagem"][P["viagem"].index("contas_viagem") + 1], "cambio_viagem")
+        self.assertIn("combustivel", P["semana"])
+        self.assertEqual(P["mes"][P["mes"].index("subiu") + 1], "previsao")
+        self.assertIn("vendidos_lancar", P["patrimonio"])
+        self.assertIn("recebimento_no_gerencia false", rondas.pedido("financas", "vendidos_lancar", "", [], 3, 14))
 
 
 class TestFerramentas148(Base):

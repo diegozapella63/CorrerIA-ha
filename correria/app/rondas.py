@@ -377,6 +377,42 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        se_tem=True),
     _e("ver_hoje", "Sugestões de hoje", "O que ver hoje", "odisseia", "OdisseIA", "odisseia_sugerir", "Quer começar algum desses?",
        "Use odisseia_sugerir com quantos 5 e conte as sugestões, cada uma com o porquê.", se_tem=True),
+    # 1.49.0 (a ordem combinada com o dono depois da auditoria: "Ok segue assim"): as etapas do que entrou nos apps hoje (as
+    # Vendas e a FIPE do InventarIA 1.114.0 e 1.115.0; as cotações, a previsão, a conta de luz, o câmbio e o benefício novo do
+    # GerencIA 1.98.0 a 1.103.0; o combustível do EconomIA 1.63.0; os livros do OdisseIA 0.16.0; o Hoje do CronologIA 1.122.0),
+    # cada uma no seu grupo (o benefício novo, no dos Benefícios: sem pedido, só pergunta)
+    _e("a_venda", "Vendas", "À venda", "inventario", "InventarIA", "inventario_marcar_vendido", "Algum desses já foi vendido?",
+       "Use inventario_vendas e conte os itens à venda (o nome e o preço pedido; até 8; o TOTAL é só o dos que estão à venda).",
+       se_tem=True, tambem=("inventario_vendas",)),
+    _e("vendidos_lancar", "Recebimentos", "Vendidos sem lançar", "inventario", "InventarIA", "inventario_receber_venda",
+       "Quer lançar no GerencIA o recebido de algum desses?",
+       "Use inventario_vendas e conte os vendidos com recebimento_no_gerencia false (o nome, o valor da venda e o dia; até 8; o TOTAL é só o "
+       "desses). Se gerencia_recebe é false, o TOTAL é 0.", se_tem=True, tambem=("inventario_vendas",)),
+    _e("fipe", "Veículos", "Tabela FIPE", "inventario", "InventarIA", "inventario_editar_item", "Quer usar o valor da FIPE em algum desses veículos?",
+       "Use inventario_buscar_itens com o cômodo «Bens» e, para cada veículo (até 4), use inventario_fipe com o id dele e conte o valor da "
+       "FIPE, o valor gravado e a diferença (os sem o código FIPE ficam de fora; o TOTAL é o dos que têm).",
+       so_com="bens", se_tem=True, tambem=("inventario_fipe", "inventario_buscar_itens")),
+    _e("cotacoes", "Bolsa", "Cotações", "gerencia", "GerencIA", "gerencia_conferir_agora", "Quer atualizar as cotações agora?",
+       "Use gerencia_investimentos e conte só os papéis da bolsa (o código, a quantidade, o valor e o dia da cotação; o TOTAL é o dos papéis).",
+       se_tem=True, tambem=("gerencia_investimentos",)),
+    _e("previsao", "Previsão", "Previsão do mês", "gerencia", "GerencIA", "gerencia_previsao_mes", "Quer rever algum gasto para o mês fechar melhor?",
+       "Use gerencia_previsao_mes e conte o que já saiu, o que está marcado até o fim do mês, o dia a dia que ainda deve vir e o previsto, "
+       "com a média dos últimos meses. O TOTAL é 1 se o previsto passa da média e 0 se não.", se_tem=True),
+    _e("beneficio_novo", "Benefícios", "Novo", "gerencia", "GerencIA", "gerencia_novo_beneficio", "Tem algum benefício novo para guardar?"),
+    _e("conta_luz", "Conta de luz", "Conta de luz", "gerencia", "GerencIA", "gerencia_conta_de_luz", "Quer ver o que mais gasta agora?",
+       "Use gerencia_conta_de_luz e conte quanto a conta de luz já deu neste mês e a projeção do mês inteiro. O TOTAL é 1 com a conta de "
+       "luz ligada e 0 se ela não está ligada no GerencIA.", se_tem=True, tambem=("casa_estado",)),
+    _e("cambio_viagem", "Câmbio", "Câmbio de hoje", "gerencia", "GerencIA", "gerencia_cambio", "Quer converter algum valor para a viagem?",
+       "Use gerencia_cambio e conte a cotação de hoje do dólar, do euro e da libra."),
+    _e("combustivel", "Combustível", "Preço do combustível", "economia", "EconomIA", "economia_combustivel", "Quer um lembrete para abastecer no mais barato?",
+       "Use economia_combustivel e conte o preço médio da gasolina e do etanol na cidade e o posto mais barato de cada (o TOTAL é o dos "
+       "combustíveis com preço).", se_tem=True, tambem=("resolvia_criar_tarefa",)),
+    _e("quero_ler", "Livros", "Quero ler", "odisseia", "OdisseIA", "odisseia_marcar", "Já leu algum desses?",
+       "Use odisseia_buscar com tipo livro e situacao quero e conte os livros que a casa quer ler (o nome e o autor; até 8). Se os livros "
+       "estão desligados no OdisseIA, o TOTAL é 0.", se_tem=True),
+    _e("rotinas_atrasadas", "Rotinas atrasadas", "Para hoje", "cronologia", "CronologIA", "cronologia_mudar_dia", "Alguma dessas fica para hoje?",
+       "Use cronologia_resumo e conte as rotinas de hoje que estão atrasadas ou são de ontem e não foram feitas (o nome e há quantos dias; "
+       "até 8; o TOTAL é só o dessas).", se_tem=True, tambem=("cronologia_resumo",)),
 ]}}
 for _x in MAIS["mais"]["etapas"]:
     _x["orig"], _x["da"] = _x["id"], "mais"
@@ -388,30 +424,31 @@ def _ronda_de_mais(nome, resumo, ids):
     return {"nome": nome, "onde": None, "resumo": resumo, "de_mais": True, "etapas": [dict(copy.deepcopy(por_id[i]), de=f"mais.{i}") for i in ids]}
 
 
-for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Os investimentos, as oportunidades, as milhas, os bens, os itens de valor e as novidades dos equipamentos.",
-                                               ["invest", "invest_vence", "invest_novo", "oportunidades", "milhas", "bens", "bem_novo", "valiosos", "sem_valor", "sem_foto", "novidades",
-                                                "novidades_conferir", "garantias", "recursos"])),
+for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Os investimentos, as cotações, as oportunidades, as milhas, os bens, a FIPE, as vendas, os itens de valor e as novidades dos equipamentos.",
+                                               ["invest", "invest_vence", "invest_novo", "cotacoes", "oportunidades", "milhas", "bens", "bem_novo", "fipe", "valiosos", "sem_valor",
+                                                "sem_foto", "a_venda", "vendidos_lancar", "novidades", "novidades_conferir", "garantias", "recursos"])),
                  ("semana", _ronda_de_mais("Ronda da semana", "Uma vez por semana: as tarefas, os serviços externos, a agenda, os aniversários, as manutenções, os remédios, "
                                            "os consumíveis que acabam, as contas atrasadas, o placar e o prêmio.",
                                            ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "agenda_semana", "aniversarios", "manut", "equip_sem_manut", "remedios",
-                                            "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue"])),
+                                            "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue", "combustivel"])),
                  # 1.36.0: a do OdisseIA, sem cômodo
                  ("lazer", _ronda_de_mais("Ronda do lazer", "As séries em andamento, o que vai sair, o que a casa quer ver e jogar, quem viu e as sugestões.",
-                                          ["continuar", "quem_viu", "lancamentos", "quero_ver", "quero_jogar", "ver_hoje", "em_alta", "estreias", "colecoes", "assinaturas_uso"])),
+                                          ["continuar", "quem_viu", "lancamentos", "quero_ver", "quero_jogar", "quero_ler", "ver_hoje", "em_alta", "estreias", "colecoes", "assinaturas_uso"])),
                  # 1.37.0: cinco rondas novas, todas com as etapas do MAIS
                  ("dia", _ronda_de_mais("Ronda do dia", "De manhã: a agenda, os remédios e as tarefas de hoje, e por onde começar.",
-                                        ["tempo_hoje", "agenda_hoje", "remedio_hoje", "hoje", "comece", "pular", "sai_hoje"])),
+                                        ["tempo_hoje", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje"])),
                  ("noite", _ronda_de_mais("Ronda da noite", "Antes de dormir: o que ficou ligado ou aberto, os remédios, o que falta marcar e o dia de amanhã.",
                                           ["ligado", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
                  ("financas", _ronda_de_mais("Ronda das finanças", "As faturas do e-mail, as contas atrasadas, os lançamentos, o saldo, os benefícios e as milhas.",
-                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "saldo", "beneficios", "fora_do_padrao", "subiu", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
+                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo",
+                                              "fora_do_padrao", "subiu", "previsao", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
                  ("anotacoes", _ronda_de_mais("Ronda das anotações", "Os blocos, as últimas folhas, os horários, as categorias, os parados e os arquivados.",
                                               ["blocos", "folhas", "horarios", "sem_horario", "sem_categoria", "parados", "arquivados"])),
                  # 1.38.0: a casa no Home Assistant, sem cômodo
                  ("aparelhos", _ronda_de_mais("Ronda dos aparelhos", "A casa no Home Assistant: o que ficou ligado, o consumo, as luzes, a temperatura, as portas, as baterias e o que não responde.",
                                               ["ligado", "energia", "energia_ontem", "luzes", "temperatura", "seguranca", "baterias", "sem_resposta", "casa_em_dia", "aspirador", "equip_sem_manut", "recursos"])),
                  ("viagem", _ronda_de_mais("Ronda da viagem", "Antes de viajar: as férias, as contas do período, os remédios, as compras e a casa.",
-                                           ["ferias", "contas_viagem", "remedios_levar", "lista_viagem", "ligado"]))):
+                                           ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado"]))):
     RONDAS[_rid] = _r
     PADRAO[_rid] = copy.deepcopy(_r)
 
@@ -421,7 +458,7 @@ for _rid, _depois, _ids in (("casa", "rotina_sai", ["manut"]), ("casa", "manut",
                             ("compras", "acabando", ["repor_sozinho"]), ("compras", "ofertas", ["promocao", "cupons", "precos_hoje"]),
                             ("chegada", "fora", ["reposto"]),
                             ("mes", "contas", ["recebidos", "fixos", "saldo", "faturas_email"]), ("mes", "tarefas", ["repete"]),
-                            ("mes", "repor", ["parados", "memoria_ia"]), ("mes", "saldo", ["subiu"])):
+                            ("mes", "repor", ["parados", "memoria_ia"]), ("mes", "saldo", ["subiu"]), ("mes", "subiu", ["previsao"])):
     _por_id = {e["id"]: e for e in MAIS["mais"]["etapas"]}
     for _r in (RONDAS[_rid], PADRAO[_rid]):
         _k = next(i for i, e in enumerate(_r["etapas"]) if e["id"] == _depois) + 1
@@ -887,7 +924,18 @@ VAZIO = {"Tarefas": ("Nenhuma tarefa encontrada.", "tarefa", "tarefas"), "Rotina
          "Paradas": ("Nenhuma tarefa parada há mais de um mês.", "tarefa parada", "tarefas paradas"),
          "Pendências": ("Nenhuma tarefa pendente.", "tarefa pendente", "tarefas pendentes"),
          "Garantias": ("Nenhuma garantia acaba nos próximos dois meses.", "garantia vencendo", "garantias vencendo"),
-         "Sugestões de hoje": ("Nada na lista para sugerir.", "sugestão", "sugestões")}
+         "Sugestões de hoje": ("Nada na lista para sugerir.", "sugestão", "sugestões"),
+         # 1.49.0
+         "Vendas": ("Nada à venda.", "item à venda", "itens à venda"),
+         "Recebimentos": ("Nenhuma venda esperando o lançamento.", "venda sem lançar", "vendas sem lançar"),
+         "Veículos": ("Nenhum veículo com o código FIPE.", "veículo com o código FIPE", "veículos com o código FIPE"),
+         "Bolsa": ("Nenhum papel da bolsa.", "papel da bolsa", "papéis da bolsa"),
+         "Previsão": ("O mês vai fechar dentro da média.", "gasto acima da média", "gastos acima da média"),
+         "Conta de luz": ("A conta de luz não está ligada ao consumo no GerencIA.", "conta de luz", "contas de luz"),
+         "Câmbio": ("Não consegui a cotação de hoje.", "moeda", "moedas"),
+         "Combustível": ("Sem preço de combustível para a cidade.", "combustível com preço", "combustíveis com preço"),
+         "Livros": ("Nenhum livro em Quero ler.", "livro", "livros"),
+         "Rotinas atrasadas": ("Nenhuma rotina atrasada.", "rotina atrasada", "rotinas atrasadas")}
 
 
 def vazio(rid, eid, achou):
