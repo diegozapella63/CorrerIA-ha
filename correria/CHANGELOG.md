@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.52.0
+
+- **Agora**: uma central do que vale agora na casa. Sem a IA do CorrerIA, o app abre nele, e a Conversa, o botão e a lista das conversas somem. Com a IA, ele é a primeira linha do **Mais** (e da barra lateral, no computador).
+- No alto do Agora, **Hoje nos apps**: o que cada app diz que vale hoje, com a atrasada em vermelho e o **Abrir** que leva ao app. Os apps sem nada pendente ficam numa linha, «Em dia: …». Cada app mostra o dele quando ganhar a atualização dele.
+- Embaixo, as listas do **Quadro**, as mesmas da Tela cheia: o Tempo, a energia, o **Placar** (os pontos de cada um, quem está na frente e o prêmio) e as suas listas de sensores. Os cartões fecham e se atualizam sozinhos.
+- **Tempo**: uma lista pronta nova, com a previsão do Home Assistant (agora e os próximos dias). Também vale na Tela cheia. Chega desligada numa casa que já usava o quadro.
+- O **Quadro** virou um cartão próprio em **Configurações › Opções**. A chave **Quadro no painel** e os blocos ficam com a Tela cheia.
+- Sem a IA, o cartão **Conversas** some das Opções.
+
 ## 1.51.0
 
 - **Pedir algo sem abrir a Conversa, na Tela cheia**: no alto do painel, ao lado do relógio, a linha **Pedir algo…** (com a CronologIA 1.125.0 ou mais nova). Escreva «liga a luz da sala» e Enter: o pedido vai para a Conversa de sempre, ela continua recolhida, e a resposta aparece embaixo da linha, com **Sim** e **Não** quando a IA espera a confirmação, **Abrir na Conversa** e o X. Sem a IA ligada, a linha não aparece.

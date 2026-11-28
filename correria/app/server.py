@@ -552,16 +552,17 @@ CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, l
 # 1.40.0 (o dono, às ferramentas que faltavam: "pode seguir neles"): as rondas também pela IA («tem ronda atrasada?»)
 # 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a cada
 # x tempo"): o Quadro da Tela cheia também pela IA
-QUADRO_F = {"nome": "quadro", "titulo": "Quadro da Tela cheia", "grava": False, "apaga": False,
-            "descricao": "O Quadro da Tela cheia do CorrerIA: os dois blocos do painel que alternam listas (o da esquerda e o do meio, onde "
-                         "fica o Placar da CronologIA), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
+QUADRO_F = {"nome": "quadro", "titulo": "Quadro (tela Agora e Tela cheia)", "grava": False, "apaga": False,
+            "descricao": "O Quadro do CorrerIA: as listas da tela Agora e da Tela cheia (o Tempo, a energia, o Placar e as listas de sensores), "
+                         "na Tela cheia os dois blocos do painel que alternam as listas (o da esquerda e o do meio, onde fica o Placar da "
+                         "CronologIA), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
             "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
-MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro da Tela cheia", "grava": True, "apaga": True,
-                  "descricao": "Muda o Quadro da Tela cheia: liga ou desliga (ligado), o tempo de troca de cada bloco (segundos, o da esquerda, e "
+MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": True, "apaga": True,
+                  "descricao": "Muda o Quadro (as listas da tela Agora e da Tela cheia): liga ou desliga na Tela cheia (ligado), o tempo de troca de cada bloco (segundos, o da esquerda, e "
                                "segundos_meio, o do meio: 15, 30, 60, 120 ou 300) e uma lista pelo nome (lista): com sensores (os ids ou os nomes, "
                                "até 8; uma lista que não existe é criada), bloco (esquerda ou meio), novo_nome, ligada (false tira do quadro sem "
                                "apagar) ou apagar true. As listas prontas: Energia agora e Energia por cômodo (sensores: só os de potência, até 40; "
-                               "automatico true volta aos aparelhos da Energia do Home Assistant) e o Placar (só muda de bloco, liga e desliga).",
+                               "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo e o Placar (só mudam de bloco, ligam e desligam).",
                   "entrada": {"type": "object", "properties": {
                       "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "enum": list(quadro.SEGUNDOS)},
                       "segundos_meio": {"type": "integer", "enum": list(quadro.SEGUNDOS)},
@@ -2466,6 +2467,7 @@ QUADRO_EXEMPLO = [
     {"entity_id": "sensor.roteador_cpu", "state": "20.0", "attributes": {"friendly_name": "Roteador Uso do CPU", "unit_of_measurement": "%"}},
     {"entity_id": "sensor.sala_temperatura", "state": "23.4", "attributes": {"friendly_name": "Temperatura da sala", "device_class": "temperature", "unit_of_measurement": "°C"}},
     {"entity_id": "binary_sensor.porta_da_frente", "state": "off", "attributes": {"friendly_name": "Porta da frente", "device_class": "door"}},
+    {"entity_id": "weather.casa", "state": "partlycloudy", "attributes": {"friendly_name": "Casa", "temperature": 23.4, "temperature_unit": "°C", "humidity": 61}},
 ]
 QUADRO_AREAS_EXEMPLO = {"sensor.geladeira_potencia": "Cozinha", "sensor.chuveiro_potencia": "Banheiro", "sensor.tv_potencia": "Sala", "sensor.sala_temperatura": "Sala"}
 _quadro_cache = {"t": 0.0, "estados": None, "ta": 0.0, "areas": None}
@@ -2536,16 +2538,156 @@ def quadro_energia(est):
     return quadro.aparelhos(prefs, est, do_ap)
 
 
+# 1.52.0: a previsão do tempo da pronta Tempo (weather.get_forecasts, diária), guardada 15 minutos
+TEMPO_PREVISAO_EXEMPLO = [{"datetime": "2026-11-28T12:00:00+00:00", "condition": "rainy", "temperature": 26, "templow": 18, "precipitation_probability": 80},
+                          {"datetime": "2026-11-29T12:00:00+00:00", "condition": "sunny", "temperature": 29, "templow": 19},
+                          {"datetime": "2026-11-30T12:00:00+00:00", "condition": "cloudy", "temperature": 24, "templow": 17, "precipitation_probability": 30}]
+_tempo_cache = {"t": 0.0, "id": None, "v": []}
+
+
+def tempo_previsao(est):
+    w = quadro.tempo_de(est)
+    if not w:
+        return []
+    if not TOKEN:
+        return TEMPO_PREVISAO_EXEMPLO if DEV else []
+    agora = time.time()
+    if _tempo_cache["id"] == w["entity_id"] and agora - _tempo_cache["t"] < 900:
+        return _tempo_cache["v"]
+    try:
+        r = ha_post("/services/weather/get_forecasts?return_response", {"entity_id": w["entity_id"], "type": "daily"}, timeout=10)
+        prev = (((r or {}).get("service_response") or {}).get(w["entity_id"]) or {}).get("forecast")
+        prev = [d for d in prev if isinstance(d, dict)] if isinstance(prev, list) else []
+    except Exception as e:  # noqa: BLE001 (a integração do tempo sem a previsão diária)
+        log(f"Quadro: a previsão do tempo não veio ({e})")
+        prev = _tempo_cache["v"] if _tempo_cache["id"] == w["entity_id"] else []
+    _tempo_cache.update(t=agora, id=w["entity_id"], v=prev)
+    return prev
+
+
+def _quadro_de(q, est, mapa, todas=False):
+    """As páginas das listas ligadas (todas: também com o quadro da Tela cheia desligado, para a tela Agora). A Energia do
+    Home Assistant e a previsão do tempo só são lidas quando alguma lista ligada usa."""
+    ligadas = [l for l in q["listas"] if l["ligada"]]
+    usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
+    return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
+                          tempo_previsao(est) if usa("tempo") else None)
+
+
 def quadro_paginas():
     q = ler_config()["quadro"]
     est, mapa = quadro_estados() if q["ligado"] else ([], {})
     return {"ligado": q["ligado"], "segundos": q["segundos"], "segundos_meio": q["segundos_meio"],
-            "paginas": quadro.paginas(q, est, mapa, quadro_energia(est) if q["ligado"] else [])}
+            "paginas": _quadro_de(q, est, mapa) if q["ligado"] else []}
 
 
 def quadro_texto():
     est, mapa = quadro_estados()
-    return quadro.texto(ler_config()["quadro"], est, mapa, quadro_energia(est))
+    return quadro.texto(ler_config()["quadro"], est, mapa, quadro_energia(est), tempo_previsao(est))
+
+
+# 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da tela
+# cheia, para que o correria vire uma centralzinha de infos"): a tela Agora. As listas ligadas do Quadro (o Tempo, a energia,
+# os sensores e o Placar, este pela ferramenta placar da CronologIA) e, no alto, Hoje nos apps: a ferramenta de leitura
+# `agora` de cada app ({linhas: [{texto, detalhe?, tom?: atrasado|hoje}], total?}), sem a IA. Guardado 60 s (a casa toda).
+AGORA_SEG = 60
+AGORA_LINHAS = 8
+_agora_cache = {"t": 0.0, "v": None}
+
+
+def _uma_linha(v, n=90):
+    return " ".join(str(v or "").split())[:n]
+
+
+def limpar_agora(v):
+    """O que a ferramenta agora de um app devolveu, só o que vale ({linhas, total}); None quando não é o formato."""
+    if not isinstance(v, dict) or not isinstance(v.get("linhas"), list):
+        return None
+    linhas = []
+    for l in v["linhas"]:
+        t = _uma_linha(l.get("texto")) if isinstance(l, dict) else ""
+        if not t:
+            continue
+        d, tom = _uma_linha(l.get("detalhe")), l.get("tom") if l.get("tom") in ("atrasado", "hoje") else ""
+        linhas.append({"texto": t, **({"detalhe": d} if d else {}), **({"tom": tom} if tom else {})})
+        if len(linhas) >= AGORA_LINHAS:
+            break
+    tot = v.get("total")
+    total = tot if isinstance(tot, int) and not isinstance(tot, bool) and tot >= len(linhas) else len(linhas)
+    return {"linhas": linhas, "total": min(total, 9999)}
+
+
+def limpar_placar(v):
+    """O placar da CronologIA (a ferramenta placar): {periodo, pessoas: [{nome, pontos}], lider, premio?}; None sem ele."""
+    if not isinstance(v, dict) or not isinstance(v.get("pontos"), dict):
+        return None
+    pessoas = [{"nome": _uma_linha(n, 40), "pontos": p} for n, p in v["pontos"].items()
+               if _uma_linha(n, 40) and isinstance(p, (int, float)) and not isinstance(p, bool)][:8]
+    if not pessoas:
+        return None
+    per = v.get("periodo") if isinstance(v.get("periodo"), dict) else {}
+    out = {"periodo": _uma_linha(per.get("nome"), 40), "pessoas": pessoas, "lider": _uma_linha(v.get("lider"), 40)}
+    if _uma_linha(v.get("premio"), 120):
+        out["premio"] = _uma_linha(v.get("premio"), 120)
+    return out
+
+
+def _ler_json(texto):
+    try:
+        return json.loads(texto)
+    except (TypeError, ValueError):
+        return None
+
+
+def agora_apps(pessoa, placar=False):
+    """Hoje nos apps (os que têm a ferramenta agora) e o placar da CronologIA: (apps, placar). Os apps de uma vez, cada um
+    com até 8 segundos. O placar vem no agora da CronologIA 1.126.0; numa de antes, pela ferramenta placar."""
+    pedidos = []
+    for a in APPS.lista():
+        try:
+            nomes = {f["nome"] for f in APPS.ferramentas(a)["ferramentas"]}
+        except Exception:  # noqa: BLE001 (o app fora do ar fica de fora)
+            continue
+        if "agora" in nomes:
+            pedidos.append((a, "agora", {}))
+        elif placar and a["app"] == "cronologia" and "placar" in nomes:
+            pedidos.append((a, "placar", {"limite": 1}))
+    res = {}
+
+    def pedir(x):
+        a, nome, args = x
+        try:
+            res[(a["app"], nome)] = _ler_json(APPS.usar(a, nome, args, pessoa, "CorrerIA", timeout=8))
+        except Exception as e:  # noqa: BLE001
+            log(f"Agora: {a['nome']} não respondeu ({e})")
+    ts = [threading.Thread(target=pedir, args=(x,), daemon=True) for x in pedidos]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(10)
+    apps_ = []
+    for a, nome, _ in pedidos:
+        v = limpar_agora(res.get((a["app"], nome))) if nome == "agora" else None
+        if v is not None:
+            apps_.append({"app": a["app"], "nome": a["nome"], **v, **({"abrir": apps.painel_de(a)} if apps.painel_de(a) else {})})
+    do_agora = res.get(("cronologia", "agora"))
+    return apps_, limpar_placar(do_agora.get("placar") if isinstance(do_agora, dict) else res.get(("cronologia", "placar")))
+
+
+def agora_dados(pessoa, forcar=False):
+    """GET /api/agora: {paginas (as listas ligadas do Quadro, o Placar com os pontos), apps, em_dia}."""
+    agora = time.time()
+    if not forcar and _agora_cache["v"] is not None and agora - _agora_cache["t"] < AGORA_SEG:
+        return _agora_cache["v"]
+    q = ler_config()["quadro"]
+    est, mapa = quadro_estados()
+    pags = _quadro_de(q, est, mapa, todas=True)
+    lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags))
+    pags = [dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
+    v = {"paginas": pags, "apps": [a for a in lista_apps if a["linhas"]], "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],
+         "em": datetime.now().astimezone().isoformat(timespec="seconds")}
+    _agora_cache.update(t=agora, v=v)
+    return v
 
 
 def quadro_mudar(args):
@@ -3225,6 +3367,9 @@ class Tela(BaseHTTPRequestHandler):
             return self.enviar(200, {"lembrancas": lembrancas(), "max": MAX_LEMBRANCAS})
         if p == "/api/quadro":  # 1.47.0: o que o Quadro da Tela cheia mostra agora
             return self.enviar(200, quadro_paginas())
+        if p == "/api/agora":  # 1.52.0: a tela Agora (?novo=1 lê de novo)
+            novo = "novo=1" in (urllib.parse.urlparse(self.path).query or "")
+            return self.enviar(200, agora_dados(pessoa_da_tela(self.headers)[0], forcar=novo))
         if p == "/api/quadro/sensores":  # os sensores do Home Assistant para escolher (?q= o nome, o id ou a área)
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             est, mapa = quadro_estados()

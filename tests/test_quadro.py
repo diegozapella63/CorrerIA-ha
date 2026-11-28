@@ -24,10 +24,10 @@ AREAS = {"sensor.geladeira": "Cozinha", "sensor.chuveiro": "Banheiro", "sensor.t
 
 
 class TestQuadro(unittest.TestCase):
-    def test_de_inicio_as_tres_prontas(self):
+    def test_de_inicio_as_quatro_prontas(self):
         q = Q.limpar(None)
         self.assertEqual((q["ligado"], q["segundos"], q["segundos_meio"], [(l["id"], l["nome"], l["bloco"], l["ligada"]) for l in q["listas"]]),
-                         (True, 60, 60, [("energia", "Energia agora", "esquerda", True), ("comodos", "Energia por cômodo", "esquerda", True),
+                         (True, 60, 60, [("tempo", "Tempo", "esquerda", True), ("energia", "Energia agora", "esquerda", True), ("comodos", "Energia por cômodo", "esquerda", True),
                                          ("placar", "Placar", "meio", True)]))
         p = Q.paginas(q, ESTADOS, AREAS)
         self.assertEqual([(x["titulo"], x["bloco"]) for x in p], [("Energia agora", "esquerda"), ("Energia por cômodo", "esquerda"), ("Placar", "meio")])
@@ -46,7 +46,8 @@ class TestQuadro(unittest.TestCase):
     def test_a_lista_da_pessoa(self):
         q = Q.conferir({"segundos": 30, "listas": [{"id": "energia", "pronta": "energia", "ligada": False},
                                                     {"id": "q1", "nome": "  Rede  ", "sensores": ["sensor.clientes", {"id": "sensor.cpu", "nome": "CPU"}, "sensor.temp", "binary_sensor.porta", "sensor.caido", "sensor.sumiu"]}]})
-        self.assertEqual((q["segundos"], [l["id"] for l in q["listas"]]), (30, ["energia", "q1", "comodos", "placar"]), "as prontas que faltavam voltam")
+        self.assertEqual((q["segundos"], [l["id"] for l in q["listas"]]), (30, ["energia", "q1", "tempo", "comodos", "placar"]), "as prontas que faltavam voltam")
+        self.assertFalse(q["listas"][2]["ligada"], "1.52.0: o Tempo chega desligado num quadro que já existia")
         p = Q.paginas(q, ESTADOS, {})
         self.assertEqual([x["id"] for x in p], ["q1", "placar"])
         self.assertEqual(p[0]["linhas"], [
@@ -67,7 +68,7 @@ class TestQuadro(unittest.TestCase):
         q = Q.limpar({"segundos": 99, "listas": [{"id": "q1", "nome": "A", "sensores": ["sensor.a", "sensor.a", 5, "X"]}, {"id": "q1", "nome": "B"}, {"id": "energia", "nome": "C"},
                                                  {"id": "q2", "nome": " "}, {"id": "Q 3", "nome": "D"}, "x"]})
         self.assertEqual((q["segundos"], [(l["id"], l["nome"], l["sensores"]) for l in q["listas"]]),
-                         (60, [("q1", "A", [{"id": "sensor.a"}]), ("energia", "Energia agora", []), ("comodos", "Energia por cômodo", []), ("placar", "Placar", [])]))
+                         (60, [("q1", "A", [{"id": "sensor.a"}]), ("tempo", "Tempo", []), ("energia", "Energia agora", []), ("comodos", "Energia por cômodo", []), ("placar", "Placar", [])]))
 
     def test_os_sensores_para_escolher(self):
         todos = Q.sensores(ESTADOS, "", AREAS)
@@ -82,21 +83,21 @@ class TestQuadro(unittest.TestCase):
         q, t = Q.mudar(None, {"lista": "Rede", "sensores": ["Uso do CPU", "sensor.clientes", "sensor.cpu"]}, ESTADOS)
         rede = q["listas"][-1]
         self.assertEqual((rede["nome"], [s["id"] for s in rede["sensores"]], rede["ligada"]), ("Rede", ["sensor.cpu", "sensor.clientes"], True))
-        self.assertEqual(t, "Quadro da Tela cheia: lista «Rede» criada; «Rede» com 2 sensores.")
+        self.assertEqual(t, "Quadro: lista «Rede» criada; «Rede» com 2 sensores.")
         q, t = Q.mudar(q, {"lista": "rede", "novo_nome": "Internet", "ligada": False, "segundos": 15, "ligado": False}, ESTADOS)
         self.assertEqual((q["ligado"], q["segundos"], q["listas"][-1]["nome"], q["listas"][-1]["ligada"]), (False, 15, "Internet", False))
         self.assertIn("quadro desligado; troca na esquerda a cada 15 s; agora se chama «Internet»; «Internet» desligada", t)
         txt = Q.texto(q, ESTADOS, AREAS)
-        self.assertIn("desligado. Dois blocos: o da esquerda troca de lista a cada 15 s e o do meio (onde fica o Placar) a cada 1 min.", txt)
+        self.assertIn("desligado; dois blocos: o da esquerda troca de lista a cada 15 s e o do meio (onde fica o Placar) a cada 1 min.", txt)
         self.assertIn("- Internet (desligada): Uso do CPU 20%; Total de clientes 12", txt)
         self.assertIn("- Energia agora (pronta, automática: todos os sensores de potência): Agora 1,29 kW", txt)
         self.assertIn("Bloco do meio:\n- Placar: o Placar da CronologIA", txt)
         self.assertIn("a cada 2 min", Q.texto({"segundos": 120}, [], {}))
         self.assertIn("nada para mostrar agora", Q.texto(None, [], {}))
         q, t = Q.mudar(q, {"lista": "energia", "ligada": False}, ESTADOS)
-        self.assertFalse(q["listas"][0]["ligada"])
+        self.assertFalse(next(l for l in q["listas"] if l["id"] == "energia")["ligada"])
         q, t = Q.mudar(q, {"lista": "Internet", "apagar": True}, ESTADOS)
-        self.assertEqual(([l["id"] for l in q["listas"]], t), (["energia", "comodos", "placar"], "Quadro da Tela cheia: lista «Internet» apagada."))
+        self.assertEqual(([l["id"] for l in q["listas"] if l["id"] != "tempo"], t), (["energia", "comodos", "placar"], "Quadro: lista «Internet» apagada."))
         for args, parte in (({}, "Nada a mudar"), ({"sensores": ["sensor.cpu"]}, "Falta a lista"), ({"lista": "Nova"}, "mande os sensores"),
                             ({"lista": "Nova", "apagar": True}, "Não há a lista"), ({"lista": "energia", "apagar": True}, "não se apaga"),
                             ({"lista": "energia", "sensores": ["sensor.cpu"]}, "Não achei"), ({"lista": "energia", "novo_nome": "X"}, "não muda de nome"),
@@ -192,11 +193,12 @@ class TestEnergia150(unittest.TestCase):
     def test_mudar_as_prontas_pela_ia(self):
         est = ESTADOS + [MEDIDOR]
         q, t = Q.mudar(None, {"lista": "Energia agora", "sensores": ["Casa toda", "sensor.chuveiro"], "bloco": "meio", "segundos_meio": 30}, est)
-        e = q["listas"][0]
+        e = next(l for l in q["listas"] if l["id"] == "energia")
         self.assertEqual((e["sensores"], e["bloco"], q["segundos_meio"]), ([{"id": "sensor.casa_toda"}, {"id": "sensor.chuveiro"}], "meio", 30))
-        self.assertEqual(t, "Quadro da Tela cheia: troca no meio a cada 30 s; «Energia agora» com 2 sensores; «Energia agora» no bloco do meio.")
+        self.assertEqual(t, "Quadro: troca no meio a cada 30 s; «Energia agora» com 2 sensores; «Energia agora» no bloco do meio.")
         q, t = Q.mudar(q, {"lista": "energia", "automatico": True, "bloco": "esquerda"}, est)
-        self.assertEqual((q["listas"][0]["sensores"], q["listas"][0]["bloco"]), ([], "esquerda"))
+        e = next(l for l in q["listas"] if l["id"] == "energia")
+        self.assertEqual((e["sensores"], e["bloco"]), ([], "esquerda"))
         self.assertIn("com todos os sensores de potência", t)
         self.assertIn("no bloco da esquerda", t)
         q, t = Q.mudar(q, {"lista": "Placar", "bloco": "esquerda"}, est)
@@ -226,8 +228,8 @@ class TestNoServidor(Base):
         st, e = self.get("/api/estado")
         self.assertEqual((e["quadro"]["ligado"], e["quadro"]["segundos"], e["quadro"]["disponivel"], e["quadro"]["tempos"], e["quadro"]["max_sensores"]), (True, 60, True, [15, 30, 60, 120, 300], 8))
         st, r = self.get("/api/quadro")
-        self.assertEqual((st, r["segundos"], [p["titulo"] for p in r["paginas"]]), (200, 60, ["Energia agora", "Energia por cômodo", "Placar"]), "no computador, os sensores de exemplo")
-        self.assertEqual(r["paginas"][0]["linhas"][0], {"nome": "Agora", "valor": "1,35 kW", "destaque": True},
+        self.assertEqual((st, r["segundos"], [p["titulo"] for p in r["paginas"]]), (200, 60, ["Tempo", "Energia agora", "Energia por cômodo", "Placar"]), "no computador, os sensores de exemplo")
+        self.assertEqual(r["paginas"][1]["linhas"][0], {"nome": "Agora", "valor": "1,35 kW", "destaque": True},
                          "1.50.0: os aparelhos da Energia de exemplo, sem o medidor da casa toda")
         self.assertEqual(r["segundos_meio"], 60)
         st, r = self.get("/api/quadro/sensores?tipo=potencia")
@@ -247,7 +249,7 @@ class TestNoServidor(Base):
 
     def test_ferramentas_da_ia(self):
         self.assertIn("- Energia agora (pronta, automática: os aparelhos da Energia do Home Assistant): Agora 1,35 kW", S.quadro_texto())
-        self.assertEqual(S.quadro_mudar({"lista": "Rede", "sensores": ["Roteador Uso do CPU"]}), "Quadro da Tela cheia: lista «Rede» criada; «Rede» com 1 sensor.")
+        self.assertEqual(S.quadro_mudar({"lista": "Rede", "sensores": ["Roteador Uso do CPU"]}), "Quadro: lista «Rede» criada; «Rede» com 1 sensor.")
         self.assertEqual(S.ler_config()["quadro"]["listas"][-1]["sensores"], [{"id": "sensor.roteador_cpu"}])
         with self.assertRaises(ValueError):
             S.quadro_mudar("x")
@@ -466,3 +468,129 @@ class TestEnergiaNoServidor(Base):
             self.assertEqual(S.energia_prefs()[1], {}, "o modelo falhou: sem a potência do aparelho")
         with mock.patch.object(S, "DEV", False):
             self.assertEqual(S.energia_prefs(), ({}, {}))
+
+
+class TestTempo152(unittest.TestCase):
+    """1.52.0: a pronta Tempo (a previsão do Home Assistant), no Agora e na Tela cheia."""
+    W = {"entity_id": "weather.casa", "state": "partlycloudy", "attributes": {"temperature": 23.4, "temperature_unit": "°C"}}
+    PREV = [{"datetime": "2026-11-28T12:00:00+00:00", "condition": "rainy", "temperature": 26, "templow": 18, "precipitation_probability": 80},
+            {"datetime": "2026-11-29", "condition": "sunny", "temperature": 29},
+            {"datetime": "2026-11-30", "condition": "cloudy", "temperature": 24, "templow": 17, "precipitation_probability": 30},
+            {"datetime": "2026-12-01", "condition": "sunny"}, "lixo"]
+
+    def test_as_linhas(self):
+        import datetime as dt
+        hoje = dt.date(2026, 11, 28)
+        self.assertEqual(Q.linhas_tempo([self.W], self.PREV, hoje), [
+            {"nome": "Agora", "valor": "Parcialmente nublado · 23 °C", "destaque": True}, {"nome": "Hoje", "valor": "Chuva (80%) · 18 a 26 °C"},
+            {"nome": "Amanhã", "valor": "Sol · 29 °C"}, {"nome": "Segunda", "valor": "Nublado · 17 a 24 °C · 30% de chuva"}])
+        self.assertEqual(Q.linhas_tempo([], self.PREV, hoje), [], "sem o tempo no Home Assistant, nada")
+        caido = dict(self.W, state="unavailable")
+        self.assertEqual(Q.linhas_tempo([caido, "x"], None, hoje), [])
+        sem = {"entity_id": "weather.b", "state": "exceptional", "attributes": {}}
+        self.assertEqual(Q.linhas_tempo([sem], [{"datetime": "sem data", "condition": None}], hoje),
+                         [{"nome": "Agora", "valor": "Tempo fora do comum", "destaque": True}, {"nome": "Hoje", "valor": "Sem previsão"}])
+
+    def test_no_quadro(self):
+        q = Q.limpar(None)
+        p = Q.paginas(q, ESTADOS + [self.W], AREAS, None, self.PREV[:1])
+        self.assertEqual((p[0]["id"], p[0]["titulo"], len(p[0]["linhas"])), ("tempo", "Tempo", 2))
+        with self.assertRaisesRegex(ValueError, "O Tempo não tem sensores"):
+            Q.mudar(q, {"lista": "Tempo", "sensores": ["sensor.cpu"]}, ESTADOS)
+        q, t = Q.mudar(q, {"lista": "tempo", "bloco": "meio", "ligada": False}, ESTADOS)
+        self.assertEqual((q["listas"][0]["bloco"], q["listas"][0]["ligada"]), ("meio", False))
+        self.assertIn("- Tempo (desligada): Agora Parcialmente nublado", Q.texto(q, ESTADOS + [self.W], AREAS))
+        self.assertEqual(Q.conferir({"listas": [{"id": "tempo", "pronta": "tempo", "sensores": ["sensor.cpu"]}]})["listas"][0]["sensores"], [], "sem sensores, calado")
+
+
+
+class TestAgora152(Base):
+    """1.52.0 (o dono: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire uma
+    centralzinha de infos"): GET /api/agora, as listas ligadas do Quadro, o Placar da CronologIA e Hoje nos apps."""
+
+    def setUp(self):
+        super().setUp()
+        S._agora_cache.update(t=0.0, v=None)
+        self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+        self.addCleanup(S.APPS._ferr.clear)
+
+    def get(self, caminho):
+        st, corpo = pedir(self.url + caminho, cab=self.CAB)
+        return st, json.loads(corpo)
+
+    def test_agora(self):
+        from tests.test_rondas import ferr
+        placar = {"periodo": {"nome": "23 a 29 de nov", "de": "2026-11-23"}, "pontos": {"Ana": 42, "Beto": 30, "": 5, "Caio": "x"}, "lider": "Ana", "premio": "Pizza"}
+        crono = self.ligar("cronologia", "CronologIA", [ferr("agora"), ferr("placar")], {
+            "agora": {"linhas": [{"texto": "Vitamina D", "detalhe": "atrasado 2 h", "tom": "atrasado"}, {"texto": "  Tirar   o lixo ", "tom": "outro"}, {"texto": ""}, "x"]
+                      + [{"texto": f"Item {i}"} for i in range(10)], "total": 30, "placar": placar}})
+        self.ligar("gerencia", "GerencIA", [ferr("agora")], {"agora": {"linhas": []}})
+        self.ligar("resolvia", "ResolvIA", [ferr("agora")], {"agora": "Texto que não é o formato."})
+        self.ligar("inventario", "InventarIA", [ferr("resumo")], {"resumo": "sem agora"})
+        st, r = self.get("/api/agora")
+        self.assertEqual(st, 200)
+        self.assertEqual([p["id"] for p in r["paginas"]], ["tempo", "energia", "comodos", "placar"], "as listas ligadas do Quadro, e o Placar com os pontos")
+        self.assertEqual(r["paginas"][0]["linhas"][0], {"nome": "Agora", "valor": "Parcialmente nublado · 23 °C", "destaque": True})
+        self.assertEqual(r["paginas"][-1]["placar"], {"periodo": "23 a 29 de nov", "pessoas": [{"nome": "Ana", "pontos": 42}, {"nome": "Beto", "pontos": 30}], "lider": "Ana", "premio": "Pizza"})
+        self.assertEqual(len(r["apps"]), 1)
+        a = r["apps"][0]
+        self.assertEqual((a["app"], a["nome"], a["total"], len(a["linhas"])), ("cronologia", "CronologIA", 30, 8))
+        self.assertEqual(a["linhas"][:2], [{"texto": "Vitamina D", "detalhe": "atrasado 2 h", "tom": "atrasado"}, {"texto": "Tirar o lixo"}])
+        self.assertEqual(r["em_dia"], ["GerencIA"], "sem nada, numa linha; o ResolvIA (fora do formato) e o InventarIA (sem a ferramenta) ficam de fora")
+        self.assertEqual([c["nome"] for c in crono.feitos], ["agora"], "o placar vem junto do agora da CronologIA 1.126.0")
+        self.assertEqual(crono.feitos[0]["cliente"], "CorrerIA")
+        # guardado 60 s; ?novo=1 lê de novo; sem o Placar ligado, sem pedir o placar
+        self.get("/api/agora")
+        self.assertEqual(len(crono.feitos), 1)
+        q = S.ler_config()["quadro"]
+        S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=l["id"] != "placar") for l in q["listas"]])})
+        st, r = self.get("/api/agora?novo=1")
+        self.assertEqual(([p["id"] for p in r["paginas"]], [c["nome"] for c in crono.feitos]), (["tempo", "energia", "comodos"], ["agora", "agora"]))
+
+    def test_o_placar_de_uma_cronologia_de_antes(self):
+        from tests.test_rondas import ferr
+        crono = self.ligar("cronologia", "CronologIA", [ferr("placar")], {"placar": {"pontos": {"Ana": 3}, "lider": "Ana"}})
+        st, r = self.get("/api/agora")
+        self.assertEqual((r["paginas"][-1]["placar"]["pessoas"], [c["nome"] for c in crono.feitos]), ([{"nome": "Ana", "pontos": 3}], ["placar"]))
+
+    def test_o_que_nao_vale(self):
+        self.assertIsNone(S.limpar_agora("x"))
+        self.assertIsNone(S.limpar_agora({"linhas": "x"}))
+        self.assertEqual(S.limpar_agora({"linhas": [{"texto": "A"}], "total": True}), {"linhas": [{"texto": "A"}], "total": 1})
+        self.assertEqual(S.limpar_agora({"linhas": [], "total": 5}), {"linhas": [], "total": 5})
+        self.assertIsNone(S.limpar_placar({"pontos": "x"}))
+        self.assertIsNone(S.limpar_placar({"pontos": {"": 1, "Ana": "x", "Beto": True}}))
+        self.assertEqual(S.limpar_placar({"pontos": {"Ana": 0}, "periodo": "x", "lider": "ninguém pontuou"}),
+                         {"periodo": "", "pessoas": [{"nome": "Ana", "pontos": 0}], "lider": "ninguém pontuou"})
+        self.assertIsNone(S._ler_json("não é json"))
+
+    def test_placar_desligado_e_app_fora_do_ar(self):
+        from tests.test_rondas import ferr
+        self.ligar("cronologia", "CronologIA", [ferr("placar")], {"placar": "O placar está desligado no CronologIA."})
+        a = self.ligar("gerencia", "GerencIA", [ferr("agora")], {})  # responde 404 para a ferramenta
+        st, r = self.get("/api/agora")
+        self.assertEqual(([p["id"] for p in r["paginas"]], r["apps"], r["em_dia"]), (["tempo", "energia", "comodos"], [], []), "sem o placar, sem a página")
+        a.fechar()
+        S._agora_cache.update(t=0.0, v=None)
+        S.APPS._ferr.clear()
+        self.assertEqual(self.get("/api/agora")[1]["apps"], [], "o app fora do ar fica de fora")
+
+    def test_previsao_do_tempo(self):
+        from unittest import mock
+        S._tempo_cache.update(t=0.0, id=None, v=[])
+        idos = []
+
+        def post(caminho, corpo, timeout=20):
+            idos.append(caminho)
+            if len(idos) == 2:
+                raise OSError("fora do ar")
+            return {"service_response": {"weather.casa": {"forecast": [{"condition": "sunny"}, "x"]}}}
+        w = [{"entity_id": "weather.casa", "state": "sunny", "attributes": {}}]
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "ha_post", post):
+            self.assertEqual(S.tempo_previsao(w), [{"condition": "sunny"}])
+            self.assertEqual(S.tempo_previsao(w), [{"condition": "sunny"}], "guardada 15 minutos")
+            S._tempo_cache["t"] = 0.0
+            self.assertEqual(S.tempo_previsao(w), [{"condition": "sunny"}], "sem resposta, a de antes")
+            self.assertEqual(S.tempo_previsao([]), [], "sem o tempo no Home Assistant")
+        self.assertEqual(idos, ["/services/weather/get_forecasts?return_response"] * 2)
+        S._tempo_cache.update(t=0.0, id=None, v=[])

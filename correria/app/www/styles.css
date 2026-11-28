@@ -716,10 +716,58 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 
 /* 1.47.0: o Quadro da Tela cheia, em Configurações › Opções › Tela cheia: as listas (o Editar e a chave), o editor (os
    sensores escolhidos, com subir e tirar, e os achados para adicionar) */
-#quadro { margin-top: 14px; }
 .chips-tempo.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.qd-lista > div:first-child { min-width: 0; flex: 1; }
+.qd-lista > .qd-abre { min-width: 0; flex: 1; display: block; text-align: left; }
+.qd-lista > div.qd-abre { cursor: default; }
 .qd-lista .bt-icone { flex: none; }
+/* o padrão da família: entre o que abre e a chave, a linha fina em pé */
+.abre-sep { flex: none; width: 1px; height: 32px; background: var(--line-2); }
+.linha-sw span.abre-sep { font-size: 0; }
+.abre-sep.oculto { visibility: hidden; }
+.qd-lead { margin: -4px 0 14px; }
+.dados-acoes.nova-fim { margin-top: 6px; }
+
+/* 1.52.0: a tela Agora: Hoje nos apps (o ícone e o nome de cada app, as linhas, a atrasada em vermelho), as listas do Quadro
+   (o nome à esquerda, o valor à direita e a barra embaixo) e o Placar */
+body[data-tela="agora"] .cab { margin-bottom: 18px; }
+.ag-app + .ag-app { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ag-app-h { display: flex; align-items: center; gap: 10px; }
+.ag-app-h .rot-ic { width: 32px; height: 32px; border-radius: 9px; }
+.ag-app-h b { flex: 1; min-width: 0; font: 600 19px/1.1 var(--font-d); }
+.ag-abrir { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--accent-text); font-weight: 600; font-size: 14px; text-decoration: none; }
+ul.ag-linhas { list-style: none; margin: 8px 0 0; padding: 0 0 0 42px; }
+ul.ag-linhas > li { display: grid; padding: 5px 0 5px 14px; position: relative; }
+ul.ag-linhas > li::before { content: ""; position: absolute; left: 0; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
+ul.ag-linhas > li.hoje::before { background: var(--accent); }
+ul.ag-linhas > li.atrasado::before { background: var(--danger); }
+.ag-t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.ag-linhas small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.ag-linhas > li.atrasado small { color: var(--danger); }
+.ag-mais { margin: 2px 0 0 56px; color: var(--muted); font-size: 13.5px; }
+.ag-em-dia { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+#ag-apps > .ag-em-dia:nth-child(2) { margin-top: 0; padding-top: 0; border-top: 0; }
+dl.ag-qd { margin: 0; display: grid; gap: 10px; }
+dl.ag-qd > div { display: grid; grid-template-columns: minmax(4em, 1fr) minmax(0, max-content); align-items: baseline; column-gap: 12px; }
+dl.ag-qd dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+dl.ag-qd dd { margin: 0; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+dl.ag-qd > div.big dt { color: var(--text); font-weight: 600; }
+dl.ag-qd > div.big dd { font: 600 22px/1.1 var(--font-d); }
+.ag-bar { grid-column: 1 / -1; display: block; height: 6px; margin-top: 5px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
+.ag-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.ag-sub { flex: none; color: var(--muted); font-size: 14px; }
+ul.ag-placar { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ul.ag-placar > li { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+ul.ag-placar .ag-pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.ag-placar .ag-bar { grid-column: auto; margin: 0; height: 10px; }
+ul.ag-placar b { font: 600 22px/1 var(--font-d); min-width: 2ch; text-align: right; }
+ul.ag-placar > li.lider .ag-pn { font-weight: 600; }
+.ag-lider, .ag-premio { margin: 12px 0 0; color: var(--text-2); font-size: 14.5px; }
+.ag-premio { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.ag-grade { display: grid; gap: 18px; margin-bottom: 18px; }
+.ag-grade > .card { margin: 0; }
+@media (min-width: 1000px) { .ag-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.ag-em { margin: 4px 0 8px; text-align: center; color: var(--muted); font-size: 13px; }
+.ag-vazio { padding-top: 40px; }
 ul.qd-esc { list-style: none; margin: 8px 0 0; padding: 0; }
 ul.qd-esc > li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
 ul.qd-esc > li:first-child { border-top: 0; }

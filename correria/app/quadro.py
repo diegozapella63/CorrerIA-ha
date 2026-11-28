@@ -4,11 +4,15 @@ ela escolhe. Só lê o Home Assistant; a escolha fica no config.json (`quadro`).
 
 1.50.0 (o dono: "os dois blocos serão totalmente configuráveis, vou poder jogar o energia agora para rolar junto com o
 placar"): dois blocos, o da esquerda e o do meio (onde fica o Placar da CronologIA), cada um com o seu tempo de troca
-(segundos e segundos_meio); cada lista diz em qual está (bloco), e o Placar é mais uma lista pronta (a CronologIA desenha)."""
+(segundos e segundos_meio); cada lista diz em qual está (bloco), e o Placar é mais uma lista pronta (a CronologIA desenha).
+
+1.52.0 (o dono: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire uma centralzinha
+de infos"): as mesmas listas valem na tela Agora daqui; mais uma pronta, o Tempo (a previsão do Home Assistant)."""
+import datetime
 import re
 import secrets
 
-from casa import _br, _num, dobrar, estado_txt
+from casa import TEMPO, _br, _num, dobrar, estado_txt
 
 SEGUNDOS = (15, 30, 60, 120, 300)
 MAX_LISTAS = 12
@@ -17,13 +21,16 @@ MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa 
 MAX_NOME = 40
 ID_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 FORA = ("person", "device_tracker", "zone", "update", "automation", "script", "scene", "tts", "stt", "conversation", "ai_task", "notify", "persistent_notification")
-PRONTAS = (("energia", "Energia agora"), ("comodos", "Energia por cômodo"), ("placar", "Placar"))
+PRONTAS = (("tempo", "Tempo"), ("energia", "Energia agora"), ("comodos", "Energia por cômodo"), ("placar", "Placar"))
+SEM_SENSORES = ("placar", "tempo")  # as prontas que não têm sensores para escolher
 BLOCOS = ("esquerda", "meio")
 BLOCO_PRONTA = {"placar": "meio"}  # onde cada pronta começa
+DIAS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
+DIAS_TEMPO = 3  # a previsão: hoje e os próximos dois dias
 
 
-def _pronta(p, n):
-    return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esquerda"), "ligada": True, "sensores": []}
+def _pronta(p, n, ligada=True):
+    return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esquerda"), "ligada": ligada, "sensores": []}
 
 
 PADRAO = {"ligado": True, "segundos": 60, "segundos_meio": 60, "listas": [_pronta(p, n) for p, n in PRONTAS]}
@@ -47,7 +54,7 @@ def limpar(q):
         lid = pronta or str(l.get("id") or "")
         if not re.match(r"^[a-z0-9]{1,16}$", lid) or lid in vistos or (not pronta and lid in dict(PRONTAS)):
             continue
-        sens, teto = [], 0 if pronta == "placar" else MAX_PRONTA if pronta else MAX_SENSORES
+        sens, teto = [], 0 if pronta in SEM_SENSORES else MAX_PRONTA if pronta else MAX_SENSORES
         for s in l.get("sensores") if isinstance(l.get("sensores"), list) else []:
             s = {"id": s} if isinstance(s, str) else s
             if isinstance(s, dict) and ID_RE.match(str(s.get("id") or "")) and (not pronta or s["id"].startswith("sensor.")) \
@@ -60,9 +67,10 @@ def limpar(q):
         vistos.add(lid)
         bloco = l.get("bloco") if l.get("bloco") in BLOCOS else BLOCO_PRONTA.get(pronta, "esquerda")
         listas.append({"id": lid, "nome": nome, **({"pronta": pronta} if pronta else {}), "bloco": bloco, "ligada": l.get("ligada") is not False, "sensores": sens})
+    novo = not isinstance(q.get("listas"), list)
     for p, n in PRONTAS:
-        if p not in vistos:
-            listas.append(_pronta(p, n))
+        if p not in vistos:  # 1.52.0: a pronta nova (o Tempo) chega desligada numa casa que já tinha o quadro
+            listas.append(_pronta(p, n, novo or p != "tempo"))
     seg = lambda v: v if v in SEGUNDOS and not isinstance(v, bool) else 60  # noqa: E731
     return {"ligado": q.get("ligado") is not False, "segundos": seg(q.get("segundos")), "segundos_meio": seg(q.get("segundos_meio")), "listas": listas}
 
@@ -184,10 +192,49 @@ def automatico(energia):
     return [a["id"] for a in topo], {a["id"]: a["nome"] for a in topo}
 
 
-def paginas(q, estados, mapa=None, energia=None):
+def tempo_de(estados):
+    """1.52.0: a entidade do tempo (a primeira weather.* que responde, como o casa_estado), ou None."""
+    w = sorted((s for s in estados or [] if isinstance(s, dict) and str(s.get("entity_id", "")).startswith("weather.")
+                and s.get("state") not in ("unavailable", "unknown", None)), key=lambda s: s["entity_id"])
+    return w[0] if w else None
+
+
+def linhas_tempo(estados, previsao=None, hoje=None):
+    """1.52.0: a pronta Tempo: agora (a condição e a temperatura) e a previsão de hoje e dos próximos dias
+    (weather.get_forecasts, que o servidor busca), com a mínima, a máxima e a chance de chuva."""
+    s = tempo_de(estados)
+    if not s:
+        return []
+    a = s.get("attributes") or {}
+    un = str(a.get("temperature_unit") or "°C")
+    t = _num(a.get("temperature"))
+    cond = lambda c: TEMPO.get(c, str(c or "sem previsão")).capitalize()  # noqa: E731
+    linhas = [{"nome": "Agora", "valor": cond(s.get("state")) + (f" · {_br(t, 0)} {un}" if t is not None else ""), "destaque": True}]
+    hoje = hoje or datetime.date.today()
+    for i, d in enumerate([x for x in previsao or [] if isinstance(x, dict)][:DIAS_TEMPO]):
+        try:
+            dia = datetime.date.fromisoformat(str(d.get("datetime") or "")[:10])
+        except ValueError:
+            dia = hoje + datetime.timedelta(days=i)
+        nome = "Hoje" if dia <= hoje else "Amanhã" if dia == hoje + datetime.timedelta(days=1) else DIAS[dia.weekday()]
+        mx, mn, chuva = _num(d.get("temperature")), _num(d.get("templow")), _num(d.get("precipitation_probability"))
+        v = cond(d.get("condition"))
+        chove = d.get("condition") in ("rainy", "pouring", "lightning-rainy", "snowy-rainy")
+        if chuva and chove:  # «Chuva (80%)», em vez de «Chuva · 80% de chuva»
+            v += f" ({_br(chuva, 0)}%)"
+        if mx is not None:
+            v += f" · {_br(mn, 0)} a {_br(mx, 0)} {un}" if mn is not None else f" · {_br(mx, 0)} {un}"
+        if chuva and not chove:
+            v += f" · {_br(chuva, 0)}% de chuva"
+        linhas.append({"nome": nome, "valor": v})
+    return linhas
+
+
+def paginas(q, estados, mapa=None, energia=None, previsao=None):
     """O que o painel mostra: [{id, titulo, bloco, linhas: [{nome, valor, n?, destaque?}]}], uma por lista ligada que tem o
     que mostrar, na ordem das listas. energia (1.50.0): os aparelhos da Energia do Home Assistant (aparelhos()), o automático
-    das prontas. O Placar vai como {id, titulo, bloco, placar: true}: a CronologIA desenha o dela."""
+    das prontas. O Placar vai como {id, titulo, bloco, placar: true}: a CronologIA desenha o dela. previsao (1.52.0): os dias
+    da previsão do tempo (weather.get_forecasts), para a pronta Tempo."""
     q, mapa = limpar(q), mapa or {}
     auto = automatico(energia)
     estados = [s for s in estados or [] if isinstance(s, dict)]
@@ -203,7 +250,9 @@ def paginas(q, estados, mapa=None, energia=None):
         if l.get("pronta") == "placar":
             out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "placar": True})
             continue
-        if l.get("pronta") == "energia":
+        if l.get("pronta") == "tempo":
+            linhas = linhas_tempo(estados, previsao)
+        elif l.get("pronta") == "energia":
             pot = _potencias(estados, so, nomes)
             if pot:
                 linhas = [{"nome": "Agora", "valor": _w(sum(p[2] for p in pot)), "destaque": True}]
@@ -262,14 +311,14 @@ def sensores(estados, busca="", mapa=None, limite=40, potencia=False):
     return out[:limite]
 
 
-def texto(q, estados, mapa=None, energia=None):
+def texto(q, estados, mapa=None, energia=None, previsao=None):
     """Para a IA (correria_quadro): as listas, ligadas ou não, com os sensores e os valores de agora."""
     q = limpar(q)
-    pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia)}
+    pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia, previsao)}
     auto = "os aparelhos da Energia do Home Assistant" if automatico(energia)[0] else "todos os sensores de potência"
     tempo = lambda v: f"{v} s" if v < 60 else f"{v // 60} min"  # noqa: E731
-    out = [f"Quadro da Tela cheia: {'ligado' if q['ligado'] else 'desligado'}. Dois blocos: o da esquerda troca de lista a cada "
-           f"{tempo(q['segundos'])} e o do meio (onde fica o Placar) a cada {tempo(q['segundos_meio'])}."]
+    out = [f"Quadro (as listas da tela Agora do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
+           f"dois blocos: o da esquerda troca de lista a cada {tempo(q['segundos'])} e o do meio (onde fica o Placar) a cada {tempo(q['segundos_meio'])}."]
     for b, nome in (("esquerda", "Bloco da esquerda"), ("meio", "Bloco do meio")):
         out.append(f"{nome}:")
         for l in [l for l in q["listas"] if l["bloco"] == b] or [None]:
@@ -278,7 +327,7 @@ def texto(q, estados, mapa=None, energia=None):
                 continue
             p = pags.get(l["id"])
             n = len(l["sensores"])
-            pronta = "" if not l.get("pronta") or l["pronta"] == "placar" else \
+            pronta = "" if not l.get("pronta") or l["pronta"] in SEM_SENSORES else \
                 f" (pronta, com {n} sensor{'es' if n != 1 else ''} escolhido{'s' if n != 1 else ''})" if n else f" (pronta, automática: {auto})"
             mostra = "o Placar da CronologIA" if l.get("pronta") == "placar" else \
                 "; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"
@@ -334,8 +383,8 @@ def mudar(q, args, estados):
                 atual = {"id": novo_id(), "nome": _nome(nome, "Falta o nome."), "ligada": True, "sensores": []}
                 q["listas"].append(atual)
                 feito.append(f"lista «{atual['nome']}» criada")
-            if atual.get("pronta") == "placar" and ("sensores" in args or args.get("automatico") is True):
-                raise ValueError("O Placar não tem sensores: só muda de bloco (bloco), liga e desliga.")
+            if atual.get("pronta") in SEM_SENSORES and ("sensores" in args or args.get("automatico") is True):
+                raise ValueError(f"O {atual['nome']} não tem sensores: só muda de bloco (bloco), liga e desliga.")
             if args.get("automatico") is True:  # 1.50.0: a pronta volta a somar todos os sensores de potência
                 if not atual.get("pronta"):
                     raise ValueError("automatico vale só nas listas prontas (Energia agora, Energia por cômodo).")
@@ -373,4 +422,4 @@ def mudar(q, args, estados):
         raise ValueError("Falta a lista (o nome dela).")
     if not feito:
         raise ValueError("Nada a mudar: mande ligado, segundos, segundos_meio ou uma lista (com sensores, automatico, bloco, novo_nome, ligada ou apagar).")
-    return limpar(q), "Quadro da Tela cheia: " + "; ".join(feito) + "."
+    return limpar(q), "Quadro: " + "; ".join(feito) + "."

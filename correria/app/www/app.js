@@ -438,7 +438,7 @@
   function opcoes(e) {
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpo = aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
-      : aba === 'dados' ? cardDados() : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? (e.ia_on !== false ? cardResumo(e) + cardRondas(e) : '') + cardConversas(e) + cardTelaCheia(e) + cardAtalho(e)
+      : aba === 'dados' ? cardDados() : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
         : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardCasa(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela
     // 0.15.0: o estado do WhatsApp só na aba dele (o MCP funciona sem o WhatsApp)
     return `${topoTela('Configurações', 'Mais')}
@@ -450,10 +450,65 @@
   // Mais, um menu como nos outros apps: Configurações e, por último, Sobre (cada um na sua tela)
   function telaMais() {
     const linha = (a, icone, titulo, txt) => `<button class="linha" data-a="${a}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
-    return `${topoTela('Mais', 'Conversa')}
-      <section class="card linha-card mais-menu">${S.e && S.e.apps.length && rondasOn(S.e) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+    // 1.52.0: com a IA ligada, o Agora é a primeira linha; sem ela, é onde o app abre (o ‹ volta para ele)
+    return `${topoTela('Mais', iaOn(S.e) ? 'Conversa' : 'Agora')}
+      <section class="card linha-card mais-menu">${iaOn(S.e) ? linha('tela-agora', 'clock', 'Agora', 'Os apps, o tempo, a energia e os sensores.') : ''}${S.e && S.e.apps.length && rondasOn(S.e) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>`;
   }
+
+  /* ---------- 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os
+     dados da tela cheia, para que o correria vire uma centralzinha de infos"): a tela Agora. Sem a IA, é onde o app abre; com
+     ela, a primeira linha do Mais. No alto, Hoje nos apps (a ferramenta agora de cada app); depois as listas ligadas do Quadro,
+     as mesmas da Tela cheia (o Tempo, a energia, o Placar e as listas de sensores). Lê de novo a cada 30 s. */
+  const AGORA_MS = 30000;
+  let agoraLendo = false;
+  function carregarAgora(novo) {
+    if (agoraLendo) return;
+    agoraLendo = true;
+    fetch('api/agora' + (novo ? '?novo=1' : ''), { cache: 'no-store' }).then(ok)
+      .then(r => { S.ag = r; S.agEm = Date.now(); })
+      .catch(err => { S.ag = S.ag || { paginas: [], apps: [], em_dia: [] }; S.agEm = Date.now(); toast(err.message); })
+      .finally(() => { agoraLendo = false; if (naAgora()) render(); });
+  }
+  const naAgora = () => !!S.e && (S.tela === 'agora' || (!S.tela && !iaOn(S.e)));
+  const icApp = id => ((PRODUTOS.find(p => p[1].toLowerCase().startsWith(id)) || [])[2]) || 'layers';
+  const barra = (n, max) => (n != null && max > 0 ? `<span class="ag-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round((n / max) * 100))}%"></i></span>` : '');
+  function cardHojeApps(A) {
+    const app = a => `<div class="ag-app" data-app="${esc(a.app)}"><div class="ag-app-h"><span class="rot-ic">${ic(icApp(a.app))}</span><b>${marcaNome(a.nome)}</b>
+        ${a.abrir ? `<a class="ag-abrir" data-a="abrir-app" href="${esc(a.abrir)}" target="_top">Abrir${ic('chev', 'ic-s')}</a>` : ''}</div>
+      <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}</li>`).join('')}</ul>
+      ${a.total > a.linhas.length ? `<p class="ag-mais">e mais ${a.total - a.linhas.length}</p>` : ''}</div>`;
+    return `<section class="card" id="ag-apps">${cab('layers', 'Hoje nos apps')}
+      ${A.apps.map(app).join('')}
+      ${A.em_dia.length ? `<p class="ag-em-dia">${ic('check', 'ic-s')}Em dia: ${A.em_dia.map(esc).join(', ')}.</p>` : ''}</section>`;
+  }
+  function cardPlacarAgora(p) {
+    const P = p.placar, max = Math.max(0, ...P.pessoas.map(x => x.pontos));
+    const lider = P.lider === 'empate' ? 'Empate' : /^ningu/i.test(P.lider) ? 'Ninguém pontuou ainda' : P.lider ? `Na frente: ${esc(P.lider)}` : '';
+    return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab('trofeu', esc(p.titulo), P.periodo ? `<small class="ag-sub">${esc(P.periodo)}</small>` : '')}
+      <ul class="ag-placar">${P.pessoas.map(x => `<li${P.lider === x.nome ? ' class="lider"' : ''}><span class="ag-pn">${esc(x.nome)}</span>${barra(x.pontos, max) || '<span class="ag-bar"></span>'}<b>${esc(String(x.pontos))}</b></li>`).join('')}</ul>
+      ${lider ? `<p class="ag-lider">${lider}</p>` : ''}${P.premio ? `<p class="ag-premio">${ic('trofeu', 'ic-s')}${esc(P.premio)}</p>` : ''}</section>`;
+  }
+  function cardPagina(p) {
+    const ns = p.linhas.filter(l => l.n != null).map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
+    const icone = p.id === 'tempo' ? 'sun' : p.id === 'energia' || p.id === 'comodos' ? 'zap' : 'gauge';
+    return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}
+      <dl class="ag-qd">${p.linhas.map(l => `<div class="${l.destaque ? 'big' : ''}"><dt>${esc(l.nome)}</dt><dd>${esc(l.valor)}</dd>${barra(l.n, max)}</div>`).join('')}</dl></section>`;
+  }
+  function telaAgora(e, inicio) {
+    if (S.ag === undefined) { S.ag = null; carregarAgora(); }
+    const A = S.ag;
+    const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Agora')}</h1></div>
+        <div class="cab-bts">${botaoCheia(e)}${lateral() ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
+      : topoTela('Agora', 'Mais');
+    if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
+    const cards = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');
+    const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `${topo}${cards ? `<div class="ag-grade">${cards}</div>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? 'Nada para mostrar ainda. Escolha as listas no Quadro.' : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
+        <button class="btn out" data-a="ir-quadro">${ic('gear', 'ic-s')}Configurações</button></div>`}
+      ${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}`;
+  }
+  setInterval(() => { if (naAgora() && !document.hidden && Date.now() - (S.agEm || 0) >= AGORA_MS) carregarAgora(); }, 5000);
 
   /* ---------- Configurações › Dados e Aparência (como nos outros apps) */
   // 1.29.0: Configurações › Dados, na ordem da família: Exportar › Backup na pasta share › Importar › Versões anteriores ›
@@ -802,8 +857,19 @@
         <button class="sw${on ? ' on' : ''}" data-a="cheia-ligar" role="switch" aria-checked="${on}" aria-label="Usar a Tela cheia"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo" id="recolher">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
         <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div>
-        <span class="dica">Depois desse tempo sem uso. Fixada (o alfinete), nunca.</span></div></div></div>
-      ${blocoQuadro(e)}` : ''}</section>`;
+        <span class="dica">Depois desse tempo sem uso. Fixada (o alfinete), nunca.</span></div>
+        ${e.quadro && e.quadro.disponivel ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>${e.quadro.ligado ? 'As listas do Quadro nos blocos da esquerda e do meio.' : 'Desligado.'}</span></div>
+          <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}</div></div>` : ''}</section>`;
+  }
+  // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
+  const comBlocos = e => !!(e && e.painel && e.cheia && e.quadro && e.quadro.ligado);
+  /* 1.52.0 (o dono: "as mesmas" listas no Agora e na Tela cheia, configuradas num lugar só): o cartão Quadro, nas Opções,
+     fora da chave da Tela cheia */
+  function cardQuadro(e) {
+    if (!e.quadro || !e.quadro.disponivel) return '';
+    return `<section class="card" id="quadro">${cab('gauge', 'Quadro')}
+      <p class="dica qd-lead">As listas da tela Agora${comBlocos(e) ? ' e da Tela cheia' : ''}.</p>
+      ${blocoQuadro(e)}</section>`;
   }
   /* 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a
      cada x tempo"): o Quadro da Tela cheia. Listas de sensores do Home Assistant que se alternam num cartão do painel: as
@@ -814,27 +880,30 @@
      o Placar é uma lista pronta; a Energia agora e a Energia por cômodo usam os aparelhos da Energia do Home Assistant
      (Automático) ou os sensores escolhidos. */
   const BLOCOS_Q = [['esquerda', 'Bloco da esquerda', 'segundos'], ['meio', 'Bloco do meio', 'segundos_meio']];
-  const icLista = l => (l.pronta === 'placar' ? 'trofeu' : l.pronta ? 'zap' : 'gauge');
-  function linhaQuadro(l, n, primeira) {
-    const sub = l.pronta === 'placar' ? 'O da CronologIA.'
+  const icLista = l => (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge');
+  function linhaQuadro(l, n, primeira, blocos) {
+    const sub = l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
       : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
         : `${n(l.sensores.length)}.`;
-    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}"><button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${tituloLinha(icLista(l), esc(l.nome))}<span>${sub}</span></button>
+    // 1.52.0: o Tempo e o Placar só têm o que editar com os blocos (em qual fica): sem eles, a linha não abre
+    const abre = blocos || !['placar', 'tempo'].includes(l.pronta);
+    const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span>${sub}</span>`;
+    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}">${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
         <button class="bt-icone" data-a="qd-mover" data-v="${esc(l.id)}" aria-label="Subir ${esc(l.nome)}" title="Subir"${primeira ? ' disabled' : ''}>${ic('subir')}</button>
-        <span class="abre-sep" aria-hidden="true"></span>
+        <span class="abre-sep${abre ? '' : ' oculto'}" aria-hidden="true"></span>
         <button class="sw${l.ligada ? ' on' : ''}" data-a="qd-lista" data-v="${esc(l.id)}" role="switch" aria-checked="${!!l.ligada}" aria-label="Mostrar ${esc(l.nome)}"></button></div>`;
   }
   function blocoQuadro(e) {
     const Q = e.quadro;
     if (!Q || !Q.disponivel) return '';
-    const on = !!Q.ligado, qd = S.qd;
+    const blocos = comBlocos(e), qd = S.qd;
     const n = k => `${k} ${k === 1 ? 'sensor' : 'sensores'}`;
     const bloco = ([b, nome, chave]) => {
       const ls = Q.listas.filter(l => (l.bloco || 'esquerda') === b), seg = Q[chave] || 60;
       return `<div class="qd-bloco" id="qd-${b}"><div class="sub-tit">${ic('colunas', 'ic-s')}<b>${nome}</b><small>${ls.filter(l => l.ligada).length} de ${ls.length}</small></div>
         <div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${seg === t}" class="chip${seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}</div></div>
-        ${ls.map((l, i) => linhaQuadro(l, n, !i)).join('') || '<p class="vazio">Nenhuma lista neste bloco.</p>'}</div>`;
+        ${ls.map((l, i) => linhaQuadro(l, n, !i, true)).join('') || '<p class="vazio">Nenhuma lista neste bloco.</p>'}</div>`;
     };
     const editor = () => {
       const pronta = qd.pronta || '', auto = pronta && pronta !== 'placar' && qd.modo !== 'escolher', teto = pronta ? Q.max_pronta : Q.max_sensores;
@@ -846,9 +915,9 @@
       return `<div class="qd-editor" id="qd-editor">
         ${pronta ? `<div class="sub-tit">${ic(icLista(qd), 'ic-s')}<b>${esc(qd.nome)}</b></div>`
     : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome da lista')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>`}
-        <div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco')}
-          <div class="chips-tempo" role="radiogroup" aria-label="Bloco">${BLOCOS_Q.map(([b, nome]) => `<button role="radio" aria-checked="${qd.bloco === b}" class="chip${qd.bloco === b ? ' on' : ''}" data-a="qd-bloco" data-v="${b}">${ic('colunas', 'ic-s')}${b === 'meio' ? 'Meio' : 'Esquerda'}</button>`).join('')}</div></div>
-        ${pronta === 'placar' ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
+        ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
+          <div class="chips-tempo" role="radiogroup" aria-label="Bloco na Tela cheia">${BLOCOS_Q.map(([b, nome]) => `<button role="radio" aria-checked="${qd.bloco === b}" class="chip${qd.bloco === b ? ' on' : ''}" data-a="qd-bloco" data-v="${b}">${ic('colunas', 'ic-s')}${b === 'meio' ? 'Meio' : 'Esquerda'}</button>`).join('')}</div></div>` : ''}
+        ${pronta === 'placar' || pronta === 'tempo' ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
           <div class="chips-tempo" role="radiogroup" aria-label="Sensores">${[['auto', 'Automático'], ['escolher', 'Escolher']].map(([m, t]) => `<button role="radio" aria-checked="${(m === 'auto') === !!auto}" class="chip${(m === 'auto') === !!auto ? ' on' : ''}" data-a="qd-modo" data-v="${m}">${ic(m === 'auto' ? 'zap' : 'check', 'ic-s')}${t}</button>`).join('')}</div>
           ${auto ? `<span class="dica">${autoLista.length ? 'Os aparelhos da Energia do Home Assistant, os mesmos do Energy flow:' : 'Todos os sensores de potência (a Energia do Home Assistant não tem aparelhos com potência).'}</span>${autoLista.length ? lista(autoLista) : ''}` : ''}</div>` : ''}
         ${auto ? '' : `<div class="campo">${tituloLinha('layers', `Sensores (${qd.sensores.length} de ${teto})`)}
@@ -859,11 +928,9 @@
     : `<div class="dados-acoes dois"><button class="btn out" data-a="qd-cancelar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
           ${qd.id && !pronta ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar lista</button></div>` : ''}`}</div>`;
     };
-    return `<div class="linha-sw" id="quadro"><div>${tituloLinha('gauge', 'Quadro de sensores')}<span>${on ? 'Os blocos da esquerda e do meio do painel.' : 'Desligado.'}</span></div>
-        <button class="sw${on ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${on}" aria-label="Quadro de sensores"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box" id="quadro-listas">
-        ${qd ? editor() : `${BLOCOS_Q.map(bloco).join('')}
-          ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes"><button class="btn out" data-a="qd-nova">${ic('plus', 'ic-s')}Nova lista</button></div>` : ''}`}</div></div>` : ''}`;
+    return `<div id="quadro-listas">
+        ${qd ? editor() : `${blocos ? BLOCOS_Q.map(bloco).join('') : Q.listas.map((l, i) => linhaQuadro(l, n, !i, false)).join('')}
+          ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes nova-fim"><button class="btn out" data-a="qd-nova">${ic('plus', 'ic-s')}Nova lista</button></div>` : ''}`}</div>`;
   }
   const quadroDe = () => {
     const Q = S.e.quadro;
@@ -874,7 +941,7 @@
     clearTimeout(qdEspera);
     qdEspera = setTimeout(async () => {
       try {
-        const pot = S.qd && S.qd.pronta && S.qd.pronta !== 'placar';
+        const pot = S.qd && S.qd.pronta && S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo';
         const r = await fetch('api/quadro/sensores?q=' + encodeURIComponent(q || '') + (pot ? '&tipo=potencia' : ''), { cache: 'no-store' }).then(ok);
         if (!S.qd || (S.qdBusca || '') !== (q || '')) return;
         S.qdAchados = r.sensores || [];
@@ -963,7 +1030,7 @@
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
   const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
-  const ICONE_TELA = { Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat' };
+  const ICONE_TELA = { Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', Agora: 'clock' };
   const tituloTela = titulo => `${ICONE_TELA[titulo] ? `<span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}`;
   const topoTela = (titulo, volta) => `<header class="cab-tela"><button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button><h1>${tituloTela(titulo)}</h1></header>`;
   function sobre(e) {
@@ -1437,16 +1504,17 @@
     let el = document.getElementById('lado');
     if (!lateral()) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('aside'); el.id = 'lado'; el.setAttribute('aria-label', 'Menu'); document.body.prepend(el); }
-    if (S.ch.lista === undefined && !carregandoLista) carregarLista();
+    const comIA = iaOn(S.e);  // 1.52.0: sem a IA, o Agora no lugar da Conversa, e sem a lista das conversas
+    if (comIA && S.ch.lista === undefined && !carregandoLista) carregarLista();
     const t = S.tela, naConversa = !t || t === 'conversas', L = S.ch.lista || [];
     const link = (k, n, i, on) => `<button class="side-link" data-a="lado-ir" data-v="${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`;
     el.innerHTML = `<div class="side-brand"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></div>
-      <nav class="side-nav" aria-label="Seções">${link('', 'Conversa', 'chat', naConversa)}${link('mais', 'Mais', 'mais', !naConversa)}</nav>
-      <div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
+      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Agora', 'clock', t === 'agora') : link('', 'Agora', 'clock', !t)}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' : !!t)}</nav>
+      ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-lista">${S.ch.lista === undefined ? '<p class="side-vazio">Carregando…</p>' : !L.length ? '<p class="side-vazio">Nenhuma conversa ainda.</p>'
         : L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}"${on ? ' aria-current="page"' : ''}>
           <span class="sl-nome">${esc(x.titulo)}</span><small>${esc(quando(x.atualizada))}</small></button>
-          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('')}</div>
+          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('')}</div>` : '<div class="side-lista"></div>'}
       <p class="side-foot">CorrerIA ${esc((S.e && S.e.versao) || '')}</p>`;
   }
   function carregarLista() {
@@ -1528,19 +1596,20 @@
     if (!e) return;
     const ativo = document.activeElement && document.activeElement.id;
     const sel = ativo && 'selectionStart' in document.activeElement ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
-    document.body.dataset.tela = S.tela || 'conversa';
+    if (!iaOn(e) && S.tela === 'conversas') S.tela = '';  // 1.52.0: sem a IA, não há conversas
+    document.body.dataset.tela = S.tela || (iaOn(e) ? 'conversa' : 'agora');
     acertarHistorico();
     document.body.classList.toggle('lado', lateral());
     pintarLado();
     aplicarCor();
     if (S.tela) $('#app').style.paddingBottom = '';
-    $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaEditor() : S.tela === 'mais' ? telaMais() : S.tela === 'conversas' ? telaConversas() : conversa(e);
+    $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaEditor() : S.tela === 'mais' ? telaMais() : S.tela === 'agora' ? telaAgora(e, false) : !iaOn(e) ? telaAgora(e, true) : S.tela === 'conversas' ? telaConversas() : conversa(e);
     if (ativo) {
       const el = document.getElementById(ativo);
       if (el && el.focus) el.focus();
       try { if (el && sel && sel[0] != null) el.setSelectionRange(sel[0], sel[1]); } catch (_) { /* um campo sem cursor */ }
     }
-    if (!S.tela) {
+    if (!S.tela && iaOn(e)) {
       // 1.19.0: o pé da Conversa cresce (a faixa da ronda, a escolha do cômodo, as perguntas prontas): a lista ganha o
       // espaço dele, para a última mensagem não ficar atrás
       const pe = document.querySelector('.ch-pe'), app = $('#app');
@@ -1701,6 +1770,7 @@
     if (r.atrasados) { c.rondaAtrasados = r.atrasados; if (S.e && S.e.rondas) Object.assign(S.e.rondas, { atrasados: r.atrasados, atrasados_de: r.atrasados_de || [] }); }
   }
   const rondasOn = e => !!(e && e.rondas && e.rondas.ligado);
+  const iaOn = e => !!e && e.ia_on !== false;  // 1.52.0: sem a IA, some a Conversa (o app abre no Agora)
   const haDias = d => d == null ? 'nunca' : d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
   function blocoRondas(tela) {
     const R = S.ch.rondas, E = (S.e && S.e.rondas) || {};
@@ -1869,12 +1939,12 @@
     } else if (a === 'qd-tempo') {
       const q = quadroDe(); q[el.dataset.b === 'meio' ? 'segundos_meio' : 'segundos'] = Number(el.dataset.v);
       await acao('config', { quadro: q }, 'Salvo');
-    } else if (a === 'qd-mover') {  // 1.50.0: sobe dentro do bloco
+    } else if (a === 'qd-mover') {  // 1.50.0: sobe dentro do bloco; 1.52.0: sem os blocos (a Tela cheia desligada), na lista toda
       const q = quadroDe(), i = q.listas.findIndex(x => x.id === el.dataset.v);
       if (i < 0) return;
-      const b = q.listas[i].bloco || 'esquerda';
+      const b = q.listas[i].bloco || 'esquerda', blocos = comBlocos(S.e);
       let j = i - 1;
-      while (j >= 0 && (q.listas[j].bloco || 'esquerda') !== b) j -= 1;
+      while (j >= 0 && blocos && (q.listas[j].bloco || 'esquerda') !== b) j -= 1;
       if (j < 0) return;
       const [l] = q.listas.splice(i, 1); q.listas.splice(j, 0, l);
       await acao('config', { quadro: q }, 'Salvo');
@@ -1895,7 +1965,7 @@
         : { id: '', nome: '', pronta: '', bloco: 'esquerda', ligada: true, sensores: [] };
       S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
       render();
-      if (S.qd.pronta !== 'placar') buscarSensores('');
+      if (S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo') buscarSensores('');
     } else if (a === 'qd-cancelar') {
       S.qd = null; S.confirma = null; render();
     } else if (a === 'qd-por') {
@@ -1984,6 +2054,11 @@
       await acao('mcp/decidir', { id: el.dataset.v, aprovar: a === 'mcp-aprovar' }, a === 'mcp-aprovar' ? 'Aprovado: volte para a IA' : 'Recusado');
     } else if (a === 'mcp-desconectar') {
       await acao('mcp/desconectar', { id: el.dataset.v }, 'Desconectado');
+    } else if (a === 'ir-quadro') {  // 1.52.0: do Agora vazio para o Quadro (ou para os apps, sem nenhum)
+      const aba = S.e.apps.length && S.e.quadro && S.e.quadro.disponivel ? 'opcoes' : 'apps';
+      S.aba = aba; guardar('correria-aba', aba);
+      abrirTela('opcoes');
+      const c = $(aba === 'opcoes' ? '#quadro' : '#apps'); if (c) c.scrollIntoView({ block: 'start' });
     } else if (a === 'ir-ia') {  // 1.50.0: da Conversa sem IA para a chave dela
       S.aba = 'apps'; guardar('correria-aba', 'apps');
       if (S.tela !== 'opcoes') abrirTela('opcoes'); else render();
@@ -2086,6 +2161,8 @@
       enviarConversa('Desfazer', null, true);
     } else if (a === 'tela-rondas') {
       abrirTela('rondas'); carregarRondas(); carregarEditor();
+    } else if (a === 'tela-agora') {
+      abrirTela('agora');
     } else if (a === 'opcoes' || a === 'sobre' || a === 'mais') {
       abrirTela(a);
     } else if (a === 'lado-ir') {  // 1.8.0: Conversa e Mais, na barra lateral

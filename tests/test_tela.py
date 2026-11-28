@@ -71,13 +71,13 @@ class Tela(unittest.TestCase):
         # 1.50.0: a Tela cheia e as Rondas começam desligadas (test_1_50_*); nos testes de antes, ligadas, como numa casa que já usava
         S.gravar_config({"cheia": True, "rondas_on": True})
 
-    def abrir(self, tema="dark"):
+    def abrir(self, tema="dark", espera="#ch-txt"):
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme=tema)
         self.addCleanup(self.pg.close)
         self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
         self.pg.set_default_timeout(5000)
         self.pg.goto(self.url)
-        self.pg.wait_for_selector("#ch-txt")  # abre na conversa
+        self.pg.wait_for_selector(espera)  # abre na conversa (1.52.0: sem a IA, no Agora)
         self.addCleanup(lambda: self.assertEqual(self.erros, [], "nenhum erro na página"))
 
     def recarregar(self):
@@ -708,7 +708,8 @@ class Tela(unittest.TestCase):
         self.pg.click("#cheia-chave .sw")
         self.pg.wait_for_selector('#cheia-chave .sw[aria-checked="false"]')
         self.assertFalse(S.ler_config()["cheia"])
-        self.assertEqual(self.pg.locator("#recolher, #quadro").count(), 0, "desligada, o Recolher e o Quadro somem")
+        self.assertEqual(self.pg.locator("#recolher, #quadro-cheia").count(), 0, "desligada, o Recolher e o Quadro no painel somem")
+        self.assertEqual(self.pg.locator("#quadro #qd-esquerda").count(), 0, "1.52.0: o cartão Quadro fica, sem os blocos")
 
     def test_1_50_de_inicio_o_basico_e_a_ia_desligada(self):
         """1.50.0 (o dono: "por padrão o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado"): a Tela cheia
@@ -725,19 +726,19 @@ class Tela(unittest.TestCase):
         self.abrir()
         self.assertEqual(self.pg.locator('[data-a="rondas"]').count(), 0, "as Rondas desligadas: sem o botão")
         self.pg.click('.cab-bts [data-a="mais"]')
-        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Configurações", "Sobre"])
+        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Agora", "Configurações", "Sobre"])
         self.pg.click('.mais-menu [data-a="opcoes"]')
         self.pg.click('.abas [data-v="opcoes"]')
         self.pg.wait_for_selector("#rondas-chave")
         self.assertEqual((self.pg.get_attribute("#rondas-chave .sw", "aria-checked"), self.pg.get_attribute("#cheia-chave .sw", "aria-checked")), ("false", "false"))
-        self.assertEqual(self.pg.locator("#rondas .rd-av, #ronda-aviso, #recolher, #quadro").count(), 0, "desligadas, só a chave")
+        self.assertEqual(self.pg.locator("#rondas .rd-av, #ronda-aviso, #recolher, #quadro-cheia, #qd-esquerda").count(), 0, "desligadas, só a chave")
         self.pg.click("#rondas-chave .sw")
         self.pg.wait_for_selector('#rondas-chave .sw[aria-checked="true"]')
         self.pg.click("#cheia-chave .sw")
         self.pg.wait_for_selector('#cheia-chave .sw[aria-checked="true"]')
         self.assertEqual((S.ler_config()["rondas_on"], S.ler_config()["cheia"]), (True, True))
         self.pg.wait_for_selector("#recolher")
-        self.pg.wait_for_selector("#quadro")
+        self.pg.wait_for_selector("#quadro-cheia")
         # a IA desligada
         self.pg.click('.abas [data-v="apps"]')
         self.pg.wait_for_selector("#ia-chave")
@@ -748,17 +749,94 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator("#memoria-ia, #falar, #uso, #f-ia").count(), 0, "o que é da IA some")
         self.pg.click('.abas [data-v="opcoes"]')
         self.pg.wait_for_selector("#tela-cheia")
-        self.assertEqual(self.pg.locator("#rondas, #resumo").count(), 0, "as Rondas e o Resumo dependem da IA")
+        self.assertEqual(self.pg.locator("#rondas, #resumo, #conversas-velhas").count(), 0, "as Rondas, o Resumo e as Conversas dependem da IA")
         self.pg.click('[data-a="voltar"]')
+        self.assertEqual(self.texto(".cab-tela .voltar"), "Agora", "1.52.0: sem a IA, o Mais volta para o Agora")
         self.pg.click('[data-a="voltar"]')
-        self.pg.wait_for_selector("#ch-sem-ia")
-        self.assertEqual(self.pg.locator("#ch-txt, [data-a='rondas'], [data-a='ch-falar']").count(), 0, "sem a caixa, sem as Rondas, sem o Falar")
-        self.assertIn("A IA do CorrerIA está desligada.", self.texto("#ch-sem-ia"))
-        self.pg.click('#ch-sem-ia [data-a="ir-ia"]')
+        self.pg.wait_for_selector("body[data-tela='agora'] .cab h1")
+        self.assertEqual(self.pg.locator("#ch-txt, #ch-lista, [data-a='rondas'], [data-a='ch-falar'], [data-a='conversas']").count(), 0, "sem a Conversa, sem as Rondas, sem o Falar")
+        self.assertEqual(self.texto(".cab h1"), "Agora")
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="opcoes"]')
+        self.pg.click('.abas [data-v="apps"]')
         self.pg.wait_for_selector("#ia-chave")
         self.pg.click("#ia-chave .sw")
         self.pg.wait_for_selector('#ia-chave .sw[aria-checked="true"]')
         self.assertTrue(S.ler_config()["ia_on"])
+        self.assertEqual(self.erros, [])
+
+    def test_1_52_a_tela_agora(self):
+        """1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da
+        tela cheia, para que o correria vire uma centralzinha de infos"): sem a IA, o app abre no Agora (sem a Conversa e sem o
+        botão das conversas); com ela, o Agora é a primeira linha do Mais. Hoje nos apps no alto, depois as listas do Quadro."""
+        from tests.test_rondas import AppDaRonda, com_painel, ferr
+        a = AppDaRonda("CronologIA", [ferr("agora"), ferr("placar")], {
+            "agora": {"linhas": [{"texto": "Vitamina D", "detalhe": "atrasado 2 h · Ana", "tom": "atrasado"}, {"texto": "Tirar o lixo", "detalhe": "rotina · até 20:00", "tom": "hoje"},
+                                 {"texto": "Dentista", "detalhe": "amanhã às 09:30"}], "total": 5,
+                      "placar": {"periodo": {"nome": "23 a 29 de nov"}, "pontos": {"Ana": 42, "Beto": 30}, "lider": "Ana", "premio": "Pizza no sábado"}}})
+        self.addCleanup(a.fechar)
+        a.publicar(S.SHARE_DIR, "cronologia")
+        com_painel("cronologia", "/app/abc_cronologia")
+        b = AppDaRonda("GerencIA", [ferr("agora")], {"agora": {"linhas": []}})
+        self.addCleanup(b.fechar)
+        b.publicar(S.SHARE_DIR, "gerencia")
+        S._agora_cache.update(t=0.0, v=None)
+        self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+        self.addCleanup(S.APPS._ferr.clear)  # as ferramentas guardadas destes apps de mentira não valem para os testes seguintes
+        S.salvar_config({"ia_on": False})
+        self.abrir(espera="#ag-apps .ag-app")
+        self.assertEqual((self.texto(".cab h1"), self.pg.locator("#ch-lista, #ch-txt, [data-a='conversas']").count()), ("Agora", 0), "abre no Agora, sem a Conversa")
+        self.assertEqual(self.pg.get_attribute("body", "data-tela"), "agora")
+        self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#ag-apps .ag-linhas li").all_inner_texts()], ["Vitamina D", "Tirar o lixo", "Dentista"])
+        self.assertEqual(self.pg.get_attribute("#ag-apps .ag-linhas li:first-child", "class"), "atrasado")
+        self.assertEqual((self.texto("#ag-apps .ag-mais"), self.texto("#ag-apps .ag-em-dia")), ("e mais 2", "Em dia: GerencIA."))
+        self.assertEqual(self.pg.get_attribute("#ag-apps .ag-abrir", "href"), "/app/abc_cronologia")
+        self.assertEqual([self.texto(f"#ag-{i} .rot h2") for i in ("tempo", "energia", "comodos", "placar")], ["Tempo", "Energia agora", "Energia por cômodo", "Placar"])
+        self.assertEqual(self.texto("#ag-tempo dl.ag-qd > div.big dd"), "Parcialmente nublado · 23 °C")
+        self.assertEqual(self.pg.locator("#ag-energia .ag-bar").count(), 3, "as barras da energia")
+        self.assertEqual([t.replace("\n", " ") for t in self.pg.locator("#ag-placar .ag-placar li").all_inner_texts()], ["Ana 42", "Beto 30"])
+        self.assertEqual((self.texto("#ag-placar .ag-lider"), self.texto("#ag-placar .ag-premio")), ("Na frente: Ana", "Pizza no sábado"))
+        for larg in (390, 320):
+            self.pg.set_viewport_size({"width": larg, "height": 900})
+            self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{larg} px: nada sai da tela")
+        self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-agora.png"), full_page=True)
+        # um cartão fecha e o aparelho lembra
+        self.pg.click('#ag-tempo .rot')
+        self.pg.wait_for_selector("#ag-tempo.fechada")
+        # sem a IA, o Mais volta para o Agora e não tem a linha dele
+        self.pg.set_viewport_size({"width": 390, "height": 900})
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.assertEqual((self.texto(".cab-tela .voltar"), self.pg.locator(".mais-menu .linha b").all_inner_texts()), ("Agora", ["Configurações", "Sobre"]))
+        # com a IA: abre na Conversa, e o Agora é a primeira linha do Mais (o ‹ volta para o Mais)
+        S.salvar_config({"ia_on": True})
+        self.recarregar()
+        self.pg.wait_for_selector("#ch-lista")
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-agora"]')
+        self.pg.wait_for_selector("#ag-placar")
+        self.assertEqual((self.texto(".cab-tela h1"), self.texto(".cab-tela .voltar")), ("Agora", "Mais"))
+        self.assertTrue(self.pg.locator("#ag-tempo").evaluate("el => el.classList.contains('fechada')"), "o Tempo continua fechado")
+        self.pg.go_back()
+        self.pg.wait_for_selector(".mais-menu")
+        # no computador, o Agora na barra lateral, e os cartões em duas colunas
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.click('#lado [data-a="lado-ir"][data-v="agora"]')
+        self.pg.wait_for_selector("#ag-energia")
+        self.assertEqual(self.pg.get_attribute('#lado [data-v="agora"]', "aria-current"), "page")
+        ys = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .card')].slice(0, 2).map((c) => Math.round(c.getBoundingClientRect().top))")
+        self.assertEqual(ys[0], ys[1], "duas colunas")
+        # sem nada para mostrar: o caminho para o Quadro
+        q = S.ler_config()["quadro"]
+        S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]])})
+        a.fechar(); b.fechar()
+        S._agora_cache.update(t=0.0, v=None)
+        self.recarregar()
+        self.pg.click('#lado [data-a="lado-ir"][data-v="agora"]')
+        self.pg.wait_for_selector(".ag-vazio")
+        self.assertIn("Escolha as listas no Quadro.", self.texto(".ag-vazio"))
+        self.pg.click('.ag-vazio [data-a="ir-quadro"]')
+        self.pg.wait_for_selector("#quadro .qd-lista")
+        self.assertEqual(self.texto(".abas .on"), "Opções")
         self.assertEqual(self.erros, [])
 
     def test_1_47_quadro_de_sensores_da_tela_cheia(self):
@@ -772,11 +850,16 @@ class Tela(unittest.TestCase):
         self.abrir()
         self.opcoes("opcoes")
         self.pg.wait_for_selector("#quadro")
-        self.assertEqual(self.pg.get_attribute("#quadro .sw", "aria-checked"), "true")
+        self.assertEqual(self.pg.get_attribute("#quadro-cheia .sw", "aria-checked"), "true", "1.52.0: o Quadro no painel, no cartão da Tela cheia")
+        self.assertEqual(self.texto("#quadro .qd-lead"), "As listas da tela Agora e da Tela cheia.")
+        # 1.52.0: o Tempo (aqui, desligado para o resto do teste)
+        self.assertEqual(self.texto('.qd-lista[data-qd="tempo"] .qd-abre span'), "A previsão do Home Assistant.")
+        self.pg.click('.qd-lista[data-qd="tempo"] .sw')
+        self.pg.wait_for_selector('.qd-lista[data-qd="tempo"] .sw[aria-checked="false"]')
         # 1.50.0: dois blocos, cada um com o seu tempo e as suas listas; o Placar no do meio
         self.assertEqual(self.pg.locator("#qd-esquerda .chips-tempo .chip").all_inner_texts(), ["15 s", "30 s", "1 min", "2 min", "5 min"])
         self.assertEqual(self.pg.locator('#qd-esquerda .chip[aria-checked="true"]').inner_text(), "1 min")
-        self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-esquerda .qd-lista").all_inner_texts()], ["Energia agora", "Energia por cômodo"])
+        self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-esquerda .qd-lista").all_inner_texts()], ["Tempo", "Energia agora", "Energia por cômodo"])
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-meio .qd-lista").all_inner_texts()], ["Placar"])
         self.assertEqual(self.texto('.qd-lista[data-qd="energia"] .qd-abre span'), "Automático: a Energia do Home Assistant.")
         self.assertEqual(self.pg.locator('.qd-lista[data-qd="energia"] .abre-sep').count(), 1, "a linha em pé entre o nome e a chave")
@@ -788,7 +871,7 @@ class Tela(unittest.TestCase):
         self.assertEqual(S.ler_config()["quadro"]["segundos"], 15)
         self.pg.click('.qd-lista[data-qd="comodos"] .sw')
         self.pg.wait_for_selector('.qd-lista[data-qd="comodos"] .sw[aria-checked="false"]')
-        self.assertFalse(S.ler_config()["quadro"]["listas"][1]["ligada"])
+        self.assertFalse(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "comodos")["ligada"])
         # uma lista nova: o nome, a busca e os sensores escolhidos
         self.pg.click('[data-a="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
@@ -807,7 +890,7 @@ class Tela(unittest.TestCase):
         self.assertIn("Uso do CPU", self.pg.locator(".qd-esc li").first.inner_text())
         self.assertEqual(self.pg.input_value("#qd-nome"), "Rede", "o nome fica enquanto a tela é refeita")
         self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), self.pg.viewport_size["width"])
-        self.pg.locator("#tela-cheia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro-editor.png"))
+        self.pg.locator("#quadro").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro-editor.png"))
         self.pg.click('[data-a="qd-salvar"]')
         self.aviso("Lista salva")
         q = S.ler_config()["quadro"]
@@ -836,7 +919,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("document.querySelector('#qd-meio .qd-lista').dataset.qd === 'placar'")
         self.assertEqual([l["id"] for l in S.ler_config()["quadro"]["listas"] if l["bloco"] == "meio"], ["placar", "energia"], "subiu no bloco")
         self.assertIn("2 sensores.", self.texto(f'.qd-lista[data-qd="{q["listas"][-1]["id"]}"]'))
-        self.pg.locator("#tela-cheia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro.png"))
+        self.pg.locator("#quadro").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro.png"))
         # na Tela cheia, a lista da vez vai para o painel
         self.pg.set_viewport_size({"width": 1440, "height": 900})
         self.pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=self.PAINEL_FALSO, content_type="text/html"))
@@ -874,10 +957,13 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-editor [data-a="dados-pedir"]')
         self.pg.click('#qd-editor [data-a="qd-apagar"]')
         self.aviso("Lista apagada")
-        self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), ["comodos", "energia", "placar"])
-        self.pg.click("#quadro .sw")
-        self.pg.wait_for_selector('#quadro .sw[aria-checked="false"]')
-        self.assertEqual(self.pg.locator("#quadro-listas").count(), 0, "desligado, as listas somem")
+        self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), ["comodos", "energia", "placar", "tempo"])
+        self.pg.click("#quadro-cheia .sw")
+        self.pg.wait_for_selector('#quadro-cheia .sw[aria-checked="false"]')
+        self.assertEqual((self.pg.locator("#quadro-listas").count(), self.pg.locator("#qd-esquerda, #qd-meio").count()), (1, 0),
+                         "fora do painel, as listas ficam (são as do Agora), sem os blocos")
+        self.assertEqual(self.texto("#quadro .qd-lead"), "As listas da tela Agora.")
+        self.assertEqual(self.pg.locator('.qd-lista[data-qd="placar"] button.qd-abre').count(), 0, "sem os blocos, o Placar não tem o que editar")
         self.assertEqual(self.erros, [])
 
     PAINEL_FALSO = """<!doctype html><body style="margin:0">
@@ -1534,7 +1620,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="voltar"]')
         self.pg.wait_for_selector("#ch-txt")
         self.pg.click('[data-a="mais"]')
-        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Rondas", "Configurações", "Sobre"])
+        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Agora", "Rondas", "Configurações", "Sobre"])
         self.pg.click('[data-a="tela-rondas"]')
         self.pg.wait_for_selector("#ronda-casa")
         self.assertEqual(self.texto("h1"), "Rondas")
@@ -2153,7 +2239,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.wait_for_selector(".mais-menu")
         self.assertEqual(self.texto(".cab-tela h1"), "Mais")
-        self.assertEqual([t.strip() for t in self.pg.locator(".mais-menu .linha-t b").all_inner_texts()], ["Configurações", "Sobre"])
+        self.assertEqual([t.strip() for t in self.pg.locator(".mais-menu .linha-t b").all_inner_texts()], ["Agora", "Configurações", "Sobre"], "1.52.0: o Agora primeiro")
         self.pg.click('.mais-menu [data-a="opcoes"]')
         self.pg.wait_for_selector(".abas")
         self.assertEqual(self.pg.locator('#app [data-a="sobre"]').count(), 0, "o Sobre não fica dentro de Configurações")
@@ -2287,7 +2373,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.pg.wait_for_selector("#lado .side-nav")
         self.assertEqual(self.texto("#lado .side-brand"), "CorrerIA")
-        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Mais"])
+        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Agora", "Mais"])
         self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Conversa")
         for bt in ("conversas", "ch-nova", "mais"):
             self.assertEqual(self.pg.locator(f'.cab-bts [data-a="{bt}"]').count(), 0, f"sem o {bt} no alto: está na lateral")
