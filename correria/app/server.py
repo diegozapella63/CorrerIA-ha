@@ -160,6 +160,9 @@ def ler_config():
            # 1.5.0: a casa do Home Assistant (o Assist) como um app, ligada de início; a Conversa da tela cheia recolhe
            # sozinha depois de recolher minutos sem uso (1, 3, 5 ou 10; 3 de início)
            "kwh_preco": preco_kwh(c.get("kwh_preco"), calado=True),
+           # 1.45.0: a cidade (ou a distribuidora) do Buscar com a IA e o que a IA achou da última vez
+           "kwh_onde": " ".join(str(c.get("kwh_onde") or "").split())[:80],
+           "kwh_achado": c.get("kwh_achado") if isinstance(c.get("kwh_achado"), dict) else None,
            "casa": c.get("casa") is not False, "recolher": c.get("recolher") if c.get("recolher") in RECOLHER else 3,
            # 1.7.0: as conversas paradas há mais de tantos dias saem sozinhas (0: nunca; 30 de início)
            "apagar_dias": c.get("apagar_dias") if c.get("apagar_dias") in APAGAR_DIAS else 30,
@@ -259,6 +262,12 @@ def salvar_config(corpo):
             c["fala"] = corpo["fala"]
         if "kwh_preco" in corpo:  # 1.44.0: o preço do kWh da conta de luz (0 ou vazio: nenhum)
             c["kwh_preco"] = preco_kwh(corpo.get("kwh_preco"))
+            if "kwh_achado" not in corpo:  # o preço escrito à mão não é mais o que a IA achou
+                c["kwh_achado"] = None
+        if "kwh_onde" in corpo:
+            c["kwh_onde"] = " ".join(str(corpo.get("kwh_onde") or "").split())[:80]
+        if "kwh_achado" in corpo:
+            c["kwh_achado"] = corpo["kwh_achado"] if isinstance(corpo["kwh_achado"], dict) else None
         if "recolher" in corpo:
             if corpo.get("recolher") not in RECOLHER:
                 raise ValueError("Tempo desconhecido.")
@@ -658,7 +667,45 @@ Hoje é {hoje}. Se não conseguir pesquisar na internet agora, diga só "Não co
 A pesquisa: {pesquisa}"""
 
 
-def pesquisar_internet(pesquisa):
+# 1.45.0 (o dono: "pq não pergunta para as IA trazer o valor atualizado então?"): o Buscar com a IA do Preço do kWh, como o
+# da Conta de luz do GerencIA: o preço final (com os impostos e a bandeira), que a pessoa confere com a conta dela
+PEDIDO_KWH = (
+    "Busque na internet o preço atual da energia elétrica residencial (grupo B1, tarifa convencional) da distribuidora que "
+    "atende {onde}, no Brasil. Hoje é {hoje}. Quero o preço FINAL por kWh que a pessoa paga na conta: a tarifa homologada pela "
+    "ANEEL (TE + TUSD) com o ICMS, o PIS e a COFINS e a bandeira tarifária deste mês. Se a fonte só traz a tarifa sem impostos, "
+    "calcule o final e diga como. Responda só com JSON: {{\"preco_kwh\": número em reais com os impostos, \"distribuidora\": "
+    "\"nome\", \"bandeira\": \"verde, amarela ou vermelha\", \"como\": \"uma frase com a conta\", \"fonte\": \"o nome do site\"}}. "
+    "Sem achar um valor de confiança, responda {{\"erro\": \"sem_tarifa\"}}.")
+
+
+def buscar_kwh(onde):
+    """O preço do kWh pela IA de pesquisar: guarda o preço, a cidade e o que achou → o estado. ValueError com o que dizer."""
+    onde = " ".join(str(onde or "").split())[:80]
+    if len(onde) < 3:
+        raise ValueError("Escreva a cidade ou a distribuidora.")
+    if not TOKEN and DEV:  # no computador e nos testes: uma tarifa inventada
+        r = {"preco_kwh": 0.98, "distribuidora": "Distribuidora de Exemplo", "bandeira": "verde", "como": "0,70 da tarifa mais os impostos.", "fonte": "Site de Exemplo"}
+    else:
+        try:
+            r = ia.extrair_json(pesquisar_internet("", instr=PEDIDO_KWH.format(onde=onde, hoje=f"{datetime.now():%d/%m/%Y}")))
+        except ia.ErroIA as e:
+            raise ValueError(str(e)) from None
+        except (ValueError, TypeError):
+            r = None
+    try:
+        preco = preco_kwh((r or {}).get("preco_kwh")) if isinstance(r, dict) else 0
+    except ValueError:
+        preco = 0
+    if not preco:
+        raise ValueError("A IA não achou o preço: escreva o da sua conta de luz.")
+    txt = lambda k, n: " ".join(str(r.get(k) or "").split())[:n]  # noqa: E731
+    achado = {"preco": preco, "onde": onde, "distribuidora": txt("distribuidora", 60), "bandeira": txt("bandeira", 20),
+              "como": txt("como", 200), "fonte": txt("fonte", 80), "em": datetime.now().astimezone().isoformat(timespec="seconds")}
+    salvar_config({"kwh_preco": preco, "kwh_onde": onde, "kwh_achado": achado})
+    return estado()
+
+
+def pesquisar_internet(pesquisa, instr=None):
     """1.6.0: a pesquisa na internet da conversa da tela, pela IA "Para pesquisar na internet" (vazia: a de conversar), que
     precisa ter a busca na web ligada no Home Assistant. Devolve o texto do que achou (levanta ia.ErroIA)."""
     if not TOKEN:
@@ -668,7 +715,7 @@ def pesquisar_internet(pesquisa):
     c = ler_config()
     ent = c["ia_pesquisa"] or c["ia_entidade"]
     nome, comeco = nome_da_ia(c, ent), time.time()
-    instr = PESQUISA_INSTR.format(hoje=f"{datetime.now():%d/%m/%Y}", pesquisa=pesquisa)
+    instr = instr or PESQUISA_INSTR.format(hoje=f"{datetime.now():%d/%m/%Y}", pesquisa=pesquisa)
     corpo = {"task_name": "CorrerIA · pesquisa", "instructions": instr}
     if ent:
         corpo["entity_id"] = ent
@@ -1803,6 +1850,7 @@ def estado():
         "sensores": {"ligado": c["sensores"]},
         # 1.5.0: a casa do Home Assistant (o Assist); disponivel: só dentro do Home Assistant
         "casa": {"ligado": c["casa"], "disponivel": bool(TOKEN), "kwh_preco": c.get("kwh_preco") or 0},
+        "kwh": {"onde": c["kwh_onde"], "achado": c["kwh_achado"]},
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"],
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
         "rondas": {"avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"],
@@ -2880,6 +2928,11 @@ class Tela(BaseHTTPRequestHandler):
                 _ias_cache.update(t=0.0, v=None)
                 ESTADO["ia"] = None
                 return self.enviar(200, estado())
+            if p == "/api/kwh/buscar":  # 1.45.0: o Buscar com a IA do Preço do kWh
+                try:
+                    return self.enviar(200, buscar_kwh(c.get("onde")))
+                except ValueError as e:
+                    return self.enviar(400, {"erro": str(e)})
             if p == "/api/fala/verificar":  # 1.38.0: o Verificar de novo do Falar: os motores de fala para texto de novo
                 FALA.cache.clear()
                 return self.enviar(200, estado())

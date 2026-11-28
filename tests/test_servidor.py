@@ -1082,6 +1082,38 @@ class TestComFerramentas(Base):
         self.assertEqual(feitas, ["preço da geladeira Exemplo", "falha"])
         self.assertNotIn("internet_pesquisar", [f["id"] for f in S.FERR.todas()], "nem o conector (MCP): o Claude e o Gemini pesquisam sozinhos")
 
+    def test_1_45_preco_do_kwh_pela_ia(self):
+        """1.45.0: o Buscar com a IA do Preço do kWh: a IA de pesquisar devolve o preço final e o app guarda, com o que achou."""
+        resposta = {"v": {"preco_kwh": 1.02, "distribuidora": "Luz de Exemplo", "bandeira": "amarela", "como": "0,72 mais os impostos.", "fonte": "Site Fictício"}}
+        ha = ServidorFalso({"/api/states": (200, []),
+                            "/api/services/ai_task/generate_data": lambda h, c: (200, {"service_response": {"data": resposta["v"]}})})
+        self.addCleanup(ha.fechar)
+        self.addCleanup(lambda: S.salvar_config({"kwh_preco": 0, "kwh_onde": "", "kwh_achado": None}))
+        with self.assertRaisesRegex(ValueError, "Escreva a cidade"):
+            S.buscar_kwh(" a ")
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_API", ha.url + "/api"):
+            e = S.buscar_kwh("  Cidade   de Exemplo ")
+            self.assertEqual((e["casa"]["kwh_preco"], e["kwh"]["onde"]), (1.02, "Cidade de Exemplo"))
+            ac = e["kwh"]["achado"]
+            self.assertEqual((ac["preco"], ac["distribuidora"], ac["bandeira"], ac["fonte"]), (1.02, "Luz de Exemplo", "amarela", "Site Fictício"))
+            pedido = ha.pedidos[-1][3]["instructions"]
+            self.assertIn("Cidade de Exemplo", pedido)
+            self.assertIn("ICMS", pedido)
+            self.assertEqual(S.CASA._preco(), 1.02)
+            # o que não é um preço não muda o guardado
+            for ruim in ({"erro": "sem_tarifa"}, {"preco_kwh": 99}, {"preco_kwh": "caro"}, "não sei", ["x"]):
+                resposta["v"] = ruim
+                with self.assertRaisesRegex(ValueError, "não achou o preço"):
+                    S.buscar_kwh("Cidade de Exemplo")
+            self.assertEqual(S.ler_config()["kwh_preco"], 1.02)
+        with mock.patch.object(S, "pesquisar_internet", side_effect=S.ia.ErroIA("A IA Azul está sem cota.")):
+            with mock.patch.object(S, "TOKEN", "t"), self.assertRaisesRegex(ValueError, "sem cota"):
+                S.buscar_kwh("Cidade de Exemplo")
+        # o preço escrito à mão tira o que a IA tinha achado
+        S.salvar_config({"kwh_preco": "0,90"})
+        self.assertIsNone(S.estado()["kwh"]["achado"])
+        self.assertEqual(S.estado()["kwh"]["onde"], "Cidade de Exemplo")
+
     def test_pesquisar_pelo_home_assistant(self):
         """1.6.0: a pesquisa vai para a IA Para pesquisar na internet (vazia: a de conversar), com o Uso da IA."""
         ha = ServidorFalso({"/api/states": (200, [{"entity_id": "ai_task.ia_azul", "attributes": {"friendly_name": "IA Azul"}}]),

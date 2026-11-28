@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.45.0
+
+- **Preço do kWh pela IA**: em **Configurações › Integrações › Casa**, escreva a cidade (ou a distribuidora) e toque em **Buscar com a IA**. A IA de pesquisar procura o preço atual com os impostos e a bandeira, o app guarda e mostra o que ela achou, para você conferir com a sua conta. O campo continua aceitando o preço escrito à mão.
+
 ## 1.44.0
 
 - **Energia em reais**: em **Configurações › Integrações › Casa**, o **Preço do kWh** (da conta de luz: o total dividido pelos kWh). Com ele, o consumo de energia que a IA conta ("quanto gastou de energia ontem?", a etapa Energia de ontem das rondas) vem também em reais. É uma estimativa: a taxa de iluminação e outras cobranças da conta ficam de fora.
