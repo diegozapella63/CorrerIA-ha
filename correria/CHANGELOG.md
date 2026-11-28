@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.51.0
+
+- **Pedir algo sem abrir a Conversa, na Tela cheia**: no alto do painel, ao lado do relógio, a linha **Pedir algo…** (com a CronologIA 1.125.0 ou mais nova). Escreva «liga a luz da sala» e Enter: o pedido vai para a Conversa de sempre, ela continua recolhida, e a resposta aparece embaixo da linha, com **Sim** e **Não** quando a IA espera a confirmação, **Abrir na Conversa** e o X. Sem a IA ligada, a linha não aparece.
+
 ## 1.50.0
 
 - **Dois blocos na Tela cheia**: o da esquerda (embaixo) e o do meio (onde fica o Placar da CronologIA). Cada um tem o seu tempo de troca e as suas listas, e o **Placar** virou mais uma lista: dá para pôr a Energia agora no meio, junto com o Placar, ou levar o Placar para a esquerda. Em **Configurações › Opções › Tela cheia › Quadro de sensores**, cada lista diz o **Bloco** e sobe dentro dele. Precisa da CronologIA 1.124.0 ou mais nova.

@@ -1141,7 +1141,43 @@
   function contarAoPainel() {
     const q = $('#painel');
     if (!cabPainel() || !q || !q.contentWindow) return;
-    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade } }, location.origin); } catch (err) { /* fechou */ }
+    // 1.51.0: pedir, a linha de pedido rápido no alto do painel (só com a IA ligada)
+    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length) } }, location.origin); } catch (err) { /* fechou */ }
+  }
+  /* 1.51.0 (o dono: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações rápidas
+     possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): o painel manda {painel: "pedir", texto};
+     vai para a Conversa de sempre, sem abrir, e a resposta volta ao painel ({pedido: {enviando, resposta, confirmar, erro}}),
+     com o Sim e o Não quando a IA espera a confirmação. */
+  function contarPedido(p) {
+    const q = $('#painel');
+    if (!q || !q.contentWindow) return;
+    try { q.contentWindow.postMessage({ pedido: p }, location.origin); } catch (err) { /* fechou */ }
+  }
+  async function pedirDoPainel(texto) {
+    const c = S.ch;
+    texto = String(texto || '').trim().slice(0, 2000);
+    if (!texto || !S.cheia || !S.e || S.e.ia_on === false) return;
+    if (c.enviando) { contarPedido({ enviando: false, erro: 'Espere a resposta de antes.' }); return; }
+    c.enviando = true;
+    c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto }]);
+    contarPedido({ enviando: true, texto });
+    render();
+    let pedido;
+    try {
+      const r = await api.post('conversa', { texto });
+      c.msgs = r.mensagens || [];
+      c.conversa = r.conversa || null;
+      if (r.ronda) c.ronda = r.ronda.ativa || null;
+      c.lista = undefined;
+      const m = [...c.msgs].reverse().find(x => x.papel === 'ia') || {};
+      pedido = { enviando: false, texto, resposta: String(m.texto || ''), confirmar: !!m.confirmar };
+    } catch (err) {
+      c.msgs = c.msgs.slice(0, -1);
+      pedido = { enviando: false, texto, erro: err.message };
+    }
+    c.enviando = false;
+    render();
+    contarPedido(pedido);
   }
   function aplicarLugar(l) {
     const st = document.body.style, q = $('#painel'), r = q ? q.getBoundingClientRect() : { left: 0, top: 0 };
@@ -1171,6 +1207,7 @@
       contarAoPainel(); mandarQuadro();
     } else if (d.painel === 'placar') { QD.placar = !!d.tem; mandarQuadro(); } else if (d.painel === 'quadro') passarQuadro(d.bloco, d.passo);
     else if (d.painel === 'lugar') aplicarLugar(d);
+    else if (d.painel === 'pedir') pedirDoPainel(d.texto);
   });
   /* 1.3.0: na Tela cheia, a Conversa começa recolhida (uma faixa fina à direita, com o botão de abrir) e o painel fica com
      quase a tela toda; aberta, recolhe sozinha depois de 5 minutos sem uso, ou no Recolher. Fixada (o alfinete, guardado
