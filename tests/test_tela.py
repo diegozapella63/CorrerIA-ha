@@ -1386,6 +1386,10 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.fill("#ronda-outro-casa", "20")
         self.pg.click('#ronda-casa [data-a="ronda-outro"]')
         self.pg.wait_for_function("document.querySelector('#ronda-outro-casa') && document.querySelector('#ronda-outro-casa').value === '20'")
+        for _ in range(50):  # o campo já diz 20 antes de o servidor guardar: espera o guardado
+            if S.ler_config()["ronda_dias"] == 20:
+                break
+            self.pg.wait_for_timeout(100)
         self.assertEqual(S.ler_config()["ronda_dias"], 20)
         self.assertEqual(self.pg.locator('#ronda-casa .chip[aria-checked="true"]').all_inner_texts(), ["Outro"], "um prazo fora dos prontos é o Outro")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
