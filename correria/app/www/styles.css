@@ -736,10 +736,12 @@ body[data-tela="agora"] .cab { margin-bottom: 18px; }
 .ag-app-h b { flex: 1; min-width: 0; font: 600 19px/1.1 var(--font-d); }
 .ag-abrir { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--accent-text); font-weight: 600; font-size: 14px; text-decoration: none; }
 ul.ag-linhas { list-style: none; margin: 8px 0 0; padding: 0 0 0 42px; }
-ul.ag-linhas > li { display: grid; padding: 5px 0 5px 14px; position: relative; }
-ul.ag-linhas > li::before { content: ""; position: absolute; left: 0; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
-ul.ag-linhas > li.hoje::before { background: var(--accent); }
-ul.ag-linhas > li.atrasado::before { background: var(--danger); }
+/* 1.53.0: o ícone do que é cada linha (o remédio, a conta, a lista de compras…), na cor do tom, no lugar do pontinho */
+ul.ag-linhas > li { display: grid; padding: 5px 0 5px 30px; position: relative; }
+.ag-l-ic { position: absolute; left: 0; top: 4px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--muted); }
+.ag-l-ic .ic { width: 19px; height: 19px; }
+ul.ag-linhas > li.hoje .ag-l-ic { color: var(--accent); }
+ul.ag-linhas > li.atrasado .ag-l-ic { color: var(--danger); }
 .ag-t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.ag-linhas small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.ag-linhas > li.atrasado small { color: var(--danger); }
@@ -776,3 +778,28 @@ ul.qd-esc > li:first-child { border-top: 0; }
 .qd-n small { color: var(--muted); font-size: 13px; }
 .qd-achados { display: grid; gap: 8px; margin-top: 8px; }
 .qd-achados .btn.rd-pronta { justify-content: flex-start; text-align: left; }
+
+/* 1.53.0 (o dono: "deixa com cara de previsão do tempo mesmo"): o Tempo do Agora: agora, grande, e os dias lado a lado */
+.ag-tempo .tp-agora { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.tp-ic { flex: none; width: 64px; height: 64px; display: grid; place-items: center; color: var(--accent); }
+.tp-ic .ic { width: 58px; height: 58px; stroke-width: 1.6; }
+.tp-num { flex: 1; min-width: 0; display: grid; }
+.tp-num b { font: 600 52px/0.95 var(--font-d); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tp-num b small { font-size: 24px; margin-left: 2px; vertical-align: top; color: var(--text-2); }
+.tp-num > span { color: var(--text-2); font-size: 16px; line-height: 1.2; margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tp-hoje { flex: none; display: grid; gap: 4px; justify-items: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tp-hoje > span { display: inline-flex; align-items: center; gap: 3px; }
+.tp-hoje .mn { color: var(--text-2); }
+.tp-hoje .ch, .tp-dias .tp-ch { color: #4a9fe0; }
+.tp-extra { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+ul.tp-dias { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 2px; }
+ul.tp-dias > li { display: grid; justify-items: center; gap: 3px; padding: 6px 2px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+ul.tp-dias > li:first-child { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tp-dia { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.tp-dic { width: 30px; height: 30px; display: grid; place-items: center; color: var(--accent); }
+.tp-dic .ic { width: 26px; height: 26px; }
+ul.tp-dias > li.chove .tp-dic { color: #4a9fe0; }
+.tp-mx { font-weight: 700; }
+.tp-mn { color: var(--muted); font-size: 14px; }
+.tp-ch { display: inline-flex; align-items: center; gap: 1px; font-size: 12.5px; min-height: 16px; }
+.tp-ch .ic { width: 12px; height: 12px; }

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.53.0
+
+- **Agora**: cada linha de **Hoje nos apps** tem o ícone do que é (o remédio, a rotina, a conta, a lista de compras, a tarefa, a fatura, a série…), em vermelho quando está atrasada. Com um app que ainda não diz o que é cada linha, fica o ícone do app.
+- **Tempo com cara de previsão**: o ícone grande da condição, a temperatura de agora, a máxima e a mínima de hoje e a chance de chuva; embaixo, cinco dias lado a lado, cada um com o ícone, a máxima, a mínima e a chuva. Na Tela cheia, com a CronologIA 1.127.0 ou mais nova, o Tempo também aparece assim.
+- O **Agora** atualiza na hora: ligar ou desligar uma lista nas Configurações já aparece quando você volta a ele, e as linhas dos apps se atualizam a cada 30 segundos.
+
 ## 1.52.0
 
 - **Agora**: uma central do que vale agora na casa. Sem a IA do CorrerIA, o app abre nele, e a Conversa, o botão e a lista das conversas somem. Com a IA, ele é a primeira linha do **Mais** (e da barra lateral, no computador).

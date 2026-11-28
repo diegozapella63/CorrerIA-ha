@@ -6,6 +6,24 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const IC = {
+    // 1.53.0: o tempo (a cara de previsão do Agora) e o que é cada linha de Hoje nos apps
+    'cloud-sun': '<path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/>',
+    'cloud-rain': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>',
+    'cloud-lightning': '<path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973"/><path d="m13 12-3 5h4l-3 5"/>',
+    'cloud-snow': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/>',
+    'cloud-fog': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 17H7"/><path d="M17 21H9"/>',
+    wind: '<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>',
+    droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+    pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+    'spray-can': '<path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+    gamepad: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
+    'seta-cima': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+    'seta-baixo': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+    tv: '<rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
@@ -473,10 +491,15 @@
   const naAgora = () => !!S.e && (S.tela === 'agora' || (!S.tela && !iaOn(S.e)));
   const icApp = id => ((PRODUTOS.find(p => p[1].toLowerCase().startsWith(id)) || [])[2]) || 'layers';
   const barra = (n, max) => (n != null && max > 0 ? `<span class="ag-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round((n / max) * 100))}%"></i></span>` : '');
+  // 1.53.0 (o dono: "faltou ícones… o ícone da lista de compras, ícone do remédio"): o que é cada linha (o tipo que o app
+  // manda no agora) vira o ícone; sem o tipo (um app de antes), o ícone do app
+  const TIPO_IC = { remedio: 'pill', rotina: 'spray-can', conta: 'receipt', manutencao: 'wrench', evento: 'calendar', tarefa: 'list-checks',
+    lista: 'list-checks', compras: 'cart', repor: 'refresh', consumivel: 'package', garantia: 'shield', fatura: 'mail', aviso: 'alert',
+    beneficio: 'gift', oportunidade: 'chart', saldo: 'wallet', bloco: 'book-open', serie: 'tv', filme: 'clapperboard', jogo: 'gamepad', livro: 'book' };
   function cardHojeApps(A) {
     const app = a => `<div class="ag-app" data-app="${esc(a.app)}"><div class="ag-app-h"><span class="rot-ic">${ic(icApp(a.app))}</span><b>${marcaNome(a.nome)}</b>
         ${a.abrir ? `<a class="ag-abrir" data-a="abrir-app" href="${esc(a.abrir)}" target="_top">Abrir${ic('chev', 'ic-s')}</a>` : ''}</div>
-      <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}</li>`).join('')}</ul>
+      <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-l-ic" aria-hidden="true">${ic(TIPO_IC[l.tipo] || icApp(a.app))}</span><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}</li>`).join('')}</ul>
       ${a.total > a.linhas.length ? `<p class="ag-mais">e mais ${a.total - a.linhas.length}</p>` : ''}</div>`;
     return `<section class="card" id="ag-apps">${cab('layers', 'Hoje nos apps')}
       ${A.apps.map(app).join('')}
@@ -489,14 +512,34 @@
       <ul class="ag-placar">${P.pessoas.map(x => `<li${P.lider === x.nome ? ' class="lider"' : ''}><span class="ag-pn">${esc(x.nome)}</span>${barra(x.pontos, max) || '<span class="ag-bar"></span>'}<b>${esc(String(x.pontos))}</b></li>`).join('')}</ul>
       ${lider ? `<p class="ag-lider">${lider}</p>` : ''}${P.premio ? `<p class="ag-premio">${ic('trofeu', 'ic-s')}${esc(P.premio)}</p>` : ''}</section>`;
   }
+  // 1.53.0 (o dono: "deixa com cara de previsão do tempo mesmo"): a condição do Home Assistant vira o ícone; de noite, o
+  // céu limpo é a lua
+  const TEMPO_IC = { sunny: 'sun', 'clear-night': 'moon', partlycloudy: 'cloud-sun', cloudy: 'cloud', fog: 'cloud-fog', rainy: 'cloud-rain',
+    pouring: 'cloud-rain', 'lightning-rainy': 'cloud-lightning', lightning: 'cloud-lightning', snowy: 'cloud-snow', 'snowy-rainy': 'cloud-snow',
+    hail: 'cloud-snow', windy: 'wind', 'windy-variant': 'wind', exceptional: 'alert' };
+  const grau = n => (n == null ? '' : `${n}°`);
+  function cardTempo(p) {
+    const T = p.tempo, a = T.agora, hoje = T.dias[0] && T.dias[0].nome === 'Hoje' ? T.dias[0] : null;
+    const extra = [a.sensacao != null && a.sensacao !== a.temp ? `Sensação de ${a.sensacao}°` : '', a.umidade != null ? `Umidade ${a.umidade}%` : '',
+      a.vento != null ? `Vento ${a.vento} ${esc(a.vento_un || 'km/h')}` : ''].filter(Boolean);
+    const dia = d => `<li${d.chuva >= 50 ? ' class="chove"' : ''}><span class="tp-dia">${esc(d.curto)}</span><span class="tp-dic" title="${esc(d.texto)}">${ic(TEMPO_IC[d.cond] || 'cloud')}</span>
+        <span class="tp-mx">${grau(d.max)}</span><span class="tp-mn">${grau(d.min)}</span><span class="tp-ch">${d.chuva ? `${ic('droplet', 'ic-s')}${d.chuva}%` : ''}</span></li>`;
+    return `<section class="card ag-pag ag-tempo" id="ag-${esc(p.id)}">${cab(TEMPO_IC[a.cond] || 'sun', esc(p.titulo))}
+      <div class="tp-agora"><span class="tp-ic" aria-hidden="true">${ic(TEMPO_IC[a.cond] || 'cloud')}</span>
+        <div class="tp-num"><b>${a.temp != null ? `${a.temp}<small>${esc(T.un)}</small>` : '–'}</b><span>${esc(a.texto)}</span></div>
+        ${hoje && (hoje.max != null || hoje.min != null) ? `<div class="tp-hoje"><span aria-label="Máxima">${ic('seta-cima', 'ic-s')}${grau(hoje.max)}</span><span class="mn" aria-label="Mínima">${ic('seta-baixo', 'ic-s')}${grau(hoje.min)}</span>${hoje.chuva ? `<span class="ch">${ic('droplet', 'ic-s')}${hoje.chuva}%</span>` : ''}</div>` : ''}</div>
+      ${extra.length ? `<p class="tp-extra">${extra.join(' · ')}</p>` : ''}
+      ${T.dias.length > 1 ? `<ul class="tp-dias" style="--n:${T.dias.length}">${T.dias.map(dia).join('')}</ul>` : ''}</section>`;
+  }
   function cardPagina(p) {
+    if (p.tempo && p.tempo.agora) return cardTempo(p);
     const ns = p.linhas.filter(l => l.n != null).map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
     const icone = p.id === 'tempo' ? 'sun' : p.id === 'energia' || p.id === 'comodos' ? 'zap' : 'gauge';
     return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}
       <dl class="ag-qd">${p.linhas.map(l => `<div class="${l.destaque ? 'big' : ''}"><dt>${esc(l.nome)}</dt><dd>${esc(l.valor)}</dd>${barra(l.n, max)}</div>`).join('')}</dl></section>`;
   }
   function telaAgora(e, inicio) {
-    if (S.ag === undefined) { S.ag = null; carregarAgora(); }
+    if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
     const A = S.ag;
     const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Agora')}</h1></div>
         <div class="cab-bts">${botaoCheia(e)}${lateral() ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
@@ -962,7 +1005,7 @@
     const ps = doBloco(b);
     if (!ps.length) return null;
     const k = ((QD.i[b] % ps.length) + ps.length) % ps.length, p = ps[k];
-    return { titulo: p.titulo, ...(p.placar ? { placar: true } : { linhas: p.linhas }), n: k + 1, de: ps.length };
+    return { titulo: p.titulo, ...(p.placar ? { placar: true } : { linhas: p.linhas }), ...(p.tempo ? { tempo: p.tempo } : {}), n: k + 1, de: ps.length };
   }
   function mandarQuadro() {
     const q = $('#painel');
@@ -1883,6 +1926,7 @@
     try {
       const r = await api.post(rota, corpo);
       if (r && r.versao) S.e = r;
+      if (rota === 'config') S.agEm = 0;  // 1.53.0: o Agora lê de novo assim que se volta a ele (o servidor também limpa o dele)
       if (msg) toast(msg);
       render();
       return r;

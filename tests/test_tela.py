@@ -771,7 +771,7 @@ class Tela(unittest.TestCase):
         botão das conversas); com ela, o Agora é a primeira linha do Mais. Hoje nos apps no alto, depois as listas do Quadro."""
         from tests.test_rondas import AppDaRonda, com_painel, ferr
         a = AppDaRonda("CronologIA", [ferr("agora"), ferr("placar")], {
-            "agora": {"linhas": [{"texto": "Vitamina D", "detalhe": "atrasado 2 h · Ana", "tom": "atrasado"}, {"texto": "Tirar o lixo", "detalhe": "rotina · até 20:00", "tom": "hoje"},
+            "agora": {"linhas": [{"texto": "Vitamina D", "detalhe": "atrasado 2 h · Ana", "tom": "atrasado", "tipo": "remedio"}, {"texto": "Tirar o lixo", "detalhe": "rotina · até 20:00", "tom": "hoje", "tipo": "rotina"},
                                  {"texto": "Dentista", "detalhe": "amanhã às 09:30"}], "total": 5,
                       "placar": {"periodo": {"nome": "23 a 29 de nov"}, "pontos": {"Ana": 42, "Beto": 30}, "lider": "Ana", "premio": "Pizza no sábado"}}})
         self.addCleanup(a.fechar)
@@ -792,7 +792,18 @@ class Tela(unittest.TestCase):
         self.assertEqual((self.texto("#ag-apps .ag-mais"), self.texto("#ag-apps .ag-em-dia")), ("e mais 2", "Em dia: GerencIA."))
         self.assertEqual(self.pg.get_attribute("#ag-apps .ag-abrir", "href"), "/app/abc_cronologia")
         self.assertEqual([self.texto(f"#ag-{i} .rot h2") for i in ("tempo", "energia", "comodos", "placar")], ["Tempo", "Energia agora", "Energia por cômodo", "Placar"])
-        self.assertEqual(self.texto("#ag-tempo dl.ag-qd > div.big dd"), "Parcialmente nublado · 23 °C")
+        # 1.53.0: o ícone de cada linha pelo tipo (sem o tipo, o do app); o Tempo com cara de previsão
+        ics = self.pg.evaluate("[...document.querySelectorAll('#ag-apps .ag-linhas .ag-l-ic svg')].map(s => s.innerHTML)")
+        self.assertEqual(len(ics), 3)
+        self.assertIn("m10.5 20.5", ics[0], "o remédio")
+        self.assertEqual(ics[2], self.pg.evaluate("document.querySelector('#ag-apps .ag-app-h .rot-ic svg').innerHTML"), "sem o tipo, o ícone do app")
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#ag-apps .ag-linhas li.atrasado .ag-l-ic')).color"),
+                         self.pg.evaluate("getComputedStyle(document.querySelector('#ag-apps .ag-linhas li.atrasado small')).color"), "o atrasado em vermelho")
+        self.assertEqual((self.texto("#ag-tempo .tp-num b"), self.texto("#ag-tempo .tp-num > span")), ("23°C", "Parcialmente nublado"))
+        self.assertEqual(self.texto("#ag-tempo .tp-extra"), "Umidade 61%")
+        self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#ag-tempo .tp-dias li").all_inner_texts()][:2], ["Hoje", self.pg.evaluate("['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][(new Date(Date.now() + 864e5)).getDay()]")])
+        self.assertEqual(self.pg.locator("#ag-tempo .tp-dias li").count(), 5, "cinco dias lado a lado")
+        self.assertEqual(self.pg.locator("#ag-tempo .tp-dias li.chove").count(), 2, "os de chuva forte em azul")
         self.assertEqual(self.pg.locator("#ag-energia .ag-bar").count(), 3, "as barras da energia")
         self.assertEqual([t.replace("\n", " ") for t in self.pg.locator("#ag-placar .ag-placar li").all_inner_texts()], ["Ana 42", "Beto 30"])
         self.assertEqual((self.texto("#ag-placar .ag-lider"), self.texto("#ag-placar .ag-premio")), ("Na frente: Ana", "Pizza no sábado"))

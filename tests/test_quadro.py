@@ -491,10 +491,26 @@ class TestTempo152(unittest.TestCase):
         self.assertEqual(Q.linhas_tempo([sem], [{"datetime": "sem data", "condition": None}], hoje),
                          [{"nome": "Agora", "valor": "Tempo fora do comum", "destaque": True}, {"nome": "Hoje", "valor": "Sem previsão"}])
 
+    def test_a_previsao_para_desenhar(self):
+        """1.53.0 (o dono: "deixa com cara de previsão do tempo mesmo"): o agora e os dias, com a condição (o ícone)."""
+        import datetime as dt
+        hoje = dt.date(2026, 11, 28)
+        w = dict(self.W, attributes=dict(self.W["attributes"], apparent_temperature=25.2, humidity=61, wind_speed=12.4, wind_speed_unit="km/h"))
+        t = Q.tempo_info([w], self.PREV, hoje)
+        self.assertEqual(t["un"], "°C")
+        self.assertEqual(t["agora"], {"cond": "partlycloudy", "texto": "Parcialmente nublado", "temp": 23, "sensacao": 25, "umidade": 61, "vento": 12, "vento_un": "km/h"})
+        self.assertEqual(t["dias"][0], {"nome": "Hoje", "curto": "Hoje", "cond": "rainy", "texto": "Chuva", "max": 26, "min": 18, "chuva": 80})
+        self.assertEqual(t["dias"][1], {"nome": "Amanhã", "curto": "Dom", "cond": "sunny", "texto": "Sol", "max": 29})
+        self.assertEqual([d["curto"] for d in t["dias"]], ["Hoje", "Dom", "Seg", "Ter"], "o que não é um dia fica de fora")
+        self.assertIsNone(Q.tempo_info([], self.PREV, hoje))
+        estranho = Q.tempo_info([{"entity_id": "weather.x", "state": "<b>", "attributes": {}}], [{"datetime": "x", "condition": 3}], hoje)
+        self.assertEqual((estranho["agora"]["cond"], estranho["dias"][0]["cond"], estranho["dias"][0]["texto"]), ("", "", "3"), "só uma condição de verdade vira ícone")
+
     def test_no_quadro(self):
         q = Q.limpar(None)
         p = Q.paginas(q, ESTADOS + [self.W], AREAS, None, self.PREV[:1])
         self.assertEqual((p[0]["id"], p[0]["titulo"], len(p[0]["linhas"])), ("tempo", "Tempo", 2))
+        self.assertEqual((p[0]["tempo"]["agora"]["cond"], len(p[0]["tempo"]["dias"])), ("partlycloudy", 1), "1.53.0: e a previsão para desenhar")
         with self.assertRaisesRegex(ValueError, "O Tempo não tem sensores"):
             Q.mudar(q, {"lista": "Tempo", "sensores": ["sensor.cpu"]}, ESTADOS)
         q, t = Q.mudar(q, {"lista": "tempo", "bloco": "meio", "ligada": False}, ESTADOS)
@@ -517,6 +533,18 @@ class TestAgora152(Base):
     def get(self, caminho):
         st, corpo = pedir(self.url + caminho, cab=self.CAB)
         return st, json.loads(corpo)
+
+    def test_1_53_uma_lista_ligada_aparece_na_hora(self):
+        """1.53.0 (o dono: "ele demora para atualizar o agora? parece que não é real time depois que eu ativo nas configs"):
+        gravar as configurações limpa o que o Agora guardou."""
+        st, r = self.get("/api/agora")
+        self.assertIn("tempo", [p["id"] for p in r["paginas"]])
+        q = S.ler_config()["quadro"]
+        q["listas"] = [dict(l, ligada=l["id"] != "tempo") for l in q["listas"]]
+        S.salvar_config({"quadro": q})
+        st, r = self.get("/api/agora")
+        self.assertNotIn("tempo", [p["id"] for p in r["paginas"]], "sem esperar o tempo do que ficou guardado")
+        self.assertLess(S.AGORA_SEG, 30, "a tela lê a cada 30 s e recebe sempre o de agora")
 
     def test_agora(self):
         from tests.test_rondas import ferr
@@ -558,6 +586,9 @@ class TestAgora152(Base):
         self.assertIsNone(S.limpar_agora({"linhas": "x"}))
         self.assertEqual(S.limpar_agora({"linhas": [{"texto": "A"}], "total": True}), {"linhas": [{"texto": "A"}], "total": 1})
         self.assertEqual(S.limpar_agora({"linhas": [], "total": 5}), {"linhas": [], "total": 5})
+        # 1.53.0: o tipo de cada linha (o ícone), só um nome de verdade
+        self.assertEqual(S.limpar_agora({"linhas": [{"texto": "A", "tipo": "remedio"}, {"texto": "B", "tipo": "<x>"}, {"texto": "C", "tipo": 3}]})["linhas"],
+                         [{"texto": "A", "tipo": "remedio"}, {"texto": "B"}, {"texto": "C"}])
         self.assertIsNone(S.limpar_placar({"pontos": "x"}))
         self.assertIsNone(S.limpar_placar({"pontos": {"": 1, "Ana": "x", "Beto": True}}))
         self.assertEqual(S.limpar_placar({"pontos": {"Ana": 0}, "periodo": "x", "lider": "ninguém pontuou"}),

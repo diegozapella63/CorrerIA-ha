@@ -26,7 +26,10 @@ SEM_SENSORES = ("placar", "tempo")  # as prontas que não têm sensores para esc
 BLOCOS = ("esquerda", "meio")
 BLOCO_PRONTA = {"placar": "meio"}  # onde cada pronta começa
 DIAS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
-DIAS_TEMPO = 3  # a previsão: hoje e os próximos dois dias
+DIAS_TEMPO = 3  # a previsão em texto: hoje e os próximos dois dias
+DIAS_PREVISAO = 5  # 1.53.0: a previsão desenhada (o Agora e a Tela cheia): hoje e os próximos quatro
+DIAS_CURTOS = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+CHOVE = ("rainy", "pouring", "lightning-rainy", "snowy-rainy")
 
 
 def _pronta(p, n, ligada=True):
@@ -199,6 +202,40 @@ def tempo_de(estados):
     return w[0] if w else None
 
 
+def tempo_info(estados, previsao=None, hoje=None):
+    """1.53.0 (o dono: "deixa com cara de previsão do tempo mesmo"): o tempo para desenhar, ou None sem a entidade:
+    {un, agora: {cond, texto, temp?, sensacao?, umidade?, vento?}, dias: [{nome, curto, cond, texto, max?, min?, chuva?}]}.
+    cond é a condição do Home Assistant (sunny, rainy…), de onde a tela tira o ícone."""
+    s = tempo_de(estados)
+    if not s:
+        return None
+    a = s.get("attributes") or {}
+    texto = lambda c: TEMPO.get(c, str(c or "sem previsão")).capitalize()  # noqa: E731
+    cond = lambda c: c if isinstance(c, str) and re.fullmatch(r"[a-z-]{1,20}", c) else ""  # noqa: E731
+    agora = {"cond": cond(s.get("state")), "texto": texto(s.get("state"))}
+    for k, de in (("temp", "temperature"), ("sensacao", "apparent_temperature"), ("umidade", "humidity"), ("vento", "wind_speed")):
+        n = _num(a.get(de))
+        if n is not None:
+            agora[k] = round(n)
+    if "vento" in agora:
+        agora["vento_un"] = str(a.get("wind_speed_unit") or "km/h")[:8]
+    hoje = hoje or datetime.date.today()
+    dias = []
+    for i, d in enumerate([x for x in previsao or [] if isinstance(x, dict)][:DIAS_PREVISAO]):
+        try:
+            dia = datetime.date.fromisoformat(str(d.get("datetime") or "")[:10])
+        except ValueError:
+            dia = hoje + datetime.timedelta(days=i)
+        nome = "Hoje" if dia <= hoje else "Amanhã" if dia == hoje + datetime.timedelta(days=1) else DIAS[dia.weekday()]
+        x = {"nome": nome, "curto": "Hoje" if dia <= hoje else DIAS_CURTOS[dia.weekday()], "cond": cond(d.get("condition")), "texto": texto(d.get("condition"))}
+        for k, de in (("max", "temperature"), ("min", "templow"), ("chuva", "precipitation_probability")):
+            n = _num(d.get(de))
+            if n is not None:
+                x[k] = round(n)
+        dias.append(x)
+    return {"un": str(a.get("temperature_unit") or "°C")[:4], "agora": agora, "dias": dias}
+
+
 def linhas_tempo(estados, previsao=None, hoje=None):
     """1.52.0: a pronta Tempo: agora (a condição e a temperatura) e a previsão de hoje e dos próximos dias
     (weather.get_forecasts, que o servidor busca), com a mínima, a máxima e a chance de chuva."""
@@ -252,6 +289,10 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None):
             continue
         if l.get("pronta") == "tempo":
             linhas = linhas_tempo(estados, previsao)
+            info = tempo_info(estados, previsao)
+            if linhas and info:  # 1.53.0: o tempo para desenhar a previsão; as linhas ficam para quem lê texto
+                out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas, "tempo": info})
+                continue
         elif l.get("pronta") == "energia":
             pot = _potencias(estados, so, nomes)
             if pot:

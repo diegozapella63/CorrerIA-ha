@@ -222,6 +222,7 @@ CORES = ("vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "
 
 def gravar_config(c):
     gravar_arquivo(CONFIG_ARQ, json.dumps(c, ensure_ascii=False, indent=1))
+    _agora_cache.update(t=0.0, v=None)  # 1.53.0: uma lista ligada nas Configurações aparece no Agora na hora
 
 
 def _fim(segredo):
@@ -2539,9 +2540,14 @@ def quadro_energia(est):
 
 
 # 1.52.0: a previsão do tempo da pronta Tempo (weather.get_forecasts, diária), guardada 15 minutos
-TEMPO_PREVISAO_EXEMPLO = [{"datetime": "2026-11-28T12:00:00+00:00", "condition": "rainy", "temperature": 26, "templow": 18, "precipitation_probability": 80},
-                          {"datetime": "2026-11-29T12:00:00+00:00", "condition": "sunny", "temperature": 29, "templow": 19},
-                          {"datetime": "2026-11-30T12:00:00+00:00", "condition": "cloudy", "temperature": 24, "templow": 17, "precipitation_probability": 30}]
+def tempo_previsao_exemplo():
+    """No computador, a previsão de mentira a partir de hoje (1.53.0: cinco dias, para a previsão desenhada)."""
+    hoje = datetime.now().date()
+    dias = (("rainy", 26, 18, 80), ("sunny", 29, 19, None), ("cloudy", 24, 17, 30), ("partlycloudy", 27, 18, 10), ("pouring", 22, 16, 90))
+    return [{"datetime": f"{hoje + timedelta(days=i)}T12:00:00+00:00", "condition": c, "temperature": mx, "templow": mn,
+             **({"precipitation_probability": ch} if ch is not None else {})} for i, (c, mx, mn, ch) in enumerate(dias)]
+
+
 _tempo_cache = {"t": 0.0, "id": None, "v": []}
 
 
@@ -2550,7 +2556,7 @@ def tempo_previsao(est):
     if not w:
         return []
     if not TOKEN:
-        return TEMPO_PREVISAO_EXEMPLO if DEV else []
+        return tempo_previsao_exemplo() if DEV else []
     agora = time.time()
     if _tempo_cache["id"] == w["entity_id"] and agora - _tempo_cache["t"] < 900:
         return _tempo_cache["v"]
@@ -2590,7 +2596,7 @@ def quadro_texto():
 # cheia, para que o correria vire uma centralzinha de infos"): a tela Agora. As listas ligadas do Quadro (o Tempo, a energia,
 # os sensores e o Placar, este pela ferramenta placar da CronologIA) e, no alto, Hoje nos apps: a ferramenta de leitura
 # `agora` de cada app ({linhas: [{texto, detalhe?, tom?: atrasado|hoje}], total?}), sem a IA. Guardado 60 s (a casa toda).
-AGORA_SEG = 60
+AGORA_SEG = 25  # 1.53.0: a tela pede a cada 30 s e sempre recebe o de agora (era 60: até um minuto e meio de atraso)
 AGORA_LINHAS = 8
 _agora_cache = {"t": 0.0, "v": None}
 
@@ -2609,7 +2615,8 @@ def limpar_agora(v):
         if not t:
             continue
         d, tom = _uma_linha(l.get("detalhe")), l.get("tom") if l.get("tom") in ("atrasado", "hoje") else ""
-        linhas.append({"texto": t, **({"detalhe": d} if d else {}), **({"tom": tom} if tom else {})})
+        tipo = l.get("tipo") if isinstance(l.get("tipo"), str) and re.fullmatch(r"[a-z_]{1,20}", l["tipo"]) else ""  # 1.53.0: o ícone
+        linhas.append({"texto": t, **({"detalhe": d} if d else {}), **({"tom": tom} if tom else {}), **({"tipo": tipo} if tipo else {})})
         if len(linhas) >= AGORA_LINHAS:
             break
     tot = v.get("total")
