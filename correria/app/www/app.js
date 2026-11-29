@@ -1042,8 +1042,8 @@
             <button class="btn pri" data-a="ronda-comecar" data-v="${esc(r.id)}"${r.sem_onde ? '' : ' data-escolher="1"'}>${ic('chev', 'ic-s')}Começar</button></div>
           ${r.livre ? '' : aviso(r)}</section>`).join('');
     // 1.30.0: criar uma ronda (o modo avançado foi para Configurações › Opções, 1.36.0)
-    const suas = `<section class="card" id="ronda-suas">${cab('plus', 'Suas rondas')}
-        <div class="dados-acoes"><button class="btn pri" data-a="rd-editar" data-v="">${ic('plus', 'ic-s')}Nova ronda</button></div></section>`;
+    // 1.61.1 (o dono: "gostei do padrão do ResolvIA, considera ele como o padrão"): a Nova ronda no fim da lista, com contorno
+    const suas = `<div class="dados-acoes nova-fim" id="ronda-suas"><button class="btn out" data-a="rd-editar" data-v="">${ic('plus', 'ic-s')}Nova ronda</button></div>`;
     // 1.60.0 (o dono: "busca rápida de uma ronda"): o campo no alto filtra os cartões pelo nome, o objetivo e as etapas
     return `${topoTela('Rondas', 'Mais')}
       ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.') : ''}
@@ -1918,6 +1918,9 @@
     if (!e) return;
     const ativo = document.activeElement && document.activeElement.id;
     const sel = ativo && 'selectionStart' in document.activeElement ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    // 1.61.1 (o dono: "quando clico em editar perguntas ele vai lá para o final; não deveria abrir no começo?"): editando as
+    // perguntas, a tela fica onde está (cada toque redesenha); ao abrir, o começo do Editar perguntas
+    const rapAntes = document.querySelector('.ch-rapidas'), rapTopo = rapAntes ? rapAntes.scrollTop : 0, yAntes = window.scrollY;
     if (!iaOn(e) && S.tela === 'conversas') S.tela = '';  // 1.52.0: sem a IA, não há conversas
     document.body.dataset.tela = S.tela || (iaOn(e) ? 'conversa' : 'agora');
     acertarHistorico();
@@ -1938,9 +1941,22 @@
       // espaço dele, para a última mensagem não ficar atrás
       const pe = document.querySelector('.ch-pe'), app = $('#app');
       app.style.paddingBottom = pe && getComputedStyle(pe).position === 'fixed' && pe.offsetHeight > 130 ? (pe.offsetHeight + 20) + 'px' : '';
-      window.scrollTo(0, document.body.scrollHeight);
-      const l = cabPainel() && $('#ch-lista');  // 1.4.0: no lugar da folha, a lista rola dentro do quadro
-      if (l) l.scrollTop = l.scrollHeight;
+      const ed = S.ch.editando && document.querySelector('.ch-ed'), rap = document.querySelector('.ch-rapidas');
+      if (ed && S.ch.edTopo) {  // acabou de abrir: o começo dele
+        S.ch.edTopo = false;
+        if (rap && rap.contains(ed)) rap.scrollTop = 0;
+        else {  // embaixo do alto da tela, que fica parado
+          const cab = document.querySelector('#app > .cab'), alto = cab && getComputedStyle(cab).position === 'sticky' ? cab.getBoundingClientRect().bottom : 0;
+          window.scrollTo(0, Math.max(0, ed.getBoundingClientRect().top + window.scrollY - alto - 12));
+        }
+      } else if (ed) {  // editando: fica onde estava
+        if (rap) rap.scrollTop = rapTopo;
+        window.scrollTo(0, yAntes);
+      } else {
+        window.scrollTo(0, document.body.scrollHeight);
+        const l = cabPainel() && $('#ch-lista');  // 1.4.0: no lugar da folha, a lista rola dentro do quadro
+        if (l) l.scrollTop = l.scrollHeight;
+      }
     }
     contarAoPainel();
     // as abas não cabem num celular estreito e rolam para o lado: a escolhida fica à vista (a tela é redesenhada)
@@ -2626,7 +2642,7 @@
     } else if (a === 'ch-rapidas') {
       Object.assign(S.ch, { rapidas: !(S.ch.rapidas || S.ch.editando), editando: null, menu: false }); render();
     } else if (a === 'ch-ed-abrir') {
-      Object.assign(S.ch, { editando: { lista: perguntas(S.e).lista.slice(), rascunho: '' }, menu: false }); render();
+      Object.assign(S.ch, { editando: { lista: perguntas(S.e).lista.slice(), rascunho: '' }, menu: false, edTopo: true }); render();
     } else if (a === 'ch-ed-dobra') {
       edDobrar(el.dataset.v); render();
     } else if (a === 'ch-ed-por') {

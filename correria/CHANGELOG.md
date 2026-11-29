@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.61.1
+
+- O **Editar perguntas** da Conversa abre no começo, não no fim. Enquanto você edita, a tela fica onde está.
+- A **Nova ronda** fica no fim da lista, com contorno, como a Nova lista do ResolvIA.
+
 ## 1.61.0
 
 - A busca agora é um campo sempre à vista no alto da lista, como o Buscar dos outros apps: nas **Rondas**, nas **Configurações**, na **Memória da IA** e nas **Etapas** e no **Adicionar etapa** do editor da ronda. O X limpa o campo.

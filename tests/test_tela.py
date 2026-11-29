@@ -1281,7 +1281,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector("#ronda-casa [data-a='rd-editar']")
         caixas = self.pg.evaluate("[...document.querySelectorAll('#ronda-casa .dados-acoes .btn')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })")
         self.assertEqual(([c[0] for c in caixas], caixas[0][1:]), (["Editar", "Começar"], caixas[1][1:]), "lado a lado, do mesmo tamanho")
-        self.assertEqual(self.pg.locator("#ronda-suas h2").inner_text().strip(), "Suas rondas")
+        nova = self.pg.locator("#ronda-suas [data-a='rd-editar']")
+        self.assertEqual((nova.inner_text().strip(), nova.get_attribute("class")), ("Nova ronda", "btn out"), "1.61.1: a Nova ronda no fim da lista, com contorno, como a Nova lista do ResolvIA")
         self.assertEqual(self.pg.locator("[data-a='rd-avancado']").count(), 0, "1.36.0: o Modo avançado fica em Configurações › Opções")
 
         def avancado(ligado):  # Mais › Configurações › Opções › Rondas › Modo avançado, e de volta às Rondas
@@ -1771,10 +1772,10 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # 1.57.0 (o dono: "pq esse espaço em branco ali?"): a lista inteira na tela, sem a caixa que rola por dentro
         self.assertEqual(self.pg.evaluate("(e => [getComputedStyle(e).maxHeight, getComputedStyle(e).overflowY, getComputedStyle(e).borderTopWidth])(document.querySelector('.ch-ronda-esc.tela'))"),
                          ["none", "visible", "0px"])
-        self.assertEqual(self.texto(".ch-ronda-op:first-child h2"), "Ronda da casa")
-        self.assertEqual(self.pg.locator(".ch-ronda-op:first-child .rot-ic svg").count(), 1, "o ícone antes do título")
-        self.assertEqual(self.texto(".ch-ronda-op:first-child .ch-ronda-res"), "Tarefas › Itens · 6 perguntas", "só as etapas dos apps ligados")
-        self.assertEqual(self.pg.locator(".ch-ronda-op:first-child .ch-ronda-onde .btn").all_inner_texts(), ["Sala de jantar", "Cozinha"])
+        self.assertEqual(self.texto(".ch-ronda-op:first-of-type h2"), "Ronda da casa")
+        self.assertEqual(self.pg.locator(".ch-ronda-op:first-of-type .rot-ic svg").count(), 1, "o ícone antes do título")
+        self.assertEqual(self.texto(".ch-ronda-op:first-of-type .ch-ronda-res"), "Tarefas › Itens · 6 perguntas", "só as etapas dos apps ligados")
+        self.assertEqual(self.pg.locator(".ch-ronda-op:first-of-type .ch-ronda-onde .btn").all_inner_texts(), ["Sala de jantar", "Cozinha"])
         # 1.31.3: o Voltar do celular fecha a escolha (ela ocupa uma entrada do histórico), em vez de sair do app
         self.assertEqual(self.pg.evaluate("history.state && history.state.tela"), "ronda-escolha", "a escolha aberta tem a entrada dela")
         endereco = self.pg.url
@@ -1821,8 +1822,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator(".ch-ronda-bts").count(), 0)
         self.pg.click('[data-a="rondas"]')
         self.pg.wait_for_selector(".ch-ronda-onde .btn.feito")
-        self.assertEqual(self.pg.locator(".ch-ronda-onde .btn.feito").all_inner_texts(), ["Sala de jantar\nhoje"], "o cômodo feito fica marcado")
-        cores = self.pg.evaluate("[...document.querySelectorAll('.ch-ronda-op:first-child .ch-ronda-onde .btn')].map(b => getComputedStyle(b).borderTopColor)")
+        self.assertEqual(self.pg.locator(".ch-ronda-onde .btn.feito").all_inner_texts(), ["Sala de jantar\nfeita hoje"], "o cômodo feito fica marcado")
+        cores = self.pg.evaluate("[...document.querySelectorAll('.ch-ronda-op:first-of-type .ch-ronda-onde .btn')].map(b => getComputedStyle(b).borderTopColor)")
         self.assertEqual(cores[0], "rgb(46, 158, 91)", "o feito em verde")
         self.assertNotEqual(cores[0], cores[1], "numa cor diferente dos outros")
         self.pg.click(".ch-ronda-onde .btn >> text=Cozinha")
@@ -1904,7 +1905,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.get_attribute('[data-a="rondas"]', "aria-label"), "Rondas: 1 cômodo atrasado")
         self.pg.click('[data-a="rondas"]')
         self.pg.wait_for_selector(".ch-ronda-onde .btn")
-        self.assertEqual([t.replace("\n", " · ") for t in self.pg.locator(".ch-ronda-op:first-child .ch-ronda-onde .btn").all_inner_texts()], ["Sala · feita há 40 dias", "Cozinha · feita há 3 dias"])
+        self.assertEqual([t.replace("\n", " · ") for t in self.pg.locator(".ch-ronda-op:first-of-type .ch-ronda-onde .btn").all_inner_texts()], ["Sala · feita há 40 dias", "Cozinha · feita há 3 dias"])
         self.assertEqual(self.pg.locator(".ch-ronda-onde .btn.atrasado").all_inner_texts()[0].split("\n")[0], "Sala")
         # 1.31.5: a Cozinha, feita há 3 dias num prazo de 30, está em dia: verde; a Sala, atrasada, não
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator(".ch-ronda-onde .btn.feito").all_inner_texts()], ["Cozinha"])
@@ -1913,7 +1914,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="voltar"]')
         self.pg.wait_for_selector("#ch-txt")
         self.pg.click('[data-a="mais"]')
-        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Configurações", "Sobre"])
+        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Quadros", "Configurações", "Sobre"])
         self.pg.click('[data-a="tela-rondas"]')
         self.pg.wait_for_selector("#ronda-casa")
         self.assertEqual(self.texto("h1"), "Rondas")
@@ -2336,6 +2337,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.abrir_conversa()
         self.pg.wait_for_selector('[data-a="ch-ed-abrir"]')
         self.pg.click('[data-a="ch-ed-abrir"]')
+        # 1.61.1 (o dono: "quando clico em editar perguntas ele vai lá para o final; não deveria abrir no começo?")
+        self.assertGreaterEqual(self.pg.evaluate("document.querySelector('.ch-ed').getBoundingClientRect().top - document.querySelector('#app > .cab').getBoundingClientRect().bottom"), 0,
+                                "abre no começo, embaixo do alto da tela")
         lin = ".ch-ed-lin:not(.ch-ed-modelo) > .ch-ed-txt"
         self.assertEqual(self.pg.locator(lin).evaluate_all('els => els.map(e => e.value)'), G6)
         # 1.10.0: os modelos: as outras perguntas dos apps ligados (aqui só o GerencIA) e as de todos os apps
