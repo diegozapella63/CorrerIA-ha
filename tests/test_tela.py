@@ -1575,6 +1575,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # 1.50.0 (o dono: "não gostei da ideia da ronda abrir na mesma tela do chat"): a escolha é uma tela, Rondas, com o Voltar
         self.assertEqual((self.texto("h1"), self.texto(".cab-tela .voltar")), ("Rondas", "Conversa"))
         self.assertEqual(self.pg.locator("#ch-txt").count(), 0, "fora da Conversa")
+        # 1.57.0 (o dono: "pq esse espaço em branco ali?"): a lista inteira na tela, sem a caixa que rola por dentro
+        self.assertEqual(self.pg.evaluate("(e => [getComputedStyle(e).maxHeight, getComputedStyle(e).overflowY, getComputedStyle(e).borderTopWidth])(document.querySelector('.ch-ronda-esc.tela'))"),
+                         ["none", "visible", "0px"])
         self.assertEqual(self.texto(".ch-ronda-op:first-child h2"), "Ronda da casa")
         self.assertEqual(self.pg.locator(".ch-ronda-op:first-child .rot-ic svg").count(), 1, "o ícone antes do título")
         self.assertEqual(self.texto(".ch-ronda-op:first-child .ch-ronda-res"), "Tarefas › Itens · 6 perguntas", "só as etapas dos apps ligados")
@@ -2616,6 +2619,21 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.click('.abas [data-v="whatsapp"]')
         self.pg.wait_for_function("!document.querySelector('#webhook')")
         self.assertEqual(self.pg.eval_on_selector("#whatsapp .lead a", "a => a.href"), meta, "desligado também")
+
+    def test_1_57_o_alto_e_os_cabecalhos(self):
+        """1.57.0 (o PADROES.md: o alto das telas e o cabeçalho das seções): o ícone do app ao lado do nome; os botões do
+        alto em círculos de 44 px na cor do app clarinha, com o ícone de 22 px e 8 px entre eles; o título da tela com 34 px;
+        o cabeçalho das seções com 23 px, peso 700 e o ícone num quadrado de 38 px."""
+        self.abrir()
+        self.assertEqual(self.pg.locator(".cab .eyebrow .brand svg.app-ic").count(), 1, "o ícone do app ao lado do nome")
+        bts = self.pg.evaluate("""[...document.querySelectorAll('.cab-bts .bt-icone')].map(b => { const r = b.getBoundingClientRect(), c = getComputedStyle(b);
+            return [Math.round(r.width), Math.round(r.height), Math.round(b.querySelector('svg').getBoundingClientRect().width), c.borderTopWidth, c.backgroundColor !== getComputedStyle(document.body).backgroundColor, Math.round(r.left)]; })""")
+        self.assertTrue(len(bts) >= 2 and all(b[:4] == [44, 44, 22, "0px"] and b[4] for b in bts), bts)
+        self.assertEqual({bts[i + 1][5] - bts[i][5] - 44 for i in range(len(bts) - 1)}, {8}, "8 px entre eles")
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.cab h1')).fontSize"), "34px")
+        self.opcoes("apps")
+        cab = self.pg.evaluate("(() => { const h = document.querySelector('.card .rot h2'), c = getComputedStyle(h); return [c.fontSize, c.fontWeight, Math.round(h.parentElement.querySelector('.rot-ic').getBoundingClientRect().width)]; })()")
+        self.assertEqual(cab, ["23px", "700", 38])
 
     def test_sensores(self):
         """0.14.0: Sensores no Home Assistant, por último (1.38.0: depois do Uso da IA e da Casa, a integração própria)."""

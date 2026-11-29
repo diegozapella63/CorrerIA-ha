@@ -673,14 +673,24 @@ def _resumo_inventario(ferr, todas, pessoa):
     return d if isinstance(d, dict) else {}
 
 
-def disponiveis(ferr, pessoa=None):
+_COMODOS = []  # 1.57.0: os cômodos da última leitura boa do InventarIA
+
+
+def disponiveis(ferr, pessoa=None, de_antes=()):
     """As rondas que dá para fazer agora: [{id, nome, resumo, etapas: [{id, titulo, app}], onde: [nomes dos cômodos], livre}].
-    Uma ronda sem nenhuma etapa possível não aparece. livre: sem a lista dos cômodos (o InventarIA desligado), a pessoa escreve."""
+    Uma ronda sem nenhuma etapa possível não aparece. livre: sem a lista dos cômodos (o InventarIA desligado), a pessoa escreve.
+    1.57.0 (o dono, com a escolha só com «Qual cômodo?»: "cadê a seleção dos cômodos?"): com o InventarIA ligado mas sem
+    responder agora, os cômodos da última leitura boa ou, sem ela, os das rondas de antes (de_antes, os mais recentes primeiro)."""
+    global _COMODOS
     todas = ferr.todas()
     ids = {f["id"] for f in todas}
     inv = _resumo_inventario(ferr, todas, pessoa)
     ligado = opcoes(inv)
     comodos = [str(c.get("nome")) for c in inv.get("comodos") or [] if isinstance(c, dict) and c.get("nome")][:60]
+    if comodos:
+        _COMODOS = comodos
+    elif any(a.get("app") == "inventario" and a.get("ferramentas") for a in getattr(getattr(ferr, "apps", None), "lista", list)()):
+        comodos = _COMODOS or list(dict.fromkeys(str(n) for n in de_antes if n))[:60]
     out = []
     for rid, r in RONDAS.items():
         etapas = [e for e in r["etapas"] if all(f in ids for f in precisa_todas(e)) and (not e.get("so_com") or e["so_com"] in ligado)]

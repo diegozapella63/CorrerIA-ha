@@ -579,7 +579,7 @@
   function telaAgora(e, inicio) {
     if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
     const A = S.ag;
-    const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Agora')}</h1></div>
+    const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Agora')}</h1></div>
         <div class="cab-bts">${botaoCheia(e)}${lateral() ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
       : topoTela('Agora', 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
@@ -636,7 +636,10 @@
         <p class="lead">Uma cópia do CorrerIA a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.</p>
         <div class="dados-acoes"><button class="btn out" data-a="janela" data-v="versoes">${ic('clock', 'ic-s')}Ver versões</button></div></section>
       <section class="card" id="onde">${cab('database', 'Onde ficam os dados')}
-        <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant: <code>config.json</code> (o WhatsApp, o endereço e o número de cada pessoa), <code>conversas.json</code> (as conversas e as últimas mensagens), <code>mcp.json</code> (as IAs conectadas, com os tokens só em código), <code>rondas.json</code> e <code>uso_ia.json</code> (o Uso da IA). A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
+        <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
+        <ul class="onde-lista"><li><code>config.json</code>: o WhatsApp, o endereço e o número de cada pessoa.</li><li><code>conversas.json</code>: as conversas e as últimas mensagens.</li>
+          <li><code>mcp.json</code>: as IAs conectadas, com os tokens só em código.</li><li><code>rondas.json</code> e <code>uso_ia.json</code>: as rondas e o Uso da IA.</li></ul>
+        <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
       <section class="card" id="zerar">${cab('trash', 'Começar do zero')}
         <p class="lead">Apaga tudo, menos as configurações e as IAs conectadas: as conversas, as rondas feitas e as que você criou ou mudou e o Uso da IA. Uma cópia fica em Versões anteriores.</p>
         ${S.confirma === 'zerar' ? confirma('dados-zerar', 'Apagar tudo, menos as configurações?', 'trash', 'Apagar tudo')
@@ -1202,6 +1205,8 @@
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
   const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
   const ICONE_TELA = { Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', Agora: 'clock' };
+  // 1.57.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o raio no quadrado inclinado), na cor do app
+  const ICONE_APP = '<svg class="app-ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="13" transform="rotate(-8 32 32)" fill="var(--accent)"/><path d="M35 14 19 35h12l-2 15 16-21H33l2-15z" fill="#1a1206" stroke="#1a1206" stroke-width="2" stroke-linejoin="round"/></svg>';
   const tituloTela = titulo => `${ICONE_TELA[titulo] ? `<span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}`;
   const topoTela = (titulo, volta) => `<header class="cab-tela"><button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button><h1>${tituloTela(titulo)}</h1></header>`;
   function sobre(e) {
@@ -1338,7 +1343,7 @@
         <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera', 'ic-s')}Tirar foto</button>
         <button class="ch-op" role="menuitem" data-a="ch-galeria">${ic('image', 'ic-s')}Escolher fotos</button>
         <button class="ch-op" role="menuitem" data-a="ch-anexar">${ic('arquivo', 'ic-s')}Escolher arquivo</button></div>` : '';
-    return `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">Correr<span>IA</span></span>${c.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(c.ola)}` : ''}</p><h1>${tituloTela('Conversa')}</h1></div>
+    return `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${c.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(c.ola)}` : ''}</p><h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
           ${e.apps.length && rondasOn(e) ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}</button>` : ''}
@@ -1906,7 +1911,12 @@
     abrirTela('ronda-escolha');
     Object.assign(c, { rondas: { aberto: true, lista: null, livre: '' }, rapidas: false, editando: null, menu: false });
     render();
-    try { const r = await api.rondas(); if (c.rondas) { c.rondas.lista = r.rondas || []; guardarRondas(r); } }
+    await lerEscolhaRondas();
+  }
+  // 1.57.0: a lista das rondas (e os apps ligados que não responderam agora); o Tentar de novo lê outra vez
+  async function lerEscolhaRondas() {
+    const c = S.ch;
+    try { const r = await api.rondas(); if (c.rondas) { c.rondas.lista = r.rondas || []; c.rondas.mudos = r.sem_resposta || []; guardarRondas(r); } }
     catch (err) { c.rondas = null; toast(err.message); }
     render();
   }
@@ -1957,7 +1967,11 @@
       return { cls: `${emDia ? ' feito' : ''}${atras ? ' atrasado' : ''}`, icone: emDia ? ic('check', 'ic-s') : atras ? ic('alert', 'ic-s') : '',
         quando: Object.keys(ult).length ? `<small>${haDias(d)}</small>` : '' };
     };
-    return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${R.lista.map(r => `<section class="card ch-ronda-op" id="esc-${esc(r.id)}">
+    // 1.57.0 (o dono: "cadê a seleção dos cômodos?"): um app ligado que não respondeu agora fica dito, com o Tentar de novo
+    const mudos = R.mudos || [];
+    const aviso = mudos.length ? `<div class="card ronda-mudos"><p>${ic('alert', 'ic-s')}<span>${esc(mudos.join(', ').replace(/, ([^,]*)$/, ' e $1'))} ${mudos.length > 1 ? 'não responderam' : 'não respondeu'} agora: as perguntas ${mudos.length > 1 ? 'deles' : 'dele'} ficam de fora.</span></p>
+        <button class="btn out" data-a="rondas-de-novo">${ic('refresh', 'ic-s')}Tentar de novo</button></div>` : '';
+    return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${R.lista.map(r => `<section class="card ch-ronda-op" id="esc-${esc(r.id)}">
         ${cab('ronda', esc(r.nome))}<p class="ch-ronda-res">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
         ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1">${L.icone || ic('chev', 'ic-s')}<span>Começar${L.quando}</span></button></div>`)(lado(r, ''))
           : r.livre ? `<div class="ch-ed-nova"><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">
@@ -2384,6 +2398,8 @@
       enviarConversa(el.dataset.v);
     } else if (a === 'rondas') {
       abrirRondas();
+    } else if (a === 'rondas-de-novo') {
+      if (S.ch.rondas) { S.ch.rondas.lista = null; render(); lerEscolhaRondas(); }
     } else if (a === 'ronda-ir') {
       const sem = !!el.dataset.sem, onde = sem ? '' : el.dataset.onde || (($('#ch-ronda-onde') || {}).value || '').trim();
       if (!onde && !sem) { toast('Escreva o cômodo.'); return; }

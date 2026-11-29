@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.57.0
+
+- A tela **Rondas** mostra todas as rondas, uma embaixo da outra, sem a caixa que rolava por dentro e deixava um espaço em branco embaixo.
+- Na escolha da ronda, os cômodos aparecem mesmo quando o InventarIA não responde: os da última vez que ele respondeu ou, sem eles, os das rondas que você já fez.
+- Um app ligado que não respondeu agora aparece no alto da escolha, com **Tentar de novo**.
+- O alto das telas como nos outros apps: o ícone do app antes do nome, os botões redondos na cor do app e os títulos com o mesmo tamanho.
+- **Onde ficam os dados** numa lista curta, um arquivo por linha.
+
 ## 1.56.0
 
 - **Sensores**: só aparecem os que valem para o que está ligado. Sem o WhatsApp, o sensor do WhatsApp sai da lista e do Home Assistant; sem o WhatsApp e sem o conector MCP, o cartão some.

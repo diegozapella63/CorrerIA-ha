@@ -53,6 +53,7 @@ class Base(unittest.TestCase):
             if os.path.exists(arq):
                 os.remove(arq)
         S.ESTADO["rondas_atrasadas"] = None
+        rondas._COMODOS = []
         S.gravar_config({"rondas_on": True})  # 1.50.0: as Rondas começam desligadas; aqui, ligadas
         self.addCleanup(S.RONDAS_ATIVAS.clear)
         self.addCleanup(lambda: os.path.exists(S.RONDAS_ARQ) and os.remove(S.RONDAS_ARQ))
@@ -608,7 +609,7 @@ class TestArquivoNaRonda(Base):
 
 class TestRondas(Base):
     def test_sem_apps_nenhuma_ronda(self):
-        self.assertEqual(self.j("/api/rondas"), (200, {"ativa": None, "feitos": [], "ultimas": {}, "avisar_dias": 30, "ultimas_de": {}, "prazos": {"casa": 30}, "rondas": [], "atrasados": [], "atrasados_de": [], "aviso": {"pessoas": []}}))
+        self.assertEqual(self.j("/api/rondas"), (200, {"ativa": None, "feitos": [], "ultimas": {}, "avisar_dias": 30, "ultimas_de": {}, "prazos": {"casa": 30}, "rondas": [], "sem_resposta": [], "atrasados": [], "atrasados_de": [], "aviso": {"pessoas": []}}))
         self.assertIn("não está disponível", self.j("/api/ronda", {"acao": "iniciar", "ronda": "nada", "onde": "Sala"})[1]["erro"])
         st, r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "casa", "onde": "Sala"})
         self.assertEqual(st, 400)
@@ -627,6 +628,23 @@ class TestRondas(Base):
                           ("item_novo", "Itens", "InventarIA"), ("item_saiu", "Itens", "InventarIA"), ("item_mudou", "Itens", "InventarIA"), ("sem_foto", "Itens", "InventarIA"),
                           ("cons_acabando", "Consumíveis", "InventarIA"), ("cons_novo", "Consumíveis", "InventarIA"),
                           ("mercado", "Compras", "EconomIA"), ("farmacia", "Compras", "EconomIA"), ("pet", "Compras", "EconomIA")])
+
+    def test_1_57_sem_resposta_do_inventaria(self):
+        """1.57.0 (o dono, com a escolha só com «Qual cômodo?»: "cadê a seleção dos cômodos?"): com o InventarIA ligado mas
+        sem responder, os cômodos da última leitura boa ou os das rondas de antes, e a tela diz quem não respondeu."""
+        self.casa()
+        casa = lambda r: next(x for x in r["rondas"] if x["id"] == "casa")  # noqa: E731
+        self.assertEqual(casa(self.j("/api/rondas")[1])["onde"], ["Sala", "Cozinha"])
+        self.inventario.fechar()
+        S.APPS._ferr.clear()
+        r = self.j("/api/rondas")[1]
+        self.assertEqual((casa(r)["onde"], casa(r)["livre"], r["sem_resposta"]), (["Sala", "Cozinha"], False, ["InventarIA"]))
+        self.assertNotIn("Itens", {e["grupo"] for e in casa(r)["etapas"]}, "as perguntas dele ficam de fora")
+        rondas._COMODOS = []
+        S.anotar_ronda("casa", "Quarto", {"nome": "Ana"}, 3)
+        S.anotar_ronda("casa", "Varanda", {"nome": "Ana"}, 3)
+        S.anotar_ronda("compras", "", {"nome": "Ana"}, 2)
+        self.assertEqual(casa(self.j("/api/rondas")[1])["onde"], ["Varanda", "Quarto"], "sem a leitura boa, os das rondas de antes, o mais recente primeiro")
 
     def test_ronda_pelo_whatsapp(self):
         """1.41.0 (o dono: "Ronda pelo WhatsApp… Pode seguir"): «ronda» mostra as rondas, o nome começa, cada etapa vem com

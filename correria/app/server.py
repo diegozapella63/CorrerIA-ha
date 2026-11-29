@@ -1358,7 +1358,7 @@ def ronda_whatsapp(de, pessoa, texto):
     m = RONDA_WA_RE.match(t)
     if not m and not esc:
         return None
-    disps = rondas.disponiveis(FERR, pessoa) if FERR.tem() else []
+    disps = rondas_disponiveis(pessoa) if FERR.tem() else []
     if not disps:
         return ("Nenhuma ronda disponível: ligue o CorrerIA nos apps (Mais › Configurações › Integrações), no Home Assistant.", None) if m else None
     d, resto, do_comodo = None, "", False
@@ -2434,6 +2434,16 @@ def historico_rondas():
     return [x for x in h if isinstance(x, dict) and x.get("em") and x.get("ronda") in rondas.RONDAS] if isinstance(h, list) else []
 
 
+def rondas_disponiveis(pessoa=None):
+    """O rondas.disponiveis, com os cômodos das rondas de antes (os mais recentes primeiro) para quando o InventarIA não responde."""
+    return rondas.disponiveis(FERR, pessoa, de_antes=[x.get("onde") for x in reversed(historico_rondas())])
+
+
+def apps_sem_resposta():
+    """1.57.0: os apps ligados no CorrerIA que não responderam na última leitura das ferramentas (os nomes)."""
+    return [a["nome"] for a in FERR.apps.lista() if a.get("ferramentas") and a["app"] in FERR.erros]
+
+
 def anotar_ronda(rid, onde, pessoa, perguntas):
     """Uma ronda concluída vai para o histórico (/data/rondas.json, as últimas 500)."""
     with TRAVA_RONDAS:
@@ -2759,7 +2769,7 @@ def texto_rondas(pessoa=None, agora=None):
     """1.40.0: as rondas para a IA (a ferramenta correria_rondas): a última vez de cada uma, o aviso e as atrasadas."""
     if not rondas_ligadas():
         return RONDAS_DESLIGADAS
-    disps = rondas.disponiveis(FERR, pessoa) if FERR.tem() else []
+    disps = rondas_disponiveis(pessoa) if FERR.tem() else []
     if not disps:
         return "Nenhuma ronda disponível: ligue o CorrerIA nos apps (Mais › Configurações › Integrações)."
     ult, prazos = ultimas_de_todas(agora), ler_config()["ronda_prazos"]
@@ -3010,7 +3020,7 @@ def rondas_atrasadas(comodos, agora=None):
 def conferir_rondas():
     """De hora em hora (e quando uma ronda acaba ou o prazo muda): guarda os atrasados para a tela e avisa no sino do Home
     Assistant (um aviso só, que muda com a lista e some quando não há mais nenhum)."""
-    atras = atrasadas_todas(rondas.disponiveis(FERR) if FERR.tem() and rondas_ligadas() else [])
+    atras = atrasadas_todas(rondas_disponiveis() if FERR.tem() and rondas_ligadas() else [])
     antes = ESTADO.get("rondas_atrasadas")
     ESTADO["rondas_atrasadas"] = atras
     nomes = [(a["ronda"], a["onde"]) for a in atras]
@@ -3244,7 +3254,8 @@ def rondas_estado(chave, pessoa=None, listar=False):
     out = {"ativa": ativa, "feitos": [c_ for c_, d in ult.items() if d == 0], "ultimas": ult, "avisar_dias": c["ronda_dias"],
            "ultimas_de": ultimas_de_todas(), "prazos": c["ronda_prazos"]}  # 1.32.0: de cada ronda
     if listar:
-        out["rondas"] = rondas.disponiveis(FERR, pessoa) if FERR.tem() else []
+        out["rondas"] = rondas_disponiveis(pessoa) if FERR.tem() else []
+        out["sem_resposta"] = apps_sem_resposta()
         out.update(_atrasados_para_tela(atrasadas_todas(out["rondas"])))
     return out
 
@@ -3261,7 +3272,7 @@ def ronda_passo(corpo, pessoa, chave):
             raise ValueError("As rondas estão desligadas (Configurações › Opções › Rondas).")
         rid = str(corpo.get("ronda") or "")
         onde = " ".join(str(corpo.get("onde") or "").split())[:60]
-        disp = next((x for x in rondas.disponiveis(FERR, pessoa) if x["id"] == rid), None) if FERR.tem() else None
+        disp = next((x for x in rondas_disponiveis(pessoa) if x["id"] == rid), None) if FERR.tem() else None
         if not disp:
             raise ValueError("Esta ronda não está disponível: ligue o CorrerIA nos apps (Mais › Configurações › Integrações).")
         if disp["sem_onde"]:
