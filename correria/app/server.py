@@ -632,8 +632,8 @@ _ETAPA = {"type": "object", "properties": {
     "quando": {"type": "string", "description": "Numa ronda por cômodo: quando perguntar, com os nomes dos cômodos («não perguntar no quarto»)."}},
     "required": ["etapa"], "additionalProperties": False}
 EDITAR_RONDA_F = {"nome": "editar_ronda", "titulo": "Criar, mudar ou apagar uma ronda", "grava": True, "apaga": True,
-                  "descricao": "O editor de rondas da tela. acao nova (nome, por_comodo, etapas), mudar (a ronda pelo nome ou pelo código: "
-                               "nome, por_comodo, etapas com a lista inteira na ordem, adicionar no fim, tirar pelo código ou pelo título, "
+                  "descricao": "O editor de rondas da tela. acao nova (nome, objetivo, por_comodo, etapas), mudar (a ronda pelo nome ou pelo código: "
+                               "nome, objetivo, por_comodo, etapas com a lista inteira na ordem, adicionar no fim, tirar pelo código ou pelo título, "
                                "mudar_etapas para trocar a pergunta ou o quando de uma etapa), apagar (só as criadas pela pessoa) ou "
                                "voltar_ao_original (uma ronda pronta que foi mudada). avisar_dias (1 a 365; 0 = sem aviso) muda o aviso da "
                                "ronda. Veja antes correria_ver_ronda e correria_etapas_prontas.",
@@ -641,6 +641,7 @@ EDITAR_RONDA_F = {"nome": "editar_ronda", "titulo": "Criar, mudar ou apagar uma 
                       "acao": {"type": "string", "enum": ["nova", "mudar", "apagar", "voltar_ao_original"]},
                       "ronda": {"type": "string", "description": "A ronda: o nome ou o código (não na nova)."},
                       "nome": {"type": "string"}, "por_comodo": {"type": "boolean"},
+                      "objetivo": {"type": "string", "description": "Para que serve a ronda, numa frase (até 200 letras); vazio tira."},
                       "etapas": {"type": "array", "items": _ETAPA}, "adicionar": {"type": "array", "items": _ETAPA},
                       "tirar": {"type": "array", "items": {"type": "string"}}, "mudar_etapas": {"type": "array", "items": _ETAPA},
                       "avisar_dias": {"type": "integer", "minimum": 0, "maximum": 365}},
@@ -2393,7 +2394,7 @@ def editor_rondas():
     return {"avancado": m["avancado"], "rondas": rondas.para_editor(ids), "comodos": comodos_da_casa(),
             "catalogo": [dict(c, ligada=all(f in ids for f in (c["precisa"], *c["tambem"]))) for c in rondas.catalogo()],
             "leituras": [dict(v, id=k) for k, v in sorted(_leituras().items(), key=lambda kv: (kv[1]["nome_app"], kv[1]["titulo"]))] if m["avancado"] else [],
-            "max": {"etapas": rondas.MAX_ETAPAS, "pergunta": rondas.MAX_PERGUNTA, "pedido": rondas.MAX_PEDIDO, "quando": rondas.MAX_QUANDO}}
+            "max": {"etapas": rondas.MAX_ETAPAS, "pergunta": rondas.MAX_PERGUNTA, "pedido": rondas.MAX_PEDIDO, "quando": rondas.MAX_QUANDO, "objetivo": rondas.MAX_OBJETIVO}}
 
 
 def editar_rondas(c):
@@ -2415,6 +2416,8 @@ def editar_rondas(c):
             tem_quando = r.get("onde") is True and any(isinstance(x, dict) and str(x.get("quando") or "").strip() for x in r.get("etapas") or [])
             m["rondas"][rid] = rondas.conferir_ronda(r, m["rondas"].get(rid), m["avancado"], _leituras() if m["avancado"] else None,
                                                      comodos_da_casa() if tem_quando else None)
+            if rid in rondas.PADRAO and m["rondas"][rid].get("resumo") == rondas.PADRAO[rid]["resumo"]:
+                m["rondas"][rid].pop("resumo")  # 1.58.0: o objetivo de antes, igual ao que veio, segue o que vier numa versão nova
         elif acao in ("apagar", "restaurar"):
             rid = str(c.get("id") or "")
             if rid not in m["rondas"] or (acao == "apagar") != (rid not in rondas.PADRAO):
@@ -2907,6 +2910,8 @@ def texto_ver_ronda(ref):
     p = ler_config()["ronda_prazos"].get(rid, 0)
     tipo = "criada por você" if ed["minha"] else "pronta, mudada por você" if ed["mudada"] else "pronta"
     linhas = [f"{r['nome']} (código {rid}; {tipo}; {'por cômodo' if ed['onde'] else 'sem cômodo'}; {f'aviso a cada {p} dias' if p else 'sem aviso'}):"]
+    if ed["resumo"]:
+        linhas.append(f"Objetivo: {ed['resumo']}")
     for i, e in enumerate(ed["etapas"], 1):
         linhas.append(f"{i}. {e['id']} · {e['app']} · {_grupo_titulo(e)}: «{e['pergunta']}»" + (f" (quando: {e['quando']})" if e.get("quando") else "")
                       + ("" if e["ligada"] else " (o app está desligado)"))
@@ -2943,7 +2948,7 @@ def editar_ronda(a):
     if acao == "nova":
         antes = set(rondas.RONDAS)
         lista = list(a.get("etapas") or []) + list(a.get("adicionar") or [])
-        editar_rondas({"acao": "salvar", "ronda": {"nome": a.get("nome"), "onde": a.get("por_comodo") is True,
+        editar_rondas({"acao": "salvar", "ronda": {"nome": a.get("nome"), "onde": a.get("por_comodo") is True, "resumo": a.get("objetivo") or "",
                                                    "etapas": [_etapa_de(x, []) for x in lista]}})
         rid = next(iter(set(rondas.RONDAS) - antes))
         txt = f"Ronda criada: {rondas.RONDAS[rid]['nome']} ({len(rondas.RONDAS[rid]['etapas'])} etapas)."
@@ -2964,7 +2969,7 @@ def editar_ronda(a):
             return f"De volta ao original: {rondas.RONDAS[rid]['nome']}."
         ed = next(x for x in rondas.para_editor() if x["id"] == rid)
         atuais = ed["etapas"]
-        mexe = any(k in a for k in ("nome", "por_comodo", "etapas", "adicionar", "tirar", "mudar_etapas"))
+        mexe = any(k in a for k in ("nome", "objetivo", "por_comodo", "etapas", "adicionar", "tirar", "mudar_etapas"))
         if mexe:
             etapas = [_etapa_de(x, atuais) for x in a["etapas"]] if "etapas" in a else [dict(e) for e in atuais]
             for t in a.get("tirar") or []:
@@ -2979,11 +2984,11 @@ def editar_ronda(a):
                     raise ValueError(f"A {r['nome']} não tem a etapa «{x.get('etapa')}» para mudar: para pôr, use adicionar.")
                 etapas = [novo if e.get("id") == novo["id"] else e for e in etapas]
             etapas += [_etapa_de(x, []) for x in a.get("adicionar") or []]
-            editar_rondas({"acao": "salvar", "ronda": {"id": rid, "nome": a.get("nome") or ed["nome"],
+            editar_rondas({"acao": "salvar", "ronda": {"id": rid, "nome": a.get("nome") or ed["nome"], "resumo": a["objetivo"] if "objetivo" in a else ed["resumo"],
                                                        "onde": a["por_comodo"] if "por_comodo" in a else ed["onde"], "etapas": etapas}})
             txt = f"Ronda mudada: {rondas.RONDAS[rid]['nome']} ({len(rondas.RONDAS[rid]['etapas'])} etapas)."
         elif "avisar_dias" not in a:
-            raise ValueError("Nada a mudar: mande nome, por_comodo, etapas, adicionar, tirar, mudar_etapas ou avisar_dias.")
+            raise ValueError("Nada a mudar: mande nome, objetivo, por_comodo, etapas, adicionar, tirar, mudar_etapas ou avisar_dias.")
         else:
             txt = ""
     if "avisar_dias" in a:

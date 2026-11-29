@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.58.0
+
+- Cada ronda tem um **Objetivo**: uma frase que diz para que ela serve. Ele aparece no cartão da ronda e muda no editor, logo embaixo do Nome. As rondas prontas já vêm com o delas.
+- Durante a ronda, a IA lê o objetivo e responde com ele em mente.
+- Pela conversa também dá para mudar o objetivo: «muda o objetivo da ronda da casa para…».
+
 ## 1.57.3
 
 - As rondas que passam pela casa têm mais perguntas do Home Assistant, que está sempre lá. Assim nenhuma fica com uma pergunta só quando um app não responde:

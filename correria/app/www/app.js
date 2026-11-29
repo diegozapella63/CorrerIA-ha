@@ -868,8 +868,8 @@
   }
   function abrirEditor(id) {
     const r = id && S.editor ? S.editor.rondas.find(x => x.id === id) : null;
-    S.ed = r ? { id: r.id, nome: r.nome, onde: r.onde, minha: r.minha, mudada: r.mudada, etapas: r.etapas.map(e => ({ ...e })), add: false }
-      : { id: '', nome: '', onde: false, minha: true, mudada: false, etapas: [], add: true };
+    S.ed = r ? { id: r.id, nome: r.nome, resumo: r.resumo || '', onde: r.onde, minha: r.minha, mudada: r.mudada, etapas: r.etapas.map(e => ({ ...e })), add: false }
+      : { id: '', nome: '', resumo: '', onde: false, minha: true, mudada: false, etapas: [], add: true };
     S.confirma = '';
     abrirTela('ronda-editor');
   }
@@ -925,6 +925,7 @@
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
         <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
+        <div class="campo">${rotulo('rd-objetivo', 'info', 'Objetivo')}<textarea id="rd-objetivo" class="inp umalinha" rows="1" maxlength="200" placeholder="Para que serve esta ronda">${esc(ed.resumo || '')}</textarea></div>
         <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>Escolhe o cômodo ao começar.</span></div>
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
       <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`)}
@@ -953,7 +954,7 @@
     const cartoes = !L ? '<section class="card"><p class="vazio">Carregando…</p></section>'
       : !L.length ? '<section class="card"><p class="vazio">Nenhuma ronda disponível: ligue o CorrerIA nos apps.</p></section>'
       : L.map(r => `<section class="card ronda-card" id="ronda-${esc(r.id)}">${cab('ronda', esc(r.nome))}
-          <p class="lead">${esc(r.resumo)}</p>
+          ${r.resumo ? `<p class="lead">${esc(r.resumo)}</p>` : ''}
           <p class="ronda-grupos">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
           <div class="dados-acoes dois"><button class="btn out" data-a="rd-editar" data-v="${esc(r.id)}">${ic('nova', 'ic-s')}Editar</button>
             <button class="btn pri" data-a="ronda-comecar" data-v="${esc(r.id)}"${r.sem_onde ? '' : ' data-escolher="1"'}>${ic('chev', 'ic-s')}Começar</button></div>
@@ -2322,7 +2323,7 @@
       el.disabled = true;
       try {
         S.editor = await api.post('rondas/editor', a === 'rd-salvar'
-          ? { acao: 'salvar', ronda: { id: ed.id, nome: ed.nome, onde: ed.onde, etapas: ed.etapas.map(e => ({ id: e.id, de: e.de, ferramenta: e.ferramenta, titulo: e.titulo, pergunta: e.pergunta, pedido: e.pedido, quando: ed.onde ? e.quando : '' })) } }
+          ? { acao: 'salvar', ronda: { id: ed.id, nome: ed.nome, resumo: ed.resumo || '', onde: ed.onde, etapas: ed.etapas.map(e => ({ id: e.id, de: e.de, ferramenta: e.ferramenta, titulo: e.titulo, pergunta: e.pergunta, pedido: e.pedido, quando: ed.onde ? e.quando : '' })) } }
           : { acao: ed.mudada ? 'restaurar' : 'apagar', id: ed.id });
         S.confirma = ''; S.ed = null; S.rondas = null; S.ch.rondas = null; S.ch.ronda = null;
         toast(a === 'rd-salvar' ? 'Ronda salva' : ed.mudada ? 'Ronda como era' : 'Ronda apagada');
@@ -2501,6 +2502,7 @@
     if (S.qd && el.id === 'qd-busca') { S.qdBusca = el.value; buscarSensores(el.value); }
     if (S.ed) {  // 1.30.0: o editor das rondas guarda o que se escreve (a tela é refeita a cada toque)
       if (el.id === 'rd-nome') S.ed.nome = el.value;
+      if (el.id === 'rd-objetivo') S.ed.resumo = el.value;
       if (el.dataset.rdP != null && S.ed.etapas[Number(el.dataset.rdP)]) S.ed.etapas[Number(el.dataset.rdP)].pergunta = el.value;
       if (el.dataset.rdL != null && S.ed.etapas[Number(el.dataset.rdL)]) S.ed.etapas[Number(el.dataset.rdL)].pedido = el.value;
       if (el.dataset.rdQ != null && S.ed.etapas[Number(el.dataset.rdQ)]) {  // 1.32.0: o que foi entendido aparece na hora, embaixo do campo

@@ -108,6 +108,30 @@ class TestEditor(Base):
         S.montar_rondas()
         self.addCleanup(lambda: (os.path.exists(S.MINHAS_ARQ) and os.remove(S.MINHAS_ARQ), S.montar_rondas()))
 
+    def test_1_58_objetivo_da_ronda(self):
+        """1.58.0 (o dono: "ter como colocar uma descrição do que faz a ronda, o objetivo dela, as rondas padrões já pode
+        escrever"): o objetivo vem escrito nas prontas, a pessoa muda no editor e a IA lê durante a ronda."""
+        self.casa()
+        self.assertTrue(all(r["resumo"] for r in rondas.PADRAO.values()), "toda ronda pronta com o objetivo")
+        self.assertTrue(all(len(r["resumo"].split()) <= 20 for r in rondas.PADRAO.values()), "uma frase curta (o «Como escrever»)")
+        st, ed = self.j("/api/rondas/editor", {"acao": "salvar", "ronda": {"nome": "Garagem", "resumo": "  Deixar a  garagem arrumada. ", "onde": False,
+                                                                           "etapas": [{"de": "casa.pet"}]}})
+        self.assertEqual((st, ed["max"]["objetivo"]), (200, 200))
+        rid = next(r["id"] for r in ed["rondas"] if r["nome"] == "Garagem")
+        self.assertEqual(rondas.RONDAS[rid]["resumo"], "Deixar a garagem arrumada.")
+        self.assertIn("(o objetivo dela: Deixar a garagem arrumada)", rondas.contexto(rid, rondas.RONDAS[rid]["etapas"][0]["id"], ""))
+        self.assertIn("Objetivo: Deixar a garagem arrumada.", S.texto_ver_ronda(rid))
+        st, r = self.j("/api/rondas/editor", {"acao": "salvar", "ronda": {"nome": "Longa", "resumo": "x" * 201, "etapas": [{"de": "casa.pet"}]}})
+        self.assertEqual((st, r["erro"]), (400, "O objetivo fica com até 200 letras."))
+        # uma pronta mudada com o objetivo de sempre não guarda o objetivo (segue o que vier numa versão nova)
+        casa = next(r for r in self.j("/api/rondas/editor")[1]["rondas"] if r["id"] == "casa")
+        self.j("/api/rondas/editor", {"acao": "salvar", "ronda": {"id": "casa", "nome": "Ronda da casa", "resumo": casa["resumo"], "onde": True,
+                                                                  "etapas": [{"de": e["de"], "id": e["id"]} for e in casa["etapas"]]}})
+        self.assertNotIn("resumo", S.ler_minhas()["rondas"]["casa"])
+        # pela IA também
+        S.editar_ronda({"acao": "mudar", "ronda": "casa", "objetivo": "Cuidar de um cômodo por vez."})
+        self.assertEqual(rondas.RONDAS["casa"]["resumo"], "Cuidar de um cômodo por vez.")
+
     def test_quando_perguntar(self):
         """1.32.0 (o dono: "para eu escrever algo como: não perguntar sobre pet shop no cômodo do quarto"): a frase é da pessoa,
         mas quem decide é o app, pelos nomes dos cômodos que estão nela."""

@@ -31,7 +31,7 @@ def _e(eid, grupo, titulo, app, nome_app, precisa, pergunta, pedido=None, **mais
 RONDAS = {
     "casa": {
         "nome": "Ronda da casa", "onde": "comodo",
-        "resumo": "Um cômodo de cada vez, uma pergunta de cada vez.",
+        "resumo": "Deixar cada cômodo em dia: as tarefas, as rotinas, os itens, os consumíveis e o que comprar para ele.",
         "etapas": [
             _e("feita", "Tarefas", "Concluir", "resolvia", "ResolvIA", "resolvia_tarefas", "Alguma dessas tarefas já foi feita?",
                "Use resolvia_tarefas para ver as tarefas pendentes{do_comodo} e conte o que há para fazer{em}, com o prazo das que têm.",
@@ -65,7 +65,7 @@ RONDAS = {
     # 1.20.0: as rondas sem cômodo (onde: None): começam direto
     "compras": {
         "nome": "Ronda de compras", "onde": None,
-        "resumo": "Antes de sair para comprar: a lista, a reposição, as ofertas, os cupons e onde ir.",
+        "resumo": "Sair para comprar com a lista certa, sem esquecer o que está acabando e aproveitando as ofertas.",
         "etapas": [
             _e("lista", "Lista", "O que falta", "economia", "EconomIA", "economia_lista", "Falta algo na lista de compras?",
                "Use economia_lista e conte o que está na lista de compras (o nome de cada item)."),
@@ -84,7 +84,7 @@ RONDAS = {
     },
     "chegada": {
         "nome": "Ronda da chegada das compras", "onde": None,
-        "resumo": "Voltou das compras: o que comprou, quanto dura e o que guardar.",
+        "resumo": "Anotar o que chegou das compras: o que foi comprado, quanto dura e quando repor.",
         "etapas": [
             _e("comprei", "Lista", "O que comprou", "economia", "EconomIA", "economia_comprei", "O que da lista você comprou?",
                "Use economia_lista e conte o que estava na lista de compras (o nome de cada item).",
@@ -97,7 +97,7 @@ RONDAS = {
     },
     "mes": {
         "nome": "Ronda do mês", "onde": None,
-        "resumo": "Uma vez por mês: as finanças, as faturas, a agenda, as tarefas, a casa e as anotações.",
+        "resumo": "Fechar o mês: conferir as finanças, a agenda, as tarefas e a casa antes de começar o próximo.",
         "etapas": [
             _e("gastos", "Finanças", "Gastos do mês", "gerencia", "GerencIA", "gerencia_resumo", "Falta lançar algum gasto do mês?",
                "Use gerencia_resumo e conte o mês: quanto entrou, quanto saiu e quanto sobrou."),
@@ -128,6 +128,7 @@ for _rid, _r in RONDAS.items():
 # Uma ronda com o id de uma daqui é a daqui mudada (Voltar ao original apaga a mudança); as novas têm o id "m" + 6 letras.
 PADRAO = copy.deepcopy(RONDAS)
 MAX_RONDAS, MAX_ETAPAS, MAX_PERGUNTA, MAX_PEDIDO, MAX_NOME, MAX_QUANDO = 20, 30, 160, 600, 40, 160
+MAX_OBJETIVO = 200  # 1.58.0: o objetivo da ronda (o resumo), que a pessoa escreve
 
 # 1.32.0 (o dono: "analisar entre os apps para criar um template maior ali de opções… com base nos principais temas. Exemplo:
 # investimentos, bens, novidades"): etapas prontas que não estão em nenhuma ronda daqui, para escolher no Adicionar etapa. Cada uma
@@ -424,30 +425,29 @@ def _ronda_de_mais(nome, resumo, ids):
     return {"nome": nome, "onde": None, "resumo": resumo, "de_mais": True, "etapas": [dict(copy.deepcopy(por_id[i]), de=f"mais.{i}") for i in ids]}
 
 
-for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Os investimentos, as cotações, as oportunidades, as milhas, os bens, a FIPE, as vendas, os itens de valor e as novidades dos equipamentos.",
+for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber quanto a casa tem e deixar os investimentos e os bens com o valor certo.",
                                                ["invest", "invest_vence", "invest_novo", "cotacoes", "oportunidades", "milhas", "bens", "bem_novo", "fipe", "valiosos", "sem_valor",
                                                 "sem_foto", "a_venda", "vendidos_lancar", "novidades", "novidades_conferir", "garantias", "recursos"])),
-                 ("semana", _ronda_de_mais("Ronda da semana", "Uma vez por semana: as tarefas, os serviços externos, a agenda, os aniversários, as manutenções, os remédios, "
-                                           "os consumíveis que acabam, as contas atrasadas, o placar e o prêmio.",
+                 ("semana", _ronda_de_mais("Ronda da semana", "Planejar a semana: o que vence, o que está parado e o que precisa de atenção.",
                                            ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "agenda_semana", "aniversarios", "manut", "equip_sem_manut", "remedios",
                                             "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue", "combustivel"])),
                  # 1.36.0: a do OdisseIA, sem cômodo
-                 ("lazer", _ronda_de_mais("Ronda do lazer", "As séries em andamento, o que vai sair, o que a casa quer ver e jogar, quem viu e as sugestões.",
+                 ("lazer", _ronda_de_mais("Ronda do lazer", "Escolher o que ver, jogar e ler, e manter as séries em dia.",
                                           ["continuar", "quem_viu", "lancamentos", "quero_ver", "quero_jogar", "quero_ler", "ver_hoje", "em_alta", "estreias", "colecoes", "assinaturas_uso"])),
                  # 1.37.0: cinco rondas novas, todas com as etapas do MAIS
-                 ("dia", _ronda_de_mais("Ronda do dia", "De manhã: a agenda, os remédios e as tarefas de hoje, e por onde começar.",
+                 ("dia", _ronda_de_mais("Ronda do dia", "Começar o dia sabendo o tempo, a agenda, os remédios e por onde começar.",
                                         ["tempo_hoje", "temperatura", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])),
-                 ("noite", _ronda_de_mais("Ronda da noite", "Antes de dormir: o que ficou ligado ou aberto, os remédios, o que falta marcar e o dia de amanhã.",
+                 ("noite", _ronda_de_mais("Ronda da noite", "Fechar a casa antes de dormir e deixar o dia de amanhã pronto.",
                                           ["ligado", "luzes", "seguranca", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
-                 ("financas", _ronda_de_mais("Ronda das finanças", "As faturas do e-mail, as contas atrasadas, os lançamentos, o saldo, os benefícios e as milhas.",
+                 ("financas", _ronda_de_mais("Ronda das finanças", "Deixar as contas em dia: as faturas, os lançamentos, o saldo e os benefícios.",
                                              ["faturas_email", "atrasadas", "lancados", "recebidos", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo",
                                               "fora_do_padrao", "subiu", "previsao", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
-                 ("anotacoes", _ronda_de_mais("Ronda das anotações", "Os blocos, as últimas folhas, os horários, as categorias, os parados e os arquivados.",
+                 ("anotacoes", _ronda_de_mais("Ronda das anotações", "Arrumar as anotações: o que está parado, sem horário ou sem categoria.",
                                               ["blocos", "folhas", "horarios", "sem_horario", "sem_categoria", "parados", "arquivados"])),
                  # 1.38.0: a casa no Home Assistant, sem cômodo
-                 ("aparelhos", _ronda_de_mais("Ronda dos aparelhos", "A casa no Home Assistant: o que ficou ligado, o consumo, as luzes, a temperatura, as portas, as baterias e o que não responde.",
+                 ("aparelhos", _ronda_de_mais("Ronda dos aparelhos", "Ver como está a casa no Home Assistant: o que gasta, o que ficou aberto e o que precisa de cuidado.",
                                               ["ligado", "energia", "energia_ontem", "luzes", "temperatura", "seguranca", "baterias", "sem_resposta", "casa_em_dia", "aspirador", "equip_sem_manut", "recursos"])),
-                 ("viagem", _ronda_de_mais("Ronda da viagem", "Antes de viajar: as férias, as contas do período, os remédios, as compras e a casa.",
+                 ("viagem", _ronda_de_mais("Ronda da viagem", "Viajar tranquilo: as contas pagas, os remédios na mala e a casa fechada.",
                                            ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"]))):
     RONDAS[_rid] = _r
     PADRAO[_rid] = copy.deepcopy(_r)
@@ -602,7 +602,11 @@ def conferir_ronda(dados, antes=None, avancado=False, leituras=None, comodos=Non
             eid, n = f"{base}_{n}", n + 1
         ids.add(eid)
         etapas.append(dict(e, id=eid))
-    return {"nome": nome, "onde": dados.get("onde") is True, "etapas": etapas}
+    # 1.58.0 (o dono: "ter como colocar uma descrição do que faz a ronda, o objetivo dela"): o objetivo, que a IA também lê
+    objetivo = " ".join(str(dados.get("resumo") or "").split())
+    if len(objetivo) > MAX_OBJETIVO:
+        raise ValueError(f"O objetivo fica com até {MAX_OBJETIVO} letras.")
+    return {"nome": nome, "onde": dados.get("onde") is True, "etapas": etapas, **({"resumo": objetivo} if objetivo else {})}
 
 
 def nova_id(existentes):
@@ -644,7 +648,7 @@ def montar(minhas):
         if etapas:
             daqui = PADRAO.get(rid)
             novas[rid] = {"nome": str(m.get("nome") or (daqui or {}).get("nome") or "Ronda"), "onde": "comodo" if m.get("onde") else "",
-                          "resumo": (daqui or {}).get("resumo") or "Criada por você.", "etapas": etapas, "minha": not daqui, "mudada": bool(daqui)}
+                          "resumo": str(m.get("resumo") or (daqui or {}).get("resumo") or ""), "etapas": etapas, "minha": not daqui, "mudada": bool(daqui)}
     RONDAS.clear()
     RONDAS.update(novas)
 
@@ -653,7 +657,7 @@ def para_editor(ids_ligados=None):
     """As rondas para a tela de editar: [{id, nome, onde, minha, mudada, etapas: [{id, de?, ferramenta?, app, grupo, titulo,
     pergunta, pedido (o que a pessoa escreveu), le, ligada}]}]. ligada: o app da etapa está ligado agora."""
     ok = (lambda f: True) if ids_ligados is None else (lambda f: f in ids_ligados)
-    return [{"id": rid, "nome": r["nome"], "onde": bool(r["onde"]), "minha": bool(r.get("minha")), "mudada": bool(r.get("mudada")),
+    return [{"id": rid, "nome": r["nome"], "resumo": r.get("resumo") or "", "onde": bool(r["onde"]), "minha": bool(r.get("minha")), "mudada": bool(r.get("mudada")),
              "etapas": [{"id": e["id"], **({"de": e["de"]} if e.get("de") else {"de": f"{rid}.{e['id']}"} if not e.get("livre") else {"ferramenta": e["precisa"]}),
                          "app": e["nome_app"], "grupo": e["grupo"], "titulo": e["titulo"], "pergunta": _mostrar(e["pergunta"]),
                          "pedido": _mostrar(e.get("pedido_meu") or ""), "quando": e.get("quando") or "", "le": bool(e.get("pedido")),
@@ -786,7 +790,9 @@ def regras(rid, e, onde):
 def contexto(rid, eid, onde):
     """O que a IA precisa saber quando a pessoa responde no meio de uma etapa."""
     e = etapa_de(rid, eid)
-    return (f"(Estou na {RONDAS[rid]['nome']}{f', cômodo «{onde}»' if onde else ''}, etapa {e['titulo']}: a minha próxima mensagem responde a «{e['pergunta'].format(onde=onde)}». "
+    obj = RONDAS[rid].get("resumo") or ""
+    return (f"(Estou na {RONDAS[rid]['nome']}{f', cômodo «{onde}»' if onde else ''}" + (f" (o objetivo dela: {obj.rstrip('.')})" if obj else "")
+            + f", etapa {e['titulo']}: a minha próxima mensagem responde a «{e['pergunta'].format(onde=onde)}». "
             f"As mudanças desta etapa são no {e['nome_app']}; responda só a isso, sem fazer outra pergunta; se eu disser que não há nada, diga só para eu tocar em Próxima."
             + regras(rid, e, onde)
             + (" " + e["depois"] if e.get("depois") else "") + ")")
