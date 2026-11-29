@@ -969,6 +969,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("document.querySelectorAll('#qd-achados .btn').length >= 1")
         self.assertNotIn("Roteador", self.texto("#qd-achados"), "só os sensores de potência")
         self.pg.click('#qd-onde [data-v="meio"]')
+        self.pg.evaluate("document.querySelector('#toast').classList.remove('on')")  # o «Quadro salvo» de antes ainda à vista
         self.pg.click('[data-a="qd-salvar"]')
         self.aviso("Quadro salvo")
         e = next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "energia")
