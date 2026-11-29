@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.59.1
+
+- Na Memória da IA, o botão de apagar uma frase ficou vermelho, como todo botão que apaga.
+
 ## 1.59.0
 
 - **Conversas**: o **Apagar todas**, no fim da lista, com a confirmação. A lixeira de cada conversa ficou vermelha, como todo botão que apaga.

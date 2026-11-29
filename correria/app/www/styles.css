@@ -917,3 +917,6 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .qd-bloco-corpo .qd-lista + .qd-lista { border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .qd-bloco-h .seta { transition: none; } }
 .qd-outro { margin-top: 8px; }
+
+/* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
+.bt-icone[data-a="lembrar-apagar"] { background: transparent; border: 1.5px solid color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
