@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.61.2
+
+- No **Adicionar etapa**, as etapas de cada app e a Etapa livre ficam no quadro recuado, como as sub-opções dos outros apps, com uma linha fina entre uma etapa e outra.
+
 ## 1.61.1
 
 - O **Editar perguntas** da Conversa abre no começo, não no fim. Enquanto você edita, a tela fica onde está.

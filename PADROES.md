@@ -209,7 +209,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   bloco.
 - **Nova coisa no fim da lista** (o dono: "faz no mesmo padrão da ronda que lá embaixo tem um botão de adicionar"): uma
   tela que lista o que se cria no app (listas, rondas, categorias, blocos) tem, no fim da lista, o botão **Nova <coisa>**
-  com o +, na largura do cartão. E o **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): nessa
+  com o +, na largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera
+  ele como o padrão"): um botão com contorno, o texto na cor do texto, dentro do cartão da lista; nunca uma linha da lista. E o **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): nessa
   tela, cria uma dessas; numa lista de tarefas, uma tarefa nela.
 - A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
   **Selecionar**, na cor do app, com o ícone.
