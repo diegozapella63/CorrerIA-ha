@@ -961,6 +961,9 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .sair-caixa { width: 100%; max-width: 420px; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .sair-caixa .jn-cab { margin-bottom: 8px; }
 .sair-caixa p { margin: 0 0 16px; color: var(--text-2); }
+/* 1.63.4 (o dono, com o print do Descartar fora da caixa: "Tudo bugado"): na pergunta, os dois botões dividem a caixa
+   também no computador (a regra dos 280 px à direita é dos cartões) */
+.sair-caixa .dados-acoes.dois { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-content: stretch; }
 
 /* 1.62.0 (o dono, com o computador): na barra lateral, a busca das conversas e a pergunta do Apagar todas; as rondas em
    duas colunas (Mais › Rondas e a escolha da ronda) */
@@ -975,7 +978,10 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .side-conf-bts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .side-conf-bts .btn { width: 100%; min-width: 0; padding-left: 8px; padding-right: 8px; }
 @media (min-width: 1000px) {
-  body.lado .ronda-cols, body.lado .ch-ronda-esc.tela { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; margin-bottom: 18px; }
+  body.lado .ronda-cols, body.lado .ch-ronda-esc.tela { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; margin-bottom: 18px; }
+  /* 1.63.4 (o dono: "a borda do card da direita do mesmo tamanho do da esquerda… respeitando quem é maior"): os dois
+     cartões de uma linha com a altura do maior; um cartão fechado fica só com o título */
+  body.lado .ronda-cols > .card.fechada, body.lado .ch-ronda-esc.tela > .card.fechada { align-self: start; }
   body.lado .ronda-cols > .card, body.lado .ch-ronda-esc.tela > .card { margin: 0; }
   body.lado .ch-ronda-esc.tela > :not(.ch-ronda-op), body.lado .ronda-cols > :only-child { grid-column: 1 / -1; }
   /* 1.63.1 (o dono: "quando uma ronda usar cômodos ela fica em uma coluna só, caso contrário pode usar duas colunas"): a ronda com cômodos na largura toda */

@@ -1378,6 +1378,18 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # da pergunta continua editando
         self.pg.click('#janela [data-a="janela-fechar"]')
         self.pg.wait_for_selector("#sair .sair-caixa")
+        # 1.63.4 (o dono, com o Descartar fora da caixa no computador: "Tudo bugado"): os dois botões dentro da caixa,
+        # do mesmo tamanho, também no computador
+        tam = self.pg.viewport_size
+        self.pg.set_viewport_size({"width": 1280, "height": 800})
+        self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#sair .sair-caixa')")
+        cx = self.pg.locator("#sair .sair-caixa").bounding_box()
+        bts = [self.pg.locator("#sair .btn").nth(i).bounding_box() for i in range(2)]
+        for b in bts:
+            self.assertTrue(b["x"] >= cx["x"] and b["x"] + b["width"] <= cx["x"] + cx["width"], f"o botão dentro da caixa ({b}, {cx})")
+        self.assertEqual(round(bts[0]["width"]), round(bts[1]["width"]))
+        self.pg.set_viewport_size(tam)
+        self.pg.wait_for_function("!document.body.classList.contains('lado') && !!document.querySelector('#sair .sair-caixa')")
         self.pg.locator("#sair").click(position={"x": 5, "y": 5})
         self.pg.wait_for_function("!document.getElementById('sair') && !!document.getElementById('rd-etapas')")
         self.assertTrue(self.pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "nada sai da tela")
@@ -2775,6 +2787,8 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         if sem.count() > 1:
             a, b = sem.nth(0).bounding_box(), sem.nth(1).bounding_box()
             self.assertEqual((round(a["y"]), round(a["width"])), (round(b["y"]), round(b["width"])), "as sem cômodo em duas colunas, do mesmo tamanho")
+            # 1.63.4 (o dono: "a borda do card da direita do mesmo tamanho do da esquerda… respeitando quem é maior")
+            self.assertEqual(round(a["height"]), round(b["height"]), "as duas da linha com a altura da maior")
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-rondas-lateral.png"), full_page=True)
         self.pg.click('.ch-ronda-onde .btn >> text=Sala')
         self.pg.wait_for_selector(".ch-ronda")

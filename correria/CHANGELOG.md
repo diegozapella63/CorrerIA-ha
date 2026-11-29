@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.63.4
+
+- No computador, as rondas lado a lado ficam com a mesma altura, a da maior. Uma ronda fechada continua só com o título.
+- No computador, a pergunta **Salvar as mudanças?** mostra o Descartar e o Salvar dentro da caixa, do mesmo tamanho. Antes, o Descartar saía para fora dela.
+
 ## 1.63.3
 
 - O botão da ação principal (Salvar, Adicionar, Criar backup) agora é verde, o mesmo em todos os apps. Assim ele não se confunde com uma escolha marcada, que fica na cor do app.
