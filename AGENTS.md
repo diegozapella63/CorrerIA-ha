@@ -242,3 +242,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.59.2 (o dono: "aqui o botão deve se chamar adicionar na memória, em todos os apps"): o `lembrar-nova` diz «Adicionar na memória», com o `plus`.
 
 1.59.3 (o dono: "sumir com as listas do app que está desativado a integração para não ocupar espaço se ninguém usa"; "o salvar não faz nada"; "quando clico em retrair ali nas etapas, ele não retrai"): o `#rd-catalogo` só com as etapas `ligada`; o `pintarJanela` aplica as `fechadas()` aos cartões da janela; o `#toast` com o `z-index` 90 (acima da `.jn-fundo`) e o erro do `rd-salvar` em `ed.erro` (o `.rd-erro` em cima do Salvar); o `.mais-ver` embaixo do cartão do Mais; o ícone `gear` com o desenho de ajustes; o `archive` e o `archive-restore` nos cartões dos Dados.
+
+1.59.4 (o dono: "e não mostrar de apps desativados, pq se ficar assim quando ninguém nunca vai usar aquele app, não faz sentido"): no `telaEditor`, as etapas com `ligada === false` ficam em `S.ed.etapas` (o Salvar as manda) sem aparecer (`vis`); o Subir e o Descer trocam com a vizinha que aparece (`data-j`); a contagem é das que aparecem.

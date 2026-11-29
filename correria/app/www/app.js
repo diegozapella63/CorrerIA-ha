@@ -907,13 +907,14 @@
   function telaEditor(naJanela) {
     const ed = S.ed, E = S.editor;
     if (!ed || !E) return naJanela ? '<p class="vazio">Carregando…</p>' : `${topoTela('Editar ronda', 'Rondas')}<section class="card"><p class="vazio">Carregando…</p></section>`;
-    const av = E.avancado, n = ed.etapas.length;
-    const etapas = ed.etapas.map((e, i) => `<li class="rd-etapa${e.ligada === false ? ' off' : ''}">
+    // 1.59.4 (o dono: "não mostrar de apps desativados, pq se ficar assim quando ninguém nunca vai usar aquele app, não faz
+    // sentido"): as etapas de um app desligado ficam guardadas na ronda, sem aparecer; o app ligado de novo, elas voltam
+    const av = E.avancado, vis = ed.etapas.map((e, i) => i).filter(i => ed.etapas[i].ligada !== false), n = vis.length;
+    const etapas = vis.map((i, k) => [ed.etapas[i], i, k]).map(([e, i, k]) => `<li class="rd-etapa">
         <div class="rd-cab"><b>${ic(e.le ? 'book' : 'chat', 'ic-s')}${esc(nomeEtapa(e))}</b>
-          <button class="bt-icone" data-a="rd-sobe" data-i="${i}" aria-label="Subir"${i ? '' : ' disabled'}>${ic('subir', 'ic-s')}</button>
-          <button class="bt-icone" data-a="rd-desce" data-i="${i}" aria-label="Descer"${i < n - 1 ? '' : ' disabled'}>${ic('baixar', 'ic-s')}</button>
+          <button class="bt-icone" data-a="rd-sobe" data-i="${i}" data-j="${k ? vis[k - 1] : ''}" aria-label="Subir"${k ? '' : ' disabled'}>${ic('subir', 'ic-s')}</button>
+          <button class="bt-icone" data-a="rd-desce" data-i="${i}" data-j="${k < n - 1 ? vis[k + 1] : ''}" aria-label="Descer"${k < n - 1 ? '' : ' disabled'}>${ic('baixar', 'ic-s')}</button>
           <button class="bt-icone" data-a="rd-tira" data-i="${i}" aria-label="Tirar da ronda">${ic('trash', 'ic-s')}</button></div>
-        ${e.ligada === false ? '<small class="dica">O app desta etapa está desligado: ela fica de fora.</small>' : ''}
         <div class="campo">${rotulo('rd-p-' + i, 'chat', 'Pergunta')}<textarea id="rd-p-${i}" class="inp umalinha" rows="1" maxlength="${E.max.pergunta}" data-rd-p="${i}">${esc(e.pergunta)}</textarea></div>
         ${ed.onde ? `<div class="campo">${rotulo('rd-q-' + i, 'casa', 'Quando perguntar')}<textarea id="rd-q-${i}" class="inp umalinha" rows="1" maxlength="${E.max.quando || 160}" data-rd-q="${i}" placeholder="Sempre">${esc(e.quando || '')}</textarea>
           <small class="dica rd-q-diz" data-rd-diz="${i}">${esc(quandoDiz(e.quando, E.comodos))}</small></div>` : ''}
@@ -2332,7 +2333,7 @@
     } else if (a === 'rd-onde') {
       S.ed.onde = !S.ed.onde; render();
     } else if (a === 'rd-sobe' || a === 'rd-desce') {
-      const i = Number(el.dataset.i), j = a === 'rd-sobe' ? i - 1 : i + 1, L = S.ed.etapas;
+      const i = Number(el.dataset.i), j = el.dataset.j === '' || el.dataset.j == null ? -1 : Number(el.dataset.j), L = S.ed.etapas;  // troca com a vizinha que aparece
       if (L[i] && L[j]) { [L[i], L[j]] = [L[j], L[i]]; render(); }
     } else if (a === 'rd-tira') {
       S.ed.etapas.splice(Number(el.dataset.i), 1); render();

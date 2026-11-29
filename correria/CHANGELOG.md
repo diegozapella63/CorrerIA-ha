@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.59.4
+
+- No editor da ronda, as etapas de um app com a integração desligada não aparecem mais. Elas ficam guardadas na ronda e voltam quando o app for ligado de novo.
+
 ## 1.59.3
 
 - No editor da ronda, os cartões (como **Etapas**) voltaram a fechar pelo cabeçalho. Antes o toque não fechava nada.
