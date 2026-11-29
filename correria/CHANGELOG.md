@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.66.1
+
+- Na escolha da ronda, o **Abrir tudo** e o **Fechar tudo** ficam ao lado do Procurar ronda ou cômodo.
+
 ## 1.66.0
 
 - Nas **Configurações**, o **Abrir tudo** e o **Fechar tudo** ficam na linha da busca, à direita do campo. A busca diz só «Procurar», para caber.
