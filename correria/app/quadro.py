@@ -321,10 +321,12 @@ def _clima(estados, mapa):
             umid.setdefault(area, []).append(n)
     linhas = []
     for area in sorted(set(temp) | set(umid), key=dobrar):
-        partes = [f"{_br(sum(x for x, _ in temp[area]) / len(temp[area]), 1)} {temp[area][0][1]}"] if area in temp else []
+        # 1.71.0 (o dono: "colocar ícones ali na temperatura e ícones na umidade"): cada parte com o ícone dela (PARTES);
+        # o valor em texto fica para quem ainda não desenha as partes
+        partes = [{"ic": "temperatura", "texto": f"{_br(sum(x for x, _ in temp[area]) / len(temp[area]), 1)} {temp[area][0][1]}"}] if area in temp else []
         if area in umid:
-            partes.append(f"{_br(sum(umid[area]) / len(umid[area]), 0)}%")
-        linhas.append({"nome": area, "valor": " · ".join(partes)})
+            partes.append({"ic": "umidade", "texto": f"{_br(sum(umid[area]) / len(umid[area]), 0)}%"})
+        linhas.append({"nome": area, "valor": " · ".join(p["texto"] for p in partes), "partes": partes})
     return linhas[:MAX_SENSORES]
 
 

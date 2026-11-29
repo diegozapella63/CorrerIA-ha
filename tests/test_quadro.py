@@ -49,8 +49,11 @@ class TestQuadrosProntos(unittest.TestCase):
 
     def test_casa(self):
         L = lambda t: Q.linhas_modelo(t, self.CASA, self.MAPA)  # noqa: E731
-        self.assertEqual(L("clima"), [{"nome": "Quarto", "valor": "21 °C"}, {"nome": "Sala", "valor": "24 °C · 61%"}],
-                         "a média do cômodo; sem o do processador e sem o que não tem cômodo")
+        # 1.71.0 (o dono: "colocar ícones ali na temperatura e ícones na umidade"): cada parte com o tipo dela (o ícone na tela)
+        self.assertEqual(L("clima"), [
+            {"nome": "Quarto", "valor": "21 °C", "partes": [{"ic": "temperatura", "texto": "21 °C"}]},
+            {"nome": "Sala", "valor": "24 °C · 61%", "partes": [{"ic": "temperatura", "texto": "24 °C"}, {"ic": "umidade", "texto": "61%"}]}],
+            "a média do cômodo; sem o do processador e sem o que não tem cômodo")
         self.assertEqual(L("luzes"), [{"nome": "Acesas", "valor": "1 de 2", "destaque": True}, {"nome": "Luz da sala", "valor": "Sala"}], "sem o grupo de luzes")
         self.assertEqual(L("aberturas"), [{"nome": "Abertas agora", "valor": "2", "destaque": True},
                                           {"nome": "Porta da frente", "valor": "Entrada · aberta"}, {"nome": "Fechadura dos fundos", "valor": "destrancada"}])

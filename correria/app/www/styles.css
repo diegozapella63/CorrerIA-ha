@@ -837,6 +837,10 @@ dl.ag-qd dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; co
 dl.ag-qd dd { margin: 0; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
 dl.ag-qd > div.big dt { color: var(--text); font-weight: 600; }
 dl.ag-qd > div.big dd { font: 600 22px/1.1 var(--font-d); }
+/* 1.71.0: as partes da linha (a temperatura e a umidade do Clima da casa), cada uma com o ícone na cor do app */
+dl.ag-qd dd .qd-p { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+dl.ag-qd dd .qd-p + .qd-p { margin-left: 14px; }
+dl.ag-qd dd .qd-p .ic-s { width: 16px; height: 16px; color: var(--accent-text); }
 .ag-bar { grid-column: 1 / -1; display: block; height: 6px; margin-top: 5px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
 .ag-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .ag-sub { flex: none; color: var(--muted); font-size: 14px; }

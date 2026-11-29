@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.71.0
+
+- No quadro **Clima da casa**, a temperatura e a umidade de cada cômodo vêm com o ícone de cada uma, nos Gráficos e na Tela cheia (com a CronologIA 1.142.0).
+
 ## 1.70.0
 
 - No computador, os botões da barra da Conversa mostram o nome ao lado do ícone: **Anexar**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na coluna da Tela cheia, continua só o ícone.
