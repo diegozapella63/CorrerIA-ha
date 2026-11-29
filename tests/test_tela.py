@@ -70,7 +70,7 @@ class Tela(unittest.TestCase):
         self.erros = []
         S._gravar_tela("_", [])
         # 1.50.0: a Tela cheia e as Rondas começam desligadas (test_1_50_*); nos testes de antes, ligadas, como numa casa que já usava
-        S.gravar_config({"cheia": True, "rondas_on": True})
+        S.gravar_config({"cheia": True, "rondas_on": True, "quadros_on": True})  # 1.60.0: e os Quadros
 
     def abrir(self, tema="dark", espera="#ch-txt"):
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme=tema)
@@ -100,6 +100,12 @@ class Tela(unittest.TestCase):
         if aba:
             self.pg.click(f'.abas [data-v="{aba}"]')
             self.pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
+
+    def quadros(self):
+        """1.60.0: Mais › Quadros (os quadros têm a tela deles, como as Rondas)."""
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-quadros"]')
+        self.pg.wait_for_selector("#quadro-listas")
 
     def texto(self, sel):
         return self.pg.inner_text(sel).strip()
@@ -713,7 +719,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector('#cheia-chave .sw[aria-checked="false"]')
         self.assertFalse(S.ler_config()["cheia"])
         self.assertEqual(self.pg.locator("#recolher, #quadro-cheia").count(), 0, "desligada, o Recolher e o Quadro no painel somem")
-        self.assertEqual(self.pg.locator("#quadro #qd-esquerda").count(), 0, "1.52.0: o cartão Quadro fica, sem os blocos")
+        self.assertEqual(self.pg.get_attribute("#quadros-chave .sw", "aria-checked"), "true", "1.60.0: o cartão Quadros fica, só com a chave")
 
     def test_1_50_de_inicio_o_basico_e_a_ia_desligada(self):
         """1.50.0 (o dono: "por padrão o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado"): a Tela cheia
@@ -730,12 +736,16 @@ class Tela(unittest.TestCase):
         self.abrir()
         self.assertEqual(self.pg.locator('[data-a="rondas"]').count(), 0, "as Rondas desligadas: sem o botão")
         self.pg.click('.cab-bts [data-a="mais"]')
-        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Agora", "Configurações", "Sobre"])
+        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Agora", "Configurações", "Sobre"], "1.60.0: sem os Quadros também")
         self.pg.click('.mais-menu [data-a="opcoes"]')
         self.pg.click('.abas [data-v="opcoes"]')
         self.pg.wait_for_selector("#rondas-chave")
         self.assertEqual((self.pg.get_attribute("#rondas-chave .sw", "aria-checked"), self.pg.get_attribute("#cheia-chave .sw", "aria-checked")), ("false", "false"))
         self.assertEqual(self.pg.locator("#rondas .rd-av, #ronda-aviso, #recolher, #quadro-cheia, #qd-esquerda").count(), 0, "desligadas, só a chave")
+        self.assertEqual(self.pg.get_attribute("#quadros-chave .sw", "aria-checked"), "false", "1.60.0: os Quadros também começam desligados")
+        self.pg.click("#quadros-chave .sw")
+        self.pg.wait_for_selector('#quadros-chave .sw[aria-checked="true"]')
+        self.assertTrue(S.ler_config()["quadros_on"])
         self.pg.click("#rondas-chave .sw")
         self.pg.wait_for_selector('#rondas-chave .sw[aria-checked="true"]')
         self.pg.click("#cheia-chave .sw")
@@ -832,7 +842,7 @@ class Tela(unittest.TestCase):
         # sem a IA, o Mais volta para o Agora e não tem a linha dele
         self.pg.set_viewport_size({"width": 390, "height": 900})
         self.pg.click('.cab-bts [data-a="mais"]')
-        self.assertEqual((self.texto(".cab-tela .voltar"), self.pg.locator(".mais-menu .linha b").all_inner_texts()), ("Agora", ["Configurações", "Sobre"]))
+        self.assertEqual((self.texto(".cab-tela .voltar"), self.pg.locator(".mais-menu .linha b").all_inner_texts()), ("Agora", ["Quadros", "Configurações", "Sobre"]))
         # com a IA: abre na Conversa, e o Agora é a primeira linha do Mais (o ‹ volta para o Mais)
         S.salvar_config({"ia_on": True})
         self.recarregar()
@@ -862,10 +872,10 @@ class Tela(unittest.TestCase):
         self.recarregar()
         self.pg.click('#lado [data-a="lado-ir"][data-v="agora"]')
         self.pg.wait_for_selector(".ag-vazio")
-        self.assertIn("Escolha os quadros no Quadro.", self.texto(".ag-vazio"))
+        self.assertIn("Escolha os quadros em Mais › Quadros.", self.texto(".ag-vazio"))
         self.pg.click('.ag-vazio [data-a="ir-quadro"]')
         self.pg.wait_for_selector("#quadro .qd-lista")
-        self.assertEqual(self.texto(".abas .on"), "Opções")
+        self.assertEqual(self.texto(".cab-tela h1"), "Quadros", "1.60.0: a tela dos Quadros")
         self.assertEqual(self.erros, [])
 
     def test_1_47_quadro_de_sensores_da_tela_cheia(self):
@@ -880,7 +890,14 @@ class Tela(unittest.TestCase):
         self.opcoes("opcoes")
         self.pg.wait_for_selector("#quadro")
         self.assertEqual(self.pg.get_attribute("#quadro-cheia .sw", "aria-checked"), "true", "1.52.0: o Quadro no painel, no cartão da Tela cheia")
-        self.assertEqual(self.texto("#quadro .qd-lead"), "Os quadros da tela Agora e da Tela cheia.")
+        # 1.60.0 (o dono: "nas configs a parte de quadro deve só indicar se usa ou não"): nas Opções, só a chave
+        self.assertEqual((self.pg.locator("#quadro .sw").count(), self.pg.locator("#quadro-listas").count()), (1, 0))
+        self.assertEqual(self.pg.get_attribute("#quadros-chave .sw", "aria-checked"), "true")
+        self.pg.go_back()
+        self.pg.click('.mais-menu [data-a="tela-quadros"]')
+        self.pg.wait_for_selector("#quadro-listas")
+        self.assertEqual(self.texto(".cab-tela h1"), "Quadros")
+        self.assertEqual(self.texto("#quadro .qd-lead"), "Os ligados aparecem na tela Agora e na Tela cheia.")
         # 1.52.0: o Tempo (aqui, desligado para o resto do teste)
         self.assertEqual(self.texto('.qd-lista[data-qd="tempo"] .qd-abre span'), "A previsão do Home Assistant.")
         self.pg.click('.qd-lista[data-qd="tempo"] .sw')
@@ -943,6 +960,24 @@ class Tela(unittest.TestCase):
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-editor-quadro.png"))
         self.pg.go_back()
         self.pg.wait_for_function("!document.getElementById('janela')")
+        # 1.60.0 (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar sem salvar
+        # ou salvar as alterações"): com um nome escrito, o Voltar pergunta; o Voltar de novo fecha a pergunta e continua
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-achados .btn")
+        self.pg.fill("#qd-nome", "Cozinha")
+        self.pg.go_back()
+        self.pg.wait_for_selector("#sair .sair-caixa")
+        self.assertEqual(self.texto("#sair h2"), "Salvar as mudanças?")
+        self.assertEqual(self.pg.locator("#sair .btn").all_inner_texts(), ["Descartar", "Salvar"])
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.getElementById('sair') && !!document.getElementById('qd-editor')")
+        self.assertEqual(self.pg.input_value("#qd-nome"), "Cozinha", "continua editando, com o que foi escrito")
+        self.pg.click('#janela [data-a="janela-fechar"]')
+        self.pg.wait_for_selector("#sair")
+        self.pg.click('[data-a="sair-descartar"]')
+        self.pg.wait_for_function("!document.getElementById('janela')")
+        self.assertNotIn("Cozinha", [l["nome"] for l in S.ler_config()["quadro"]["listas"]])
+        self.pg.wait_for_selector("#quadro-listas")
         self.pg.click('[data-a="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
         self.pg.click('[data-a="qd-salvar"]')
@@ -1021,7 +1056,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("body:not(.cheia)")
         self.pg.set_viewport_size({"width": 390, "height": 844})
         self.recarregar()
-        self.opcoes("opcoes")
+        self.quadros()
         rede = S.ler_config()["quadro"]["listas"][-1]["id"]
         self.pg.click(f'.qd-lista[data-qd="{rede}"] [data-a="qd-editar"]')
         self.pg.wait_for_selector("#qd-editor")
@@ -1030,11 +1065,17 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-editor [data-a="qd-apagar"]')
         self.aviso("Quadro apagado")
         self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), ["comodos", "energia", "placar", "tempo"])
+        self.pg.go_back()
+        self.pg.click('.mais-menu [data-a="opcoes"]')
+        self.pg.click('.abas [data-v="opcoes"]')
         self.pg.click("#quadro-cheia .sw")
         self.pg.wait_for_selector('#quadro-cheia .sw[aria-checked="false"]')
+        self.pg.go_back()
+        self.pg.click('.mais-menu [data-a="tela-quadros"]')
+        self.pg.wait_for_selector("#quadro-listas")
         self.assertEqual((self.pg.locator("#quadro-listas").count(), self.pg.locator("#qd-esquerda, #qd-meio").count()), (1, 0),
                          "fora do painel, as listas ficam (são as do Agora), sem os blocos")
-        self.assertEqual(self.texto("#quadro .qd-lead"), "Os quadros da tela Agora.")
+        self.assertEqual(self.texto("#quadro .qd-lead"), "Os ligados aparecem na tela Agora.")
         self.assertEqual(self.pg.locator('.qd-lista[data-qd="placar"]').count(), 0,
                          "1.55.0: sem os blocos e sem a CronologIA ligada aqui, o Placar não aparece (o Agora não tem de onde ler)")
         self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), ["comodos", "energia", "placar", "tempo"], "a lista fica guardada")
@@ -1274,11 +1315,28 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.fill("[data-rd-p='0']", "Tem coisa nova aqui?")
         self.pg.locator("[data-a='rd-tira'][data-i='1']").click()
         self.pg.locator("[data-a='rd-abrir-add']").click()
-        self.assertEqual([(b.inner_text().split("\n")[0].strip(), b.is_disabled()) for b in self.pg.locator(".rd-pronta").all()],
-                         [("Tarefas: Concluir", False), ("Itens: Novo", False), ("Finanças: Contas a pagar", True)], "a de um app desligado fica inativa")
+        self.assertEqual([b.inner_text().split("\n")[0].strip() for b in self.pg.locator(".rd-pronta").all()],
+                         ["Tarefas: Concluir", "Itens: Novo"], "1.59.3: a de um app desligado não aparece")
         self.assertEqual(self.pg.locator("#rd-livre").count(), 0)
-        # 1.31.4: o ícone ao lado do nome do app, e todas as etapas prontas começando na mesma linha da esquerda
-        self.assertTrue(self.pg.evaluate("[...document.querySelectorAll('.rd-app > b')].every(b => { const s = b.querySelector('svg').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(b.lastChild); const t = r.getBoundingClientRect(); return s.right <= t.left + 1 && Math.abs((s.top + s.bottom) / 2 - (t.top + t.bottom) / 2) < 6; })"), "o ícone e o nome lado a lado")
+        # 1.60.0 (o dono: "e opção de retrair ali no app"): cada app é um grupo que fecha pelo nome; o ícone ao lado do nome
+        self.assertEqual([t.split("\n")[0] for t in self.pg.locator(".rd-app-h b").all_inner_texts()], ["ResolvIA", "InventarIA"])
+        self.assertTrue(self.pg.evaluate("[...document.querySelectorAll('.rd-app-h')].every(h => { const s = h.querySelector('.rd-app-ic').getBoundingClientRect(), t = h.querySelector('b').getBoundingClientRect(); return s.right <= t.left + 1 && Math.abs((s.top + s.bottom) / 2 - (t.top + t.bottom) / 2) < 6; })"), "o ícone e o nome lado a lado")
+        self.pg.click('[data-a="rd-app-dobra"][data-v="ResolvIA"]')
+        self.pg.wait_for_selector('.rd-app.fechado [data-v="ResolvIA"]')
+        self.assertEqual([b.is_visible() for b in self.pg.locator(".rd-pronta").all()], [False, True])
+        self.assertIn("ResolvIA", self.pg.evaluate("localStorage.getItem('correria-rd-apps')"))
+        # 1.60.0 (o dono: "pesquisa rápida aqui também"): a lupa filtra as etapas de todos os apps, também dos fechados
+        self.pg.click('#rd-catalogo [data-a="busca-abrir"]')
+        self.pg.wait_for_selector("#busca-catalogo")
+        self.pg.keyboard.type("tarefas")
+        self.pg.wait_for_function("document.querySelectorAll('.rd-pronta:not([hidden])').length === 1")
+        self.assertEqual([b.is_visible() for b in self.pg.locator(".rd-pronta").all()], [True, False])
+        self.pg.keyboard.type("zz")
+        self.pg.wait_for_selector('[data-bq-vazio="catalogo"]:not([hidden])')
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.getElementById('busca-catalogo') && !!document.getElementById('rd-catalogo')")
+        self.pg.click('[data-a="rd-app-dobra"][data-v="ResolvIA"]')
+        self.pg.wait_for_selector('.rd-app:not(.fechado) [data-v="ResolvIA"]')
         self.assertEqual(len(set(self.pg.evaluate("[...document.querySelectorAll('.rd-pronta svg')].map(x => Math.round(x.getBoundingClientRect().left))"))), 1, "as etapas prontas alinhadas")
         # o campo de uma linha cresce com o texto: nada de rolagem dentro dele
         self.pg.fill("[data-rd-p='0']", "Tem alguma coisa nova neste cômodo que ainda não está no inventário da casa e que vale a pena cadastrar agora?")
@@ -1300,6 +1358,18 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
         self.pg.locator(".rd-pronta").first.click()
         self.assertEqual(self.pg.locator(".rd-etapa").count(), 2)
+        # 1.60.0 (o dono: "opção de pesquisa rápida de uma etapa"): a lupa das Etapas
+        self.pg.click('#rd-etapas [data-a="busca-abrir"]')
+        self.pg.keyboard.type("concluir")
+        self.pg.wait_for_function("document.querySelectorAll('.rd-etapa:not([hidden])').length === 1")
+        self.pg.click('[data-a="busca-fechar"][data-v="etapas"]')
+        self.pg.wait_for_function("document.querySelectorAll('.rd-etapa:not([hidden])').length === 2")
+        # 1.60.0 (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar"): mudou, o X pergunta; o toque fora
+        # da pergunta continua editando
+        self.pg.click('#janela [data-a="janela-fechar"]')
+        self.pg.wait_for_selector("#sair .sair-caixa")
+        self.pg.locator("#sair").click(position={"x": 5, "y": 5})
+        self.pg.wait_for_function("!document.getElementById('sair') && !!document.getElementById('rd-etapas')")
         self.assertTrue(self.pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "nada sai da tela")
         # 1.33.0: o Salvar solto no fim, fora de cartão (um cartão fecha); 1.59.0 (o dono: "tirar o botão cancelar"): sem o
         # Cancelar (o X e o Voltar fecham)
@@ -1308,7 +1378,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.evaluate("Math.round(document.querySelector('#rd-acoes .btn').getBoundingClientRect().height)"), 50)
         self.pg.locator("[data-a='rd-salvar']").click()
         self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")  # a tela das Rondas fica embaixo da janela
-        self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "casa", "nome": "Ronda da minha casa", "resumo": rondas.PADRAO["casa"]["resumo"], "onde": True, "etapas": [
+        self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "casa", "nome": "Ronda da minha casa", "resumo": "", "onde": True, "etapas": [
             {"id": "item_novo", "de": "casa.item_novo", "titulo": "Novo", "pergunta": "Tem coisa nova aqui?", "pedido": "", "quando": "Não perguntar no Quarto de hóspedes"},
             {"de": "casa.feita", "titulo": "Concluir", "pergunta": "Alguma dessas tarefas já foi feita?", "pedido": ""}]}})
         # o modo avançado (o modo simples é o de início): o que a IA lê e a etapa livre; uma ronda nova
@@ -1332,12 +1402,77 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         avancado(False)
         self.pg.locator("#ronda-casa [data-a='rd-editar']").click()
         self.pg.wait_for_selector(".rd-fim .btn")
+        # 1.60.0: sem mudança, o Voltar fecha direto; com mudança, pergunta, e o Salvar da pergunta salva
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")
+        self.pg.locator("#ronda-casa [data-a='rd-editar']").click()
+        self.pg.wait_for_selector("#rd-objetivo")
+        self.pg.fill("#rd-objetivo", "Um cômodo de cada vez, com calma.")
+        self.pg.go_back()
+        self.pg.wait_for_selector("#sair .sair-caixa")
+        n = len(posts)
+        self.pg.click('[data-a="sair-salvar"]')
+        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")
+        self.assertEqual((len(posts), posts[-1]["ronda"]["resumo"]), (n + 1, "Um cômodo de cada vez, com calma."))
+        self.pg.locator("#ronda-casa [data-a='rd-editar']").click()
+        self.pg.wait_for_selector(".rd-fim .btn")
         self.assertEqual(self.pg.locator(".rd-fim .btn").inner_text().strip(), "Voltar ao original")
         self.pg.locator(".rd-fim .btn").click()
         self.assertEqual(self.pg.locator("#rd-acoes .dados-conf p").inner_text().strip(), "Voltar esta ronda ao que era?")
         self.pg.locator("[data-a='rd-apagar']").click()
         self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")  # a tela das Rondas fica embaixo da janela
         self.assertEqual(posts[-1], {"acao": "restaurar", "id": "casa"})
+
+    def test_1_60_busca_rapida(self):
+        """1.60.0 (o dono: "botões de busca rápida"): a lupa das Rondas, das Configurações (todas as abas) e da Memória da IA
+        abre um campo que filtra enquanto se escreve, sem acento nem maiúscula; o X e o Voltar fecham, e a lista volta."""
+        import json as _json
+        self.publicar_app()
+        S.lembrar("Creme é sempre Higiene")
+        S.lembrar("O mercado da casa é o da esquina")
+        self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.addCleanup(self.pg.close)
+        self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        r = lambda i, nome, resumo: {"id": i, "nome": nome, "resumo": resumo, "onde": [], "livre": False, "sem_onde": True, "opcoes": [], "etapas": [{"id": "x", "titulo": "Luzes", "grupo": "Casa", "app": "Casa"}]}
+        self.pg.route("**/api/rondas", lambda x: x.fulfill(status=200, content_type="application/json", body=_json.dumps(
+            {"ativa": None, "feitos": [], "aviso": {"pessoas": []}, "rondas": [r("noite", "Ronda da noite", "Antes de dormir."), r("mes", "Ronda do mês", "As contas e os gastos.")]})))
+        self.pg.goto(self.url)
+        self.pg.locator("[data-a='mais']").first.click()
+        self.pg.locator("[data-a='tela-rondas']").click()
+        self.pg.wait_for_selector("#ronda-mes")
+        lupa = self.pg.locator('.cab-tela [data-a="busca-abrir"]')
+        self.assertEqual((lupa.get_attribute("aria-label"), lupa.evaluate("b => Math.round(b.getBoundingClientRect().width)")), ("Procurar ronda", 44))
+        lupa.click()
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "busca-rondas", "o toque na lupa é para escrever")
+        self.pg.keyboard.type("MES")
+        self.pg.wait_for_function("document.querySelectorAll('.ronda-card:not([hidden])').length === 1")
+        self.assertTrue(self.pg.locator("#ronda-mes").is_visible())
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.querySelector('.busca-rapida') && document.querySelectorAll('.ronda-card:not([hidden])').length === 2")
+        self.assertEqual(self.texto(".cab-tela h1"), "Rondas", "o Voltar fechou só a busca")
+        self.pg.go_back()
+        self.pg.click('.mais-menu [data-a="opcoes"]')
+        self.pg.wait_for_selector(".abas")
+        self.pg.click('.cab-tela [data-a="busca-abrir"]')
+        self.pg.wait_for_selector("#busca-config")
+        self.assertEqual(self.pg.locator(".abas").count(), 0, "com a busca, os cartões de todas as abas")
+        self.pg.keyboard.type("tema")
+        self.pg.wait_for_function("[...document.querySelectorAll('#app > section.card')].filter(c => !c.hidden).length >= 1")
+        self.assertIn("Tema", [t.strip() for t in self.pg.locator("#app > section.card:not([hidden]) > .rot h2").all_inner_texts()])
+        self.assertNotIn("Memória da IA", [t.strip() for t in self.pg.locator("#app > section.card:not([hidden]) > .rot h2").all_inner_texts()])
+        self.pg.fill("#busca-config", "xyzw")
+        self.pg.wait_for_selector('[data-bq-vazio="config"]:not([hidden])')
+        self.pg.click('[data-a="busca-fechar"][data-v="config"]')
+        self.pg.wait_for_selector(".abas")
+        # a Memória da IA: a lupa filtra as frases
+        self.pg.click('.abas [data-v="apps"]')
+        self.pg.wait_for_selector("#memoria-ia .lembrancas li")
+        self.pg.click('#memoria-ia [data-a="busca-abrir"]')
+        self.pg.keyboard.type("mercado")
+        self.pg.wait_for_function("document.querySelectorAll('#memoria-ia .lembrancas li:not([hidden])').length === 1")
+        self.assertIn("esquina", self.texto("#memoria-ia .lembrancas li:not([hidden])"))
+        self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 390)
+        self.assertEqual(self.erros, [])
 
     def test_dados_exportar_backup_importar_e_zerar(self):
         """1.29.0: Configurações › Dados na ordem da família; restaurar, importar e começar do zero pedem a confirmação no lugar."""

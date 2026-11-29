@@ -54,7 +54,7 @@ class Base(unittest.TestCase):
                 os.remove(arq)
         S.ESTADO["rondas_atrasadas"] = None
         rondas._COMODOS = []
-        S.gravar_config({"rondas_on": True})  # 1.50.0: as Rondas começam desligadas; aqui, ligadas
+        S.gravar_config({"rondas_on": True, "quadros_on": True})  # 1.50.0: as Rondas começam desligadas; aqui, ligadas (1.60.0: e os Quadros)
         self.addCleanup(S.RONDAS_ATIVAS.clear)
         self.addCleanup(lambda: os.path.exists(S.RONDAS_ARQ) and os.remove(S.RONDAS_ARQ))
         self.addCleanup(S._gravar_tela, "u-ana", [])

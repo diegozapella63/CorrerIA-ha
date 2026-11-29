@@ -1,6 +1,7 @@
 """1.47.0: o Quadro da Tela cheia (quadro.py): as listas de sensores do Home Assistant que se alternam no painel. As duas
 prontas (a energia de agora e por cômodo) e as da pessoa; as rotas da tela e as ferramentas da IA. Sensores inventados."""
 import json
+import os
 import unittest
 
 from tests.test_rondas import Base, S
@@ -76,7 +77,7 @@ class TestQuadro(unittest.TestCase):
                 Q.conferir(q)
             self.assertIn(parte, str(cm.exception))
         # o limpar tira calado: id repetido, id de uma pronta numa lista comum, sensor repetido, nome vazio
-        q = Q.limpar({"segundos": 99, "listas": [{"id": "q1", "nome": "A", "sensores": ["sensor.a", "sensor.a", 5, "X"]}, {"id": "q1", "nome": "B"}, {"id": "energia", "nome": "C"},
+        q = Q.limpar({"segundos": 4, "listas": [{"id": "q1", "nome": "A", "sensores": ["sensor.a", "sensor.a", 5, "X"]}, {"id": "q1", "nome": "B"}, {"id": "energia", "nome": "C"},
                                                  {"id": "q2", "nome": " "}, {"id": "Q 3", "nome": "D"}, "x"]})
         self.assertEqual((q["segundos"], [(l["id"], l["nome"], l["sensores"]) for l in q["listas"]]),
                          (60, [("q1", "A", [{"id": "sensor.a"}]), ("tempo", "Tempo", []), ("energia", "Energia agora", []), ("comodos", "Energia por cômodo", []), ("placar", "Placar", [])]))
@@ -293,6 +294,41 @@ class TestNoServidor(Base):
             self.assertEqual(S.quadro_estados()[0], [])
         with mock.patch.object(S, "DEV", False):
             self.assertEqual(S.quadro_estados(), ([], {}))
+
+
+class TestQuadros160(Base):
+    """1.60.0 (o dono: "nas configs a parte de quadro deve só indicar se usa ou não, a parte de quadros devem estar em nova aba,
+    igual a ronda"): os Quadros ligam e desligam; desligados, nada na tela Agora, no painel nem nas ferramentas."""
+    def get(self, caminho):
+        st, corpo = pedir(self.url + caminho, cab=TestNoServidor.CAB)
+        return st, json.loads(corpo)
+
+    def test_usar_os_quadros(self):
+        st, e = self.get("/api/estado")
+        self.assertTrue(e["quadro"]["usar"])
+        self.assertTrue(self.get("/api/quadro")[1]["paginas"])
+        S.salvar_config({"quadros_on": False})
+        S._agora_cache["v"] = None
+        st, e = self.get("/api/estado")
+        self.assertFalse(e["quadro"]["usar"])
+        self.assertEqual(self.get("/api/quadro")[1]["paginas"], [], "desligados, nada no painel da Tela cheia")
+        self.assertFalse(self.get("/api/quadro")[1]["ligado"])
+        self.assertEqual(S.agora_dados(None, forcar=True)["paginas"], [], "nem na tela Agora")
+        self.assertEqual(S.quadro_texto(), S.QUADROS_DESLIGADOS)
+        with self.assertRaisesRegex(ValueError, "Os Quadros estão desligados"):
+            S.quadro_mudar({"segundos": 30})
+        self.assertIn('"quadros": false', S.texto_opcoes())
+        self.assertIn("os Quadros ligados", S.mudar_opcoes({"quadros": True}))
+        self.assertTrue(S.ler_config()["quadros_on"])
+        with self.assertRaisesRegex(ValueError, "Ligado ou desligado"):
+            S.salvar_config({"quadros_on": "sim"})
+
+    def test_quem_ja_usava_fica_com_os_quadros(self):
+        S.gravar_config({"cheia": False, "rondas_on": False})  # uma casa de antes da 1.60.0
+        S.migrar_opcoes()
+        self.assertIs(S.ler_json(S.CONFIG_ARQ)["quadros_on"], True)
+        os.remove(S.CONFIG_ARQ)
+        self.assertIs(S.ler_config()["quadros_on"], False, "uma instalação nova começa sem os Quadros")
 
 
 class HAWSFalso:

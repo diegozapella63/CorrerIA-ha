@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.60.0
+
+- **Busca rápida**: a lupa no alto das **Rondas**, das **Configurações** e da **Memória da IA**, e no cabeçalho das **Etapas** e do **Adicionar etapa** no editor da ronda. Ela abre um campo que filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, a busca procura em todas as abas. O X e o Voltar do celular fecham a busca.
+- Em **Adicionar etapa**, cada app é um grupo que fecha pelo nome. O aparelho lembra quais ficaram fechados.
+- Mudou algo no editor da ronda ou de um quadro e tocou no X, fora da janela ou no Voltar? O app pergunta **Salvar as mudanças?**, com **Descartar** e **Salvar**. O Voltar com a pergunta aberta continua editando.
+- Os **Quadros** ganharam a tela deles, em **Mais › Quadros**, como as Rondas. Em **Configurações › Opções** fica só a chave **Usar os Quadros**. Numa instalação nova ela começa desligada; numa casa que já usava, fica ligada.
+- A IA procura na Memória da IA por um trecho e diz quais etapas de uma ronda estão guardadas com o app desligado.
+
 ## 1.59.4
 
 - No editor da ronda, as etapas de um app com a integração desligada não aparecem mais. Elas ficam guardadas na ronda e voltam quando o app for ligado de novo.

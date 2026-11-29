@@ -875,6 +875,11 @@ class TestComFerramentas(Base):
         t = S.texto_lembrancas().splitlines()
         self.assertEqual(t[0], "2 frases na Memória da IA da casa:")
         self.assertRegex(t[1], r"^1\. Creme é sempre Higiene \(CorrerIA, \d\d/\d\d/\d{4}\)$")
+        # 1.60.0: a busca, como a busca rápida da tela (sem acento nem maiúscula; o número é o da lista inteira)
+        t = S.texto_lembrancas("MERCADO").splitlines()
+        self.assertEqual((t[0], t[1][:3]), ("1 frase na Memória da IA da casa com «MERCADO» (de 2):", "2. "))
+        self.assertEqual(S.texto_lembrancas("pizza"), "Nenhuma das 2 frases da Memória da IA tem «pizza».")
+        self.assertEqual(S.texto_lembrancas("  ").splitlines()[0], "2 frases na Memória da IA da casa:")
         for v, erro in (("", "Falta a frase"), ("9", "Não achei"), ("pizza", "Não achei"), (" é ", "2 frases têm esse trecho")):
             with self.assertRaisesRegex(ValueError, erro):
                 S.esquecer_frase(v)

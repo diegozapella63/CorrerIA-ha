@@ -177,6 +177,9 @@ def ler_config():
            # 1.50.0 (o dono: "Tela cheia deve virar uma opção liga desliga"; "Rondas também"; "Por padrão desligado... por padrão
            # o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado"): desligadas de início (migrar_opcoes)
            "cheia": c.get("cheia") is True, "rondas_on": c.get("rondas_on") is True,
+           # 1.60.0 (o dono: "nas configs a parte de quadro deve só indicar se usa ou não, a parte de quadros devem estar em
+           # nova aba, igual a ronda"): os Quadros ligam e desligam; desligados de início (migrar_opcoes: quem já usava, ligados)
+           "quadros_on": c.get("quadros_on") is True,
            # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
@@ -284,7 +287,7 @@ def salvar_config(corpo):
             c["fala"] = corpo["fala"]
         if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro (a tela manda as listas todas)
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
-        for k in ("cheia", "rondas_on", "ia_on"):  # 1.50.0
+        for k in ("cheia", "rondas_on", "ia_on", "quadros_on"):  # 1.50.0; 1.60.0: os Quadros
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError("Ligado ou desligado.")
@@ -588,8 +591,9 @@ RONDAS_F = {"nome": "rondas", "titulo": "Rondas da casa", "grava": False, "apaga
             "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
 # 1.41.0 (o dono, às ferramentas que faltavam: "pode seguir em todas"): ver e apagar as frases da Memória da IA (guardar é o correria_lembrar)
 LEMBRANCAS_F = {"nome": "lembrancas", "titulo": "Memória da IA", "grava": False, "apaga": False,
-                "descricao": "As frases guardadas na Memória da IA da casa (a que todos os apps leem), numeradas, com o app e o dia em que cada uma entrou.",
-                "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
+                "descricao": "As frases guardadas na Memória da IA da casa (a que todos os apps leem), numeradas, com o app e o dia em que cada uma entrou. "
+                             "busca: só as que têm esse trecho (sem acento nem maiúscula), como a busca rápida da tela.",
+                "entrada": {"type": "object", "properties": {"busca": {"type": "string", "maxLength": 80}}, "additionalProperties": False}}
 ESQUECER_F = {"nome": "esquecer", "titulo": "Apagar da Memória da IA", "grava": True, "apaga": True,
               "descricao": "Apaga uma frase da Memória da IA da casa: pelo número de correria_lembrancas ou por um trecho dela.",
               "entrada": {"type": "object", "properties": {"frase": {"type": "string", "description": "O número da frase, ou um trecho dela."}},
@@ -608,12 +612,12 @@ OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, 
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
                                "tela_cheia (o botão da Tela cheia, com o painel da CronologIA) e rondas (as Rondas: o botão, o aviso e a ronda "
-                               "pelo WhatsApp), desligadas de início, apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
+                               "pelo WhatsApp), quadros (as listas de sensores da tela Agora e da Tela cheia), desligadas de início, apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
                                "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
                                "rondas atrasadas). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
                   "entrada": {"type": "object", "properties": {
                       "casa": {"type": "boolean"}, "sensores": {"type": "boolean"}, "tela_cheia": {"type": "boolean"}, "rondas": {"type": "boolean"},
-                      "apagar_conversas_dias": {"type": "integer", "enum": list(APAGAR_DIAS)},
+                      "quadros": {"type": "boolean"}, "apagar_conversas_dias": {"type": "integer", "enum": list(APAGAR_DIAS)},
                       "recolher_minutos": {"type": "integer", "enum": list(RECOLHER)},
                       "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"}, "aviso_das_rondas": {"type": "boolean"},
                       "horario_resumo": _HORA, "resumo_para": _QUEM, "horario_rondas": _HORA, "rondas_para": _QUEM}, "additionalProperties": False}}
@@ -650,7 +654,7 @@ BACKUP_F = {"nome": "fazer_backup", "titulo": "Fazer backup do CorrerIA", "grava
             "descricao": "Salva um backup do CorrerIA na pasta share do Home Assistant (o Backup de Configurações › Dados: as configurações, "
                          "as conversas e as rondas). Restaurar, importar e começar do zero, só pela tela."}
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
-                               proprias=[(RONDAS_F, lambda args, pessoa: texto_rondas(pessoa)), (LEMBRANCAS_F, lambda args, pessoa: texto_lembrancas()),
+                               proprias=[(RONDAS_F, lambda args, pessoa: texto_rondas(pessoa)), (LEMBRANCAS_F, lambda args, pessoa: texto_lembrancas(args.get("busca"))),
                                          (ESQUECER_F, lambda args, pessoa: esquecer_frase(args.get("frase"))),
                                          (QUADRO_F, lambda args, pessoa: quadro_texto()), (MUDAR_QUADRO_F, lambda args, pessoa: quadro_mudar(args)),
                                          (OPCOES_F, lambda args, pessoa: texto_opcoes()), (MUDAR_OPCOES_F, lambda args, pessoa: mudar_opcoes(args)),
@@ -833,13 +837,19 @@ def esquecer(lid):
     memoria_ia.esquecer(lid, MEMORIA_ARQ)
 
 
-def texto_lembrancas():
-    """1.41.0: correria_lembrancas: as frases da Memória da IA, numeradas."""
+def texto_lembrancas(busca=None):
+    """1.41.0: correria_lembrancas: as frases da Memória da IA, numeradas. 1.60.0: busca, só as que têm o trecho (o número
+    continua o da lista inteira, que o correria_esquecer usa)."""
     ls = lembrancas()
     if not ls:
         return "A Memória da IA está vazia."
-    linhas = [f"{len(ls)} {'frase' if len(ls) == 1 else 'frases'} na Memória da IA da casa:"]
-    for i, l in enumerate(ls, 1):
+    q = casa.dobrar(" ".join(str(busca or "").split()))
+    achadas = [(i, l) for i, l in enumerate(ls, 1) if not q or q in casa.dobrar(str(l.get("texto") or ""))]
+    if not achadas:
+        return f"Nenhuma das {len(ls)} frases da Memória da IA tem «{busca}»."
+    n = len(achadas)
+    linhas = [f"{n} {'frase' if n == 1 else 'frases'} na Memória da IA da casa" + (f" com «{busca}» (de {len(ls)}):" if q else ":")]
+    for i, l in achadas:
         em = str(l.get("em") or "")[:10]
         de = ", ".join(x for x in (str(l.get("app") or ""), f"{em[8:10]}/{em[5:7]}/{em[:4]}" if len(em) == 10 else "") if x)
         linhas.append(f"{i}. {l.get('texto')}" + (f" ({de})" if de else ""))
@@ -881,8 +891,10 @@ def migrar_opcoes():
     """1.50.0: a Tela cheia e as Rondas começam desligadas; uma casa que já usava fica como estava (uma vez só): a Tela cheia,
     quem já mexeu nas opções dela (o Recolher ou o Quadro); as Rondas, quem já fez uma ou ligou um aviso."""
     c = ler_json(CONFIG_ARQ)
-    if not c or ("cheia" in c and "rondas_on" in c):
+    if not c or ("cheia" in c and "rondas_on" in c and "quadros_on" in c):
         return
+    if "quadros_on" not in c:  # 1.60.0: uma casa que já usava via os quadros na tela Agora (as prontas vêm ligadas)
+        c["quadros_on"] = True
     if "cheia" not in c:
         c["cheia"] = "recolher" in c or "quadro" in c
     if "rondas_on" not in c:
@@ -1999,7 +2011,7 @@ def estado():
                  "kwh_gerencia": any(a["app"] == "gerencia" for a in APPS.lista())},
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
-        "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
+        "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA),
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
         "rondas": {"ligado": rondas_ligadas(c), "escolha": c["rondas_on"], "avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"], "celular": c["ronda_aviso"],
@@ -2651,13 +2663,19 @@ def _quadro_de(q, est, mapa, todas=False):
 
 
 def quadro_paginas():
-    q = ler_config()["quadro"]
-    est, mapa = quadro_estados() if q["ligado"] else ([], {})
-    return {"ligado": q["ligado"], "segundos": q["segundos"], "segundos_meio": q["segundos_meio"],
-            "paginas": _quadro_de(q, est, mapa) if q["ligado"] else []}
+    c = ler_config()
+    q, on = c["quadro"], c["quadro"]["ligado"] and c["quadros_on"]  # 1.60.0: os Quadros desligados, nada no painel
+    est, mapa = quadro_estados() if on else ([], {})
+    return {"ligado": on, "segundos": q["segundos"], "segundos_meio": q["segundos_meio"],
+            "paginas": _quadro_de(q, est, mapa) if on else []}
+
+
+QUADROS_DESLIGADOS = "Os Quadros estão desligados (Configurações › Opções › Quadros; ou correria_mudar_opcoes com quadros true, se a pessoa pedir)."
 
 
 def quadro_texto():
+    if not ler_config()["quadros_on"]:
+        return QUADROS_DESLIGADOS
     est, mapa = quadro_estados()
     return quadro.texto(ler_config()["quadro"], est, mapa, quadro_energia(est), tempo_previsao(est))
 
@@ -2756,9 +2774,10 @@ def agora_dados(pessoa, forcar=False):
     agora = time.time()
     if not forcar and _agora_cache["v"] is not None and agora - _agora_cache["t"] < AGORA_SEG:
         return _agora_cache["v"]
-    q = ler_config()["quadro"]
-    est, mapa = quadro_estados()
-    pags = _quadro_de(q, est, mapa, todas=True)
+    c = ler_config()
+    q = c["quadro"]
+    est, mapa = quadro_estados() if c["quadros_on"] else ([], {})
+    pags = _quadro_de(q, est, mapa, todas=True) if c["quadros_on"] else []  # 1.60.0: os Quadros desligados, nenhum
     lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags))
     pags = [dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
     v = {"paginas": pags, "apps": [a for a in lista_apps if a["linhas"]], "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],
@@ -2769,6 +2788,8 @@ def agora_dados(pessoa, forcar=False):
 
 def quadro_mudar(args):
     """correria_mudar_quadro: ValueError diz o que vale (a IA lê e tenta de novo)."""
+    if not ler_config()["quadros_on"]:
+        raise ValueError(QUADROS_DESLIGADOS)
     est = quadro_estados()[0]
     c = ler_config()
     c["quadro"], txt = quadro.mudar(c["quadro"], args if isinstance(args, dict) else {}, est)
@@ -2838,7 +2859,7 @@ def texto_opcoes():
     """1.48.0: correria_opcoes."""
     c = ler_config()
     return json.dumps({
-        "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "rondas": rondas_ligadas(c), "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
+        "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "rondas": rondas_ligadas(c), "quadros": c["quadros_on"], "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
         "resumo_do_dia": c["resumo"], "resumo_da_semana": c["resumo_semana"], "horario_resumo": c["resumo_hora"],
         "resumo_para": _nomes_de(c["resumo_para"]), "aviso_das_rondas": c["ronda_aviso"], "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]),
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
@@ -2849,7 +2870,7 @@ def mudar_opcoes(a):
     """1.48.0: correria_mudar_opcoes, pelo salvar_config da tela (o mesmo que confere e põe para andar)."""
     corpo, mud = {}, []
     for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("tela_cheia", "cheia", "a Tela cheia"),
-                      ("rondas", "rondas_on", "as Rondas"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana"),
+                      ("rondas", "rondas_on", "as Rondas"), ("quadros", "quadros_on", "os Quadros"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana"),
                       ("aviso_das_rondas", "ronda_aviso", "o aviso das rondas no celular")):
         if k in a:
             if not isinstance(a[k], bool):
@@ -2924,7 +2945,7 @@ def texto_ver_ronda(ref):
         linhas.append(f"Objetivo: {ed['resumo']}")
     for i, e in enumerate(ed["etapas"], 1):
         linhas.append(f"{i}. {e['id']} · {e['app']} · {_grupo_titulo(e)}: «{e['pergunta']}»" + (f" (quando: {e['quando']})" if e.get("quando") else "")
-                      + ("" if e["ligada"] else " (o app está desligado)"))
+                      + ("" if e["ligada"] else " (o app está desligado: a etapa fica guardada, fora da ronda e da tela)"))
     return "\n".join(linhas)
 
 
