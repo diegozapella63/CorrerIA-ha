@@ -14,7 +14,17 @@ import secrets
 
 from casa import TEMPO, _br, _num, dobrar, estado_txt
 
-SEGUNDOS = (15, 30, 60, 120, 300)
+SEGUNDOS = (15, 30, 60, 120, 300)  # as escolhas da tela; 1.59.0: e o Outro, de MIN_SEG a MAX_SEG segundos
+MIN_SEG, MAX_SEG = 5, 3600
+
+
+def seg_ok(v):
+    return isinstance(v, int) and not isinstance(v, bool) and MIN_SEG <= v <= MAX_SEG
+
+
+def tempo_txt(v):
+    """15 s, 2 min, 1 min 30 s."""
+    return f"{v} s" if v < 60 else f"{v // 60} min" + (f" {v % 60} s" if v % 60 else "")
 MAX_LISTAS = 12
 MAX_SENSORES = 8
 MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
@@ -74,7 +84,7 @@ def limpar(q):
     for p, n in PRONTAS:
         if p not in vistos:  # 1.52.0: a pronta nova (o Tempo) chega desligada numa casa que já tinha o quadro
             listas.append(_pronta(p, n, novo or p != "tempo"))
-    seg = lambda v: v if v in SEGUNDOS and not isinstance(v, bool) else 60  # noqa: E731
+    seg = lambda v: v if seg_ok(v) else 60  # noqa: E731
     return {"ligado": q.get("ligado") is not False, "segundos": seg(q.get("segundos")), "segundos_meio": seg(q.get("segundos_meio")), "listas": listas}
 
 
@@ -83,8 +93,8 @@ def conferir(q):
     if not isinstance(q, dict):
         raise ValueError("O quadro veio num formato que não vale.")
     for k in ("segundos", "segundos_meio"):
-        if k in q and (q[k] not in SEGUNDOS or isinstance(q[k], bool)):
-            raise ValueError("Escolha 15 s, 30 s, 1, 2 ou 5 minutos.")
+        if k in q and not seg_ok(q[k]):
+            raise ValueError(f"O tempo vai de {MIN_SEG} segundos a {MAX_SEG // 60} minutos.")
     listas = q.get("listas")
     if not isinstance(listas, list) or len(listas) > MAX_LISTAS:
         raise ValueError(f"Até {MAX_LISTAS} listas.")
@@ -361,7 +371,7 @@ def texto(q, estados, mapa=None, energia=None, previsao=None):
     q = limpar(q)
     pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia, previsao)}
     auto = "os aparelhos da Energia do Home Assistant" if automatico(energia)[0] else "todos os sensores de potência"
-    tempo = lambda v: f"{v} s" if v < 60 else f"{v // 60} min"  # noqa: E731
+    tempo = tempo_txt
     out = [f"Quadro (as listas da tela Agora do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
            f"dois blocos: o da esquerda troca de lista a cada {tempo(q['segundos'])} e o do meio (onde fica o Placar) a cada {tempo(q['segundos_meio'])}."]
     for b, nome in (("esquerda", "Bloco da esquerda"), ("meio", "Bloco do meio")):
@@ -405,10 +415,10 @@ def mudar(q, args, estados):
         feito.append("quadro ligado" if q["ligado"] else "quadro desligado")
     for k, onde in (("segundos", "na esquerda"), ("segundos_meio", "no meio")):
         if k in args:
-            if args[k] not in SEGUNDOS or isinstance(args[k], bool):
-                raise ValueError(f"{k}: 15, 30, 60, 120 ou 300.")
+            if not seg_ok(args[k]):
+                raise ValueError(f"{k}: de {MIN_SEG} a {MAX_SEG} segundos.")
             q[k] = args[k]
-            feito.append(f"troca {onde} a cada {args[k]} s")
+            feito.append(f"troca {onde} a cada {tempo_txt(args[k])}")
     nome = " ".join(str(args.get("lista") or "").split())
     if nome:
         atual = next((l for l in q["listas"] if dobrar(l["nome"]) == dobrar(nome) or l["id"] == nome), None)

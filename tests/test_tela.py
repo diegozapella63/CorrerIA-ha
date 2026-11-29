@@ -17,6 +17,7 @@ from playwright.sync_api import sync_playwright
 
 from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, ANA
 S = importar_servidor()
+import rondas  # noqa: E402
 import apps  # noqa: E402
 
 TOKEN = "EAAtoken-de-teste-0000-1234"
@@ -885,11 +886,18 @@ class Tela(unittest.TestCase):
         self.pg.click('.qd-lista[data-qd="tempo"] .sw')
         self.pg.wait_for_selector('.qd-lista[data-qd="tempo"] .sw[aria-checked="false"]')
         # 1.50.0: dois blocos, cada um com o seu tempo e as suas listas; o Placar no do meio
-        self.assertEqual(self.pg.locator("#qd-esquerda .chips-tempo .chip").all_inner_texts(), ["15 s", "30 s", "1 min", "2 min", "5 min"])
+        self.assertEqual(self.pg.locator("#qd-esquerda .chips-tempo .chip").all_inner_texts(), ["15 s", "30 s", "1 min", "2 min", "5 min", "Outro"])
         self.assertEqual(self.pg.locator('#qd-esquerda .chip[aria-checked="true"]').inner_text(), "1 min")
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-esquerda .qd-lista").all_inner_texts()], ["Tempo", "Energia agora", "Energia por cômodo"])
         # 1.57.1 (o dono: "não combinamos que ele fica num sub menu? igual o tela cheia?"): o do bloco no quadro recuado
         self.assertEqual(self.pg.locator("#qd-esquerda > .sub-op > .sub-box .qd-lista").count(), 3)
+        # 1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): o Outro abre o campo dos segundos
+        self.pg.click('#qd-esquerda [data-a="qd-tempo-outro"]')
+        self.pg.fill("#qd-outro-esquerda", "90")
+        self.pg.click('#qd-esquerda [data-a="qd-tempo-salvar"]')
+        self.pg.wait_for_function("document.querySelector('#qd-esquerda .qd-bloco-t small').textContent.endsWith('1 min 30 s')")
+        self.assertEqual(S.ler_config()["quadro"]["segundos"], 90)
+        self.assertEqual(self.pg.locator('#qd-esquerda .chip[aria-checked="true"]').inner_text(), "Outro")
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-meio .qd-lista").all_inner_texts()], ["Placar"])
         self.assertEqual(self.texto('.qd-lista[data-qd="energia"] .qd-abre span'), "Automático: a Energia do Home Assistant.")
         self.assertEqual(self.pg.locator('.qd-lista[data-qd="energia"] .abre-sep').count(), 1, "a linha em pé entre o nome e a chave")
@@ -1293,13 +1301,14 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.locator(".rd-pronta").first.click()
         self.assertEqual(self.pg.locator(".rd-etapa").count(), 2)
         self.assertTrue(self.pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "nada sai da tela")
-        # 1.33.0: o Salvar e o Cancelar soltos no fim, fora de cartão (um cartão fecha), lado a lado e do mesmo tamanho
+        # 1.33.0: o Salvar solto no fim, fora de cartão (um cartão fecha); 1.59.0 (o dono: "tirar o botão cancelar"): sem o
+        # Cancelar (o X e o Voltar fecham)
         self.assertEqual(self.pg.evaluate("[document.querySelector('#rd-acoes').tagName, !!document.querySelector('#rd-acoes').closest('.card'), document.querySelectorAll('#rd-acoes h2, #rd-acoes [data-dobra]').length]"), ["DIV", False, 0])
-        cx = self.pg.evaluate("[...document.querySelectorAll('#rd-acoes .btn')].slice(-2).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })")
-        self.assertEqual((cx[0][0], cx[0][1], cx[0][2]), (cx[1][0], cx[1][1], 50), cx)
+        self.assertEqual(self.pg.locator("#rd-acoes .btn").all_inner_texts(), ["Salvar"])
+        self.assertEqual(self.pg.evaluate("Math.round(document.querySelector('#rd-acoes .btn').getBoundingClientRect().height)"), 50)
         self.pg.locator("[data-a='rd-salvar']").click()
         self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")  # a tela das Rondas fica embaixo da janela
-        self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "casa", "nome": "Ronda da minha casa", "onde": True, "etapas": [
+        self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "casa", "nome": "Ronda da minha casa", "resumo": rondas.PADRAO["casa"]["resumo"], "onde": True, "etapas": [
             {"id": "item_novo", "de": "casa.item_novo", "titulo": "Novo", "pergunta": "Tem coisa nova aqui?", "pedido": "", "quando": "Não perguntar no Quarto de hóspedes"},
             {"de": "casa.feita", "titulo": "Concluir", "pergunta": "Alguma dessas tarefas já foi feita?", "pedido": ""}]}})
         # o modo avançado (o modo simples é o de início): o que a IA lê e a etapa livre; uma ronda nova
@@ -1316,7 +1325,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.locator("[data-a='rd-onde']").click()
         self.pg.locator("[data-a='rd-salvar']").click()
         self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")  # a tela das Rondas fica embaixo da janela
-        self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "", "nome": "Garagem", "onde": True, "etapas": [
+        self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "", "nome": "Garagem", "resumo": "", "onde": True, "etapas": [
             {"ferramenta": "economia_lista", "titulo": "Lista de compras", "pergunta": "Falta alguma coisa?", "pedido": "Diga só os 3 primeiros."}]}})
         # uma ronda mudada tem o Voltar ao original, com a confirmação no lugar
         ed["rondas"][0]["mudada"] = True
@@ -1988,9 +1997,23 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('.cab-bts [data-a="conversas"]')
         self.pg.wait_for_selector(".conv.aberta")
         self.assertEqual(self.texto(".conv.aberta .conv-abrir b"), "Quanto gastei no mercado?")
+        # 1.59.0 (PADROES.md, «Apagar sempre em vermelho»; o dono: "o botão apagar individual deve ficar em vermelho")
+        cores = self.pg.evaluate("""() => { const b = getComputedStyle(document.querySelector('.conv [data-a="conv-apagar"]'));
+          const p = getComputedStyle(document.querySelector('.conv-todas .btn.perigo')); return [b.color, p.color]; }""")
+        self.assertEqual(cores[0], cores[1], "o Apagar de cada conversa na cor do Apagar todas")
         self.pg.click('.conv.aberta [data-a="conv-apagar"]')
         self.aviso("Conversa apagada")
         self.assertEqual(self.pg.locator(".conv-abrir b").all_inner_texts(), ["O que vence esta semana?"])
+        # o Apagar todas, no fim da lista, pede a confirmação antes; o Voltar fecha a confirmação
+        self.pg.click('.conv-todas [data-a="dados-pedir"]')
+        self.assertEqual(self.texto(".conv-pag .dados-conf p"), "Apagar a conversa?")
+        self.pg.go_back()
+        self.pg.wait_for_selector(".conv-todas .btn.perigo")
+        self.assertEqual(self.pg.locator(".conv-abrir b").count(), 1, "o Voltar fecha só a confirmação")
+        self.pg.click('.conv-todas [data-a="dados-pedir"]')
+        self.pg.click('[data-a="conv-apagar-todas"]')
+        self.aviso("Conversas apagadas")
+        self.assertEqual((self.pg.locator(".conv-abrir").count(), self.pg.locator(".conv-todas").count()), (0, 0), "nenhuma conversa, e sem o botão")
         self.pg.click('.conv-pag [data-a="ch-nova"]')
         self.pg.wait_for_selector(".ch-vazio")
         self.assertEqual(self.pg.evaluate("history.state"), None)

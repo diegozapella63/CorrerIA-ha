@@ -919,8 +919,7 @@
           <div class="dados-acoes"><button class="btn out" data-a="rd-add-livre">${ic('plus', 'ic-s')}Adicionar etapa livre</button></div>` : '<p class="vazio">Nenhum app ligado.</p>'}</div>` : '';
     const fim = S.confirma === 'rd-fim'
       ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'refresh' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
-      : `<div class="dados-acoes dois"><button class="btn out" data-a="voltar">${ic('x', 'ic-s')}Cancelar</button>
-          <button class="btn pri" data-a="rd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
+      : `<div class="dados-acoes"><button class="btn pri" data-a="rd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
         ${ed.id && (ed.mudada || ed.minha) ? `<div class="dados-acoes rd-fim"><button class="btn ${ed.mudada ? 'out' : 'perigo'}" data-a="dados-pedir" data-v="rd-fim">${ic(ed.mudada ? 'refresh' : 'trash', 'ic-s')}${ed.mudada ? 'Voltar ao original' : 'Apagar ronda'}</button></div>` : ''}`;
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
@@ -1036,7 +1035,7 @@
   /* 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a
      cada x tempo"): o Quadro da Tela cheia. Listas de sensores do Home Assistant que se alternam num cartão do painel: as
      duas prontas (da energia) e as da pessoa. A tela manda o quadro inteiro (config {quadro}); o que se edita fica em S.qd. */
-  const tempoTxt = s => (s < 60 ? `${s} s` : `${s / 60} min`);
+  const tempoTxt = s => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
   /* 1.50.0 (o dono: "os dois blocos serão totalmente configuráveis, vou poder jogar o energia agora para rolar junto com o
      placar"): o bloco da esquerda e o do meio (onde fica o Placar da CronologIA), cada um com o seu tempo e as suas listas;
      o Placar é uma lista pronta; a Energia agora e a Energia por cômodo usam os aparelhos da Energia do Home Assistant
@@ -1070,10 +1069,15 @@
       // bloco como os grupos da família, o ícone num quadrado, o nome, quantos aparecem e de quanto em quanto troca; fecha pelo
       // título, e o aparelho lembra
       const k = 'qd-bloco-' + b, fechado = fechadas().has(k), vis = ls.filter(l => l.ligada).length;
+      // 1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): o Outro, aberto quando o tempo não é um dos botões
+      const outro = !!(S.qdOutro || {})[b] || !Q.tempos.includes(seg);
       return `<div class="qd-bloco${fechado ? ' fechado' : ''}" id="qd-${b}">
         <button type="button" class="qd-bloco-h" data-a="qd-bloco-dobra" data-v="${k}" aria-expanded="${!fechado}"><span class="qd-bloco-ic">${ic('colunas')}</span><span class="qd-bloco-t"><b>${nome}</b><small>${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</small></span>${ic('chev', 'ic-s seta')}</button>
         ${fechado ? '' : `<div class="sub-op"><div class="sub-box qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
-          <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${seg === t}" class="chip${seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}</div></div>
+          <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${!outro && seg === t}" class="chip${!outro && seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}
+            <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
+          ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="number" inputmode="numeric" min="5" max="3600" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
+            <button class="btn pri" data-a="qd-tempo-salvar" data-b="${b}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">Em segundos, de 5 a 3600.</span>` : ''}</div>
         ${ls.map((l, i) => linhaQuadro(l, n, !i, true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div></div>`}</div>`;
     };
     return `<div id="quadro-listas">
@@ -1101,7 +1105,7 @@
         ${qd.sensores.length < teto ? `<div class="campo">${rotulo('qd-busca', 'plus', 'Adicionar sensor')}<input id="qd-busca" class="inp" maxlength="80" autocomplete="off" placeholder="Nome, cômodo ou sensor" value="${esc(S.qdBusca || '')}">
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
         ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
-    : `<div class="dados-acoes dois"><button class="btn out" data-a="qd-cancelar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
+    : `<div class="dados-acoes"><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
           ${qd.id && !pronta ? `<div class="dados-acoes rd-fim"><button class="btn perigo" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar quadro</button></div>` : ''}`}</div>`;
   }
 
@@ -1674,7 +1678,9 @@
     return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length ? '<p class="vazio">Nenhuma conversa ainda.</p>'
       : `<ul class="conv-lista">${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
           <b>${esc(x.titulo)}</b><span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
-          <button class="bt-icone peq" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>`;
+          <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
+        ${S.confirma === 'conv-todas' ? confirma('conv-apagar-todas', `Apagar ${L.length === 1 ? 'a conversa' : `as ${L.length} conversas`}?`, 'trash', 'Apagar todas')
+          : `<div class="dados-acoes conv-todas"><button class="btn perigo" data-a="dados-pedir" data-v="conv-todas">${ic('trash', 'ic-s')}Apagar todas</button></div>`}`;
   }
   function telaConversas() {
     return `${topoTela('Conversas', 'Conversa')}<div class="conv-pag">
@@ -1694,7 +1700,8 @@
       <div class="side-lista">${S.ch.lista === undefined ? '<p class="side-vazio">Carregando…</p>' : !L.length ? '<p class="side-vazio">Nenhuma conversa ainda.</p>'
         : L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}"${on ? ' aria-current="page"' : ''}>
           <span class="sl-nome">${esc(x.titulo)}</span><small>${esc(quando(x.atualizada))}</small></button>
-          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('')}</div>` : '<div class="side-lista"></div>'}
+          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('')}
+        ${L.length ? `<button class="side-todas" data-a="conv-todas-lado">${ic('trash', 'ic-s')}<span>Apagar todas</span></button>` : ''}</div>` : '<div class="side-lista"></div>'}
       <p class="side-foot">CorrerIA ${esc((S.e && S.e.versao) || '')}</p>`;
   }
   function carregarLista() {
@@ -1851,8 +1858,12 @@
      ocupa uma entrada do histórico enquanto está aberto; o Voltar do celular fecha isso, em vez de sair do app. A cada
      render o histórico é acertado com o que está aberto: abriu, entra a entrada; fechou pelo botão, ela sai. */
   let VOLTANDO = false;
-  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma || S.janela || (S.qd && S.tela === 'opcoes'));
+  // 1.59.0 (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"): o Falar
+  // ouvindo (ou entendendo) também ocupa uma entrada; o Voltar para a gravação e joga fora o que foi gravado
+  const gravando = () => ['abrindo', 'ouvindo', 'entendendo'].includes(S.ch.fala);
+  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma || S.janela || (S.qd && S.tela === 'opcoes') || gravando());
   function fecharPaineis() {
+    if (gravando()) pararFala();
     Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
     S.confirma = ''; S.importar = null; S.janela = null; S.qd = null;
   }
@@ -2133,7 +2144,16 @@
       await acao('config', { quadro: q }, q.ligado ? 'Quadro ligado' : 'Quadro desligado');
     } else if (a === 'qd-tempo') {
       const q = quadroDe(); q[el.dataset.b === 'meio' ? 'segundos_meio' : 'segundos'] = Number(el.dataset.v);
+      S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: false };
       await acao('config', { quadro: q }, 'Salvo');
+    } else if (a === 'qd-tempo-outro') {  // 1.59.0: o Outro abre o campo dos segundos
+      S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: true }; render();
+      const i = $(`#qd-outro-${el.dataset.b}`); if (i) i.focus();
+    } else if (a === 'qd-tempo-salvar') {
+      const n = Number(($(`#qd-outro-${el.dataset.b}`) || {}).value);
+      if (!Number.isInteger(n) || n < 5 || n > 3600) { toast('Escolha de 5 a 3600 segundos.'); return; }
+      const q = quadroDe(); q[el.dataset.b === 'meio' ? 'segundos_meio' : 'segundos'] = n;
+      await acao('config', { quadro: q }, `Troca a cada ${tempoTxt(n)}`);
     } else if (a === 'qd-bloco-dobra') {  // 1.56.0: o bloco do Quadro fecha pelo título
       const F = fechadas(), k = el.dataset.v;
       if (F.has(k)) F.delete(k); else F.add(k);
@@ -2465,6 +2485,14 @@
         // 1.57.3 (o dono: "quando clico em nova conversa não deixar focado já na pergunta para abrir o teclado"): só com teclado de verdade
         if (a === 'ch-nova' && !noCelular()) setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
       } catch (err) { toast(err.message); if (a === 'conv-abrir') carregarLista(); }
+    } else if (a === 'conv-apagar-todas') {  // 1.59.0 (o dono: "botão de apagar todos")
+      try {
+        const r = await api.post('conversa/apagar-todas', {}); S.ch.ronda = null; S.ch.rondas = null; S.confirma = '';
+        Object.assign(S.ch, { msgs: r.mensagens || [], conversa: null, lista: r.conversas || [] });
+        render(); toast('Conversas apagadas');
+      } catch (err) { toast(err.message); }
+    } else if (a === 'conv-todas-lado') {  // no computador, a lista da barra lateral: a confirmação na tela das Conversas
+      S.confirma = 'conv-todas'; abrirTela('conversas'); render();
     } else if (a === 'conv-apagar') {
       try {
         const r = await api.post('conversa/apagar', { id: el.dataset.v }); S.ch.ronda = null; S.ch.rondas = null;
@@ -2681,6 +2709,42 @@
 (function (win) {
   if (!win || win.__tecladoCalmo) return;
   win.__tecladoCalmo = true;
+  // Nada abre o teclado sozinho (o dono: "tira de todos os apps essa merda de recurso de abrir automático o teclado"):
+  // no celular, o foco num campo de texto só vem do toque da pessoa nele. O foco que o app põe (ao abrir uma janela, a
+  // Conversa, um formulário) só vale se a pessoa já estava escrevendo: um campo com o foco agora ou há menos de 1 s.
+  const fino = win.matchMedia && win.matchMedia("(hover: none) and (pointer: coarse)");
+  const P = win.HTMLElement && win.HTMLElement.prototype;
+  if (fino && fino.matches && P && P.focus) {
+    let escrevendo = null, saiu = 0, toque = null, toqueEm = 0;
+    const texto = (t) => {
+      if (!t || !t.tagName || t.disabled || t.readOnly) return false;
+      if (t.isContentEditable || t.tagName === "TEXTAREA") return true;
+      return t.tagName === "INPUT" && /^(text|search|email|number|tel|url|password|)$/.test((t.getAttribute("type") || "").toLowerCase());
+    };
+    const alvo = (e) => (e.composedPath && e.composedPath()[0]) || e.target;
+    const pode = () => !!escrevendo || Date.now() - saiu < 1000;
+    // o toque foi no campo, no rótulo dele ou numa área de escrever (data-escrever: a folha do MemorIA, que põe o cursor ali)
+    const tocou = (t) => {
+      if (!toque || Date.now() - toqueEm > 1500) return false;
+      if (toque === t || (t.contains && t.contains(toque))) return true;
+      const r = toque.closest && toque.closest("label");
+      return !!(r && (r.contains(t) || (r.htmlFor && r.htmlFor === t.id))) || !!(toque.closest && toque.closest("[data-escrever]"));
+    };
+    win.addEventListener("pointerdown", (e) => { toque = alvo(e); toqueEm = Date.now(); }, true);
+    win.addEventListener("focusin", (e) => {
+      const t = alvo(e);
+      if (!texto(t)) { escrevendo = null; return; }
+      // o foco que o navegador põe sozinho (a primeira caixa de uma janela que abre) também sai
+      if (!pode() && !tocou(t)) { t.blur(); return; }
+      escrevendo = t;
+    }, true);
+    win.addEventListener("focusout", (e) => { if (texto(alvo(e))) { escrevendo = null; saiu = Date.now(); } }, true);
+    const focar = P.focus;
+    P.focus = function () {
+      if (texto(this) && !pode() && !tocou(this)) return;
+      return focar.apply(this, arguments);
+    };
+  }
   const voltar = () => {
     for (const w of [win.parent, win.top]) {
       try {

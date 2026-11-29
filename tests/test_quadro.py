@@ -57,8 +57,16 @@ class TestQuadro(unittest.TestCase):
             {"nome": "Total de clientes", "valor": "12"}, {"nome": "CPU", "valor": "20%"}, {"nome": "Temperatura da sala", "valor": "23,5 °C"},
             {"nome": "Porta da frente", "valor": Q.estado_txt(ESTADOS[7])}, {"nome": "Caído", "valor": "sem resposta"}, {"nome": "sensor.sumiu", "valor": "não existe mais"}])
 
+    def test_1_59_0_outro_tempo(self):
+        """1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): de 5 segundos a 60 minutos, não só os botões."""
+        self.assertEqual(Q.conferir({"segundos": 45, "segundos_meio": 3600, "listas": []})["segundos"], 45)
+        self.assertEqual((Q.limpar({"segundos": 90})["segundos"], Q.limpar({"segundos": 4})["segundos"]), (90, 60))
+        self.assertEqual([Q.tempo_txt(v) for v in (45, 120, 90)], ["45 s", "2 min", "1 min 30 s"])
+        self.assertIn("troca na esquerda a cada 1 min 30 s", Q.mudar({}, {"segundos": 90}, ESTADOS)[1])
+
     def test_o_que_nao_vale(self):
-        for q, parte in (("x", "formato"), ({"listas": "x"}, "listas"), ({"segundos": 7, "listas": []}, "15 s"), ({"segundos": True, "listas": []}, "15 s"),
+        for q, parte in (("x", "formato"), ({"listas": "x"}, "listas"), ({"segundos": 4, "listas": []}, "de 5 segundos"), ({"segundos": True, "listas": []}, "de 5 segundos"),
+                         ({"segundos": 3601, "listas": []}, "60 minutos"),
                          ({"listas": [{"nome": "", "sensores": ["sensor.a"]}]}, "nome"), ({"listas": [{"nome": "A", "sensores": []}]}, "pelo menos um"),
                          ({"listas": [{"nome": "A", "sensores": ["Sensor X"]}]}, "não é um sensor"), ({"listas": [1]}, "formato"),
                          ({"listas": [{"nome": "A", "sensores": [f"sensor.s{i}" for i in range(9)]}]}, "Até 8"),
@@ -106,8 +114,8 @@ class TestQuadro(unittest.TestCase):
                             ({"lista": "energia", "sensores": ["sensor.cpu"]}, "Não achei"), ({"lista": "energia", "novo_nome": "X"}, "não muda de nome"),
                             ({"lista": "placar", "sensores": ["sensor.geladeira"]}, "não tem sensores"), ({"lista": "Internet2", "automatico": True}, "Não há a lista"),
                             ({"lista": "energia", "bloco": "cima"}, "esquerda ou meio"), ({"bloco": "meio"}, "Falta a lista"),
-                            ({"segundos_meio": 7}, "segundos_meio"),
-                            ({"segundos": 45}, "segundos"), ({"lista": "Nova", "sensores": ["sensor"]}, "Mais de um sensor"),
+                            ({"segundos_meio": 4}, "segundos_meio"),
+                            ({"segundos": 4000}, "segundos"), ({"lista": "Nova", "sensores": ["sensor"]}, "Mais de um sensor"),
                             ({"lista": "Nova", "sensores": ["não existe"]}, "Não achei"), ({"lista": "Nova", "sensores": "x"}, "De 1 a 8")):
             with self.assertRaises(ValueError) as cm:
                 Q.mudar(q, args, ESTADOS)
@@ -166,7 +174,7 @@ class TestEnergia150(unittest.TestCase):
         for q, parte in (({"listas": [{"pronta": "energia", "sensores": ["binary_sensor.porta"]}]}, "só sensores de potência"),
                          ({"listas": [{"pronta": "energia", "sensores": "x"}]}, "Até 40"),
                          ({"listas": [{"pronta": "energia", "sensores": [f"sensor.s{i}" for i in range(41)]}]}, "Até 40"),
-                         ({"listas": [{"pronta": "energia", "bloco": "cima"}]}, "esquerda ou no do meio"), ({"segundos_meio": 7, "listas": []}, "15 s")):
+                         ({"listas": [{"pronta": "energia", "bloco": "cima"}]}, "esquerda ou no do meio"), ({"segundos_meio": 4, "listas": []}, "de 5 segundos")):
             with self.assertRaises(ValueError) as cm:
                 Q.conferir(q)
             self.assertIn(parte, str(cm.exception))

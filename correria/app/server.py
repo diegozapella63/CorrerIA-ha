@@ -574,8 +574,8 @@ MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": T
                                "apagar) ou apagar true. As listas prontas: Energia agora e Energia por cômodo (sensores: só os de potência, até 40; "
                                "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo e o Placar (só mudam de bloco, ligam e desligam).",
                   "entrada": {"type": "object", "properties": {
-                      "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "enum": list(quadro.SEGUNDOS)},
-                      "segundos_meio": {"type": "integer", "enum": list(quadro.SEGUNDOS)},
+                      "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
+                      "segundos_meio": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
                       "lista": {"type": "string", "description": "O nome da lista."},
                       "sensores": {"type": "array", "items": {"type": "string"}, "description": "Os sensores da lista, na ordem: o id (sensor.x) ou o nome."},
                       "automatico": {"type": "boolean", "description": "Numa lista pronta da energia: volta aos aparelhos da Energia do Home Assistant."},
@@ -2216,6 +2216,16 @@ def apagar_conversa(chave, cid):
     return {"mensagens": conversa_tela(chave), "conversa": conversa_aberta(chave), "conversas": conversas_tela(chave)}
 
 
+def apagar_todas(chave):
+    """1.59.0 (o dono: "botão de apagar todos"): todas as conversas da tela desta pessoa saem; a próxima mensagem começa outra."""
+    def mudar(t):
+        t["lista"] = []
+        t["atual"] = None
+    _mudar_tela(chave, mudar)
+    guardar_pendente("tela:" + chave, None)
+    return {"mensagens": [], "conversa": None, "conversas": conversas_tela(chave)}
+
+
 def apps_da_ultima(lista):
     """Os ids dos apps da última resposta da conversa (a da IA com as ferramentas leva os nomes: "InventarIA, ResolvIA")."""
     m = next((m for m in reversed(lista) if m.get("papel") == "ia" and m.get("app")), None)
@@ -3539,7 +3549,7 @@ class Tela(BaseHTTPRequestHandler):
             if p == "/api/ronda":  # 1.18.0: começar, próxima etapa, voltar ou sair
                 pessoa, chave = pessoa_da_tela(self.headers)
                 return self.enviar(200, ronda_passo(c, pessoa, chave))
-            if p in ("/api/conversa/limpar", "/api/conversa/nova", "/api/conversa/abrir", "/api/conversa/apagar"):
+            if p in ("/api/conversa/limpar", "/api/conversa/nova", "/api/conversa/abrir", "/api/conversa/apagar", "/api/conversa/apagar-todas"):
                 RONDAS_ATIVAS.pop(pessoa_da_tela(self.headers)[1], None)  # 1.18.0: a ronda é da conversa em que começou
             if p == "/api/conversa/limpar":  # apaga a conversa aberta (o botão antigo; hoje a lista tem o Apagar de cada uma)
                 chave = pessoa_da_tela(self.headers)[1]
@@ -3552,6 +3562,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, abrir_conversa(pessoa_da_tela(self.headers)[1], str(c.get("id") or "")))
             if p == "/api/conversa/apagar":
                 return self.enviar(200, apagar_conversa(pessoa_da_tela(self.headers)[1], str(c.get("id") or "")))
+            if p == "/api/conversa/apagar-todas":
+                return self.enviar(200, apagar_todas(pessoa_da_tela(self.headers)[1]))
             if p == "/api/mcp/decidir":
                 pessoa, _ = pessoa_da_tela(self.headers)
                 AUT.decidir(c.get("id"), c.get("aprovar") is True, pessoa)

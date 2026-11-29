@@ -1513,6 +1513,13 @@ class TestTela(Base):
         self.assertEqual((json.loads(r)["mensagens"], [x["titulo"] for x in json.loads(r)["conversas"]]), ([], ["Segunda"]))
         st, r = pedir(self.url + "/api/conversa/abrir", "POST", {"id": "nao-existe"}, cab)
         self.assertEqual((st, json.loads(r)["erro"]), (400, "Essa conversa não existe mais."))
+        # 1.59.0 (o dono: "botão de apagar todos")
+        pedir(self.url + "/api/conversa/nova", "POST", {}, cab)
+        pedir(self.url + "/api/conversa", "POST", {"texto": "Terceira"}, cab)
+        st, r = pedir(self.url + "/api/conversa/apagar-todas", "POST", {}, cab)
+        self.assertEqual((st, json.loads(r)["mensagens"], json.loads(r)["conversa"], json.loads(r)["conversas"]), (200, [], None, []))
+        st, r = pedir(self.url + "/api/conversas", cab=cab)
+        self.assertEqual(json.loads(r)["conversas"], [], "nenhuma ficou")
         self.addCleanup(lambda: os.path.exists(S.CONVERSAS_ARQ) and os.remove(S.CONVERSAS_ARQ))
 
     def test_corpo_grande_so_na_conversa(self):

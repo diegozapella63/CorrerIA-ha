@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.59.0
+
+- **Conversas**: o **Apagar todas**, no fim da lista, com a confirmação. A lixeira de cada conversa ficou vermelha, como todo botão que apaga.
+- **Quadro**: no **Trocar a cada**, o **Outro** deixa escrever o tempo, de 5 segundos a 60 minutos.
+- O editor do quadro e o da ronda sem o **Cancelar**: o X e o Voltar fecham.
+- Gravando na Conversa, o **Voltar** do celular só para de gravar.
+- O teclado só abre quando você toca num campo. Abrir uma janela, a Conversa ou um formulário não abre mais o teclado sozinho.
+
 ## 1.58.0
 
 - Cada ronda tem um **Objetivo**: uma frase que diz para que ela serve. Ele aparece no cartão da ronda e muda no editor, logo embaixo do Nome. As rondas prontas já vêm com o delas.
