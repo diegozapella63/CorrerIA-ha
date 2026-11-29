@@ -137,6 +137,9 @@ textarea.inp { resize: vertical; min-height: 84px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1px solid var(--line-2); background: var(--card-2); color: var(--text); min-height: 48px; }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
 .btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+/* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
+button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.54.0 (PADROES.md: "o certo é ter cor só na parte importante"): o contorno na cor das linhas, o texto na cor do texto;
    só o .pri é cheio na cor do app. O que apaga, em vermelho */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
@@ -306,6 +309,9 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .dados-acoes.dois .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 @media (max-width: 359px) { .dados-acoes.dois .btn svg { display: none; } }
 @media (min-width: 1000px) { .dados-acoes { grid-template-columns: 280px; justify-content: end; } .dados-acoes.dois { grid-template-columns: 280px 280px; } }
+/* 1.64.0 (o dono: "Deixa aquele botão de salvar assim preenchendo a largura da tela que já fica top"): numa janela, os botões
+   na largura dela, também no computador (os 280 px à direita são dos cartões da tela) */
+@media (min-width: 1000px) { .janela .dados-acoes { grid-template-columns: 1fr; justify-content: stretch; } .janela .dados-acoes.dois { grid-template-columns: 1fr 1fr; } }
 .dados-conf p { margin: 0 0 10px; overflow-wrap: anywhere; }
 ul.zips { list-style: none; margin: 14px 0 0; padding: 0; }
 ul.zips li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -989,6 +995,10 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
   body.lado .ch-ronda-esc.tela > .ch-ronda-op.com-onde { grid-column: 1 / -1; }
   body.lado .ronda-cols .dados-acoes.dois { grid-template-columns: 1fr 1fr; justify-content: stretch; }
   body.lado .ronda-cols .ronda-card .acoes .btn { width: 100%; }
+  /* 1.64.0 (o dono: "deixa os botões e o avisar sem esta ronda sempre ancorado na parte de baixo, para que entre as linhas os
+     botões fiquem alinhados"): o cartão da ronda em coluna, com o Editar, o Começar e o aviso embaixo */
+  body.lado .ronda-cols > .ronda-card:not(.fechada) { display: flex; flex-direction: column; }
+  body.lado .ronda-cols > .ronda-card > .dados-acoes { margin-top: auto; }
   /* o Verificar de novo e o Conferir com a Meta (o padrão do Adicionar na memória): numa linha embaixo, à direita, 280 px */
   #ia .btn.larga, #falar .btn.larga, #whatsapp .btn.larga { display: flex; width: 280px; margin-left: auto; }
 }
@@ -997,3 +1007,18 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .janela:focus { outline: none; }
 .janela button:focus-visible, .janela [role="radio"]:focus-visible, #app button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+
+/* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
+   Fechar tudo (o dobrartudo.js, o mesmo em todos os apps), na cor do app, sem caixa, à direita */
+.dobrar-linha { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+.dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dobrar-tudo[hidden] { display: none; }
+
+/* o Verificar de novo fora do quadro recuado (o dono: "Botões devem ter a mesma largura") */
+.sub-op + .dados-acoes { margin-top: 12px; }
+
+/* O X no fim de toda busca (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; o PADROES.md): o do próprio
+   campo, à vista com algo escrito, também com o teclado fechado; onde o app desenha o X dele, o do campo fica escondido */
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 36px; margin: -8px -10px -8px 4px; opacity: 1; pointer-events: auto; cursor: pointer; background: var(--muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; }
+.busca-rapida input::-webkit-search-cancel-button { display: none; }

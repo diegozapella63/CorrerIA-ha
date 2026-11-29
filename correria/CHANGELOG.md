@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.64.0
+
+- **Abrir tudo e Fechar tudo** nas Configurações, nos Quadros, nas Rondas, nos Gráficos e nas janelas de editar uma ronda ou um quadro: um toque fecha ou abre todos os cartões, grupos e campos.
+- Nas janelas, no computador, o **Salvar** e os outros botões ocupam a largura da janela.
+- No computador, em **Mais › Rondas**, o Editar, o Começar e o aviso ficam embaixo de cada cartão, alinhados entre as duas colunas.
+- **Nova ronda**, **Novo quadro**, **Adicionar etapa**, **Adicionar na memória**, **Nova conversa** e o **Adicionar** das perguntas prontas ficam em laranja, a cor de criar algo novo em todos os apps.
+- O **Verificar de novo** da IA fica no fim do cartão, do mesmo tamanho e alinhado com os outros botões.
+- Todo campo de busca tem o X no fim: aparece assim que você escreve e limpa num toque.
+
 ## 1.63.7
 
 - Rondas: a etapa **Garantias vencendo** só aparece com o **Controlar garantia** ligado no InventarIA (Opções › Garantia).
