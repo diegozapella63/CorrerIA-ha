@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.62.0
+
+- **No computador** (tela de 1000 px ou mais):
+  - A barra lateral ganhou **Rondas**, que abre a escolha da ronda.
+  - Na escolha da ronda e em Mais › Rondas, os cartões ficam em duas colunas.
+  - O campo **Procurar nas conversas** fica na barra lateral, embaixo de Conversas.
+  - O **Apagar todas** da barra lateral pergunta ali mesmo, sem abrir a tela das conversas.
+  - O **Verificar de novo** e o **Conferir com a Meta** ficam numa linha embaixo, à direita, do tamanho do Adicionar na memória.
+
 ## 1.61.4
 
 - A escolha da ronda mostra o **objetivo** de cada ronda, como em Mais › Rondas.

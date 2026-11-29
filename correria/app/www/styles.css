@@ -959,3 +959,23 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .sair-caixa { width: 100%; max-width: 420px; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .sair-caixa .jn-cab { margin-bottom: 8px; }
 .sair-caixa p { margin: 0 0 16px; color: var(--text-2); }
+
+/* 1.62.0 (o dono, com o computador): na barra lateral, a busca das conversas e a pergunta do Apagar todas; as rondas em
+   duas colunas (Mais › Rondas e a escolha da ronda) */
+.side-busca { padding: 0 2px 8px; }
+.side-busca .busca-rapida { margin: 0; }
+.side-busca .vazio { display: none; }
+.side-item .sl-trecho { color: var(--muted); font-size: 12.5px; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-conf { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.side-conf p { margin: 0 0 10px; font-weight: 500; }
+.side-conf-bts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.side-conf-bts .btn { width: 100%; min-width: 0; padding-left: 8px; padding-right: 8px; }
+@media (min-width: 1000px) {
+  body.lado .ronda-cols, body.lado .ch-ronda-esc.tela { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; margin-bottom: 18px; }
+  body.lado .ronda-cols > .card, body.lado .ch-ronda-esc.tela > .card { margin: 0; }
+  body.lado .ch-ronda-esc.tela > :not(.ch-ronda-op), body.lado .ronda-cols > :only-child { grid-column: 1 / -1; }
+  body.lado .ronda-cols .dados-acoes.dois { grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  body.lado .ronda-cols .ronda-card .acoes .btn { width: 100%; }
+  /* o Verificar de novo e o Conferir com a Meta (o padrão do Adicionar na memória): numa linha embaixo, à direita, 280 px */
+  #ia .btn.larga, #falar .btn.larga, #whatsapp .btn.larga { display: flex; width: 280px; margin-left: auto; }
+}

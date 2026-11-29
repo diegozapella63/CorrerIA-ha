@@ -1047,7 +1047,7 @@
     // 1.60.0 (o dono: "busca rápida de uma ronda"): o campo no alto filtra os cartões pelo nome, o objetivo e as etapas
     return `${topoTela('Rondas', 'Mais')}
       ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.') : ''}
-      ${cartoes}
+      ${L && L.length ? `<div class="ronda-cols">${cartoes}</div>` : cartoes}
       ${suas}`;
   }
   // 1.36.0 (o dono: "aviso e última ronda deve ficar em configurações, na parte de opções"; "e a opção de modo avançado
@@ -1309,7 +1309,7 @@
   // 1.57.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o raio no quadrado inclinado), na cor do app
   const ICONE_APP = '<svg class="app-ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="13" transform="rotate(-8 32 32)" fill="var(--accent)"/><path d="M35 14 19 35h12l-2 15 16-21H33l2-15z" fill="#1a1206" stroke="#1a1206" stroke-width="2" stroke-linejoin="round"/></svg>';
   const tituloTela = titulo => `${ICONE_TELA[titulo] ? `<span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}`;
-  const topoTela = (titulo, volta) => `<header class="cab-tela"><button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button><h1>${tituloTela(titulo)}</h1></header>`;
+  const topoTela = (titulo, volta) => `<header class="cab-tela">${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1>${tituloTela(titulo)}</h1></header>`;
   function sobre(e) {
     const aqui = r => r === 'CorrerIA-ha';
     return `${topoTela('Sobre', 'Mais')}
@@ -1787,12 +1787,14 @@
     if (q && !(S.convAchadas && S.convAchadas.q === q)) setTimeout(procurarConversas, 0);  // voltou à tela com algo escrito
     return `${topoTela('Conversas', 'Conversa')}<div class="conv-pag">
       <button class="btn pri larga" data-a="ch-nova">${ic('nova', 'ic-s')}Nova conversa</button>
-      ${L && L.length > 1 ? campoBusca('conv', 'Procurar nas conversas') : ''}<div id="conv-corpo">${listaConversas()}</div></div>`;
+      ${L && L.length > 1 && !lateral() ? campoBusca('conv', 'Procurar nas conversas') : ''}<div id="conv-corpo">${listaConversas()}</div></div>`;
   }
   // 1.61.0: só a lista é desenhada de novo (o campo da busca fica, com o teclado aberto)
   function pintarConversas() {
     const c = document.getElementById('conv-corpo');
     if (c) c.innerHTML = listaConversas();
+    const l = document.getElementById('lado-corpo');  // 1.62.0: a lista da barra lateral também
+    if (l && lateral()) l.innerHTML = ladoLista(!S.tela || S.tela === 'conversas');
   }
   let convTimer = 0;
   function procurarConversas() {
@@ -1829,15 +1831,40 @@
     if (comIA && S.ch.lista === undefined && !carregandoLista) carregarLista();
     const t = S.tela, naConversa = !t || t === 'conversas', L = S.ch.lista || [];
     const link = (k, n, i, on) => `<button class="side-link" data-a="lado-ir" data-v="${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`;
+    // 1.62.0 (o dono: "no caso do correria o ronda que é para deixar na lateral em telas grandes é esse aqui", a escolha da ronda)
+    const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
+    const rondas = comRondas ? `<button class="side-link" data-a="rondas-lado"${naEscolha ? ' aria-current="page"' : ''}>${ic('ronda')}<span>Rondas</span></button>` : '';
+    // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
+    const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
+    const fid = foco && foco.id, pos = foco && foco.selectionStart;
     el.innerHTML = `<div class="side-brand"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></div>
-      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' : !!t)}</nav>
+      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha : !!t)}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
-      <div class="side-lista">${S.ch.lista === undefined ? '<p class="side-vazio">Carregando…</p>' : !L.length ? '<p class="side-vazio">Nenhuma conversa ainda.</p>'
-        : L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}"${on ? ' aria-current="page"' : ''}>
-          <span class="sl-nome">${esc(x.titulo)}</span><small>${esc(quando(x.atualizada))}</small></button>
-          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('')}
-        ${L.length ? `<button class="side-todas" data-a="conv-todas-lado">${ic('trash', 'ic-s')}<span>Apagar todas</span></button>` : ''}</div>` : '<div class="side-lista"></div>'}
+      ${L.length > 1 || buscaTxt('conv') ? `<div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>` : ''}
+      <div class="side-lista" id="lado-corpo">${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
       <p class="side-foot">CorrerIA ${esc((S.e && S.e.versao) || '')}</p>`;
+    if (fid) { const i = document.getElementById(fid); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) { /* sem cursor */ } } }
+  }
+  /* 1.62.0 (o dono: "em tela cheia o apagar todas abriu a tela de conversas, em tela cheia ele não deve abrir a tela de
+     conversas e só perguntar se quer apagar, e o campo de procurar nas conversas deve estar direto no [bloco] da esquerda
+     na parte de conversas"): a lista da barra lateral, com a busca (as achadas pelo servidor) e a pergunta do Apagar todas */
+  function ladoLista(naConversa) {
+    const q = semAcento(buscaTxt('conv')), achadas = q && S.convAchadas && S.convAchadas.q === q ? S.convAchadas.lista : null;
+    if (q && !achadas) return '<p class="side-vazio">Procurando…</p>';
+    if (q && !achadas.length) return '<p class="side-vazio">Nenhuma conversa com isso.</p>';
+    const L = achadas || S.ch.lista;
+    if (L === undefined) return '<p class="side-vazio">Carregando…</p>';
+    if (!L.length) return '<p class="side-vazio">Nenhuma conversa ainda.</p>';
+    const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}"${on ? ' aria-current="page"' : ''}>
+          <span class="sl-nome">${esc(x.titulo)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
+          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('');
+    if (achadas) return itens;
+    const n = L.length;
+    return itens + (S.ladoTodas
+      ? `<div class="side-conf" role="group" aria-label="Apagar todas"><p>Apagar ${n === 1 ? 'a conversa' : `as ${n} conversas`}?</p>
+          <div class="side-conf-bts"><button class="btn out" data-a="lado-todas-nao">${ic('x', 'ic-s')}Cancelar</button>
+          <button class="btn perigo" data-a="conv-apagar-todas">${ic('trash', 'ic-s')}Apagar</button></div></div>`
+      : `<button class="side-todas" data-a="conv-todas-lado">${ic('trash', 'ic-s')}<span>Apagar todas</span></button>`);
   }
   function carregarLista() {
     carregandoLista = true;
@@ -2086,11 +2113,12 @@
     S.tela = '';
   }
   function telaEscolhaRonda() {
-    return `${topoTela('Rondas', S.rondaDaConversa ? 'Conversa' : 'Rondas')}${S.ch.rondas ? blocoRondas(true) : ''}`;
+    return `${topoTela('Rondas', S.rondaDoLado && lateral() ? '' : S.rondaDaConversa ? 'Conversa' : 'Rondas')}${S.ch.rondas ? blocoRondas(true) : ''}`;
   }
-  async function abrirRondas() {
+  async function abrirRondas(de) {
     const c = S.ch;
-    S.rondaDaConversa = true;
+    S.rondaDaConversa = de === 'lado' ? false : true;  // 1.62.0: da barra lateral, escolhida a ronda, a entrada vira a da Conversa
+    S.rondaDoLado = de === 'lado';
     abrirTela('ronda-escolha');
     Object.assign(c, { rondas: { aberto: true, lista: null, livre: '' }, rapidas: false, editando: null, menu: false });
     render();
@@ -2432,6 +2460,7 @@
     } else if (a === 'ronda-comecar') {  // da tela Rondas: vai para a Conversa e começa (ou abre a escolha do cômodo)
       const id = el.dataset.v, escolher = !!el.dataset.escolher, r = (S.rondas || []).find(x => x.id === id);
       if (escolher) {  // 1.50.0: a escolha do cômodo numa tela dela; escolhido, a Conversa
+        S.rondaDoLado = false;
         abrirTela('ronda-escolha');
         S.ch.rondas = { aberto: true, lista: (S.rondas || []).filter(x => x.id === id), livre: '' };
         render();
@@ -2698,12 +2727,16 @@
       } catch (err) { toast(err.message); if (a === 'conv-abrir') carregarLista(); }
     } else if (a === 'conv-apagar-todas') {  // 1.59.0 (o dono: "botão de apagar todos")
       try {
-        const r = await api.post('conversa/apagar-todas', {}); S.ch.ronda = null; S.ch.rondas = null; S.confirma = '';
+        const r = await api.post('conversa/apagar-todas', {}); S.ch.ronda = null; S.ch.rondas = null; S.confirma = ''; S.ladoTodas = false;
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: null, lista: r.conversas || [] });
         render(); toast('Conversas apagadas');
       } catch (err) { toast(err.message); }
-    } else if (a === 'conv-todas-lado') {  // no computador, a lista da barra lateral: a confirmação na tela das Conversas
-      S.confirma = 'conv-todas'; abrirTela('conversas'); render();
+    } else if (a === 'conv-todas-lado') {  // 1.62.0: no computador, a pergunta ali mesmo, na barra lateral
+      S.ladoTodas = true; render();
+    } else if (a === 'lado-todas-nao') {
+      S.ladoTodas = false; render();
+    } else if (a === 'rondas-lado') {  // 1.62.0: as Rondas da barra lateral, a escolha da ronda
+      if (S.tela !== 'ronda-escolha') abrirRondas('lado');
     } else if (a === 'conv-apagar') {
       try {
         const r = await api.post('conversa/apagar', { id: el.dataset.v }); S.ch.ronda = null; S.ch.rondas = null;

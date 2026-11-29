@@ -2694,6 +2694,59 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.assertIsNone(p2.evaluate("() => window.__haTema.doHA"), tema)
             self.assertEqual((p2.evaluate(fundo), p2.evaluate(cartao)), (f, c), tema)
 
+    def test_1_62_rondas_e_conversas_na_lateral(self):
+        """1.62.0 (o dono: "o ronda que é para deixar na lateral em telas grandes é esse aqui"; "não seria interessante em
+        telas grandes criar 2 colunas"; "em tela cheia o apagar todas abriu a tela de conversas… só perguntar se quer apagar,
+        e o campo de procurar nas conversas deve estar direto no [bloco] da esquerda"): no computador, as Rondas na lateral
+        abrem a escolha da ronda, em duas colunas; o Apagar todas pergunta ali mesmo; a busca das conversas fica na lateral."""
+        from tests.test_rondas import AppDaRonda, ferr, COM_COMODO
+        for app, nome, lista, resp in (
+                ("resolvia", "ResolvIA", [ferr("tarefas", COM_COMODO)], {"tarefas": "1 tarefa: Trocar a lâmpada (hoje)."}),
+                ("inventario", "InventarIA", [ferr("resumo"), ferr("buscar_itens", COM_COMODO)],
+                 {"resumo": {"comodos": [{"nome": "Sala"}, {"nome": "Cozinha"}], "opcoes": {"consumiveis": False}}, "buscar_itens": "2 itens."})):
+            a = AppDaRonda(nome, lista, resp)
+            self.addCleanup(a.fechar)
+            a.publicar(S.SHARE_DIR, app)
+        self.addCleanup(S._gravar_tela, "_", [])
+        self.abrir()
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.wait_for_selector("#lado .side-nav")
+        for t in ("lâmpada da sala", "itens da cozinha"):
+            self.pg.click('#lado [data-a="ch-nova"]')
+            self.pg.fill("#ch-txt", t)
+            self.pg.keyboard.press("Enter")
+            self.pg.wait_for_function("(t) => [...document.querySelectorAll('#lado .sl-nome')].some(e => e.textContent === t)", arg=t)
+        # a busca na lateral, sem a tela das Conversas
+        self.assertEqual(self.pg.locator("#lado #busca-conv").count(), 1, "o campo de procurar na lateral")
+        self.pg.fill("#lado #busca-conv", "cozinha")
+        self.pg.wait_for_function("document.querySelectorAll('#lado .side-conv').length === 1")
+        self.assertEqual(self.texto("#lado .side-conv .sl-nome"), "itens da cozinha")
+        self.pg.click('#lado [data-a="busca-limpar"]')
+        self.pg.wait_for_function("document.querySelectorAll('#lado .side-conv').length === 2")
+        # o Apagar todas pergunta ali mesmo; o Cancelar volta
+        self.pg.click('#lado [data-a="conv-todas-lado"]')
+        self.pg.wait_for_selector("#lado .side-conf")
+        self.assertEqual(self.pg.locator("#ch-txt").count(), 1, "continua na Conversa")
+        self.assertEqual(self.texto("#lado .side-conf p"), "Apagar as 2 conversas?")
+        self.pg.click('#lado [data-a="lado-todas-nao"]')
+        self.assertEqual(self.pg.locator("#lado .side-conf").count(), 0)
+        self.pg.click('#lado [data-a="conv-todas-lado"]')
+        self.pg.click('#lado .side-conf [data-a="conv-apagar-todas"]')
+        self.pg.wait_for_selector("#lado .side-vazio")
+        # as Rondas da lateral: a escolha da ronda, em duas colunas, sem o Voltar
+        self.pg.click('#lado [data-a="rondas-lado"]')
+        self.pg.wait_for_selector(".ch-ronda-onde .btn")
+        self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Rondas")
+        self.assertEqual((self.texto("h1"), self.pg.locator(".cab-tela .voltar").count()), ("Rondas", 0))
+        cards = self.pg.locator(".ch-ronda-esc.tela > .ch-ronda-op")
+        if cards.count() > 1:
+            a, b = cards.nth(0).bounding_box(), cards.nth(1).bounding_box()
+            self.assertEqual((round(a["y"]), round(a["width"])), (round(b["y"]), round(b["width"])), "duas colunas, do mesmo tamanho")
+        self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-rondas-lateral.png"), full_page=True)
+        self.pg.click('.ch-ronda-onde .btn >> text=Sala')
+        self.pg.wait_for_selector(".ch-ronda")
+        self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Conversa")
+
     def test_no_computador_a_barra_lateral(self):
         """1.8.0: no computador (1000 px ou mais), a barra lateral da família em todas as telas: o app, Conversa e Mais, as
         conversas (a aberta marcada, a Nova conversa no +) e a versão; a Conversa com o resto da tela, as outras no meio. No
@@ -2703,7 +2756,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.pg.wait_for_selector("#lado .side-nav")
         self.assertEqual(self.texto("#lado .side-brand"), "CorrerIA")
-        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Mais"])
+        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Rondas", "Mais"])
         self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Conversa")
         for bt in ("conversas", "ch-nova", "mais"):
             self.assertEqual(self.pg.locator(f'.cab-bts [data-a="{bt}"]').count(), 0, f"sem o {bt} no alto: está na lateral")
