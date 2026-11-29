@@ -39,7 +39,9 @@ FERRAMENTAS = [
                   "exposto ao Assist.",
      "entrada": {"type": "object", "properties": {"pedido": {"type": "string", "description": "O pedido, como a pessoa falou."}},
                  "required": ["pedido"], "additionalProperties": False},
-     "grava": True, "apaga": False},
+     # 1.69.0 (o dono: "para as coisas da casa não deve pedir autorização… se pedi para ligar, deve ligar e avisar que ligou"):
+     # direto: o CorrerIA faz assim que a IA chama, sem o sim (ia.na_hora)
+     "grava": True, "apaga": False, "direto": True},
     {"nome": "estado", "titulo": "Ver como está a casa",
      "descricao": "Como estão as coisas da casa no Home Assistant (luzes, tomadas, cortinas, ar, sensores de temperatura, "
                   "portas…): o nome, o estado e o id. busca: palavras do nome (\"luz da sala\", \"temperatura\", \"porta\"); "

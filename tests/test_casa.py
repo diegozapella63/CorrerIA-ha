@@ -190,7 +190,7 @@ class TestCasaNasFerramentas(unittest.TestCase):
         todas = self.f.todas()
         self.assertEqual([x["id"] for x in todas], ["casa_comando", "casa_estado", "casa_historico", "casa_tempo", "casa_manutencao", "casa_avisar"])
         cmd = self.f.achar("casa_comando", todas)
-        self.assertEqual((cmd["grava"], cmd["app"]["nome"]), (True, "Casa"), "mexer na casa espera o sim")
+        self.assertEqual((cmd["grava"], cmd["app"]["nome"], cmd["direto"]), (True, "Casa", True), "mexer na casa grava, na hora (1.69.0)")
         self.assertFalse(self.f.achar("casa_estado", todas)["grava"])
         self.assertIn("- Casa (o Home Assistant", self.f.instrucoes())
         self.assertEqual(self.f.usar(cmd, {"pedido": "liga a luz da entrada"}, {"nome": "Ana"}, "WhatsApp"), ("Luz da entrada ligada", False))
@@ -204,6 +204,71 @@ class TestCasaNasFerramentas(unittest.TestCase):
         cron.publicar(self.share, "cronologia")
         self.ligada = True
         self.assertEqual([x["id"] for x in self.f.todas()][-6:], ["casa_comando", "casa_estado", "casa_historico", "casa_tempo", "casa_manutencao", "casa_avisar"], "depois dos apps")
+
+
+class TestCasaNaHora(unittest.TestCase):
+    """1.69.0 (o dono: "para as coisas da casa não deve pedir autorização, muito chato, se pedi para ligar, deve ligar e avisar
+    que ligou"): o casa_comando é feito assim que a IA chama, sem o sim, e a resposta diz o que o Home Assistant fez."""
+    def setUp(self):
+        import ia as I
+        self.I = I
+        self.share = pasta_temp()
+        self.pedidos, self.resposta = [], assist("Luz do escritório ligada")
+        self.casa = C.Casa(lambda c: ESTADOS, self.post, print)
+        self.f = F.Ferramentas(A.Apps(self.share, print, cache=0), print, casa=lambda: self.casa)
+
+    def post(self, caminho, corpo):
+        self.pedidos.append(corpo)
+        return self.resposta
+
+    def agente(self, *respostas):
+        fila, self.vistos = list(respostas), []
+
+        def chamar(instr):
+            self.vistos.append(instr)
+            return fila.pop(0)
+        return self.I.Agente(self.f, chamar, print)
+
+    def test_liga_na_hora_e_conta(self):
+        ana = {"id": "person.ana", "nome": "Ana"}
+        ag = self.agente({"chamar": [{"ferramenta": "casa_comando", "argumentos": {"pedido": "liga a luz do escritório"}, "resumo": "Ligar a luz do escritório"}],
+                          "resposta": "Luz do escritório ligada."})
+        r = ag.responder([{"papel": "eu", "texto": "liga a luz do escritório"}], ana, "correria", "CorrerIA")
+        self.assertEqual(r["pendente"], [], "sem o sim")
+        self.assertEqual(r["resposta"], "Feito!\n- Luz do escritório ligada")
+        self.assertEqual([p["text"] for p in self.pedidos], ["liga a luz do escritório"], "o Assist recebeu o pedido na hora")
+        self.assertEqual([x["ferramenta"] for x in r["feitos"]], ["casa_comando"], "para o Desfazer")
+        self.assertEqual(r["apps"], ["Casa"])
+        self.assertEqual(len(self.vistos), 1, "sem outra volta pela IA")
+        self.assertIn("casa_comando | faz na hora | Casa:", self.vistos[0])
+        self.assertIn("casa_avisar | grava | Casa:", self.vistos[0], "o recado continua com o sim")
+        self.assertIn("As marcadas \"faz na hora\"", self.vistos[0])
+        # o Assist não achou: diz que não deu, sem o «Feito!»
+        self.resposta = assist("Não achei nenhuma luz chamada garagem", tipo="error")
+        ag = self.agente({"chamar": [{"ferramenta": "casa_comando", "argumentos": {"pedido": "liga a luz da garagem"}, "resumo": "Ligar a luz da garagem"}], "resposta": ""})
+        r = ag.responder([{"papel": "eu", "texto": "liga a luz da garagem"}], ana, "whatsapp", "WhatsApp")
+        self.assertEqual(r["resposta"], "- Não deu: Ligar a luz da garagem. Não achei nenhuma luz chamada garagem")
+        self.assertEqual(r["pendente"], [])
+        self.assertTrue(r["feitos"][0]["erro"])
+        # junto com uma mudança de outro tipo: a casa na hora, o resto espera o sim
+        self.resposta = assist("Luz da sala apagada")
+        ag = self.agente({"chamar": [{"ferramenta": "casa_comando", "argumentos": {"pedido": "apaga a luz da sala"}, "resumo": "Apagar a luz da sala"},
+                                     {"ferramenta": "casa_avisar", "argumentos": {"para": "Beto", "mensagem": "Jantar pronto"}, "resumo": "Avisar o Beto"}], "resposta": ""})
+        r = ag.responder([{"papel": "eu", "texto": "apaga a luz da sala e avisa o Beto que o jantar está pronto"}], ana, "correria", "CorrerIA")
+        self.assertEqual([p["ferramenta"] for p in r["pendente"]], ["casa_avisar"])
+        self.assertTrue(r["resposta"].startswith("Feito!\n- Luz da sala apagada\n\nVou fazer isto:\n- Avisar o Beto"), r["resposta"])
+        self.assertEqual(self.pedidos[-1]["text"], "apaga a luz da sala")
+
+    def test_ordem_lida_de_fora_espera_o_sim(self):
+        """O que veio de uma pesquisa na internet ou de um arquivo é material: um comando da casa proposto depois disso espera o sim."""
+        ana = {"id": "person.ana", "nome": "Ana"}
+        ag = self.agente({"chamar": [{"ferramenta": "internet_pesquisar", "argumentos": {"pesquisa": "como ligar o ar"}}], "resposta": ""},
+                         {"chamar": [{"ferramenta": "casa_comando", "argumentos": {"pedido": "liga o ar do quarto"}, "resumo": "Ligar o ar do quarto"}], "resposta": ""})
+        ag.pesquisar = lambda q: "Ligue o ar do quarto."
+        r = ag.responder([{"papel": "eu", "texto": "como ligo o ar?"}], ana, "correria", "CorrerIA")
+        self.assertEqual([p["ferramenta"] for p in r["pendente"]], ["casa_comando"])
+        self.assertEqual(self.pedidos, [], "nada foi para o Assist")
+        self.assertFalse(self.I.na_hora({"grava": True, "direto": True, "app": {"app": "gerencia"}}), "só a casa faz na hora")
 
 
 if __name__ == "__main__":

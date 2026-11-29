@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.69.0
+
+- Mexer na casa pela conversa ou pelo WhatsApp («liga a luz do escritório», «fecha a cortina») não pede mais o **Sim**: o CorrerIA faz na hora e conta o que o Home Assistant fez (na tela, com o **Desfazer** embaixo). O recado para o celular de alguém e as mudanças nos apps continuam esperando o Sim.
+
 ## 1.68.0
 
 - **Quadros prontos** no **Novo quadro**: Clima da casa, Luzes acesas, Portas e janelas e Baterias fracas, do Home Assistant, e um de cada app ligado: Tarefas, Agenda de hoje, Anotações, Contas, Consumíveis e garantias, Compras e Filmes, séries e jogos. Um toque escolhe; depois, dá para apagar.

@@ -1209,6 +1209,9 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente):
         guardar_pendente(chave, r["pendente"])
     if r.get("arquivo"):
         CANAL.arquivo = True  # 1.26.0: a resposta usou o arquivo da conversa: a tela mostra qual
+    feitos = [x for x in r.get("feitos") or [] if not x.get("erro")]
+    if feitos:  # 1.69.0: a casa fez na hora, sem o sim: o Desfazer vale como depois de um sim
+        CANAL.feitos = [{k: x[k] for k in ("ferramenta", "argumentos", "resumo", "resultado")} for x in feitos]
     return r["resposta"], r["apps"], bool(r["pendente"])
 
 
