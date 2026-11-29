@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.56.0
+
+- **Sensores**: só aparecem os que valem para o que está ligado. Sem o WhatsApp, o sensor do WhatsApp sai da lista e do Home Assistant; sem o WhatsApp e sem o conector MCP, o cartão some.
+- **Quadro**: o botão no fim da lista se chama **Novo quadro**. Na janela, cada campo fecha pelo título (menos o nome), com o escolhido ao lado, como nos outros apps; os títulos dos campos e as escolhas ficam no tamanho dos outros apps.
+- **Quadro**, com os blocos da Tela cheia: cada bloco tem o ícone ao lado do nome e, embaixo, quantos aparecem e de quanto em quanto troca. Um toque no nome fecha o bloco; o aparelho lembra.
+- **Memória da IA**: o **Salvar** fica na largura do cartão, como os outros botões, e o «Nada ainda» saiu.
+
 ## 1.55.1
 
 - A **Energia por cômodo** volta às barras de antes; a rosca fica só na **Energia agora**.

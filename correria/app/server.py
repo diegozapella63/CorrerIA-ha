@@ -1573,6 +1573,13 @@ def validade_certificado(caminho):
         return None, ""
 
 
+def sensores_validos(c):
+    """1.56.0 (o dono: "sensor de whats não pode aparecer aqui se a integração whats era desligada"): o do WhatsApp só com o
+    WhatsApp ligado; o do certificado com o WhatsApp ou o conector MCP (os dois usam a porta pública, com o certificado)."""
+    wa = wa_ligado(c)
+    return [x for x, vale in (("sensor.correria_certificado", wa or c["mcp"]), ("binary_sensor.correria_whatsapp", wa)) if vale]
+
+
 def estados_sensores(agora=None):
     agora = agora or datetime.now(timezone.utc)
     c = ler_config()
@@ -1591,7 +1598,8 @@ def estados_sensores(agora=None):
         "friendly_name": "CorrerIA: WhatsApp", "device_class": "connectivity", "icon": "mdi:whatsapp",
         "nome": (ESTADO["conta"] or {}).get("nome") or None, "respondendo": on and c["ligado"], "erro": erro or None,
         "conferido_em": ESTADO["conta_em"], "ultima_mensagem": ESTADO["ultimo_webhook"]}}
-    return {"sensor.correria_certificado": cert, "binary_sensor.correria_whatsapp": wpp}
+    validos = sensores_validos(c)
+    return {k: v for k, v in (("sensor.correria_certificado", cert), ("binary_sensor.correria_whatsapp", wpp)) if k in validos}
 
 
 def publicar_sensores(forcar=False):
@@ -1606,8 +1614,14 @@ def publicar_sensores(forcar=False):
         if not forcar and sig == _sensores["sig"] and time.time() - _sensores["em"] < 900:
             return
         try:
+            # o que deixou de valer (o WhatsApp ou o conector desligado) sai do Home Assistant
+            for ent in SENSORES:
+                if ent not in corpos and ent in _sensores.setdefault("pub", set(SENSORES)):
+                    _tirar_sensor(ent)
+                    _sensores["pub"].discard(ent)
             for ent, corpo in corpos.items():
                 ha_post("/states/" + ent, corpo)
+                _sensores["pub"].add(ent)
             _sensores.update(sig=sig, em=time.time(), erro=False)
         except (urllib.error.URLError, OSError, ValueError) as e:
             if not _sensores["erro"]:
@@ -1615,17 +1629,21 @@ def publicar_sensores(forcar=False):
             _sensores.update(sig=None, erro=True)
 
 
+def _tirar_sensor(ent):
+    req = urllib.request.Request(HA_API + "/states/" + ent, method="DELETE", headers={"Authorization": f"Bearer {TOKEN}"})
+    try:
+        urllib.request.urlopen(req, timeout=10).read()
+    except (urllib.error.URLError, OSError):
+        pass  # já não existia, ou o Home Assistant está fora: some no próximo reinício
+
+
 def remover_sensores():
     if not TOKEN:
         return
     with _sensores_trava:
-        _sensores.update(sig=None, em=0.0)
+        _sensores.update(sig=None, em=0.0, pub=set())
         for ent in SENSORES:
-            req = urllib.request.Request(HA_API + "/states/" + ent, method="DELETE", headers={"Authorization": f"Bearer {TOKEN}"})
-            try:
-                urllib.request.urlopen(req, timeout=10).read()
-            except (urllib.error.URLError, OSError):
-                pass  # já não existia, ou o Home Assistant está fora: some no próximo reinício
+            _tirar_sensor(ent)
 
 
 def rodada_sensores(agora=None):
@@ -1966,7 +1984,7 @@ def estado():
                 "pedidos": AUT.abertos() if c["mcp"] else [], "conexoes": AUT.conexoes()},
         "ia": ESTADO["ia"] or {"ok": None, "erro": "", "em": None, "simulada": AGENTE.simulada, "nome": nome_da_ia(c)},
         "ias": {"lista": ias_ha(), "escolhida": c["ia_entidade"], "pesquisa": c["ia_pesquisa"]},
-        "sensores": {"ligado": c["sensores"]},
+        "sensores": {"ligado": c["sensores"], "lista": sensores_validos(c)},
         # 1.5.0: a casa do Home Assistant (o Assist); disponivel: só dentro do Home Assistant
         # 1.46.0: o preço do kWh é o da Conta de luz do GerencIA (kwh_gerencia: o GerencIA está ligado aqui)
         "casa": {"ligado": c["casa"], "disponivel": bool(TOKEN), "kwh_preco": kwh_do_gerencia(),

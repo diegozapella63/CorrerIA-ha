@@ -102,6 +102,22 @@ body[data-tela="conversa"]:not(.cheia) .cab { position: sticky; top: 0; z-index:
 /* ---------- campos e botões */
 .campo { margin-bottom: 16px; }
 .campo > label { display: block; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
+/* 1.56.0: na janela, cada campo fecha pelo título (como nos outros apps); fechado, o escolhido ao lado, numa linha só */
+.campo > .dobra-campo { display: flex !important; align-items: center; gap: 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dobra-campo > .seta { margin-left: auto; flex: none; color: var(--text-2); transform: rotate(90deg); transition: transform .15s; }
+.campo.fechado > .dobra-campo > .seta { transform: none; }
+.dobra-campo > .fl-val { display: none; }
+.campo.fechado > .dobra-campo > .fl-val { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-weight: 500; }
+.campo.fechado > :not(.dobra-campo) { display: none !important; }
+.campo.fechado { margin-bottom: 10px; }
+/* 1.56.0 (o dono: "padronizar a fonte… a fonte do correria está maior"): na janela, o título de cada campo como nos outros
+   apps (14 px, peso 500, na cor secundária, o ícone de 18 px na cor do app) e as escolhas em 14 px */
+#janela .campo > label, #janela .campo > b { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 500 14px/1.5 var(--font); color: var(--text-2); }
+#janela .campo > label > .ic-s, #janela .campo > b > .ic-s { width: 18px; height: 18px; flex: none; color: var(--accent-text); }
+.janela .chips-tempo .chip { font-size: 14px; font-weight: 500; }
+#janela .campo > .dobra-campo > .seta { width: 18px; height: 18px; color: var(--muted); }
+#janela .campo > .dobra-campo > .fl-val { margin-left: -2px; }
+@media (prefers-reduced-motion: reduce) { .dobra-campo > .seta { transition: none; } }
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
 .inp { width: 100%; min-width: 0; border: 1.5px solid var(--line-2); background: var(--bg); border-radius: var(--r-ctl); padding: 12px 14px; font: 400 16px/1.4 var(--font); outline: none; min-height: 50px; }
 .inp:focus { border-color: var(--accent); }
@@ -732,6 +748,8 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 .abre-sep.oculto { visibility: hidden; }
 .qd-lead { margin: -4px 0 14px; }
 .dados-acoes.nova-fim { margin-top: 6px; }
+/* 1.56.0 (o dono: "esse salvar fora do padrão"): o Salvar da Memória da IA na largura do cartão, como os outros */
+.dados-acoes.mem-acoes { margin-top: 4px; }
 
 /* 1.52.0: a tela Agora: Hoje nos apps (o ícone e o nome de cada app, as linhas, a atrasada em vermelho), as listas do Quadro
    (o nome à esquerda, o valor à direita e a barra embaixo) e o Placar */
@@ -858,3 +876,18 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
   .en-dist { grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 24px; }
   .en-rosca { width: 180px; }
 }
+/* 1.56.0: os blocos do Quadro como os grupos da família: o ícone num quadrado de 36 px, o nome em 20 px condensado, quantos
+   (14 px, cinza) e a seta; fecham pelo título */
+.qd-bloco { border-top: 1px solid var(--linha, color-mix(in srgb, currentColor 14%, transparent)); padding-top: 4px; }
+.qd-bloco + .qd-bloco { margin-top: 6px; }
+.qd-bloco-h { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.qd-bloco-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.qd-bloco-ic { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.qd-bloco-ic svg { width: 20px; height: 20px; }
+.qd-bloco-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.qd-bloco-t b { font: 600 20px/1.15 var(--font-d); }
+.qd-bloco-t small { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qd-bloco-h .seta { flex: none; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
+.qd-bloco.fechado .qd-bloco-h .seta { transform: none; }
+.qd-bloco-corpo { padding: 4px 0 8px; }
+@media (prefers-reduced-motion: reduce) { .qd-bloco-h .seta { transition: none; } }

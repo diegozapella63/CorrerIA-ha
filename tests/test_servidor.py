@@ -1917,13 +1917,36 @@ class TestSensores(Base):
         self.assertEqual(w["state"], "off")
         self.assertIn("token do WhatsApp venceu", w["attributes"]["erro"])
 
-    def test_sem_whatsapp_configurado(self):
-        S.salvar_config({"sensores": True})
+    def test_whatsapp_ligado_sem_configurar(self):
+        S.salvar_config({"sensores": True, "whatsapp": True})
         S.rodada_sensores()
         w = self.enviados()["binary_sensor.correria_whatsapp"]
         self.assertEqual((w["state"], w["attributes"]["erro"]), ("off", "Falta configurar o WhatsApp."))
 
+    def test_1_56_so_os_sensores_que_valem(self):
+        """1.56.0 (o dono: "sensor de whats não pode aparecer aqui se a integração whats era desligada"): o do WhatsApp só
+        com o WhatsApp ligado; o do certificado com o WhatsApp ou o conector MCP; o que deixa de valer sai do Home Assistant."""
+        S.salvar_config({"sensores": True})
+        S.rodada_sensores()
+        self.assertEqual(self.enviados(), {}, "sem o WhatsApp e sem o conector, nenhum sensor")
+        self.assertEqual(S.estado()["sensores"]["lista"], [])
+        S.salvar_config({"mcp": True})
+        S.rodada_sensores()
+        self.assertEqual(set(self.enviados()), {"sensor.correria_certificado"}, "com o conector, só o do certificado")
+        self.assertEqual(S.estado()["sensores"]["lista"], ["sensor.correria_certificado"])
+        self.configurar(pessoas=False, app=False)
+        S.salvar_config({"whatsapp": True})
+        S.rodada_sensores()
+        self.assertIn("binary_sensor.correria_whatsapp", self.enviados())
+        self.assertEqual(S.estado()["sensores"]["lista"], ["sensor.correria_certificado", "binary_sensor.correria_whatsapp"])
+        self.ha.pedidos.clear()
+        S.salvar_config({"whatsapp": False})
+        S.rodada_sensores()
+        self.assertEqual(set(self.enviados("DELETE")), {"binary_sensor.correria_whatsapp"}, "desligado o WhatsApp, o sensor dele sai")
+        self.assertNotIn("binary_sensor.correria_whatsapp", self.enviados())
+
     def test_desligado_tira_uma_vez(self):
+        self.configurar(pessoas=False, app=False)
         S.rodada_sensores()
         self.assertEqual(set(self.enviados("DELETE")), set(S.SENSORES))
         n = len(self.ha.pedidos)
@@ -1935,6 +1958,7 @@ class TestSensores(Base):
         self.assertTrue(S.estado()["sensores"]["ligado"])
 
     def test_ligar_e_desligar_pela_tela_na_hora(self):
+        self.configurar(pessoas=False, app=False)
         S.salvar_config({"sensores": True})
         for _ in range(50):
             if len(self.enviados()) == 2:
@@ -1949,7 +1973,7 @@ class TestSensores(Base):
         self.assertEqual(set(self.enviados("DELETE")), set(S.SENSORES))
 
     def test_home_assistant_fora_avisa_uma_vez(self):
-        S.salvar_config({"sensores": True})
+        S.salvar_config({"sensores": True, "mcp": True})
         with mock.patch.object(S, "HA_API", "http://127.0.0.1:9/api"), mock.patch.object(S, "log") as log:
             S.publicar_sensores()
             S.publicar_sensores()

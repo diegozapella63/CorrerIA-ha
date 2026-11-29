@@ -104,7 +104,7 @@ def conferir(q):
                 if not ID_RE.match(str(sid or "")) or not str(sid).startswith("sensor."):
                     raise ValueError("Numa lista pronta, só sensores de potência do Home Assistant.")
             continue
-        nome = _nome(l.get("nome"), "Dê um nome à lista.")
+        nome = _nome(l.get("nome"), "Dê um nome ao quadro.")
         if dobrar(nome) in nomes:
             raise ValueError(f"Já há uma lista «{nome}».")
         nomes.add(dobrar(nome))
