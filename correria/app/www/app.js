@@ -1464,7 +1464,7 @@
     return `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${c.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(c.ola)}` : ''}</p><h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
-          ${e.apps.length && rondasOn(e) ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}</button>` : ''}
+          ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}</button>` : ''}
           ${botaoCheia(e)}${lateral() ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
       ${pendentes(e)}
       <div class="ch-lista" id="ch-lista">${corpo}</div>
@@ -1850,14 +1850,15 @@
     const link = (k, n, i, on) => `<button class="side-link" data-a="lado-ir" data-v="${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`;
     // 1.62.0 (o dono: "no caso do correria o ronda que é para deixar na lateral em telas grandes é esse aqui", a escolha da ronda)
     const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
-    const rondas = comRondas ? `<button class="side-link" data-a="rondas-lado"${naEscolha ? ' aria-current="page"' : ''}>${ic('ronda')}<span>Rondas</span></button>` : '';
+    // 1.63.2 (o dono: "No modo grande já aparece na barra lateral a rondas então pode tirar do topo da tela na direita"): o ponto dos atrasados vem para cá
+    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Rondas: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'atrasada' : 'atrasadas'}"` : ''}>${ic('ronda')}<span>Rondas</span></button>` : '';
     // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
     el.innerHTML = `<div class="side-brand"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></div>
       <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha : !!t)}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
-      ${L.length > 1 || buscaTxt('conv') ? `<div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>` : ''}
+      ${L.length > 1 || buscaTxt('conv') ? `<div class="side-busca">${campoBusca('conv', 'Procurar')}</div>` : ''}
       <div class="side-lista" id="lado-corpo">${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
       <p class="side-foot">CorrerIA ${esc((S.e && S.e.versao) || '')}</p>`;
     if (fid) { const i = document.getElementById(fid); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) { /* sem cursor */ } } }

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.63.2
+
+- No computador, o botão das Rondas saiu do alto da Conversa: ele já está na barra lateral. O ponto das rondas atrasadas aparece ali.
+- Na barra lateral, o campo de procurar nas conversas diz só **Procurar** e não fica mais cortado.
+
 ## 1.63.1
 
 - No computador, na escolha da ronda, a ronda com cômodos ocupa a largura toda: os nomes dos cômodos cabem sem quebrar em várias linhas. As rondas sem cômodo continuam em duas colunas.
