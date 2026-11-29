@@ -1496,6 +1496,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.keyboard.type("cozinha")
         self.pg.wait_for_function("[...document.querySelectorAll('[data-a=ronda-ir]')].filter(b => b.offsetParent).length === 1")
         self.assertEqual(self.pg.locator("[data-a=ronda-ir]:visible").inner_text().strip(), "Cozinha")
+        self.assertEqual(self.texto("#esc-noite .ch-ronda-obj"), "Antes de dormir.", "1.61.4: o objetivo de cada ronda também na escolha")
         self.pg.fill("#busca-escolha", "noite")
         self.pg.wait_for_function("[...document.querySelectorAll('.ch-ronda-op')].filter(c => !c.hidden).map(c => c.id).join() === 'esc-noite'")
         self.assertEqual(self.erros, [])

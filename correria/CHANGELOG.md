@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.61.4
+
+- A escolha da ronda mostra o **objetivo** de cada ronda, como em Mais › Rondas.
+
 ## 1.61.3
 
 - No editor da ronda, o **Adicionar etapa** fica aberto depois de cada escolha: dá para pôr várias etapas seguidas. A etapa que já está na ronda aparece com o ✓, e outro toque nela tira.
