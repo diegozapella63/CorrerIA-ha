@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.63.5
+
+- No computador, a tela Gráficos também deixa os cartões lado a lado com a altura do maior.
+- No computador, nas escolhas em botões (como Prazo, Onde e Cômodo), as setas para cima e para baixo vão para a linha de cima ou de baixo, na mesma coluna. Sem linha ali, vão para o campo de antes ou o seguinte.
+
 ## 1.63.4
 
 - No computador, as rondas lado a lado ficam com a mesma altura, a da maior. Uma ronda fechada continua só com o título.

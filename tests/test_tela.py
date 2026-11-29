@@ -1571,6 +1571,31 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.keyboard.press("Shift+Tab")
         self.assertTrue(self.pg.evaluate("!!document.activeElement.closest('#janela')"))
 
+    def test_1_63_5_setas_sobem_e_descem_a_linha(self):
+        """1.63.5 (o dono: "No teclado tecla para cima e para baixo deveria de fato subir e descer a linha, vale para todos os
+        apps"): o teclas.js (igual em todos): numa grade de escolhas, para baixo vai à opção da linha de baixo, na mesma
+        coluna; para cima, à de cima; sem linha ali, o campo seguinte (ou o de antes), sem dar a volta."""
+        pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
+        self.addCleanup(pg.close)
+        pg.set_content("""<style>.g{display:grid;grid-template-columns:repeat(3,120px);gap:8px} button{height:40px}</style>
+          <div class="jan"><input id="antes"><div class="g" role="group">""" + "".join(f'<button id="b{i}">{i}</button>' for i in range(1, 8))
+                       + """</div><input id="depois"></div>""")
+        pg.add_script_tag(path=os.path.join(os.path.dirname(__file__), "..", "correria", "app", "www", "teclas.js"))
+        pg.evaluate("tecladoComputador({raiz: () => document, janelas: '.jan', grupos: '.g'})")
+        foco = lambda: pg.evaluate("document.activeElement.id")
+        pg.focus("#b2")
+        passos = []
+        for tecla in ("ArrowDown", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowUp"):
+            pg.keyboard.press(tecla)
+            passos.append(foco())
+        # a grade: 1 2 3 / 4 5 6 / 7; na linha de baixo só há o 7, então o 5 desce para ele, e o 7 sobe para o 4
+        self.assertEqual(passos, ["b5", "b7", "b4", "b5", "b4", "b1", "antes"], "para baixo e para cima, a opção mais perto na linha; no alto, o campo de antes")
+        pg.focus("#b7")
+        pg.keyboard.press("ArrowDown")
+        self.assertEqual(foco(), "depois", "na última linha, para baixo vai ao campo seguinte")
+        pg.keyboard.press("ArrowDown")
+        self.assertEqual(foco(), "depois", "num campo de texto, as setas são do texto")
+
     def test_dados_exportar_backup_importar_e_zerar(self):
         """1.29.0: Configurações › Dados na ordem da família; restaurar, importar e começar do zero pedem a confirmação no lugar."""
         import json as _json

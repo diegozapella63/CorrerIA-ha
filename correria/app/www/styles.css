@@ -819,7 +819,8 @@ ul.ag-placar > li.lider .ag-pn { font-weight: 600; }
 .ag-premio { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .ag-grade { display: grid; gap: 18px; margin-bottom: 18px; }
 .ag-grade > .card { margin: 0; }
-@media (min-width: 1000px) { .ag-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+/* 1.63.5 (o dono: "vale também para a aba de gráficos"): os dois de uma linha com a altura do maior; fechado, só o título */
+@media (min-width: 1000px) { .ag-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .ag-grade > .card.fechada { align-self: start; } }
 .ag-em { margin: 4px 0 8px; text-align: center; color: var(--muted); font-size: 13px; }
 .ag-vazio { padding-top: 40px; }
 ul.qd-esc { list-style: none; margin: 8px 0 0; padding: 0; }
