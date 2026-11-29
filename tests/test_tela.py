@@ -2560,7 +2560,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.wait_for_selector(".mais-menu")
         self.assertEqual(self.texto(".cab-tela h1"), "Mais")
-        self.assertEqual([t.strip() for t in self.pg.locator(".mais-menu .linha-t b").all_inner_texts()], ["Gráficos", "Configurações", "Sobre"], "1.52.0: o Agora primeiro")
+        self.assertEqual([t.strip() for t in self.pg.locator(".mais-menu .linha-t b").all_inner_texts()], ["Gráficos", "Quadros", "Configurações", "Sobre"], "1.52.0: o Agora primeiro")
         self.pg.click('.mais-menu [data-a="opcoes"]')
         self.pg.wait_for_selector(".abas")
         self.assertEqual(self.pg.locator('#app [data-a="sobre"]').count(), 0, "o Sobre não fica dentro de Configurações")
