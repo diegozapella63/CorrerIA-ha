@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.70.0
+
+- No computador, os botões da barra da Conversa mostram o nome ao lado do ícone: **Anexar**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na coluna da Tela cheia, continua só o ícone.
+
 ## 1.69.2
 
 - No computador, na escolha da ronda, o **Começar** fica embaixo de cada cartão: os botões das duas rondas de uma linha ficam na mesma altura.

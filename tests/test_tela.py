@@ -2904,6 +2904,14 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.wait_for_selector("#lado .side-nav")
         self.assertEqual(self.texto("#lado .side-brand"), "CorrerIA")
         self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Rondas", "Mais"])
+        # 1.70.0 (o dono: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps"): a barra da
+        # Conversa larga, com o nome em cada botão; no celular, só o ícone
+        self.pg.wait_for_selector("#ch-pri")
+        self.assertTrue(self.pg.locator("#ch-pri .ch-bt-n").is_visible(), "o nome do botão de enviar ou falar")
+        self.assertIn(self.texto("#ch-pri"), ("Enviar", "Falar"))
+        self.pg.set_viewport_size({"width": 390, "height": 800})
+        self.assertFalse(self.pg.locator("#ch-pri .ch-bt-n").is_visible(), "no celular, só o ícone")
+        self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Conversa")
         for bt in ("conversas", "ch-nova", "mais"):
             self.assertEqual(self.pg.locator(f'.cab-bts [data-a="{bt}"]').count(), 0, f"sem o {bt} no alto: está na lateral")

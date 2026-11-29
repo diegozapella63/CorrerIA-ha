@@ -377,6 +377,16 @@ ul.zips .dados-conf { flex-basis: 100%; }
 .ch-barra.ouvindo .inp::placeholder { color: var(--danger); }
 /* 0.40.0: o menu do anexo e as perguntas prontas, acima da caixa */
 .ch-bt.on { background: color-mix(in srgb, var(--accent) 18%, var(--card-2)); color: var(--accent-text); }
+/* 1.70.0 (PADROES.md; o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões,
+   isso vale para todos os apps"): com a barra larga (600 px ou mais, a mesma conta nos 8 apps), cada botão com o nome ao
+   lado do ícone; estreita (o celular, a coluna da Tela cheia), só o ícone */
+.ch-barra { container-type: inline-size; }
+.ch-bt-n { display: none; }
+@container (min-width: 600px) {
+  .ch-bt:has(> .ch-bt-n) { width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px 0 14px;
+    border-radius: 23px; font: 600 14px/1 var(--font); white-space: nowrap; }
+  .ch-bt-n { display: inline; }
+}
 .ch-menu { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; padding: 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
 .ch-op { display: flex; align-items: center; gap: 12px; min-height: var(--altura, 50px); padding: 0 12px; border-radius: 12px; font: 500 16px/1.2 var(--font); color: var(--text); text-align: left; }
 .ch-op:active { background: var(--card-2); }
