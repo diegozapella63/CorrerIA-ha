@@ -284,7 +284,7 @@ Em **Mais**, por último, **Sobre**: a CorrerIA Code, os apps da família (com o
 
 ## Busca rápida e mudanças sem salvar
 
-**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas Rondas, na escolha da ronda e no Adicionar etapa do editor, ele fica ao lado da busca; nos Quadros, no título Listas, e fecha só os blocos de dentro; nos Gráficos, no fim de uma linha fina.
+**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita. Nas Rondas, na escolha da ronda e no Adicionar etapa do editor, ele fica ao lado da busca; nos Quadros, no título Listas, e fecha só os blocos de dentro; nos Gráficos, no fim de uma linha fina.
 
 O campo de busca fica no alto das **Rondas**, da escolha da ronda (pelo nome da ronda ou do cômodo), das **Conversas**, das **Configurações** e da **Memória da IA**, e no alto das **Etapas** e do **Adicionar etapa**, no editor da ronda. Ele filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, procura nos cartões de todas as abas. Nas Conversas, procura também dentro das mensagens e mostra o trecho achado. O X limpa o campo e a lista volta inteira.
 

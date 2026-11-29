@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.67.0
+
+- Nas janelas com dois campos ou mais que fecham, o **Abrir tudo** e o **Fechar tudo** ficam logo abaixo do título, à direita, numa linha fina.
+- Nas **Configurações**, o Abrir tudo e o Fechar tudo valem para os cartões de todas as abas, não só os da aba aberta.
+
 ## 1.66.2
 
 - No editor da ronda, em **Adicionar etapa**, o **Abrir tudo** e o **Fechar tudo** dos apps ficam ao lado do Procurar etapa pronta.

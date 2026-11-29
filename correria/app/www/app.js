@@ -506,11 +506,13 @@
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
     const busca = !!semAcento(buscaTxt('config'));
-    const corpo = busca ? abasDe(e).map(([k]) => corpoDe(k)).join('') : corpoDe(aba);
+    // 1.67.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante (S.cfgTodas),
+    // os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
+    const corpo = busca || S.cfgTodas ? abasDe(e).map(([k]) => corpoDe(k)).join('') : corpoDe(aba);
     // 0.15.0: o estado do WhatsApp só na aba dele (o MCP funciona sem o WhatsApp)
     return `${topoTela('Configurações', 'Mais')}
       ${pendentes(e)}
-      ${campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', dobrarTudoB('.card > .rot'))}
+      ${campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', dobrarTudoB('.card > .rot').replace(' hidden>', ' data-todas hidden>'))}
       ${busca ? '' : `<div class="abas-wrap"><nav class="abas" role="tablist" aria-label="Configurações">${abasDe(e).map(([k, n, i]) => `<button role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</nav>
         <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`}
       ${corpo}`;
@@ -2983,7 +2985,10 @@
   }, 4000);
   window.CORRERIA_TESTE = { S, render, carregar, get CAM() { return CAM; } };
   // 1.63.0 (o dono: "temos que melhorar para uso no computador"): o Tab preso na janela de cima e as setas nas escolhas
-  if (window.dobrarTudo) window.dobrarTudo.observar(document); // 1.64.0: o Abrir tudo e o Fechar tudo
+  // 1.64.0: o Abrir tudo e o Fechar tudo; 1.67.0, nas janelas sem a linha delas também (o dono: "faltou o abrir tudo e fechar
+  // tudo dentro das telas de cadastro"; o modelo é a linha do Novo quadro)
+  if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '#janela .janela', cabeca: '.jn-cab', cabecas: '.campo > .dobra-campo[aria-expanded], .card > .rot[aria-expanded]' }] });
+  document.addEventListener('dobrartudo-todas', (ev) => { S.cfgTodas = !!ev.detail.liga; render(); });
   /* 1.65.0: o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js,
      o mesmo em todos os apps), pelo painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por
      mensagem (home-assistant/properties); a tela abre pelo mesmo toque da barra lateral, depois de os dados chegarem */
