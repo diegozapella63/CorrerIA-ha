@@ -220,7 +220,8 @@
   const cab = (icone, titulo, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   // 1.64.0 (o dono: "algum atalho para expandir e retrair TUDO"; "também vale para o correria… quadros, rondas, gráficos,
   // editar rondas, editar quadros"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita
-  const dobrarTudoBt = (cabecas, escopo = '#app') => `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="${cabecas}" data-escopo="${escopo}" hidden></button></div>`;
+  const dobrarTudoB = (cabecas, escopo = '#app') => `<button type="button" class="dobrar-tudo" data-cabecas="${cabecas}" data-escopo="${escopo}" hidden></button>`;
+  const dobrarTudoBt = (cabecas, escopo = '#app') => `<div class="dobrar-linha">${dobrarTudoB(cabecas, escopo)}</div>`;
   // 0.17.0 (padrão da família): toda seção (cartão) contrai e expande num toque no cabeçalho; o aparelho lembra as fechadas
   const fechadas = () => { try { return new Set(JSON.parse(guardada('correria-fechadas') || '[]')); } catch (e) { return new Set(); } };
   /* 1.60.0 (o dono: "botões de busca rápida"), 1.61.0 (o dono: "deixar o buscar igual os outros apps, direto num campo em
@@ -229,10 +230,14 @@
      grupo, data-bq-grupo; o «Nada encontrado», data-bq-vazio. O filtro é feito na página, sem desenhar de novo (o teclado não
      fecha). */
   const buscaTxt = k => (S.busca && S.busca[k]) || '';
-  const campoBusca = (k, ph, vazio = 'Nada encontrado.') => `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('busca', 'ic-s')}</span>
+  // 1.66.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo
+  const campoBusca = (k, ph, vazio = 'Nada encontrado.', lado = '') => {
+    const campo = `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('busca', 'ic-s')}</span>
       <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="${ph}" aria-label="${ph}" value="${esc(buscaTxt(k))}">
-      <button type="button" class="busca-x" data-a="busca-limpar" data-v="${k}" aria-label="Limpar a busca"${buscaTxt(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>
+      <button type="button" class="busca-x" data-a="busca-limpar" data-v="${k}" aria-label="Limpar a busca"${buscaTxt(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
+    return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
     <p class="vazio" data-bq-vazio="${k}" hidden>${vazio}</p>`;
+  };
   const bqAttr = (k, ...txt) => ` data-bq="${k}" data-bt="${esc(semAcento(txt.join(' ')))}"`;
   function aplicarBuscas() {
     document.querySelectorAll('input[data-busca]').forEach(inp => {
@@ -505,8 +510,7 @@
     // 0.15.0: o estado do WhatsApp só na aba dele (o MCP funciona sem o WhatsApp)
     return `${topoTela('Configurações', 'Mais')}
       ${pendentes(e)}
-      ${campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.')}
-      ${dobrarTudoBt('.card > .rot')}
+      ${campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', dobrarTudoB('.card > .rot'))}
       ${busca ? '' : `<div class="abas-wrap"><nav class="abas" role="tablist" aria-label="Configurações">${abasDe(e).map(([k, n, i]) => `<button role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</nav>
         <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`}
       ${corpo}`;
@@ -709,7 +713,7 @@
      descartar sem salvar ou salvar as alterações"): o editor da ronda e o do quadro guardam o que era (orig); mudou, o X, o
      fundo e o Voltar perguntam «Salvar as mudanças?». O Voltar do celular já saiu da entrada do editor quando o app fica
      sabendo: o app volta para ela com o history.forward() (nenhuma entrada nova, que o Chrome pularia) e mostra a pergunta;
-     o Voltar com a pergunta aberta fecha a pergunta e continua editando. */
+     o Voltar com a pergunta aberta fecha o editor sem salvar (1.66.0). */
   const sigEd = ed => JSON.stringify([ed.nome || '', ed.resumo || '', !!ed.onde, ed.etapas.map(x => [x.de || x.ferramenta || x.id || '', x.pergunta || '', x.quando || '', x.pedido || ''])]);
   const sigQd = qd => JSON.stringify([qd.nome || '', qd.bloco || '', qd.modo || '', qd.sensores.map(x => [x.id, x.nome || ''])]);
   const mudouEditor = () => !!((S.tela === 'ronda-editor' && S.ed && S.ed.orig !== sigEd(S.ed)) || (S.tela === 'quadros' && S.qd && S.qd.orig !== sigQd(S.qd)));
@@ -1067,8 +1071,8 @@
     // 1.61.1 (o dono: "gostei do padrão do ResolvIA, considera ele como o padrão"): a Nova ronda no fim da lista, com contorno
     const suas = `<div class="dados-acoes nova-fim" id="ronda-suas"><button class="btn nova" data-a="rd-editar" data-v="">${ic('plus', 'ic-s')}Nova ronda</button></div>`;
     // 1.60.0 (o dono: "busca rápida de uma ronda"): o campo no alto filtra os cartões pelo nome, o objetivo e as etapas
-    return `${topoTela('Rondas', 'Mais')}${dobrarTudoBt('.card > .rot')}
-      ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.') : ''}
+    return `${topoTela('Rondas', 'Mais')}
+      ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.', dobrarTudoB('.card > .rot')) : dobrarTudoBt('.card > .rot')}
       ${L && L.length ? `<div class="ronda-cols">${cartoes}</div>` : cartoes}
       ${suas}`;
   }
@@ -1142,8 +1146,10 @@
         <button class="sw${on ? ' on' : ''}" data-a="quadros-ligar" role="switch" aria-checked="${on}" aria-label="Usar os Quadros"></button></div></section>`;
   }
   function telaQuadros(e) {
-    return `${topoTela('Quadros', 'Mais')}${dobrarTudoBt('.card > .rot, .qd-bloco-h')}
-      <section class="card" id="quadro">${cab('layers', 'Listas')}
+    // 1.66.0 (o dono: "O fechar tudo serve para dentro das listas e não para a parte de fora, deixa esse fechar e abrir tudo
+    // ao lado direito do título 'listas'"): só os blocos, no título do cartão
+    return `${topoTela('Quadros', 'Mais')}
+      <section class="card" id="quadro">${cab('layers', 'Listas', dobrarTudoB('.qd-bloco-h', '#quadro'))}
         <p class="lead qd-lead">Os ligados aparecem nos Gráficos${comBlocos(e) ? ' e na Tela cheia' : ''}.</p>
         ${blocoQuadro(e)}</section>`;
   }
@@ -2099,9 +2105,11 @@
     if (PULAR) { PULAR = false; render(); return; }  // de volta à entrada do editor: a pergunta aparece (ou some)
     const st0 = history.state || {};
     if (!VOLTANDO && mudouEditor() && (S.tela === 'ronda-editor' ? st0.tela !== 'ronda-editor' : !st0.painel)) {
-      // 1.60.0: saiu do editor com mudanças: volta para a entrada dele e pergunta (com a pergunta aberta, o Voltar fecha ela)
+      // 1.60.0: saiu do editor com mudanças: volta para a entrada dele e pergunta; 1.66.0 (o dono: "O voltar deve fechar a
+      // tela"): com a pergunta aberta, o Voltar fecha o editor sem salvar
+      if (S.sair) { descartarEditor(); return; }
       PULAR = true;
-      S.sair = !S.sair;
+      S.sair = true;
       history.forward();
       setTimeout(() => { if (PULAR) { PULAR = false; render(); } }, 800);
       return;

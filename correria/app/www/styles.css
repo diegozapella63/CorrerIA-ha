@@ -1010,9 +1010,19 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 
 /* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
    Fechar tudo (o dobrartudo.js, o mesmo em todos os apps), na cor do app, sem caixa, à direita */
-.dobrar-linha { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+/* PADROES.md (o dono: "não deixa ele avulso, coloca uma linha e na direita coloca a opção"): sem a busca ao lado, o Abrir
+   tudo e o Fechar tudo no fim de uma linha fina; escondido o botão, a linha some junto */
+.dobrar-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
+.dobrar-linha::before { content: ""; flex: 1; height: 1px; background: var(--line); }
+.dobrar-linha:has(> .dobrar-tudo[hidden]) { display: none; }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
+/* 1.66.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */
+.busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
+.busca-linha > .dobrar-tudo { flex: none; }
+.busca-linha .inp { text-overflow: ellipsis; }
+.rot > .dobrar-tudo { flex: none; margin-left: 4px; }
 
 /* o Verificar de novo fora do quadro recuado (o dono: "Botões devem ter a mesma largura") */
 .sub-op + .dados-acoes { margin-top: 12px; }

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.66.0
+
+- Nas **Configurações**, o **Abrir tudo** e o **Fechar tudo** ficam na linha da busca, à direita do campo. A busca diz só «Procurar», para caber.
+- Nas **Rondas**, o Abrir tudo e o Fechar tudo ficam ao lado do Procurar ronda.
+- Nos **Quadros**, o Abrir tudo e o Fechar tudo ficam no título **Listas** e fecham só os blocos de dentro.
+- Nos **Gráficos**, e onde não há busca ao lado, eles ficam no fim de uma linha fina, e não soltos.
+- Nos editores da ronda e do quadro, com mudanças sem salvar, o Voltar mostra a pergunta «Salvar as mudanças?». O Voltar de novo fecha o editor sem salvar.
+
 ## 1.65.1
 
 - O **Limpar** das Últimas mensagens e do Registro fica em vermelho, como todo botão que apaga.
