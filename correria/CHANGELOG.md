@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.57.1
+
+- Em **Mais › Rondas**, o botão de toda ronda é **Começar**. Numa ronda por cômodo, ele abre a escolha do cômodo. O «Escolher o cômodo» saía do botão.
+- No **Quadro**, o que é de cada bloco (o **Trocar a cada** e os quadros) fica num quadro recuado embaixo do nome do bloco, como as opções da Tela cheia, com uma linha entre um quadro e outro.
+
 ## 1.57.0
 
 - A tela **Rondas** mostra todas as rondas, uma embaixo da outra, sem a caixa que rolava por dentro e deixava um espaço em branco embaixo.

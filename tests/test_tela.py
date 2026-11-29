@@ -888,6 +888,8 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator("#qd-esquerda .chips-tempo .chip").all_inner_texts(), ["15 s", "30 s", "1 min", "2 min", "5 min"])
         self.assertEqual(self.pg.locator('#qd-esquerda .chip[aria-checked="true"]').inner_text(), "1 min")
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-esquerda .qd-lista").all_inner_texts()], ["Tempo", "Energia agora", "Energia por cômodo"])
+        # 1.57.1 (o dono: "não combinamos que ele fica num sub menu? igual o tela cheia?"): o do bloco no quadro recuado
+        self.assertEqual(self.pg.locator("#qd-esquerda > .sub-op > .sub-box .qd-lista").count(), 3)
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-meio .qd-lista").all_inner_texts()], ["Placar"])
         self.assertEqual(self.texto('.qd-lista[data-qd="energia"] .qd-abre span'), "Automático: a Energia do Home Assistant.")
         self.assertEqual(self.pg.locator('.qd-lista[data-qd="energia"] .abre-sep').count(), 1, "a linha em pé entre o nome e a chave")
@@ -1229,7 +1231,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.locator("[data-a='tela-rondas']").click()
         self.pg.wait_for_selector("#ronda-casa [data-a='rd-editar']")
         caixas = self.pg.evaluate("[...document.querySelectorAll('#ronda-casa .dados-acoes .btn')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })")
-        self.assertEqual(([c[0] for c in caixas], caixas[0][1:]), (["Editar", "Escolher o cômodo"], caixas[1][1:]), "lado a lado, do mesmo tamanho")
+        self.assertEqual(([c[0] for c in caixas], caixas[0][1:]), (["Editar", "Começar"], caixas[1][1:]), "lado a lado, do mesmo tamanho")
         self.assertEqual(self.pg.locator("#ronda-suas h2").inner_text().strip(), "Suas rondas")
         self.assertEqual(self.pg.locator("[data-a='rd-avancado']").count(), 0, "1.36.0: o Modo avançado fica em Configurações › Opções")
 
@@ -1726,7 +1728,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.texto("h1"), "Rondas")
         self.assertEqual(self.texto("#ronda-casa h2"), "Ronda da casa")
         self.assertEqual(self.texto("#ronda-casa .ronda-grupos"), "Itens · 4 perguntas")
-        self.assertEqual(self.texto("#ronda-casa .btn.pri"), "Escolher o cômodo")
+        self.assertEqual(self.texto("#ronda-casa .btn.pri"), "Começar")
         # 1.32.0 (o dono: "os dias de avisos devem estar configurados em cada ronda, dentro do grupo da ronda"): a chave e o
         # prazo ficam no cartão de cada ronda; o cartão Aviso fica com o que vale para todas (o horário, quem recebe, o Testar)
         sw = '#ronda-casa [data-a="ronda-aviso"]'

@@ -955,7 +955,7 @@
           <p class="lead">${esc(r.resumo)}</p>
           <p class="ronda-grupos">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
           <div class="dados-acoes dois"><button class="btn out" data-a="rd-editar" data-v="${esc(r.id)}">${ic('nova', 'ic-s')}Editar</button>
-            <button class="btn pri" data-a="ronda-comecar" data-v="${esc(r.id)}"${r.sem_onde ? '' : ' data-escolher="1"'}>${ic('chev', 'ic-s')}${r.sem_onde ? 'Começar' : 'Escolher o cômodo'}</button></div>
+            <button class="btn pri" data-a="ronda-comecar" data-v="${esc(r.id)}"${r.sem_onde ? '' : ' data-escolher="1"'}>${ic('chev', 'ic-s')}Começar</button></div>
           ${r.livre ? '' : aviso(r)}</section>`).join('');
     // 1.30.0: criar uma ronda (o modo avançado foi para Configurações › Opções, 1.36.0)
     const suas = `<section class="card" id="ronda-suas">${cab('plus', 'Suas rondas')}
@@ -1068,9 +1068,9 @@
       const k = 'qd-bloco-' + b, fechado = fechadas().has(k), vis = ls.filter(l => l.ligada).length;
       return `<div class="qd-bloco${fechado ? ' fechado' : ''}" id="qd-${b}">
         <button type="button" class="qd-bloco-h" data-a="qd-bloco-dobra" data-v="${k}" aria-expanded="${!fechado}"><span class="qd-bloco-ic">${ic('colunas')}</span><span class="qd-bloco-t"><b>${nome}</b><small>${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</small></span>${ic('chev', 'ic-s seta')}</button>
-        ${fechado ? '' : `<div class="qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
+        ${fechado ? '' : `<div class="sub-op"><div class="sub-box qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${seg === t}" class="chip${seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}</div></div>
-        ${ls.map((l, i) => linhaQuadro(l, n, !i, true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div>`}</div>`;
+        ${ls.map((l, i) => linhaQuadro(l, n, !i, true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div></div>`}</div>`;
     };
     return `<div id="quadro-listas">
         ${blocos ? BLOCOS_Q.map(bloco).join('') : listasQuadro(e, Q.listas).map((l, i) => linhaQuadro(l, n, !i, false)).join('')}
