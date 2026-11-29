@@ -623,6 +623,9 @@ class Tela(unittest.TestCase):
         self.recarregar()
         self.pg.wait_for_selector('[data-a="cheia"]')
         self.assertEqual(self.pg.get_attribute('[data-a="cheia"]', "aria-label"), "Tela cheia")
+        # 1.69.1 (o dono: "no modo tela grande, o maximizar ali pode colocar o label, tela cheia"): o nome ao lado do ícone
+        self.assertEqual(self.texto('[data-a="cheia"]'), "Tela cheia")
+        self.assertGreater(self.pg.locator('[data-a="cheia"]').bounding_box()["width"], 100, "o botão cresce com o nome")
         self.pg.click('[data-a="cheia"]')
         self.pg.wait_for_selector("body.cheia #painel")
         self.assertEqual(self.pg.get_attribute("#painel", "src"), "/api/hassio_ingress/AbC123_-xyz/?painel=1")

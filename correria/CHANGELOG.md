@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.69.1
+
+- No computador, o botão **Tela cheia** no alto da Conversa mostra o nome ao lado do ícone.
+
 ## 1.69.0
 
 - Mexer na casa pela conversa ou pelo WhatsApp («liga a luz do escritório», «fecha a cortina») não pede mais o **Sim**: o CorrerIA faz na hora e conta o que o Home Assistant fez (na tela, com o **Desfazer** embaixo). O recado para o celular de alguém e as mudanças nos apps continuam esperando o Sim.

@@ -61,6 +61,9 @@ svg { display: block; }
 .cab-bts .bt-icone { background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); border: 0; }
 .cab-bts .bt-icone:active { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 .cab-bts .bt-icone.on { background: var(--accent); color: var(--on-accent); }
+/* 1.69.1: o botão com o nome ao lado do ícone (a Tela cheia, no computador), como o Conversar e o Falar dos outros apps */
+.cab-bts .bt-icone.bt-nome { width: auto; padding: 0 16px 0 12px; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px;
+  font: 600 14px/1 var(--font); white-space: nowrap; }
 body[data-tela="conversa"] .cab { margin-bottom: 18px; }
 /* 1.13.1: na Conversa, o cabeçalho fica sempre no alto ao rolar as mensagens (fora da Tela cheia, que já o prende) */
 body[data-tela="conversa"]:not(.cheia) .cab { position: sticky; top: 0; z-index: 15; background: var(--bg); margin: -22px -16px 18px; padding: 22px 16px 12px; }

@@ -1517,7 +1517,9 @@
   const podeCheia = e => !!(e && e.painel && e.cheia && LARGA && LARGA.matches);
   function botaoCheia(e) {
     if (!podeCheia(e)) return '';
-    if (!S.cheia) return `<button class="bt-icone" data-a="cheia" aria-label="Tela cheia" title="Tela cheia">${ic('maximize')}</button>`;
+    // 1.69.1 (o dono: "no modo tela grande, o maximizar ali pode colocar o label, tela cheia"): o nome ao lado do ícone (o
+    // botão só aparece com 1100 px ou mais), como o Conversar e o Falar dos outros apps no computador
+    if (!S.cheia) return `<button class="bt-icone bt-nome" data-a="cheia" aria-label="Tela cheia" title="Tela cheia">${ic('maximize')}<span>Tela cheia</span></button>`;
     // 1.3.0: Fixar (a Conversa não recolhe mais) e Recolher (só solta)
     const f = fixa(), tf = f ? 'Soltar a Conversa' : 'Fixar a Conversa aberta';
     return `<button class="bt-icone${f ? ' on' : ''}" data-a="conversa-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>`
