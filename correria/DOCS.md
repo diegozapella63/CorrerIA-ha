@@ -289,3 +289,5 @@ Em **Mais**, por último, **Sobre**: a CorrerIA Code, os apps da família (com o
 O campo de busca fica no alto das **Rondas**, da escolha da ronda (pelo nome da ronda ou do cômodo), das **Conversas**, das **Configurações** e da **Memória da IA**, e no alto das **Etapas** e do **Adicionar etapa**, no editor da ronda. Ele filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, procura nos cartões de todas as abas. Nas Conversas, procura também dentro das mensagens e mostra o trecho achado. O X limpa o campo e a lista volta inteira.
 
 No editor de uma ronda e no de um quadro, se você mudou algo e toca no X, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**: **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta, ou o Voltar de novo, continua editando.
+
+**Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.

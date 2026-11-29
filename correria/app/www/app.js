@@ -1852,11 +1852,12 @@
     const comIA = iaOn(S.e);  // 1.52.0: sem a IA, o Agora no lugar da Conversa, e sem a lista das conversas
     if (comIA && S.ch.lista === undefined && !carregandoLista) carregarLista();
     const t = S.tela, naConversa = !t || t === 'conversas', L = S.ch.lista || [];
-    const link = (k, n, i, on) => `<button class="side-link" data-a="lado-ir" data-v="${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`;
+    // 1.65.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
+    const link = (k, n, i, on) => `<button class="side-link" data-a="lado-ir" data-v="${k}" data-caminho="/${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`;
     // 1.62.0 (o dono: "no caso do correria o ronda que é para deixar na lateral em telas grandes é esse aqui", a escolha da ronda)
     const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
     // 1.63.2 (o dono: "No modo grande já aparece na barra lateral a rondas então pode tirar do topo da tela na direita"): o ponto dos atrasados vem para cá
-    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Rondas: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'atrasada' : 'atrasadas'}"` : ''}>${ic('ronda')}<span>Rondas</span></button>` : '';
+    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Rondas: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'atrasada' : 'atrasadas'}"` : ''}>${ic('ronda')}<span>Rondas</span></button>` : '';
     // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
@@ -1878,7 +1879,7 @@
     const L = achadas || S.ch.lista;
     if (L === undefined) return '<p class="side-vazio">Carregando…</p>';
     if (!L.length) return '<p class="side-vazio">Nenhuma conversa ainda.</p>';
-    const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}"${on ? ' aria-current="page"' : ''}>
+    const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}" data-caminho="/conversa/${esc(encodeURIComponent(x.id))}"${on ? ' aria-current="page"' : ''}>
           <span class="sl-nome">${esc(x.titulo)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
           <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('');
     if (achadas) return itens;
@@ -2973,6 +2974,34 @@
   window.CORRERIA_TESTE = { S, render, carregar, get CAM() { return CAM; } };
   // 1.63.0 (o dono: "temos que melhorar para uso no computador"): o Tab preso na janela de cima e as setas nas escolhas
   if (window.dobrarTudo) window.dobrarTudo.observar(document); // 1.64.0: o Abrir tudo e o Fechar tudo
+  /* 1.65.0: o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js,
+     o mesmo em todos os apps), pelo painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por
+     mensagem (home-assistant/properties); a tela abre pelo mesmo toque da barra lateral, depois de os dados chegarem */
+  if (window.abaNova) window.abaNova.ligar(document);
+  if (window.parent !== window) {
+    let visto = null;
+    const tocar = (a, v) => {
+      const b = document.createElement('button');
+      b.hidden = true; b.dataset.a = a;
+      if (v != null) b.dataset.v = v;
+      document.body.appendChild(b); b.click(); b.remove();
+    };
+    const abrirCaminho = (p, vez = 0) => {
+      if (!S.e) { if (vez < 50) setTimeout(() => abrirCaminho(p, vez + 1), 300); return; }
+      const m = /^\/conversa\/(.+)$/.exec(p);
+      if (m) { let id = m[1]; try { id = decodeURIComponent(id); } catch (e) { /* como veio */ } tocar('conv-abrir', id); }
+      else if (p === '/rondas') tocar('rondas-lado');
+      else if (p === '/agora' || p === '/mais') tocar('lado-ir', p.slice(1));
+    };
+    window.addEventListener('message', e => {
+      if (e.source !== window.parent || !e.data || e.data.type !== 'home-assistant/properties') return;
+      const p = String((e.data.route && e.data.route.path) || '').replace(/\/+$/, '');
+      if (p === visto) return;
+      visto = p;
+      if (p) abrirCaminho(p);
+    });
+    try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
+  }
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]',
     // F2: a Nova <coisa> da tela (a Nova ronda, o Novo quadro) ou, na Conversa, a Nova conversa
     adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); } });

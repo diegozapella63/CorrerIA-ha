@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.65.0
+
+- No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova, dentro do Home Assistant. O clique comum continua no app.
+
 ## 1.64.0
 
 - **Abrir tudo e Fechar tudo** nas Configurações, nos Quadros, nas Rondas, nos Gráficos e nas janelas de editar uma ronda ou um quadro: um toque fecha ou abre todos os cartões, grupos e campos.
