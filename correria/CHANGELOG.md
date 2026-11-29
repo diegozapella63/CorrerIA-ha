@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.69.2
+
+- No computador, na escolha da ronda, o **Começar** fica embaixo de cada cartão: os botões das duas rondas de uma linha ficam na mesma altura.
+
 ## 1.69.1
 
 - No computador, o botão **Tela cheia** no alto da Conversa mostra o nome ao lado do ícone.
