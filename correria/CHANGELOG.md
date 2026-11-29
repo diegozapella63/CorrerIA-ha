@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.59.3
+
+- No editor da ronda, os cartões (como **Etapas**) voltaram a fechar pelo cabeçalho. Antes o toque não fechava nada.
+- O **Salvar** da ronda mostra o motivo quando não dá para salvar: em cima do botão e no aviso, que antes ficava escondido atrás da janela.
+- Em **Adicionar etapa**, só aparecem as etapas dos apps ligados. As dos apps com a integração desligada não ocupam mais espaço.
+- O **Mais** mostra o nome e a versão embaixo do cartão. **Configurações** usa o ícone de ajustes, como nos outros apps.
+- **Backup na pasta share** e **Versões anteriores** ganharam os ícones da família.
+
 ## 1.59.2
 
 - Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.

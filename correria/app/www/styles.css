@@ -403,7 +403,7 @@ ul.zips .dados-conf { flex-basis: 100%; }
 #toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0;
   background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 12px; font-size: 15px; max-width: calc(100vw - 32px);
-  pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; text-align: center;
+  pointer-events: none; transition: opacity .2s, transform .2s; z-index: 90; text-align: center;  /* 1.59.3: acima da janela (z-index 70): o erro do Salvar da ronda ficava escondido */
 }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
@@ -445,6 +445,11 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 
 /* ---------- Mais (o menu) */
 .mais-menu .linha + .linha { border-top: 1px solid var(--line); }
+/* 1.59.3 (o PADROES.md: o Mais): embaixo do cartão, o nome do app e a versão */
+.mais-ver { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 22px 0 0; color: var(--muted); }
+.mais-ver b { font-family: var(--font-d); font-size: 19px; color: var(--text); }
+.mais-ver b .ia { color: var(--accent-text); }
+.mais-ver small { font-size: 13px; }
 
 /* ---------- Configurações › Aparência (como nos outros apps): o tema em três botões e a cor em etiquetas */
 .temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: var(--card-2); }
