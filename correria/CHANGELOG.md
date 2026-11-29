@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.63.6
+
+- No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.
+- Na Tela cheia, a Conversa não mostra mais o botão do Mais.
+
 ## 1.63.5
 
 - No computador, a tela Gráficos também deixa os cartões lado a lado com a altura do maior.

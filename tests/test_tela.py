@@ -1130,6 +1130,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertTrue(pe["x"] >= 900 and pe["y"] + pe["height"] <= 70 + 780 + 1, "a caixa de escrever dentro do quadro")
         self.assertEqual(fr.evaluate("window.__c.at(-1).aberta"), True)
         self.assertEqual(self.pg.locator('.cab-bts [data-a="cheia"]').count(), 0, "o Sair fica no painel")
+        self.assertEqual(self.pg.locator('.cab-bts [data-a="mais"]').count(), 0, "1.63.6: na Tela cheia, sem o Mais")
         self.pg.fill("#ch-txt", "Quanto gastei?")
         self.pg.click('[data-a="ch-enviar"]')
         self.pg.wait_for_selector(".ch-msg.ia .ch-bolha p")
@@ -1595,6 +1596,41 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(foco(), "depois", "na última linha, para baixo vai ao campo seguinte")
         pg.keyboard.press("ArrowDown")
         self.assertEqual(foco(), "depois", "num campo de texto, as setas são do texto")
+
+    def test_1_63_6_f2_adiciona_e_f4_salva(self):
+        """1.63.6 (o dono: "se eu apertar f2 ele abrir o adicionar, f4 ele clica no salvar"): o teclas.js (igual em todos): o F2
+        toca no Adicionar sem janela aberta; o F4 no botão verde da janela de cima (com o que foi escrito no campo), ou, sem
+        janela, no do cartão onde está o foco; passando o mouse, o botão diz a tecla."""
+        pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
+        self.addCleanup(pg.close)
+        pg.set_content("""<style>.pri{background:#1e8e3e;color:#fff} .out{background:#fff}</style>
+          <button id="mais" class="add" onclick="window.feito.push('mais')">+</button>
+          <section class="card"><input id="frase"><button class="btn out" onclick="window.feito.push('cancelar')">Cancelar</button>
+            <button class="btn pri" onclick="window.feito.push('memoria')">Adicionar na memória</button></section>
+          <div class="jan" hidden><input id="nome" onchange="window.mudou = this.value"><button class="btn out" onclick="window.feito.push('fechar')">Fechar</button>
+            <button class="btn pri" onclick="window.feito.push('salvar:' + window.mudou)">Salvar</button></div>""")
+        pg.evaluate("window.feito = []")
+        pg.add_script_tag(path=os.path.join(os.path.dirname(__file__), "..", "correria", "app", "www", "teclas.js"))
+        pg.evaluate("tecladoComputador({raiz: () => document, janelas: '.jan:not([hidden])', adicionar: '#mais'})")
+        feito = lambda: pg.evaluate("window.feito")
+        pg.keyboard.press("F2")
+        self.assertEqual(feito(), ["mais"], "o F2 toca no Adicionar")
+        pg.focus("#frase")
+        pg.keyboard.press("F4")
+        pg.wait_for_function("window.feito.length === 2")
+        self.assertEqual(feito()[-1], "memoria", "sem janela, o botão verde do cartão do foco")
+        pg.evaluate("document.querySelector('.jan').hidden = false")
+        pg.focus("#nome")
+        pg.keyboard.type("Ana")
+        pg.keyboard.press("F2")
+        pg.keyboard.press("F4")
+        pg.wait_for_function("window.feito.length === 3")
+        self.assertEqual(feito(), ["mais", "memoria", "salvar:Ana"], "com a janela, o F2 não abre nada e o F4 salva com o que foi escrito")
+        pg.hover(".jan .pri")
+        self.assertEqual(pg.get_attribute(".jan .pri", "title"), "Salvar (F4)")
+        pg.evaluate("document.querySelector('.jan').hidden = true")
+        pg.hover("#mais")
+        self.assertEqual(pg.get_attribute("#mais", "title"), "+ (F2)")
 
     def test_dados_exportar_backup_importar_e_zerar(self):
         """1.29.0: Configurações › Dados na ordem da família; restaurar, importar e começar do zero pedem a confirmação no lugar."""
