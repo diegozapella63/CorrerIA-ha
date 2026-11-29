@@ -806,7 +806,18 @@ class Tela(unittest.TestCase):
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#ag-tempo .tp-dias li").all_inner_texts()][:2], ["Hoje", self.pg.evaluate("['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][(new Date(Date.now() + 864e5)).getDay()]")])
         self.assertEqual(self.pg.locator("#ag-tempo .tp-dias li").count(), 5, "cinco dias lado a lado")
         self.assertEqual(self.pg.locator("#ag-tempo .tp-dias li.chove").count(), 2, "os de chuva forte em azul")
-        self.assertEqual(self.pg.locator("#ag-energia .ag-bar").count(), 3, "as barras da energia")
+        # 1.55.0 (o dono: "capricha em um estilo mais bonito de mostrar a distribuição da energia"): a rosca com o total no meio
+        # e a legenda (a cor, os watts e a porcentagem do total); o que não coube vira Outros
+        leg = [t.split("\n") for t in self.pg.locator("#ag-energia .en-leg li").all_inner_texts()]
+        self.assertGreaterEqual(len(leg), 2, leg)
+        self.assertEqual(self.pg.locator("#ag-energia .en-rosca circle").count(), len(leg) + 1, "um arco por parte, mais o trilho")
+        self.assertEqual(self.texto("#ag-energia .en-centro b").replace("\n", ""), self.texto("#ag-energia .en-centro b"))
+        self.assertTrue(self.texto("#ag-energia .en-centro b").endswith("W"), self.texto("#ag-energia .en-centro b"))
+        pcts = [float(x[-1].rstrip("%").replace(",", ".")) for x in leg]
+        self.assertAlmostEqual(sum(pcts), 100, delta=1.5, msg=f"as partes somam o total ({leg})")
+        cores = self.pg.evaluate("[...document.querySelectorAll('#ag-energia .en-leg li > i')].map(i => getComputedStyle(i).backgroundColor)")
+        self.assertEqual(len(set(cores)), len(cores), "uma cor por parte")
+        self.pg.locator("#ag-energia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-energia.png"))
         self.assertEqual([t.replace("\n", " ") for t in self.pg.locator("#ag-placar .ag-placar li").all_inner_texts()], ["Ana 42", "Beto 30"])
         self.assertEqual((self.texto("#ag-placar .ag-lider"), self.texto("#ag-placar .ag-premio")), ("Na frente: Ana", "Pizza no sábado"))
         for larg in (390, 320):
@@ -838,6 +849,7 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.get_attribute('#lado [data-v="agora"]', "aria-current"), "page")
         ys = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .card')].slice(0, 2).map((c) => Math.round(c.getBoundingClientRect().top))")
         self.assertEqual(ys[0], ys[1], "duas colunas")
+        self.pg.locator("#ag-comodos").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-energia-pc.png"))
         # sem nada para mostrar: o caminho para o Quadro
         q = S.ler_config()["quadro"]
         S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]])})
@@ -922,6 +934,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("#qd-modo .qd-esc li")
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-modo .qd-esc li").all_inner_texts()], ["Chuveiro", "Geladeira", "TV da sala"])
         self.assertEqual(self.pg.locator("#qd-nome, #qd-busca").count(), 0, "a pronta não muda de nome; no Automático, sem busca")
+        self.assertEqual(self.pg.locator("#qd-editor .sub-tit").count(), 0, "1.55.0: o nome da pronta só no título da janela, uma vez")
         self.pg.click('#qd-modo [data-v="escolher"]')
         self.pg.wait_for_selector("#qd-busca")
         self.assertEqual(self.pg.locator("#qd-editor > .campo .qd-esc li").count(), 3, "começa pelos do Automático")
@@ -984,7 +997,9 @@ class Tela(unittest.TestCase):
         self.assertEqual((self.pg.locator("#quadro-listas").count(), self.pg.locator("#qd-esquerda, #qd-meio").count()), (1, 0),
                          "fora do painel, as listas ficam (são as do Agora), sem os blocos")
         self.assertEqual(self.texto("#quadro .qd-lead"), "As listas da tela Agora.")
-        self.assertEqual(self.pg.locator('.qd-lista[data-qd="placar"] button.qd-abre').count(), 0, "sem os blocos, o Placar não tem o que editar")
+        self.assertEqual(self.pg.locator('.qd-lista[data-qd="placar"]').count(), 0,
+                         "1.55.0: sem os blocos e sem a CronologIA ligada aqui, o Placar não aparece (o Agora não tem de onde ler)")
+        self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), ["comodos", "energia", "placar", "tempo"], "a lista fica guardada")
         self.assertEqual(self.erros, [])
 
     PAINEL_FALSO = """<!doctype html><body style="margin:0">

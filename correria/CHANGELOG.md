@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.55.0
+
+- **Energia agora** e **Energia por cômodo**, no Agora: uma rosca com o total no meio e, embaixo, cada parte com a cor dela, os watts, a porcentagem do total e uma barra fina. O que não coube na lista aparece como **Outros**, em cinza. Cada aparelho ou cômodo fica sempre com a mesma cor.
+- O **Placar** só aparece no Quadro com a CronologIA ligada no CorrerIA (ou nos blocos da Tela cheia, que o painel dela desenha).
+- Na janela de uma lista pronta do Quadro, o nome aparece uma vez só, no título.
+
 ## 1.54.0
 
 - **Configurações › Dados** no modelo dos outros apps: **Baixar ZIP**, **Criar backup** e **Ver backups** lado a lado, **Escolher arquivo**, **Ver versões** e **Apagar tudo**. A lista dos backups e a das versões abrem numa janela, com a data, o tamanho e o **Restaurar** de cada um.

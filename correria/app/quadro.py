@@ -282,7 +282,7 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None):
     for l in q["listas"]:
         if not l["ligada"]:
             continue
-        linhas = []
+        linhas, total = [], None
         so, nomes = ([s["id"] for s in l["sensores"]], {}) if l["sensores"] else auto
         if l.get("pronta") == "placar":
             out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "placar": True})
@@ -296,7 +296,8 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None):
         elif l.get("pronta") == "energia":
             pot = _potencias(estados, so, nomes)
             if pot:
-                linhas = [{"nome": "Agora", "valor": _w(sum(p[2] for p in pot)), "destaque": True}]
+                total = sum(p[2] for p in pot)
+                linhas = [{"nome": "Agora", "valor": _w(total), "destaque": True}]
                 linhas += [{"nome": n, "valor": _w(w), "n": round(w, 1)} for n, _, w in pot[:MAX_SENSORES - 1] if w > 0]
         elif l.get("pronta") == "comodos":
             soma = {}
@@ -305,6 +306,7 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None):
                 soma[area] = soma.get(area, 0) + w
             ordem = sorted((a for a in soma if a != "Outros"), key=lambda a: -soma[a]) + (["Outros"] if "Outros" in soma else [])
             if any(a != "Outros" for a in soma):
+                total = sum(soma.values())
                 linhas = [{"nome": a, "valor": _w(soma[a]), "n": round(soma[a], 1)} for a in ordem[:MAX_SENSORES]]
         else:
             for s in l["sensores"]:
@@ -312,7 +314,10 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None):
                 linhas.append({"nome": s.get("nome") or (_nome_de(e) if e else s["id"]), "valor": valor(e) if e else "não existe mais"})
             _barras(linhas, [por_id.get(s["id"]) for s in l["sensores"]])
         if linhas:
-            out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas})
+            pag = {"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas}
+            if total is not None:  # 1.55.0: a energia leva a soma de tudo (também do que não coube nas linhas), para a distribuição
+                pag["energia"] = {"total": round(total, 1), "valor": _w(total)}
+            out.append(pag)
     return out
 
 

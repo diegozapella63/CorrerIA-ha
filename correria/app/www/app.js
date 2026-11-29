@@ -531,8 +531,46 @@
       ${extra.length ? `<p class="tp-extra">${extra.join(' · ')}</p>` : ''}
       ${T.dias.length > 1 ? `<ul class="tp-dias" style="--n:${T.dias.length}">${T.dias.map(dia).join('')}</ul>` : ''}</section>`;
   }
+  /* 1.55.0 (o dono: "Energia agora, capricha em um estilo mais bonito de mostrar a distribuição da energia"): a rosca com o
+     total no meio e, ao lado (embaixo no celular), cada parte com a cor, os watts e a porcentagem do total. O que não coube
+     nas linhas (os menores) vira «Outros», em cinza. A cor de cada parte vem da ordem dos nomes, para não pular de cor
+     quando o gasto muda. */
+  const EN_CORES = ['ouro', 'turquesa', 'coral', 'indigo', 'verde', 'rosa', 'azul', 'laranja', 'lilas', 'menta', 'vermelho']
+    .map(id => PALETA.find(c => c.id === id));
+  const fmtW = w => (w >= 1000 ? `${(w / 1000).toFixed(2).replace('.', ',')} kW` : `${Math.round(w)} W`);
+  function cardEnergia(p) {
+    const E = p.energia, partes = p.linhas.filter(l => !l.destaque && l.n > 0).map(l => ({ nome: l.nome, valor: l.valor, n: l.n, outros: l.nome === 'Outros' }));
+    const soma = partes.reduce((t, l) => t + l.n, 0), total = Math.max(E.total || 0, soma), fora = total - soma;
+    if (fora >= Math.max(1, total * 0.005)) {
+      const o = partes.find(l => l.outros);
+      if (o) { o.n += fora; o.valor = fmtW(o.n); } else partes.push({ nome: 'Outros', valor: fmtW(fora), n: fora, outros: true });
+    }
+    partes.sort((x, y) => (x.outros - y.outros) || (y.n - x.n));
+    const nomes = partes.filter(l => !l.outros).map(l => l.nome).sort((a, b) => a.localeCompare(b, 'pt'));
+    const cor = l => (l.outros ? 'var(--muted)' : EN_CORES[nomes.indexOf(l.nome) % EN_CORES.length].fill);
+    const R = 52, C = 2 * Math.PI * R, vao = partes.length > 1 ? 2.2 : 0;
+    let ini = 0;
+    const arcos = total > 0 ? partes.map(l => {
+      const tam = (l.n / total) * C, d = Math.max(0.6, tam - vao);
+      const arco = `<circle cx="64" cy="64" r="${R}" stroke="${cor(l)}" stroke-dasharray="${d.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-ini).toFixed(2)}"><title>${esc(l.nome)}: ${esc(l.valor)}</title></circle>`;
+      ini += tam;
+      return arco;
+    }).join('') : '';
+    const pct = l => { const v = (l.n / total) * 100; return v >= 10 || v === 0 ? `${Math.round(v)}%` : `${v.toFixed(1).replace('.', ',')}%`; };
+    const [num, un] = String(E.valor || fmtW(total)).split(' ');
+    return `<section class="card ag-pag ag-en" id="ag-${esc(p.id)}">${cab('zap', esc(p.titulo))}
+      <div class="en-dist">
+        <div class="en-rosca" role="img" aria-label="${esc(p.titulo)}: ${esc(E.valor || fmtW(total))}">
+          <svg viewBox="0 0 128 128" aria-hidden="true"><circle class="en-trilho" cx="64" cy="64" r="${R}"/>${arcos}</svg>
+          <div class="en-centro"><b>${esc(num)}<small>${esc(un || '')}</small></b><span>${p.id === 'energia' ? 'agora' : 'no total'}</span></div>
+        </div>
+        <ul class="en-leg">${partes.map(l => `<li${l.outros ? ' class="outros"' : ''}><i style="--c:${cor(l)}"></i><span class="en-n">${esc(l.nome)}</span><b>${esc(l.valor)}</b><span class="en-p">${pct(l)}</span>
+          <span class="en-bar" aria-hidden="true"><s style="--c:${cor(l)};width:${Math.max(1.5, Math.round((l.n / total) * 1000) / 10)}%"></s></span></li>`).join('')}</ul>
+      </div></section>`;
+  }
   function cardPagina(p) {
     if (p.tempo && p.tempo.agora) return cardTempo(p);
+    if (p.energia && p.linhas.some(l => l.n > 0)) return cardEnergia(p);
     const ns = p.linhas.filter(l => l.n != null).map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
     const icone = p.id === 'tempo' ? 'sun' : p.id === 'energia' || p.id === 'comodos' ? 'zap' : 'gauge';
     return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}
@@ -961,6 +999,10 @@
      (Automático) ou os sensores escolhidos. */
   const BLOCOS_Q = [['esquerda', 'Bloco da esquerda', 'segundos'], ['meio', 'Bloco do meio', 'segundos_meio']];
   const icLista = l => (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge');
+  // 1.55.0 (o dono: "não faz sentido mostrar cronologia ali se a integração com ele está desligada"): o Placar só com a
+  // CronologIA ligada no CorrerIA (o Agora lê o placar por ela) ou nos blocos da Tela cheia (o painel dela desenha)
+  const comPlacar = e => e.apps.some(a => a.app === 'cronologia') || comBlocos(e);
+  const listasQuadro = (e, ls) => ls.filter(l => l.pronta !== 'placar' || comPlacar(e));
   function linhaQuadro(l, n, primeira, blocos) {
     const sub = l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
       : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
@@ -979,14 +1021,14 @@
     const blocos = comBlocos(e), qd = S.qd;
     const n = k => `${k} ${k === 1 ? 'sensor' : 'sensores'}`;
     const bloco = ([b, nome, chave]) => {
-      const ls = Q.listas.filter(l => (l.bloco || 'esquerda') === b), seg = Q[chave] || 60;
+      const ls = listasQuadro(e, Q.listas).filter(l => (l.bloco || 'esquerda') === b), seg = Q[chave] || 60;
       return `<div class="qd-bloco" id="qd-${b}"><div class="sub-tit">${ic('colunas', 'ic-s')}<b>${nome}</b><small>${ls.filter(l => l.ligada).length} de ${ls.length}</small></div>
         <div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${seg === t}" class="chip${seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}</div></div>
         ${ls.map((l, i) => linhaQuadro(l, n, !i, true)).join('') || '<p class="vazio">Nenhuma lista neste bloco.</p>'}</div>`;
     };
     return `<div id="quadro-listas">
-        ${blocos ? BLOCOS_Q.map(bloco).join('') : Q.listas.map((l, i) => linhaQuadro(l, n, !i, false)).join('')}
+        ${blocos ? BLOCOS_Q.map(bloco).join('') : listasQuadro(e, Q.listas).map((l, i) => linhaQuadro(l, n, !i, false)).join('')}
           ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes nova-fim"><button class="btn out" data-a="qd-nova">${ic('plus', 'ic-s')}Nova lista</button></div>` : ''}</div>`;
   }
   // 1.54.0: o editor de uma lista do Quadro, na janela
@@ -999,8 +1041,7 @@
             <button class="bt-icone" data-a="qd-tirar" data-v="${i}" aria-label="Tirar">${ic('x')}</button>`}</li>`).join('')}</ul>`;
       const autoLista = S.qdAuto || [];
       return `<div class="qd-editor" id="qd-editor">
-        ${pronta ? `<div class="sub-tit">${ic(icLista(qd), 'ic-s')}<b>${esc(qd.nome)}</b></div>`
-    : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome da lista')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>`}
+        ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome da lista')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
           <div class="chips-tempo" role="radiogroup" aria-label="Bloco na Tela cheia">${BLOCOS_Q.map(([b, nome]) => `<button role="radio" aria-checked="${qd.bloco === b}" class="chip${qd.bloco === b ? ' on' : ''}" data-a="qd-bloco" data-v="${b}">${ic('colunas', 'ic-s')}${b === 'meio' ? 'Meio' : 'Esquerda'}</button>`).join('')}</div></div>` : ''}
         ${pronta === 'placar' || pronta === 'tempo' ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
