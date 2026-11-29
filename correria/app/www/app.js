@@ -461,7 +461,7 @@
         <button class="btn peq out" data-a="copiar" data-v="f-tunel" aria-label="Copiar a configuração do túnel">${ic('copy', 'ic-s')}Copiar</button></div></div></div>` : ''}`;
     const R = e.registro_mcp || [];
     const mudancas = `<details class="uso-ult mudancas" id="mudancas"${S.mudAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas mudanças (${R.length})</summary>
-      ${listaMsgs(R, 'Nenhuma mudança ainda.')}${R.length ? `<button class="btn peq out" data-a="limpar" data-v="mcp">${ic('trash', 'ic-s')}Limpar</button>` : ''}</details>`;
+      ${listaMsgs(R, 'Nenhuma mudança ainda.')}${R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="mcp">${ic('trash', 'ic-s')}Limpar</button>` : ''}</details>`;
     return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
       <p class="lead">Os apps dentro de outras IAs, como um conector. O endereço, como o do ${DUCK()}, tem que abrir de fora na porta 443: no roteador, a 443 vai para a ${w.porta}, ou pelo túnel da ${NUVEM()}.</p>${sw}
       <div class="sub-op"><div class="sub-box">${pedidos}${publico}${tunel}${endereco}
@@ -482,7 +482,7 @@
   // as últimas mensagens do WhatsApp (as do conector ficam no cartão dele, 0.16.3)
   function cardMensagens(e) {
     const R = e.registro || [];
-    return `<section class="card" id="mensagens">${cab('inbox', 'Últimas mensagens', R.length ? `<button class="btn peq" data-a="limpar" data-v="whatsapp">${ic('trash', 'ic-s')}Limpar</button>` : '')}
+    return `<section class="card" id="mensagens">${cab('inbox', 'Últimas mensagens', R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="whatsapp">${ic('trash', 'ic-s')}Limpar</button>` : '')}
       ${listaMsgs(R, 'Nenhuma mensagem ainda.')}
     </section>`;
   }
