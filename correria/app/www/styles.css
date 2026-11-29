@@ -449,7 +449,7 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .mais-ver { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 22px 0 0; color: var(--muted); }
 .mais-ver b { font-family: var(--font-d); font-size: 19px; color: var(--text); }
 .mais-ver b .ia { color: var(--accent-text); }
-.mais-ver small { font-size: 13px; }
+.mais-ver small { font-size: 13px; text-align: center; }
 
 /* ---------- Configurações › Aparência (como nos outros apps): o tema em três botões e a cor em etiquetas */
 .temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: var(--card-2); }
@@ -974,6 +974,8 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
   body.lado .ronda-cols, body.lado .ch-ronda-esc.tela { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; margin-bottom: 18px; }
   body.lado .ronda-cols > .card, body.lado .ch-ronda-esc.tela > .card { margin: 0; }
   body.lado .ch-ronda-esc.tela > :not(.ch-ronda-op), body.lado .ronda-cols > :only-child { grid-column: 1 / -1; }
+  /* 1.63.1 (o dono: "quando uma ronda usar cômodos ela fica em uma coluna só, caso contrário pode usar duas colunas"): a ronda com cômodos na largura toda */
+  body.lado .ch-ronda-esc.tela > .ch-ronda-op.com-onde { grid-column: 1 / -1; }
   body.lado .ronda-cols .dados-acoes.dois { grid-template-columns: 1fr 1fr; justify-content: stretch; }
   body.lado .ronda-cols .ronda-card .acoes .btn { width: 100%; }
   /* o Verificar de novo e o Conferir com a Meta (o padrão do Adicionar na memória): numa linha embaixo, à direita, 280 px */

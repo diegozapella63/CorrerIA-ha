@@ -514,7 +514,7 @@
     return `${topoTela('Mais', iaOn(S.e) ? 'Conversa' : 'Gráficos')}
       <section class="card linha-card mais-menu">${iaOn(S.e) ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${S.e && S.e.apps.length && rondasOn(S.e) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
-      <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')}</small></p>`;  // 1.59.3 (o PADROES.md): o nome e a versão embaixo do cartão
+      <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, no chat ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
 
   /* ---------- 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os
@@ -2204,7 +2204,7 @@
         <button class="btn out" data-a="rondas-de-novo">${ic('refresh', 'ic-s')}Tentar de novo</button></div>` : '';
     // 1.61.0 (o dono: "opção de busca aqui também"): o campo no alto procura pelo nome da ronda e do cômodo
     const nOps = R.lista.reduce((n, r) => n + (r.sem_onde || r.livre ? 1 : r.onde.length), 0);
-    return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${tela && nOps > 3 ? campoBusca('escolha', 'Procurar ronda ou cômodo', 'Nenhuma ronda ou cômodo com esse nome.') : ''}${R.lista.map(r => `<section class="card ch-ronda-op" id="esc-${esc(r.id)}" data-bq-grupo="escolha">
+    return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${tela && nOps > 3 ? campoBusca('escolha', 'Procurar ronda ou cômodo', 'Nenhuma ronda ou cômodo com esse nome.') : ''}${R.lista.map(r => `<section class="card ch-ronda-op${r.sem_onde || r.livre ? '' : ' com-onde'}" id="esc-${esc(r.id)}" data-bq-grupo="escolha">
         ${cab('ronda', esc(r.nome))}${r.resumo ? `<p class="lead ch-ronda-obj">${esc(r.resumo)}</p>` : ''}<p class="ch-ronda-res">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
         ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1"${bqAttr('escolha', r.nome, r.resumo || '')}>${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
           : r.livre ? `<div class="ch-ed-nova"${bqAttr('escolha', r.nome)}><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">

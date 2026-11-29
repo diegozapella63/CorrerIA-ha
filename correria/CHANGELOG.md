@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.63.1
+
+- No computador, na escolha da ronda, a ronda com cômodos ocupa a largura toda: os nomes dos cômodos cabem sem quebrar em várias linhas. As rondas sem cômodo continuam em duas colunas.
+- Embaixo do Mais, a linha diz a versão e o que o app é.
+
 ## 1.63.0
 
 - **Teclado no computador**:

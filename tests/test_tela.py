@@ -2766,10 +2766,15 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.wait_for_selector(".ch-ronda-onde .btn")
         self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Rondas")
         self.assertEqual((self.texto("h1"), self.pg.locator(".cab-tela .voltar").count()), ("Rondas", 0))
-        cards = self.pg.locator(".ch-ronda-esc.tela > .ch-ronda-op")
-        if cards.count() > 1:
-            a, b = cards.nth(0).bounding_box(), cards.nth(1).bounding_box()
-            self.assertEqual((round(a["y"]), round(a["width"])), (round(b["y"]), round(b["width"])), "duas colunas, do mesmo tamanho")
+        # 1.63.1 (o dono: "quando uma ronda usar cômodos ela fica em uma coluna só, caso contrário pode usar duas colunas")
+        esc = self.pg.locator(".ch-ronda-esc.tela").bounding_box()
+        com = self.pg.locator(".ch-ronda-esc.tela > .ch-ronda-op.com-onde")
+        for i in range(com.count()):
+            self.assertAlmostEqual(com.nth(i).bounding_box()["width"], esc["width"], delta=1, msg="a ronda com cômodos na largura toda")
+        sem = self.pg.locator(".ch-ronda-esc.tela > .ch-ronda-op:not(.com-onde)")
+        if sem.count() > 1:
+            a, b = sem.nth(0).bounding_box(), sem.nth(1).bounding_box()
+            self.assertEqual((round(a["y"]), round(a["width"])), (round(b["y"]), round(b["width"])), "as sem cômodo em duas colunas, do mesmo tamanho")
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-rondas-lateral.png"), full_page=True)
         self.pg.click('.ch-ronda-onde .btn >> text=Sala')
         self.pg.wait_for_selector(".ch-ronda")
