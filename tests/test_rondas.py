@@ -955,9 +955,10 @@ class TestMaisRondas(Base):
         USADO = {"type": "object", "properties": {"comodo": {"type": "string"}, "usado_em": {"type": "string"}}}
         self.ligar("inventario", "InventarIA", [ferr("resumo"), ferr("buscar_itens", USADO)],
                    {"resumo": {"comodos": [{"nome": "Cozinha"}], "opcoes": {"consumiveis": True, "consumiveis_por_comodo": True}}, "buscar_itens": "1 consumível: Detergente."})
-        self.assertEqual(self.j("/api/rondas")[1]["rondas"][0]["opcoes"], ["consumiveis", "consumiveis_por_comodo"])
+        # 1.63.7: o garantia vale sem o garantia: false no resumo (um InventarIA de antes da 1.124.0)
+        self.assertEqual(self.j("/api/rondas")[1]["rondas"][0]["opcoes"], ["consumiveis", "consumiveis_por_comodo", "garantia"])
         self.j("/api/ronda", {"acao": "iniciar", "ronda": "casa", "onde": "Cozinha"})
-        self.assertEqual(S.RONDAS_ATIVAS["u-ana"]["opcoes"], ["consumiveis", "consumiveis_por_comodo"])
+        self.assertEqual(S.RONDAS_ATIVAS["u-ana"]["opcoes"], ["consumiveis", "consumiveis_por_comodo", "garantia"])
         p = rondas.pedido("casa", "cons_acabando", "Cozinha", S.FERR.todas(), 6, 7, S.RONDAS_ATIVAS["u-ana"]["opcoes"])
         self.assertIn("usado_em «Cozinha»", p)
         self.assertNotIn("não têm cômodo", p)
