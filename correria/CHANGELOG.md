@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.59.2
+
+- Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.
+
 ## 1.59.1
 
 - Na Memória da IA, o botão de apagar uma frase ficou vermelho, como todo botão que apaga.
