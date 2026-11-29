@@ -1360,6 +1360,14 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
         self.pg.locator(".rd-pronta").first.click()
         self.assertEqual(self.pg.locator(".rd-etapa").count(), 2)
+        # 1.61.3 (o dono: "deve deixar eu selecionar várias etapas para adicionar"): o Adicionar etapa fica aberto; a que
+        # entrou fica com o ✓, e um toque nela tira
+        self.assertEqual(self.pg.locator("#rd-catalogo").count(), 1, "o Adicionar etapa continua aberto")
+        self.assertEqual(self.pg.locator(".rd-pronta").first.get_attribute("aria-pressed"), "true")
+        self.pg.locator(".rd-pronta").first.click()
+        self.assertEqual((self.pg.locator(".rd-etapa").count(), self.pg.locator(".rd-pronta").first.get_attribute("aria-pressed")), (1, "false"), "outro toque tira")
+        self.pg.locator(".rd-pronta").first.click()
+        self.assertEqual(self.pg.locator(".rd-etapa").count(), 2, "e põe de novo, sem abrir o Adicionar etapa de novo")
         # 1.60.0 (o dono: "opção de pesquisa rápida de uma etapa"): a busca das Etapas
         self.pg.click("#busca-etapas")
         self.pg.keyboard.type("concluir")

@@ -992,7 +992,7 @@
     const appsF = rdAppsFechados();
     const catalogo = Object.keys(porApp).length ? Object.keys(porApp).map(app => `<div class="rd-app${appsF.has(app) ? ' fechado' : ''}" data-bq-grupo="catalogo">
         <button type="button" class="rd-app-h" data-a="rd-app-dobra" data-v="${esc(app)}" aria-expanded="${!appsF.has(app)}"><span class="rd-app-ic">${ic('plug', 'ic-s')}</span><b>${esc(app)}</b><small>${porApp[app].length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
-        <div class="rd-app-lista sub-op"><div class="sub-box rd-lista">${porApp[app].map(c => `<button class="btn out rd-pronta" data-a="rd-add" data-v="${esc(c.de)}"${bqAttr('catalogo', app, c.grupo, c.titulo, c.pergunta)}>${ic('plus', 'ic-s')}<span>${esc(c.grupo)}: ${esc(c.titulo)}<small>${esc(c.pergunta)}</small></span></button>`).join('')}</div></div></div>`).join('') : '<p class="vazio">Nenhum app ligado.</p>';
+        <div class="rd-app-lista sub-op"><div class="sub-box rd-lista">${porApp[app].map(c => (on => `<button class="btn out rd-pronta${on ? ' na-ronda' : ''}" data-a="rd-add" data-v="${esc(c.de)}" aria-pressed="${on}"${bqAttr('catalogo', app, c.grupo, c.titulo, c.pergunta)}>${ic(on ? 'check' : 'plus', 'ic-s')}<span>${esc(c.grupo)}: ${esc(c.titulo)}<small>${esc(c.pergunta)}</small></span></button>`)(ed.etapas.some(x => x.de === c.de))).join('')}</div></div></div>`).join('') : '<p class="vazio">Nenhum app ligado.</p>';
     // 1.61.0 (o dono: "etapas livres também deve ficar retraível igual o CorrerIA ali em cima"): um grupo como os dos apps
     const LIVRE = ' livre', livreF = appsF.has(LIVRE);
     const livre = av ? `<div class="rd-app rd-livre${livreF ? ' fechado' : ''}">
@@ -2501,15 +2501,27 @@
     } else if (a === 'rd-abrir-add') {
       S.ed.add = true; render();
     } else if (a === 'rd-add' || a === 'rd-add-livre') {
-      if (S.ed.etapas.length >= S.editor.max.etapas) return toast(`Uma ronda tem até ${S.editor.max.etapas} etapas.`);
-      if (a === 'rd-add') {
+      // 1.61.3 (o dono: "deve deixar eu selecionar várias etapas para adicionar sem ter que ficar colocando cada vez em
+      // adicionar etapa"): o Adicionar etapa fica aberto; um toque põe a etapa pronta (com o ✓) e outro tira. O catálogo fica
+      // no mesmo lugar da tela, embora a lista das etapas, em cima, cresça
+      const ja = a === 'rd-add' ? S.ed.etapas.findIndex(x => x.de === el.dataset.v) : -1;
+      if (ja < 0 && S.ed.etapas.length >= S.editor.max.etapas) return toast(`Uma ronda tem até ${S.editor.max.etapas} etapas.`);
+      if (ja >= 0) S.ed.etapas.splice(ja, 1);
+      else if (a === 'rd-add') {
         const c = S.editor.catalogo.find(x => x.de === el.dataset.v);
         if (c) S.ed.etapas.push({ de: c.de, app: c.nome_app, grupo: c.grupo, titulo: c.titulo, pergunta: c.pergunta, pedido: '', le: c.le, ligada: c.ligada });
       } else {
         const f = S.editor.leituras.find(x => x.id === ($('#rd-livre') || {}).value);
         if (f) S.ed.etapas.push({ ferramenta: f.id, app: f.nome_app, grupo: '', titulo: f.titulo, pergunta: '', pedido: '', le: true, ligada: true });
       }
-      S.ed.add = false; render();
+      const cat = $('#rd-catalogo'), antes = cat ? cat.getBoundingClientRect().top : null;
+      render();
+      const depois = $('#rd-catalogo');
+      if (antes != null && depois) {
+        const d = depois.getBoundingClientRect().top - antes, jn = document.querySelector('#janela .janela');
+        if (jn && jn.contains(depois)) jn.scrollTop += d; else window.scrollBy(0, d);
+      }
+      toast(ja >= 0 ? 'Etapa tirada' : 'Etapa adicionada');
     } else if (a === 'rd-salvar' || a === 'rd-apagar') {
       const ed = S.ed;
       el.disabled = true;

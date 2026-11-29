@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.61.3
+
+- No editor da ronda, o **Adicionar etapa** fica aberto depois de cada escolha: dá para pôr várias etapas seguidas. A etapa que já está na ronda aparece com o ✓, e outro toque nela tira.
+
 ## 1.61.2
 
 - No **Adicionar etapa**, as etapas de cada app e a Etapa livre ficam no quadro recuado, como as sub-opções dos outros apps, com uma linha fina entre uma etapa e outra.
