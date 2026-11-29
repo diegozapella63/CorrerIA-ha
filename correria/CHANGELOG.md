@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.66.2
+
+- No editor da ronda, em **Adicionar etapa**, o **Abrir tudo** e o **Fechar tudo** dos apps ficam ao lado do Procurar etapa pronta.
+
 ## 1.66.1
 
 - Na escolha da ronda, o **Abrir tudo** e o **Fechar tudo** ficam ao lado do Procurar ronda ou cômodo.

@@ -1039,7 +1039,7 @@
         ${n > 1 ? campoBusca('etapas', 'Procurar etapa', 'Nenhuma etapa com esse nome.') : ''}
         <ul class="rd-etapas">${etapas || '<li class="vazio">Nenhuma etapa ainda.</li>'}</ul>
         ${ed.add ? '' : `<div class="dados-acoes"><button class="btn nova" data-a="rd-abrir-add">${ic('plus', 'ic-s')}Adicionar etapa</button></div>`}</section>
-      ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', 'Nenhuma etapa com esse nome.') : ''}${catalogo}${livre}</section>` : ''}
+      ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', 'Nenhuma etapa com esse nome.', dobrarTudoB('.rd-app-h', '#rd-catalogo')) : ''}${catalogo}${livre}</section>` : ''}
       <div class="rd-acoes" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps
   }
   function telaRondas(e) {
