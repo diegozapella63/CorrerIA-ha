@@ -1227,7 +1227,7 @@ class TestAvisoNoCelular(Base):
         self.ha()
         self.atrasar("Sala", 40)
         self.atrasar("Cozinha", 2)
-        S.salvar_config({"ronda_hora": "09:30", "ronda_para": ["person.ana", "person.caio"]})
+        S.salvar_config({"ronda_hora": "09:30", "ronda_para": ["person.ana", "person.caio"], "ronda_aviso": True})
         self.idos.clear()
         hoje = datetime.now().replace(hour=9, minute=0)
         self.assertIsNone(S.avisar_rondas(hoje), "antes do horário, nada")
@@ -1250,14 +1250,17 @@ class TestAvisoNoCelular(Base):
         self.casa()
         self.ha()
         meio_dia = datetime.now().replace(hour=12, minute=0)
-        S.salvar_config({"ronda_para": ["person.ana"]})
+        S.salvar_config({"ronda_para": ["person.ana"], "ronda_aviso": True})
         self.assertEqual(S.avisar_rondas(meio_dia), 0, "nenhum cômodo atrasado")
         S.ESTADO["ronda_avisado"] = None
         os.remove(S.RONDAS_ARQ)
         self.atrasar()
         S.salvar_config({"ronda_para": []})
         self.assertIsNone(S.avisar_rondas(meio_dia), "ninguém recebe")
-        S.salvar_config({"ronda_para": ["person.ana"], "ronda_dias": 0})
+        S.salvar_config({"ronda_para": ["person.ana"], "ronda_aviso": False})
+        self.assertIsNone(S.avisar_rondas(meio_dia), "1.57.1: o Avisar no celular desligado")
+        self.assertEqual(self.j("/api/config", {"ronda_aviso": "sim"})[1]["erro"], "O aviso das rondas liga ou desliga.")
+        S.salvar_config({"ronda_para": ["person.ana"], "ronda_aviso": True, "ronda_dias": 0})
         self.assertIsNone(S.avisar_rondas(meio_dia), "aviso desligado")
         self.assertEqual(self.avisos_idos(), [])
 
@@ -1541,6 +1544,9 @@ class TestFerramentas148(Base):
                            ({"horario_rondas": "08:15"}, "meia em meia"), ({"casa": "sim"}, "true ou false")):
             with self.assertRaisesRegex(ValueError, erro):
                 self.fn["mudar_opcoes"](args, None)
+        # 1.57.1: a chave do aviso das rondas no celular
+        self.assertEqual(self.fn["mudar_opcoes"]({"aviso_das_rondas": True}, None), "Opções mudadas: o aviso das rondas no celular ligado.")
+        self.assertTrue(json.loads(self.fn["opcoes"]({}, None))["aviso_das_rondas"])
 
     def test_etapas_prontas_e_ver_ronda(self):
         t = self.fn["etapas_prontas"]({}, None)

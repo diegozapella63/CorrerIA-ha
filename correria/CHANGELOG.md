@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.57.2
+
+- Em **Configurações › Opções › Rondas**, o aviso no celular é uma chave, **Avisar no celular**, como nos outros apps. O **Horário**, o **Quem recebe** e o **Testar no meu celular** ficam num quadro recuado embaixo dela. Começa desligado; quem já tinha escolhido quem recebe continua com ele ligado.
+- Saiu a linha dos atrasados dessa tela: eles continuam marcados na escolha da ronda e no sino do Home Assistant.
+
 ## 1.57.1
 
 - Em **Mais › Rondas**, o botão de toda ronda é **Começar**. Numa ronda por cômodo, ele abre a escolha do cômodo. O «Escolher o cômodo» saía do botão.

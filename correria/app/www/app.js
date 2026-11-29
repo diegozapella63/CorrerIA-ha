@@ -34,6 +34,7 @@
     sai: '<path d="M7 17 17 7M7 7h10v10"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     send: '<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>',
@@ -998,9 +999,11 @@
     return `<section class="card" id="rondas">${cab('ronda', 'Rondas')}${chave}
       <div class="linha-sw rd-av"><div>${tituloLinha('sparkles', 'Modo avançado')}<span>Você escreve o que a IA lê em cada etapa e cria etapas livres. Uma instrução mal escrita faz a IA ler a coisa errada ou inventar.</span></div>
         <button class="sw${av ? ' on' : ''}" data-a="rd-avancado" role="switch" aria-checked="${av}" aria-label="Modo avançado"></button></div>
-      <div id="ronda-aviso">${algum ? `${(R.atrasados || []).length ? `<p class="lead ronda-atras">${ic('alert', 'ic-s')}Atrasados: ${esc(R.atrasados.join(', '))}.</p>` : ''}
-        <div class="campo">${rotulo('ronda-hora', 'clock', 'Horário do aviso')}<select id="ronda-hora" class="inp" data-ronda-hora aria-label="Horário do aviso">${HORAS.map(h => `<option value="${h}"${h === R.hora ? ' selected' : ''}>${h}</option>`).join('')}</select></div>
-        ${quemRecebe(R)}` : `<p class="dica ronda-sem-aviso">${ic('alert', 'ic-s')}O aviso liga em cada ronda, em Mais › Rondas.</p>`}</div>
+      <div class="linha-sw" id="ronda-celular"><div>${tituloLinha('bell', 'Avisar no celular')}<span>Quando uma ronda passa do prazo dela, avisa quem você escolher.</span></div>
+        <button class="sw${R.celular ? ' on' : ''}" data-a="ronda-celular" role="switch" aria-checked="${!!R.celular}" aria-label="Avisar no celular"></button></div>
+      ${R.celular ? `<div class="sub-op"><div class="sub-box" id="ronda-aviso">${algum ? '' : `<p class="dica ronda-sem-aviso">${ic('alert', 'ic-s')}O prazo de cada ronda liga em Mais › Rondas.</p>`}
+        <div class="campo">${rotulo('ronda-hora', 'clock', 'Horário')}<select id="ronda-hora" class="inp" data-ronda-hora aria-label="Horário do aviso">${HORAS.map(h => `<option value="${h}"${h === R.hora ? ' selected' : ''}>${h}</option>`).join('')}</select></div>
+        ${quemRecebe(R)}</div></div>` : ''}
       <details class="uso-ult ronda-ult"${S.rondaUltAberta ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas rondas${H.length ? ` (${H.length})` : ''}</summary><ul>${ult || '<li>Nenhuma ronda ainda.</li>'}</ul></details>
     </section>`;
   }
@@ -2189,6 +2192,11 @@
       if (on) guardar(chave, String(d));
       S.rondaOutro = false;
       await acao('config', { ronda_prazo: { ronda: rid, dias: on ? 0 : (Number(guardada(chave)) || 30) } }, on ? 'Aviso de ronda desligado' : 'Aviso de ronda ligado');
+    } else if (a === 'ronda-celular') {  // 1.57.1 (o dono: "a parte de avisos deve ser uma opção, igual os outros apps")
+      const liga = !(S.e.rondas && S.e.rondas.celular), P = S.avisoPessoas, eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
+      // como nos outros apps: ligar sem ninguém escolhido começa com você
+      await acao('config', { ronda_aviso: liga, ...(liga && !(S.e.rondas.para || []).length && eu ? { ronda_para: [eu.id] } : {}) },
+        liga ? 'Aviso no celular ligado' : 'Aviso no celular desligado');
     } else if (a === 'ronda-pessoa') {  // 1.21.0: quem recebe o aviso no celular
       const para = new Set(S.e.rondas.para || []);
       if (para.has(el.dataset.v)) para.delete(el.dataset.v); else para.add(el.dataset.v);

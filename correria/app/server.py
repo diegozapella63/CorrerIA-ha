@@ -186,6 +186,9 @@ def ler_config():
            # 1.21.0: o aviso no celular: a que horas (de meia em meia hora; 09:00 de início) e quem recebe (person.*)
            "ronda_hora": c["ronda_hora"] if HORA_RE.match(str(c.get("ronda_hora") or "")) else "09:00",
            "ronda_para": [p for p in c.get("ronda_para") or [] if isinstance(p, str) and PESSOA_RE.match(p)][:30] if isinstance(c.get("ronda_para"), list) else [],
+           # 1.57.1 (o dono: "a parte de avisos deve ser uma opção, igual os outros apps"): o aviso no celular tem a chave dele,
+           # desligada de início; uma casa que já tinha quem recebe fica com ele ligado
+           "ronda_aviso": c["ronda_aviso"] if isinstance(c.get("ronda_aviso"), bool) else bool(c.get("ronda_para")),
            "ronda_dias": _prazos_de(c).get("casa", 0), "ronda_prazos": _prazos_de(c),
            # 1.42.0: o Resumo do dia e o da semana (aos domingos) no celular, desligados de início; o horário e quem recebe
            "resumo": c.get("resumo") is True, "resumo_semana": c.get("resumo_semana") is True,
@@ -308,6 +311,10 @@ def salvar_config(corpo):
             if not isinstance(para, list) or not all(isinstance(p, str) and PESSOA_RE.match(p) for p in para) or len(para) > 30:
                 raise ValueError("Quem recebe: as pessoas da casa (person.*).")
             c["resumo_para"] = list(dict.fromkeys(para))
+        if "ronda_aviso" in corpo:  # 1.57.1
+            if not isinstance(corpo["ronda_aviso"], bool):
+                raise ValueError("O aviso das rondas liga ou desliga.")
+            c["ronda_aviso"] = corpo["ronda_aviso"]
         if "ronda_hora" in corpo:  # 1.21.0
             if not HORA_RE.match(str(corpo.get("ronda_hora") or "")):
                 raise ValueError("O horário vale de meia em meia hora (09:00, 09:30…).")
@@ -608,7 +615,7 @@ MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA"
                       "casa": {"type": "boolean"}, "sensores": {"type": "boolean"}, "tela_cheia": {"type": "boolean"}, "rondas": {"type": "boolean"},
                       "apagar_conversas_dias": {"type": "integer", "enum": list(APAGAR_DIAS)},
                       "recolher_minutos": {"type": "integer", "enum": list(RECOLHER)},
-                      "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"},
+                      "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"}, "aviso_das_rondas": {"type": "boolean"},
                       "horario_resumo": _HORA, "resumo_para": _QUEM, "horario_rondas": _HORA, "rondas_para": _QUEM}, "additionalProperties": False}}
 ETAPAS_F = {"nome": "etapas_prontas", "titulo": "Etapas prontas das rondas", "grava": False, "apaga": False,
             "descricao": "As etapas prontas que dá para pôr numa ronda (a de cada app: o código, o app, o título e a pergunta), como o "
@@ -1994,7 +2001,7 @@ def estado():
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA),
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
-        "rondas": {"ligado": rondas_ligadas(c), "escolha": c["rondas_on"], "avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"],
+        "rondas": {"ligado": rondas_ligadas(c), "escolha": c["rondas_on"], "avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"], "celular": c["ronda_aviso"],
                    **_atrasados_para_tela(ESTADO.get("rondas_atrasadas")),
                    "historico": [{"ronda": rondas.RONDAS[x["ronda"]]["nome"], "onde": x.get("onde") or "", "em": x["em"], "pessoa": x.get("pessoa") or "", "perguntas": x.get("perguntas") or 0} for x in historico_rondas()[-30:][::-1]]},
         "resumo": {"dia": c["resumo"], "semana": c["resumo_semana"], "hora": c["resumo_hora"], "para": c["resumo_para"]},  # 1.42.0
@@ -2820,7 +2827,7 @@ def texto_opcoes():
     return json.dumps({
         "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "rondas": rondas_ligadas(c), "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
         "resumo_do_dia": c["resumo"], "resumo_da_semana": c["resumo_semana"], "horario_resumo": c["resumo_hora"],
-        "resumo_para": _nomes_de(c["resumo_para"]), "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]),
+        "resumo_para": _nomes_de(c["resumo_para"]), "aviso_das_rondas": c["ronda_aviso"], "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]),
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
         "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
 
@@ -2829,7 +2836,8 @@ def mudar_opcoes(a):
     """1.48.0: correria_mudar_opcoes, pelo salvar_config da tela (o mesmo que confere e põe para andar)."""
     corpo, mud = {}, []
     for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("tela_cheia", "cheia", "a Tela cheia"),
-                      ("rondas", "rondas_on", "as Rondas"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana")):
+                      ("rondas", "rondas_on", "as Rondas"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana"),
+                      ("aviso_das_rondas", "ronda_aviso", "o aviso das rondas no celular")):
         if k in a:
             if not isinstance(a[k], bool):
                 raise ValueError(f"{k}: true ou false.")
@@ -3204,7 +3212,7 @@ def avisar_rondas(agora=None):
     c = ler_config()
     agora = agora or datetime.now()
     hoje = agora.strftime("%Y-%m-%d")
-    if not TOKEN or not rondas_ligadas(c) or not any(c["ronda_prazos"].values()) or not c["ronda_para"] or agora.strftime("%H:%M") < c["ronda_hora"] or ESTADO.get("ronda_avisado") == hoje:
+    if not TOKEN or not rondas_ligadas(c) or not any(c["ronda_prazos"].values()) or not c["ronda_aviso"] or not c["ronda_para"] or agora.strftime("%H:%M") < c["ronda_hora"] or ESTADO.get("ronda_avisado") == hoje:
         return None
     if ler_json(RONDAS_ARQ).get("avisado") == hoje:  # o app reiniciou depois de avisar
         ESTADO["ronda_avisado"] = hoje
