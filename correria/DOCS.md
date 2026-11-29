@@ -237,9 +237,9 @@ Depois da última pergunta, escolha o próximo cômodo: o que está em dia (feit
 
 **Ronda do lazer** (OdisseIA): as séries em andamento (*Viu algum episódio novo?*), os episódios e os jogos que vão sair (um lembrete no CronologIA), o que a casa quer ver (*Já viu algum desses?*) e jogar (*Já jogou algum desses?*), o que está em alta (*Quer pôr algum desses na lista?*), as estreias e as assinaturas em uso (com o GerencIA).
 
-**Ronda do dia** (de manhã): a agenda e os remédios de hoje (CronologIA), as tarefas de hoje e por onde começar (ResolvIA) o que não vai acontecer hoje (**Pular hoje**) e o que sai hoje no OdisseIA.
+**Ronda do dia** (de manhã): o tempo e a temperatura dos cômodos (Home Assistant), a agenda e os remédios de hoje (CronologIA), as tarefas de hoje e por onde começar (ResolvIA), o que não vai acontecer hoje (**Pular hoje**), o que sai hoje no OdisseIA e o que não responde na casa.
 
-**Ronda da noite** (antes de dormir): o que ficou ligado ou aberto na casa (as luzes, as tomadas, as portas e as janelas, pelo Home Assistant), os remédios que faltam, o que ficou sem marcar hoje, o que sai hoje no OdisseIA e os compromissos de amanhã.
+**Ronda da noite** (antes de dormir): o que ficou ligado ou aberto na casa, as luzes acesas e as portas e fechaduras (pelo Home Assistant), os remédios que faltam, o que ficou sem marcar hoje, o que sai hoje no OdisseIA e os compromissos de amanhã.
 
 A IA também responde sobre as rondas («tem ronda atrasada?») e sobre o **histórico da casa**: o que aconteceu num dia com uma luz, uma porta, um sensor ou o consumo de energia (hoje, ontem ou uma data, até 30 dias atrás). Só lê. Com o **Preço do kWh** na **Conta de luz** do GerencIA (lá, Configurações › Integrações; o CorrerIA precisa estar ligado nele), o consumo de energia vem também em reais, como estimativa. O cartão **Casa** daqui mostra o preço que está valendo.
 
@@ -249,7 +249,7 @@ A IA também responde sobre as rondas («tem ronda atrasada?») e sobre o **hist
 
 **Ronda dos aparelhos** (a casa no Home Assistant): o que ficou ligado ou aberto, o que gasta energia agora (os sensores de consumo, em watts), a energia de ontem (o consumo de cada medidor, com o do dia anterior), as luzes acesas com o brilho e a cor, a temperatura e a umidade de cada cômodo (pelas áreas do Home Assistant), as portas, janelas e fechaduras, as baterias fracas (20% ou menos), o que o Home Assistant não alcança, o aspirador, os equipamentos sem manutenção na CronologIA e os recursos dos eletrônicos (InventarIA).
 
-**Ronda da viagem**: o modo férias (CronologIA), as contas do período (GerencIA), os remédios para levar e as compras para a viagem (EconomIA) e o que ficou ligado ou aberto em casa.
+**Ronda da viagem**: o modo férias (CronologIA), as contas do período (GerencIA), os remédios para levar e as compras para a viagem (EconomIA) e a casa: o que ficou ligado ou aberto, as luzes, as portas e as baterias fracas.
 
 No **Adicionar etapa** do editor também há etapas prontas soltas, de todos os apps: os investimentos, as oportunidades, os fixos, os lançamentos, o saldo do caixa, os recebimentos, as faturas do e-mail, os benefícios, as milhas e as assinaturas em promoção (GerencIA); os bens, os itens mais valiosos, sem valor e sem foto, as novidades e a **Avaliação** dos consumíveis (InventarIA); as repetições, as tarefas de hoje, sem prazo e dos próximos 7 dias e o **Comece por aqui** (ResolvIA); a agenda de hoje, de amanhã e da semana, **Pular hoje**, os remédios, as manutenções, o placar e as férias (CronologIA); os cupons, limpar a lista, **Já repôs** e **Preços** (EconomIA); os blocos, as últimas folhas e os blocos parados (MemorIA); as do OdisseIA (as estreias e o que vai sair); e o que está ligado ou aberto na casa (o Home Assistant).
 

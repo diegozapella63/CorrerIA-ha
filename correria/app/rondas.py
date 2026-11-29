@@ -436,9 +436,9 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Os inves
                                           ["continuar", "quem_viu", "lancamentos", "quero_ver", "quero_jogar", "quero_ler", "ver_hoje", "em_alta", "estreias", "colecoes", "assinaturas_uso"])),
                  # 1.37.0: cinco rondas novas, todas com as etapas do MAIS
                  ("dia", _ronda_de_mais("Ronda do dia", "De manhã: a agenda, os remédios e as tarefas de hoje, e por onde começar.",
-                                        ["tempo_hoje", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje"])),
+                                        ["tempo_hoje", "temperatura", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])),
                  ("noite", _ronda_de_mais("Ronda da noite", "Antes de dormir: o que ficou ligado ou aberto, os remédios, o que falta marcar e o dia de amanhã.",
-                                          ["ligado", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
+                                          ["ligado", "luzes", "seguranca", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
                  ("financas", _ronda_de_mais("Ronda das finanças", "As faturas do e-mail, as contas atrasadas, os lançamentos, o saldo, os benefícios e as milhas.",
                                              ["faturas_email", "atrasadas", "lancados", "recebidos", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo",
                                               "fora_do_padrao", "subiu", "previsao", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
@@ -448,7 +448,7 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Os inves
                  ("aparelhos", _ronda_de_mais("Ronda dos aparelhos", "A casa no Home Assistant: o que ficou ligado, o consumo, as luzes, a temperatura, as portas, as baterias e o que não responde.",
                                               ["ligado", "energia", "energia_ontem", "luzes", "temperatura", "seguranca", "baterias", "sem_resposta", "casa_em_dia", "aspirador", "equip_sem_manut", "recursos"])),
                  ("viagem", _ronda_de_mais("Ronda da viagem", "Antes de viajar: as férias, as contas do período, os remédios, as compras e a casa.",
-                                           ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado"]))):
+                                           ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"]))):
     RONDAS[_rid] = _r
     PADRAO[_rid] = copy.deepcopy(_r)
 
@@ -458,7 +458,10 @@ for _rid, _depois, _ids in (("casa", "rotina_sai", ["manut"]), ("casa", "manut",
                             ("compras", "acabando", ["repor_sozinho"]), ("compras", "ofertas", ["promocao", "cupons", "precos_hoje"]),
                             ("chegada", "fora", ["reposto"]),
                             ("mes", "contas", ["recebidos", "fixos", "saldo", "faturas_email"]), ("mes", "tarefas", ["repete"]),
-                            ("mes", "repor", ["parados", "memoria_ia"]), ("mes", "saldo", ["subiu"]), ("mes", "subiu", ["previsao"])):
+                            ("mes", "repor", ["parados", "memoria_ia"]), ("mes", "saldo", ["subiu"]), ("mes", "subiu", ["previsao"]),
+                            # 1.57.3 (o dono: "rondas com uma pergunta só é sacanagem… coloca pelo menos umas 3"): a casa no Home
+                            # Assistant, que está sempre lá, também no mês (o dia, a noite e a viagem ganharam as delas acima)
+                            ("mes", "memoria_ia", ["casa_em_dia", "baterias"])):
     _por_id = {e["id"]: e for e in MAIS["mais"]["etapas"]}
     for _r in (RONDAS[_rid], PADRAO[_rid]):
         _k = next(i for i, e in enumerate(_r["etapas"]) if e["id"] == _depois) + 1

@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.57.3
+
+- As rondas que passam pela casa têm mais perguntas do Home Assistant, que está sempre lá. Assim nenhuma fica com uma pergunta só quando um app não responde:
+  - **Ronda do dia**: o tempo, a temperatura dos cômodos e o que não responde;
+  - **Ronda da noite**: o que ficou ligado, as luzes acesas e as portas;
+  - **Ronda da viagem**: o que ficou ligado, as luzes, as portas e as baterias;
+  - **Ronda do mês**: a casa em dia e as baterias.
+- Na escolha da ronda, o botão diz **feita hoje**, **feita há 3 dias** ou **nunca feita**. Uma ronda feita hoje mostra **Fazer de novo**.
+- **Nova conversa** não abre mais o teclado no celular.
+
 ## 1.57.2
 
 - Em **Configurações › Opções › Rondas**, o aviso no celular é uma chave, **Avisar no celular**, como nos outros apps. O **Horário**, o **Quem recebe** e o **Testar no meu celular** ficam num quadro recuado embaixo dela. Começa desligado; quem já tinha escolhido quem recebe continua com ele ligado.

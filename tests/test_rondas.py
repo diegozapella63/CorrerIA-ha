@@ -264,12 +264,16 @@ class TestEditor(Base):
         etapas nas de sempre, a etapa que lê um app e muda outro (as duas ferramentas precisam existir) e o link pelo que a
         etapa lê."""
         P = {r: [e["id"] for e in rondas.PADRAO[r]["etapas"]] for r in ("dia", "noite", "financas", "anotacoes", "viagem", "compras", "chegada")}
-        self.assertEqual(P["dia"], ["tempo_hoje", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje"])
-        self.assertEqual(P["noite"], ["ligado", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])
+        self.assertEqual(P["dia"], ["tempo_hoje", "temperatura", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])
+        self.assertEqual(P["noite"], ["ligado", "luzes", "seguranca", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])
         self.assertEqual(P["financas"][:2], ["faturas_email", "atrasadas"])
         self.assertEqual(P["anotacoes"], ["blocos", "folhas", "horarios", "sem_horario", "sem_categoria", "parados", "arquivados"])  # 1.38.0
-        self.assertEqual(P["viagem"], ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado"])
+        self.assertEqual(P["viagem"], ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])
         self.assertEqual((P["compras"][:2], "cupons" in P["compras"], "reposto" in P["chegada"]), (["lista", "limpar"], True, True))
+        # 1.57.3 (o dono: "rondas com uma pergunta só é sacanagem… coloca pelo menos umas 3"): as que passam pela casa no Home
+        # Assistant (que está sempre lá) têm pelo menos três perguntas dela, e a do mês, duas
+        casa = {r: sum(e["app"] == "casa" for e in rondas.PADRAO[r]["etapas"]) for r in ("dia", "noite", "viagem", "aparelhos", "mes")}
+        self.assertEqual(casa, {"dia": 3, "noite": 3, "viagem": 4, "aparelhos": 10, "mes": 2})
         self.assertEqual([e["id"] for e in rondas.PADRAO["mes"]["etapas"]][:8], ["gastos", "contas", "recebidos", "fixos", "saldo", "subiu", "previsao", "faturas_email"])
         for r in rondas.PADRAO.values():  # a etapa do MAIS numa ronda daqui vem com o de do MAIS, como nas rondas feitas só delas
             for e in r["etapas"]:

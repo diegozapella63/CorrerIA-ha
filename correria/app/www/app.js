@@ -1767,7 +1767,7 @@
     S.ch.anexo = { nome: `Foto ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`, b64: cv.toDataURL('image/jpeg', 0.86) };
     fecharCamera();
     render();
-    setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
+    if (!noCelular()) setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
   }
 
   function render() {
@@ -1968,7 +1968,8 @@
       const emDia = d === 0 || (prazo > 0 && d != null && d <= prazo);
       const atras = (E.atrasados_de || []).some(a => a.ronda === r.id && a.onde === n);
       return { cls: `${emDia ? ' feito' : ''}${atras ? ' atrasado' : ''}`, icone: emDia ? ic('check', 'ic-s') : atras ? ic('alert', 'ic-s') : '',
-        quando: Object.keys(ult).length ? `<small>${haDias(d)}</small>` : '' };
+        // 1.57.3 (o dono: "botão verde escrito começar e hoje não quer dizer nada"): «feita hoje», «feita há 3 dias»
+        quando: Object.keys(ult).length ? `<small>${d == null ? 'nunca feita' : 'feita ' + haDias(d)}</small>` : '', hoje: d === 0 };
     };
     // 1.57.0 (o dono: "cadê a seleção dos cômodos?"): um app ligado que não respondeu agora fica dito, com o Tentar de novo
     const mudos = R.mudos || [];
@@ -1976,7 +1977,7 @@
         <button class="btn out" data-a="rondas-de-novo">${ic('refresh', 'ic-s')}Tentar de novo</button></div>` : '';
     return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${R.lista.map(r => `<section class="card ch-ronda-op" id="esc-${esc(r.id)}">
         ${cab('ronda', esc(r.nome))}<p class="ch-ronda-res">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
-        ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1">${L.icone || ic('chev', 'ic-s')}<span>Começar${L.quando}</span></button></div>`)(lado(r, ''))
+        ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1">${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
           : r.livre ? `<div class="ch-ed-nova"><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">
             <button class="btn pri" data-a="ronda-ir" data-v="${esc(r.id)}">${ic('check', 'ic-s')}Começar</button></div>`
           : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}">${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}
@@ -2460,7 +2461,8 @@
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas, texto: a === 'ch-nova' ? '' : S.ch.texto, anexo: null, rapidas: false, menu: false });
         // 1.8.0: pela barra lateral, de outra tela, abre a Conversa
         if (S.tela === 'conversas') voltar(); else if (S.tela && lateral()) abrirTela(''); else render();
-        if (a === 'ch-nova') setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
+        // 1.57.3 (o dono: "quando clico em nova conversa não deixar focado já na pergunta para abrir o teclado"): só com teclado de verdade
+        if (a === 'ch-nova' && !noCelular()) setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
       } catch (err) { toast(err.message); if (a === 'conv-abrir') carregarLista(); }
     } else if (a === 'conv-apagar') {
       try {
