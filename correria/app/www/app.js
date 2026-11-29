@@ -220,20 +220,23 @@
   const cab = (icone, titulo, extra = '') => `<div class="rot" role="button" tabindex="0" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   // 0.17.0 (padrão da família): toda seção (cartão) contrai e expande num toque no cabeçalho; o aparelho lembra as fechadas
   const fechadas = () => { try { return new Set(JSON.parse(guardada('correria-fechadas') || '[]')); } catch (e) { return new Set(); } };
-  /* 1.60.0 (o dono: "botões de busca rápida"): a lupa no cabeçalho abre um campo que filtra a lista enquanto se escreve, sem
-     acento nem maiúscula; o X e o Voltar do celular fecham, e a lista volta inteira. S.busca: a chave de cada busca aberta e
-     o que está escrito. O que se filtra tem data-bq (a chave) e data-bt (o texto); um grupo, data-bq-grupo; o «Nada
-     encontrado», data-bq-vazio. O filtro é feito na página, sem desenhar de novo (o teclado não fecha). */
-  const buscaAberta = k => !!S.busca && Object.prototype.hasOwnProperty.call(S.busca, k);
-  const lupa = (k, rotulo) => `<button type="button" class="bt-icone lupa${buscaAberta(k) ? ' on' : ''}" data-a="busca-abrir" data-v="${k}" data-escrever aria-label="${rotulo}" title="${rotulo}" aria-expanded="${buscaAberta(k)}">${ic('busca', 'ic-s')}</button>`;
-  const campoBusca = (k, ph, vazio = 'Nada encontrado.') => (buscaAberta(k) ? `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('busca', 'ic-s')}</span>
-      <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="${ph}" aria-label="${ph}" value="${esc(S.busca[k])}">
-      <button type="button" class="bt-icone peq" data-a="busca-fechar" data-v="${k}" aria-label="Fechar a busca">${ic('x', 'ic-s')}</button></div>
-    <p class="vazio" data-bq-vazio="${k}" hidden>${vazio}</p>` : '');
+  /* 1.60.0 (o dono: "botões de busca rápida"), 1.61.0 (o dono: "deixar o buscar igual os outros apps, direto num campo em
+     cima"): o campo fica sempre no alto da lista e filtra enquanto se escreve, sem acento nem maiúscula; o X limpa e a lista
+     volta inteira. S.busca: o que está escrito em cada busca. O que se filtra tem data-bq (a chave) e data-bt (o texto); um
+     grupo, data-bq-grupo; o «Nada encontrado», data-bq-vazio. O filtro é feito na página, sem desenhar de novo (o teclado não
+     fecha). */
+  const buscaTxt = k => (S.busca && S.busca[k]) || '';
+  const campoBusca = (k, ph, vazio = 'Nada encontrado.') => `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('busca', 'ic-s')}</span>
+      <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="${ph}" aria-label="${ph}" value="${esc(buscaTxt(k))}">
+      <button type="button" class="busca-x" data-a="busca-limpar" data-v="${k}" aria-label="Limpar a busca"${buscaTxt(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>
+    <p class="vazio" data-bq-vazio="${k}" hidden>${vazio}</p>`;
   const bqAttr = (k, ...txt) => ` data-bq="${k}" data-bt="${esc(semAcento(txt.join(' ')))}"`;
   function aplicarBuscas() {
-    Object.keys(S.busca || {}).forEach(k => {
-      const q = semAcento(S.busca[k]);
+    document.querySelectorAll('input[data-busca]').forEach(inp => {
+      const k = inp.dataset.busca, q = semAcento(buscaTxt(k));
+      const x = inp.parentNode.querySelector('.busca-x');
+      if (x) x.hidden = !buscaTxt(k);
+      if (k === 'conv') return;  // 1.61.0: as conversas são procuradas no servidor (também dentro das mensagens)
       if (k === 'config') document.querySelectorAll('#app > section.card').forEach(c => { c.dataset.bq = 'config'; });
       let algum = false;
       document.querySelectorAll(`[data-bq="${k}"]`).forEach(x => {
@@ -491,14 +494,15 @@
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
       : aba === 'dados' ? cardDados() : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
         : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardCasa(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela
-    // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com a busca aberta, os cartões de todas
-    // as abas, um embaixo do outro, e o filtro pelo texto de cada um
-    const busca = buscaAberta('config');
+    // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
+    // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
+    const busca = !!semAcento(buscaTxt('config'));
     const corpo = busca ? abasDe(e).map(([k]) => corpoDe(k)).join('') : corpoDe(aba);
     // 0.15.0: o estado do WhatsApp só na aba dele (o MCP funciona sem o WhatsApp)
-    return `${topoTela('Configurações', 'Mais', lupa('config', 'Procurar nas configurações'))}
+    return `${topoTela('Configurações', 'Mais')}
       ${pendentes(e)}
-      ${busca ? campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') : `<div class="abas-wrap"><nav class="abas" role="tablist" aria-label="Configurações">${abasDe(e).map(([k, n, i]) => `<button role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</nav>
+      ${campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.')}
+      ${busca ? '' : `<div class="abas-wrap"><nav class="abas" role="tablist" aria-label="Configurações">${abasDe(e).map(([k, n, i]) => `<button role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</nav>
         <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`}
       ${corpo}`;
   }
@@ -506,8 +510,9 @@
   function telaMais() {
     const linha = (a, icone, titulo, txt) => `<button class="linha" data-a="${a}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
     // 1.52.0: com a IA ligada, o Agora é a primeira linha; sem ela, é onde o app abre (o ‹ volta para ele)
-    return `${topoTela('Mais', iaOn(S.e) ? 'Conversa' : 'Agora')}
-      <section class="card linha-card mais-menu">${iaOn(S.e) ? linha('tela-agora', 'clock', 'Agora', 'Os apps, o tempo, a energia e os sensores.') : ''}${S.e && S.e.apps.length && rondasOn(S.e) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar da tela Agora.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+    // 1.61.0 (o dono: "renomear de Agora para Gráficos")
+    return `${topoTela('Mais', iaOn(S.e) ? 'Conversa' : 'Gráficos')}
+      <section class="card linha-card mais-menu">${iaOn(S.e) ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${S.e && S.e.apps.length && rondasOn(S.e) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')}</small></p>`;  // 1.59.3 (o PADROES.md): o nome e a versão embaixo do cartão
   }
@@ -617,9 +622,9 @@
   function telaAgora(e, inicio) {
     if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
     const A = S.ag;
-    const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Agora')}</h1></div>
+    const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Gráficos')}</h1></div>
         <div class="cab-bts">${botaoCheia(e)}${lateral() ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
-      : topoTela('Agora', 'Mais');
+      : topoTela('Gráficos', 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
     const cards = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -916,13 +921,13 @@
   function cardMemoria() {
     if (!S.lembrancas && !S.lembPedidas) { S.lembPedidas = true; carregarLembrancas(); }
     const L = S.lembrancas;
-    // 1.60.0 (o dono: "busca rápida de memórias cadastradas vale para todos os apps"): a lupa filtra as frases
-    return `<section class="card" id="memoria-ia">${cab('book', 'Memória da IA', L && L.length > 1 ? lupa('mem', 'Procurar na memória') : '')}
+    // 1.60.0 (o dono: "busca rápida de memórias cadastradas vale para todos os apps"): o campo no alto da lista filtra as frases
+    return `<section class="card" id="memoria-ia">${cab('book', 'Memória da IA')}
         <p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
         <div class="campo">${rotulo('lembrar-texto', 'nova', 'O que lembrar')}
           <textarea id="lembrar-texto" class="inp" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></div>
         <div class="dados-acoes mem-acoes"><button class="btn pri" data-a="lembrar-nova">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
-        ${campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.')}
+        ${L && L.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
         ${L && L.length ? `<ul class="lembrancas">${L.map(x => `<li${bqAttr('mem', x.texto, x.app || '', x.quem || '')}><span>${esc(x.texto)}<small>${esc([dataCurta(x.em), x.app, x.quem].filter(Boolean).join(' · '))}</small></span>
           <button class="bt-icone" data-a="lembrar-apagar" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>` : ''}</section>`;
   }
@@ -983,14 +988,17 @@
     // só as etapas que valem agora (o app ligado e a opção ligada nele)
     E.catalogo.filter(c => c.ligada).forEach(c => { (porApp[c.nome_app] = porApp[c.nome_app] || []).push(c); });
     // 1.60.0 (o dono: "e opção de retrair ali no app"; "pesquisa rápida aqui também"): cada app é um grupo que fecha pelo nome
-    // (o aparelho lembra); a lupa filtra as etapas de todos, também dos fechados
+    // (o aparelho lembra); a busca filtra as etapas de todos, também dos fechados
     const appsF = rdAppsFechados();
     const catalogo = Object.keys(porApp).length ? Object.keys(porApp).map(app => `<div class="rd-app${appsF.has(app) ? ' fechado' : ''}" data-bq-grupo="catalogo">
         <button type="button" class="rd-app-h" data-a="rd-app-dobra" data-v="${esc(app)}" aria-expanded="${!appsF.has(app)}"><span class="rd-app-ic">${ic('plug', 'ic-s')}</span><b>${esc(app)}</b><small>${porApp[app].length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
         <div class="rd-app-lista">${porApp[app].map(c => `<button class="btn out rd-pronta" data-a="rd-add" data-v="${esc(c.de)}"${bqAttr('catalogo', app, c.grupo, c.titulo, c.pergunta)}>${ic('plus', 'ic-s')}<span>${esc(c.grupo)}: ${esc(c.titulo)}<small>${esc(c.pergunta)}</small></span></button>`).join('')}</div></div>`).join('') : '<p class="vazio">Nenhum app ligado.</p>';
-    const livre = av ? `<div class="rd-app">${tituloLinha('sparkles', 'Etapa livre')}
-        ${E.leituras.length ? `<div class="campo">${rotulo('rd-livre', 'book', 'O que a IA lê')}<select id="rd-livre" class="inp" aria-label="O que a IA lê">${E.leituras.map(f => `<option value="${esc(f.id)}">${esc(f.nome_app)} · ${esc(f.titulo)}</option>`).join('')}</select></div>
-          <div class="dados-acoes"><button class="btn out" data-a="rd-add-livre">${ic('plus', 'ic-s')}Adicionar etapa livre</button></div>` : '<p class="vazio">Nenhum app ligado.</p>'}</div>` : '';
+    // 1.61.0 (o dono: "etapas livres também deve ficar retraível igual o CorrerIA ali em cima"): um grupo como os dos apps
+    const LIVRE = ' livre', livreF = appsF.has(LIVRE);
+    const livre = av ? `<div class="rd-app rd-livre${livreF ? ' fechado' : ''}">
+        <button type="button" class="rd-app-h" data-a="rd-app-dobra" data-v="${LIVRE}" aria-expanded="${!livreF}"><span class="rd-app-ic">${ic('sparkles', 'ic-s')}</span><b>Etapa livre</b><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
+        <div class="rd-app-lista">${E.leituras.length ? `<div class="campo">${rotulo('rd-livre', 'book', 'O que a IA lê')}<select id="rd-livre" class="inp" aria-label="O que a IA lê">${E.leituras.map(f => `<option value="${esc(f.id)}">${esc(f.nome_app)} · ${esc(f.titulo)}</option>`).join('')}</select></div>
+          <div class="dados-acoes"><button class="btn out" data-a="rd-add-livre">${ic('plus', 'ic-s')}Adicionar etapa livre</button></div>` : '<p class="vazio">Nenhum app ligado.</p>'}</div></div>` : '';
     const fim = S.confirma === 'rd-fim'
       ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'refresh' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
       : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes"><button class="btn pri" data-a="rd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
@@ -1001,11 +1009,11 @@
         <div class="campo">${rotulo('rd-objetivo', 'info', 'Objetivo')}<textarea id="rd-objetivo" class="inp umalinha" rows="1" maxlength="200" placeholder="Para que serve esta ronda">${esc(ed.resumo || '')}</textarea></div>
         <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>Escolhe o cômodo ao começar.</span></div>
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
-      <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`, n > 1 ? lupa('etapas', 'Procurar etapa') : '')}
-        ${campoBusca('etapas', 'Procurar etapa', 'Nenhuma etapa com esse nome.')}
+      <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`)}
+        ${n > 1 ? campoBusca('etapas', 'Procurar etapa', 'Nenhuma etapa com esse nome.') : ''}
         <ul class="rd-etapas">${etapas || '<li class="vazio">Nenhuma etapa ainda.</li>'}</ul>
         ${ed.add ? '' : `<div class="dados-acoes"><button class="btn out" data-a="rd-abrir-add">${ic('plus', 'ic-s')}Adicionar etapa</button></div>`}</section>
-      ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa', Object.keys(porApp).length ? lupa('catalogo', 'Procurar etapa pronta') : '')}${campoBusca('catalogo', 'Procurar etapa pronta', 'Nenhuma etapa com esse nome.')}${catalogo}${livre}</section>` : ''}
+      ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', 'Nenhuma etapa com esse nome.') : ''}${catalogo}${livre}</section>` : ''}
       <div class="rd-acoes" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps
   }
   function telaRondas(e) {
@@ -1036,9 +1044,9 @@
     // 1.30.0: criar uma ronda (o modo avançado foi para Configurações › Opções, 1.36.0)
     const suas = `<section class="card" id="ronda-suas">${cab('plus', 'Suas rondas')}
         <div class="dados-acoes"><button class="btn pri" data-a="rd-editar" data-v="">${ic('plus', 'ic-s')}Nova ronda</button></div></section>`;
-    // 1.60.0 (o dono: "busca rápida de uma ronda"): a lupa no alto filtra os cartões pelo nome, o objetivo e as etapas
-    return `${topoTela('Rondas', 'Mais', L && L.length > 1 ? lupa('rondas', 'Procurar ronda') : '')}
-      ${campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.')}
+    // 1.60.0 (o dono: "busca rápida de uma ronda"): o campo no alto filtra os cartões pelo nome, o objetivo e as etapas
+    return `${topoTela('Rondas', 'Mais')}
+      ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.') : ''}
       ${cartoes}
       ${suas}`;
   }
@@ -1108,13 +1116,13 @@
     if (!e.quadro || !e.quadro.disponivel) return '';
     const on = !!e.quadro.usar;
     return `<section class="card" id="quadro">${cab('gauge', 'Quadros')}
-      <div class="linha-sw" id="quadros-chave"><div>${tituloLinha('gauge', 'Usar os Quadros')}<span>Os sensores, o tempo e o placar na tela Agora${e.painel ? ' e na Tela cheia' : ''}.</span></div>
+      <div class="linha-sw" id="quadros-chave"><div>${tituloLinha('gauge', 'Usar os Quadros')}<span>Os sensores, o tempo e o placar nos Gráficos${e.painel ? ' e na Tela cheia' : ''}.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="quadros-ligar" role="switch" aria-checked="${on}" aria-label="Usar os Quadros"></button></div></section>`;
   }
   function telaQuadros(e) {
     return `${topoTela('Quadros', 'Mais')}
       <section class="card" id="quadro">${cab('layers', 'Listas')}
-        <p class="lead qd-lead">Os ligados aparecem na tela Agora${comBlocos(e) ? ' e na Tela cheia' : ''}.</p>
+        <p class="lead qd-lead">Os ligados aparecem nos Gráficos${comBlocos(e) ? ' e na Tela cheia' : ''}.</p>
         ${blocoQuadro(e)}</section>`;
   }
   /* 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a
@@ -1297,12 +1305,11 @@
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
   const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
-  const ICONE_TELA = { Quadros: 'gauge', Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', Agora: 'clock' };
+  const ICONE_TELA = { Quadros: 'gauge', Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', 'Gráficos': 'chart' };
   // 1.57.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o raio no quadrado inclinado), na cor do app
   const ICONE_APP = '<svg class="app-ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="13" transform="rotate(-8 32 32)" fill="var(--accent)"/><path d="M35 14 19 35h12l-2 15 16-21H33l2-15z" fill="#1a1206" stroke="#1a1206" stroke-width="2" stroke-linejoin="round"/></svg>';
   const tituloTela = titulo => `${ICONE_TELA[titulo] ? `<span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}`;
-  // 1.60.0: acoes (a lupa da busca rápida) à direita do título
-  const topoTela = (titulo, volta, acoes = '') => `<header class="cab-tela"><button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>${acoes ? `<div class="cab-tela-linha"><h1>${tituloTela(titulo)}</h1>${acoes}</div>` : `<h1>${tituloTela(titulo)}</h1>`}</header>`;
+  const topoTela = (titulo, volta) => `<header class="cab-tela"><button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button><h1>${tituloTela(titulo)}</h1></header>`;
   function sobre(e) {
     const aqui = r => r === 'CorrerIA-ha';
     return `${topoTela('Sobre', 'Mais')}
@@ -1760,17 +1767,59 @@
     return dia(d) === dia(hoje) ? `hoje às ${hm}` : dia(d) === dia(ontem) ? `ontem às ${hm}` : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ` às ${hm}`;
   }
   function listaConversas() {
-    const L = S.ch.lista;
+    // 1.61.0 (o dono: "opção de buscar aqui para encontrar algum chat que foi discutido sobre algum tema"): com algo escrito,
+    // as que o servidor achou no nome ou nas mensagens, com o trecho da mensagem
+    const q = semAcento(buscaTxt('conv')), achadas = q && S.convAchadas && S.convAchadas.q === q ? S.convAchadas.lista : null;
+    if (q) {
+      if (!achadas) return '<p class="vazio">Procurando…</p>';
+      if (!achadas.length) return '<p class="vazio">Nenhuma conversa com isso.</p>';
+    }
+    const L = achadas || S.ch.lista;
     return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length ? '<p class="vazio">Nenhuma conversa ainda.</p>'
       : `<ul class="conv-lista">${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
-          <b>${esc(x.titulo)}</b><span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
+          <b>${esc(x.titulo)}</b>${x.trecho ? `<i class="conv-trecho">${esc(x.trecho)}</i>` : ''}<span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
           <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
-        ${S.confirma === 'conv-todas' ? confirma('conv-apagar-todas', `Apagar ${L.length === 1 ? 'a conversa' : `as ${L.length} conversas`}?`, 'trash', 'Apagar todas')
+        ${achadas ? '' : S.confirma === 'conv-todas' ? confirma('conv-apagar-todas', `Apagar ${L.length === 1 ? 'a conversa' : `as ${L.length} conversas`}?`, 'trash', 'Apagar todas')
           : `<div class="dados-acoes conv-todas"><button class="btn perigo" data-a="dados-pedir" data-v="conv-todas">${ic('trash', 'ic-s')}Apagar todas</button></div>`}`;
   }
   function telaConversas() {
+    const L = S.ch.lista, q = semAcento(buscaTxt('conv'));
+    if (q && !(S.convAchadas && S.convAchadas.q === q)) setTimeout(procurarConversas, 0);  // voltou à tela com algo escrito
     return `${topoTela('Conversas', 'Conversa')}<div class="conv-pag">
-      <button class="btn pri larga" data-a="ch-nova">${ic('nova', 'ic-s')}Nova conversa</button>${listaConversas()}</div>`;
+      <button class="btn pri larga" data-a="ch-nova">${ic('nova', 'ic-s')}Nova conversa</button>
+      ${L && L.length > 1 ? campoBusca('conv', 'Procurar nas conversas') : ''}<div id="conv-corpo">${listaConversas()}</div></div>`;
+  }
+  // 1.61.0: só a lista é desenhada de novo (o campo da busca fica, com o teclado aberto)
+  function pintarConversas() {
+    const c = document.getElementById('conv-corpo');
+    if (c) c.innerHTML = listaConversas();
+  }
+  let convTimer = 0;
+  function procurarConversas() {
+    clearTimeout(convTimer);
+    const q = semAcento(buscaTxt('conv'));
+    if (!q) { S.convAchadas = null; pintarConversas(); return; }
+    convTimer = setTimeout(() => {
+      fetch('api/conversas?q=' + encodeURIComponent(q), { cache: 'no-store' }).then(ok)
+        .then(r => { if (semAcento(buscaTxt('conv')) === q) { S.convAchadas = { q, lista: r.conversas || [] }; pintarConversas(); } })
+        .catch(err => toast(err.message));
+    }, 250);
+    pintarConversas();
+  }
+  // 1.61.0: o que se escreve num campo de busca rápida. Nas Configurações, o primeiro caractere (e o campo vazio de novo) troca
+  // a aba pelos cartões de todas: a tela é desenhada de novo e o campo volta com o cursor onde estava
+  function buscaMudou(el) {
+    const k = el.dataset.busca, antes = !!semAcento(buscaTxt(k));
+    S.busca[k] = el.value;
+    if (k === 'conv') { aplicarBuscas(); procurarConversas(); return; }
+    if (k === 'config' && antes !== !!semAcento(el.value)) {
+      const pos = el.selectionStart;
+      render();
+      const i = document.getElementById('busca-config');
+      if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) { /* um campo de busca sem cursor */ } }
+      return;
+    }
+    aplicarBuscas();
   }
   function pintarLado() {
     let el = document.getElementById('lado');
@@ -1781,7 +1830,7 @@
     const t = S.tela, naConversa = !t || t === 'conversas', L = S.ch.lista || [];
     const link = (k, n, i, on) => `<button class="side-link" data-a="lado-ir" data-v="${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`;
     el.innerHTML = `<div class="side-brand"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></div>
-      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Agora', 'clock', t === 'agora') : link('', 'Agora', 'clock', !t)}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' : !!t)}</nav>
+      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' : !!t)}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-lista">${S.ch.lista === undefined ? '<p class="side-vazio">Carregando…</p>' : !L.length ? '<p class="side-vazio">Nenhuma conversa ainda.</p>'
         : L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}"${on ? ' aria-current="page"' : ''}>
@@ -1929,7 +1978,7 @@
   function abrirTela(t) {
     if (S.tela === t) return;
     pararFala();
-    S.busca = {};  // 1.60.0: a busca rápida é da tela de onde se saiu
+    S.busca = {}; S.convAchadas = null;  // 1.60.0: a busca rápida é da tela de onde se saiu
     // 1.31.4: a Conversa abre sempre no chat: o que ficou aberto nela (perguntas prontas, Editar perguntas, o menu do clipe) fecha ao sair
     if (t) Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
     S.tela = t;
@@ -1949,11 +1998,11 @@
   // 1.59.0 (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"): o Falar
   // ouvindo (ou entendendo) também ocupa uma entrada; o Voltar para a gravação e joga fora o que foi gravado
   const gravando = () => ['abrindo', 'ouvindo', 'entendendo'].includes(S.ch.fala);
-  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma || S.janela || (S.qd && S.tela === 'quadros') || gravando() || Object.keys(S.busca).length);
+  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma || S.janela || (S.qd && S.tela === 'quadros') || gravando());
   function fecharPaineis() {
     if (gravando()) pararFala();
     Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
-    S.confirma = ''; S.importar = null; S.janela = null; S.qd = null; S.busca = {};
+    S.confirma = ''; S.importar = null; S.janela = null; S.qd = null;
   }
   function acertarHistorico() {
     const st = history.state || {};
@@ -1969,7 +2018,7 @@
     }
   }
   function voltar() {
-    // 1.60.0: com um painel aberto por cima da tela (a busca rápida), a entrada dele sai junto
+    // 1.60.0: com um painel aberto por cima da tela, a entrada dele sai junto
     if (S.tela && history.state && history.state.tela) {
       const n = history.state.painel && history.state.tela === S.tela ? 2 : 1;
       if (n === 2) fecharPaineis();
@@ -2090,12 +2139,14 @@
     const mudos = R.mudos || [];
     const aviso = mudos.length ? `<div class="card ronda-mudos"><p>${ic('alert', 'ic-s')}<span>${esc(mudos.join(', ').replace(/, ([^,]*)$/, ' e $1'))} ${mudos.length > 1 ? 'não responderam' : 'não respondeu'} agora: as perguntas ${mudos.length > 1 ? 'deles' : 'dele'} ficam de fora.</span></p>
         <button class="btn out" data-a="rondas-de-novo">${ic('refresh', 'ic-s')}Tentar de novo</button></div>` : '';
-    return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${R.lista.map(r => `<section class="card ch-ronda-op" id="esc-${esc(r.id)}">
+    // 1.61.0 (o dono: "opção de busca aqui também"): o campo no alto procura pelo nome da ronda e do cômodo
+    const nOps = R.lista.reduce((n, r) => n + (r.sem_onde || r.livre ? 1 : r.onde.length), 0);
+    return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${tela && nOps > 3 ? campoBusca('escolha', 'Procurar ronda ou cômodo', 'Nenhuma ronda ou cômodo com esse nome.') : ''}${R.lista.map(r => `<section class="card ch-ronda-op" id="esc-${esc(r.id)}" data-bq-grupo="escolha">
         ${cab('ronda', esc(r.nome))}<p class="ch-ronda-res">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
-        ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1">${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
-          : r.livre ? `<div class="ch-ed-nova"><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">
+        ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1"${bqAttr('escolha', r.nome)}>${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
+          : r.livre ? `<div class="ch-ed-nova"${bqAttr('escolha', r.nome)}><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">
             <button class="btn pri" data-a="ronda-ir" data-v="${esc(r.id)}">${ic('check', 'ic-s')}Começar</button></div>`
-          : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}">${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}
+          : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}"${bqAttr('escolha', r.nome, n)}>${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}
       </section>`).join('')}</div>`;
   }
   function faixaRonda() {
@@ -2472,17 +2523,11 @@
       S.sair = false; render();
       const b = document.querySelector('#janela [data-a="rd-salvar"], #janela [data-a="qd-salvar"]');
       if (b) b.click();
-    } else if (a === 'busca-abrir') {  // 1.60.0: a busca rápida (a lupa abre e, aberta, fecha)
-      const k = el.dataset.v;
-      if (buscaAberta(k)) { delete S.busca[k]; render(); return; }
-      S.busca[k] = '';
-      const card = el.closest('section.card'), rot = card && card.querySelector(':scope > .rot[data-dobra]');
-      if (rot && card.classList.contains('fechada')) { const F = fechadas(); F.delete(rot.dataset.dobra); guardar('correria-fechadas', JSON.stringify([...F])); }
-      render();
-      const i = document.getElementById('busca-' + k);
-      if (i) i.focus();
-    } else if (a === 'busca-fechar') {
-      delete S.busca[el.dataset.v]; render();
+    } else if (a === 'busca-limpar') {  // 1.61.0: o X limpa o campo e a lista volta inteira
+      const k = el.dataset.v, tudo = k === 'config' && !!semAcento(buscaTxt(k));
+      delete S.busca[k];
+      if (k === 'conv') { S.convAchadas = null; pintarConversas(); }
+      if (tudo) render(); else { const i = document.getElementById('busca-' + k); if (i) i.value = ''; aplicarBuscas(); }
     } else if (a === 'rd-app-dobra') {  // 1.60.0: cada app do Adicionar etapa fecha pelo nome
       const F = rdAppsFechados(), k = el.dataset.v;
       if (F.has(k)) F.delete(k); else F.add(k);
@@ -2635,6 +2680,7 @@
       try {
         const r = await api.post('conversa/apagar', { id: el.dataset.v }); S.ch.ronda = null; S.ch.rondas = null;
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas || [] });
+        if (S.convAchadas) S.convAchadas.lista = S.convAchadas.lista.filter(x => x.id !== el.dataset.v);  // 1.61.0
         render(); toast('Conversa apagada');
       } catch (err) { toast(err.message); }
     } else if (a === 'ch-camera') {
@@ -2662,7 +2708,7 @@
   }, true);
   document.addEventListener('input', ev => {
     const el = ev.target;
-    if (el.dataset.busca && buscaAberta(el.dataset.busca)) { S.busca[el.dataset.busca] = el.value; aplicarBuscas(); return; }  // 1.60.0
+    if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
     if (el.dataset.f) S.form[el.dataset.f] = el.value;
     if (el.id === 'ch-ed-txt' && S.ch.editando) S.ch.editando.rascunho = el.value;
     if (S.qd && el.id === 'qd-nome') S.qd.nome = el.value;  // 1.47.0: a lista do Quadro que se edita

@@ -219,10 +219,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - A lista inteira de uma vez: nada de **Mostrar mais**. A exceção é a lista que vem de uma página da internet (as listas
   do TMDB no OdisseIA): ela é paginada, e o **Mostrar mais** traz a página seguinte (o dono: "quando é página da internet,
   é paginado").
-- **Busca rápida** (o dono: "botões de busca rápida… vale para todos os apps"): uma lista longa sem o Buscar do app (as
-  listas, as rondas, as etapas, as frases da Memória da IA) e as **Configurações** têm a lupa no cabeçalho. Ela abre um campo
-  logo embaixo, que filtra enquanto se escreve, sem acento nem maiúscula, e diz quando nada casa. Nas Configurações, procura
-  nos cartões de todas as abas. O X e o Voltar fecham, e a lista volta inteira. O toque na lupa já abre o teclado.
+- **Busca rápida** (o dono: "botões de busca rápida… vale para todos os apps"; "deixar o buscar igual os outros apps, direto
+  num campo em cima"): uma lista longa sem o Buscar do app (as listas, as rondas, as etapas, as conversas, as frases da
+  Memória da IA) e as **Configurações** têm o campo de busca no alto da lista, sempre à vista, com a lupa dentro. Ele filtra
+  enquanto se escreve, sem acento nem maiúscula, e diz quando nada casa. Nas Configurações, procura nos cartões de todas as
+  abas. O X limpa o campo, e a lista volta inteira.
 - **Setas** de tudo o que fecha e abre (seções, campos, grupos, Filtros, Agrupar por): a mesma seta (chevron), cinza;
   aberto, aponta para baixo; fechado, para o lado (direita); nunca para cima.
 

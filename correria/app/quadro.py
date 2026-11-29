@@ -372,7 +372,7 @@ def texto(q, estados, mapa=None, energia=None, previsao=None):
     pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia, previsao)}
     auto = "os aparelhos da Energia do Home Assistant" if automatico(energia)[0] else "todos os sensores de potência"
     tempo = tempo_txt
-    out = [f"Quadro (as listas da tela Agora do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
+    out = [f"Quadro (as listas dos Gráficos do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
            f"dois blocos: o da esquerda troca de lista a cada {tempo(q['segundos'])} e o do meio (onde fica o Placar) a cada {tempo(q['segundos_meio'])}."]
     for b, nome in (("esquerda", "Bloco da esquerda"), ("meio", "Bloco do meio")):
         out.append(f"{nome}:")

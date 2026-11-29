@@ -565,13 +565,13 @@ CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, l
 # 1.40.0 (o dono, às ferramentas que faltavam: "pode seguir neles"): as rondas também pela IA («tem ronda atrasada?»)
 # 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a cada
 # x tempo"): o Quadro da Tela cheia também pela IA
-QUADRO_F = {"nome": "quadro", "titulo": "Quadro (tela Agora e Tela cheia)", "grava": False, "apaga": False,
-            "descricao": "O Quadro do CorrerIA: as listas da tela Agora e da Tela cheia (o Tempo, a energia, o Placar e as listas de sensores), "
+QUADRO_F = {"nome": "quadro", "titulo": "Quadro (Gráficos e Tela cheia)", "grava": False, "apaga": False,
+            "descricao": "O Quadro do CorrerIA: as listas dos Gráficos e da Tela cheia (o Tempo, a energia, o Placar e as listas de sensores), "
                          "na Tela cheia os dois blocos do painel que alternam as listas (o da esquerda e o do meio, onde fica o Placar da "
                          "CronologIA), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
             "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
 MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": True, "apaga": True,
-                  "descricao": "Muda o Quadro (as listas da tela Agora e da Tela cheia): liga ou desliga na Tela cheia (ligado), o tempo de troca de cada bloco (segundos, o da esquerda, e "
+                  "descricao": "Muda o Quadro (as listas dos Gráficos e da Tela cheia): liga ou desliga na Tela cheia (ligado), o tempo de troca de cada bloco (segundos, o da esquerda, e "
                                "segundos_meio, o do meio: 15, 30, 60, 120 ou 300) e uma lista pelo nome (lista): com sensores (os ids ou os nomes, "
                                "até 8; uma lista que não existe é criada), bloco (esquerda ou meio), novo_nome, ligada (false tira do quadro sem "
                                "apagar) ou apagar true. As listas prontas: Energia agora e Energia por cômodo (sensores: só os de potência, até 40; "
@@ -612,7 +612,7 @@ OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, 
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
                                "tela_cheia (o botão da Tela cheia, com o painel da CronologIA) e rondas (as Rondas: o botão, o aviso e a ronda "
-                               "pelo WhatsApp), quadros (as listas de sensores da tela Agora e da Tela cheia), desligadas de início, apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
+                               "pelo WhatsApp), quadros (as listas de sensores dos Gráficos e da Tela cheia), desligadas de início, apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
                                "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
                                "rondas atrasadas). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
                   "entrada": {"type": "object", "properties": {
@@ -893,7 +893,7 @@ def migrar_opcoes():
     c = ler_json(CONFIG_ARQ)
     if not c or ("cheia" in c and "rondas_on" in c and "quadros_on" in c):
         return
-    if "quadros_on" not in c:  # 1.60.0: uma casa que já usava via os quadros na tela Agora (as prontas vêm ligadas)
+    if "quadros_on" not in c:  # 1.60.0: uma casa que já usava via os quadros nos Gráficos (as prontas vêm ligadas)
         c["quadros_on"] = True
     if "cheia" not in c:
         c["cheia"] = "recolher" in c or "quadro" in c
@@ -2173,12 +2173,46 @@ def conversa_aberta(chave):
     return t["atual"]
 
 
-def conversas_tela(chave):
-    """A lista para a tela: [{id, titulo, atualizada, mensagens: quantas, aberta}], a mais recente primeiro."""
+def _trecho(texto, q, antes=40, depois=80):
+    """O pedaço do texto em volta do que foi procurado (q já sem acento nem maiúscula), com «…» onde corta; "" sem ele.
+    Cada letra é dobrada sozinha, para o lugar achado valer no texto de verdade (com os acentos)."""
+    t = " ".join(re.sub(r"[*_`]", "", str(texto or "")).split())
+    dobradas = [casa.dobrar(ch) for ch in t]
+    junto, onde = "", []
+    for i, d in enumerate(dobradas):
+        junto += d
+        onde.extend([i] * len(d))
+    k = junto.find(q)
+    if k < 0:
+        return ""
+    ini, fim = onde[k], onde[min(k + len(q), len(onde)) - 1] + 1
+    a, b = max(0, ini - antes), min(len(t), fim + depois)
+    if a:
+        a = t.find(" ", a) + 1 if 0 < t.find(" ", a) < ini else a
+    if b < len(t):
+        b = t.rfind(" ", fim, b) if t.rfind(" ", fim, b) > fim else b
+    return ("…" if a else "") + t[a:b].strip() + ("…" if b < len(t) else "")
+
+
+def conversas_tela(chave, busca=""):
+    """A lista para a tela: [{id, titulo, atualizada, mensagens: quantas, aberta}], a mais recente primeiro. Com a busca (1.61.0,
+    o dono: "opção de buscar aqui para encontrar algum chat que foi discutido sobre algum tema"), só as conversas com o
+    texto no nome ou numa mensagem, sem acento nem maiúscula, e o `trecho` da mensagem achada (a mais recente)."""
     t = _tela_de(ler_json(CONVERSAS_ARQ), chave)
     lista = sorted(t["lista"], key=lambda x: str(x.get("atualizada") or ""), reverse=True)
-    return [{"id": x["id"], "titulo": x.get("titulo") or "Conversa", "atualizada": x.get("atualizada"), "mensagens": len(x["mensagens"]),
-             "aberta": x["id"] == t["atual"]} for x in lista]
+    q = casa.dobrar(" ".join(str(busca or "").split()))[:80]
+    saida = []
+    for x in lista:
+        item = {"id": x["id"], "titulo": x.get("titulo") or "Conversa", "atualizada": x.get("atualizada"), "mensagens": len(x["mensagens"]),
+                "aberta": x["id"] == t["atual"]}
+        if q:
+            trecho = next((tr for m in reversed(x["mensagens"]) if isinstance(m, dict) for tr in [_trecho(m.get("texto"), q)] if tr), "")
+            if not trecho and q not in casa.dobrar(item["titulo"]):
+                continue
+            if trecho:
+                item["trecho"] = trecho
+        saida.append(item)
+    return saida
 
 
 def _gravar_tela(chave, lista):
@@ -2654,7 +2688,7 @@ def tempo_previsao(est):
 
 
 def _quadro_de(q, est, mapa, todas=False):
-    """As páginas das listas ligadas (todas: também com o quadro da Tela cheia desligado, para a tela Agora). A Energia do
+    """As páginas das listas ligadas (todas: também com o quadro da Tela cheia desligado, para os Gráficos). A Energia do
     Home Assistant e a previsão do tempo só são lidas quando alguma lista ligada usa."""
     ligadas = [l for l in q["listas"] if l["ligada"]]
     usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
@@ -3487,8 +3521,9 @@ class Tela(BaseHTTPRequestHandler):
         if p == "/api/rondas":  # 1.18.0: as rondas que dá para fazer agora (os cômodos vêm do InventarIA)
             pessoa, chave = pessoa_da_tela(self.headers)
             return self.enviar(200, dict(rondas_estado(chave, pessoa, listar=True), aviso=pessoas_do_aviso(self.headers.get("X-Remote-User-Id") or "")))
-        if p == "/api/conversas":
-            return self.enviar(200, {"conversas": conversas_tela(pessoa_da_tela(self.headers)[1])})
+        if p == "/api/conversas":  # 1.61.0: ?q= procura no nome e nas mensagens
+            q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q") or [""])[0]
+            return self.enviar(200, {"conversas": conversas_tela(pessoa_da_tela(self.headers)[1], q), "busca": q.strip()[:80]})
         nome = "index.html" if p in ("/", "") else p.lstrip("/")
         arq = os.path.realpath(os.path.join(WWW, nome))
         if not arq.startswith(os.path.realpath(WWW) + os.sep) or not os.path.isfile(arq):

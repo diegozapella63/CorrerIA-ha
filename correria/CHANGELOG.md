@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.61.0
+
+- A busca agora é um campo sempre à vista no alto da lista, como o Buscar dos outros apps: nas **Rondas**, nas **Configurações**, na **Memória da IA** e nas **Etapas** e no **Adicionar etapa** do editor da ronda. O X limpa o campo.
+- **Conversas**: o campo no alto procura no nome e dentro das mensagens, e mostra o trecho da conversa achada.
+- A escolha da ronda também tem o campo: procura pelo nome da ronda ou do cômodo.
+- No **Adicionar etapa**, a **Etapa livre** fecha pelo nome, como os grupos dos apps.
+- A tela **Agora** se chama **Gráficos**.
+
 ## 1.60.0
 
 - **Busca rápida**: a lupa no alto das **Rondas**, das **Configurações** e da **Memória da IA**, e no cabeçalho das **Etapas** e do **Adicionar etapa** no editor da ronda. Ela abre um campo que filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, a busca procura em todas as abas. O X e o Voltar do celular fecham a busca.

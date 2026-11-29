@@ -573,6 +573,26 @@ class TestListaDeConversas(Base):
             S.abrir_conversa(self.ANA, lista[1]["id"])
         self.assertEqual(S.conversas_tela("_"), [], "cada login a sua")
 
+    def test_conversas_tela_com_busca(self):
+        """1.61.0 (o dono: "opção de buscar aqui também para encontrar algum chat que foi discutido sobre algum tema"): a busca
+        olha o nome e as mensagens, sem acento nem maiúscula, e devolve o trecho da mensagem achada."""
+        self.falar("Quanto gastei no mercado?")
+        S.nova_conversa(self.ANA)
+        S._gravar_tela(self.ANA, [{"papel": "eu", "texto": "Tarefas da semana"},
+                                  {"papel": "ia", "texto": "Você tem quatro tarefas para esta semana: trocar o filtro da geladeira da cozinha, pagar o condomínio do prédio e levar o cachorro ao veterinário na quinta."}])
+        self.assertEqual(len(S.conversas_tela(self.ANA, "")), 2, "sem a busca, todas")
+        achadas = S.conversas_tela(self.ANA, "  VETERINARIO ")
+        self.assertEqual([x["titulo"] for x in achadas], ["Tarefas da semana"])
+        self.assertIn("veterinário", achadas[0]["trecho"])
+        self.assertTrue(achadas[0]["trecho"].startswith("…") and achadas[0]["trecho"].endswith("quinta."), achadas[0]["trecho"])
+        pelo_nome = S.conversas_tela(self.ANA, "mercado")
+        self.assertEqual([(x["titulo"], x.get("trecho")) for x in pelo_nome], [("Quanto gastei no mercado?", "Quanto gastei no mercado?")])
+        self.assertEqual(S.conversas_tela(self.ANA, "padaria"), [])
+        self.assertEqual(S._trecho("**Conta de luz**: R$ 230", "luz"), "Conta de luz: R$ 230", "sem as marcas")
+        self.assertEqual(S._trecho("nada aqui", "xyz"), "")
+        S._mudar_tela(self.ANA, lambda t: t["lista"][0].update({"titulo": "Só no nome", "mensagens": [{"papel": "eu", "texto": "oi"}]}))
+        self.assertEqual([(x["titulo"], "trecho" in x) for x in S.conversas_tela(self.ANA, "nome")], [("Só no nome", False)], "achada pelo nome, sem trecho")
+
     def test_titulos(self):
         self.assertEqual(S._titulo([{"papel": "eu", "texto": "x" * 80}]), "x" * 59 + "…")
         self.assertEqual(S._titulo([{"papel": "eu", "texto": "", "anexo": "nota.jpg"}]), "nota.jpg")
