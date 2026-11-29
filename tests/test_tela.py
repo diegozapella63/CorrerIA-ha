@@ -1531,6 +1531,34 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_function("document.querySelectorAll('.conv-lista .conv').length === 2")
         self.assertEqual(self.erros, [])
 
+    def test_1_63_teclado_no_computador(self):
+        """1.63.0 (o dono: "fui tentando usar tab, mas o tab foca em expandir/retrair, quando nunca deveria… muda da tela
+        atrás, focando nas opções da barra lateral"): no computador, com uma janela aberta, o Tab fica nela; os títulos que
+        fecham e abrem ficam fora do Tab."""
+        import json as _json
+        self.publicar_app()
+        self.pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
+        self.addCleanup(self.pg.close)
+        est = {"backups": [{"nome": "correria-2026-11-20-101500.zip", "em": "2026-11-20T10:15:00", "tamanho": 20480, "motivo": ""},
+                           {"nome": "correria-2026-11-19-101500.zip", "em": "2026-11-19T10:15:00", "tamanho": 20480, "motivo": ""}], "versoes": []}
+        self.pg.route("**/api/dados", lambda r: r.fulfill(status=200, content_type="application/json", body=_json.dumps(est)))
+        self.pg.goto(self.url)
+        self.pg.evaluate("localStorage.setItem('correria-aba', 'dados')")
+        self.recarregar()
+        self.pg.locator("#lado [data-v='mais']").click()
+        self.pg.locator("[data-a='opcoes']").click()
+        self.pg.wait_for_selector("#zerar")
+        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('.rot[data-dobra]')].filter(r => r.tabIndex >= 0).length"), 0, "os títulos fora do Tab")
+        self.pg.locator("[data-a='janela'][data-v='backups']").click()
+        self.pg.wait_for_selector("#janela ul.zips li")
+        dentro = []
+        for _ in range(8):
+            self.pg.keyboard.press("Tab")
+            dentro.append(self.pg.evaluate("!!(document.activeElement && document.activeElement.closest('#janela'))"))
+        self.assertEqual(dentro, [True] * 8, "o Tab não sai da janela")
+        self.pg.keyboard.press("Shift+Tab")
+        self.assertTrue(self.pg.evaluate("!!document.activeElement.closest('#janela')"))
+
     def test_dados_exportar_backup_importar_e_zerar(self):
         """1.29.0: Configurações › Dados na ordem da família; restaurar, importar e começar do zero pedem a confirmação no lugar."""
         import json as _json

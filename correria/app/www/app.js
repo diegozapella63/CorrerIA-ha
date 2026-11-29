@@ -217,7 +217,7 @@
   // 1.14.2: o Duck DNS (onde se cria o endereço da casa) e a Cloudflare, em todo lugar onde a tela fala deles
   const DUCK = () => site('https://www.duckdns.org/', 'Duck DNS'), NUVEM = () => site('https://dash.cloudflare.com/', 'Cloudflare');
   const rotulo = (para, icone, titulo) => `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>`;
-  const cab = (icone, titulo, extra = '') => `<div class="rot" role="button" tabindex="0" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
+  const cab = (icone, titulo, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   // 0.17.0 (padrão da família): toda seção (cartão) contrai e expande num toque no cabeçalho; o aparelho lembra as fechadas
   const fechadas = () => { try { return new Set(JSON.parse(guardada('correria-fechadas') || '[]')); } catch (e) { return new Set(); } };
   /* 1.60.0 (o dono: "botões de busca rápida"), 1.61.0 (o dono: "deixar o buscar igual os outros apps, direto num campo em
@@ -734,7 +734,8 @@
     const novo = !el;
     if (novo) { el = document.createElement('div'); el.id = 'janela'; el.className = 'jn-fundo'; document.body.appendChild(el); }
     const corpo = el.querySelector('.janela'), topo = corpo ? corpo.scrollTop : 0;
-    el.innerHTML = `<div class="janela" role="dialog" aria-modal="true" aria-label="${esc(j.titulo)}">${j.html}</div>`;
+    const foco = focoDe(el);  // 1.63.0: desenhada de novo, a janela devolve o foco do teclado para o mesmo lugar
+    el.innerHTML = `<div class="janela" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">${j.html}</div>`;
     // 1.59.3 (o dono: "quando clico em retrair ali nas etapas, ele não retrai"): os cartões da janela também fecham pelo
     // cabeçalho (antes, só os da tela: o toque gravava e nada mudava)
     const F = fechadas();
@@ -742,6 +743,22 @@
     dobrarCampos(el);
     el.querySelector('.janela').scrollTop = topo;
     if (S.sair && mudouEditor()) el.insertAdjacentHTML('beforeend', perguntaSair()); else S.sair = false;  // 1.60.0
+    if (foco) voltarFoco(el, foco);
+    else if (novo && teclado()) el.querySelector('.janela').focus({ preventScroll: true });  // 1.63.0: o Tab começa na janela
+  }
+  /* 1.63.0 (o dono: "fui tentando usar tab… muda da tela atrás, focando nas opções da barra lateral"): o teclado de verdade
+     (o computador); o elemento com o foco dentro de uma caixa, para pôr de novo depois de desenhar */
+  const teclado = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
+  function focoDe(caixa) {
+    const a = document.activeElement;
+    if (!a || a === document.body || !caixa.contains(a)) return null;
+    return { id: a.id, a: a.dataset && a.dataset.a, v: a.dataset && a.dataset.v, i: [...caixa.querySelectorAll(FOCO_SEL)].indexOf(a), janela: a.classList.contains('janela') };
+  }
+  function voltarFoco(caixa, f) {
+    const sel = f.janela ? '.janela' : f.id ? '#' + CSS.escape(f.id) : f.a ? `[data-a="${CSS.escape(f.a)}"]${f.v != null ? `[data-v="${CSS.escape(f.v)}"]` : ''}` : '';
+    const el = (sel && caixa.querySelector(sel)) || (f.i >= 0 ? caixa.querySelectorAll(FOCO_SEL)[f.i] : null);
+    if (el && el !== document.activeElement) el.focus({ preventScroll: true });
   }
   /* 1.56.0 (o dono: "faltando opção de retrair nos sensores ali, não colocamos o retrair como padrão?"): na janela, cada campo
      fecha pelo título, como nos outros apps; fechado, o escolhido ao lado do título (sem nada, «Nenhum»). O nome do que se
@@ -767,7 +784,7 @@
       r.classList.add('dobra-campo');
       r.dataset.campo = k;
       r.setAttribute('role', 'button');
-      r.setAttribute('tabindex', '0');
+      r.setAttribute('tabindex', '-1');  // 1.63.0 (o dono: "o tab foca em expandir/retrair, quando nunca deveria")
       r.setAttribute('aria-expanded', String(!F.has(k)));
       const v = valorCampo(c) || (c.querySelector('#qd-busca') ? '' : 'Nenhum');
       r.insertAdjacentHTML('beforeend', (v ? `<span class="fl-val">· ${esc(v)}</span>` : '') + ic('chev', 'ic-s seta'));
@@ -991,12 +1008,12 @@
     // (o aparelho lembra); a busca filtra as etapas de todos, também dos fechados
     const appsF = rdAppsFechados();
     const catalogo = Object.keys(porApp).length ? Object.keys(porApp).map(app => `<div class="rd-app${appsF.has(app) ? ' fechado' : ''}" data-bq-grupo="catalogo">
-        <button type="button" class="rd-app-h" data-a="rd-app-dobra" data-v="${esc(app)}" aria-expanded="${!appsF.has(app)}"><span class="rd-app-ic">${ic('plug', 'ic-s')}</span><b>${esc(app)}</b><small>${porApp[app].length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
+        <button type="button" class="rd-app-h" data-a="rd-app-dobra" tabindex="-1" data-v="${esc(app)}" aria-expanded="${!appsF.has(app)}"><span class="rd-app-ic">${ic('plug', 'ic-s')}</span><b>${esc(app)}</b><small>${porApp[app].length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
         <div class="rd-app-lista sub-op"><div class="sub-box rd-lista">${porApp[app].map(c => (on => `<button class="btn out rd-pronta${on ? ' na-ronda' : ''}" data-a="rd-add" data-v="${esc(c.de)}" aria-pressed="${on}"${bqAttr('catalogo', app, c.grupo, c.titulo, c.pergunta)}>${ic(on ? 'check' : 'plus', 'ic-s')}<span>${esc(c.grupo)}: ${esc(c.titulo)}<small>${esc(c.pergunta)}</small></span></button>`)(ed.etapas.some(x => x.de === c.de))).join('')}</div></div></div>`).join('') : '<p class="vazio">Nenhum app ligado.</p>';
     // 1.61.0 (o dono: "etapas livres também deve ficar retraível igual o CorrerIA ali em cima"): um grupo como os dos apps
     const LIVRE = ' livre', livreF = appsF.has(LIVRE);
     const livre = av ? `<div class="rd-app rd-livre${livreF ? ' fechado' : ''}">
-        <button type="button" class="rd-app-h" data-a="rd-app-dobra" data-v="${LIVRE}" aria-expanded="${!livreF}"><span class="rd-app-ic">${ic('sparkles', 'ic-s')}</span><b>Etapa livre</b><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
+        <button type="button" class="rd-app-h" data-a="rd-app-dobra" tabindex="-1" data-v="${LIVRE}" aria-expanded="${!livreF}"><span class="rd-app-ic">${ic('sparkles', 'ic-s')}</span><b>Etapa livre</b><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
         <div class="rd-app-lista sub-op"><div class="sub-box">${E.leituras.length ? `<div class="campo">${rotulo('rd-livre', 'book', 'O que a IA lê')}<select id="rd-livre" class="inp" aria-label="O que a IA lê">${E.leituras.map(f => `<option value="${esc(f.id)}">${esc(f.nome_app)} · ${esc(f.titulo)}</option>`).join('')}</select></div>
           <div class="dados-acoes"><button class="btn out" data-a="rd-add-livre">${ic('plus', 'ic-s')}Adicionar etapa livre</button></div>` : '<p class="vazio">Nenhum app ligado.</p>'}</div></div></div>` : '';
     const fim = S.confirma === 'rd-fim'
@@ -1165,7 +1182,7 @@
       // 1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): o Outro, aberto quando o tempo não é um dos botões
       const outro = !!(S.qdOutro || {})[b] || !Q.tempos.includes(seg);
       return `<div class="qd-bloco${fechado ? ' fechado' : ''}" id="qd-${b}">
-        <button type="button" class="qd-bloco-h" data-a="qd-bloco-dobra" data-v="${k}" aria-expanded="${!fechado}"><span class="qd-bloco-ic">${ic('colunas')}</span><span class="qd-bloco-t"><b>${nome}</b><small>${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</small></span>${ic('chev', 'ic-s seta')}</button>
+        <button type="button" class="qd-bloco-h" data-a="qd-bloco-dobra" tabindex="-1" data-v="${k}" aria-expanded="${!fechado}"><span class="qd-bloco-ic">${ic('colunas')}</span><span class="qd-bloco-t"><b>${nome}</b><small>${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</small></span>${ic('chev', 'ic-s seta')}</button>
         ${fechado ? '' : `<div class="sub-op"><div class="sub-box qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${!outro && seg === t}" class="chip${!outro && seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}
             <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
@@ -1383,7 +1400,7 @@
     o[k] = !o[k];
     guardar('correria-perguntas', JSON.stringify(o));
   }
-  const edCab = (k, icone, titulo, fechada) => `<button type="button" class="ch-ed-h ch-ed-dobra${k === 'mais' ? ' ch-ed-mais' : ''}" data-a="ch-ed-dobra" data-v="${k}" aria-expanded="${!fechada}">${ic(icone, 'ic-s')}<span>${titulo}</span><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>`;
+  const edCab = (k, icone, titulo, fechada) => `<button type="button" class="ch-ed-h ch-ed-dobra${k === 'mais' ? ' ch-ed-mais' : ''}" data-a="ch-ed-dobra" tabindex="-1" data-v="${k}" aria-expanded="${!fechada}">${ic(icone, 'ic-s')}<span>${titulo}</span><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>`;
   function blocoPerguntas(e) {
     const ed = S.ch.editando;
     const F = edFechadas();
@@ -1955,9 +1972,11 @@
     pintarLado();
     aplicarCor();
     if (S.tela) $('#app').style.paddingBottom = '';
+    const focoApp = !ativo && teclado() ? focoDe($('#app')) : null;  // 1.63.0: um botão com o foco do teclado continua com ele
     $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'quadros' ? telaQuadros(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaRondas(e) : S.tela === 'mais' ? telaMais() : S.tela === 'agora' ? telaAgora(e, false) : !iaOn(e) ? telaAgora(e, true) : S.tela === 'conversas' ? telaConversas() : conversa(e);
     pintarJanela(e);  // 1.54.0: a janela por cima da tela
     aplicarBuscas();  // 1.60.0: a busca rápida filtra o que acabou de ser desenhado
+    if (focoApp && !document.querySelector('#janela')) voltarFoco($('#app'), focoApp);
     if (ativo) {
       const el = document.getElementById(ativo);
       if (el && el.focus) el.focus();
@@ -2946,6 +2965,8 @@
     carregar();
   }, 4000);
   window.CORRERIA_TESTE = { S, render, carregar, get CAM() { return CAM; } };
+  // 1.63.0 (o dono: "temos que melhorar para uso no computador"): o Tab preso na janela de cima e as setas nas escolhas
+  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]' });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas

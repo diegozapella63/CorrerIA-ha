@@ -979,3 +979,8 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
   /* o Verificar de novo e o Conferir com a Meta (o padrão do Adicionar na memória): numa linha embaixo, à direita, 280 px */
   #ia .btn.larga, #falar .btn.larga, #whatsapp .btn.larga { display: flex; width: 280px; margin-left: auto; }
 }
+
+/* 1.63.0: no computador, o foco do teclado aparece nos botões e nas escolhas; a janela com o foco, sem contorno */
+.janela:focus { outline: none; }
+.janela button:focus-visible, .janela [role="radio"]:focus-visible, #app button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+

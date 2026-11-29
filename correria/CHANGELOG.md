@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.63.0
+
+- **Teclado no computador**:
+  - Com uma janela aberta (o editor de um quadro ou de uma ronda, Backups, Versões anteriores), o Tab fica dentro dela, sem pular para a tela de trás nem para a barra lateral.
+  - Nas escolhas em botões, as setas andam entre as opções, e o Enter ou o Espaço escolhe.
+  - Os títulos que fecham e abrem ficam fora do Tab.
+  - Depois de um toque, o foco continua no mesmo botão.
+
 ## 1.62.0
 
 - **No computador** (tela de 1000 px ou mais):
