@@ -45,6 +45,8 @@
     voltar: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     baixar: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     subir: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
+    // 1.68.0: a alça de arrastar (a do ResolvIA)
+    'grip-vertical': '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
     nova: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     conversas: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -522,8 +524,11 @@
     const linha = (a, icone, titulo, txt) => `<button class="linha" data-a="${a}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
     // 1.52.0: com a IA ligada, o Agora é a primeira linha; sem ela, é onde o app abre (o ‹ volta para ele)
     // 1.61.0 (o dono: "renomear de Agora para Gráficos")
-    return `${topoTela('Mais', iaOn(S.e) ? 'Conversa' : 'Gráficos')}
-      <section class="card linha-card mais-menu">${iaOn(S.e) ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${S.e && S.e.apps.length && rondasOn(S.e) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+    // 1.68.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em
+    // todos os apps"): com a barra lateral à vista (lateral(), que o DESK desenha de novo), os Gráficos e as Rondas ficam só nela
+    const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
+    return `${topoTela('Mais', comIA ? 'Conversa' : 'Gráficos')}
+      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas && !(lado && comIA) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, no chat ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
@@ -1002,10 +1007,9 @@
     // 1.59.4 (o dono: "não mostrar de apps desativados, pq se ficar assim quando ninguém nunca vai usar aquele app, não faz
     // sentido"): as etapas de um app desligado ficam guardadas na ronda, sem aparecer; o app ligado de novo, elas voltam
     const av = E.avancado, vis = ed.etapas.map((e, i) => i).filter(i => ed.etapas[i].ligada !== false), n = vis.length;
-    const etapas = vis.map((i, k) => [ed.etapas[i], i, k]).map(([e, i, k]) => `<li class="rd-etapa"${bqAttr('etapas', nomeEtapa(e), e.pergunta || '', e.quando || '')}>
+    const etapas = vis.map((i, k) => [ed.etapas[i], i, k]).map(([e, i]) => `<li class="rd-etapa" data-ordem="${i}"${bqAttr('etapas', nomeEtapa(e), e.pergunta || '', e.quando || '')}>
         <div class="rd-cab"><b>${ic(e.le ? 'book' : 'chat', 'ic-s')}${esc(nomeEtapa(e))}</b>
-          <button class="bt-icone" data-a="rd-sobe" data-i="${i}" data-j="${k ? vis[k - 1] : ''}" aria-label="Subir"${k ? '' : ' disabled'}>${ic('subir', 'ic-s')}</button>
-          <button class="bt-icone" data-a="rd-desce" data-i="${i}" data-j="${k < n - 1 ? vis[k + 1] : ''}" aria-label="Descer"${k < n - 1 ? '' : ' disabled'}>${ic('baixar', 'ic-s')}</button>
+          ${n > 1 ? alca('rd', nomeEtapa(e)) : ''}
           <button class="bt-icone" data-a="rd-tira" data-i="${i}" aria-label="Tirar da ronda">${ic('trash', 'ic-s')}</button></div>
         <div class="campo">${rotulo('rd-p-' + i, 'chat', 'Pergunta')}<textarea id="rd-p-${i}" class="inp umalinha" rows="1" maxlength="${E.max.pergunta}" data-rd-p="${i}">${esc(e.pergunta)}</textarea></div>
         ${ed.onde ? `<div class="campo">${rotulo('rd-q-' + i, 'casa', 'Quando perguntar')}<textarea id="rd-q-${i}" class="inp umalinha" rows="1" maxlength="${E.max.quando || 160}" data-rd-q="${i}" placeholder="Sempre">${esc(e.quando || '')}</textarea>
@@ -1164,20 +1168,24 @@
      o Placar é uma lista pronta; a Energia agora e a Energia por cômodo usam os aparelhos da Energia do Home Assistant
      (Automático) ou os sensores escolhidos. */
   const BLOCOS_Q = [['esquerda', 'Bloco da esquerda', 'segundos'], ['meio', 'Bloco do meio', 'segundos_meio']];
-  const icLista = l => (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge');
+  // 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): os quadros prontos
+  // (quadro.MODELOS no servidor, Q.modelos aqui), cada um com o seu ícone; entram pelo Novo quadro e se apagam
+  const IC_MODELO = { clima: 'casa', luzes: 'luz', aberturas: 'lock', baterias: 'alert', tarefas: 'list-checks', agenda: 'calendar-days', anotacoes: 'book', contas: 'wallet', estoque: 'package', compras: 'cart', estreias: 'clapperboard' };
+  const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
+  const icLista = l => (IC_MODELO[l.pronta] || (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge'));
   // 1.55.0 (o dono: "não faz sentido mostrar cronologia ali se a integração com ele está desligada"): o Placar só com a
   // CronologIA ligada no CorrerIA (o Agora lê o placar por ela) ou nos blocos da Tela cheia (o painel dela desenha)
   const comPlacar = e => e.apps.some(a => a.app === 'cronologia') || comBlocos(e);
   const listasQuadro = (e, ls) => ls.filter(l => l.pronta !== 'placar' || comPlacar(e));
-  function linhaQuadro(l, n, primeira, blocos) {
-    const sub = l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
+  function linhaQuadro(l, n, ordem, blocos) {
+    const sub = modeloDe(l.pronta) ? modeloDe(l.pronta).sub : l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
       : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
         : `${n(l.sensores.length)}.`;
     // 1.52.0: o Tempo e o Placar só têm o que editar com os blocos (em qual fica): sem eles, a linha não abre
     const abre = blocos || !['placar', 'tempo'].includes(l.pronta);
     const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span>${sub}</span>`;
-    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}">${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
-        <button class="bt-icone" data-a="qd-mover" data-v="${esc(l.id)}" aria-label="Subir ${esc(l.nome)}" title="Subir"${primeira ? ' disabled' : ''}>${ic('subir')}</button>
+    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}">${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
+        ${alca('qd', l.nome)}
         <span class="abre-sep${abre ? '' : ' oculto'}" aria-hidden="true"></span>
         <button class="sw${l.ligada ? ' on' : ''}" data-a="qd-lista" data-v="${esc(l.id)}" role="switch" aria-checked="${!!l.ligada}" aria-label="Mostrar ${esc(l.nome)}"></button></div>`;
   }
@@ -1201,26 +1209,36 @@
             <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
           ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="number" inputmode="numeric" min="5" max="3600" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
             <button class="btn pri" data-a="qd-tempo-salvar" data-b="${b}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">Em segundos, de 5 a 3600.</span>` : ''}</div>
-        ${ls.map((l, i) => linhaQuadro(l, n, !i, true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div></div>`}</div>`;
+        ${ls.map(l => linhaQuadro(l, n, Q.listas.indexOf(l), true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div></div>`}</div>`;
     };
     return `<div id="quadro-listas">
-        ${blocos ? BLOCOS_Q.map(bloco).join('') : listasQuadro(e, Q.listas).map((l, i) => linhaQuadro(l, n, !i, false)).join('')}
+        ${blocos ? BLOCOS_Q.map(bloco).join('') : `<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div>`}
           ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes nova-fim"><button class="btn nova" data-a="qd-nova">${ic('plus', 'ic-s')}Novo quadro</button></div>` : ''}</div>`;
   }
   // 1.54.0: o editor de uma lista do Quadro, na janela
   function editorQuadro(e) {
     const Q = e.quadro, qd = S.qd, blocos = comBlocos(e);
-      const pronta = qd.pronta || '', auto = pronta && pronta !== 'placar' && qd.modo !== 'escolher', teto = pronta ? Q.max_pronta : Q.max_sensores;
+      const modelo = modeloDe(qd.pronta);
+      const pronta = qd.pronta || '', auto = pronta && pronta !== 'placar' && !modelo && qd.modo !== 'escolher', teto = pronta ? Q.max_pronta : Q.max_sensores;
+      // 1.68.0: no Novo quadro, primeiro o que mostrar: um quadro pronto (os que ainda não estão no quadro; o de um app só com
+      // ele ligado aqui) ou Meus sensores (a lista da pessoa, como sempre)
+      const livres = (Q.modelos || []).filter(m => !Q.listas.some(l => l.pronta === m.tipo));
+      const escolha = !qd.id && livres.length ? `<div class="campo" id="qd-pronto">${tituloLinha('sparkles', 'O que mostrar')}
+          <div class="qd-prontos" role="radiogroup" aria-label="O que mostrar">
+            <button role="radio" aria-checked="${!modelo}" class="btn out rd-pronta${!modelo ? ' on' : ''}" data-a="qd-modelo" data-v="">${ic('gauge', 'ic-s')}<span>Meus sensores<small>Os sensores que você escolher.</small></span></button>
+            ${livres.map(m => `<button role="radio" aria-checked="${qd.pronta === m.tipo}" class="btn out rd-pronta${qd.pronta === m.tipo ? ' on' : ''}" data-a="qd-modelo" data-v="${m.tipo}"${m.disponivel ? '' : ' disabled'}>${ic(IC_MODELO[m.tipo] || 'gauge', 'ic-s')}<span>${esc(m.nome)}<small>${esc(m.disponivel ? m.sub : 'Ligue a opção CorrerIA no app.')}</small></span></button>`).join('')}
+          </div></div>` : '';
       const achados = (S.qdAchados || []).filter(s => !qd.sensores.some(x => x.id === s.id));
-      const lista = xs => `<ul class="qd-esc">${xs.map((s, i) => `<li><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc([s.valor, s.area].filter(Boolean).join(' · ') || s.id)}</small></span>
-            ${auto ? '' : `<button class="bt-icone" data-a="qd-subir" data-v="${i}" aria-label="Subir"${i ? '' : ' disabled'}>${ic('subir')}</button>
+      const lista = xs => `<ul class="qd-esc">${xs.map((s, i) => `<li data-ordem="${i}"><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc([s.valor, s.area].filter(Boolean).join(' · ') || s.id)}</small></span>
+            ${auto ? '' : `${xs.length > 1 ? alca('qds', s.nome || s.rotulo || s.id) : ''}
             <button class="bt-icone" data-a="qd-tirar" data-v="${i}" aria-label="Tirar">${ic('x')}</button>`}</li>`).join('')}</ul>`;
       const autoLista = S.qdAuto || [];
       return `<div class="qd-editor" id="qd-editor">
+        ${escolha}
         ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
           <div class="chips-tempo" role="radiogroup" aria-label="Bloco na Tela cheia">${BLOCOS_Q.map(([b, nome]) => `<button role="radio" aria-checked="${qd.bloco === b}" class="chip${qd.bloco === b ? ' on' : ''}" data-a="qd-bloco" data-v="${b}">${ic('colunas', 'ic-s')}${b === 'meio' ? 'Meio' : 'Esquerda'}</button>`).join('')}</div></div>` : ''}
-        ${pronta === 'placar' || pronta === 'tempo' ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
+        ${pronta === 'placar' || pronta === 'tempo' || modelo ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
           <div class="chips-tempo" role="radiogroup" aria-label="Sensores">${[['auto', 'Automático'], ['escolher', 'Escolher']].map(([m, t]) => `<button role="radio" aria-checked="${(m === 'auto') === !!auto}" class="chip${(m === 'auto') === !!auto ? ' on' : ''}" data-a="qd-modo" data-v="${m}">${ic(m === 'auto' ? 'zap' : 'check', 'ic-s')}${t}</button>`).join('')}</div>
           ${auto ? `<span class="dica">${autoLista.length ? 'Os aparelhos da Energia do Home Assistant, os mesmos do Energy flow:' : 'Todos os sensores de potência (a Energia do Home Assistant não tem aparelhos com potência).'}</span>${autoLista.length ? lista(autoLista) : ''}` : ''}</div>` : ''}
         ${auto ? '' : `<div class="campo">${tituloLinha('layers', `Sensores (${qd.sensores.length} de ${teto})`)}
@@ -1229,7 +1247,7 @@
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
         ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
     : `<div class="dados-acoes"><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
-          ${qd.id && !pronta ? `<div class="dados-acoes rd-fim"><button class="btn perigo" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar quadro</button></div>` : ''}`}</div>`;
+          ${qd.id && (!pronta || modelo) ? `<div class="dados-acoes rd-fim"><button class="btn perigo" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar quadro</button></div>` : ''}`}</div>`;
   }
 
   const quadroDe = () => {
@@ -2332,6 +2350,77 @@
   }
 
   /* ---------- toques */
+  /* 1.68.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
+     possa rapidamente trocar as ordens, substituir em todos os apps onde está assim"): arrastar e soltar pela alça, como os
+     itens de uma lista do ResolvIA (o _dragStart). A alça (alca) é o .grip com o data-arrasta do grupo; a linha é o pai mais
+     perto com o data-ordem (o índice dela na lista que se grava); as linhas do mesmo grupo e do mesmo pai abrem espaço e o
+     soltar chama o soltou(grupo, de, para). Pelo ponteiro: o dedo e o mouse. */
+  function alca(grupo, nome) {
+    return `<button type="button" class="bt-icone grip" data-arrasta="${grupo}" aria-label="Arrastar ${esc(nome)}" title="Arrastar para mudar a ordem">${ic('grip-vertical')}</button>`;
+  }
+  function rolante(el) {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  function arrastar(ev, grip) {
+    const linha = grip.closest('[data-ordem]');
+    if (!linha || ev.button > 0) return;
+    const g = grip.dataset.arrasta;
+    const linhas = [...linha.parentElement.children].filter(x => x.hasAttribute('data-ordem') && x.querySelector(`.grip[data-arrasta="${g}"]`));
+    const de = linhas.indexOf(linha);
+    if (de < 0 || linhas.length < 2) return;
+    ev.preventDefault();
+    const sc = rolante(linha), doc = sc === (document.scrollingElement || document.documentElement), sc0 = sc.scrollTop;
+    const rects = linhas.map(r => r.getBoundingClientRect()), meios = rects.map(r => r.top + r.height / 2 + sc0);
+    const st = { y: ev.clientY, ly: ev.clientY, alvo: de, raf: 0 };
+    try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
+    linha.classList.add('arrastando');
+    linhas.forEach((r, i) => i !== de && r.classList.add('abrindo'));
+    const pos = () => {
+      const d = st.ly - st.y + (sc.scrollTop - sc0);
+      linha.style.transform = `translateY(${d}px)`;
+      let t = 0;
+      for (let i = 0; i < linhas.length; i++) if (i !== de && meios[i] < meios[de] + d) t += 1;
+      st.alvo = t;
+      linhas.forEach((r, i) => {
+        if (i === de) return;
+        const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
+        r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : '';
+      });
+    };
+    const rolar = () => {  // perto da borda de cima ou de baixo, a tela (ou a janela) rola sozinha
+      const box = doc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), borda = 70;
+      const dy = st.ly < box.top + borda ? -Math.ceil((box.top + borda - st.ly) / 6) : st.ly > box.bottom - borda ? Math.ceil((st.ly - (box.bottom - borda)) / 6) : 0;
+      if (dy) { sc.scrollTop += dy; pos(); }
+      st.raf = requestAnimationFrame(rolar);
+    };
+    st.raf = requestAnimationFrame(rolar);
+    const mover = e => { st.ly = e.clientY; pos(); };
+    const fim = () => {
+      cancelAnimationFrame(st.raf);
+      grip.removeEventListener('pointermove', mover); grip.removeEventListener('pointerup', fim); grip.removeEventListener('pointercancel', fim);
+      linhas.forEach(r => { r.style.transform = ''; r.classList.remove('arrastando', 'abrindo'); });
+      if (st.alvo !== de) soltou(g, Number(linha.dataset.ordem), Number(linhas[st.alvo].dataset.ordem));
+    };
+    grip.addEventListener('pointermove', mover); grip.addEventListener('pointerup', fim); grip.addEventListener('pointercancel', fim);
+  }
+  const moverEm = (arr, de, para) => { const [x] = arr.splice(de, 1); arr.splice(para, 0, x); };
+  async function soltou(g, de, para) {
+    if (g === 'qd') {  // os quadros: dentro do bloco (a lista toda guarda a ordem)
+      const q = quadroDe();
+      if (!q.listas[de] || !q.listas[para]) return;
+      moverEm(q.listas, de, para);
+      await acao('config', { quadro: q }, 'Salvo');
+    } else if (g === 'qds' && S.qd) { moverEm(S.qd.sensores, de, para); render(); }  // os sensores do quadro na janela
+    else if (g === 'rd' && S.ed) { moverEm(S.ed.etapas, de, para); render(); }  // as etapas da ronda no editor
+  }
+  document.addEventListener('pointerdown', ev => {
+    const g = ev.target && ev.target.closest && ev.target.closest('.grip[data-arrasta]');
+    if (g) arrastar(ev, g);
+  });
   document.addEventListener('click', async ev => {
     const rot = ev.target.closest('.rot[data-dobra]');
     if (rot && !ev.target.closest('button, a, input')) return dobrar(rot);
@@ -2395,15 +2484,6 @@
       if (F.has(k)) F.delete(k); else F.add(k);
       guardar('correria-fechadas', JSON.stringify([...F]));
       render();
-    } else if (a === 'qd-mover') {  // 1.50.0: sobe dentro do bloco; 1.52.0: sem os blocos (a Tela cheia desligada), na lista toda
-      const q = quadroDe(), i = q.listas.findIndex(x => x.id === el.dataset.v);
-      if (i < 0) return;
-      const b = q.listas[i].bloco || 'esquerda', blocos = comBlocos(S.e);
-      let j = i - 1;
-      while (j >= 0 && blocos && (q.listas[j].bloco || 'esquerda') !== b) j -= 1;
-      if (j < 0) return;
-      const [l] = q.listas.splice(i, 1); q.listas.splice(j, 0, l);
-      await acao('config', { quadro: q }, 'Salvo');
     } else if (a === 'qd-bloco') {
       if (S.qd) { S.qd.bloco = el.dataset.v; render(); }
     } else if (a === 'qd-modo') {
@@ -2423,6 +2503,9 @@
       S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
       render();
       if (S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo') buscarSensores('');
+    } else if (a === 'qd-modelo') {  // 1.68.0: no Novo quadro, um quadro pronto ou Meus sensores
+      const m = modeloDe(el.dataset.v);
+      if (S.qd) { S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; render(); }
     } else if (a === 'qd-cancelar') {
       S.qd = null; S.confirma = null; render();
     } else if (a === 'qd-por') {
@@ -2430,16 +2513,13 @@
       if (s && S.qd && S.qd.sensores.length < (S.qd.pronta ? S.e.quadro.max_pronta : S.e.quadro.max_sensores)) { S.qd.sensores.push({ id: s.id, rotulo: s.nome, valor: s.valor, area: s.area }); render(); }
     } else if (a === 'qd-tirar') {
       if (S.qd) { S.qd.sensores.splice(Number(el.dataset.v), 1); render(); }
-    } else if (a === 'qd-subir') {
-      const i = Number(el.dataset.v);
-      if (S.qd && i > 0) { const x = S.qd.sensores; [x[i - 1], x[i]] = [x[i], x[i - 1]]; render(); }
     } else if (a === 'qd-salvar' || a === 'qd-apagar') {
       const q = quadroDe(), qd = S.qd;
       if (!qd) return;
       if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
       else {
         const sens = qd.pronta && qd.modo !== 'escolher' ? [] : qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) }));
-        const nova = { id: qd.id || 'q' + Math.random().toString(36).slice(2, 8), nome: qd.nome.trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}), bloco: qd.bloco || 'esquerda', ligada: qd.ligada !== false, sensores: sens };
+        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), nome: qd.nome.trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}), bloco: qd.bloco || 'esquerda', ligada: qd.ligada !== false, sensores: sens };
         const i = q.listas.findIndex(l => l.id === qd.id);
         if (i >= 0) q.listas[i] = nova; else q.listas.push(nova);
       }
@@ -2560,9 +2640,6 @@
       render();
     } else if (a === 'rd-onde') {
       S.ed.onde = !S.ed.onde; render();
-    } else if (a === 'rd-sobe' || a === 'rd-desce') {
-      const i = Number(el.dataset.i), j = el.dataset.j === '' || el.dataset.j == null ? -1 : Number(el.dataset.j), L = S.ed.etapas;  // troca com a vizinha que aparece
-      if (L[i] && L[j]) { [L[i], L[j]] = [L[j], L[i]]; render(); }
     } else if (a === 'rd-tira') {
       S.ed.etapas.splice(Number(el.dataset.i), 1); render();
     } else if (a === 'rd-abrir-add') {

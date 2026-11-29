@@ -25,7 +25,7 @@ def seg_ok(v):
 def tempo_txt(v):
     """15 s, 2 min, 1 min 30 s."""
     return f"{v} s" if v < 60 else f"{v // 60} min" + (f" {v % 60} s" if v % 60 else "")
-MAX_LISTAS = 12
+MAX_LISTAS = 20  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam
 MAX_SENSORES = 8
 MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
 MAX_NOME = 40
@@ -40,6 +40,33 @@ DIAS_TEMPO = 3  # a previsão em texto: hoje e os próximos dois dias
 DIAS_PREVISAO = 5  # 1.53.0: a previsão desenhada (o Agora e a Tela cheia): hoje e os próximos quatro
 DIAS_CURTOS = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 CHOVE = ("rainy", "pouring", "lightning-rainy", "snowy-rainy")
+
+
+# 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): os quadros prontos que se
+# adicionam (no Novo quadro, uma vez cada) e se apagam como os da pessoa. Os da casa vêm do Home Assistant (os estados e as
+# áreas); os dos apps, da ferramenta agora de cada um (a mesma do Hoje nos apps dos Gráficos). (tipo, nome, o que mostra, app)
+MODELOS = (
+    ("clima", "Clima da casa", "A temperatura e a umidade de cada cômodo.", ""),
+    ("luzes", "Luzes acesas", "As luzes acesas agora e onde estão.", ""),
+    ("aberturas", "Portas e janelas", "O que está aberto ou destrancado agora.", ""),
+    ("baterias", "Baterias fracas", "As baterias com 20% ou menos.", ""),
+    ("tarefas", "Tarefas", "As atrasadas e as que vencem hoje.", "resolvia"),
+    ("agenda", "Agenda de hoje", "Remédios, rotinas, contas e compromissos que faltam hoje.", "cronologia"),
+    ("anotacoes", "Anotações", "O bloco de agora e os próximos.", "memoria"),
+    ("contas", "Contas", "As atrasadas e as que vencem nos próximos dias.", "gerencia"),
+    ("estoque", "Consumíveis e garantias", "O que acaba nesta semana e as garantias que vencem.", "inventario"),
+    ("compras", "Compras", "O que está na hora de repor e a lista de compras.", "economia"),
+    ("estreias", "Filmes, séries e jogos", "O que sai hoje e os próximos episódios.", "odisseia"),
+)
+MODELO = {m[0]: m for m in MODELOS}
+BATERIA_FRACA = 20
+# os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
+NAO_E_CLIMA = re.compile(r"cpu|processador|processor|chip|soc\b|bateria|battery|nvme|disco|disk|core|placa|board|gpu", re.I)
+
+
+def sem_sensores(p):
+    """Uma lista pronta sem sensores para escolher: o Tempo, o Placar e os quadros prontos (MODELOS)."""
+    return p in SEM_SENSORES or p in MODELO
 
 
 def _pronta(p, n, ligada=True):
@@ -63,18 +90,18 @@ def limpar(q):
     for l in q.get("listas") if isinstance(q.get("listas"), list) else []:
         if not isinstance(l, dict) or len(listas) >= MAX_LISTAS:
             continue
-        pronta = l.get("pronta") if l.get("pronta") in dict(PRONTAS) else ""
+        pronta = l.get("pronta") if l.get("pronta") in dict(PRONTAS) or l.get("pronta") in MODELO else ""
         lid = pronta or str(l.get("id") or "")
-        if not re.match(r"^[a-z0-9]{1,16}$", lid) or lid in vistos or (not pronta and lid in dict(PRONTAS)):
+        if not re.match(r"^[a-z0-9]{1,16}$", lid) or lid in vistos or (not pronta and (lid in dict(PRONTAS) or lid in MODELO)):
             continue
-        sens, teto = [], 0 if pronta in SEM_SENSORES else MAX_PRONTA if pronta else MAX_SENSORES
+        sens, teto = [], 0 if sem_sensores(pronta) else MAX_PRONTA if pronta else MAX_SENSORES
         for s in l.get("sensores") if isinstance(l.get("sensores"), list) else []:
             s = {"id": s} if isinstance(s, str) else s
             if isinstance(s, dict) and ID_RE.match(str(s.get("id") or "")) and (not pronta or s["id"].startswith("sensor.")) \
                     and len(sens) < teto and all(x["id"] != s["id"] for x in sens):
                 nome = " ".join(str(s.get("nome") or "").split())[:MAX_NOME]
                 sens.append({"id": s["id"], **({"nome": nome} if nome else {})})
-        nome = dict(PRONTAS)[pronta] if pronta else " ".join(str(l.get("nome") or "").split())[:MAX_NOME]
+        nome = dict(PRONTAS)[pronta] if pronta in dict(PRONTAS) else MODELO[pronta][1] if pronta else " ".join(str(l.get("nome") or "").split())[:MAX_NOME]
         if not nome:
             continue
         vistos.add(lid)
@@ -104,6 +131,8 @@ def conferir(q):
             raise ValueError("Uma lista veio num formato que não vale.")
         if "bloco" in l and l["bloco"] not in BLOCOS:
             raise ValueError("Cada lista fica no bloco da esquerda ou no do meio.")
+        if l.get("pronta") in MODELO:  # 1.68.0: um quadro pronto não tem sensores
+            continue
         if l.get("pronta"):
             # 1.50.0: a pronta também escolhe os sensores (nenhum: todos os de potência, sozinha)
             sens = l.get("sensores", [])
@@ -277,7 +306,120 @@ def linhas_tempo(estados, previsao=None, hoje=None):
     return linhas
 
 
-def paginas(q, estados, mapa=None, energia=None, previsao=None):
+def _clima(estados, mapa):
+    """1.68.0: Clima da casa: a temperatura (a média, com mais de um sensor no cômodo) e a umidade de cada cômodo."""
+    temp, umid = {}, {}
+    for s in estados:
+        eid, a = str(s.get("entity_id") or ""), s.get("attributes") or {}
+        area, n = mapa.get(eid), _num(s.get("state"))
+        if not eid.startswith("sensor.") or not area or n is None or NAO_E_CLIMA.search(f"{eid} {_nome_de(s)}"):
+            continue
+        un, dc = str(a.get("unit_of_measurement") or ""), a.get("device_class")
+        if dc == "temperature" or un in ("°C", "°F"):
+            temp.setdefault(area, []).append((n, un or "°C"))
+        elif dc == "humidity" and un == "%":
+            umid.setdefault(area, []).append(n)
+    linhas = []
+    for area in sorted(set(temp) | set(umid), key=dobrar):
+        partes = [f"{_br(sum(x for x, _ in temp[area]) / len(temp[area]), 1)} {temp[area][0][1]}"] if area in temp else []
+        if area in umid:
+            partes.append(f"{_br(sum(umid[area]) / len(umid[area]), 0)}%")
+        linhas.append({"nome": area, "valor": " · ".join(partes)})
+    return linhas[:MAX_SENSORES]
+
+
+def _luzes(estados, mapa):
+    """1.68.0: Luzes acesas: quantas de quantas e cada uma acesa, com o cômodo (sem os grupos de luzes)."""
+    luzes = [s for s in estados if str(s.get("entity_id") or "").startswith("light.") and not (s.get("attributes") or {}).get("entity_id")]
+    if not luzes:
+        return []
+    acesas = sorted((s for s in luzes if s.get("state") == "on"), key=lambda s: (dobrar(mapa.get(s["entity_id"]) or "~"), dobrar(_nome_de(s))))
+    return [{"nome": "Acesas", "valor": f"{len(acesas)} de {len(luzes)}" if acesas else "nenhuma", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": mapa.get(s["entity_id"]) or "acesa"} for s in acesas[:MAX_SENSORES - 1]]
+
+
+ABERTA = {"door": "aberta", "window": "aberta", "garage_door": "aberta", "opening": "aberto", "gate": "aberto", "garage": "aberta"}
+
+
+def _aberturas(estados, mapa):
+    """1.68.0: Portas e janelas: os sensores de abertura ligados, as portas da garagem e os portões abertos e as fechaduras
+    destrancadas."""
+    vistos, abertos = 0, []
+    for s in estados:
+        eid, st = str(s.get("entity_id") or ""), s.get("state")
+        dom, dc = eid.split(".")[0], (s.get("attributes") or {}).get("device_class")
+        if dom == "binary_sensor" and dc in ABERTA:
+            vistos += 1
+            if st == "on":
+                abertos.append((s, ABERTA[dc]))
+        elif dom == "cover" and dc in ("door", "garage", "gate", "window"):
+            vistos += 1
+            if st in ("open", "opening"):
+                abertos.append((s, ABERTA[dc]))
+        elif dom == "lock":
+            vistos += 1
+            if st in ("unlocked", "open", "opening"):
+                abertos.append((s, "destrancada"))
+    if not vistos:
+        return []
+    return [{"nome": "Abertas agora", "valor": str(len(abertos)) if abertos else "tudo fechado", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": " · ".join(x for x in (mapa.get(s["entity_id"]), como) if x)} for s, como in abertos[:MAX_SENSORES - 1]]
+
+
+def _baterias(estados):
+    """1.68.0: Baterias fracas: as de BATERIA_FRACA% ou menos (e as que o aparelho diz que estão fracas), a mais fraca antes."""
+    vistos, fracas = 0, []
+    for s in estados:
+        eid, a = str(s.get("entity_id") or ""), s.get("attributes") or {}
+        if a.get("device_class") != "battery":
+            continue
+        if eid.startswith("sensor.") and str(a.get("unit_of_measurement") or "") == "%":
+            n = _num(s.get("state"))
+            if n is None:
+                continue
+            vistos += 1
+            if n <= BATERIA_FRACA:
+                fracas.append((n, s, f"{_br(n, 0)}%"))
+        elif eid.startswith("binary_sensor."):
+            vistos += 1
+            if s.get("state") == "on":  # o sensor de bateria ligado é a bateria fraca
+                fracas.append((-1, s, "fraca"))
+    if not vistos:
+        return []
+    fracas.sort(key=lambda x: x[0])
+    return [{"nome": "Fracas", "valor": str(len(fracas)) if fracas else f"todas acima de {BATERIA_FRACA}%", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": v} for _, s, v in fracas[:MAX_SENSORES - 1]]
+
+
+def _do_app(app, apps):
+    """1.68.0: o quadro pronto de um app: as linhas da ferramenta agora dele ({linhas: [{texto, detalhe?, tom?}], total});
+    nada para agora, «Tudo em dia»; o app fora (não ligado no CorrerIA ou sem resposta), nenhuma linha."""
+    v = (apps or {}).get(app)
+    if not isinstance(v, dict):
+        return []
+    linhas = [{"nome": l["texto"], "valor": l.get("detalhe") or "", **({"tom": l["tom"]} if l.get("tom") else {})}
+              for l in v.get("linhas") or [] if isinstance(l, dict) and l.get("texto")][:MAX_SENSORES]
+    falta = (v.get("total") or 0) - len(linhas)
+    if falta > 0 and len(linhas) == MAX_SENSORES:
+        linhas[-1] = {"nome": f"E mais {falta + 1}", "valor": ""}
+    return linhas or [{"nome": "Tudo em dia", "valor": ""}]
+
+
+def linhas_modelo(tipo, estados, mapa=None, apps=None):
+    """1.68.0: as linhas de um quadro pronto (MODELOS)."""
+    mapa = mapa or {}
+    if tipo == "clima":
+        return _clima(estados, mapa)
+    if tipo == "luzes":
+        return _luzes(estados, mapa)
+    if tipo == "aberturas":
+        return _aberturas(estados, mapa)
+    if tipo == "baterias":
+        return _baterias(estados)
+    return _do_app(MODELO[tipo][3], apps) if tipo in MODELO else []
+
+
+def paginas(q, estados, mapa=None, energia=None, previsao=None, apps=None):
     """O que o painel mostra: [{id, titulo, bloco, linhas: [{nome, valor, n?, destaque?}]}], uma por lista ligada que tem o
     que mostrar, na ordem das listas. energia (1.50.0): os aparelhos da Energia do Home Assistant (aparelhos()), o automático
     das prontas. O Placar vai como {id, titulo, bloco, placar: true}: a CronologIA desenha o dela. previsao (1.52.0): os dias
@@ -296,6 +438,11 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None):
         so, nomes = ([s["id"] for s in l["sensores"]], {}) if l["sensores"] else auto
         if l.get("pronta") == "placar":
             out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "placar": True})
+            continue
+        if l.get("pronta") in MODELO:  # 1.68.0: os quadros prontos (apps: o agora de cada app, {app: {linhas, total}})
+            linhas = linhas_modelo(l["pronta"], estados, mapa, apps)
+            if linhas:
+                out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas})
             continue
         if l.get("pronta") == "tempo":
             linhas = linhas_tempo(estados, previsao)
@@ -366,10 +513,17 @@ def sensores(estados, busca="", mapa=None, limite=40, potencia=False):
     return out[:limite]
 
 
-def texto(q, estados, mapa=None, energia=None, previsao=None):
+def modelos_texto(q, apps_ligados=None):
+    """1.68.0: os quadros prontos que ainda dá para adicionar (para a IA): o nome e o que mostra; os dos apps, só com o app ligado."""
+    tem = {l.get("pronta") for l in limpar(q)["listas"]}
+    livres = [m for m in MODELOS if m[0] not in tem and (not m[3] or apps_ligados is None or m[3] in apps_ligados)]
+    return "Quadros prontos para adicionar (correria_mudar_quadro com lista = o nome): " +"; ".join(f"{m[1]} ({m[2]})" for m in livres) if livres else ""
+
+
+def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_ligados=None):
     """Para a IA (correria_quadro): as listas, ligadas ou não, com os sensores e os valores de agora."""
     q = limpar(q)
-    pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia, previsao)}
+    pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia, previsao, apps)}
     auto = "os aparelhos da Energia do Home Assistant" if automatico(energia)[0] else "todos os sensores de potência"
     tempo = tempo_txt
     out = [f"Quadro (as listas dos Gráficos do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
@@ -382,12 +536,13 @@ def texto(q, estados, mapa=None, energia=None, previsao=None):
                 continue
             p = pags.get(l["id"])
             n = len(l["sensores"])
-            pronta = "" if not l.get("pronta") or l["pronta"] in SEM_SENSORES else \
+            pronta = " (quadro pronto)" if l.get("pronta") in MODELO else "" if not l.get("pronta") or l["pronta"] in SEM_SENSORES else \
                 f" (pronta, com {n} sensor{'es' if n != 1 else ''} escolhido{'s' if n != 1 else ''})" if n else f" (pronta, automática: {auto})"
             mostra = "o Placar da CronologIA" if l.get("pronta") == "placar" else \
                 "; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"
             out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")
-    return "\n".join(out)
+    livres = modelos_texto(q, apps_ligados)
+    return "\n".join(out + ([livres] if livres else []))
 
 
 def achar_sensor(v, estados):
@@ -425,11 +580,19 @@ def mudar(q, args, estados):
         if args.get("apagar") is True:
             if not atual:
                 raise ValueError(f"Não há a lista «{nome}».")
-            if atual.get("pronta"):
+            if atual.get("pronta") in dict(PRONTAS):
                 raise ValueError("Uma lista pronta não se apaga: mande ligada false para tirar do quadro.")
             q["listas"].remove(atual)
             feito.append(f"lista «{atual['nome']}» apagada")
         else:
+            # 1.68.0: um quadro pronto (MODELOS) se adiciona pelo nome dele, sem sensores
+            m = None if atual else next((m for m in MODELOS if dobrar(m[1]) == dobrar(nome) or m[0] == dobrar(nome)), None)
+            if m:
+                if len(q["listas"]) >= MAX_LISTAS:
+                    raise ValueError(f"Já há {MAX_LISTAS} listas.")
+                atual = {"id": m[0], "nome": m[1], "pronta": m[0], "bloco": "esquerda", "ligada": True, "sensores": []}
+                q["listas"].append(atual)
+                feito.append(f"quadro pronto «{m[1]}» adicionado")
             if not atual:
                 if not args.get("sensores") or args.get("automatico") is True:
                     raise ValueError(f"Não há a lista «{nome}». Para criar, mande os sensores dela.")
@@ -438,7 +601,7 @@ def mudar(q, args, estados):
                 atual = {"id": novo_id(), "nome": _nome(nome, "Falta o nome."), "ligada": True, "sensores": []}
                 q["listas"].append(atual)
                 feito.append(f"lista «{atual['nome']}» criada")
-            if atual.get("pronta") in SEM_SENSORES and ("sensores" in args or args.get("automatico") is True):
+            if sem_sensores(atual.get("pronta")) and ("sensores" in args or args.get("automatico") is True):
                 raise ValueError(f"O {atual['nome']} não tem sensores: só muda de bloco (bloco), liga e desliga.")
             if args.get("automatico") is True:  # 1.50.0: a pronta volta a somar todos os sensores de potência
                 if not atual.get("pronta"):

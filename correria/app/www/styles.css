@@ -677,6 +677,18 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .side-x:hover { background: var(--card-2); color: var(--danger, #d64545); }
 .side-vazio { margin: 0; padding: 6px 10px; color: var(--muted); font-size: 14px; }
 .side-foot { margin: auto 0 0; padding: 18px 10px 0; font-size: 13px; color: var(--muted); }
+/* 1.68.0 (o dono, com o print da barra lateral: "não deve criar scroll ali embaixo, na mensagem lá da conversa colocar ...
+   se não cabe, mas não criar scroll"): a coluna da grade não cresce com o título da conversa (minmax(0, 1fr)); o título e o
+   trecho terminam em «…», e a barra nunca rola para o lado */
+.side-nav, .side-lista { grid-template-columns: minmax(0, 1fr); }
+.side-conv, .side-item, .side-busca { min-width: 0; }
+.side-item .sl-trecho { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lado { overflow-x: hidden; }
+/* 1.68.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): a alça (o .grip) e a linha que anda; as outras abrem espaço */
+.grip { cursor: grab; touch-action: none; color: var(--muted); }
+.grip:active { cursor: grabbing; }
+.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.abrindo { transition: transform .16s ease; }
 @media (min-width: 1000px) {
   body.lado { --side-w: 272px; padding-left: var(--side-w); }
   body.lado #lado { display: flex; flex-direction: column; gap: 2px; position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--side-w);
@@ -836,6 +848,12 @@ ul.qd-esc > li:first-child { border-top: 0; }
 .qd-n b, .qd-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qd-n small { color: var(--muted); font-size: 13px; }
 .qd-achados { display: grid; gap: 8px; margin-top: 8px; }
+/* 1.68.0: no Novo quadro, os quadros prontos (e Meus sensores), um embaixo do outro; o escolhido na cor do app; no computador, dois por linha */
+.qd-prontos { display: grid; gap: 8px; }
+.qd-prontos .btn.rd-pronta { margin: 0; }
+.qd-prontos .btn.rd-pronta.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.qd-prontos .btn.rd-pronta .ic-s { color: var(--accent-text); flex: none; }
+@media (min-width: 700px) { .qd-prontos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .qd-achados .btn.rd-pronta { justify-content: flex-start; text-align: left; }
 
 /* 1.53.0 (o dono: "deixa com cara de previsão do tempo mesmo"): o Tempo do Agora: agora, grande, e os dias lado a lado */

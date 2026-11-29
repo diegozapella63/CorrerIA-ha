@@ -575,7 +575,10 @@ MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": T
                                "segundos_meio, o do meio: 15, 30, 60, 120 ou 300) e uma lista pelo nome (lista): com sensores (os ids ou os nomes, "
                                "até 8; uma lista que não existe é criada), bloco (esquerda ou meio), novo_nome, ligada (false tira do quadro sem "
                                "apagar) ou apagar true. As listas prontas: Energia agora e Energia por cômodo (sensores: só os de potência, até 40; "
-                               "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo e o Placar (só mudam de bloco, ligam e desligam).",
+                               "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo e o Placar (só mudam de bloco, ligam e desligam). "
+                               "Os quadros prontos (o correria_quadro lista os que faltam: Clima da casa, Luzes acesas, Portas e janelas, Baterias "
+                               "fracas e um de cada app ligado, como Tarefas, Agenda de hoje e Contas) entram com lista = o nome deles, sem sensores, "
+                               "e saem com apagar true.",
                   "entrada": {"type": "object", "properties": {
                       "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
                       "segundos_meio": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
@@ -2012,7 +2015,7 @@ def estado():
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
-                       max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA),
+                       max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos()),
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
         "rondas": {"ligado": rondas_ligadas(c), "escolha": c["rondas_on"], "avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"], "celular": c["ronda_aviso"],
                    **_atrasados_para_tela(ESTADO.get("rondas_atrasadas")),
@@ -2689,11 +2692,58 @@ def tempo_previsao(est):
 
 def _quadro_de(q, est, mapa, todas=False):
     """As páginas das listas ligadas (todas: também com o quadro da Tela cheia desligado, para os Gráficos). A Energia do
-    Home Assistant e a previsão do tempo só são lidas quando alguma lista ligada usa."""
+    Home Assistant, a previsão do tempo e o agora dos apps (1.68.0) só são lidos quando alguma lista ligada usa."""
     ligadas = [l for l in q["listas"] if l["ligada"]]
     usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
+    dos_apps = usa(*[m[0] for m in quadro.MODELOS if m[3]])
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
-                          tempo_previsao(est) if usa("tempo") else None)
+                          tempo_previsao(est) if usa("tempo") else None, quadro_apps() if dos_apps else None)
+
+
+# 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): o que a ferramenta agora
+# de cada app diz, para os quadros prontos dos apps ({app: {linhas, total}}), guardado 60 s; velho, vale o de antes enquanto
+# um fio busca de novo (o painel não espera os apps). O agora_dados (os Gráficos) também guarda aqui.
+QUADRO_APPS_SEG = 60
+_apps_cache = {"t": 0.0, "v": None, "indo": False}
+QUADRO_APPS_EXEMPLO = {
+    "resolvia": {"linhas": [{"texto": "Trocar o filtro da água", "detalhe": "atrasada há 2 dias", "tom": "atrasado"}, {"texto": "Regar as plantas", "detalhe": "hoje"}], "total": 2},
+    "gerencia": {"linhas": [{"texto": "Conta de luz", "detalhe": "R$ 182,40 · vence amanhã"}], "total": 1},
+}
+
+
+def _guardar_apps(lista):
+    _apps_cache.update(t=time.time(), v={a["app"]: {"linhas": a["linhas"], "total": a["total"]} for a in lista})
+
+
+def _buscar_apps():
+    try:
+        _guardar_apps(agora_apps(None)[0])
+    except Exception as e:  # noqa: BLE001
+        log(f"Quadro: o agora dos apps não veio ({e})")
+    finally:
+        _apps_cache["indo"] = False
+
+
+def quadro_apps():
+    if not TOKEN and DEV:
+        return QUADRO_APPS_EXEMPLO
+    v = _apps_cache["v"]
+    if v is not None and time.time() - _apps_cache["t"] < QUADRO_APPS_SEG:
+        return v
+    if v is None:
+        _buscar_apps()
+        return _apps_cache["v"] or {}
+    if not _apps_cache["indo"]:
+        _apps_cache["indo"] = True
+        threading.Thread(target=_buscar_apps, daemon=True).start()
+    return v
+
+
+def quadro_modelos():
+    """1.68.0: o catálogo dos quadros prontos para a tela: [{tipo, nome, sub, app, disponivel}] (o do app, com ele ligado aqui)."""
+    ligados = {a["app"] for a in APPS.lista()}
+    return [{"tipo": t, "nome": n, "sub": sub, "app": app, "disponivel": not app or app in ligados or (DEV and not TOKEN)}
+            for t, n, sub, app in quadro.MODELOS]
 
 
 def quadro_paginas():
@@ -2711,7 +2761,10 @@ def quadro_texto():
     if not ler_config()["quadros_on"]:
         return QUADROS_DESLIGADOS
     est, mapa = quadro_estados()
-    return quadro.texto(ler_config()["quadro"], est, mapa, quadro_energia(est), tempo_previsao(est))
+    q = ler_config()["quadro"]
+    dos_apps = any(l.get("pronta") in quadro.MODELO and quadro.MODELO[l["pronta"]][3] for l in q["listas"])
+    return quadro.texto(q, est, mapa, quadro_energia(est), tempo_previsao(est), quadro_apps() if dos_apps else None,
+                        {a["app"] for a in APPS.lista()})
 
 
 # 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da tela
@@ -2813,7 +2866,8 @@ def agora_dados(pessoa, forcar=False):
     est, mapa = quadro_estados() if c["quadros_on"] else ([], {})
     pags = _quadro_de(q, est, mapa, todas=True) if c["quadros_on"] else []  # 1.60.0: os Quadros desligados, nenhum
     lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags))
-    pags = [dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
+    _guardar_apps(lista_apps)  # 1.68.0: os quadros prontos dos apps aproveitam
+    pags =[dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
     v = {"paginas": pags, "apps": [a for a in lista_apps if a["linhas"]], "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],
          "em": datetime.now().astimezone().isoformat(timespec="seconds")}
     _agora_cache.update(t=agora, v=v)

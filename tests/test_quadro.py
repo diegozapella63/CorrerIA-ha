@@ -24,6 +24,75 @@ ESTADOS = [
 AREAS = {"sensor.geladeira": "Cozinha", "sensor.chuveiro": "Banheiro", "sensor.temp": "Sala"}
 
 
+class TestQuadrosProntos(unittest.TestCase):
+    """1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): os quadros prontos
+    (MODELOS), da casa pelo Home Assistant e dos apps pela ferramenta agora de cada um. Tudo inventado."""
+    CASA = [
+        {"entity_id": "sensor.sala_temp", "state": "23.4", "attributes": {"device_class": "temperature", "unit_of_measurement": "°C", "friendly_name": "Sala"}},
+        {"entity_id": "sensor.sala_temp2", "state": "24.6", "attributes": {"unit_of_measurement": "°C", "friendly_name": "Termostato"}},
+        {"entity_id": "sensor.sala_umid", "state": "61", "attributes": {"device_class": "humidity", "unit_of_measurement": "%", "friendly_name": "Umidade"}},
+        {"entity_id": "sensor.roteador_cpu_temp", "state": "71", "attributes": {"device_class": "temperature", "unit_of_measurement": "°C", "friendly_name": "Roteador CPU"}},
+        {"entity_id": "sensor.quarto_temp", "state": "21", "attributes": {"device_class": "temperature", "unit_of_measurement": "°C"}},
+        {"entity_id": "sensor.sem_area_temp", "state": "30", "attributes": {"device_class": "temperature", "unit_of_measurement": "°C"}},
+        {"entity_id": "light.sala", "state": "on", "attributes": {"friendly_name": "Luz da sala"}},
+        {"entity_id": "light.quarto", "state": "off", "attributes": {"friendly_name": "Luz do quarto"}},
+        {"entity_id": "light.todas", "state": "on", "attributes": {"friendly_name": "Todas", "entity_id": ["light.sala", "light.quarto"]}},
+        {"entity_id": "binary_sensor.porta", "state": "on", "attributes": {"device_class": "door", "friendly_name": "Porta da frente"}},
+        {"entity_id": "binary_sensor.janela", "state": "off", "attributes": {"device_class": "window", "friendly_name": "Janela"}},
+        {"entity_id": "lock.fundos", "state": "unlocked", "attributes": {"friendly_name": "Fechadura dos fundos"}},
+        {"entity_id": "sensor.controle_bat", "state": "12", "attributes": {"device_class": "battery", "unit_of_measurement": "%", "friendly_name": "Controle"}},
+        {"entity_id": "sensor.sensor_bat", "state": "80", "attributes": {"device_class": "battery", "unit_of_measurement": "%", "friendly_name": "Sensor"}},
+        {"entity_id": "binary_sensor.fumaca_bat", "state": "on", "attributes": {"device_class": "battery", "friendly_name": "Detector de fumaça"}},
+    ]
+    MAPA = {"sensor.sala_temp": "Sala", "sensor.sala_temp2": "Sala", "sensor.sala_umid": "Sala", "sensor.roteador_cpu_temp": "Escritório",
+            "sensor.quarto_temp": "Quarto", "light.sala": "Sala", "binary_sensor.porta": "Entrada"}
+
+    def test_casa(self):
+        L = lambda t: Q.linhas_modelo(t, self.CASA, self.MAPA)  # noqa: E731
+        self.assertEqual(L("clima"), [{"nome": "Quarto", "valor": "21 °C"}, {"nome": "Sala", "valor": "24 °C · 61%"}],
+                         "a média do cômodo; sem o do processador e sem o que não tem cômodo")
+        self.assertEqual(L("luzes"), [{"nome": "Acesas", "valor": "1 de 2", "destaque": True}, {"nome": "Luz da sala", "valor": "Sala"}], "sem o grupo de luzes")
+        self.assertEqual(L("aberturas"), [{"nome": "Abertas agora", "valor": "2", "destaque": True},
+                                          {"nome": "Porta da frente", "valor": "Entrada · aberta"}, {"nome": "Fechadura dos fundos", "valor": "destrancada"}])
+        self.assertEqual(L("baterias"), [{"nome": "Fracas", "valor": "2", "destaque": True},
+                                         {"nome": "Detector de fumaça", "valor": "fraca"}, {"nome": "Controle", "valor": "12%"}])
+        self.assertEqual(Q.linhas_modelo("luzes", [], {}), [], "sem nenhuma luz, sem o quadro")
+        fechado = [dict(s, state="off") if s["entity_id"] == "binary_sensor.porta" else dict(s, state="locked") if s["entity_id"] == "lock.fundos" else s for s in self.CASA]
+        self.assertEqual(Q.linhas_modelo("aberturas", fechado, {}), [{"nome": "Abertas agora", "valor": "tudo fechado", "destaque": True}])
+
+    def test_apps(self):
+        apps = {"resolvia": {"linhas": [{"texto": "Trocar o filtro", "detalhe": "atrasada", "tom": "atrasado"}], "total": 1},
+                "gerencia": {"linhas": [], "total": 0},
+                "economia": {"linhas": [{"texto": f"Item {i}"} for i in range(8)], "total": 11}}
+        self.assertEqual(Q.linhas_modelo("tarefas", [], {}, apps), [{"nome": "Trocar o filtro", "valor": "atrasada", "tom": "atrasado"}])
+        self.assertEqual(Q.linhas_modelo("contas", [], {}, apps), [{"nome": "Tudo em dia", "valor": ""}])
+        compras = Q.linhas_modelo("compras", [], {}, apps)
+        self.assertEqual((len(compras), compras[-1]["nome"]), (8, "E mais 4"))
+        self.assertEqual(Q.linhas_modelo("agenda", [], {}, apps), [], "o app fora: sem o quadro")
+
+    def test_adicionar_apagar_e_a_ia(self):
+        q = Q.limpar({"listas": [{"id": "x", "pronta": "luzes", "nome": "qualquer", "sensores": ["sensor.a"]}, {"id": "luzes", "pronta": "luzes"}]})
+        l = [x for x in q["listas"] if x.get("pronta") == "luzes"]
+        self.assertEqual((len(l), l[0]["nome"], l[0]["sensores"]), (1, "Luzes acesas", []), "uma vez só, com o nome do catálogo e sem sensores")
+        self.assertEqual([x for x in Q.limpar(None)["listas"] if x.get("pronta") in Q.MODELO], [], "de início, nenhum (o básico)")
+        q, txt = Q.mudar(None, {"lista": "Clima da casa", "bloco": "meio"}, self.CASA)
+        self.assertIn("«Clima da casa» adicionado", txt)
+        self.assertEqual([(x["id"], x["bloco"]) for x in q["listas"] if x.get("pronta") == "clima"], [("clima", "meio")])
+        with self.assertRaises(ValueError):
+            Q.mudar(q, {"lista": "Clima da casa", "sensores": ["sensor.sala_temp"]}, self.CASA)
+        q, _ = Q.mudar(q, {"lista": "Clima da casa", "apagar": True}, self.CASA)
+        self.assertNotIn("clima", [x["id"] for x in q["listas"]], "o quadro pronto se apaga")
+        with self.assertRaises(ValueError):
+            Q.mudar(q, {"lista": "Tempo", "apagar": True}, self.CASA)
+        Q.conferir(dict(q, listas=q["listas"] + [{"id": "tarefas", "pronta": "tarefas", "sensores": []}]))
+        pags = Q.paginas(dict(q, listas=q["listas"] + [{"id": "luzes", "pronta": "luzes"}]), self.CASA, self.MAPA)
+        self.assertIn({"id": "luzes", "titulo": "Luzes acesas", "bloco": "esquerda", "linhas": Q.linhas_modelo("luzes", self.CASA, self.MAPA)}, pags)
+        t = Q.texto(q, self.CASA, self.MAPA, apps_ligados={"resolvia"})
+        self.assertIn("Quadros prontos para adicionar", t)
+        self.assertIn("Tarefas (", t)
+        self.assertNotIn("Contas (", t, "só os apps ligados")
+
+
 class TestQuadro(unittest.TestCase):
     def test_de_inicio_as_quatro_prontas(self):
         q = Q.limpar(None)
@@ -72,7 +141,7 @@ class TestQuadro(unittest.TestCase):
                          ({"listas": [{"nome": "A", "sensores": ["Sensor X"]}]}, "não é um sensor"), ({"listas": [1]}, "formato"),
                          ({"listas": [{"nome": "A", "sensores": [f"sensor.s{i}" for i in range(9)]}]}, "Até 8"),
                          ({"listas": [{"id": "a", "nome": "Rede", "sensores": ["sensor.a"]}, {"id": "b", "nome": "rede", "sensores": ["sensor.a"]}]}, "Já há"),
-                         ({"listas": [{"nome": "A", "sensores": ["sensor.a"]}] * 13}, "Até 12")):
+                         ({"listas": [{"nome": "A", "sensores": ["sensor.a"]}] * (Q.MAX_LISTAS + 1)}, f"Até {Q.MAX_LISTAS}")):
             with self.assertRaises(ValueError) as cm:
                 Q.conferir(q)
             self.assertIn(parte, str(cm.exception))
@@ -121,10 +190,10 @@ class TestQuadro(unittest.TestCase):
             with self.assertRaises(ValueError) as cm:
                 Q.mudar(q, args, ESTADOS)
             self.assertIn(parte, str(cm.exception), args)
-        cheio = Q.limpar({"listas": [{"id": f"q{i}", "nome": f"L{i}", "sensores": ["sensor.cpu"]} for i in range(10)]})
+        cheio = Q.limpar({"listas": [{"id": f"q{i}", "nome": f"L{i}", "sensores": ["sensor.cpu"]} for i in range(Q.MAX_LISTAS - len(Q.PRONTAS))]})
         with self.assertRaises(ValueError) as cm:
             Q.mudar(cheio, {"lista": "Mais uma", "sensores": ["sensor.cpu"]}, ESTADOS)
-        self.assertIn("Já há 12", str(cm.exception))
+        self.assertIn(f"Já há {Q.MAX_LISTAS}", str(cm.exception))
         q2, _ = Q.mudar(Q.mudar(None, {"lista": "A", "sensores": ["sensor.cpu"]}, ESTADOS)[0], {"lista": "B", "sensores": ["sensor.cpu"]}, ESTADOS)
         with self.assertRaises(ValueError) as cm:
             Q.mudar(q2, {"lista": "B", "novo_nome": "a"}, ESTADOS)

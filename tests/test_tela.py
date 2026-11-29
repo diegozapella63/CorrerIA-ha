@@ -110,6 +110,16 @@ class Tela(unittest.TestCase):
     def texto(self, sel):
         return self.pg.inner_text(sel).strip()
 
+    def arrastar(self, alca, ate, acima=True):
+        """1.68.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): segura a alça (o .grip) e solta na borda de cima (ou de
+        baixo) da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
+        a, b = self.pg.locator(alca).bounding_box(), self.pg.locator(ate).bounding_box()
+        x, y = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2
+        self.pg.mouse.move(x, y)
+        self.pg.mouse.down()
+        self.pg.mouse.move(x, b["y"] + 2 if acima else b["y"] + b["height"] - 2, steps=8)
+        self.pg.mouse.up()
+
     def aviso(self, esperado):
         self.pg.wait_for_function("t => document.querySelector('#toast').classList.contains('on') && document.querySelector('#toast').textContent === t", arg=esperado)
 
@@ -948,7 +958,7 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator("#app #qd-editor").count(), 0)
         # 1.56.0 (o dono: "faltando opção de retrair nos sensores ali, não colocamos o retrair como padrão?"): cada campo fecha
         # pelo título (o nome não); fechado, o escolhido ao lado, e o aparelho lembra
-        self.assertEqual(self.pg.locator("#qd-editor .dobra-campo").all_inner_texts(), ["Bloco na Tela cheia", "Sensores (0 de 8)", "Adicionar sensor"])
+        self.assertEqual(self.pg.locator("#qd-editor .dobra-campo").all_inner_texts(), ["O que mostrar", "Bloco na Tela cheia", "Sensores (0 de 8)", "Adicionar sensor"])
         self.assertEqual(self.pg.locator('#qd-editor .dobra-campo[data-campo="Nome do quadro"]').count(), 0, "o nome não fecha")
         self.pg.click('#qd-editor .dobra-campo[data-campo="Sensores"]')
         self.pg.wait_for_selector('#qd-editor .campo.fechado > .dobra-campo[data-campo="Sensores"]')
@@ -991,8 +1001,9 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-achados [data-v="sensor.roteador_cpu"]')
         self.assertEqual(self.pg.locator(".qd-esc li").count(), 2)
         self.assertEqual(self.pg.locator("#qd-achados .btn").count(), 0, "o escolhido sai dos achados")
-        self.pg.click('.qd-esc [data-a="qd-subir"][data-v="1"]')
-        self.assertIn("Uso do CPU", self.pg.locator(".qd-esc li").first.inner_text())
+        self.assertEqual(self.pg.locator('.qd-esc [aria-label="Subir"]').count(), 0, "1.68.0: arrastar, sem o Subir")
+        self.arrastar('.qd-esc li:nth-child(2) .grip', '.qd-esc li:nth-child(1)')
+        self.pg.wait_for_function("document.querySelector('.qd-esc li').innerText.includes('Uso do CPU')")
         self.assertEqual(self.pg.input_value("#qd-nome"), "Rede", "o nome fica enquanto a tela é refeita")
         self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), self.pg.viewport_size["width"])
         self.pg.locator("#quadro").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro-editor.png"))
@@ -1021,11 +1032,30 @@ class Tela(unittest.TestCase):
         self.assertEqual((e["bloco"], [x["id"] for x in e["sensores"]]), ("meio", ["sensor.chuveiro_potencia", "sensor.geladeira_potencia"]))
         self.pg.wait_for_selector('#qd-meio .qd-lista[data-qd="energia"]')
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-meio .qd-lista").all_inner_texts()], ["Energia agora", "Placar"])
-        self.assertTrue(self.pg.locator('#qd-meio .qd-lista[data-qd="energia"] [data-a="qd-mover"]').is_disabled(), "a primeira do bloco não sobe")
-        self.pg.click('#qd-meio .qd-lista[data-qd="placar"] [data-a="qd-mover"]')
+        # 1.68.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada quadro, sem o Subir
+        self.assertEqual(self.pg.locator('.qd-lista [data-a="qd-mover"]').count(), 0)
+        self.arrastar('#qd-meio .qd-lista[data-qd="placar"] .grip', '#qd-meio .qd-lista[data-qd="energia"]')
         self.pg.wait_for_function("document.querySelector('#qd-meio .qd-lista').dataset.qd === 'placar'")
-        self.assertEqual([l["id"] for l in S.ler_config()["quadro"]["listas"] if l["bloco"] == "meio"], ["placar", "energia"], "subiu no bloco")
+        self.assertEqual([l["id"] for l in S.ler_config()["quadro"]["listas"] if l["bloco"] == "meio"], ["placar", "energia"], "foi para cima no bloco")
         self.assertIn("2 sensores.", self.texto(f'.qd-lista[data-qd="{q["listas"][-1]["id"]}"]'))
+        # 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): no Novo quadro, os
+        # quadros prontos; um toque escolhe (sem nome nem sensores), o Salvar põe no quadro, e ele sai da escolha
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector('#qd-pronto [data-a="qd-modelo"][data-v="luzes"]')
+        self.pg.click('#qd-pronto [data-v="luzes"]')
+        self.pg.wait_for_selector('#qd-pronto [data-v="luzes"].on')
+        self.assertEqual(self.pg.locator("#qd-nome, #qd-busca").count(), 0, "um quadro pronto não tem nome nem sensores para escolher")
+        self.pg.evaluate("document.querySelector('#toast').classList.remove('on')")
+        self.pg.click('[data-a="qd-salvar"]')
+        self.aviso("Quadro salvo")
+        self.assertEqual([(l["id"], l["nome"]) for l in S.ler_config()["quadro"]["listas"] if l.get("pronta") == "luzes"], [("luzes", "Luzes acesas")])
+        self.pg.wait_for_selector('.qd-lista[data-qd="luzes"]')
+        self.assertIn("As luzes acesas agora", self.texto('.qd-lista[data-qd="luzes"]'))
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-pronto")
+        self.assertEqual(self.pg.locator('#qd-pronto [data-v="luzes"]').count(), 0, "o que já está no quadro sai da escolha")
+        self.pg.go_back()
+        self.pg.wait_for_function("!document.getElementById('janela')")
         self.pg.locator("#quadro").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro.png"))
         # na Tela cheia, a lista da vez vai para o painel
         self.pg.set_viewport_size({"width": 1440, "height": 900})
@@ -1311,7 +1341,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#janela .btn')].filter(b => !b.querySelector('svg')).length"), 0, "todo botão com ícone")
         self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#janela .campo label')].filter(l => !l.querySelector('svg')).length"), 0, "todo campo com ícone")
         self.pg.fill("#rd-nome", "Ronda da minha casa")
-        self.pg.locator("[data-a='rd-desce'][data-i='0']").click()
+        self.assertEqual(self.pg.locator("[data-a='rd-desce'], [data-a='rd-sobe']").count(), 0, "1.68.0: arrastar, sem o Subir e o Descer")
+        self.arrastar(".rd-etapa >> nth=0 >> .grip", ".rd-etapa >> nth=1", acima=False)
+        self.pg.wait_for_function("document.querySelector('.rd-cab b').textContent.includes('InventarIA')")
         self.assertEqual([t.strip() for t in self.pg.locator(".rd-cab b").all_inner_texts()], ["InventarIA · Itens: Novo", "ResolvIA · Tarefas: Concluir"])
         self.assertEqual(self.pg.input_value("#rd-nome"), "Ronda da minha casa", "o que se escreveu fica")
         self.pg.fill("[data-rd-p='0']", "Tem coisa nova aqui?")
@@ -2882,6 +2914,14 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.click('#lado [data-v="mais"]')
         self.pg.wait_for_selector(".mais-menu")
         self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Mais")
+        # 1.68.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais"): no computador, o
+        # Mais sem o que está na barra lateral (os Gráficos e as Rondas)
+        lado = [t.strip() for t in self.pg.locator("#lado .side-nav .side-link span").all_inner_texts()]
+        mais = [t.strip() for t in self.pg.locator(".mais-menu .linha-t b").all_inner_texts()]
+        self.assertFalse(set(lado) & set(mais), f"{lado} {mais}")
+        self.assertEqual(mais[-2:], ["Configurações", "Sobre"])
+        # o título longo de uma conversa não faz a barra lateral rolar para o lado
+        self.assertLessEqual(self.pg.evaluate("document.getElementById('lado').scrollWidth - document.getElementById('lado').clientWidth"), 0)
         self.pg.click('.mais-menu [data-a="sobre"]')
         self.pg.wait_for_selector(".sobre-topo")
         app = self.pg.locator("#app").bounding_box()

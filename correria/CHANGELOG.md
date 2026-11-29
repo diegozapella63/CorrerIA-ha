@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.68.0
+
+- **Quadros prontos** no **Novo quadro**: Clima da casa, Luzes acesas, Portas e janelas e Baterias fracas, do Home Assistant, e um de cada app ligado: Tarefas, Agenda de hoje, Anotações, Contas, Consumíveis e garantias, Compras e Filmes, séries e jogos. Um toque escolhe; depois, dá para apagar.
+- Para mudar a ordem dos quadros, dos sensores de um quadro e das etapas de uma ronda, segure a alça e arraste. Os botões de subir e descer saíram.
+- No computador, os **Gráficos** e as **Rondas** ficam só na barra lateral, e não também no **Mais**.
+- Na barra lateral, o nome comprido de uma conversa termina em «…», sem a barra de rolar embaixo.
+- Cabem até 20 quadros (eram 12).
+
 ## 1.67.1
 
 - No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova também com o app aberto pela barra lateral do Home Assistant. Antes, ali, nada acontecia.
