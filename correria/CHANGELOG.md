@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.63.7
+
+- Rondas: a etapa **Garantias vencendo** só aparece com o **Controlar garantia** ligado no InventarIA (Opções › Garantia).
+
 ## 1.63.6
 
 - No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.

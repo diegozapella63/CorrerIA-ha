@@ -207,7 +207,10 @@ class TestEditor(Base):
             for f in re.findall(r"Use ([a-z]+)_([a-z_]+)", e["pedido"] or ""):
                 self.assertIn(f[1], tem[f[0]].split(), e["id"])
         # as Novidades só com elas ligadas no InventarIA (opcoes.novidades no resumo, InventarIA 1.98.0)
-        self.assertEqual(rondas.opcoes({"opcoes": {"novidades": True, "bens": False}}), {"novidades"})
+        self.assertEqual(rondas.opcoes({"opcoes": {"novidades": True, "bens": False}}), {"novidades", "garantia"})
+        # 1.63.7: a etapa Garantias só com o Controlar garantia (InventarIA 1.124.0); sem a chave, num InventarIA de antes, vale
+        self.assertEqual(rondas.opcoes({"opcoes": {"novidades": True, "garantia": False}}), {"novidades"})
+        self.assertEqual(next(e for e in rondas.MAIS["mais"]["etapas"] if e["id"] == "garantias").get("so_com"), "garantia")
         self.assertIn("Use inventario_novidades e conte", rondas.MAIS["mais"]["etapas"][16]["pedido"].format(do_comodo=""))
         st, ed = self.j("/api/rondas/editor", {"acao": "salvar", "ronda": {"nome": "Patrimônio", "onde": False, "etapas": [{"de": "mais.invest"}, {"de": "mais.bens"}]}})
         rid = ed["rondas"][-1]["id"]

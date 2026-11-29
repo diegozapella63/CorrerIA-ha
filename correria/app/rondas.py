@@ -375,7 +375,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "Use resolvia_relatorio e conte as pendentes e as atrasadas de cada lista (o TOTAL é o das pendentes).", se_tem=True),
     _e("garantias", "Garantias", "Garantias vencendo", "inventario", "InventarIA", "inventario_buscar_itens", "Quer acionar alguma dessas garantias?",
        "Use inventario_buscar_itens com garantia_em_dias 60 e conte os itens com a garantia que acaba nos próximos dois meses (o item e até quando; até 8).",
-       se_tem=True),
+       so_com="garantia", se_tem=True),
     _e("ver_hoje", "Sugestões de hoje", "O que ver hoje", "odisseia", "OdisseIA", "odisseia_sugerir", "Quer começar algum desses?",
        "Use odisseia_sugerir com quantos 5 e conte as sugestões, cada uma com o porquê.", se_tem=True),
     # 1.49.0 (a ordem combinada com o dono depois da auditoria: "Ok segue assim"): as etapas do que entrou nos apps hoje (as
@@ -712,7 +712,10 @@ def disponiveis(ferr, pessoa=None, de_antes=()):
 def opcoes(inv):
     """O que está ligado no InventarIA e muda as etapas: bens (Usar bens), consumiveis (Usar consumíveis), consumiveis_por_comodo e novidades (1.33.0)."""
     o = inv.get("opcoes") or {}
-    return {k for k in ("bens", "consumiveis", "consumiveis_por_comodo", "novidades") if o.get(k) is True}
+    ligado = {k for k in ("bens", "consumiveis", "consumiveis_por_comodo", "novidades") if o.get(k) is True}
+    if o.get("garantia") is not False:  # 1.63.7: Controlar garantia (InventarIA 1.124.0); num InventarIA de antes, sem a chave, vale
+        ligado.add("garantia")
+    return ligado
 
 
 def etapa_de(rid, eid):
