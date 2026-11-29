@@ -37,8 +37,8 @@ class TestQuadro(unittest.TestCase):
                                           {"nome": "Outros", "valor": "0 W", "n": 0}])
         self.assertEqual(p[2], {"id": "placar", "titulo": "Placar", "bloco": "meio", "placar": True}, "a CronologIA desenha o Placar")
         # 1.55.0 (o dono: "capricha em um estilo mais bonito de mostrar a distribuição da energia"): a soma de tudo vai junto
-        self.assertEqual((p[0]["energia"], p[1]["energia"]), ({"total": 1292.0, "valor": "1,29 kW"}, {"total": 1292.0, "valor": "1,29 kW"}))
-        self.assertNotIn("energia", p[2])
+        self.assertEqual(p[0]["energia"], {"total": 1292.0, "valor": "1,29 kW"})
+        self.assertEqual(("energia" in p[1], "energia" in p[2]), (False, False), "1.55.2: a Energia por cômodo fica com as barras de antes")
 
     def test_sem_o_que_mostrar_a_lista_nao_vira_pagina(self):
         so = [e for e in ESTADOS if isinstance(e, dict) and e["entity_id"] in ("sensor.cpu", "person.ana")]

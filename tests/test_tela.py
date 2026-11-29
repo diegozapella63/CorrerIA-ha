@@ -849,7 +849,9 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.get_attribute('#lado [data-v="agora"]', "aria-current"), "page")
         ys = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .card')].slice(0, 2).map((c) => Math.round(c.getBoundingClientRect().top))")
         self.assertEqual(ys[0], ys[1], "duas colunas")
-        self.pg.locator("#ag-comodos").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-energia-pc.png"))
+        self.pg.locator("#ag-energia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-energia-pc.png"))
+        # 1.55.2 (o dono: "energia por cômodo era para deixar como estava, só o energia agora era para mudar"): as barras
+        self.assertEqual((self.pg.locator("#ag-comodos .en-rosca").count(), self.pg.locator("#ag-comodos .ag-bar").count() > 0), (0, True))
         # sem nada para mostrar: o caminho para o Quadro
         q = S.ler_config()["quadro"]
         S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]])})

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.55.1
+
+- A **Energia por cômodo** volta às barras de antes; a rosca fica só na **Energia agora**.
+
 ## 1.55.0
 
 - **Energia agora** e **Energia por cômodo**, no Agora: uma rosca com o total no meio e, embaixo, cada parte com a cor dela, os watts, a porcentagem do total e uma barra fina. O que não coube na lista aparece como **Outros**, em cinza. Cada aparelho ou cômodo fica sempre com a mesma cor.

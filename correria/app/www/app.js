@@ -562,7 +562,7 @@
       <div class="en-dist">
         <div class="en-rosca" role="img" aria-label="${esc(p.titulo)}: ${esc(E.valor || fmtW(total))}">
           <svg viewBox="0 0 128 128" aria-hidden="true"><circle class="en-trilho" cx="64" cy="64" r="${R}"/>${arcos}</svg>
-          <div class="en-centro"><b>${esc(num)}<small>${esc(un || '')}</small></b><span>${p.id === 'energia' ? 'agora' : 'no total'}</span></div>
+          <div class="en-centro"><b>${esc(num)}<small>${esc(un || '')}</small></b><span>agora</span></div>
         </div>
         <ul class="en-leg">${partes.map(l => `<li${l.outros ? ' class="outros"' : ''}><i style="--c:${cor(l)}"></i><span class="en-n">${esc(l.nome)}</span><b>${esc(l.valor)}</b><span class="en-p">${pct(l)}</span>
           <span class="en-bar" aria-hidden="true"><s style="--c:${cor(l)};width:${Math.max(1.5, Math.round((l.n / total) * 1000) / 10)}%"></s></span></li>`).join('')}</ul>
