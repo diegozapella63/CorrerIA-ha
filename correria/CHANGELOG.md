@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.63.3
+
+- O botão da ação principal (Salvar, Adicionar, Criar backup) agora é verde, o mesmo em todos os apps. Assim ele não se confunde com uma escolha marcada, que fica na cor do app.
+
 ## 1.63.2
 
 - No computador, o botão das Rondas saiu do alto da Conversa: ele já está na barra lateral. O ponto das rondas atrasadas aparece ali.

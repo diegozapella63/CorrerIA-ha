@@ -135,7 +135,8 @@ textarea.inp { resize: vertical; min-height: 84px; }
 .copiar .inp { flex: 1; }
 .copiar.pilha { display: grid; gap: 8px; } /* o caminho do Atalho na largura toda (inteiro também em 320 px), o Copiar embaixo */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1px solid var(--line-2); background: var(--card-2); color: var(--text); min-height: 48px; }
-.btn.pri { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+/* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
+.btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.54.0 (PADROES.md: "o certo é ter cor só na parte importante"): o contorno na cor das linhas, o texto na cor do texto;
    só o .pri é cheio na cor do app. O que apaga, em vermelho */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
