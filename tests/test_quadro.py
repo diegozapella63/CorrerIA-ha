@@ -1057,3 +1057,25 @@ class TestQuadros177(unittest.TestCase):
         q, t = Q.mudar(None, {"lista": "Lista de compras"}, [])
         self.assertIn("quadro pronto «Lista de compras» adicionado", t)
         self.assertIn("lista_compras", [l["id"] for l in Q.limpar(q)["listas"]])
+
+
+class TestMetas178(unittest.TestCase):
+    """1.78.0 (o dono, à leitura das Metas no GerencIA: "Sim, cria"): o quadro Metas, pelo gerencia_metas do GerencIA 1.117.0."""
+
+    def test_metas(self):
+        import json
+        t = json.dumps({"metas": [
+            {"ganha": "Sala VIP", "tipo": "investido", "pede": 50000, "tem": 20000, "falta": 30000, "pct": 40, "ja": False},
+            {"ganha": "Anuidade grátis", "tipo": "gasto", "pede": 4000, "tem": 4100, "falta": 0, "pct": 100, "ja": True, "por": "mês"},
+            {"ganha": "Ouro", "tipo": "milhas", "pede": 20000, "tem": 18000, "falta": 2000, "pct": 90, "ja": False, "programa": "Voa Mais"},
+            {"ganha": "4 telas", "tipo": "plano", "pede": 45, "tem": 30, "falta": 15, "pct": 0, "ja": False, "por": "mês"},
+            {"ganha": "Sem conta", "tipo": "investido", "pede": 1, "falta": 1, "pct": 0, "ja": False, "sem_como_saber": "a conta saiu"}]})
+        self.assertEqual(Q._metas(t), [
+            {"nome": "Anuidade grátis", "valor": "já dá", "tom": "hoje", "n": 100.0},
+            {"nome": "Ouro · Voa Mais", "valor": "faltam 2000 qualificáveis", "n": 90.0},
+            {"nome": "Sala VIP", "valor": "faltam R$ 30.000,00", "n": 40.0},
+            {"nome": "4 telas", "valor": "R$ 15,00 a mais por mês"}])
+        self.assertEqual(Q._metas(json.dumps({"metas": []})), [{"nome": "Nenhuma meta", "valor": ""}])
+        self.assertEqual(Q._metas(None), [], "o GerencIA fora, ou de antes (sem a ferramenta): sem página")
+        self.assertEqual(Q.linhas_modelo("metas", [], {}, {"gerencia:metas": t})[0]["nome"], "Anuidade grátis")
+        self.assertEqual(Q.EXTRAS["metas"], (("gerencia", "metas", {}),))

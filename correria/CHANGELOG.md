@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.78.0
+
+- Quadro pronto **Metas**: o que falta para ganhar mais nos benefícios do GerencIA (investindo, gastando no cartão, mudando de plano, o próximo nível das milhas), da mais perto de dar para a mais longe, com a barra do quanto já tem. As que já dão ficam em verde. Precisa do GerencIA 1.117.0.
+
 ## 1.77.0
 
 - **Quadros prontos novos.** Da casa: **Quem está em casa**, **Movimento agora**, **Ligados agora**, **Energia de hoje** (o consumo de cada medidor, com o do dia anterior), **Aspirador** e **Despertadores** (o próximo alarme do celular de cada pessoa). Dos apps: **Aniversários** e **Manutenções** (CronologIA), **Faturas do cartão** e **Investimentos** (GerencIA), **Lista de compras** (EconomIA), **Continuar assistindo** (OdisseIA) e **Garantias** (InventarIA).

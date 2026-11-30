@@ -95,6 +95,8 @@ MODELOS = (
     ("lista_compras", "Lista de compras", "O que está na lista e onde está mais barato.", "economia"),
     ("continuar", "Continuar assistindo", "As séries em andamento, onde parou e quantos faltam.", "odisseia"),
     ("garantias", "Garantias", "As garantias que vencem.", "inventario"),
+    # 1.78.0 (o dono, à leitura das Metas no GerencIA: "Sim, cria"): o gerencia_metas do GerencIA 1.117.0
+    ("metas", "Metas", "O que falta para ganhar mais nos benefícios.", "gerencia"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
@@ -116,6 +118,7 @@ EXTRAS = {
     "investimentos": (("gerencia", "investimentos", {}),),
     "lista_compras": (("economia", "lista", {}),),
     "continuar": (("odisseia", "resumo", {}),),
+    "metas": (("gerencia", "metas", {}),),  # 1.78.0
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -148,7 +151,7 @@ IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "bate
              # 1.77.0
              "presenca": "sensor", "movimento": "sensor", "ligados": "energia", "energia_hoje": "energia", "aspirador": "atualizar",
              "despertadores": "evento", "aniversarios": "evento", "manutencoes": "manutencao", "faturas": "conta", "investimentos": "dinheiro",
-             "lista_compras": "compras", "continuar": "serie", "garantias": "garantia"}
+             "lista_compras": "compras", "continuar": "serie", "garantias": "garantia", "metas": "dinheiro"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
@@ -877,6 +880,30 @@ def _continuar(texto):
     return out[:MAX_SENSORES] or [{"nome": "Nenhuma série em andamento", "valor": ""}]
 
 
+def _metas(texto):
+    """1.78.0: Metas: as oportunidades dos benefícios do GerencIA 1.117.0 (o gerencia_metas, em JSON), da mais perto de dar
+    para a mais longe: o que ganha e quanto falta (as que já dão, em verde), com a barra do quanto já tem. As sem como saber
+    (a conta saiu, sem faturas) ficam de fora."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("metas"), list):
+        return []
+    ms = sorted((m for m in d["metas"] if isinstance(m, dict) and m.get("ganha") and not m.get("sem_como_saber")),
+                key=lambda m: (not m.get("ja"), -(_num(m.get("pct")) or 0)))
+    if not ms:
+        return [{"nome": "Nenhuma meta", "valor": ""}]
+
+    def falta(m):
+        if m.get("ja"):
+            return "já dá"
+        if m.get("tipo") == "milhas":
+            return f"faltam {_br(_num(m.get('falta')) or 0, 0)} qualificáveis"
+        if m.get("tipo") == "plano":
+            return f"{_reais(m.get('falta'))} a mais por mês"
+        return f"faltam {_reais(m.get('falta'))}" + (" por mês" if m.get("por") == "mês" else "")
+    return [{"nome": str(m["ganha"]) + (f" · {m['programa']}" if m.get("programa") else ""), "valor": falta(m),
+             **({"tom": "hoje"} if m.get("ja") else {}), **({"n": round(_num(m.get("pct")) or 0, 1)} if m.get("tipo") != "plano" else {})} for m in ms][:MAX_SENSORES]
+
+
 def linhas_modelo(tipo, estados, mapa=None, apps=None):
     """1.68.0: as linhas de um quadro pronto (MODELOS)."""
     mapa = mapa or {}
@@ -905,7 +932,7 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _saldo(apps.get("gerencia:resumo"), apps.get("gerencia:previsao_mes"))
     pelo_texto = {"aniversarios": ("cronologia:agenda", _aniversarios), "faturas": ("gerencia:contas_a_pagar", _faturas),
                   "investimentos": ("gerencia:investimentos", _investimentos), "lista_compras": ("economia:lista", _lista_compras),
-                  "continuar": ("odisseia:resumo", _continuar)}
+                  "continuar": ("odisseia:resumo", _continuar), "metas": ("gerencia:metas", _metas)}
     if tipo in pelo_texto:
         chave, fn = pelo_texto[tipo]
         return fn(apps.get(chave))
