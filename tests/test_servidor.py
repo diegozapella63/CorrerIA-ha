@@ -673,7 +673,7 @@ class TestComFerramentas(Base):
         self.assertEqual(self.meta.botoes(), [[("sim", "Sim"), ("nao", "Não")]], "1.10.0: o Sim e o Não em botões")
         self.assertEqual(self.app.feitos, [])
         r = self.mandar("Sim!")
-        self.assertEqual(r[0][1], "Feito!\n- Lançado: Feira · R$ 32.5. id: l1")
+        self.assertEqual(r[0][1], "Feito!\n- Lançado: Feira · R$ 32.5.", "1.75.0: sem o id, que é para a IA")
         f = self.app.feitos[-1]
         self.assertEqual((f["nome"], f["argumentos"], f["pessoa"], f["cliente"]), ("lancar", {"descricao": "Feira", "valor": 32.5}, {"id": "person.ana", "nome": "Ana"}, "WhatsApp"))
         self.assertEqual(S.ler_conversas()["pendentes"], {}, "vale uma vez só")

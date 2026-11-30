@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.75.0
+
+- Pedir com todas as letras para criar uma coisa nova («adiciona tarefa para cancelar o cartão», «coloca pão na lista do mercado», «marca dentista sexta às 15h») já cria, sem o **Sim**. Na tela, o **Desfazer** embaixo volta.
+- Continuam esperando o **Sim**: mudar ou apagar o que já existe, lançar dinheiro no GerencIA, o que vem de uma foto, de um PDF ou da internet, e o pedido com dúvida ou em forma de pergunta. Também espera quando a IA põe um nome, um detalhe ou um valor que você não disse.
+- O «Feito!» não mostra mais o código interno do que foi criado (o «id: …» no fim da linha).
+- Antes do **Sim**, a IA não escreve mais «Tarefa criada» como se já estivesse feito.
+
 ## 1.74.1
 
 - O **Procurar** das conversas fica sempre à vista, também com uma conversa só: na barra lateral do computador e na tela Conversas.

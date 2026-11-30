@@ -1139,7 +1139,7 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
             if falhas is not None and recusa:
                 falhas.append((a, texto))
         else:
-            linhas.append(f"- {texto.splitlines()[0] if texto else 'feito.'}")
+            linhas.append(f"- {ia.sem_ids(texto.splitlines()[0]) if texto else 'feito.'}")  # 1.75.0: sem o id que é para a IA
             feitos.append({"ferramenta": f["id"], "argumentos": a.get("argumentos") or {}, "resumo": a.get("resumo") or f["titulo"], "resultado": str(texto or "")[:600]})
             if f.get("anexo"):
                 CANAL.arquivo = True

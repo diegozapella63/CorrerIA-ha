@@ -157,6 +157,10 @@ class AppFalso(ServidorFalso):
                 return 200, {"texto": f"Lançado: {c['argumentos'].get('descricao')} · R$ {c['argumentos']['valor']}. id: l1\nmais uma linha"}
             if c["nome"] == "apagar":
                 return 200, {"texto": "Apagado."}
+            if c["nome"] == "criar_tarefa":  # 1.75.0: como o ResolvIA, com o id no fim (para a IA)
+                return 200, {"texto": f"Criada em {c['argumentos'].get('lista')}: {c['argumentos'].get('texto')}. id: todo.casa:t1"}
+            if c["nome"] == "editar_tarefa":
+                return 200, {"texto": "Tarefa mudada."}
             return 404, {"erro": f"Ferramenta desconhecida: {c['nome']}."}
         self.rotas["/api/integracao/ferramentas"] = rota
 

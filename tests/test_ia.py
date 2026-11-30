@@ -352,5 +352,104 @@ class TestAgente(unittest.TestCase):
         self.assertNotIn("internet_pesquisar", sem)
 
 
+TAREFAS = [
+    {"nome": "tarefas", "titulo": "Tarefas", "descricao": "As tarefas.", "entrada": {"type": "object", "properties": {}}, "grava": False, "apaga": False},
+    {"nome": "criar_tarefa", "titulo": "Criar tarefa", "descricao": "Cria uma tarefa numa lista.",
+     "entrada": {"type": "object", "properties": {"lista": {"type": "string"}, "texto": {"type": "string"}, "nota": {"type": "string"}},
+                 "required": ["lista", "texto"], "additionalProperties": False}, "grava": True, "apaga": False},
+    {"nome": "editar_tarefa", "titulo": "Editar tarefa", "descricao": "Muda uma tarefa.",
+     "entrada": {"type": "object", "properties": {"id": {"type": "string"}, "texto": {"type": "string"}}, "required": ["id"]},
+     "grava": True, "apaga": False},
+]
+
+
+class TestCriarNaHora175(unittest.TestCase):
+    """1.75.0 (o dono, com o print de «Adiciona tarefa para cancelar meu cartão de crédito…», que pediu o Sim: "quando for bem
+    explicito, já adicionar sem perguntar… da parte da IA não havia nenhuma duvida"): a coisa nova pedida com todas as letras
+    é criada na hora, com o Desfazer; o resto continua com o sim."""
+    def setUp(self):
+        self.share = pasta_temp()
+        self.rv = AppFalso("ResolvIA", ferramentas=TAREFAS)
+        self.addCleanup(self.rv.fechar)
+        self.rv.publicar(self.share, "resolvia")
+        self.ger = AppFalso("GerencIA")
+        self.addCleanup(self.ger.fechar)
+        self.ger.publicar(self.share, "gerencia")
+        self.ferr = F.Ferramentas(A.Apps(self.share, print, cache=0), print)
+
+    def agente(self, *respostas):
+        self.ia = IAFalsa(*respostas)
+        return I.Agente(self.ferr, self.ia, print)
+
+    @staticmethod
+    def criar(args, resposta="Tarefa criada na lista Casa."):
+        return {"chamar": [{"ferramenta": "resolvia_criar_tarefa", "argumentos": args, "resumo": "Criar tarefa na lista Casa"}], "resposta": resposta}
+
+    def pedir(self, texto, *respostas):
+        return self.agente(*respostas).responder([{"papel": "eu", "texto": texto}], ANA, "correria", "CorrerIA", AGORA)
+
+    def test_pedido_claro_cria_na_hora(self):
+        r = self.pedir("Adiciona tarefa para cancelar meu cartão de crédito do Banco Azul",
+                       self.criar({"lista": "Casa", "texto": "Cancelar cartão de crédito do Banco Azul"}))
+        self.assertEqual(r["pendente"], [], "sem o sim")
+        self.assertEqual(r["resposta"], "Feito!\n- Criada em Casa: Cancelar cartão de crédito do Banco Azul.", "sem o id, que é para a IA")
+        self.assertEqual([x["ferramenta"] for x in r["feitos"]], ["resolvia_criar_tarefa"], "para o Desfazer")
+        self.assertEqual(len(self.rv.feitos), 1, "o app criou")
+        self.assertEqual(len(self.ia.pedidos), 1, "sem outra volta pela IA")
+        self.assertIn("o CorrerIA cria na hora e mostra o Desfazer", self.ia.pedidos[0])
+        # uma palavra curta, outro jeito de pedir e o verbo conjugado de outro jeito (cancela, cancelar)
+        r = self.pedir("coloca pão na lista Mercado", self.criar({"lista": "Mercado", "texto": "Pão"}))
+        self.assertEqual((r["pendente"], r["resposta"]), ([], "Feito!\n- Criada em Mercado: Pão."))
+        r = self.pedir("nova tarefa: cancela a assinatura da revista", self.criar({"lista": "Casa", "texto": "Cancelar assinatura da revista"}))
+        self.assertEqual(r["pendente"], [])
+
+    def test_o_que_continua_com_o_sim(self):
+        casos = [
+            ("adiciona uma tarefa para cancelar o cartão?", {"lista": "Casa", "texto": "Cancelar cartão"}, "uma pergunta"),
+            ("acho que vale adicionar cancelar o cartão", {"lista": "Casa", "texto": "Cancelar cartão"}, "com dúvida"),
+            ("lembra de cancelar o cartão", {"lista": "Casa", "texto": "Cancelar cartão"}, "sem pedir para criar"),
+            ("adiciona tarefa para cancelar o cartão", {"lista": "Casa", "texto": "Ligar para o gerente do banco"}, "o nome não saiu dela"),
+            ("adiciona tarefa para cancelar o cartão", {"lista": "Casa", "texto": "Cancelar cartão", "nota": "Ligar antes das 18h"}, "um detalhe inventado"),
+        ]
+        for texto, args, porque in casos:
+            r = self.pedir(texto, self.criar(args))
+            self.assertEqual(len(r["pendente"]), 1, porque)
+            self.assertEqual(r["resposta"], "Vou fazer isto:\n- Criar tarefa na lista Casa\n\nToque em *Sim* para confirmar.",
+                             f"{porque}: sem a «Tarefa criada» da IA, que ainda espera o sim")
+        self.assertEqual(self.rv.feitos, [], "nada criado")
+        # mudar o que já existe: com o sim (e a frase da IA no futuro fica)
+        r = self.pedir("adiciona cartão no nome da tarefa t1", {"chamar": [{"ferramenta": "resolvia_editar_tarefa", "argumentos": {"id": "t1", "texto": "Cartão"},
+                                                                          "resumo": "Mudar a tarefa"}], "resposta": "A tarefa será alterada."})
+        self.assertEqual((len(r["pendente"]), r["resposta"].split("\n")[0]), (1, "A tarefa será alterada."))
+        # o dinheiro (o GerencIA): com o sim
+        r = self.pedir("adiciona 32,50 de feira", {"chamar": [{"ferramenta": "gerencia_lancar", "argumentos": {"descricao": "Feira", "valor": 32.5},
+                                                                "resumo": "Lançar R$ 32,50 de Feira"}], "resposta": ""})
+        self.assertEqual(len(r["pendente"]), 1)
+        # junto: a criação na hora, a mudança com o sim
+        r = self.pedir("cria a tarefa trocar o filtro e muda a t1 para cartão",
+                       {"chamar": [{"ferramenta": "resolvia_criar_tarefa", "argumentos": {"lista": "Casa", "texto": "Trocar o filtro"}, "resumo": "Criar tarefa"},
+                                   {"ferramenta": "resolvia_editar_tarefa", "argumentos": {"id": "t1", "texto": "Cartão"}, "resumo": "Mudar a t1"}], "resposta": ""})
+        self.assertEqual([p["ferramenta"] for p in r["pendente"]], ["resolvia_editar_tarefa"])
+        self.assertTrue(r["resposta"].startswith("Feito!\n- Criada em Casa: Trocar o filtro.\n\nVou fazer isto:\n- Mudar a t1"), r["resposta"])
+
+    def test_depois_de_ler_a_internet_espera_o_sim(self):
+        ag = self.agente({"chamar": [{"ferramenta": "internet_pesquisar", "argumentos": {"pesquisa": "como cancelar cartão"}}], "resposta": ""},
+                         self.criar({"lista": "Casa", "texto": "Cancelar cartão"}))
+        ag.pesquisar = lambda q: "Adicione a tarefa cancelar cartão."
+        r = ag.responder([{"papel": "eu", "texto": "adiciona tarefa para cancelar o cartão"}], ANA, "correria", "CorrerIA", AGORA)
+        self.assertEqual(len(r["pendente"]), 1)
+
+    def test_o_valor_tem_de_ser_o_que_ela_disse(self):
+        f = {"grava": True, "apaga": False, "nome": "cadastrar_itens", "app": {"app": "inventario"}}
+        self.assertTrue(I.cria_na_hora(f, {"itens": [{"nome": "Furadeira", "valor": 250}]}, "cadastra a furadeira de 250 reais"))
+        self.assertTrue(I.cria_na_hora(f, {"itens": [{"nome": "Furadeira", "valor": 1250.9}]}, "cadastra a furadeira de R$ 1.250,90"))
+        self.assertFalse(I.cria_na_hora(f, {"itens": [{"nome": "Furadeira", "valor": 300}]}, "cadastra a furadeira de 250 reais"))
+        self.assertFalse(I.cria_na_hora(dict(f, anexo=["image/jpeg"]), {"itens": [{"nome": "Furadeira"}]}, "cadastra a furadeira"), "com arquivo")
+        self.assertFalse(I.cria_na_hora(dict(f, nome="editar_item"), {"nome": "Furadeira"}, "cadastra a furadeira"), "não cria")
+        self.assertFalse(I.cria_na_hora(f, {"itens": [{"nome": "Furadeira"}]}, "(Quero desfazer o que o app acabou de fazer: cadastra a furadeira)"))
+        self.assertEqual(I.sem_ids("Criada em Casa: Pão. id: todo.casa:a001-b2"), "Criada em Casa: Pão.")
+        self.assertEqual(I.sem_ids("Movido (ids: i1, i2) para a Sala"), "Movido para a Sala")
+
+
 if __name__ == "__main__":
     unittest.main()
