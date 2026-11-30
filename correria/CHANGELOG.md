@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.76.1
+
+- No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.
+
 ## 1.76.0
 
 - **Tela cheia em nove blocos**: três colunas, cada uma com o bloco de cima, o do meio e o de baixo, e cada bloco troca de quadro no seu tempo. O que era fixo também virou quadro: **A seguir**, **Depois**, **Tarefas do dia** e a **Folha do MemorIA**, que você põe em qualquer bloco. De início fica tudo como estava. Precisa da CronologIA 1.145.0.

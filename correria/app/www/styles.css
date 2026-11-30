@@ -643,16 +643,19 @@ body.cheia.cab-painel #toast.on { transform: translate(-50%, 0); }
 body.cheia .cab { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
 body.cheia .cab-bts { justify-content: flex-end; gap: 6px; }
 body.cheia .bt-icone { width: 40px; height: 40px; }
-/* 1.3.0: barras de rolagem finas e arredondadas, sem as setas (como nos outros apps) */
-@supports selector(::-webkit-scrollbar) {
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 40%, transparent); border: 3px solid transparent; border-radius: 10px; background-clip: padding-box; }
-  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--muted) 70%, transparent); }
-  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-}
-@supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+/* 1.3.0: barras de rolagem finas e arredondadas, sem as setas (como nos outros apps). 1.76.1 (o dono: "esses scrolls dos
+   apps são muito feios, não tem como melhorar?"; o PADROES.md, «Rolagem fina»): a mesma regra de todos os apps: só no
+   computador (o mouse; no celular, a do aparelho), a barra na cor do texto bem clara (currentColor), sem mudar ao passar
+   o mouse. Nada de scrollbar-width fora do @supports: no Chrome, ele passa por cima destas e as setas voltam. O que rola
+   sem barra de propósito (as abas) continua sem ela. */
+@media (hover: hover) and (pointer: fine) {
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: color-mix(in srgb, currentColor 22%, transparent); border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; }
+  *::-webkit-scrollbar-button { display: none; }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
+  }
 }
 /* 1.5.0: Configurações › Opções › Tela cheia: o tempo para a Conversa recolher sozinha (quatro botões iguais, lado a lado) */
 .chips-tempo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
@@ -705,7 +708,7 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 @media (min-width: 1000px) {
   body.lado { --side-w: 272px; padding-left: var(--side-w); }
   body.lado #lado { display: flex; flex-direction: column; gap: 2px; position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--side-w);
-    padding: 22px 14px 18px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); scrollbar-width: thin; }
+    padding: 22px 14px 18px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
   body.lado #app { max-width: 960px; padding: 28px 40px 72px; }
   body.lado[data-tela="conversa"] #app { max-width: none; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
   body.lado[data-tela="conversa"]:not(.cheia) .cab { margin: -28px -40px 18px; padding: 28px 40px 12px; }
