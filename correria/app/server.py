@@ -2698,9 +2698,13 @@ def _quadro_de(q, est, mapa, todas=False):
     Home Assistant, a previsão do tempo e o agora dos apps (1.68.0) só são lidos quando alguma lista ligada usa."""
     ligadas = [l for l in q["listas"] if l["ligada"]]
     usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
-    dos_apps = usa(*[m[0] for m in quadro.MODELOS if m[3]])
+    dos_apps = usa(*[m[0] for m in quadro.MODELOS if m[3] and m[0] not in quadro.EXTRAS])
+    apps_ = quadro_apps() if dos_apps else None
+    extras = [t for t in quadro.EXTRAS if usa(t)]  # 1.72.0: o Combustível e o Saldo e mês leem outra ferramenta do app
+    if extras:
+        apps_ = {**(apps_ or {}), **quadro_extras(extras)}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
-                          tempo_previsao(est) if usa("tempo") else None, quadro_apps() if dos_apps else None)
+                          tempo_previsao(est) if usa("tempo") else None, apps_)
 
 
 # 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): o que a ferramenta agora
@@ -2740,6 +2744,53 @@ def quadro_apps():
         _apps_cache["indo"] = True
         threading.Thread(target=_buscar_apps, daemon=True).start()
     return v
+
+
+# 1.72.0 (o dono, aos quadros novos: "Fazer todos"): o texto das ferramentas que o Combustível (economia_combustivel) e o
+# Saldo e mês (gerencia_resumo e gerencia_previsao_mes) leem, guardado QUADRO_EXTRAS_SEG; velho, vale o de antes enquanto
+# um fio busca de novo. Só quando o quadro está ligado; o app sem a ferramenta ou fora do ar fica sem a página.
+QUADRO_EXTRAS_SEG = 600
+_extras_cache = {}
+QUADRO_EXTRAS_EXEMPLO = {
+    "economia:combustivel": "Preços dos postos em Cidade Exemplo pela pesquisa semanal da ANP (nem todo posto entra toda semana):\n"
+                            "Gasolina: média R$ 6,190 em 12 postos (coleta de 20/11). Os mais baratos:\n- R$ 5,990: Posto Exemplo (Rua A)\n"
+                            "Etanol: média R$ 4,390 em 9 postos (coleta de 20/11). Os mais baratos:\n- R$ 4,190: Posto Exemplo (Rua A)",
+    "gerencia:resumo": "Caixa: saldo de hoje R$ 3.240,50. Neste mês: entrou R$ 8.000,00, saiu R$ 4.759,50, a receber R$ 0,00, "
+                       "a pagar R$ 1.200,00. Atrasado: R$ 0,00.",
+    "gerencia:previsao_mes": "Previsão de gastos de novembro de 2026: R$ 6.300,00.",
+}
+
+
+def _buscar_extra(c, a, nome, args):
+    try:
+        c["v"] = str(APPS.usar(a, nome, args, None, "CorrerIA", timeout=15) or "")
+    except Exception as e:  # noqa: BLE001 (o app fora do ar, ou sem a ferramenta)
+        log(f"Quadro: {a['nome']} não respondeu ao {nome} ({e})")
+        c["v"] = c["v"] if c["v"] is not None else ""
+    finally:
+        c["t"], c["indo"] = time.time(), False
+
+
+def quadro_extras(tipos):
+    """{"<app>:<ferramenta>": texto} das ferramentas dos quadros prontos de tipos (quadro.EXTRAS), dos apps ligados aqui."""
+    if not TOKEN and DEV:
+        return QUADRO_EXTRAS_EXEMPLO
+    por_app, out = {a["app"]: a for a in APPS.lista()}, {}
+    for t in tipos:
+        for app, nome, args in quadro.EXTRAS.get(t, ()):
+            a, chave = por_app.get(app), f"{app}:{nome}"
+            if not a:
+                continue
+            c = _extras_cache.setdefault(chave, {"t": 0.0, "v": None, "indo": False})
+            if c["v"] is None and not c["indo"]:  # a primeira vez espera (como o quadro_apps)
+                c["indo"] = True
+                _buscar_extra(c, a, nome, args)
+            elif time.time() - c["t"] >= QUADRO_EXTRAS_SEG and not c["indo"]:
+                c["indo"] = True
+                threading.Thread(target=_buscar_extra, args=(c, a, nome, args), daemon=True).start()
+            if c["v"]:
+                out[chave] = c["v"]
+    return out
 
 
 def quadro_modelos():

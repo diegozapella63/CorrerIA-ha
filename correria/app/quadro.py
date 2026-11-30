@@ -25,7 +25,7 @@ def seg_ok(v):
 def tempo_txt(v):
     """15 s, 2 min, 1 min 30 s."""
     return f"{v} s" if v < 60 else f"{v // 60} min" + (f" {v % 60} s" if v % 60 else "")
-MAX_LISTAS = 20  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam
+MAX_LISTAS = 30  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos)
 MAX_SENSORES = 8
 MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
 MAX_NOME = 40
@@ -57,8 +57,31 @@ MODELOS = (
     ("estoque", "Consumíveis e garantias", "O que acaba nesta semana e as garantias que vencem.", "inventario"),
     ("compras", "Compras", "O que está na hora de repor e a lista de compras.", "economia"),
     ("estreias", "Filmes, séries e jogos", "O que sai hoje e os próximos episódios.", "odisseia"),
+    # 1.72.0 (o dono, à lista dos quadros novos: "Fazer todos"): mais cinco da casa e cinco dos apps
+    ("tocando", "Tocando agora", "O que cada TV ou caixa de som está tocando.", ""),
+    ("ar", "Ar-condicionado", "Os ligados, com o modo e a temperatura escolhida.", ""),
+    ("seguranca", "Fechaduras e alarme", "O alarme e cada fechadura, as destrancadas antes.", ""),
+    ("sem_resposta", "Sem resposta", "Os aparelhos que o Home Assistant não alcança.", ""),
+    ("casa_em_dia", "Casa em dia", "As atualizações pendentes, as automações desligadas e o último backup.", ""),
+    ("remedios", "Remédios de hoje", "Os remédios atrasados, os da hora e os de mais tarde.", "cronologia"),
+    ("atrasadas", "Tarefas atrasadas", "Só as tarefas que já passaram do prazo.", "resolvia"),
+    ("episodios", "Episódios", "As séries com episódio novo para ver.", "odisseia"),
+    ("combustivel", "Combustível", "O preço médio e o menor de cada combustível na sua cidade.", "economia"),
+    ("saldo", "Saldo e mês", "O saldo de hoje, o que entrou e saiu no mês e a previsão de gastos.", "gerencia"),
 )
 MODELO = {m[0]: m for m in MODELOS}
+# 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
+FILTRO = {
+    "remedios": (lambda l: l.get("tipo") == "remedio", "Nenhum remédio agora"),
+    "atrasadas": (lambda l: l.get("tom") == "atrasado", "Nenhuma atrasada"),
+    "episodios": (lambda l: l.get("tipo") == "serie", "Nenhum episódio novo"),
+}
+# 1.72.0: os quadros prontos que leem outra ferramenta do app (não o agora): (app, ferramenta, argumentos); o texto de cada
+# uma chega em apps["<app>:<ferramenta>"] (o server.py busca, guardado 10 minutos)
+EXTRAS = {
+    "combustivel": (("economia", "combustivel", {}),),
+    "saldo": (("gerencia", "resumo", {}), ("gerencia", "previsao_mes", {})),
+}
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
 NAO_E_CLIMA = re.compile(r"cpu|processador|processor|chip|soc\b|bateria|battery|nvme|disco|disk|core|placa|board|gpu", re.I)
@@ -393,18 +416,157 @@ def _baterias(estados):
         [{"nome": _nome_de(s), "valor": v} for _, s, v in fracas[:MAX_SENSORES - 1]]
 
 
-def _do_app(app, apps):
+def _corta(t, n=40):
+    t = re.sub(r"\s+", " ", str(t or "")).strip()
+    return t if len(t) <= n else t[:n - 1].rstrip() + "…"
+
+
+def _vivo(s):
+    return s.get("state") not in ("unavailable", "unknown", None)
+
+
+def _tocando(estados, mapa):
+    """1.72.0: Tocando agora: quantos tocam e, em cada um, o título e o artista (ou o app)."""
+    tocadores = [s for s in estados if str(s.get("entity_id") or "").startswith("media_player.") and _vivo(s)]
+    if not tocadores:
+        return []
+    tocando = sorted((s for s in tocadores if s.get("state") == "playing"), key=lambda s: (dobrar(mapa.get(s["entity_id"]) or "~"), dobrar(_nome_de(s))))
+
+    def oque(s):
+        a = s.get("attributes") or {}
+        return _corta(" · ".join(str(x) for x in (a.get("media_title"), a.get("media_artist") or a.get("media_series_title") or a.get("app_name")) if x)) or "tocando"
+    return [{"nome": "Tocando", "valor": f"{len(tocando)} de {len(tocadores)}" if tocando else "nada agora", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": oque(s)} for s in tocando[:MAX_SENSORES - 1]]
+
+
+MODO_AR = {"cool": "esfriando", "heat": "aquecendo", "heat_cool": "automático", "auto": "automático", "dry": "secando", "fan_only": "ventilando"}
+
+
+def _ar(estados, mapa):
+    """1.72.0: Ar-condicionado: quantos estão ligados e, em cada um, o modo e a temperatura escolhida (e a de agora)."""
+    ares = [s for s in estados if str(s.get("entity_id") or "").startswith("climate.") and _vivo(s)]
+    if not ares:
+        return []
+    ligados = sorted((s for s in ares if s.get("state") != "off"), key=lambda s: dobrar(_nome_de(s)))
+
+    def como(s):
+        a = s.get("attributes") or {}
+        alvo, atual = _num(a.get("temperature")), _num(a.get("current_temperature"))
+        partes = [MODO_AR.get(s.get("state"), estado_txt(s))]
+        if alvo is not None:
+            partes.append(f"{_br(alvo, 1)}°")
+        if atual is not None:
+            partes.append(f"agora {_br(atual, 1)}°")
+        return " · ".join(partes)
+    return [{"nome": "Ligados", "valor": f"{len(ligados)} de {len(ares)}" if ligados else "todos desligados", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": como(s)} for s in ligados[:MAX_SENSORES - 1]]
+
+
+def _seguranca(estados, mapa):
+    """1.72.0: Fechaduras e alarme: o alarme em destaque e cada fechadura, as destrancadas antes."""
+    alarmes = [s for s in estados if str(s.get("entity_id") or "").startswith("alarm_control_panel.") and _vivo(s)]
+    trancas = [s for s in estados if str(s.get("entity_id") or "").startswith("lock.") and _vivo(s)]
+    if not alarmes and not trancas:
+        return []
+    linhas = [{"nome": _nome_de(s), "valor": estado_txt(s), "destaque": True} for s in alarmes[:2]]
+    abertas = [s for s in trancas if s.get("state") in ("unlocked", "open", "opening", "jammed")]
+    if trancas:
+        linhas.append({"nome": "Fechaduras", "valor": (f"{len(abertas)} destrancada" + ("s" if len(abertas) > 1 else "")) if abertas else "todas trancadas",
+                       **({} if alarmes else {"destaque": True})})
+    linhas += [{"nome": _nome_de(s), "valor": estado_txt(s)} for s in sorted(trancas, key=lambda s: (s.get("state") == "locked", dobrar(_nome_de(s))))]
+    return linhas[:MAX_SENSORES]
+
+
+# os domínios que não contam como um aparelho sem resposta (o que não é aparelho, ou some e volta sozinho)
+SEM_RESPOSTA_FORA = FORA + ("button", "event", "image", "camera", "select", "number", "text", "input_button", "sun", "weather", "calendar", "todo", "stt", "wake_word")
+
+
+def _sem_resposta(estados, mapa):
+    """1.72.0: Sem resposta: quantos aparelhos o Home Assistant não alcança e quais, com o cômodo."""
+    mudos = sorted((s for s in estados if s.get("state") == "unavailable" and str(s.get("entity_id") or "").split(".")[0] not in SEM_RESPOSTA_FORA),
+                   key=lambda s: (dobrar(mapa.get(s["entity_id"]) or "~"), dobrar(_nome_de(s))))
+    return [{"nome": "Sem resposta", "valor": str(len(mudos)) if mudos else "tudo respondendo", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": mapa.get(s["entity_id"]) or ""} for s in mudos[:MAX_SENSORES - 1]]
+
+
+def _casa_em_dia(estados, agora=None):
+    """1.72.0: Casa em dia: as atualizações pendentes (update.* ligado), as automações desligadas e o último backup (a mesma
+    regra do casa_manutencao)."""
+    ups = sorted((s for s in estados if str(s.get("entity_id") or "").startswith("update.") and s.get("state") == "on"), key=lambda s: dobrar(_nome_de(s)))
+    autos = [s for s in estados if str(s.get("entity_id") or "").startswith("automation.") and s.get("state") == "off"]
+    linhas = [{"nome": "Atualizações", "valor": str(len(ups)) if ups else "em dia", "destaque": True}]
+    linhas += [{"nome": _corta((s.get("attributes") or {}).get("title") or _nome_de(s)), "valor": _corta((s.get("attributes") or {}).get("latest_version") or "", 20)}
+               for s in ups[:4]]
+    linhas.append({"nome": "Automações desligadas", "valor": str(len(autos)) if autos else "nenhuma"})
+    bk = next((s for s in estados if str(s.get("entity_id") or "").startswith("sensor.backup_last_successful")), None)
+    quando = None
+    if bk:
+        try:
+            quando = datetime.datetime.fromisoformat(str(bk.get("state")).replace("Z", "+00:00"))
+        except ValueError:
+            quando = None
+    if quando:
+        d = max(0, ((agora or datetime.datetime.now(quando.tzinfo)) - quando).days)
+        linhas.append({"nome": "Último backup", "valor": "hoje" if d == 0 else "ontem" if d == 1 else f"há {d} dias"})
+    elif bk:
+        linhas.append({"nome": "Último backup", "valor": "ainda não houve"})
+    return linhas[:MAX_SENSORES]
+
+
+DINHEIRO = r"-?R\$\s?-?[\d.]+,\d{2}"
+
+
+def _combustivel(texto):
+    """1.72.0: Combustível: o texto da ferramenta combustivel do EconomIA (a pesquisa da ANP), uma linha por combustível: a
+    média e o menor preço. Buscando, a linha que diz; sem o formato, nenhuma linha."""
+    t = str(texto or "")
+    if not t:
+        return []
+    linhas, prod = [], None
+    for l in t.splitlines():
+        m = re.match(r"^([^-][^:]{1,40}): média (R\$\s?[\d.,]+) em \d+ posto", l.strip())
+        if m:
+            prod = {"nome": m.group(1).strip(), "valor": m.group(2)}
+            linhas.append(prod)
+            continue
+        m = re.match(r"^- (R\$\s?[\d.,]+):", l.strip())
+        if m and prod and "·" not in prod["valor"]:
+            prod["valor"] = f"{prod['valor']} · menor {m.group(1)}"
+    if linhas:
+        return linhas[:MAX_SENSORES]
+    return [{"nome": "Buscando os preços na ANP", "valor": ""}] if "buscando" in dobrar(t) else []
+
+
+def _saldo(resumo, previsao):
+    """1.72.0: Saldo e mês: da linha «Caixa:» do resumo do GerencIA (o saldo de hoje e o mês) e da primeira linha da
+    previsao_mes (a previsão de gastos)."""
+    linhas = []
+    m = re.search(rf"Caixa: saldo de hoje ({DINHEIRO})\. Neste mês: entrou ({DINHEIRO}), saiu ({DINHEIRO}), a receber ({DINHEIRO}), "
+                  rf"a pagar ({DINHEIRO})\. Atrasado: ({DINHEIRO})", str(resumo or ""))
+    if m:
+        linhas = [{"nome": "Saldo de hoje", "valor": m.group(1), "destaque": True}, {"nome": "Entrou no mês", "valor": m.group(2)},
+                  {"nome": "Saiu no mês", "valor": m.group(3)}, {"nome": "A receber", "valor": m.group(4)}, {"nome": "A pagar", "valor": m.group(5)}]
+        if re.sub(r"\D", "", m.group(6)).strip("0"):
+            linhas.append({"nome": "Atrasado", "valor": m.group(6), "tom": "atrasado"})
+    p = re.search(rf"Previsão de gastos de [^:]+: ({DINHEIRO})", str(previsao or ""))
+    if p:
+        linhas.append({"nome": "Gastos previstos no mês", "valor": p.group(1)})
+    return linhas[:MAX_SENSORES]
+
+
+def _do_app(app, apps, filtro=None, vazio="Tudo em dia"):
     """1.68.0: o quadro pronto de um app: as linhas da ferramenta agora dele ({linhas: [{texto, detalhe?, tom?}], total});
-    nada para agora, «Tudo em dia»; o app fora (não ligado no CorrerIA ou sem resposta), nenhuma linha."""
+    nada para agora, «Tudo em dia»; o app fora (não ligado no CorrerIA ou sem resposta), nenhuma linha. 1.72.0: filtro, só
+    as linhas de um tipo (FILTRO), e vazio, o que diz sem nenhuma."""
     v = (apps or {}).get(app)
     if not isinstance(v, dict):
         return []
-    linhas = [{"nome": l["texto"], "valor": l.get("detalhe") or "", **({"tom": l["tom"]} if l.get("tom") else {})}
-              for l in v.get("linhas") or [] if isinstance(l, dict) and l.get("texto")][:MAX_SENSORES]
-    falta = (v.get("total") or 0) - len(linhas)
+    todas = [l for l in v.get("linhas") or [] if isinstance(l, dict) and l.get("texto") and (not filtro or filtro(l))]
+    linhas = [{"nome": l["texto"], "valor": l.get("detalhe") or "", **({"tom": l["tom"]} if l.get("tom") else {})} for l in todas][:MAX_SENSORES]
+    falta = (v.get("total") or 0) - len(linhas) if not filtro else len(todas) - len(linhas)
     if falta > 0 and len(linhas) == MAX_SENSORES:
         linhas[-1] = {"nome": f"E mais {falta + 1}", "valor": ""}
-    return linhas or [{"nome": "Tudo em dia", "valor": ""}]
+    return linhas or [{"nome": vazio, "valor": ""}]
 
 
 def linhas_modelo(tipo, estados, mapa=None, apps=None):
@@ -418,6 +580,18 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _aberturas(estados, mapa)
     if tipo == "baterias":
         return _baterias(estados)
+    casa = {"tocando": _tocando, "ar": _ar, "seguranca": _seguranca, "sem_resposta": _sem_resposta}
+    if tipo in casa:
+        return casa[tipo](estados, mapa)
+    if tipo == "casa_em_dia":
+        return _casa_em_dia(estados)
+    apps = apps or {}
+    if tipo == "combustivel":
+        return _combustivel(apps.get("economia:combustivel"))
+    if tipo == "saldo":
+        return _saldo(apps.get("gerencia:resumo"), apps.get("gerencia:previsao_mes"))
+    if tipo in FILTRO:
+        return _do_app(MODELO[tipo][3], apps, *FILTRO[tipo])
     return _do_app(MODELO[tipo][3], apps) if tipo in MODELO else []
 
 

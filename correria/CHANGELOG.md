@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.72.0
+
+- Dez **quadros prontos** novos no Novo quadro. Da casa: **Tocando agora**, **Ar-condicionado**, **Fechaduras e alarme**, **Sem resposta** e **Casa em dia** (atualizações, automações desligadas e o último backup). Dos apps: **Remédios de hoje** (CronologIA), **Tarefas atrasadas** (ResolvIA), **Episódios** (OdisseIA), **Combustível** (EconomIA) e **Saldo e mês** (GerencIA).
+- Cabem até 30 quadros (eram 20).
+
 ## 1.71.0
 
 - No quadro **Clima da casa**, a temperatura e a umidade de cada cômodo vêm com o ícone de cada uma, nos Gráficos e na Tela cheia (com a CronologIA 1.142.0).

@@ -24,6 +24,113 @@ ESTADOS = [
 AREAS = {"sensor.geladeira": "Cozinha", "sensor.chuveiro": "Banheiro", "sensor.temp": "Sala"}
 
 
+class TestQuadros172(unittest.TestCase):
+    """1.72.0 (o dono, aos quadros novos: "Fazer todos"): cinco da casa (Tocando agora, Ar-condicionado, Fechaduras e alarme,
+    Sem resposta, Casa em dia) e cinco dos apps (Remédios de hoje, Tarefas atrasadas, Episódios, Combustível, Saldo e mês)."""
+    MAPA = {"media_player.tv_sala": "Sala", "light.x": "Cozinha"}
+
+    def L(self, t, estados=(), apps=None):
+        return Q.linhas_modelo(t, list(estados), self.MAPA, apps)
+
+    def test_os_novos_no_catalogo(self):
+        novos = ("tocando", "ar", "seguranca", "sem_resposta", "casa_em_dia", "remedios", "atrasadas", "episodios", "combustivel", "saldo")
+        self.assertTrue(all(t in Q.MODELO for t in novos))
+        self.assertGreaterEqual(Q.MAX_LISTAS, len(Q.MODELOS) + len(Q.PRONTAS), "cabem todos os prontos")
+        self.assertTrue(all(Q.sem_sensores(t) for t in novos))
+
+    def test_tocando(self):
+        e = [{"entity_id": "media_player.tv_sala", "state": "playing", "attributes": {"friendly_name": "TV da sala", "media_title": "Um filme", "app_name": "Streaming"}},
+             {"entity_id": "media_player.caixa", "state": "idle", "attributes": {"friendly_name": "Caixa"}},
+             {"entity_id": "media_player.velha", "state": "unavailable", "attributes": {}}]
+        self.assertEqual(self.L("tocando", e), [{"nome": "Tocando", "valor": "1 de 2", "destaque": True}, {"nome": "TV da sala", "valor": "Um filme · Streaming"}])
+        self.assertEqual(self.L("tocando", e[1:])[0]["valor"], "nada agora")
+        self.assertEqual(self.L("tocando", []), [], "sem tocadores, sem a página")
+
+    def test_ar(self):
+        e = [{"entity_id": "climate.quarto", "state": "cool", "attributes": {"friendly_name": "Ar do quarto", "temperature": 23, "current_temperature": 25.5}},
+             {"entity_id": "climate.sala", "state": "off", "attributes": {"friendly_name": "Ar da sala"}}]
+        self.assertEqual(self.L("ar", e), [{"nome": "Ligados", "valor": "1 de 2", "destaque": True}, {"nome": "Ar do quarto", "valor": "esfriando · 23° · agora 25,5°"}])
+        self.assertEqual(self.L("ar", e[1:])[0]["valor"], "todos desligados")
+        self.assertEqual(self.L("ar", []), [])
+
+    def test_seguranca(self):
+        e = [{"entity_id": "alarm_control_panel.casa", "state": "armed_away", "attributes": {"friendly_name": "Alarme"}},
+             {"entity_id": "lock.frente", "state": "locked", "attributes": {"friendly_name": "Porta da frente"}},
+             {"entity_id": "lock.fundos", "state": "unlocked", "attributes": {"friendly_name": "Porta dos fundos"}}]
+        L = self.L("seguranca", e)
+        self.assertEqual([(x["nome"], x.get("destaque", False)) for x in L], [("Alarme", True), ("Fechaduras", False), ("Porta dos fundos", False), ("Porta da frente", False)],
+                         "o alarme em destaque; a destrancada antes")
+        self.assertEqual(L[1]["valor"], "1 destrancada")
+        self.assertEqual(self.L("seguranca", e[1:2])[0], {"nome": "Fechaduras", "valor": "todas trancadas", "destaque": True}, "sem alarme, as fechaduras em destaque")
+        self.assertEqual(self.L("seguranca", []), [])
+
+    def test_sem_resposta(self):
+        e = [{"entity_id": "light.x", "state": "unavailable", "attributes": {"friendly_name": "Luz da cozinha"}},
+             {"entity_id": "button.reiniciar", "state": "unavailable", "attributes": {}},
+             {"entity_id": "sensor.ok", "state": "3", "attributes": {}}]
+        self.assertEqual(self.L("sem_resposta", e), [{"nome": "Sem resposta", "valor": "1", "destaque": True}, {"nome": "Luz da cozinha", "valor": "Cozinha"}])
+        self.assertEqual(self.L("sem_resposta", e[2:])[0]["valor"], "tudo respondendo")
+
+    def test_casa_em_dia(self):
+        import datetime
+        e = [{"entity_id": "update.core", "state": "on", "attributes": {"title": "Home Assistant Core", "latest_version": "2026.12.0"}},
+             {"entity_id": "update.app", "state": "off", "attributes": {}},
+             {"entity_id": "automation.a", "state": "off", "attributes": {}},
+             {"entity_id": "sensor.backup_last_successful_automatic_backup", "state": "2026-11-27T03:00:00+00:00", "attributes": {}}]
+        agora = datetime.datetime(2026, 11, 29, 12, tzinfo=datetime.timezone.utc)
+        self.assertEqual(Q._casa_em_dia(e, agora), [{"nome": "Atualizações", "valor": "1", "destaque": True}, {"nome": "Home Assistant Core", "valor": "2026.12.0"},
+                                                     {"nome": "Automações desligadas", "valor": "1"}, {"nome": "Último backup", "valor": "há 2 dias"}])
+        self.assertEqual(self.L("casa_em_dia", [])[:2], [{"nome": "Atualizações", "valor": "em dia", "destaque": True}, {"nome": "Automações desligadas", "valor": "nenhuma"}])
+
+    def test_partes_do_agora_dos_apps(self):
+        apps = {"cronologia": {"linhas": [{"texto": "Losartana", "detalhe": "8:00", "tom": "atrasado", "tipo": "remedio"}, {"texto": "Regar", "tipo": "rotina"}], "total": 2},
+                "resolvia": {"linhas": [{"texto": "Trocar o filtro", "detalhe": "há 2 dias", "tom": "atrasado"}, {"texto": "Regar", "detalhe": "hoje", "tom": "hoje"}], "total": 2},
+                "odisseia": {"linhas": [{"texto": "Série X", "detalhe": "T2E3", "tipo": "serie"}, {"texto": "Jogo Y", "tipo": "jogo"}], "total": 2}}
+        self.assertEqual(self.L("remedios", apps=apps), [{"nome": "Losartana", "valor": "8:00", "tom": "atrasado"}])
+        self.assertEqual(self.L("atrasadas", apps=apps), [{"nome": "Trocar o filtro", "valor": "há 2 dias", "tom": "atrasado"}])
+        self.assertEqual(self.L("episodios", apps=apps), [{"nome": "Série X", "valor": "T2E3"}])
+        self.assertEqual(self.L("remedios", apps={"cronologia": {"linhas": [{"texto": "Regar", "tipo": "rotina"}], "total": 1}}), [{"nome": "Nenhum remédio agora", "valor": ""}])
+        self.assertEqual(self.L("remedios", apps={}), [], "o app fora: sem a página")
+
+    def test_combustivel(self):
+        txt = ("Preços dos postos em Cidade Exemplo pela pesquisa semanal da ANP (nem todo posto entra toda semana):\n"
+               "Gasolina: média R$ 6,190 em 12 postos (coleta de 20/11). Os mais baratos:\n- R$ 5,990: Posto A (Rua A)\n- R$ 6,050: Posto B\n"
+               "Etanol: média R$ 4,390 em 1 posto (coleta de 20/11). Os mais baratos:\n- R$ 4,390: Posto C")
+        self.assertEqual(self.L("combustivel", apps={"economia:combustivel": txt}),
+                         [{"nome": "Gasolina", "valor": "R$ 6,190 · menor R$ 5,990"}, {"nome": "Etanol", "valor": "R$ 4,390 · menor R$ 4,390"}])
+        self.assertEqual(self.L("combustivel", apps={"economia:combustivel": "Estou buscando os preços dos postos na ANP (o arquivo é grande)."}),
+                         [{"nome": "Buscando os preços na ANP", "valor": ""}])
+        self.assertEqual(self.L("combustivel", apps={}), [])
+
+    def test_saldo(self):
+        res = "Hoje é sábado.\nCaixa: saldo de hoje R$ 3.240,50. Neste mês: entrou R$ 8.000,00, saiu R$ 4.759,50, a receber R$ 0,00, a pagar R$ 1.200,00. Atrasado: R$ 90,00."
+        prev = "Previsão de gastos de novembro de 2026: R$ 6.300,00.\n- Até hoje (dia 29): R$ 4.759,50"
+        L = self.L("saldo", apps={"gerencia:resumo": res, "gerencia:previsao_mes": prev})
+        self.assertEqual([(x["nome"], x["valor"]) for x in L], [("Saldo de hoje", "R$ 3.240,50"), ("Entrou no mês", "R$ 8.000,00"), ("Saiu no mês", "R$ 4.759,50"),
+                                                               ("A receber", "R$ 0,00"), ("A pagar", "R$ 1.200,00"), ("Atrasado", "R$ 90,00"), ("Gastos previstos no mês", "R$ 6.300,00")])
+        self.assertNotIn("Atrasado", [x["nome"] for x in self.L("saldo", apps={"gerencia:resumo": res.replace("R$ 90,00", "R$ 0,00")})], "nada atrasado: sem a linha")
+        self.assertEqual(self.L("saldo", apps={}), [])
+
+
+class TestExtras172(unittest.TestCase):
+    """1.72.0: o servidor pede a ferramenta do Combustível e do Saldo e mês só dos apps ligados, uma vez, e guarda."""
+    def test_busca_uma_vez_e_guarda(self):
+        chamadas = []
+        velho = (S.APPS.lista, S.APPS.usar, S.TOKEN, dict(S._extras_cache))
+        S.APPS.lista = lambda: [{"app": "economia", "nome": "EconomIA"}]
+        S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0: chamadas.append(nome) or f"texto do {nome}"
+        S.TOKEN = "x"
+        S._extras_cache.clear()
+        try:
+            self.assertEqual(S.quadro_extras(["combustivel", "saldo"]), {"economia:combustivel": "texto do combustivel"}, "o GerencIA não está ligado")
+            self.assertEqual(S.quadro_extras(["combustivel"]), {"economia:combustivel": "texto do combustivel"})
+            self.assertEqual(chamadas, ["combustivel"], "guardado: não pede de novo")
+        finally:
+            S.APPS.lista, S.APPS.usar, S.TOKEN = velho[:3]
+            S._extras_cache.clear()
+            S._extras_cache.update(velho[3])
+
+
 class TestQuadrosProntos(unittest.TestCase):
     """1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): os quadros prontos
     (MODELOS), da casa pelo Home Assistant e dos apps pela ferramenta agora de cada um. Tudo inventado."""
