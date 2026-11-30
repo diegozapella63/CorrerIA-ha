@@ -49,7 +49,9 @@ class TestQuadros172(unittest.TestCase):
     def test_ar(self):
         e = [{"entity_id": "climate.quarto", "state": "cool", "attributes": {"friendly_name": "Ar do quarto", "temperature": 23, "current_temperature": 25.5}},
              {"entity_id": "climate.sala", "state": "off", "attributes": {"friendly_name": "Ar da sala"}}]
-        self.assertEqual(self.L("ar", e), [{"nome": "Ligados", "valor": "1 de 2", "destaque": True}, {"nome": "Ar do quarto", "valor": "esfriando · 23° · agora 25,5°"}])
+        self.assertEqual(self.L("ar", e), [{"nome": "Ligados", "valor": "1 de 2", "destaque": True}, {
+            "nome": "Ar do quarto", "valor": "esfriando · 23° · agora 25,5°",
+            "cartao": {"ic": "frio", "titulo": "esfriando", "grande": "23°", "pequeno": "agora 25,5°"}}])  # 1.73.0: o cartão
         self.assertEqual(self.L("ar", e[1:])[0]["valor"], "todos desligados")
         self.assertEqual(self.L("ar", []), [])
 
@@ -86,9 +88,10 @@ class TestQuadros172(unittest.TestCase):
         apps = {"cronologia": {"linhas": [{"texto": "Losartana", "detalhe": "8:00", "tom": "atrasado", "tipo": "remedio"}, {"texto": "Regar", "tipo": "rotina"}], "total": 2},
                 "resolvia": {"linhas": [{"texto": "Trocar o filtro", "detalhe": "há 2 dias", "tom": "atrasado"}, {"texto": "Regar", "detalhe": "hoje", "tom": "hoje"}], "total": 2},
                 "odisseia": {"linhas": [{"texto": "Série X", "detalhe": "T2E3", "tipo": "serie"}, {"texto": "Jogo Y", "tipo": "jogo"}], "total": 2}}
-        self.assertEqual(self.L("remedios", apps=apps), [{"nome": "Losartana", "valor": "8:00", "tom": "atrasado"}])
+        # 1.73.0: o tipo da linha vira o ícone do cartão
+        self.assertEqual(self.L("remedios", apps=apps), [{"nome": "Losartana", "valor": "8:00", "tom": "atrasado", "cartao": {"ic": "remedio"}}])
         self.assertEqual(self.L("atrasadas", apps=apps), [{"nome": "Trocar o filtro", "valor": "há 2 dias", "tom": "atrasado"}])
-        self.assertEqual(self.L("episodios", apps=apps), [{"nome": "Série X", "valor": "T2E3"}])
+        self.assertEqual(self.L("episodios", apps=apps), [{"nome": "Série X", "valor": "T2E3", "cartao": {"ic": "serie"}}])
         self.assertEqual(self.L("remedios", apps={"cronologia": {"linhas": [{"texto": "Regar", "tipo": "rotina"}], "total": 1}}), [{"nome": "Nenhum remédio agora", "valor": ""}])
         self.assertEqual(self.L("remedios", apps={}), [], "o app fora: sem a página")
 
@@ -110,6 +113,41 @@ class TestQuadros172(unittest.TestCase):
                                                                ("A receber", "R$ 0,00"), ("A pagar", "R$ 1.200,00"), ("Atrasado", "R$ 90,00"), ("Gastos previstos no mês", "R$ 6.300,00")])
         self.assertNotIn("Atrasado", [x["nome"] for x in self.L("saldo", apps={"gerencia:resumo": res.replace("R$ 90,00", "R$ 0,00")})], "nada atrasado: sem a linha")
         self.assertEqual(self.L("saldo", apps={}), [])
+
+
+class TestEstilo173(unittest.TestCase):
+    """1.73.0 (o dono: "na parte de quadros temos que ter a opção de indicar se queremos em forma de linha (e a quantidade de
+    colunas) ou em forma animada"): cada lista com o estilo (linhas ou cartoes) e as colunas; o Ar-condicionado começa em
+    cartões; só fica guardado o que é diferente do de início."""
+    AR = [{"entity_id": "climate.q", "state": "dry", "attributes": {"friendly_name": "Ar do quarto", "temperature": 23}}]
+
+    def test_de_inicio_e_guardado(self):
+        q = Q.limpar({"listas": [{"id": "ar", "pronta": "ar"}, {"id": "luzes", "pronta": "luzes"}, {"id": "tempo", "pronta": "tempo", "estilo": "cartoes"}]})
+        ar, luzes, tempo = (next(l for l in q["listas"] if l["id"] == i) for i in ("ar", "luzes", "tempo"))
+        self.assertEqual((Q.estilo_de(ar), Q.estilo_de(luzes)), (("cartoes", 2), ("linhas", 1)))
+        self.assertNotIn("estilo", ar, "o de início não fica guardado")
+        self.assertNotIn("estilo", tempo, "o Tempo tem o desenho dele")
+        q = Q.limpar({"listas": [{"id": "ar", "pronta": "ar", "estilo": "linhas"}, {"id": "luzes", "pronta": "luzes", "estilo": "cartoes", "colunas": 3}]})
+        self.assertEqual([(l.get("estilo"), l.get("colunas")) for l in q["listas"][:2]], [("linhas", None), ("cartoes", 3)])
+        with self.assertRaises(ValueError):
+            Q.conferir({"listas": [{"id": "ar", "pronta": "ar", "estilo": "animado"}]})
+        with self.assertRaises(ValueError):
+            Q.conferir({"listas": [{"id": "ar", "pronta": "ar", "colunas": 4}]})
+
+    def test_a_pagina_leva_o_estilo(self):
+        pags = Q.paginas({"listas": [{"id": "ar", "pronta": "ar"}, {"id": "luzes", "pronta": "luzes", "colunas": 2}]}, self.AR + [
+            {"entity_id": "light.a", "state": "on", "attributes": {"friendly_name": "Luz"}}])
+        ar, luzes = (next(p for p in pags if p["id"] == i) for i in ("ar", "luzes"))
+        self.assertEqual((ar.get("estilo"), ar.get("colunas")), ("cartoes", 2))
+        self.assertEqual(ar["linhas"][1]["cartao"], {"ic": "seco", "titulo": "secando", "grande": "23°"})
+        self.assertEqual((luzes.get("estilo"), luzes.get("colunas")), (None, 2), "linhas: o estilo não vai; as colunas, sim")
+
+    def test_mudar_pela_ia(self):
+        q, txt = Q.mudar({"listas": [{"id": "luzes", "pronta": "luzes"}]}, {"lista": "Luzes acesas", "estilo": "cartoes", "colunas": 3}, [])
+        self.assertEqual(Q.estilo_de(q["listas"][0]), ("cartoes", 3))
+        self.assertIn("em cartões, 3 colunas", txt)
+        with self.assertRaises(ValueError):
+            Q.mudar(q, {"lista": "Tempo", "estilo": "cartoes"}, [])
 
 
 class TestExtras172(unittest.TestCase):
@@ -157,15 +195,18 @@ class TestQuadrosProntos(unittest.TestCase):
     def test_casa(self):
         L = lambda t: Q.linhas_modelo(t, self.CASA, self.MAPA)  # noqa: E731
         # 1.71.0 (o dono: "colocar ícones ali na temperatura e ícones na umidade"): cada parte com o tipo dela (o ícone na tela)
+        # 1.73.0: e o cartão (a temperatura grande, a umidade embaixo)
         self.assertEqual(L("clima"), [
-            {"nome": "Quarto", "valor": "21 °C", "partes": [{"ic": "temperatura", "texto": "21 °C"}]},
-            {"nome": "Sala", "valor": "24 °C · 61%", "partes": [{"ic": "temperatura", "texto": "24 °C"}, {"ic": "umidade", "texto": "61%"}]}],
+            {"nome": "Quarto", "valor": "21 °C", "partes": [{"ic": "temperatura", "texto": "21 °C"}], "cartao": {"ic": "temperatura", "grande": "21°"}},
+            {"nome": "Sala", "valor": "24 °C · 61%", "partes": [{"ic": "temperatura", "texto": "24 °C"}, {"ic": "umidade", "texto": "61%"}],
+             "cartao": {"ic": "temperatura", "grande": "24°", "pequeno": "umidade 61%"}}],
             "a média do cômodo; sem o do processador e sem o que não tem cômodo")
         self.assertEqual(L("luzes"), [{"nome": "Acesas", "valor": "1 de 2", "destaque": True}, {"nome": "Luz da sala", "valor": "Sala"}], "sem o grupo de luzes")
         self.assertEqual(L("aberturas"), [{"nome": "Abertas agora", "valor": "2", "destaque": True},
                                           {"nome": "Porta da frente", "valor": "Entrada · aberta"}, {"nome": "Fechadura dos fundos", "valor": "destrancada"}])
         self.assertEqual(L("baterias"), [{"nome": "Fracas", "valor": "2", "destaque": True},
-                                         {"nome": "Detector de fumaça", "valor": "fraca"}, {"nome": "Controle", "valor": "12%"}])
+                                         {"nome": "Detector de fumaça", "valor": "fraca", "cartao": {"ic": "bateria", "grande": "fraca"}},
+                                         {"nome": "Controle", "valor": "12%", "cartao": {"ic": "bateria", "grande": "12%"}}])
         self.assertEqual(Q.linhas_modelo("luzes", [], {}), [], "sem nenhuma luz, sem o quadro")
         fechado = [dict(s, state="off") if s["entity_id"] == "binary_sensor.porta" else dict(s, state="locked") if s["entity_id"] == "lock.fundos" else s for s in self.CASA]
         self.assertEqual(Q.linhas_modelo("aberturas", fechado, {}), [{"nome": "Abertas agora", "valor": "tudo fechado", "destaque": True}])

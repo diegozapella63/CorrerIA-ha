@@ -16,6 +16,8 @@
     droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
     thermometer: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
     fuel: '<path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
+    snowflake: '<path d="M2 12h20M12 2v20M20 16l-4-4 4-4M4 8l4 4-4 4M16 4l-4 4-4-4M8 20l4-4 4 4"/>',
+    battery: '<rect width="16" height="10" x="2" y="7" rx="2"/><path d="M22 11v2M6 11v2"/>',
     pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
     'spray-can': '<path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
@@ -527,10 +529,12 @@
     // 1.52.0: com a IA ligada, o Agora é a primeira linha; sem ela, é onde o app abre (o ‹ volta para ele)
     // 1.61.0 (o dono: "renomear de Agora para Gráficos")
     // 1.68.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em
-    // todos os apps"): com a barra lateral à vista (lateral(), que o DESK desenha de novo), os Gráficos e as Rondas ficam só nela
+    // todos os apps"): com a barra lateral à vista (lateral(), que o DESK desenha de novo), os Gráficos ficam só nela. 1.73.0 (o
+    // dono: "renomear para minhas rondas, e acho que você tirou da tela mais a aba rondas, que é onde configura as rondas"): a
+    // linha da barra lateral é a escolha da ronda (Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
     const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
     return `${topoTela('Mais', comIA ? 'Conversa' : 'Gráficos')}
-      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas && !(lado && comIA) ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, no chat ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
@@ -634,12 +638,33 @@
     if (p.energia && p.linhas.some(l => l.n > 0)) return cardEnergia(p);
     const ns = p.linhas.filter(l => l.n != null).map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
     const icone = p.id === 'tempo' ? 'sun' : p.id === 'energia' || p.id === 'comodos' ? 'zap' : IC_MODELO[p.id] || 'gauge';  // 1.72.0: o do quadro pronto
+    if (p.estilo === 'cartoes') return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${cartoesQd(p)}</section>`;  // 1.73.0
     return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}
-      <dl class="ag-qd">${p.linhas.map(l => `<div class="${l.destaque ? 'big' : ''}"><dt>${esc(l.nome)}</dt><dd>${valorQd(l)}</dd>${barra(l.n, max)}</div>`).join('')}</dl></section>`;
+      <dl class="ag-qd${p.colunas > 1 ? ' cols' : ''}" style="--c:${p.colunas || 1}">${p.linhas.map(l => `<div class="${l.destaque ? 'big' : ''}"><dt>${esc(l.nome)}</dt><dd>${valorQd(l)}</dd>${barra(l.n, max)}</div>`).join('')}</dl></section>`;
   }
   /* 1.71.0 (o dono: "colocar ícones ali na temperatura e ícones na umidade"): a linha com partes (o Clima da casa) leva o
      ícone de cada uma (PARTE_IC); sem partes, o valor em texto */
   const PARTE_IC = { temperatura: 'thermometer', umidade: 'droplet' };
+  /* 1.73.0 (o dono: "na parte de quadros temos que ter a opção de indicar se queremos em forma de linha (e a quantidade de
+     colunas) ou em forma animada"; "revisa todos os modelos… para estar preparado para modo lista e modo cartão"): o modo
+     Cartões. Cada linha vira um cartão: o ícone (o da linha, cartao.ic, ou o do quadro, p.ic), o nome, o grande (a temperatura,
+     a bateria; sem ele, um valor curto) e o pequeno; a linha em destaque fica em cima, como o resumo. O ar, o frio e o vento
+     giram devagar, o seco e o calor pulsam (parados com o "reduzir movimento" do aparelho). */
+  const CARTAO_IC = { ...TIPO_IC, frio: 'snowflake', calor: 'sun', seco: 'droplet', vento: 'wind', auto: 'refresh', ligado: 'wind',
+    temperatura: 'thermometer', umidade: 'droplet', luz: 'luz', porta: 'lock', trava: 'lock', bateria: 'battery', tocando: 'tv',
+    sem_sinal: 'unlink', atualizar: 'refresh', combustivel: 'fuel', dinheiro: 'wallet', entrada: 'entra', saida: 'sai', energia: 'zap', sensor: 'gauge' };
+  function cartoesQd(p) {
+    const destaque = p.linhas.filter(l => l.destaque), resto = p.linhas.filter(l => !l.destaque);
+    const um = l => {
+      const c = l.cartao || {}, k = CARTAO_IC[c.ic] ? c.ic : p.ic, curto = String(l.valor || '').length <= 10;
+      const grande = c.grande || (curto ? l.valor : ''), pequeno = c.pequeno || (curto ? '' : l.valor);
+      return `<div class="qd-card${l.tom ? ` ${l.tom}` : ''}${k ? ` ic-${k}` : ''}"><span class="qd-c-ic" aria-hidden="true">${ic(CARTAO_IC[k] || 'gauge')}</span>
+        <span class="qd-c-n">${esc(l.nome)}</span>${grande ? `<b class="qd-c-g">${esc(grande)}</b>` : ''}${c.titulo ? `<span class="qd-c-t">${esc(c.titulo)}</span>` : ''}
+        ${pequeno ? `<span class="qd-c-p">${esc(pequeno)}</span>` : ''}</div>`;
+    };
+    return `${destaque.map(l => `<p class="qd-c-resumo"><span>${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`).join('')}
+      <div class="qd-cards" style="--c:${p.colunas || 2}">${resto.map(um).join('')}</div>`;
+  }
   function valorQd(l) {
     const ps = Array.isArray(l.partes) ? l.partes.filter(x => x && PARTE_IC[x.ic] && x.texto) : [];
     return ps.length ? ps.map(x => `<span class="qd-p">${ic(PARTE_IC[x.ic], 'ic-s')}${esc(x.texto)}</span>`).join('') : esc(l.valor);
@@ -731,7 +756,15 @@
      sabendo: o app volta para ela com o history.forward() (nenhuma entrada nova, que o Chrome pularia) e mostra a pergunta;
      o Voltar com a pergunta aberta fecha o editor sem salvar (1.66.0). */
   const sigEd = ed => JSON.stringify([ed.nome || '', ed.resumo || '', !!ed.onde, ed.etapas.map(x => [x.de || x.ferramenta || x.id || '', x.pergunta || '', x.quando || '', x.pedido || ''])]);
-  const sigQd = qd => JSON.stringify([qd.nome || '', qd.bloco || '', qd.modo || '', qd.sensores.map(x => [x.id, x.nome || ''])]);
+  const sigQd = qd => JSON.stringify([qd.nome || '', qd.bloco || '', qd.modo || '', qd.sensores.map(x => [x.id, x.nome || '']), qd.estilo || '', qd.colunas || 0]);
+  // 1.73.0 (o dono: "na parte de quadros temos que ter a opção de indicar se queremos em forma de linha (e a quantidade de
+  // colunas) ou em forma animada"): o estilo e as colunas de cada lista (os de início, como o quadro.estilo_de do servidor)
+  const ESTILO_INICIO = { ar: 'cartoes' };
+  const SEM_ESTILO = ['placar', 'tempo', 'energia'];
+  const estiloDe = l => {
+    const e = l.estilo === 'linhas' || l.estilo === 'cartoes' ? l.estilo : ESTILO_INICIO[l.pronta] || 'linhas';
+    return [e, [1, 2, 3].includes(l.colunas) ? l.colunas : e === 'cartoes' ? 2 : 1];
+  };
   const mudouEditor = () => !!((S.tela === 'ronda-editor' && S.ed && S.ed.orig !== sigEd(S.ed)) || (S.tela === 'quadros' && S.qd && S.qd.orig !== sigQd(S.qd)));
   const perguntaSair = () => `<div class="sair-fundo" id="sair" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t">
       <div class="jn-cab"><span class="rot-ic">${ic('alert')}</span><h2 id="sair-t">Salvar as mudanças?</h2></div>
@@ -1249,6 +1282,10 @@
         ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
           <div class="chips-tempo" role="radiogroup" aria-label="Bloco na Tela cheia">${BLOCOS_Q.map(([b, nome]) => `<button role="radio" aria-checked="${qd.bloco === b}" class="chip${qd.bloco === b ? ' on' : ''}" data-a="qd-bloco" data-v="${b}">${ic('colunas', 'ic-s')}${b === 'meio' ? 'Meio' : 'Esquerda'}</button>`).join('')}</div></div>` : ''}
+        ${SEM_ESTILO.includes(pronta) ? '' : `<div class="campo" id="qd-estilo">${tituloLinha('layers', 'Como mostrar')}
+          <div class="chips-tempo" role="radiogroup" aria-label="Como mostrar">${[['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div></div>
+        <div class="campo" id="qd-colunas">${tituloLinha('colunas', 'Colunas')}
+          <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}
         ${pronta === 'placar' || pronta === 'tempo' || modelo ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
           <div class="chips-tempo" role="radiogroup" aria-label="Sensores">${[['auto', 'Automático'], ['escolher', 'Escolher']].map(([m, t]) => `<button role="radio" aria-checked="${(m === 'auto') === !!auto}" class="chip${(m === 'auto') === !!auto ? ' on' : ''}" data-a="qd-modo" data-v="${m}">${ic(m === 'auto' ? 'zap' : 'check', 'ic-s')}${t}</button>`).join('')}</div>
           ${auto ? `<span class="dica">${autoLista.length ? 'Os aparelhos da Energia do Home Assistant, os mesmos do Energy flow:' : 'Todos os sensores de potência (a Energia do Home Assistant não tem aparelhos com potência).'}</span>${autoLista.length ? lista(autoLista) : ''}` : ''}</div>` : ''}
@@ -1291,7 +1328,8 @@
     const ps = doBloco(b);
     if (!ps.length) return null;
     const k = ((QD.i[b] % ps.length) + ps.length) % ps.length, p = ps[k];
-    return { titulo: p.titulo, ...(p.placar ? { placar: true } : { linhas: p.linhas }), ...(p.tempo ? { tempo: p.tempo } : {}), n: k + 1, de: ps.length };
+    return { titulo: p.titulo, ...(p.placar ? { placar: true } : { linhas: p.linhas }), ...(p.tempo ? { tempo: p.tempo } : {}), n: k + 1, de: ps.length,
+      ...(p.estilo ? { estilo: p.estilo, ic: p.ic } : {}), ...(p.colunas ? { colunas: p.colunas } : {}) };  // 1.73.0: o modo e as colunas, para a CronologIA
   }
   function mandarQuadro() {
     const q = $('#painel');
@@ -1896,7 +1934,7 @@
     // 1.62.0 (o dono: "no caso do correria o ronda que é para deixar na lateral em telas grandes é esse aqui", a escolha da ronda)
     const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
     // 1.63.2 (o dono: "No modo grande já aparece na barra lateral a rondas então pode tirar do topo da tela na direita"): o ponto dos atrasados vem para cá
-    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Rondas: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'atrasada' : 'atrasadas'}"` : ''}>${ic('ronda')}<span>Rondas</span></button>` : '';
+    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Minhas rondas: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'atrasada' : 'atrasadas'}"` : ''}>${ic('ronda')}<span>Minhas rondas</span></button>` : '';
     // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
@@ -2180,7 +2218,7 @@
     S.tela = '';
   }
   function telaEscolhaRonda() {
-    return `${topoTela('Rondas', S.rondaDoLado && lateral() ? '' : S.rondaDaConversa ? 'Conversa' : 'Rondas')}${S.ch.rondas ? blocoRondas(true) : ''}`;
+    return `${topoTela(S.rondaDoLado && lateral() ? 'Minhas rondas' : 'Rondas', S.rondaDoLado && lateral() ? '' : S.rondaDaConversa ? 'Conversa' : 'Rondas')}${S.ch.rondas ? blocoRondas(true) : ''}`;
   }
   async function abrirRondas(de) {
     const c = S.ch;
@@ -2499,6 +2537,10 @@
       render();
     } else if (a === 'qd-bloco') {
       if (S.qd) { S.qd.bloco = el.dataset.v; render(); }
+    } else if (a === 'qd-estilo') {  // 1.73.0: Linhas ou Cartões; as colunas voltam às de início do estilo
+      if (S.qd && S.qd.estilo !== el.dataset.v) { S.qd.estilo = el.dataset.v; S.qd.colunas = el.dataset.v === 'cartoes' ? 2 : 1; render(); }
+    } else if (a === 'qd-colunas') {
+      if (S.qd) { S.qd.colunas = Number(el.dataset.v); render(); }
     } else if (a === 'qd-modo') {
       if (S.qd) {
         S.qd.modo = el.dataset.v;
@@ -2512,13 +2554,14 @@
       const l = a === 'qd-editar' ? S.e.quadro.listas.find(x => x.id === el.dataset.v) : null;
       S.qd = l ? { id: l.id, nome: l.nome, pronta: l.pronta || '', bloco: l.bloco || 'esquerda', modo: l.sensores.length ? 'escolher' : 'auto', ligada: l.ligada, sensores: l.sensores.map(s => ({ ...s })) }
         : { id: '', nome: '', pronta: '', bloco: 'esquerda', ligada: true, sensores: [] };
+      [S.qd.estilo, S.qd.colunas] = estiloDe(l || {});  // 1.73.0
       S.qd.orig = sigQd(S.qd);  // 1.60.0
       S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
       render();
       if (S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo') buscarSensores('');
     } else if (a === 'qd-modelo') {  // 1.68.0: no Novo quadro, um quadro pronto ou Meus sensores
       const m = modeloDe(el.dataset.v);
-      if (S.qd) { S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; render(); }
+      if (S.qd) { S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; [S.qd.estilo, S.qd.colunas] = estiloDe({ pronta: S.qd.pronta }); render(); }
     } else if (a === 'qd-cancelar') {
       S.qd = null; S.confirma = null; render();
     } else if (a === 'qd-por') {
@@ -2532,7 +2575,8 @@
       if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
       else {
         const sens = qd.pronta && qd.modo !== 'escolher' ? [] : qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) }));
-        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), nome: qd.nome.trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}), bloco: qd.bloco || 'esquerda', ligada: qd.ligada !== false, sensores: sens };
+        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), nome: qd.nome.trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}), bloco: qd.bloco || 'esquerda', ligada: qd.ligada !== false, sensores: sens,
+          ...(SEM_ESTILO.includes(qd.pronta) ? {} : { estilo: qd.estilo, colunas: qd.colunas }) };  // 1.73.0 (o servidor guarda só o que não é o de início)
         const i = q.listas.findIndex(l => l.id === qd.id);
         if (i >= 0) q.listas[i] = nova; else q.listas.push(nova);
       }

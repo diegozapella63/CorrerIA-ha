@@ -837,6 +837,33 @@ dl.ag-qd dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; co
 dl.ag-qd dd { margin: 0; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
 dl.ag-qd > div.big dt { color: var(--text); font-weight: 600; }
 dl.ag-qd > div.big dd { font: 600 22px/1.1 var(--font-d); }
+/* 1.73.0 (o dono: "em forma de linha (e a quantidade de colunas) ou em forma animada"): as colunas das linhas e os cartões */
+dl.ag-qd.cols { grid-template-columns: repeat(var(--c, 1), minmax(0, 1fr)); column-gap: 24px; }
+.qd-c-resumo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 12px; color: var(--text); font-weight: 600; }
+.qd-c-resumo b { font: 600 22px/1.1 var(--font-d); color: var(--accent-text); }
+.qd-cards { display: grid; grid-template-columns: repeat(var(--c, 2), minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 430px) { .qd-cards { grid-template-columns: repeat(min(var(--c, 2), 2), minmax(0, 1fr)); } }
+.qd-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ic n" "ic g" "ic t" "ic p"; column-gap: 12px; align-items: center;
+  padding: 12px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); min-width: 0; }
+.qd-c-ic { grid-area: ic; align-self: start; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); }
+.qd-c-ic .ic { width: 24px; height: 24px; }
+.qd-c-n { grid-area: n; color: var(--text-2); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qd-c-g { grid-area: g; font: 700 28px/1.1 var(--font-d); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qd-c-t { grid-area: t; font-weight: 600; text-transform: capitalize; }
+.qd-c-p { grid-area: p; color: var(--text-2); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qd-card.atrasado .qd-c-ic { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.qd-card.atrasado .qd-c-g { color: var(--danger); }
+.qd-card.ic-frio .qd-c-ic { color: #1c7ed6; background: color-mix(in srgb, #1c7ed6 16%, transparent); }
+.qd-card.ic-calor .qd-c-ic { color: #e8590c; background: color-mix(in srgb, #e8590c 16%, transparent); }
+.qd-card.ic-seco .qd-c-ic { color: #0c8599; background: color-mix(in srgb, #0c8599 16%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .qd-card.ic-frio .qd-c-ic .ic, .qd-card.ic-vento .qd-c-ic .ic, .qd-card.ic-ligado .qd-c-ic .ic, .qd-card.ic-auto .qd-c-ic .ic { animation: qd-gira 8s linear infinite; }
+  .qd-card.ic-vento .qd-c-ic .ic { animation-duration: 3s; }
+  .qd-card.ic-seco .qd-c-ic .ic, .qd-card.ic-calor .qd-c-ic .ic, .qd-card.ic-tocando .qd-c-ic .ic { animation: qd-pulsa 2.4s ease-in-out infinite; }
+}
+@keyframes qd-gira { to { transform: rotate(360deg); } }
+@keyframes qd-pulsa { 50% { transform: scale(.86); opacity: .75; } }
 /* 1.71.0: as partes da linha (a temperatura e a umidade do Clima da casa), cada uma com o ícone na cor do app */
 dl.ag-qd dd .qd-p { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 dl.ag-qd dd .qd-p + .qd-p { margin-left: 14px; }

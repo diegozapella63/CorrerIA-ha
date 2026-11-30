@@ -578,7 +578,8 @@ MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": T
                                "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo e o Placar (só mudam de bloco, ligam e desligam). "
                                "Os quadros prontos (o correria_quadro lista os que faltam: Clima da casa, Luzes acesas, Portas e janelas, Baterias "
                                "fracas e um de cada app ligado, como Tarefas, Agenda de hoje e Contas) entram com lista = o nome deles, sem sensores, "
-                               "e saem com apagar true.",
+                               "e saem com apagar true. estilo (linhas ou cartoes) e colunas (1, 2 ou 3) mudam como uma lista aparece; "
+                               "o Ar-condicionado começa em cartões.",
                   "entrada": {"type": "object", "properties": {
                       "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
                       "segundos_meio": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
@@ -586,6 +587,8 @@ MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": T
                       "sensores": {"type": "array", "items": {"type": "string"}, "description": "Os sensores da lista, na ordem: o id (sensor.x) ou o nome."},
                       "automatico": {"type": "boolean", "description": "Numa lista pronta da energia: volta aos aparelhos da Energia do Home Assistant."},
                       "bloco": {"type": "string", "enum": list(quadro.BLOCOS)},
+                      "estilo": {"type": "string", "enum": list(quadro.ESTILOS), "description": "Como a lista aparece: linhas ou cartoes."},
+                      "colunas": {"type": "integer", "enum": list(quadro.COLUNAS)},
                       "novo_nome": {"type": "string"}, "ligada": {"type": "boolean"}, "apagar": {"type": "boolean"}}, "additionalProperties": False}}
 RONDAS_F = {"nome": "rondas", "titulo": "Rondas da casa", "grava": False, "apaga": False,
             "descricao": "As rondas do CorrerIA (os roteiros pelos apps: a da casa, por cômodo, a da semana, a das finanças…): quando foi a "

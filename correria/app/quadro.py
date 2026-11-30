@@ -92,6 +92,34 @@ def sem_sensores(p):
     return p in SEM_SENSORES or p in MODELO
 
 
+# 1.73.0 (o dono, com o print do Ar-condicionado em linhas: "na parte de quadros temos que ter a opção de indicar se queremos em
+# forma de linha (e a quantidade de colunas) ou em forma animada… algo mais caprichado com o ar, o modo, a temperatura atual"):
+# cada lista diz como mostrar (estilo) e em quantas colunas; só fica guardado o que é diferente do de início da lista
+ESTILOS = ("linhas", "cartoes")
+ESTILO_PADRAO = {"ar": "cartoes"}  # o Ar-condicionado começa em cartões
+COLUNAS = (1, 2, 3)
+SEM_ESTILO = ("placar", "tempo", "energia")  # desenhadas do jeito delas (o placar, a previsão, a rosca)
+
+
+# 1.73.0 (o dono: "revisa todos os modelos que fizemos de quadros para estar preparado para modo lista e modo cartão"): o
+# ícone de cada quadro nos cartões (quem desenha escolhe o desenho); uma linha pode trazer o dela (cartao.ic)
+IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "baterias": "bateria", "tarefas": "tarefa", "agenda": "evento",
+             "anotacoes": "bloco", "contas": "conta", "estoque": "consumivel", "compras": "compras", "estreias": "serie", "tocando": "tocando",
+             "ar": "ligado", "seguranca": "trava", "sem_resposta": "sem_sinal", "casa_em_dia": "atualizar", "remedios": "remedio",
+             "atrasadas": "tarefa", "episodios": "serie", "combustivel": "combustivel", "saldo": "dinheiro", "comodos": "energia"}
+# os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
+IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
+           "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
+
+
+def estilo_de(l):
+    """(estilo, colunas) de uma lista: o guardado ou o de início (o Ar-condicionado em cartões; em cartões, 2 colunas)."""
+    p = l.get("pronta") or ""
+    e = l.get("estilo") if l.get("estilo") in ESTILOS else ESTILO_PADRAO.get(p, "linhas")
+    c = l.get("colunas") if l.get("colunas") in COLUNAS and not isinstance(l.get("colunas"), bool) else (2 if e == "cartoes" else 1)
+    return e, c
+
+
 def _pronta(p, n, ligada=True):
     return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esquerda"), "ligada": ligada, "sensores": []}
 
@@ -129,7 +157,11 @@ def limpar(q):
             continue
         vistos.add(lid)
         bloco = l.get("bloco") if l.get("bloco") in BLOCOS else BLOCO_PRONTA.get(pronta, "esquerda")
-        listas.append({"id": lid, "nome": nome, **({"pronta": pronta} if pronta else {}), "bloco": bloco, "ligada": l.get("ligada") is not False, "sensores": sens})
+        # 1.73.0: o estilo e as colunas, só quando diferentes dos de início da lista
+        est, col = estilo_de(l) if pronta not in SEM_ESTILO else ("linhas", 1)
+        padrao = estilo_de({"pronta": pronta})
+        forma = {**({"estilo": est} if est != padrao[0] else {}), **({"colunas": col} if col != estilo_de({"pronta": pronta, "estilo": est})[1] else {})}
+        listas.append({"id": lid, "nome": nome, **({"pronta": pronta} if pronta else {}), "bloco": bloco, "ligada": l.get("ligada") is not False, "sensores": sens, **forma})
     novo = not isinstance(q.get("listas"), list)
     for p, n in PRONTAS:
         if p not in vistos:  # 1.52.0: a pronta nova (o Tempo) chega desligada numa casa que já tinha o quadro
@@ -154,6 +186,10 @@ def conferir(q):
             raise ValueError("Uma lista veio num formato que não vale.")
         if "bloco" in l and l["bloco"] not in BLOCOS:
             raise ValueError("Cada lista fica no bloco da esquerda ou no do meio.")
+        if "estilo" in l and l["estilo"] not in ESTILOS:  # 1.73.0
+            raise ValueError("Como mostrar: linhas ou cartões.")
+        if "colunas" in l and (l["colunas"] not in COLUNAS or isinstance(l["colunas"], bool)):
+            raise ValueError("Colunas: 1, 2 ou 3.")
         if l.get("pronta") in MODELO:  # 1.68.0: um quadro pronto não tem sensores
             continue
         if l.get("pronta"):
@@ -349,7 +385,10 @@ def _clima(estados, mapa):
         partes = [{"ic": "temperatura", "texto": f"{_br(sum(x for x, _ in temp[area]) / len(temp[area]), 1)} {temp[area][0][1]}"}] if area in temp else []
         if area in umid:
             partes.append({"ic": "umidade", "texto": f"{_br(sum(umid[area]) / len(umid[area]), 0)}%"})
-        linhas.append({"nome": area, "valor": " · ".join(p["texto"] for p in partes), "partes": partes})
+        # 1.73.0: no cartão, a temperatura grande e a umidade embaixo (só a umidade: ela grande)
+        cartao = {"ic": partes[0]["ic"], "grande": partes[0]["texto"].replace(" °C", "°").replace(" °F", "°"),
+                  **({"pequeno": f"umidade {partes[1]['texto']}"} if len(partes) > 1 else {})}
+        linhas.append({"nome": area, "valor": " · ".join(p["texto"] for p in partes), "partes": partes, "cartao": cartao})
     return linhas[:MAX_SENSORES]
 
 
@@ -413,7 +452,7 @@ def _baterias(estados):
         return []
     fracas.sort(key=lambda x: x[0])
     return [{"nome": "Fracas", "valor": str(len(fracas)) if fracas else f"todas acima de {BATERIA_FRACA}%", "destaque": True}] + \
-        [{"nome": _nome_de(s), "valor": v} for _, s, v in fracas[:MAX_SENSORES - 1]]
+        [{"nome": _nome_de(s), "valor": v, "cartao": {"ic": "bateria", "grande": v}} for _, s, v in fracas[:MAX_SENSORES - 1]]  # 1.73.0
 
 
 def _corta(t, n=40):
@@ -440,6 +479,8 @@ def _tocando(estados, mapa):
 
 
 MODO_AR = {"cool": "esfriando", "heat": "aquecendo", "heat_cool": "automático", "auto": "automático", "dry": "secando", "fan_only": "ventilando"}
+# 1.73.0: o ícone de cada modo no cartão (quem desenha escolhe o desenho e a animação)
+IC_AR = {"cool": "frio", "heat": "calor", "heat_cool": "auto", "auto": "auto", "dry": "seco", "fan_only": "vento"}
 
 
 def _ar(estados, mapa):
@@ -458,8 +499,15 @@ def _ar(estados, mapa):
         if atual is not None:
             partes.append(f"agora {_br(atual, 1)}°")
         return " · ".join(partes)
+
+    def cartao(s):
+        """1.73.0: o cartão de um ar ligado: o ícone do modo, o modo, a temperatura escolhida (grande) e a de agora."""
+        a = s.get("attributes") or {}
+        alvo, atual = _num(a.get("temperature")), _num(a.get("current_temperature"))
+        return {"ic": IC_AR.get(s.get("state"), "ligado"), "titulo": MODO_AR.get(s.get("state"), estado_txt(s)),
+                **({"grande": f"{_br(alvo, 1)}°"} if alvo is not None else {}), **({"pequeno": f"agora {_br(atual, 1)}°"} if atual is not None else {})}
     return [{"nome": "Ligados", "valor": f"{len(ligados)} de {len(ares)}" if ligados else "todos desligados", "destaque": True}] + \
-        [{"nome": _nome_de(s), "valor": como(s)} for s in ligados[:MAX_SENSORES - 1]]
+        [{"nome": _nome_de(s), "valor": como(s), "cartao": cartao(s)} for s in ligados[:MAX_SENSORES - 1]]
 
 
 def _seguranca(estados, mapa):
@@ -543,14 +591,16 @@ def _saldo(resumo, previsao):
     linhas = []
     m = re.search(rf"Caixa: saldo de hoje ({DINHEIRO})\. Neste mês: entrou ({DINHEIRO}), saiu ({DINHEIRO}), a receber ({DINHEIRO}), "
                   rf"a pagar ({DINHEIRO})\. Atrasado: ({DINHEIRO})", str(resumo or ""))
+    c = lambda ic: {"cartao": {"ic": ic}}  # noqa: E731 (1.73.0: o ícone de cada linha no cartão)
     if m:
-        linhas = [{"nome": "Saldo de hoje", "valor": m.group(1), "destaque": True}, {"nome": "Entrou no mês", "valor": m.group(2)},
-                  {"nome": "Saiu no mês", "valor": m.group(3)}, {"nome": "A receber", "valor": m.group(4)}, {"nome": "A pagar", "valor": m.group(5)}]
+        linhas = [{"nome": "Saldo de hoje", "valor": m.group(1), "destaque": True}, {"nome": "Entrou no mês", "valor": m.group(2), **c("entrada")},
+                  {"nome": "Saiu no mês", "valor": m.group(3), **c("saida")}, {"nome": "A receber", "valor": m.group(4), **c("entrada")},
+                  {"nome": "A pagar", "valor": m.group(5), **c("saida")}]
         if re.sub(r"\D", "", m.group(6)).strip("0"):
-            linhas.append({"nome": "Atrasado", "valor": m.group(6), "tom": "atrasado"})
+            linhas.append({"nome": "Atrasado", "valor": m.group(6), "tom": "atrasado", **c("conta")})
     p = re.search(rf"Previsão de gastos de [^:]+: ({DINHEIRO})", str(previsao or ""))
     if p:
-        linhas.append({"nome": "Gastos previstos no mês", "valor": p.group(1)})
+        linhas.append({"nome": "Gastos previstos no mês", "valor": p.group(1), **c("dinheiro")})
     return linhas[:MAX_SENSORES]
 
 
@@ -562,7 +612,9 @@ def _do_app(app, apps, filtro=None, vazio="Tudo em dia"):
     if not isinstance(v, dict):
         return []
     todas = [l for l in v.get("linhas") or [] if isinstance(l, dict) and l.get("texto") and (not filtro or filtro(l))]
-    linhas = [{"nome": l["texto"], "valor": l.get("detalhe") or "", **({"tom": l["tom"]} if l.get("tom") else {})} for l in todas][:MAX_SENSORES]
+    # 1.73.0: o tipo da linha (remédio, conta, série…) vira o ícone dela no cartão
+    linhas = [{"nome": l["texto"], "valor": l.get("detalhe") or "", **({"tom": l["tom"]} if l.get("tom") else {}),
+               **({"cartao": {"ic": l["tipo"]}} if l.get("tipo") in IC_TIPO else {})} for l in todas][:MAX_SENSORES]
     falta = (v.get("total") or 0) - len(linhas) if not filtro else len(todas) - len(linhas)
     if falta > 0 and len(linhas) == MAX_SENSORES:
         linhas[-1] = {"nome": f"E mais {falta + 1}", "valor": ""}
@@ -618,7 +670,7 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None, apps=None):
         if l.get("pronta") in MODELO:  # 1.68.0: os quadros prontos (apps: o agora de cada app, {app: {linhas, total}})
             linhas = linhas_modelo(l["pronta"], estados, mapa, apps)
             if linhas:
-                out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas})
+                out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas, **_forma(l)})
             continue
         if l.get("pronta") == "tempo":
             linhas = linhas_tempo(estados, previsao)
@@ -646,11 +698,18 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None, apps=None):
                 linhas.append({"nome": s.get("nome") or (_nome_de(e) if e else s["id"]), "valor": valor(e) if e else "não existe mais"})
             _barras(linhas, [por_id.get(s["id"]) for s in l["sensores"]])
         if linhas:
-            pag = {"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas}
+            pag = {"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "linhas": linhas, **(_forma(l) if l.get("pronta") not in SEM_ESTILO else {})}
             if total is not None:  # 1.55.0: a Energia agora leva a soma de tudo (também do que não coube nas linhas), para a rosca
                 pag["energia"] = {"total": round(total, 1), "valor": _w(total)}
             out.append(pag)
     return out
+
+
+def _forma(l):
+    """1.73.0: o estilo e as colunas que a página leva, só quando não são o de sempre (linhas, uma coluna); em cartões, o ícone
+    do quadro (IC_PAGINA; uma lista da pessoa, o do sensor)."""
+    e, c = estilo_de(l)
+    return {**({"estilo": e, "ic": IC_PAGINA.get(l.get("pronta") or "", "sensor")} if e != "linhas" else {}), **({"colunas": c} if c != 1 else {})}
 
 
 def _barras(linhas, estados):
@@ -812,7 +871,21 @@ def mudar(q, args, estados):
             if "ligada" in args:
                 atual["ligada"] = args["ligada"] is True
                 feito.append(f"«{atual['nome']}» {'ligada' if atual['ligada'] else 'desligada'}")
-    elif any(k in args for k in ("sensores", "novo_nome", "ligada", "apagar", "automatico", "bloco")):
+            if "estilo" in args or "colunas" in args:  # 1.73.0: como mostrar e em quantas colunas
+                if atual.get("pronta") in SEM_ESTILO:
+                    raise ValueError(f"O {atual['nome']} tem o desenho dele: não muda o jeito de mostrar.")
+                if "estilo" in args:
+                    if args["estilo"] not in ESTILOS:
+                        raise ValueError("estilo: linhas ou cartoes.")
+                    atual["estilo"] = args["estilo"]
+                    atual.pop("colunas", None) if "colunas" not in args else None
+                if "colunas" in args:
+                    if args["colunas"] not in COLUNAS or isinstance(args["colunas"], bool):
+                        raise ValueError("colunas: 1, 2 ou 3.")
+                    atual["colunas"] = args["colunas"]
+                e, c = estilo_de(atual)
+                feito.append(f"«{atual['nome']}» em {'cartões' if e == 'cartoes' else 'linhas'}, {c} coluna{'s' if c > 1 else ''}")
+    elif any(k in args for k in ("sensores", "novo_nome", "ligada", "apagar", "automatico", "bloco", "estilo", "colunas")):
         raise ValueError("Falta a lista (o nome dela).")
     if not feito:
         raise ValueError("Nada a mudar: mande ligado, segundos, segundos_meio ou uma lista (com sensores, automatico, bloco, novo_nome, ligada ou apagar).")

@@ -2872,8 +2872,8 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         # as Rondas da lateral: a escolha da ronda, em duas colunas, sem o Voltar
         self.pg.click('#lado [data-a="rondas-lado"]')
         self.pg.wait_for_selector(".ch-ronda-onde .btn")
-        self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Rondas")
-        self.assertEqual((self.texto("h1"), self.pg.locator(".cab-tela .voltar").count()), ("Rondas", 0))
+        self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Minhas rondas")
+        self.assertEqual((self.texto("h1"), self.pg.locator(".cab-tela .voltar").count()), ("Minhas rondas", 0))  # 1.73.0
         # 1.63.1 (o dono: "quando uma ronda usar cômodos ela fica em uma coluna só, caso contrário pode usar duas colunas")
         esc = self.pg.locator(".ch-ronda-esc.tela").bounding_box()
         com = self.pg.locator(".ch-ronda-esc.tela > .ch-ronda-op.com-onde")
@@ -2903,7 +2903,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.pg.wait_for_selector("#lado .side-nav")
         self.assertEqual(self.texto("#lado .side-brand"), "CorrerIA")
-        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Rondas", "Mais"])
+        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Minhas rondas", "Mais"])
         # 1.70.0 (o dono: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps"): a barra da
         # Conversa larga, com o nome em cada botão; no celular, só o ícone
         self.pg.wait_for_selector("#ch-pri")
@@ -2930,10 +2930,13 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.wait_for_selector(".mais-menu")
         self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Mais")
         # 1.68.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais"): no computador, o
-        # Mais sem o que está na barra lateral (os Gráficos e as Rondas)
+        # Mais sem o que está na barra lateral (os Gráficos). 1.73.0 (o dono: "renomear para minhas rondas… a aba rondas, que é
+        # onde configura as rondas"): a barra tem as Minhas rondas (a escolha) e o Mais, as Rondas (a configuração)
         lado = [t.strip() for t in self.pg.locator("#lado .side-nav .side-link span").all_inner_texts()]
         mais = [t.strip() for t in self.pg.locator(".mais-menu .linha-t b").all_inner_texts()]
         self.assertFalse(set(lado) & set(mais), f"{lado} {mais}")
+        self.assertIn("Minhas rondas", lado)
+        self.assertIn("Rondas", mais)
         self.assertEqual(mais[-2:], ["Configurações", "Sobre"])
         # o título longo de uma conversa não faz a barra lateral rolar para o lado
         self.assertLessEqual(self.pg.evaluate("document.getElementById('lado').scrollWidth - document.getElementById('lado').clientWidth"), 0)

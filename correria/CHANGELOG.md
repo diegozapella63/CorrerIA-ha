@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.73.0
+
+- Cada quadro tem **Como mostrar**: **Linhas** (como sempre, agora em 1, 2 ou 3 **Colunas**) ou **Cartões**, um cartão por item com o ícone, o número principal grande e o detalhe embaixo. O **Ar-condicionado** começa em cartões: o modo com o ícone animado (o floco gira no frio, a gota pulsa no seco), a temperatura escolhida e a de agora. Os outros quadros prontos também ficam bons nos cartões (a temperatura do Clima da casa, a bateria, o saldo).
+- No computador, a linha da barra lateral se chama **Minhas rondas** (é onde se começa uma ronda), e o **Rondas** voltou ao **Mais** (é onde se configuram as rondas).
+
 ## 1.72.0
 
 - Dez **quadros prontos** novos no Novo quadro. Da casa: **Tocando agora**, **Ar-condicionado**, **Fechaduras e alarme**, **Sem resposta** e **Casa em dia** (atualizações, automações desligadas e o último backup). Dos apps: **Remédios de hoje** (CronologIA), **Tarefas atrasadas** (ResolvIA), **Episódios** (OdisseIA), **Combustível** (EconomIA) e **Saldo e mês** (GerencIA).
