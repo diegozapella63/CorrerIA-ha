@@ -1227,7 +1227,10 @@
   // (quadro.MODELOS no servidor, Q.modelos aqui), cada um com o seu ícone; entram pelo Novo quadro e se apagam
   const IC_MODELO = { clima: 'casa', luzes: 'luz', aberturas: 'lock', baterias: 'alert', tarefas: 'list-checks', agenda: 'calendar-days', anotacoes: 'book', contas: 'wallet', estoque: 'package', compras: 'cart', estreias: 'clapperboard',
     // 1.72.0: os quadros novos
-    tocando: 'tv', ar: 'wind', seguranca: 'shield', sem_resposta: 'unlink', casa_em_dia: 'refresh', remedios: 'pill', atrasadas: 'hourglass', episodios: 'clapperboard', combustivel: 'fuel', saldo: 'chart' };
+    tocando: 'tv', ar: 'wind', seguranca: 'shield', sem_resposta: 'unlink', casa_em_dia: 'refresh', remedios: 'pill', atrasadas: 'hourglass', episodios: 'clapperboard', combustivel: 'fuel', saldo: 'chart',
+    // 1.77.0: os quadros novos (o dono: "Todos")
+    presenca: 'casa', movimento: 'gauge', ligados: 'zap', energia_hoje: 'chart', aspirador: 'refresh', despertadores: 'clock', aniversarios: 'calendar-days',
+    manutencoes: 'alert', faturas: 'wallet', investimentos: 'chart', lista_compras: 'cart', continuar: 'clapperboard', garantias: 'package' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.' };

@@ -319,6 +319,15 @@ class TestHistorico(unittest.TestCase):
                 out.append([dict({"state": st, "last_changed": t}, **({"entity_id": i} if k == 0 else {})) for k, (t, st) in enumerate(pts)])
         return out
 
+    def test_1_77_a_energia_do_dia_para_o_quadro(self):
+        """1.77.0 (o quadro Energia de hoje): o que cada medidor gastou no dia e no anterior, do maior para o menor."""
+        from datetime import datetime, timezone, timedelta
+        d = self.c.energia_dia(datetime(2026, 11, 7, 23, 59, tzinfo=timezone(timedelta(hours=-3))))
+        self.assertEqual([x["nome"] for x in d], ["Energia do chuveiro", "Energia da geladeira"])
+        self.assertEqual((d[0]["hoje"], d[0]["antes"], d[0]["un"]), (5.0, None, "kWh"))
+        self.assertEqual(d[1]["antes"], 1.5)
+        self.assertEqual(C.Casa(lambda c: [{"entity_id": "light.x", "state": "on"}] if c == "/states" else [], lambda c, b: {}, print).energia_dia(), [], "sem medidor, nada")
+
     def test_liga_e_desliga_numero_e_porta(self):
         r = self.c.historico("luz sala", "ontem", agora=self.agora)
         self.assertEqual(r, "- Luz da sala, ontem: 2 vezes, 2 h 15 min ao todo. 00:00 desligado · 07:00 ligado · 08:30 desligado · 19:00 ligado · 19:45 desligado")

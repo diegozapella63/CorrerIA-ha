@@ -430,6 +430,27 @@ class Casa:
                 out[eid] = [(t, st) for t, st in out[eid] if t is not None]
         return out
 
+    def energia_dia(self, agora=None):
+        """1.77.0: o quadro Energia de hoje (na tela, não para a IA: todos os medidores): [{nome, hoje, antes, un}], o que cada
+        medidor de energia gastou hoje e no dia anterior, do maior para o menor (a mesma conta do historico tipo energia)."""
+        agora = agora or datetime.now().astimezone()
+        ini = datetime.combine(agora.date(), hora_do_dia.min).replace(tzinfo=agora.tzinfo)
+        med = [s for s in self._estados(todos=True) if str(s.get("entity_id", "")).startswith("sensor.") and (s.get("attributes") or {}).get("device_class") == "energy"
+               and (s.get("attributes") or {}).get("state_class") in ("total_increasing", "total")][:20]
+        if not med:
+            return []
+        h = self._periodo(ini - timedelta(days=1), agora, [s["entity_id"] for s in med])
+        out = []
+        for s in med:
+            pts = h.get(s["entity_id"]) or []
+            vez = gasto([p for p in pts if p[0] >= ini])
+            if vez is None:
+                continue
+            a = s.get("attributes") or {}
+            out.append({"nome": str(a.get("friendly_name") or s["entity_id"]), "hoje": vez, "antes": gasto([p for p in pts if p[0] < ini]),
+                        "un": str(a.get("unit_of_measurement") or "kWh")})
+        return sorted(out, key=lambda d: -d["hoje"])
+
     def historico(self, busca="", dia="", tipo="", agora=None):
         agora = agora or datetime.now().astimezone()
         if tipo and tipo != "energia":

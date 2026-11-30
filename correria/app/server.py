@@ -2735,6 +2735,8 @@ def _quadro_de(q, est, mapa, todas=False):
     extras = [t for t in quadro.EXTRAS if usa(t)]  # 1.72.0: o Combustível e o Saldo e mês leem outra ferramenta do app
     if extras:
         apps_ = {**(apps_ or {}), **quadro_extras(extras)}
+    if usa("energia_hoje"):  # 1.77.0: o histórico dos medidores de energia do Home Assistant
+        apps_ = {**(apps_ or {}), "casa:energia_hoje": quadro_energia_hoje()}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
                           tempo_previsao(est) if usa("tempo") else None, apps_)
 
@@ -2801,6 +2803,25 @@ def _buscar_extra(c, a, nome, args):
         c["v"] = c["v"] if c["v"] is not None else ""
     finally:
         c["t"], c["indo"] = time.time(), False
+
+
+# 1.77.0: o quadro Energia de hoje (o histórico do dia dos medidores), guardado 10 minutos como as ferramentas dos apps
+_energia_hoje_cache = {"t": 0.0, "v": None}
+QUADRO_ENERGIA_HOJE_EXEMPLO = [{"nome": "Casa toda", "hoje": 8.4, "antes": 11.2, "un": "kWh"}, {"nome": "Chuveiro", "hoje": 3.1, "antes": 4.0, "un": "kWh"}]
+
+
+def quadro_energia_hoje():
+    if not TOKEN and DEV:
+        return QUADRO_ENERGIA_HOJE_EXEMPLO
+    c = _energia_hoje_cache
+    if c["v"] is None or time.time() - c["t"] >= QUADRO_EXTRAS_SEG:
+        try:
+            c["v"] = CASA.energia_dia()
+        except Exception as e:  # noqa: BLE001 (o Home Assistant fora do ar: vale o de antes)
+            log(f"Quadro: a energia de hoje não veio ({e})")
+            c["v"] = c["v"] or []
+        c["t"] = time.time()
+    return c["v"]
 
 
 def quadro_extras(tipos):

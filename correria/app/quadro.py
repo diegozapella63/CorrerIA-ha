@@ -9,6 +9,7 @@ placar"): dois blocos, o da esquerda e o do meio (onde fica o Placar da Cronolog
 1.52.0 (o dono: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire uma centralzinha
 de infos"): as mesmas listas valem na tela Agora daqui; mais uma pronta, o Tempo (a previsão do Home Assistant)."""
 import datetime
+import json
 import re
 import secrets
 
@@ -25,7 +26,7 @@ def seg_ok(v):
 def tempo_txt(v):
     """15 s, 2 min, 1 min 30 s."""
     return f"{v} s" if v < 60 else f"{v // 60} min" + (f" {v % 60} s" if v % 60 else "")
-MAX_LISTAS = 30  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos)
+MAX_LISTAS = 50  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos); 1.77.0: eram 30 (são 34, mais as 8 listas prontas)
 MAX_SENSORES = 8
 MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
 MAX_NOME = 40
@@ -80,6 +81,20 @@ MODELOS = (
     ("episodios", "Episódios", "As séries com episódio novo para ver.", "odisseia"),
     ("combustivel", "Combustível", "O preço médio e o menor de cada combustível na sua cidade.", "economia"),
     ("saldo", "Saldo e mês", "O saldo de hoje, o que entrou e saiu no mês e a previsão de gastos.", "gerencia"),
+    # 1.77.0 (o dono, à lista dos quadros prontos que fazem sentido: "Todos"): mais seis da casa e sete dos apps
+    ("presenca", "Quem está em casa", "Cada pessoa da casa e onde está.", ""),
+    ("movimento", "Movimento agora", "Os sensores de movimento e de presença ligados, por cômodo.", ""),
+    ("ligados", "Ligados agora", "As tomadas, os interruptores e os ventiladores ligados.", ""),
+    ("energia_hoje", "Energia de hoje", "O consumo do dia de cada medidor, e o do dia anterior.", ""),
+    ("aspirador", "Aspirador", "O que o robô está fazendo e a bateria.", ""),
+    ("despertadores", "Despertadores", "O próximo alarme do celular de cada pessoa.", ""),
+    ("aniversarios", "Aniversários", "Os aniversários dos próximos 7 dias, da agenda.", "cronologia"),
+    ("manutencoes", "Manutenções", "As manutenções vencidas e as de hoje.", "cronologia"),
+    ("faturas", "Faturas do cartão", "As faturas que vencem nos próximos 45 dias.", "gerencia"),
+    ("investimentos", "Investimentos", "O patrimônio e o valor de hoje de cada investimento.", "gerencia"),
+    ("lista_compras", "Lista de compras", "O que está na lista e onde está mais barato.", "economia"),
+    ("continuar", "Continuar assistindo", "As séries em andamento, onde parou e quantos faltam.", "odisseia"),
+    ("garantias", "Garantias", "As garantias que vencem.", "inventario"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
@@ -87,12 +102,20 @@ FILTRO = {
     "remedios": (lambda l: l.get("tipo") == "remedio", "Nenhum remédio agora"),
     "atrasadas": (lambda l: l.get("tom") == "atrasado", "Nenhuma atrasada"),
     "episodios": (lambda l: l.get("tipo") == "serie", "Nenhum episódio novo"),
+    "manutencoes": (lambda l: l.get("tipo") == "manutencao", "Nenhuma manutenção para agora"),  # 1.77.0
+    "garantias": (lambda l: l.get("tipo") == "garantia", "Nenhuma garantia vencendo"),
 }
 # 1.72.0: os quadros prontos que leem outra ferramenta do app (não o agora): (app, ferramenta, argumentos); o texto de cada
 # uma chega em apps["<app>:<ferramenta>"] (o server.py busca, guardado 10 minutos)
 EXTRAS = {
     "combustivel": (("economia", "combustivel", {}),),
     "saldo": (("gerencia", "resumo", {}), ("gerencia", "previsao_mes", {})),
+    # 1.77.0
+    "aniversarios": (("cronologia", "agenda", {"busca": "aniversario", "limite": 20}),),
+    "faturas": (("gerencia", "contas_a_pagar", {}),),
+    "investimentos": (("gerencia", "investimentos", {}),),
+    "lista_compras": (("economia", "lista", {}),),
+    "continuar": (("odisseia", "resumo", {}),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -121,7 +144,11 @@ TAMANHOS = ("conforto", "compacto")
 IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "baterias": "bateria", "tarefas": "tarefa", "agenda": "evento",
              "anotacoes": "bloco", "contas": "conta", "estoque": "consumivel", "compras": "compras", "estreias": "serie", "tocando": "tocando",
              "ar": "ligado", "seguranca": "trava", "sem_resposta": "sem_sinal", "casa_em_dia": "atualizar", "remedios": "remedio",
-             "atrasadas": "tarefa", "episodios": "serie", "combustivel": "combustivel", "saldo": "dinheiro", "comodos": "energia"}
+             "atrasadas": "tarefa", "episodios": "serie", "combustivel": "combustivel", "saldo": "dinheiro", "comodos": "energia",
+             # 1.77.0
+             "presenca": "sensor", "movimento": "sensor", "ligados": "energia", "energia_hoje": "energia", "aspirador": "atualizar",
+             "despertadores": "evento", "aniversarios": "evento", "manutencoes": "manutencao", "faturas": "conta", "investimentos": "dinheiro",
+             "lista_compras": "compras", "continuar": "serie", "garantias": "garantia"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
@@ -164,7 +191,7 @@ def limpar(q):
             continue
         pronta = l.get("pronta") if l.get("pronta") in dict(PRONTAS) or l.get("pronta") in MODELO else ""
         lid = pronta or str(l.get("id") or "")
-        if not re.match(r"^[a-z0-9]{1,16}$", lid) or lid in vistos or (not pronta and (lid in dict(PRONTAS) or lid in MODELO)):
+        if not re.match(r"^[a-z0-9_]{1,16}$", lid) or lid in vistos or (not pronta and (lid in dict(PRONTAS) or lid in MODELO)):
             continue
         sens, teto = [], 0 if sem_sensores(pronta) else MAX_PRONTA if pronta else MAX_SENSORES
         for s in l.get("sensores") if isinstance(l.get("sensores"), list) else []:
@@ -650,6 +677,206 @@ def _do_app(app, apps, filtro=None, vazio="Tudo em dia"):
     return linhas or [{"nome": vazio, "valor": ""}]
 
 
+# ---------------------------------------------------------------- 1.77.0: os quadros prontos novos
+
+def _desde(s, agora=None):
+    """Há quanto tempo o estado mudou: «agora», «há 5 min», «há 2 h»."""
+    try:
+        t = datetime.datetime.fromisoformat(str(s.get("last_changed") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    agora = agora or datetime.datetime.now(t.tzinfo)
+    m = int((agora - t).total_seconds() // 60)
+    return "agora" if m < 1 else f"há {m} min" if m < 60 else f"há {m // 60} h"
+
+
+def _presenca(estados, mapa):
+    """Quem está em casa: cada pessoa (person.*), em casa, fora ou o lugar (a zona) onde está."""
+    gente = sorted((s for s in estados if str(s.get("entity_id") or "").startswith("person.")), key=lambda s: dobrar(_nome_de(s)))
+    if not gente:
+        return []
+    onde = lambda st: "em casa" if st == "home" else "fora" if st == "not_home" else "sem notícia" if st in ("unknown", "unavailable", "", None) else str(st)  # noqa: E731
+    em = sum(1 for s in gente if s.get("state") == "home")
+    return [{"nome": "Em casa", "valor": f"{em} de {len(gente)}", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": onde(s.get("state")), **({"tom": "hoje"} if s.get("state") == "home" else {})} for s in gente[:MAX_SENSORES - 1]]
+
+
+MOVE = ("motion", "occupancy", "presence")
+
+
+def _movimento(estados, mapa, agora=None):
+    """Movimento agora: os sensores de movimento, ocupação e presença ligados, com o cômodo e desde quando."""
+    sens = [s for s in estados if str(s.get("entity_id") or "").startswith("binary_sensor.") and (s.get("attributes") or {}).get("device_class") in MOVE]
+    if not sens:
+        return []
+    on = sorted((s for s in sens if s.get("state") == "on"), key=lambda s: (dobrar(mapa.get(s["entity_id"]) or "~"), dobrar(_nome_de(s))))
+    return [{"nome": "Com movimento", "valor": f"{len(on)} de {len(sens)}" if on else "nenhum", "destaque": True}] + \
+        [{"nome": mapa.get(s["entity_id"]) or _nome_de(s), "valor": _desde(s, agora) or "agora"} for s in on[:MAX_SENSORES - 1]]
+
+
+def _ligados(estados, mapa):
+    """Ligados agora: as tomadas e os interruptores (switch) e os ventiladores (fan) ligados, com o cômodo."""
+    tudo = [s for s in estados if str(s.get("entity_id") or "").split(".")[0] in ("switch", "fan")]
+    if not tudo:
+        return []
+    on = sorted((s for s in tudo if s.get("state") == "on"), key=lambda s: (dobrar(mapa.get(s["entity_id"]) or "~"), dobrar(_nome_de(s))))
+    return [{"nome": "Ligados", "valor": f"{len(on)} de {len(tudo)}" if on else "nenhum", "destaque": True}] + \
+        [{"nome": _nome_de(s), "valor": mapa.get(s["entity_id"]) or "ligado"} for s in on[:MAX_SENSORES - 1]]
+
+
+ASPIRA = {"cleaning": "limpando", "docked": "na base", "returning": "voltando para a base", "idle": "parado", "paused": "pausado",
+          "error": "com erro", "unavailable": "sem resposta"}
+
+
+def _aspirador(estados, mapa):
+    """Aspirador: o que cada robô (vacuum.*) está fazendo e a bateria."""
+    out = []
+    for s in sorted((s for s in estados if str(s.get("entity_id") or "").startswith("vacuum.")), key=lambda s: dobrar(_nome_de(s))):
+        b = _num((s.get("attributes") or {}).get("battery_level"))
+        st = str(s.get("state") or "")
+        out.append({"nome": _nome_de(s), "valor": ASPIRA.get(st, st) + (f" · bateria {int(b)}%" if b is not None else ""),
+                    **({"tom": "atrasado"} if st == "error" else {}), **({"n": round(b, 1)} if b is not None else {})})
+    return out[:MAX_SENSORES]
+
+
+def _despertadores(estados, mapa, agora=None):
+    """Despertadores: o próximo alarme do celular de cada pessoa (o sensor next_alarm do app do Home Assistant, achado pelo
+    rastreador da pessoa: device_tracker.x e sensor.x_next_alarm). O nome do aparelho nunca aparece: sem a pessoa, fica de fora."""
+    por_id = {s.get("entity_id"): s for s in estados}
+    agora = agora or datetime.datetime.now().astimezone()
+    achados = []
+    for p in (s for s in estados if str(s.get("entity_id") or "").startswith("person.")):
+        for t in (p.get("attributes") or {}).get("device_trackers") or []:
+            s = por_id.get(f"sensor.{str(t).split('.', 1)[-1]}_next_alarm")
+            try:
+                dt = datetime.datetime.fromisoformat(str((s or {}).get("state") or "").replace("Z", "+00:00")).astimezone(agora.tzinfo)
+            except ValueError:
+                continue
+            if dt >= agora - datetime.timedelta(minutes=1):
+                achados.append((dt, _nome_de(p)))
+                break
+    def quando(dt):
+        d = (dt.date() - agora.date()).days
+        dia = "hoje" if d == 0 else "amanhã" if d == 1 else DIAS_CURTOS[dt.weekday()].lower() if d < 7 else dt.strftime("%d/%m")
+        return f"{dia} {dt:%H:%M}"
+    return [{"nome": n, "valor": quando(dt)} for dt, n in sorted(achados)][:MAX_SENSORES]
+
+
+def _energia_hoje(dados):
+    """Energia de hoje: o que cada medidor de energia gastou no dia, com o do dia anterior (o server.py lê o histórico: a lista
+    [{nome, hoje, antes, un}], do maior para o menor)."""
+    if not isinstance(dados, list) or not dados:
+        return []
+    return [{"nome": d["nome"], "valor": f"{_br(d['hoje'], 1)} {d['un']}" + (f" · ontem {_br(d['antes'], 1)}" if d.get("antes") is not None else ""),
+             "n": round(d["hoje"], 2)} for d in dados if isinstance(d, dict) and d.get("nome") and isinstance(d.get("hoje"), (int, float))][:MAX_SENSORES]
+
+
+def _json_de(texto):
+    try:
+        v = json.loads(texto) if isinstance(texto, str) else texto
+    except ValueError:
+        return None
+    return v if isinstance(v, dict) else None
+
+
+def _reais(v):
+    n = _num(v)
+    if n is None:
+        return ""
+    inteiro, _, cent = f"{abs(n):,.2f}".partition(".")
+    return ("-" if n < 0 else "") + "R$ " + inteiro.replace(",", ".") + "," + cent
+
+
+def _dia_curto(ymd, hoje=None):
+    try:
+        d = datetime.date.fromisoformat(str(ymd)[:10])
+    except ValueError:
+        return ""
+    hoje = hoje or datetime.date.today()
+    k = (d - hoje).days
+    return "hoje" if k == 0 else "amanhã" if k == 1 else f"{DIAS_CURTOS[d.weekday()].lower()} {d:%d/%m}" if 0 < k < 7 else f"{d:%d/%m}"
+
+
+def _aniversarios(texto, hoje=None):
+    """Aniversários: os eventos da agenda da CronologIA dos próximos 7 dias com «aniversário» (o cronologia_agenda, em JSON)."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("eventos"), list):
+        return []
+    evs = [e for e in d["eventos"] if isinstance(e, dict) and e.get("titulo")]
+    if not evs:
+        return [{"nome": "Nenhum aniversário nesta semana", "valor": ""}]
+    return [{"nome": str(e["titulo"]), "valor": _dia_curto(e.get("data"), hoje), **({"tom": "hoje"} if _dia_curto(e.get("data"), hoje) == "hoje" else {}),
+             "cartao": {"ic": "evento"}} for e in evs][:MAX_SENSORES]
+
+
+def _faturas(texto, hoje=None):
+    """Faturas do cartão: as contas a pagar do GerencIA (o gerencia_contas_a_pagar, em JSON) que são fatura, sem as pagas."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("contas"), list):
+        return []
+    fs = [c for c in d["contas"] if isinstance(c, dict) and c.get("tipo") == "fatura" and c.get("situacao") != "paga"]
+    if not fs:
+        return [{"nome": "Nenhuma fatura a pagar", "valor": ""}]
+    return [{"nome": str(c.get("descricao") or "Fatura"), "valor": f"{_reais(c.get('valor'))} · " + ("atrasada" if c.get("situacao") == "atrasada" else f"vence {_dia_curto(c.get('vencimento'), hoje)}"),
+             **({"tom": "atrasado"} if c.get("situacao") == "atrasada" else {}), "cartao": {"ic": "fatura"}} for c in fs][:MAX_SENSORES]
+
+
+def _investimentos(texto):
+    """Investimentos: o patrimônio e o valor de hoje de cada investimento seu (o gerencia_investimentos, em JSON), do maior."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("investimentos"), list):
+        return []
+    pat = d.get("patrimonio") if isinstance(d.get("patrimonio"), dict) else {}
+    meus = sorted((i for i in d["investimentos"] if isinstance(i, dict) and i.get("de_quem", "meu") == "meu" and _num(i.get("valor_hoje")) is not None),
+                  key=lambda i: -_num(i["valor_hoje"]))
+    linhas = [{"nome": "Patrimônio", "valor": _reais(pat.get("patrimonio")), "destaque": True}] if _num(pat.get("patrimonio")) is not None else []
+    linhas += [{"nome": str(i.get("nome") or "Investimento"), "valor": _reais(i["valor_hoje"]), "n": round(_num(i["valor_hoje"]), 2)} for i in meus]
+    return linhas[:MAX_SENSORES] or [{"nome": "Nenhum investimento", "valor": ""}]
+
+
+LISTA_RE = re.compile(r"^- (?:(\d+) × )?([^:]+):(.*)$")
+BARATO_RE = re.compile(r"mais barato no ([^,;]+), (R\$ [\d.,]+)")
+
+
+def _lista_compras(texto):
+    """Lista de compras: os itens da lista do EconomIA (o economia_lista, em texto: «- 2 × Arroz: …; mais barato no Loja, R$ 5,49»)."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    if "está vazia" in texto:
+        return [{"nome": "A lista está vazia", "valor": ""}]
+    out = []
+    for linha in texto.splitlines():
+        m = LISTA_RE.match(linha.strip())
+        if not m:
+            continue
+        b = BARATO_RE.search(m.group(3))
+        out.append({"nome": (f"{m.group(1)} × " if m.group(1) else "") + m.group(2).strip(), "valor": f"{b.group(2)} no {b.group(1).strip()}" if b else "",
+                    "cartao": {"ic": "compras"}})
+    falta = len(out) - MAX_SENSORES
+    return out[:MAX_SENSORES - 1] + [{"nome": f"E mais {falta + 1}", "valor": ""}] if falta > 0 else out
+
+
+def _continuar(texto):
+    """Continuar assistindo: as séries em andamento do OdisseIA (o odisseia_resumo, em texto: depois de «Séries em andamento:»,
+    «- id | Nome (ano) · série · … · parou em T1E3 · faltam 5»)."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    out, dentro = [], False
+    for linha in texto.splitlines():
+        linha = linha.strip()
+        if linha == "Séries em andamento:":
+            dentro = True
+            continue
+        if dentro and not linha.startswith("- "):
+            break
+        if dentro:
+            partes = [p.strip() for p in linha[2:].split(" · ")]
+            nome = re.sub(r"\s*\(\d{4}\)$", "", partes[0].split(" | ", 1)[-1])
+            onde = " · ".join(p for p in partes[1:] if p.startswith(("parou em", "faltam")))
+            out.append({"nome": nome, "valor": onde, "cartao": {"ic": "serie"}})
+    return out[:MAX_SENSORES] or [{"nome": "Nenhuma série em andamento", "valor": ""}]
+
+
 def linhas_modelo(tipo, estados, mapa=None, apps=None):
     """1.68.0: as linhas de um quadro pronto (MODELOS)."""
     mapa = mapa or {}
@@ -666,11 +893,22 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return casa[tipo](estados, mapa)
     if tipo == "casa_em_dia":
         return _casa_em_dia(estados)
+    casa177 = {"presenca": _presenca, "movimento": _movimento, "ligados": _ligados, "aspirador": _aspirador, "despertadores": _despertadores}
+    if tipo in casa177:
+        return casa177[tipo](estados, mapa)
+    if tipo == "energia_hoje":
+        return _energia_hoje((apps or {}).get("casa:energia_hoje"))
     apps = apps or {}
     if tipo == "combustivel":
         return _combustivel(apps.get("economia:combustivel"))
     if tipo == "saldo":
         return _saldo(apps.get("gerencia:resumo"), apps.get("gerencia:previsao_mes"))
+    pelo_texto = {"aniversarios": ("cronologia:agenda", _aniversarios), "faturas": ("gerencia:contas_a_pagar", _faturas),
+                  "investimentos": ("gerencia:investimentos", _investimentos), "lista_compras": ("economia:lista", _lista_compras),
+                  "continuar": ("odisseia:resumo", _continuar)}
+    if tipo in pelo_texto:
+        chave, fn = pelo_texto[tipo]
+        return fn(apps.get(chave))
     if tipo in FILTRO:
         return _do_app(MODELO[tipo][3], apps, *FILTRO[tipo])
     return _do_app(MODELO[tipo][3], apps) if tipo in MODELO else []

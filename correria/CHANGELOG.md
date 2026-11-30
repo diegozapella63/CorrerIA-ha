@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.77.0
+
+- **Quadros prontos novos.** Da casa: **Quem está em casa**, **Movimento agora**, **Ligados agora**, **Energia de hoje** (o consumo de cada medidor, com o do dia anterior), **Aspirador** e **Despertadores** (o próximo alarme do celular de cada pessoa). Dos apps: **Aniversários** e **Manutenções** (CronologIA), **Faturas do cartão** e **Investimentos** (GerencIA), **Lista de compras** (EconomIA), **Continuar assistindo** (OdisseIA) e **Garantias** (InventarIA).
+- Os quadros prontos **Sem resposta** e **Casa em dia** não ficavam guardados depois de escolhidos. Agora ficam.
+
 ## 1.76.1
 
 - No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.
