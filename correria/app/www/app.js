@@ -573,9 +573,11 @@
   function cardPlacarAgora(p) {
     const P = p.placar, max = Math.max(0, ...P.pessoas.map(x => x.pontos));
     const lider = P.lider === 'empate' ? 'Empate' : /^ningu/i.test(P.lider) ? 'Ninguém pontuou ainda' : P.lider ? `Na frente: ${esc(P.lider)}` : '';
-    return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab('trofeu', esc(p.titulo), P.periodo ? `<small class="ag-sub">${esc(P.periodo)}</small>` : '')}
+    // 1.76.0: compacto (o dono: "para se eu quiser usar em um quadro menor, ele caber"): as linhas mais baixas, sem o prêmio
+    const comp = p.tamanho === 'compacto';
+    return `<section class="card ag-pag${comp ? ' compacto' : ''}" id="ag-${esc(p.id)}">${cab('trofeu', esc(p.titulo), P.periodo ? `<small class="ag-sub">${esc(P.periodo)}</small>` : '')}
       <ul class="ag-placar">${P.pessoas.map(x => `<li${P.lider === x.nome ? ' class="lider"' : ''}><span class="ag-pn">${esc(x.nome)}</span>${barra(x.pontos, max) || '<span class="ag-bar"></span>'}<b>${esc(String(x.pontos))}</b></li>`).join('')}</ul>
-      ${lider ? `<p class="ag-lider">${lider}</p>` : ''}${P.premio ? `<p class="ag-premio">${ic('trofeu', 'ic-s')}${esc(P.premio)}</p>` : ''}</section>`;
+      ${lider ? `<p class="ag-lider">${lider}</p>` : ''}${P.premio && !comp ? `<p class="ag-premio">${ic('trofeu', 'ic-s')}${esc(P.premio)}</p>` : ''}</section>`;
   }
   // 1.53.0 (o dono: "deixa com cara de previsão do tempo mesmo"): a condição do Home Assistant vira o ícone; de noite, o
   // céu limpo é a lua
@@ -676,7 +678,7 @@
         <div class="cab-bts">${botaoCheia(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
       : topoTela('Gráficos', 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
-    const cards = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');
+    const cards = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
     return `${topo}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar ainda. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar ainda.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
@@ -756,11 +758,13 @@
      sabendo: o app volta para ela com o history.forward() (nenhuma entrada nova, que o Chrome pularia) e mostra a pergunta;
      o Voltar com a pergunta aberta fecha o editor sem salvar (1.66.0). */
   const sigEd = ed => JSON.stringify([ed.nome || '', ed.resumo || '', !!ed.onde, ed.etapas.map(x => [x.de || x.ferramenta || x.id || '', x.pergunta || '', x.quando || '', x.pedido || ''])]);
-  const sigQd = qd => JSON.stringify([qd.nome || '', qd.bloco || '', qd.modo || '', qd.sensores.map(x => [x.id, x.nome || '']), qd.estilo || '', qd.colunas || 0]);
+  const sigQd = qd => JSON.stringify([qd.nome || '', qd.bloco || '', qd.modo || '', qd.sensores.map(x => [x.id, x.nome || '']), qd.estilo || '', qd.colunas || 0, qd.tamanho || '']);
   // 1.73.0 (o dono: "na parte de quadros temos que ter a opção de indicar se queremos em forma de linha (e a quantidade de
   // colunas) ou em forma animada"): o estilo e as colunas de cada lista (os de início, como o quadro.estilo_de do servidor)
   const ESTILO_INICIO = { ar: 'cartoes' };
-  const SEM_ESTILO = ['placar', 'tempo', 'energia'];
+  // 1.76.0: o que era fixo no painel da CronologIA (ela desenha; aqui só o bloco): A seguir, Depois, Tarefas do dia e a folha
+  const FIXOS_CR = ['aseguir', 'depois', 'tarefasdia', 'folha'];
+  const SEM_ESTILO = ['placar', 'tempo', 'energia', ...FIXOS_CR];
   const estiloDe = l => {
     const e = l.estilo === 'linhas' || l.estilo === 'cartoes' ? l.estilo : ESTILO_INICIO[l.pronta] || 'linhas';
     return [e, [1, 2, 3].includes(l.colunas) ? l.colunas : e === 'cartoes' ? 2 : 1];
@@ -1178,7 +1182,7 @@
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo" id="recolher">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
         <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div>
         <span class="dica">Depois desse tempo sem uso. Fixada (o alfinete), nunca.</span></div>
-        ${quadrosOn(e) ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>Os quadros nos blocos da esquerda e do meio.</span></div>
+        ${quadrosOn(e) ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>Os quadros nos blocos da esquerda, do meio e da direita.</span></div>
           <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}</div></div>` : ''}</section>`;
   }
   // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
@@ -1209,24 +1213,36 @@
      placar"): o bloco da esquerda e o do meio (onde fica o Placar da CronologIA), cada um com o seu tempo e as suas listas;
      o Placar é uma lista pronta; a Energia agora e a Energia por cômodo usam os aparelhos da Energia do Home Assistant
      (Automático) ou os sensores escolhidos. */
-  const BLOCOS_Q = [['esquerda', 'Bloco da esquerda', 'segundos'], ['meio', 'Bloco do meio', 'segundos_meio']];
+  // 1.76.0 (o dono: "criar também o bloco da direita"): o da direita, embaixo da folha do MemorIA (a CronologIA 1.145.0 desenha)
+  // 1.76.0 (o dono: "quero que tudo da parte de tela cheia vire blocos… bloco inferior esquerdo, bloco superior esquerdo e por aí
+  // vai"; "e também vamos ter bloco do meio esquerdo… e bloco do meio da direita"): três colunas, cada uma com o bloco de cima,
+  // o do meio e o de baixo (quadro.BLOCOS); cada um com o seu tempo (Q.tempos)
+  const BLOCOS_Q = [['esq_cima', 'Superior esquerdo'], ['esq_meio', 'Meio esquerdo'], ['esq_baixo', 'Inferior esquerdo'],
+    ['meio_cima', 'Superior do meio'], ['meio_meio', 'Meio do meio'], ['meio_baixo', 'Inferior do meio'],
+    ['dir_cima', 'Superior direito'], ['dir_meio', 'Meio direito'], ['dir_baixo', 'Inferior direito']];
+  const BLOCOS_IDS = BLOCOS_Q.map(b => b[0]);
+  const BLOCO_ANTIGO = { esquerda: 'esq_baixo', meio: 'meio_baixo', direita: 'dir_baixo' };
+  const blocoDe = b => (BLOCOS_IDS.includes(b) ? b : BLOCO_ANTIGO[b] || 'esq_baixo');
   // 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): os quadros prontos
   // (quadro.MODELOS no servidor, Q.modelos aqui), cada um com o seu ícone; entram pelo Novo quadro e se apagam
   const IC_MODELO = { clima: 'casa', luzes: 'luz', aberturas: 'lock', baterias: 'alert', tarefas: 'list-checks', agenda: 'calendar-days', anotacoes: 'book', contas: 'wallet', estoque: 'package', compras: 'cart', estreias: 'clapperboard',
     // 1.72.0: os quadros novos
     tocando: 'tv', ar: 'wind', seguranca: 'shield', sem_resposta: 'unlink', casa_em_dia: 'refresh', remedios: 'pill', atrasadas: 'hourglass', episodios: 'clapperboard', combustivel: 'fuel', saldo: 'chart' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
-  const icLista = l => (IC_MODELO[l.pronta] || (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge'));
+  const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book' };
+  const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.' };
+  const icLista = l => (IC_MODELO[l.pronta] || IC_FIXO[l.pronta] || (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge'));
   // 1.55.0 (o dono: "não faz sentido mostrar cronologia ali se a integração com ele está desligada"): o Placar só com a
   // CronologIA ligada no CorrerIA (o Agora lê o placar por ela) ou nos blocos da Tela cheia (o painel dela desenha)
   const comPlacar = e => e.apps.some(a => a.app === 'cronologia') || comBlocos(e);
-  const listasQuadro = (e, ls) => ls.filter(l => l.pronta !== 'placar' || comPlacar(e));
+  // 1.76.0: os fixos da CronologIA (A seguir, Depois, Tarefas do dia, a folha) só valem nos blocos da Tela cheia
+  const listasQuadro = (e, ls) => ls.filter(l => (l.pronta !== 'placar' || comPlacar(e)) && (!FIXOS_CR.includes(l.pronta) || comBlocos(e)));
   function linhaQuadro(l, n, ordem, blocos) {
-    const sub = modeloDe(l.pronta) ? modeloDe(l.pronta).sub : l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
+    const sub = modeloDe(l.pronta) ? modeloDe(l.pronta).sub : SUB_FIXO[l.pronta] || (l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
       : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
-        : `${n(l.sensores.length)}.`;
-    // 1.52.0: o Tempo e o Placar só têm o que editar com os blocos (em qual fica): sem eles, a linha não abre
-    const abre = blocos || !['placar', 'tempo'].includes(l.pronta);
+        : `${n(l.sensores.length)}.`);
+    // 1.52.0: o Tempo só tem o que editar com os blocos (em qual fica): sem eles, a linha não abre; 1.76.0: o Placar tem o tamanho
+    const abre = blocos || (l.pronta !== 'tempo' && !FIXOS_CR.includes(l.pronta));
     const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span>${sub}</span>`;
     return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}">${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
         ${alca('qd', l.nome)}
@@ -1238,8 +1254,8 @@
     if (!Q || !Q.disponivel) return '';
     const blocos = comBlocos(e), qd = S.qd;
     const n = k => `${k} ${k === 1 ? 'sensor' : 'sensores'}`;
-    const bloco = ([b, nome, chave]) => {
-      const ls = listasQuadro(e, Q.listas).filter(l => (l.bloco || 'esquerda') === b), seg = Q[chave] || 60;
+    const bloco = ([b, nome]) => {
+      const ls = listasQuadro(e, Q.listas).filter(l => blocoDe(l.bloco) === b), seg = (Q.trocas || {})[b] || 60;
       // 1.56.0 (o dono: "3 de 3 colado ali com o texto, uma linha inteira só com um ícone"; "e claro as opções de retrair"): cada
       // bloco como os grupos da família, o ícone num quadrado, o nome, quantos aparecem e de quanto em quanto troca; fecha pelo
       // título, e o aparelho lembra
@@ -1281,12 +1297,16 @@
         ${escolha}
         ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
-          <div class="chips-tempo" role="radiogroup" aria-label="Bloco na Tela cheia">${BLOCOS_Q.map(([b, nome]) => `<button role="radio" aria-checked="${qd.bloco === b}" class="chip${qd.bloco === b ? ' on' : ''}" data-a="qd-bloco" data-v="${b}">${ic('colunas', 'ic-s')}${b === 'meio' ? 'Meio' : 'Esquerda'}</button>`).join('')}</div></div>` : ''}
+          <div class="qd-grade" role="radiogroup" aria-label="Bloco na Tela cheia">${[['cima', 'Em cima'], ['meio', 'No meio'], ['baixo', 'Embaixo']].map(([r, rn]) => `<span class="qd-grade-l">${rn}</span>
+            <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('colunas', 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div>` : ''}
         ${SEM_ESTILO.includes(pronta) ? '' : `<div class="campo" id="qd-estilo">${tituloLinha('layers', 'Como mostrar')}
           <div class="chips-tempo" role="radiogroup" aria-label="Como mostrar">${[['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div></div>
         <div class="campo" id="qd-colunas">${tituloLinha('colunas', 'Colunas')}
           <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}
-        ${pronta === 'placar' || pronta === 'tempo' || modelo ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
+        ${pronta === 'placar' ? `<div class="campo" id="qd-tamanho">${tituloLinha('layers', 'Tamanho')}
+          <div class="chips-tempo" role="radiogroup" aria-label="Tamanho">${[['conforto', 'Confortável', 'list-checks'], ['compacto', 'Compacto', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${(qd.tamanho || 'conforto') === v}" class="chip${(qd.tamanho || 'conforto') === v ? ' on' : ''}" data-a="qd-tamanho" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
+          <span class="dica">O compacto cabe num quadro menor.</span></div>` : ''}
+        ${pronta === 'placar' || pronta === 'tempo' || FIXOS_CR.includes(pronta) || modelo ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
           <div class="chips-tempo" role="radiogroup" aria-label="Sensores">${[['auto', 'Automático'], ['escolher', 'Escolher']].map(([m, t]) => `<button role="radio" aria-checked="${(m === 'auto') === !!auto}" class="chip${(m === 'auto') === !!auto ? ' on' : ''}" data-a="qd-modo" data-v="${m}">${ic(m === 'auto' ? 'zap' : 'check', 'ic-s')}${t}</button>`).join('')}</div>
           ${auto ? `<span class="dica">${autoLista.length ? 'Os aparelhos da Energia do Home Assistant, os mesmos do Energy flow:' : 'Todos os sensores de potência (a Energia do Home Assistant não tem aparelhos com potência).'}</span>${autoLista.length ? lista(autoLista) : ''}` : ''}</div>` : ''}
         ${auto ? '' : `<div class="campo">${tituloLinha('layers', `Sensores (${qd.sensores.length} de ${teto})`)}
@@ -1300,14 +1320,14 @@
 
   const quadroDe = () => {
     const Q = S.e.quadro;
-    return { ligado: Q.ligado, segundos: Q.segundos, segundos_meio: Q.segundos_meio || 60, listas: Q.listas.map(l => ({ ...l, sensores: l.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })) })) };
+    return { ligado: Q.ligado, segundos: Q.segundos, trocas: { ...(Q.trocas || {}) }, listas: Q.listas.map(l => ({ ...l, sensores: l.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })) })) };
   };
   let qdEspera = null;
   function buscarSensores(q) {
     clearTimeout(qdEspera);
     qdEspera = setTimeout(async () => {
       try {
-        const pot = S.qd && S.qd.pronta && S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo';
+        const pot = S.qd && S.qd.pronta && S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo' && !FIXOS_CR.includes(S.qd.pronta);
         const r = await fetch('api/quadro/sensores?q=' + encodeURIComponent(q || '') + (pot ? '&tipo=potencia' : ''), { cache: 'no-store' }).then(ok);
         if (!S.qd || (S.qdBusca || '') !== (q || '')) return;
         S.qdAchados = r.sensores || [];
@@ -1322,22 +1342,26 @@
      {painel: "pronto", blocos: 2}), os dois blocos de uma vez ({blocos: {esquerda, meio}}; o Placar vai como {placar: true};
      {blocos: null}, o quadro desligado: o painel de sempre), cada um no seu tempo; as setas do painel passam de lista
      ({painel: "quadro", bloco, passo}) e o Placar só entra quando a CronologIA tem um para mostrar ({painel: "placar", tem}). */
-  const QD = { paginas: [], ligado: false, i: { esquerda: 0, meio: 0 }, seg: { esquerda: 60, meio: 60 }, pede: null, troca: {}, blocos2: false, placar: true };
-  const doBloco = b => QD.paginas.filter(p => (p.bloco || 'esquerda') === b && (!p.placar || (QD.blocos2 && QD.placar)));
+  // 1.76.0: os nove blocos só com a CronologIA que diz {blocos: 9} (blocos9; os fixos dela, A seguir, Depois, Tarefas do dia e a
+  // folha, entram só quando ela diz que têm o que mostrar, tem); com uma de antes ({blocos: 2}), o de baixo da esquerda e o do meio
+  const zeros = v => Object.fromEntries(BLOCOS_IDS.map(b => [b, v]));
+  const QD = { paginas: [], ligado: false, i: zeros(0), seg: zeros(60), pede: null, troca: {}, blocos2: false, blocos9: false, placar: true, tem: {} };
+  const doBloco = b => QD.paginas.filter(p => blocoDe(p.bloco) === b && (!p.placar || (QD.blocos2 && QD.placar)) && (!p.fixo || (QD.blocos9 && QD.tem[p.fixo] !== false)));
   function paginaDe(b) {
     const ps = doBloco(b);
     if (!ps.length) return null;
     const k = ((QD.i[b] % ps.length) + ps.length) % ps.length, p = ps[k];
-    return { titulo: p.titulo, ...(p.placar ? { placar: true } : { linhas: p.linhas }), ...(p.tempo ? { tempo: p.tempo } : {}), n: k + 1, de: ps.length,
+    return { titulo: p.titulo, ...(p.fixo ? { fixo: p.fixo } : p.placar ? { placar: true, ...(p.tamanho === 'compacto' ? { tamanho: 'compacto' } : {}) } : { linhas: p.linhas }), ...(p.tempo ? { tempo: p.tempo } : {}), n: k + 1, de: ps.length,
       ...(p.estilo ? { estilo: p.estilo, ic: p.ic } : {}), ...(p.colunas ? { colunas: p.colunas } : {}) };  // 1.73.0: o modo e as colunas, para a CronologIA
   }
   function mandarQuadro() {
     const q = $('#painel');
     if (!S.cheia || !q || !q.contentWindow) return;
     let msg;
-    if (QD.blocos2) msg = { blocos: QD.ligado ? { esquerda: paginaDe('esquerda'), meio: paginaDe('meio') } : null };
+    if (QD.blocos9) msg = { blocos: QD.ligado ? Object.fromEntries(BLOCOS_IDS.map(b => [b, paginaDe(b)])) : null };
+    else if (QD.blocos2) msg = { blocos: QD.ligado ? { esquerda: paginaDe('esq_baixo'), meio: paginaDe('meio_baixo') } : null };
     else {  // uma CronologIA de antes: só o bloco da esquerda, sem o Placar
-      const p = QD.ligado ? paginaDe('esquerda') : null;
+      const p = QD.ligado ? paginaDe('esq_baixo') : null;
       msg = { quadro: p && !p.placar ? p : null };
     }
     try { q.contentWindow.postMessage(msg, location.origin); } catch (err) { /* fechou */ }
@@ -1347,8 +1371,8 @@
     try {
       const r = await fetch('api/quadro', { cache: 'no-store' }).then(ok);
       QD.ligado = !!r.ligado; QD.paginas = r.ligado ? r.paginas || [] : [];
-      const seg = { esquerda: r.segundos || 60, meio: r.segundos_meio || 60 };
-      if (seg.esquerda !== QD.seg.esquerda || seg.meio !== QD.seg.meio) { QD.seg = seg; armarQuadro(); }
+      const seg = Object.fromEntries(BLOCOS_IDS.map(b => [b, (r.trocas || {})[b] || 60]));
+      if (BLOCOS_IDS.some(b => seg[b] !== QD.seg[b])) { QD.seg = seg; armarQuadro(); }
     } catch (err) { /* fica o de antes */ }
     mandarQuadro();
   }
@@ -1356,16 +1380,17 @@
     clearInterval(QD.troca[b]);
     QD.troca[b] = S.cheia ? setInterval(() => { QD.i[b] += 1; mandarQuadro(); }, QD.seg[b] * 1000) : null;
   }
-  function armarQuadro() { armarBloco('esquerda'); armarBloco('meio'); }
+  function armarQuadro() { BLOCOS_IDS.forEach(armarBloco); }
   function passarQuadro(b, passo) {  // as setas ‹ › do painel: a lista de antes ou a próxima, e o tempo conta de novo
-    if (!['esquerda', 'meio'].includes(b) || ![1, -1].includes(passo)) return;
+    b = blocoDe(b);  // uma CronologIA de antes diz esquerda ou meio
+    if (![1, -1].includes(passo)) return;
     QD.i[b] += passo;
     mandarQuadro(); armarBloco(b);
   }
   function quadroNaCheia(on) {
-    clearInterval(QD.pede); clearInterval(QD.troca.esquerda); clearInterval(QD.troca.meio);
-    QD.pede = null; QD.troca = {}; QD.i = { esquerda: 0, meio: 0 };
-    if (!on) { QD.blocos2 = false; return; }
+    clearInterval(QD.pede); Object.values(QD.troca).forEach(clearInterval);
+    QD.pede = null; QD.troca = {}; QD.i = zeros(0);
+    if (!on) { QD.blocos2 = false; QD.blocos9 = false; QD.tem = {}; return; }
     QD.pede = setInterval(pedirQuadro, 20000);
     armarQuadro(); pedirQuadro();
   }
@@ -1646,9 +1671,10 @@
     if (d.painel === 'conversa') alternarConversa();
     else if (d.painel === 'sair') cheia(false);
     else if (d.painel === 'pronto') {
-      if (d.blocos === 2) { QD.blocos2 = true; QD.placar = d.placar !== false; }
+      if (d.blocos >= 2) { QD.blocos2 = true; QD.blocos9 = d.blocos >= 9; QD.placar = d.placar !== false; QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; }
       contarAoPainel(); mandarQuadro();
-    } else if (d.painel === 'placar') { QD.placar = !!d.tem; mandarQuadro(); } else if (d.painel === 'quadro') passarQuadro(d.bloco, d.passo);
+    } else if (d.painel === 'placar') { QD.placar = !!d.tem; mandarQuadro(); }
+    else if (d.painel === 'fixos') { QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; mandarQuadro(); }  // 1.76.0 else if (d.painel === 'quadro') passarQuadro(d.bloco, d.passo);
     else if (d.painel === 'lugar') aplicarLugar(d);
     else if (d.painel === 'pedir') pedirDoPainel(d.texto);
   });
@@ -2521,7 +2547,7 @@
       const q = quadroDe(); q.ligado = !q.ligado; S.qd = null;
       await acao('config', { quadro: q }, q.ligado ? 'Quadro ligado' : 'Quadro desligado');
     } else if (a === 'qd-tempo') {
-      const q = quadroDe(); q[el.dataset.b === 'meio' ? 'segundos_meio' : 'segundos'] = Number(el.dataset.v);
+      const q = quadroDe(); q.trocas[el.dataset.b] = Number(el.dataset.v);
       S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: false };
       await acao('config', { quadro: q }, 'Salvo');
     } else if (a === 'qd-tempo-outro') {  // 1.59.0: o Outro abre o campo dos segundos
@@ -2530,7 +2556,7 @@
     } else if (a === 'qd-tempo-salvar') {
       const n = Number(($(`#qd-outro-${el.dataset.b}`) || {}).value);
       if (!Number.isInteger(n) || n < 5 || n > 3600) { toast('Escolha de 5 a 3600 segundos.'); return; }
-      const q = quadroDe(); q[el.dataset.b === 'meio' ? 'segundos_meio' : 'segundos'] = n;
+      const q = quadroDe(); q.trocas[el.dataset.b] = n;
       await acao('config', { quadro: q }, `Troca a cada ${tempoTxt(n)}`);
     } else if (a === 'qd-bloco-dobra') {  // 1.56.0: o bloco do Quadro fecha pelo título
       const F = fechadas(), k = el.dataset.v;
@@ -2541,6 +2567,8 @@
       if (S.qd) { S.qd.bloco = el.dataset.v; render(); }
     } else if (a === 'qd-estilo') {  // 1.73.0: Linhas ou Cartões; as colunas voltam às de início do estilo
       if (S.qd && S.qd.estilo !== el.dataset.v) { S.qd.estilo = el.dataset.v; S.qd.colunas = el.dataset.v === 'cartoes' ? 2 : 1; render(); }
+    } else if (a === 'qd-tamanho') {  // 1.76.0: o Placar compacto ou confortável
+      if (S.qd) { S.qd.tamanho = el.dataset.v === 'compacto' ? 'compacto' : ''; render(); }
     } else if (a === 'qd-colunas') {
       if (S.qd) { S.qd.colunas = Number(el.dataset.v); render(); }
     } else if (a === 'qd-modo') {
@@ -2554,13 +2582,14 @@
       if (l) { l.ligada = !l.ligada; await acao('config', { quadro: q }, l.ligada ? 'No quadro' : 'Fora do quadro'); }
     } else if (a === 'qd-nova' || a === 'qd-editar') {
       const l = a === 'qd-editar' ? S.e.quadro.listas.find(x => x.id === el.dataset.v) : null;
-      S.qd = l ? { id: l.id, nome: l.nome, pronta: l.pronta || '', bloco: l.bloco || 'esquerda', modo: l.sensores.length ? 'escolher' : 'auto', ligada: l.ligada, sensores: l.sensores.map(s => ({ ...s })) }
-        : { id: '', nome: '', pronta: '', bloco: 'esquerda', ligada: true, sensores: [] };
+      S.qd = l ? { id: l.id, nome: l.nome, pronta: l.pronta || '', bloco: blocoDe(l.bloco), modo: l.sensores.length ? 'escolher' : 'auto', ligada: l.ligada, sensores: l.sensores.map(s => ({ ...s })) }
+        : { id: '', nome: '', pronta: '', bloco: 'esq_baixo', ligada: true, sensores: [] };
       [S.qd.estilo, S.qd.colunas] = estiloDe(l || {});  // 1.73.0
+      S.qd.tamanho = l && l.tamanho === 'compacto' ? 'compacto' : '';  // 1.76.0
       S.qd.orig = sigQd(S.qd);  // 1.60.0
       S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
       render();
-      if (S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo') buscarSensores('');
+      if (S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo' && !FIXOS_CR.includes(S.qd.pronta)) buscarSensores('');
     } else if (a === 'qd-modelo') {  // 1.68.0: no Novo quadro, um quadro pronto ou Meus sensores
       const m = modeloDe(el.dataset.v);
       if (S.qd) { S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; [S.qd.estilo, S.qd.colunas] = estiloDe({ pronta: S.qd.pronta }); render(); }
@@ -2577,8 +2606,9 @@
       if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
       else {
         const sens = qd.pronta && qd.modo !== 'escolher' ? [] : qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) }));
-        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), nome: qd.nome.trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}), bloco: qd.bloco || 'esquerda', ligada: qd.ligada !== false, sensores: sens,
-          ...(SEM_ESTILO.includes(qd.pronta) ? {} : { estilo: qd.estilo, colunas: qd.colunas }) };  // 1.73.0 (o servidor guarda só o que não é o de início)
+        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), nome: qd.nome.trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}), bloco: blocoDe(qd.bloco), ligada: qd.ligada !== false, sensores: sens,
+          ...(SEM_ESTILO.includes(qd.pronta) ? {} : { estilo: qd.estilo, colunas: qd.colunas }),  // 1.73.0 (o servidor guarda só o que não é o de início)
+          ...(qd.pronta === 'placar' && qd.tamanho === 'compacto' ? { tamanho: 'compacto' } : {}) };  // 1.76.0
         const i = q.listas.findIndex(l => l.id === qd.id);
         if (i >= 0) q.listas[i] = nova; else q.listas.push(nova);
       }

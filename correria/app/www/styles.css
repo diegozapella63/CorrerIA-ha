@@ -798,6 +798,9 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 /* 1.47.0: o Quadro da Tela cheia, em Configurações › Opções › Tela cheia: as listas (o Editar e a chave), o editor (os
    sensores escolhidos, com subir e tirar, e os achados para adicionar) */
 .chips-tempo.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 1.76.0: o bloco na Tela cheia, numa grade 3x3 (a linha: em cima, no meio, embaixo; a coluna: esquerda, meio, direita) */
+.qd-grade { display: grid; gap: 6px; }
+.qd-grade-l { font-size: 13px; color: var(--muted); margin-top: 4px; }
 .qd-lista > .qd-abre { min-width: 0; flex: 1; display: block; text-align: left; }
 .qd-lista > div.qd-abre { cursor: default; }
 .qd-lista .bt-icone { flex: none; }
@@ -877,6 +880,12 @@ ul.ag-placar .ag-pn { overflow: hidden; text-overflow: ellipsis; white-space: no
 ul.ag-placar .ag-bar { grid-column: auto; margin: 0; height: 10px; }
 ul.ag-placar b { font: 600 22px/1 var(--font-d); min-width: 2ch; text-align: right; }
 ul.ag-placar > li.lider .ag-pn { font-weight: 600; }
+/* 1.76.0: o Placar compacto (cabe num quadro menor): as linhas mais baixas e os pontos menores */
+.ag-pag.compacto ul.ag-placar { gap: 6px; }
+.ag-pag.compacto ul.ag-placar > li { gap: 8px; font-size: 14px; }
+.ag-pag.compacto ul.ag-placar .ag-bar { height: 6px; }
+.ag-pag.compacto ul.ag-placar b { font-size: 17px; }
+.ag-pag.compacto .ag-lider { margin-top: 6px; font-size: 13px; }
 .ag-lider, .ag-premio { margin: 12px 0 0; color: var(--text-2); font-size: 14.5px; }
 .ag-premio { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .ag-grade { display: grid; gap: 18px; margin-bottom: 18px; }
@@ -894,7 +903,7 @@ ul.qd-esc > li:first-child { border-top: 0; }
 .qd-achados { display: grid; gap: 8px; margin-top: 8px; }
 /* 1.68.0: no Novo quadro, os quadros prontos (e Meus sensores), um embaixo do outro; o escolhido na cor do app; no computador, dois por linha */
 .qd-prontos { display: grid; gap: 8px; }
-.qd-prontos .btn.rd-pronta { margin: 0; }
+.qd-prontos .btn.rd-pronta { margin: 0; justify-content: flex-start; text-align: left; }  /* 1.76.0 (o dono: "textos devem estar alinhados a esquerda"): o .btn:has(> .ic-s) centralizava */
 .qd-prontos .btn.rd-pronta.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .qd-prontos .btn.rd-pronta .ic-s { color: var(--accent-text); flex: none; }
 @media (min-width: 700px) { .qd-prontos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

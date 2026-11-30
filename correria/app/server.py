@@ -567,28 +567,31 @@ CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, l
 # x tempo"): o Quadro da Tela cheia também pela IA
 QUADRO_F = {"nome": "quadro", "titulo": "Quadro (Gráficos e Tela cheia)", "grava": False, "apaga": False,
             "descricao": "O Quadro do CorrerIA: as listas dos Gráficos e da Tela cheia (o Tempo, a energia, o Placar e as listas de sensores), "
-                         "na Tela cheia os dois blocos do painel que alternam as listas (o da esquerda e o do meio, onde fica o Placar da "
-                         "CronologIA), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
+                         "na Tela cheia os nove blocos do painel que alternam as listas (três colunas, cada uma com o bloco de cima, o do meio e o "
+                         "de baixo; A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar da CronologIA também são listas), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
             "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
 MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": True, "apaga": True,
-                  "descricao": "Muda o Quadro (as listas dos Gráficos e da Tela cheia): liga ou desliga na Tela cheia (ligado), o tempo de troca de cada bloco (segundos, o da esquerda, e "
-                               "segundos_meio, o do meio: 15, 30, 60, 120 ou 300) e uma lista pelo nome (lista): com sensores (os ids ou os nomes, "
-                               "até 8; uma lista que não existe é criada), bloco (esquerda ou meio), novo_nome, ligada (false tira do quadro sem "
+                  "descricao": "Muda o Quadro (as listas dos Gráficos e da Tela cheia): liga ou desliga na Tela cheia (ligado), o tempo de troca de um bloco (segundos "
+                               "com o bloco, de 5 a 3600) e uma lista pelo nome (lista): com sensores (os ids ou os nomes, "
+                               "até 8; uma lista que não existe é criada), bloco (um dos nove da Tela cheia: esq_cima, esq_meio, esq_baixo, meio_cima, "
+                               "meio_meio, meio_baixo, dir_cima, dir_meio, dir_baixo), novo_nome, ligada (false tira do quadro sem "
                                "apagar) ou apagar true. As listas prontas: Energia agora e Energia por cômodo (sensores: só os de potência, até 40; "
-                               "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo e o Placar (só mudam de bloco, ligam e desligam). "
+                               "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo, o Placar (e o tamanho: compacto ou conforto), "
+                               "A seguir, Depois, Tarefas do dia e a Folha do MemorIA (os da CronologIA: só mudam de bloco, ligam e desligam). "
                                "Os quadros prontos (o correria_quadro lista os que faltam: Clima da casa, Luzes acesas, Portas e janelas, Baterias "
                                "fracas e um de cada app ligado, como Tarefas, Agenda de hoje e Contas) entram com lista = o nome deles, sem sensores, "
                                "e saem com apagar true. estilo (linhas ou cartoes) e colunas (1, 2 ou 3) mudam como uma lista aparece; "
                                "o Ar-condicionado começa em cartões.",
                   "entrada": {"type": "object", "properties": {
                       "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
-                      "segundos_meio": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
+                      "segundos_meio": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG, "description": "O tempo do bloco de baixo do meio (o nome de antes)."},
                       "lista": {"type": "string", "description": "O nome da lista."},
                       "sensores": {"type": "array", "items": {"type": "string"}, "description": "Os sensores da lista, na ordem: o id (sensor.x) ou o nome."},
                       "automatico": {"type": "boolean", "description": "Numa lista pronta da energia: volta aos aparelhos da Energia do Home Assistant."},
                       "bloco": {"type": "string", "enum": list(quadro.BLOCOS)},
                       "estilo": {"type": "string", "enum": list(quadro.ESTILOS), "description": "Como a lista aparece: linhas ou cartoes."},
                       "colunas": {"type": "integer", "enum": list(quadro.COLUNAS)},
+                      "tamanho": {"type": "string", "enum": list(quadro.TAMANHOS), "description": "Só no Placar: compacto (cabe num quadro menor) ou conforto (o de sempre)."},
                       "novo_nome": {"type": "string"}, "ligada": {"type": "boolean"}, "apagar": {"type": "boolean"}}, "additionalProperties": False}}
 RONDAS_F = {"nome": "rondas", "titulo": "Rondas da casa", "grava": False, "apaga": False,
             "descricao": "As rondas do CorrerIA (os roteiros pelos apps: a da casa, por cômodo, a da semana, a das finanças…): quando foi a "
@@ -2833,7 +2836,7 @@ def quadro_paginas():
     c = ler_config()
     q, on = c["quadro"], c["quadro"]["ligado"] and c["quadros_on"]  # 1.60.0: os Quadros desligados, nada no painel
     est, mapa = quadro_estados() if on else ([], {})
-    return {"ligado": on, "segundos": q["segundos"], "segundos_meio": q["segundos_meio"],
+    return {"ligado": on, "trocas": q["trocas"],
             "paginas": _quadro_de(q, est, mapa) if on else []}
 
 
@@ -2954,7 +2957,7 @@ def agora_dados(pessoa, forcar=False):
     c = ler_config()
     q = c["quadro"]
     est, mapa = quadro_estados() if c["quadros_on"] else ([], {})
-    pags = _quadro_de(q, est, mapa, todas=True) if c["quadros_on"] else []  # 1.60.0: os Quadros desligados, nenhum
+    pags = [p for p in _quadro_de(q, est, mapa, todas=True) if not p.get("fixo")] if c["quadros_on"] else []  # 1.60.0: os Quadros desligados, nenhum; 1.76.0: os da CronologIA só na Tela cheia
     lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags))
     _guardar_apps(lista_apps)  # 1.68.0: os quadros prontos dos apps aproveitam
     pags =[dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]

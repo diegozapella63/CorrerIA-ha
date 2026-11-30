@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.76.0
+
+- **Tela cheia em nove blocos**: três colunas, cada uma com o bloco de cima, o do meio e o de baixo, e cada bloco troca de quadro no seu tempo. O que era fixo também virou quadro: **A seguir**, **Depois**, **Tarefas do dia** e a **Folha do MemorIA**, que você põe em qualquer bloco. De início fica tudo como estava. Precisa da CronologIA 1.145.0.
+- **Placar** compacto ou confortável (o de sempre): o compacto cabe num bloco menor.
+- **Novo quadro**: os textos dos quadros prontos começam na esquerda.
+
 ## 1.75.0
 
 - Pedir com todas as letras para criar uma coisa nova («adiciona tarefa para cancelar o cartão», «coloca pão na lista do mercado», «marca dentista sexta às 15h») já cria, sem o **Sim**. Na tela, o **Desfazer** embaixo volta.

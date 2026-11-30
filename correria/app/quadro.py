@@ -31,10 +31,22 @@ MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa 
 MAX_NOME = 40
 ID_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 FORA = ("person", "device_tracker", "zone", "update", "automation", "script", "scene", "tts", "stt", "conversation", "ai_task", "notify", "persistent_notification")
-PRONTAS = (("tempo", "Tempo"), ("energia", "Energia agora"), ("comodos", "Energia por cômodo"), ("placar", "Placar"))
-SEM_SENSORES = ("placar", "tempo")  # as prontas que não têm sensores para escolher
-BLOCOS = ("esquerda", "meio")
-BLOCO_PRONTA = {"placar": "meio"}  # onde cada pronta começa
+# 1.76.0 (o dono: "quero que tudo da parte de tela cheia vire blocos, até os que estão fixos hoje vão virar blocos (tarefas,
+# etc..)"; "já deixa os blocos padrões igual hoje"): o que era fixo no painel da CronologIA também é uma lista pronta (FIXOS:
+# ela desenha; aqui só se escolhe o bloco), e cada um começa onde estava
+PRONTAS = (("tempo", "Tempo"), ("energia", "Energia agora"), ("comodos", "Energia por cômodo"), ("placar", "Placar"),
+           ("aseguir", "A seguir"), ("depois", "Depois"), ("tarefasdia", "Tarefas do dia"), ("folha", "Folha do MemorIA"))
+FIXOS = ("aseguir", "depois", "tarefasdia", "folha", "placar")  # a CronologIA desenha (só na Tela cheia; o Placar também nos Gráficos)
+SEM_SENSORES = ("placar", "tempo", "aseguir", "depois", "tarefasdia", "folha")  # as prontas que não têm sensores para escolher
+# 1.76.0 (o dono: "criar também o bloco da direita"; "nas opções bloco inferior esquerdo, bloco superior esquerdo e por aí vai";
+# "e também vamos ter bloco do meio esquerdo… e bloco do meio da direita"): três colunas da Tela cheia, cada uma com o bloco
+# de cima, o do meio e o de baixo; cada bloco troca de lista no seu tempo
+BLOCOS = ("esq_cima", "esq_meio", "esq_baixo", "meio_cima", "meio_meio", "meio_baixo", "dir_cima", "dir_meio", "dir_baixo")
+NOME_BLOCO = {"esq_cima": "Superior esquerdo", "esq_meio": "Meio esquerdo", "esq_baixo": "Inferior esquerdo",
+              "meio_cima": "Superior do meio", "meio_meio": "Meio do meio", "meio_baixo": "Inferior do meio",
+              "dir_cima": "Superior direito", "dir_meio": "Meio direito", "dir_baixo": "Inferior direito"}
+BLOCO_ANTIGO = {"esquerda": "esq_baixo", "meio": "meio_baixo", "direita": "dir_baixo"}  # os dois blocos de antes da 1.76.0
+BLOCO_PRONTA = {"placar": "meio_baixo", "aseguir": "esq_cima", "depois": "esq_meio", "tarefasdia": "meio_cima", "folha": "dir_cima"}  # onde cada pronta começa
 DIAS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
 DIAS_TEMPO = 3  # a previsão em texto: hoje e os próximos dois dias
 DIAS_PREVISAO = 5  # 1.53.0: a previsão desenhada (o Agora e a Tela cheia): hoje e os próximos quatro
@@ -98,7 +110,10 @@ def sem_sensores(p):
 ESTILOS = ("linhas", "cartoes")
 ESTILO_PADRAO = {"ar": "cartoes"}  # o Ar-condicionado começa em cartões
 COLUNAS = (1, 2, 3)
-SEM_ESTILO = ("placar", "tempo", "energia")  # desenhadas do jeito delas (o placar, a previsão, a rosca)
+SEM_ESTILO = ("placar", "tempo", "energia", "aseguir", "depois", "tarefasdia", "folha")  # desenhadas do jeito delas (o placar, a previsão, a rosca, a CronologIA)
+# 1.76.0 (o dono: "criar do placar o modo compacto e o modo conforto, que é o atual, para se eu quiser usar em um quadro menor,
+# ele caber"): o tamanho do Placar; só o compacto fica guardado
+TAMANHOS = ("conforto", "compacto")
 
 
 # 1.73.0 (o dono: "revisa todos os modelos que fizemos de quadros para estar preparado para modo lista e modo cartão"): o
@@ -121,10 +136,16 @@ def estilo_de(l):
 
 
 def _pronta(p, n, ligada=True):
-    return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esquerda"), "ligada": ligada, "sensores": []}
+    return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esq_baixo"), "ligada": ligada, "sensores": []}
 
 
-PADRAO = {"ligado": True, "segundos": 60, "segundos_meio": 60, "listas": [_pronta(p, n) for p, n in PRONTAS]}
+PADRAO = {"ligado": True, "trocas": {b: 60 for b in BLOCOS}, "listas": [_pronta(p, n) for p, n in PRONTAS]}
+
+
+def bloco_de(v, pronta=""):
+    """O bloco guardado (também os nomes de antes da 1.76.0: esquerda, meio) ou o de início da lista."""
+    b = BLOCO_ANTIGO.get(v, v)
+    return b if b in BLOCOS else BLOCO_PRONTA.get(pronta, "esq_baixo")
 
 
 def _nome(v, falta):
@@ -156,27 +177,33 @@ def limpar(q):
         if not nome:
             continue
         vistos.add(lid)
-        bloco = l.get("bloco") if l.get("bloco") in BLOCOS else BLOCO_PRONTA.get(pronta, "esquerda")
+        bloco = bloco_de(l.get("bloco"), pronta)
         # 1.73.0: o estilo e as colunas, só quando diferentes dos de início da lista
         est, col = estilo_de(l) if pronta not in SEM_ESTILO else ("linhas", 1)
         padrao = estilo_de({"pronta": pronta})
         forma = {**({"estilo": est} if est != padrao[0] else {}), **({"colunas": col} if col != estilo_de({"pronta": pronta, "estilo": est})[1] else {})}
+        if pronta == "placar" and l.get("tamanho") == "compacto":  # 1.76.0
+            forma["tamanho"] = "compacto"
         listas.append({"id": lid, "nome": nome, **({"pronta": pronta} if pronta else {}), "bloco": bloco, "ligada": l.get("ligada") is not False, "sensores": sens, **forma})
     novo = not isinstance(q.get("listas"), list)
     for p, n in PRONTAS:
         if p not in vistos:  # 1.52.0: a pronta nova (o Tempo) chega desligada numa casa que já tinha o quadro
             listas.append(_pronta(p, n, novo or p != "tempo"))
-    seg = lambda v: v if seg_ok(v) else 60  # noqa: E731
-    return {"ligado": q.get("ligado") is not False, "segundos": seg(q.get("segundos")), "segundos_meio": seg(q.get("segundos_meio")), "listas": listas}
+    # 1.76.0: o tempo de cada bloco (os de antes: segundos, o de baixo da esquerda, e segundos_meio, o de baixo do meio)
+    t = q.get("trocas") if isinstance(q.get("trocas"), dict) else {}
+    antes = {"esq_baixo": q.get("segundos"), "meio_baixo": q.get("segundos_meio")}
+    trocas = {b: t[b] if seg_ok(t.get(b)) else antes[b] if seg_ok(antes.get(b)) else 60 for b in BLOCOS}
+    return {"ligado": q.get("ligado") is not False, "trocas": trocas, "listas": listas}
 
 
 def conferir(q):
     """O quadro que a tela manda: ValueError diz o que não vale (o limpar tiraria calado)."""
     if not isinstance(q, dict):
         raise ValueError("O quadro veio num formato que não vale.")
-    for k in ("segundos", "segundos_meio"):
-        if k in q and not seg_ok(q[k]):
-            raise ValueError(f"O tempo vai de {MIN_SEG} segundos a {MAX_SEG // 60} minutos.")
+    t = q.get("trocas", {})
+    tempos = [q[k] for k in ("segundos", "segundos_meio") if k in q] + (list(t.values()) if isinstance(t, dict) else [None])
+    if any(not seg_ok(v) for v in tempos) or (isinstance(t, dict) and any(b not in BLOCOS for b in t)):
+        raise ValueError(f"O tempo vai de {MIN_SEG} segundos a {MAX_SEG // 60} minutos.")
     listas = q.get("listas")
     if not isinstance(listas, list) or len(listas) > MAX_LISTAS:
         raise ValueError(f"Até {MAX_LISTAS} listas.")
@@ -184,12 +211,14 @@ def conferir(q):
     for l in listas:
         if not isinstance(l, dict):
             raise ValueError("Uma lista veio num formato que não vale.")
-        if "bloco" in l and l["bloco"] not in BLOCOS:
-            raise ValueError("Cada lista fica no bloco da esquerda ou no do meio.")
+        if "bloco" in l and l["bloco"] not in BLOCOS and l["bloco"] not in BLOCO_ANTIGO:
+            raise ValueError("Cada lista fica num dos nove blocos da Tela cheia.")
         if "estilo" in l and l["estilo"] not in ESTILOS:  # 1.73.0
             raise ValueError("Como mostrar: linhas ou cartões.")
         if "colunas" in l and (l["colunas"] not in COLUNAS or isinstance(l["colunas"], bool)):
             raise ValueError("Colunas: 1, 2 ou 3.")
+        if "tamanho" in l and l["tamanho"] not in TAMANHOS:  # 1.76.0
+            raise ValueError("Tamanho: conforto ou compacto.")
         if l.get("pronta") in MODELO:  # 1.68.0: um quadro pronto não tem sensores
             continue
         if l.get("pronta"):
@@ -665,7 +694,10 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None, apps=None):
         linhas, total = [], None
         so, nomes = ([s["id"] for s in l["sensores"]], {}) if l["sensores"] else auto
         if l.get("pronta") == "placar":
-            out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "placar": True})
+            out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "placar": True, **({"tamanho": "compacto"} if l.get("tamanho") == "compacto" else {})})
+            continue
+        if l.get("pronta") in FIXOS:  # 1.76.0: A seguir, Depois, Tarefas do dia e a folha: a CronologIA desenha a dela
+            out.append({"id": l["id"], "titulo": l["nome"], "bloco": l["bloco"], "fixo": l["pronta"]})
             continue
         if l.get("pronta") in MODELO:  # 1.68.0: os quadros prontos (apps: o agora de cada app, {app: {linhas, total}})
             linhas = linhas_modelo(l["pronta"], estados, mapa, apps)
@@ -762,9 +794,10 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
     auto = "os aparelhos da Energia do Home Assistant" if automatico(energia)[0] else "todos os sensores de potência"
     tempo = tempo_txt
     out = [f"Quadro (as listas dos Gráficos do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
-           f"dois blocos: o da esquerda troca de lista a cada {tempo(q['segundos'])} e o do meio (onde fica o Placar) a cada {tempo(q['segundos_meio'])}."]
-    for b, nome in (("esquerda", "Bloco da esquerda"), ("meio", "Bloco do meio")):
-        out.append(f"{nome}:")
+           "nove blocos (três colunas, cada uma com o de cima, o do meio e o de baixo); cada bloco troca de lista no seu tempo. "
+           "A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são da CronologIA e só aparecem na Tela cheia (o Placar também nos Gráficos)."]
+    for b in BLOCOS:
+        out.append(f"{NOME_BLOCO[b]} ({b}, troca a cada {tempo(q['trocas'][b])}):")
         for l in [l for l in q["listas"] if l["bloco"] == b] or [None]:
             if l is None:
                 out.append("- nenhuma lista")
@@ -774,6 +807,7 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
             pronta = " (quadro pronto)" if l.get("pronta") in MODELO else "" if not l.get("pronta") or l["pronta"] in SEM_SENSORES else \
                 f" (pronta, com {n} sensor{'es' if n != 1 else ''} escolhido{'s' if n != 1 else ''})" if n else f" (pronta, automática: {auto})"
             mostra = "o Placar da CronologIA" if l.get("pronta") == "placar" else \
+                "a CronologIA desenha, só na Tela cheia" if l.get("pronta") in FIXOS else \
                 "; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"
             out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")
     livres = modelos_texto(q, apps_ligados)
@@ -803,12 +837,14 @@ def mudar(q, args, estados):
     if "ligado" in args:
         q["ligado"] = args["ligado"] is True
         feito.append("quadro ligado" if q["ligado"] else "quadro desligado")
-    for k, onde in (("segundos", "na esquerda"), ("segundos_meio", "no meio")):
+    # 1.76.0: o tempo de um bloco (segundos com o bloco; sem ele, o de baixo da esquerda; segundos_meio, o de baixo do meio)
+    alvo = BLOCO_ANTIGO.get(args.get("bloco"), args.get("bloco"))
+    for k, b in (("segundos", alvo if alvo in BLOCOS else "esq_baixo"), ("segundos_meio", "meio_baixo")):
         if k in args:
             if not seg_ok(args[k]):
                 raise ValueError(f"{k}: de {MIN_SEG} a {MAX_SEG} segundos.")
-            q[k] = args[k]
-            feito.append(f"troca {onde} a cada {tempo_txt(args[k])}")
+            q["trocas"][b] = args[k]
+            feito.append(f"o bloco {NOME_BLOCO[b].lower()} troca a cada {tempo_txt(args[k])}")
     nome = " ".join(str(args.get("lista") or "").split())
     if nome:
         atual = next((l for l in q["listas"] if dobrar(l["nome"]) == dobrar(nome) or l["id"] == nome), None)
@@ -825,7 +861,7 @@ def mudar(q, args, estados):
             if m:
                 if len(q["listas"]) >= MAX_LISTAS:
                     raise ValueError(f"Já há {MAX_LISTAS} listas.")
-                atual = {"id": m[0], "nome": m[1], "pronta": m[0], "bloco": "esquerda", "ligada": True, "sensores": []}
+                atual = {"id": m[0], "nome": m[1], "pronta": m[0], "bloco": "esq_baixo", "ligada": True, "sensores": []}
                 q["listas"].append(atual)
                 feito.append(f"quadro pronto «{m[1]}» adicionado")
             if not atual:
@@ -864,10 +900,10 @@ def mudar(q, args, estados):
                 atual["nome"] = novo
                 feito.append(f"agora se chama «{novo}»")
             if "bloco" in args:
-                if args["bloco"] not in BLOCOS:
-                    raise ValueError("bloco: esquerda ou meio.")
-                atual["bloco"] = args["bloco"]
-                feito.append(f"«{atual['nome']}» no bloco {'da esquerda' if args['bloco'] == 'esquerda' else 'do meio'}")
+                if alvo not in BLOCOS:
+                    raise ValueError(f"bloco: {', '.join(BLOCOS)}.")
+                atual["bloco"] = alvo
+                feito.append(f"«{atual['nome']}» no bloco {NOME_BLOCO[alvo].lower()}")
             if "ligada" in args:
                 atual["ligada"] = args["ligada"] is True
                 feito.append(f"«{atual['nome']}» {'ligada' if atual['ligada'] else 'desligada'}")
@@ -885,8 +921,15 @@ def mudar(q, args, estados):
                     atual["colunas"] = args["colunas"]
                 e, c = estilo_de(atual)
                 feito.append(f"«{atual['nome']}» em {'cartões' if e == 'cartoes' else 'linhas'}, {c} coluna{'s' if c > 1 else ''}")
-    elif any(k in args for k in ("sensores", "novo_nome", "ligada", "apagar", "automatico", "bloco", "estilo", "colunas")):
+            if "tamanho" in args:  # 1.76.0: o Placar compacto ou confortável
+                if atual.get("pronta") != "placar":
+                    raise ValueError("tamanho vale só no Placar.")
+                if args["tamanho"] not in TAMANHOS:
+                    raise ValueError("tamanho: conforto ou compacto.")
+                atual["tamanho"] = args["tamanho"]
+                feito.append(f"«{atual['nome']}» {'compacto' if args['tamanho'] == 'compacto' else 'confortável'}")
+    elif any(k in args for k in ("sensores", "novo_nome", "ligada", "apagar", "automatico", "estilo", "colunas", "tamanho")) or ("bloco" in args and "segundos" not in args):
         raise ValueError("Falta a lista (o nome dela).")
     if not feito:
-        raise ValueError("Nada a mudar: mande ligado, segundos, segundos_meio ou uma lista (com sensores, automatico, bloco, novo_nome, ligada ou apagar).")
+        raise ValueError("Nada a mudar: mande ligado, segundos (com o bloco) ou uma lista (com sensores, automatico, bloco, novo_nome, ligada ou apagar).")
     return limpar(q), "Quadro: " + "; ".join(feito) + "."
