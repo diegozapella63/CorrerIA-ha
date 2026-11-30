@@ -560,7 +560,7 @@ ROTULO = {"image": "foto", "document": "arquivo", "audio": "áudio"}
 SEM_APP = "Ainda não há app ligado por aqui. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA."
 CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, lambda m: ha_texto("/template", {"template": m}),
                  recado=lambda para, msg, pessoa: mandar_recado(para, msg, pessoa),
-                 preco_kwh=lambda: kwh_do_gerencia())
+                 preco_kwh=lambda: kwh_do_gerencia(), expostos=lambda: assist_expostos())
 # 1.5.0: a casa do Home Assistant (o Assist) entra como mais um app, ligada de início (Configurações › Integrações › Casa)
 # 1.40.0 (o dono, às ferramentas que faltavam: "pode seguir neles"): as rondas também pela IA («tem ronda atrasada?»)
 # 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a cada
@@ -2631,6 +2631,32 @@ QUADRO_ENERGIA_EXEMPLO = {"device_consumption": [{"stat_consumption": "sensor.ch
 _energia_cache = {"t": 0.0, "v": None}
 
 
+# 1.74.0 (o dono: "a leitura não respeita o que está exposto ao Assist… pelo conector MCP, essas respostas vão para os
+# servidores do Claude, do ChatGPT ou do Gemini"): o que está exposto ao Assist (Configurações › Assistentes de voz › Expor),
+# pelo WebSocket (homeassistant/expose_entity/list: {exposed_entities: {id: {conversation: true|false, …}}}); guardado 60 s.
+# É o que a IA pode ler da casa (casa.Casa e o texto do Quadro). Sem a resposta do Home Assistant, erro: a leitura não sai.
+_expostos_cache = {"t": 0.0, "v": None}
+EXPOSTOS_SEG = 60
+
+
+def assist_expostos():
+    """Os ids expostos ao Assist; None fora do Home Assistant (no computador, sem filtro)."""
+    if not TOKEN:
+        return None
+    agora = time.time()
+    with TRAVA:
+        if _expostos_cache["v"] is not None and agora - _expostos_cache["t"] < EXPOSTOS_SEG:
+            return _expostos_cache["v"]
+    r = haws.comando(HA_WS, TOKEN, {"type": "homeassistant/expose_entity/list"}) or {}
+    lista = r.get("exposed_entities") if isinstance(r, dict) else None
+    if not isinstance(lista, dict):
+        raise casa.ErroCasa("O Home Assistant não disse o que está exposto ao Assist.")
+    v = frozenset(e for e, a in lista.items() if isinstance(a, dict) and a.get("conversation") is True)
+    with TRAVA:
+        _expostos_cache.update(t=agora, v=v)
+    return v
+
+
 def energia_prefs():
     """A Energia do Home Assistant (energy/get_prefs) e {sensor de energia: sensor de potência do mesmo aparelho} dos que
     não guardam a potência; sem o Home Assistant ou sem resposta, ({}, {})."""
@@ -2818,6 +2844,13 @@ def quadro_texto():
     if not ler_config()["quadros_on"]:
         return QUADROS_DESLIGADOS
     est, mapa = quadro_estados()
+    # 1.74.0: o texto vai para a IA (também pelo MCP): só o que está exposto ao Assist (a previsão do tempo fica)
+    try:
+        ok = assist_expostos()
+    except Exception as e:  # noqa: BLE001
+        raise ValueError(f"Não consegui ver o que está exposto ao Assist no Home Assistant ({str(e).rstrip('.')}).") from e
+    if ok is not None:
+        est = [x for x in est if x.get("entity_id") in ok or str(x.get("entity_id", "")).startswith("weather.")]
     q = ler_config()["quadro"]
     dos_apps = any(l.get("pronta") in quadro.MODELO and quadro.MODELO[l["pronta"]][3] for l in q["listas"])
     return quadro.texto(q, est, mapa, quadro_energia(est), tempo_previsao(est), quadro_apps() if dos_apps else None,

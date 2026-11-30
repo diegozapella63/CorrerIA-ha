@@ -240,7 +240,7 @@ class TestCasaNaHora(unittest.TestCase):
         self.assertEqual([x["ferramenta"] for x in r["feitos"]], ["casa_comando"], "para o Desfazer")
         self.assertEqual(r["apps"], ["Casa"])
         self.assertEqual(len(self.vistos), 1, "sem outra volta pela IA")
-        self.assertIn("casa_comando | faz na hora | Casa:", self.vistos[0])
+        self.assertIn("casa_comando | faz na hora (abrir, destrancar e o alarme esperam o sim) | Casa:", self.vistos[0])
         self.assertIn("casa_avisar | grava | Casa:", self.vistos[0], "o recado continua com o sim")
         self.assertIn("As marcadas \"faz na hora\"", self.vistos[0])
         # o Assist não achou: diz que não deu, sem o «Feito!»
@@ -439,3 +439,81 @@ class TestCasa141(unittest.TestCase):
             C.Casa(lambda c: [], self.post, print).usar("avisar", {"para": "Beto", "mensagem": "oi"})
         f = {x["nome"]: x for x in C.FERRAMENTAS}
         self.assertEqual((f["avisar"]["grava"], f["tempo"]["grava"], f["manutencao"]["grava"]), (True, False, False))
+
+
+class TestCasa174(unittest.TestCase):
+    """1.74.0 (o dono: "abre o portão pelo WhatsApp é executado na hora"; "a leitura não respeita o que está exposto ao
+    Assist… pelo conector MCP, essas respostas vão para os servidores do Claude, do ChatGPT ou do Gemini"): abrir, destrancar
+    e o alarme esperam o sim; a IA só lê o que está exposto ao Assist (o tempo, as atualizações e o backup valem para a casa toda)."""
+    EST = ESTADOS + [
+        {"entity_id": "lock.porta_da_frente", "state": "unlocked", "attributes": {"friendly_name": "Porta da frente"}},
+        {"entity_id": "alarm_control_panel.casa", "state": "disarmed", "attributes": {"friendly_name": "Alarme"}},
+        {"entity_id": "sensor.bateria_do_sensor", "state": "10", "attributes": {"friendly_name": "Bateria do sensor", "device_class": "battery", "unit_of_measurement": "%"}},
+        {"entity_id": "weather.casa", "state": "sunny", "attributes": {"friendly_name": "Previsão", "temperature": 28}},
+        {"entity_id": "update.core", "state": "on", "attributes": {"title": "Home Assistant Core", "installed_version": "1", "latest_version": "2"}},
+        {"entity_id": "automation.luz_da_noite", "state": "off", "attributes": {"friendly_name": "Luz da noite"}},
+        {"entity_id": "automation.alarme_ao_sair", "state": "off", "attributes": {"friendly_name": "Alarme ao sair"}},
+    ]
+    EXPOSTOS = {"light.luz_da_entrada", "light.sala", "climate.ar_do_quarto", "sensor.temperatura_da_sala", "cover.cortina", "automation.luz_da_noite"}
+
+    def casa(self, expostos):
+        return C.Casa(lambda caminho: self.EST, lambda c, corpo: {}, print, expostos=expostos)
+
+    def test_o_que_abre_a_casa_precisa_do_sim(self):
+        import ia as I
+        for p in ("abre o portão", "Abrir a garagem", "destranca a porta da frente", "desarma o alarme", "liga o alarme",
+                  "abre a fechadura", "mostra a câmera da garagem", "abra a porta", "desbloqueia o cofre", "liga o portão",
+                  "aperta o botão do portão", "abre a cortina e o portão", "abre a principal"):
+            self.assertTrue(C.precisa_sim(p), p)
+        for p in ("liga a luz do escritório", "apaga todas as luzes", "põe o ar em 23 graus", "fecha a cortina", "liga a TV da sala",
+                  "importante: liga o ventilador", "liga a luz da garagem", "abre a cortina da sala", "fecha o portão", ""):
+            self.assertFalse(C.precisa_sim(p), p)
+        f = {"grava": True, "direto": True, "app": {"app": "casa"}}
+        self.assertTrue(I.na_hora(f, {"pedido": "liga a luz"}))
+        self.assertFalse(I.na_hora(f, {"pedido": "abre o portão"}))
+        self.assertTrue(I.na_hora(f), "no catálogo, sem o pedido")
+        self.assertTrue(I.na_hora(f, "texto"), "argumentos fora do formato: o pedido falta e o Assist recusa")
+
+    def test_abrir_o_portao_espera_o_sim(self):
+        import ia as I
+        pedidos = []
+        casa = C.Casa(lambda c: ESTADOS, lambda c, corpo: pedidos.append(corpo) or assist("Portão aberto"), print)
+        f = F.Ferramentas(A.Apps(pasta_temp(), print, cache=0), print, casa=lambda: casa)
+        fila = [{"chamar": [{"ferramenta": "casa_comando", "argumentos": {"pedido": "abre o portão"}, "resumo": "Abrir o portão"}], "resposta": ""}]
+        r = I.Agente(f, lambda instr: fila.pop(0), print).responder([{"papel": "eu", "texto": "abre o portão"}], {"id": "person.ana", "nome": "Ana"}, "whatsapp", "WhatsApp")
+        self.assertEqual([p["ferramenta"] for p in r["pendente"]], ["casa_comando"])
+        self.assertIn("Abrir o portão", r["resposta"])
+        self.assertEqual(pedidos, [], "nada vai para o Assist antes do sim")
+
+    def test_so_le_o_que_esta_exposto(self):
+        c = self.casa(lambda: self.EXPOSTOS)
+        t = c.usar("estado", {"busca": "fechadura"})
+        self.assertNotIn("lock.porta_da_frente", t)
+        self.assertTrue(t.endswith(C.NOTA_EXPOR), t)
+        seg = c.usar("estado", {"tipo": "seguranca"})
+        self.assertNotIn("Alarme", seg)
+        self.assertNotIn("Porta da frente", seg)
+        self.assertTrue(seg.endswith(C.NOTA_EXPOR), seg)
+        self.assertNotIn("Bateria do sensor", c.usar("estado", {"tipo": "baterias"}))
+        self.assertIn("Luz da sala", c.usar("estado", {}))
+        self.assertNotIn("Porta da frente", c.usar("estado", {"ligados": True}))
+        h = c.usar("historico", {"busca": "porta da frente"})
+        self.assertTrue(h.startswith("Nada com") and h.endswith(C.NOTA_EXPOR), h)
+        # o tempo, as atualizações e o backup valem para a casa toda; as automações, só as expostas
+        self.assertIn("Agora (Previsão)", c.usar("tempo", {}))
+        m = c.usar("manutencao", {})
+        self.assertIn("Home Assistant Core: 1 → 2", m)
+        self.assertIn("Luz da noite", m)
+        self.assertNotIn("Alarme ao sair", m)
+        # fora do Home Assistant (sem o filtro), tudo, sem a nota
+        livre = self.casa(None)
+        self.assertIn("lock.porta_da_frente", livre.usar("estado", {"busca": "fechadura"}))
+        self.assertNotIn("exposto ao Assist", livre.usar("estado", {"busca": "garagem"}))
+        self.assertIn("Alarme ao sair", livre.usar("manutencao", {}))
+        self.assertIn("Porta da frente", self.casa(lambda: None).usar("estado", {"tipo": "seguranca"}), "None: sem filtro")
+
+        def falha():
+            raise OSError("caiu")
+        with self.assertRaises(C.ErroCasa) as e:
+            self.casa(falha).usar("estado", {})
+        self.assertIn("exposto ao Assist", str(e.exception), "sem saber o que está exposto, a leitura não sai")

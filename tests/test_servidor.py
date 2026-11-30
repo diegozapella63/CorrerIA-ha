@@ -137,8 +137,13 @@ class TestConfig(Base):
             self.assertEqual((texto, nomes), ("Feito!\n- Luz da entrada ligada", ["Casa"]))
             metodo, caminho, cab, corpo = ha.pedidos[-1]
             self.assertEqual((metodo, caminho, cab["Authorization"], corpo), ("POST", "/api/conversation/process", "Bearer t", {"text": "liga a luz da entrada", "language": "pt-BR", "agent_id": "conversation.home_assistant"}))
-            texto, _ = S.FERR.usar(S.FERR.achar("casa_estado"), {"busca": "entrada"}, {}, "Claude")
+            # 1.74.0: a leitura é só do que está exposto ao Assist (o assist_expostos, pelo WebSocket: TestExpostos174)
+            with mock.patch.object(S, "assist_expostos", lambda: frozenset({"light.entrada"})):
+                texto, _ = S.FERR.usar(S.FERR.achar("casa_estado"), {"busca": "entrada"}, {}, "Claude")
             self.assertEqual(texto, "- Luz da entrada: desligado (light.entrada)")
+            with mock.patch.object(S, "assist_expostos", lambda: frozenset()):
+                texto, _ = S.FERR.usar(S.FERR.achar("casa_estado"), {"busca": "entrada"}, {}, "Claude")
+            self.assertTrue(texto.startswith("Nada com “entrada”") and "exposto ao Assist" in texto, texto)
             S.salvar_config({"casa": False})
             self.assertEqual(S.estado()["casa"], {"ligado": False, "disponivel": True, "kwh_preco": 0, "kwh_gerencia": False})
             self.assertFalse(S.FERR.tem())

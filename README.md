@@ -2,7 +2,7 @@
 
 ![CorrerIA](correria/logo.png)
 
-Um App do Home Assistant que junta os apps da família num lugar só: a **Conversa** da própria tela, o **WhatsApp** (um contato da CorrerIA Code, pela API oficial do WhatsApp Business) e qualquer IA que aceite um **conector MCP**. Pergunte ("quanto gastei com mercado este mês?", "o que tem na agenda amanhã?") e peça ("lança 45 de mercado", "marca a tarefa do lixo como feita"): a IA usa as ferramentas de cada app, e as mudanças só acontecem com o seu **Sim**.
+Um App do Home Assistant que junta os apps da família num lugar só: a **Conversa** da própria tela, o **WhatsApp** (um contato da CorrerIA Code, pela API oficial do WhatsApp Business) e qualquer IA que aceite um **conector MCP**. Pergunte ("quanto gastei com mercado este mês?", "o que tem na agenda amanhã?") e peça ("lança 45 de mercado", "marca a tarefa do lixo como feita"): a IA usa as ferramentas de cada app, e as mudanças nos apps só acontecem com o seu **Sim**.
 
 <p align="center">
   <img src="docs/conversa.png" width="19%" alt="A Conversa com a IA: perguntar, lançar com o Sim e a agenda de amanhã">
@@ -14,13 +14,21 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
 
 ## O que tem
 
-- **Conversa**: perguntas e pedidos para todos os apps de uma vez, com fotos e PDFs (o app do assunto lê), o **Falar** e as perguntas prontas. Cada mudança mostra o que vai fazer e espera o **Sim**; o **Desfazer** volta atrás.
-- **Rondas**: um roteiro pronto pelos apps, **uma pergunta de cada vez**, com o que cada app já tem antes da pergunta. A **Ronda da casa** passa cômodo por cômodo (tarefas, rotinas, manutenções, itens, consumíveis, compras e o que ficou ligado); há também as do dia, da noite, da semana, do mês, das compras, da chegada das compras, das finanças, do patrimônio, das anotações, do lazer, dos aparelhos (o consumo, as luzes, a temperatura dos cômodos e as baterias, pelo Home Assistant) e da viagem. Dá para mudar qualquer uma, criar as suas e receber o aviso no celular quando uma ficar atrasada.
+- **Conversa**: perguntas e pedidos para todos os apps de uma vez, com fotos e PDFs (o app do assunto lê), o **Falar** e as perguntas prontas. Cada mudança nos apps mostra o que vai fazer e espera o **Sim**; o **Desfazer** volta atrás. Numa pergunta de decisão ("posso comprar uma TV nova?"), a IA junta o saldo, o inventário, os preços e a agenda.
+- **A casa**: "liga a luz da sala", "o que ficou ligado?" vão para o Assist do Home Assistant. A IA só vê e só muda o que está exposto ao Assist. Ligar, desligar e ajustar é feito na hora; abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme esperam o Sim. A IA também diz a previsão do tempo e conta o que uma luz ou um sensor fez num dia. Ela manda recados para o celular de alguém, depois do Sim.
+- **Rondas**: um roteiro pronto pelos apps, **uma pergunta de cada vez**, com o que cada app já tem antes da pergunta. A **Ronda da casa** passa cômodo por cômodo (tarefas, rotinas, manutenções, itens, consumíveis, compras e o que ficou ligado); há também as do dia, da noite, da semana, do mês, das compras, da chegada das compras, das finanças, do patrimônio, das anotações, do lazer, dos aparelhos (o consumo, as luzes, a temperatura dos cômodos e as baterias, pelo Home Assistant) e da viagem. Dá para fazer na tela ou pelo WhatsApp, mudar qualquer uma, criar as suas e receber o aviso no celular quando uma ficar atrasada.
+- **Gráficos**: o que vale agora na casa. O que cada app diz para hoje, o tempo, a energia (uma rosca com o total), o placar da CronologIA e os seus quadros. Sem a IA, o CorrerIA abre aqui.
+- **Quadros**: os seus sensores e quadros prontos (Clima da casa, Luzes acesas, Ar-condicionado, Baterias fracas, Remédios de hoje, Saldo e mês, Combustível…), em linhas ou em cartões. Aparecem nos Gráficos e na Tela cheia.
+- **Tela cheia**: num monitor ou tablet, o painel da CronologIA com a Conversa ao lado e os quadros trocando sozinhos. A linha **Pedir algo…** manda um pedido curto sem abrir a Conversa.
+- **Resumo do dia e da semana**: a IA lê os apps e manda um aviso curto para o celular de quem você escolher.
 - **WhatsApp**: as pessoas da casa conversam com os apps pelo WhatsApp, também por áudio e foto.
-- **Qualquer IA com MCP**: o conector, com login aprovado no painel do Home Assistant.
-- **A casa**: "apaga a luz da sala", "o que ficou ligado?" vão para o Assist do Home Assistant.
+- **Qualquer IA com MCP**: o conector, com login aprovado no painel do Home Assistant (pela porta 443 do roteador ou pelo túnel da Cloudflare).
 - **Memória da IA**: uma memória só, da casa, compartilhada por todos os apps.
-- **Tela cheia**: num monitor, o painel da CronologIA com a Conversa ao lado.
+- **Uso da IA**: quantas vezes o app chamou a IA, com os tokens estimados e o site onde ver o consumo.
+- **Sensores no Home Assistant**: o certificado e a conta do WhatsApp, para avisar numa automação.
+- **Dados**: exportar, backup na pasta share, importar, versões anteriores e começar do zero.
+
+A Tela cheia, as Rondas e os Quadros começam desligados: cada um liga em **Configurações › Opções**. Sem a IA, o CorrerIA continua com os Gráficos, a Tela cheia e o conector MCP.
 
 ## Instalação
 
@@ -45,7 +53,7 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
 | [InventarIA](https://github.com/diegozapella63/inventario-ha) | inventário da casa: cômodos, itens e valores |
 | [EconomIA](https://github.com/diegozapella63/economia-ha) | lista de compras com o melhor preço perto de casa |
 | [MemorIA](https://github.com/diegozapella63/memoria-ha) | cadernos de anotação que abrem na hora certa |
-| [OdisseIA](https://github.com/diegozapella63/OdisseIA) | filmes, séries e jogos: o que ver, jogar e onde |
+| [OdisseIA](https://github.com/diegozapella63/OdisseIA) | filmes, séries, jogos e livros: o que ver, jogar, ler e onde |
 
 ## Desenvolvimento
 

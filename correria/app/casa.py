@@ -13,7 +13,32 @@ APP = {"app": ID, "nome": "Casa", "assunto": "o Home Assistant: luzes, tomadas, 
        "ferramentas": "/interno", "rota": None, "anexos": [], "versao": ""}
 INSTRUCOES = ("para mudar algo da casa, casa_comando com o pedido em português, como a pessoa falou (\"liga a luz da "
               "entrada\"); para saber como algo está, casa_estado com o nome (\"luz da sala\", \"temperatura\") ou com o tipo "
-              "(energia, temperatura, luzes, seguranca, baterias, sem_resposta). Só vale o que está exposto ao Assist do Home Assistant.")
+              "(energia, temperatura, luzes, seguranca, baterias, sem_resposta). Você só vê e só muda o que está exposto ao Assist "
+              "do Home Assistant (a previsão do tempo, as atualizações e o backup valem para a casa toda). Ligar, desligar e "
+              "ajustar é feito na hora; abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme esperam o sim da pessoa.")
+# 1.74.0 (o dono: "abre o portão pelo WhatsApp é executado na hora"): o que abre a casa espera o sim, também pelo Assist.
+# Ligar e desligar continua na hora (1.69.0). O pedido é o texto que vai para o Assist, sem acento nem maiúscula.
+# Sempre: destrancar, destravar, desarmar, o alarme, a fechadura, o cofre, a sirene e as câmeras. Abrir: sim, menos só uma
+# cortina ou persiana. Ligar, apertar ou acionar o portão, a porta ou a garagem (o botão que abre): sim. "liga a luz da
+# garagem" não (a garagem ali é onde fica a luz).
+SEMPRE = re.compile(r"\b(destranc\w*|destrav\w*|desarm\w*|desbloque\w*|alarm\w*|fechadur\w*|cadead\w*|cofres?|sirenes?|cameras?)\b")
+ABRIR = re.compile(r"\babr\w*")
+CORTINA = re.compile(r"\b(cortinas?|persianas?|toldos?|venezianas?|blackout)\b")
+PORTA = re.compile(r"\b(portao|portoes|garage\w*|portas?|janelas?|portinhol\w*)\b")
+LIGA_PORTA = re.compile(r"\b(lig\w*|apert\w*|ativ\w*|acion\w*|puls\w*)\s+(o |os |a |as |no |na )?(botao (do |da )?)?(portao|portoes|garage\w*|portas?)\b")
+# 1.74.0 (o dono: "a leitura não respeita o que está exposto ao Assist… pelo conector MCP, essas respostas vão para os
+# servidores do Claude, do ChatGPT ou do Gemini"): o que a IA lê da casa também é só o que está exposto ao Assist
+NOTA_EXPOR = " A IA só vê o que está exposto ao Assist (Configurações › Assistentes de voz › Expor)."
+
+
+def precisa_sim(pedido):
+    """O pedido abre a casa (uma porta, o portão, a garagem, a fechadura) ou mexe no alarme: espera o sim."""
+    t = dobrar(pedido)
+    if SEMPRE.search(t):
+        return True
+    if ABRIR.search(t):
+        return not (CORTINA.search(t) and not PORTA.search(t))
+    return bool(LIGA_PORTA.search(t))
 AGENTE = "conversation.home_assistant"
 # o que dá para ver pelo casa_estado (sem a localização das pessoas)
 DOMINIOS = ("light", "switch", "fan", "cover", "climate", "lock", "sensor", "binary_sensor", "media_player", "vacuum", "input_boolean",
@@ -36,7 +61,8 @@ FERRAMENTAS = [
      "descricao": "Manda um pedido para o Assist do Home Assistant: ligar e desligar luzes e tomadas, abrir e fechar cortinas, "
                   "mudar a temperatura do ar, ligar uma cena ou um script, trancar a porta… Escreva o pedido em português, "
                   "como a pessoa falaria (\"liga a luz da entrada\", \"apaga todas as luzes da sala\"). Só mexe no que está "
-                  "exposto ao Assist.",
+                  "exposto ao Assist. Ligar, desligar e ajustar é feito na hora; abrir ou destrancar uma porta, o portão ou a "
+                  "garagem e mexer no alarme esperam o sim da pessoa.",
      "entrada": {"type": "object", "properties": {"pedido": {"type": "string", "description": "O pedido, como a pessoa falou."}},
                  "required": ["pedido"], "additionalProperties": False},
      # 1.69.0 (o dono: "para as coisas da casa não deve pedir autorização… se pedi para ligar, deve ligar e avisar que ligou"):
@@ -50,7 +76,8 @@ FERRAMENTAS = [
                   "nome). tipo: energia (o que gasta agora, em watts, do maior para o menor), temperatura (a temperatura e a umidade "
                   "de cada cômodo e o ar), luzes (as acesas, com o brilho e a cor), seguranca (as fechaduras, o alarme e as portas e "
                   "janelas abertas), baterias (as fracas, 20% ou menos) ou "
-                  "sem_resposta (o que o Home Assistant não alcança); cada linha diz o cômodo. Não mexe em nada.",
+                  "sem_resposta (o que o Home Assistant não alcança); cada linha diz o cômodo. Só o que está exposto ao Assist. "
+                  "Não mexe em nada.",
      "entrada": {"type": "object", "properties": {"busca": {"type": "string"},
                                                   "ligados": {"type": "boolean", "description": "Só o que está ligado, aberto ou destrancado."},
                                                   "comodo": {"type": "string", "description": "O cômodo (a área do Home Assistant)."},
@@ -64,7 +91,8 @@ FERRAMENTAS = [
                   "e fechou) e quanto tempo ficou ligada; num sensor de número, a mínima, a máxima e a média (a temperatura do quarto); "
                   "num medidor de energia, quanto gastou. busca: palavras do nome (\"porta da frente\", \"temperatura do quarto\"). "
                   "tipo energia (sem busca): o consumo de cada medidor de energia no dia, do maior para o menor, com o do dia anterior "
-                  "para comparar. dia: hoje (padrão), ontem ou AAAA-MM-DD (até 30 dias atrás). Não mexe em nada.",
+                  "para comparar. dia: hoje (padrão), ontem ou AAAA-MM-DD (até 30 dias atrás). Só o que está exposto ao Assist. "
+                  "Não mexe em nada.",
      "entrada": {"type": "object", "properties": {"busca": {"type": "string", "description": "Palavras do nome da coisa."},
                                                   "tipo": {"type": "string", "enum": ["energia"], "description": "O consumo de energia do dia."},
                                                   "dia": {"type": "string", "description": "hoje, ontem ou AAAA-MM-DD."}},
@@ -78,8 +106,9 @@ FERRAMENTAS = [
                  "additionalProperties": False},
      "grava": False, "apaga": False},
     {"nome": "manutencao", "titulo": "A casa em dia",
-     "descricao": "O que o Home Assistant tem para cuidar: as atualizações pendentes (com a versão), as automações desligadas e "
-                  "quando foi o último backup. Não mexe em nada: para atualizar, a pessoa usa as Configurações do Home Assistant.",
+     "descricao": "O que o Home Assistant tem para cuidar: as atualizações pendentes (com a versão), as automações desligadas "
+                  "(só as expostas ao Assist) e quando foi o último backup. Não mexe em nada: para atualizar, a pessoa usa as "
+                  "Configurações do Home Assistant.",
      "entrada": {"type": "object", "properties": {}, "additionalProperties": False},
      "grava": False, "apaga": False},
     {"nome": "avisar", "titulo": "Mandar um recado",
@@ -142,8 +171,11 @@ def ligado(s):
 
 
 class Casa:
-    def __init__(self, get, post, log, texto=None, recado=None, preco_kwh=None):
+    def __init__(self, get, post, log, texto=None, recado=None, preco_kwh=None, expostos=None):
         self.get, self.post, self.log = get, post, log  # get(caminho) e post(caminho, corpo): a API do Home Assistant
+        # 1.74.0: expostos() -> os ids expostos ao Assist (o que a IA pode ler), ou None: sem filtro (fora do Home Assistant)
+        self.expostos = expostos
+        self._filtrou = False
         self.texto = texto  # texto(modelo): o que o /api/template responde (as áreas, para o cômodo)
         self.preco_kwh = preco_kwh  # 1.44.0: preco_kwh() -> o preço do kWh em reais que a pessoa pôs (0: nenhum)
         self.recado = recado  # 1.41.0: recado(para, mensagem, de) -> texto (o servidor sabe os celulares de cada pessoa)
@@ -199,12 +231,29 @@ class Casa:
         feitos = [x.get("name") or x.get("id") for x in dados.get("success") or [] if isinstance(x, dict) and x.get("type") == "entity"]
         return (fala or "Feito.") + (f" ({', '.join(map(str, feitos[:8]))})" if feitos and not any(str(n) in fala for n in feitos) else "")
 
-    def _estados(self):
+    def _filtro(self):
+        """Os ids expostos ao Assist, ou None (sem filtro). Sem a resposta do Home Assistant, a leitura não sai."""
+        if not self.expostos:
+            return None
         try:
-            todos = self.get("/states")
+            v = self.expostos()
+        except Exception as e:  # noqa: BLE001
+            raise ErroCasa(f"Não consegui ver o que está exposto ao Assist no Home Assistant ({str(e).rstrip('.')}).") from e
+        return None if v is None else set(v)
+
+    def _estados(self, todos=False):
+        """Os estados do Home Assistant; de início, só os expostos ao Assist (todos: a casa toda, para o tempo e a manutenção)."""
+        try:
+            lista = self.get("/states")
         except Exception as e:  # noqa: BLE001
             raise ErroCasa(f"O Home Assistant não respondeu ({str(e).rstrip('.')}).") from e
-        return [s for s in todos or [] if isinstance(s, dict)]
+        lista = [s for s in lista or [] if isinstance(s, dict)]
+        ok = None if todos else self._filtro()
+        self._filtrou = ok is not None
+        return lista if ok is None else [s for s in lista if s.get("entity_id") in ok]
+
+    def _nota(self):
+        return NOTA_EXPOR if self._filtrou else ""
 
     def tempo(self, dias=None):
         """1.41.0: o tempo de agora (a primeira entidade weather.*) e a previsão de cada dia, pelo weather.get_forecasts."""
@@ -212,7 +261,7 @@ class Casa:
             n = max(1, min(7, int(dias))) if dias is not None else 3
         except (TypeError, ValueError):
             raise ErroCasa("dias: de 1 a 7.") from None
-        w = sorted((s for s in self._estados() if str(s.get("entity_id", "")).startswith("weather.") and s.get("state") not in ("unavailable", "unknown")),
+        w = sorted((s for s in self._estados(todos=True) if str(s.get("entity_id", "")).startswith("weather.") and s.get("state") not in ("unavailable", "unknown")),
                    key=lambda s: s["entity_id"])
         if not w:
             raise ErroCasa("Não há previsão do tempo no Home Assistant (Configurações › Dispositivos e serviços › Adicionar integração, uma de tempo).")
@@ -251,10 +300,12 @@ class Casa:
     def manutencao(self, agora=None):
         """1.41.0: as atualizações pendentes (update.* ligado), as automações desligadas e o último backup (os sensores do
         Backup do Home Assistant, sensor.backup_last_successful_automatic_backup)."""
-        todos = self._estados()
+        todos = self._estados(todos=True)
+        ok = self._filtro()
         nome = lambda s: str((s.get("attributes") or {}).get("friendly_name") or s.get("entity_id"))  # noqa: E731
         ups = sorted((s for s in todos if str(s.get("entity_id", "")).startswith("update.") and s.get("state") == "on"), key=lambda s: dobrar(nome(s)))
-        autos = sorted((nome(s) for s in todos if str(s.get("entity_id", "")).startswith("automation.") and s.get("state") == "off"), key=dobrar)
+        autos = sorted((nome(s) for s in todos if str(s.get("entity_id", "")).startswith("automation.") and s.get("state") == "off"
+                        and (ok is None or s.get("entity_id") in ok)), key=dobrar)
         linhas = [f"{len(ups)} {'atualização pendente' if len(ups) == 1 else 'atualizações pendentes'}" + (":" if ups else ".")]
         for s in ups[:12]:
             a = s.get("attributes") or {}
@@ -307,14 +358,11 @@ class Casa:
         return {e: a for e, a in mapa.items() if dobrar(a).strip() in quais}
 
     def estado(self, busca, ligados=False, comodo="", tipo=""):
-        try:
-            todos = self.get("/states")
-        except Exception as e:  # noqa: BLE001
-            raise ErroCasa(f"O Home Assistant não respondeu ({str(e).rstrip('.')}).") from e
+        todos = self._estados()
         mapa = self.areas() if (comodo or tipo) else None
         area = self.area_de(comodo, mapa) if comodo else None
         if tipo:
-            return por_tipo(tipo, todos if isinstance(todos, list) else [], mapa or {}, area, comodo)
+            return por_tipo(tipo, todos, mapa or {}, area, comodo, self._nota())
         # sem a área no Home Assistant, o cômodo vai na busca (pelo nome de cada coisa: «Luz da sala»)
         if comodo and area is None:
             busca = f"{busca} {comodo}".strip()
@@ -344,8 +392,8 @@ class Casa:
         if not achados:
             onde = f" em «{comodo}»" if comodo else ""
             if ligados:
-                return f"Nada ligado ou aberto{onde}."
-            return f"Nada com “{busca}” no Home Assistant." if busca else f"Nenhuma luz, tomada, cortina ou ar{onde} no Home Assistant."
+                return f"Nada ligado ou aberto{onde}.{self._nota()}"
+            return (f"Nada com “{busca}” no Home Assistant." if busca else f"Nenhuma luz, tomada, cortina ou ar{onde} no Home Assistant.") + self._nota()
         mais = len(achados) - MAX
         return "\n".join(achados[:MAX]) + (f"\n… e mais {mais}." if mais > 0 else "")
 
@@ -390,16 +438,12 @@ class Casa:
         ini = datetime.combine(d, hora_do_dia.min).replace(tzinfo=agora.tzinfo)
         fim = min(ini + timedelta(days=1), agora)
         nome_dia = "hoje" if d == agora.date() else "ontem" if d == agora.date() - timedelta(days=1) else d.strftime("%d/%m/%Y")
-        try:
-            todos = self.get("/states")
-        except Exception as e:  # noqa: BLE001
-            raise ErroCasa(f"O Home Assistant não respondeu ({str(e).rstrip('.')}).") from e
-        todos = [s for s in (todos if isinstance(todos, list) else []) if isinstance(s, dict)]
+        todos = self._estados()
         if tipo == "energia":
             med = [s for s in todos if str(s.get("entity_id", "")).startswith("sensor.") and (s.get("attributes") or {}).get("device_class") == "energy"
                    and (s.get("attributes") or {}).get("state_class") in ("total_increasing", "total")][:20]
             if not med:
-                return "Nenhum medidor de energia no Home Assistant (um sensor de energia que soma o consumo, em kWh)."
+                return "Nenhum medidor de energia no Home Assistant (um sensor de energia que soma o consumo, em kWh)." + self._nota()
             h = self._periodo(ini - timedelta(days=1), fim, [s["entity_id"] for s in med])
             linhas = []
             preco = self._preco()
@@ -433,7 +477,7 @@ class Casa:
             if all(any(t.startswith(x) for t in toks for x in (p, p[:-1] if p.endswith("s") else "") if x) for p in palavras):
                 achados.append(s)
         if not achados:
-            return f"Nada com “{busca}” no Home Assistant."
+            return f"Nada com “{busca}” no Home Assistant.{self._nota()}"
         if len(achados) > 3:
             return (f"{len(achados)} coisas com “{busca}”: diga qual. " + "; ".join(str((s.get('attributes') or {}).get('friendly_name') or s['entity_id']) for s in achados[:12])
                     + ("…" if len(achados) > 12 else "."))
@@ -555,8 +599,9 @@ def cor_da_luz(a):
     return next(nome for ate, nome in MATIZES if h < ate)
 
 
-def por_tipo(tipo, todos, mapa, area, comodo):
-    """O texto de uma visão pronta (tipo) da casa; area: {id: área} do cômodo pedido (None: o cômodo no nome)."""
+def por_tipo(tipo, todos, mapa, area, comodo, nota=""):
+    """O texto de uma visão pronta (tipo) da casa; area: {id: área} do cômodo pedido (None: o cômodo no nome); nota: o que
+    vai no fim de uma resposta vazia (1.74.0: que a IA só vê o que está exposto ao Assist)."""
     def vale(s):
         eid = str(s.get("entity_id", ""))
         if area is not None:
@@ -643,6 +688,6 @@ def por_tipo(tipo, todos, mapa, area, comodo):
                   if dom(s) in DOMINIOS and dom(s) not in fora and s.get("state") == "unavailable"]
         vazio = f"Tudo{onde} responde no Home Assistant."
     if not linhas:
-        return vazio
+        return vazio + nota
     mais = len(linhas) - MAX
     return "\n".join(linhas[:MAX]) + (f"\n… e mais {mais}." if mais > 0 else "")

@@ -551,6 +551,45 @@ class TestQuadros160(Base):
         self.assertIs(S.ler_config()["quadros_on"], False, "uma instalação nova começa sem os Quadros")
 
 
+class TestExpostos174(Base):
+    """1.74.0 (o dono: "a leitura não respeita o que está exposto ao Assist"): o que está exposto ao Assist, pelo WebSocket,
+    guardado um minuto; o texto do Quadro que vai para a IA, só com o que está exposto (a previsão do tempo fica)."""
+    def test_o_que_esta_exposto(self):
+        from unittest import mock
+        f = HAWSFalso(resultado={"exposed_entities": {"sensor.geladeira": {"conversation": True, "cloud.alexa": False},
+                                                      "lock.porta": {"conversation": False}, "sensor.chuveiro": {}}})
+        self.addCleanup(f.fechar)
+        S._expostos_cache.update(t=0.0, v=None)
+        self.addCleanup(S._expostos_cache.update, t=0.0, v=None)
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_WS", f.url):
+            self.assertEqual(S.assist_expostos(), frozenset({"sensor.geladeira"}))
+            S.assist_expostos()
+            self.assertEqual(len(f.cmds), 1, "guardado por um minuto")
+            self.assertEqual(f.cmds[0]["type"], "homeassistant/expose_entity/list")
+        g = HAWSFalso(resultado={"outra": 1})
+        self.addCleanup(g.fechar)
+        S._expostos_cache.update(t=0.0, v=None)
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_WS", g.url):
+            with self.assertRaises(S.casa.ErroCasa):
+                S.assist_expostos()
+        self.assertIsNone(S.assist_expostos(), "fora do Home Assistant, sem filtro")
+
+    def test_o_quadro_da_ia_so_com_o_exposto(self):
+        from unittest import mock
+        antes = S.quadro_texto()
+        self.assertIn("1,35 kW", antes)
+        todos = frozenset(x["entity_id"] for x in S.quadro_estados()[0] if isinstance(x, dict))
+        with mock.patch.object(S, "assist_expostos", lambda: todos):
+            self.assertEqual(S.quadro_texto(), antes, "tudo exposto: o mesmo texto")
+        with mock.patch.object(S, "assist_expostos", lambda: frozenset()):
+            self.assertNotIn("1,35 kW", S.quadro_texto(), "nada exposto: nenhum sensor")
+
+        def falha():
+            raise OSError("caiu")
+        with mock.patch.object(S, "assist_expostos", falha), self.assertRaisesRegex(ValueError, "exposto ao Assist"):
+            S.quadro_texto()
+
+
 class HAWSFalso:
     """1.50.0: um Home Assistant de mentira só com o WebSocket (o aperto de mão, a autenticação e um comando)."""
 

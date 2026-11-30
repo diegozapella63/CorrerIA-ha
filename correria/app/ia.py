@@ -9,6 +9,7 @@ import re
 import unicodedata
 from datetime import datetime
 
+import casa
 import ferramentas as F
 
 RODADAS = 4
@@ -77,10 +78,15 @@ def cortado(res):
 TIPO_NOME = {"image/jpeg": "foto JPG", "image/png": "imagem PNG", "image/webp": "imagem WebP", "application/pdf": "PDF"}
 
 
-def na_hora(f):
+def na_hora(f, args=None):
     """1.69.0 (o dono: "para as coisas da casa não deve pedir autorização, muito chato, se pedi para ligar, deve ligar e avisar
-    que ligou"): a gravação que o CorrerIA faz assim que a IA chama, sem o sim: só as da casa marcadas `direto` (o casa_comando)."""
-    return bool(f and f.get("grava") and f.get("direto") is True and (f.get("app") or {}).get("app") == "casa")
+    que ligou"): a gravação que o CorrerIA faz assim que a IA chama, sem o sim: só as da casa marcadas `direto` (o casa_comando).
+    1.74.0 (o dono: "abre o portão pelo WhatsApp é executado na hora"): um pedido que abre a casa ou mexe no alarme
+    (casa.precisa_sim) espera o sim, como as outras mudanças."""
+    if not (f and f.get("grava") and f.get("direto") is True and (f.get("app") or {}).get("app") == "casa"):
+        return False
+    pedido = args.get("pedido") if isinstance(args, dict) else ""
+    return not casa.precisa_sim(pedido or "")
 
 
 def catalogo(lista):
@@ -88,7 +94,7 @@ def catalogo(lista):
     for f in lista:
         ent = json.dumps(f["entrada"].get("properties") or {}, ensure_ascii=False, separators=(",", ":"))
         obrig = f["entrada"].get("required") or []
-        linhas.append(f"{f['id']} | {'faz na hora' if na_hora(f) else 'grava' if f['grava'] else 'lê'} | {f['app']['nome']}: {f['descricao']} | entrada: {ent}"
+        linhas.append(f"{f['id']} | {'faz na hora (abrir, destrancar e o alarme esperam o sim)' if na_hora(f) else 'grava' if f['grava'] else 'lê'} | {f['app']['nome']}: {f['descricao']} | entrada: {ent}"
                       + (f" | obrigatórios: {', '.join(obrig)}" if obrig else "")
                       + (f" | recebe o arquivo que a pessoa mandou ({', '.join(TIPO_NOME.get(t, t) for t in f['anexo'])}; não vai nos argumentos: o CorrerIA manda junto)" if f.get("anexo") else ""))
     return "\n".join(linhas)
@@ -291,10 +297,10 @@ class Agente:
                 continue
             # 1.69.0: a casa (o casa_comando) faz na hora, sem o sim, e a resposta diz o que o Home Assistant fez; uma ordem lida
             # num arquivo ou na internet não mexe na casa sem a pessoa (volta para o sim, como antes)
-            diretas = [(f, c) for f, c in gravar if na_hora(f)] if not leu_de_fora else []
+            diretas = [(f, c) for f, c in gravar if na_hora(f, c.get("argumentos"))] if not leu_de_fora else []
             feito_agora = ""
             if diretas:
-                gravar = [(f, c) for f, c in gravar if not na_hora(f)]
+                gravar = [(f, c) for f, c in gravar if not na_hora(f, c.get("argumentos"))]
                 linhas_d, falhou = [], False
                 for f, c in diretas[:MAX_ACOES]:
                     args = c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {}

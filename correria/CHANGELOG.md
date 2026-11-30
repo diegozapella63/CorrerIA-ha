@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.74.0
+
+- Abrir ou destrancar uma porta, o portão ou a garagem, e mexer no alarme, voltam a esperar o **Sim**, também pelo WhatsApp. Ligar, desligar e ajustar (a luz, o ar, a cortina) continua sendo feito na hora.
+- A IA só vê da casa o que está exposto ao Assist do Home Assistant, como já só mexia nisso: o estado das coisas, o histórico de um dia e os quadros que ela lê. Assim, uma fechadura ou um alarme fora do Assist não vai para a IA, nem pelo conector MCP. Para a IA ver um sensor (o consumo de energia, uma bateria), exponha ele em **Configurações › Assistentes de voz › Expor** no Home Assistant.
+- A previsão do tempo, as atualizações pendentes e o último backup continuam valendo para a casa toda.
+
 ## 1.73.0
 
 - Cada quadro tem **Como mostrar**: **Linhas** (como sempre, agora em 1, 2 ou 3 **Colunas**) ou **Cartões**, um cartão por item com o ícone, o número principal grande e o detalhe embaixo. O **Ar-condicionado** começa em cartões: o modo com o ícone animado (o floco gira no frio, a gota pulsa no seco), a temperatura escolhida e a de agora. Os outros quadros prontos também ficam bons nos cartões (a temperatura do Clima da casa, a bateria, o saldo).
