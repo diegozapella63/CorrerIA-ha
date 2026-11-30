@@ -1881,12 +1881,14 @@
         ${achadas ? '' : S.confirma === 'conv-todas' ? confirma('conv-apagar-todas', `Apagar ${L.length === 1 ? 'a conversa' : `as ${L.length} conversas`}?`, 'trash', 'Apagar todas')
           : `<div class="dados-acoes conv-todas"><button class="btn perigo" data-a="dados-pedir" data-v="conv-todas">${ic('trash', 'ic-s')}Apagar todas</button></div>`}`;
   }
+  // 1.74.1 (o dono, com o print da lateral com uma conversa só: "a opção de busca aqui deve estar sempre visivel"): o Procurar
+  // das conversas fica à vista com qualquer número delas, aqui e na barra lateral
   function telaConversas() {
     const L = S.ch.lista, q = semAcento(buscaTxt('conv'));
     if (q && !(S.convAchadas && S.convAchadas.q === q)) setTimeout(procurarConversas, 0);  // voltou à tela com algo escrito
     return `${topoTela('Conversas', 'Conversa')}<div class="conv-pag">
       <button class="btn nova larga" data-a="ch-nova">${ic('nova', 'ic-s')}Nova conversa</button>
-      ${L && L.length > 1 && !lateral() ? campoBusca('conv', 'Procurar nas conversas') : ''}<div id="conv-corpo">${listaConversas()}</div></div>`;
+      ${L && !lateral() ? campoBusca('conv', 'Procurar nas conversas') : ''}<div id="conv-corpo">${listaConversas()}</div></div>`;
   }
   // 1.61.0: só a lista é desenhada de novo (o campo da busca fica, com o teclado aberto)
   function pintarConversas() {
@@ -1941,7 +1943,7 @@
     el.innerHTML = `<div class="side-brand"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></div>
       <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha : !!t)}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
-      ${L.length > 1 || buscaTxt('conv') ? `<div class="side-busca">${campoBusca('conv', 'Procurar')}</div>` : ''}
+      <div class="side-busca">${campoBusca('conv', 'Procurar')}</div>
       <div class="side-lista" id="lado-corpo">${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
       <p class="side-foot">CorrerIA ${esc((S.e && S.e.versao) || '')}</p>`;
     if (fid) { const i = document.getElementById(fid); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) { /* sem cursor */ } } }

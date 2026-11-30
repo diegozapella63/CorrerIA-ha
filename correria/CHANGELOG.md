@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.74.1
+
+- O **Procurar** das conversas fica sempre à vista, também com uma conversa só: na barra lateral do computador e na tela Conversas.
+
 ## 1.74.0
 
 - Abrir ou destrancar uma porta, o portão ou a garagem, e mexer no alarme, voltam a esperar o **Sim**, também pelo WhatsApp. Ligar, desligar e ajustar (a luz, o ar, a cortina) continua sendo feito na hora.

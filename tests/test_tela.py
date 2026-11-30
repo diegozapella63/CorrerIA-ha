@@ -2847,11 +2847,13 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.abrir()
         self.pg.set_viewport_size({"width": 1280, "height": 900})
         self.pg.wait_for_selector("#lado .side-nav")
-        for t in ("lâmpada da sala", "itens da cozinha"):
+        for n, t in enumerate(("lâmpada da sala", "itens da cozinha"), 1):
             self.pg.click('#lado [data-a="ch-nova"]')
             self.pg.fill("#ch-txt", t)
             self.pg.keyboard.press("Enter")
             self.pg.wait_for_function("(t) => [...document.querySelectorAll('#lado .sl-nome')].some(e => e.textContent === t)", arg=t)
+            # 1.74.1 (o dono: "a opção de busca aqui deve estar sempre visivel"): já com uma conversa só
+            self.assertEqual(self.pg.locator("#lado #busca-conv").count(), 1, f"o Procurar com {n} conversa(s)")
         # a busca na lateral, sem a tela das Conversas
         self.assertEqual(self.pg.locator("#lado #busca-conv").count(), 1, "o campo de procurar na lateral")
         self.pg.fill("#lado #busca-conv", "cozinha")
