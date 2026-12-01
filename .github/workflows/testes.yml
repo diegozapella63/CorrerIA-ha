@@ -20,10 +20,14 @@ jobs:
       - name: Testes (falha também se algum for pulado)
         env:
           TZ: America/Sao_Paulo
+          COBERTURA_TELA: cobertura-tela  # a tela (www/app.js) medida nos testes que a desenham (tests/cobertura_tela.py)
         run: |
           set -o pipefail
           python -m unittest discover -s tests -t . -v 2>&1 | tee saida.txt
           ! tail -3 saida.txt | grep -q "skipped"
+      # só a medida, sem reprovar: o mínimo de 95% (linhas, caminhos e funções) entra quando a tela chegar lá
+      - name: Cobertura da tela (linhas, caminhos e funções do app.js)
+        run: python tools/cobertura_tela.py --juntar cobertura-tela --resumo "$GITHUB_STEP_SUMMARY"
       - name: Cobertura de linhas do servidor (mínimo 95%)
         env:
           TZ: America/Sao_Paulo

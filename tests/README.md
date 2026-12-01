@@ -11,8 +11,14 @@ Só biblioteca padrão, mais o **playwright** com o Chromium para a tela (`pip i
 **Cobertura**: o `tools/cobertura.py` (só biblioteca padrão, a mesma ferramenta do EconomIA) roda todos os testes com um
 rastreador ligado nos arquivos de `correria/app/*.py`, desde a importação, e mostra o % de cada um e as linhas que nenhum
 teste percorre (`--minimo 95` falha abaixo de 95%). O servidor da tela do `test_tela.py` roda numa thread do próprio teste,
-então entra na conta. Na 0.10.1, 99,6% das linhas (o GitHub exige 95%; só ficam de fora o `if __name__` e uns poucos ramos de defesa). A tela (`www/app.js`) não tem cobertura medida: o Playwright em
-Python não dá a cobertura do JavaScript; ela é conferida pelo `test_tela.py`, tela a tela.
+então entra na conta. Na 0.10.1, 99,6% das linhas (o GitHub exige 95%; só ficam de fora o `if __name__` e uns poucos ramos de defesa).
+
+**Cobertura da tela**: `python3 tools/cobertura_tela.py` (`--linhas`, `--funcoes`) roda os testes que desenham a tela no
+Chromium (`tests/test_tela*.py`) e mostra as linhas, os caminhos e as funções do `www/app.js` que eles percorrem. Quem mede
+é o `tests/cobertura_tela.py` (o mesmo nos apps em Python da família): com `COBERTURA_TELA=<pasta>`, cada página liga a
+cobertura do V8 pelo CDP (`Profiler.startPreciseCoverage`) e grava na pasta ao fechar; os caminhos são os blocos do V8 (cada
+lado de um if, de um `?:` e de um `||`, cada função), como o c8 e o `node --test` contam. No GitHub, o passo dos testes já
+mede (`COBERTURA_TELA`) e o `--juntar` só junta.
 
 | Arquivo | O que testa |
 |---|---|
