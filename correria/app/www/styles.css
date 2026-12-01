@@ -41,7 +41,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 button:disabled { opacity: .45; cursor: default; }
 a { color: var(--accent-text); }
 svg { display: block; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ic { width: 22px; height: 22px; flex: none; }
 .ic-s { width: 17px; height: 17px; flex: none; }
 
@@ -696,7 +696,6 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .side-todas { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 10px; border-radius: 10px; color: var(--danger, #d64545); font-size: 14px; font-weight: 500; }
 .side-todas:hover { background: var(--card-2); }
 .side-conv:hover .side-x, .side-x:focus-visible, .side-conv.on .side-x { opacity: 1; }
-.side-x:hover { background: var(--card-2); color: var(--danger, #d64545); }
 .side-vazio { margin: 0; padding: 6px 10px; color: var(--muted); font-size: 14px; }
 .side-foot { margin: auto 0 0; padding: 18px 10px 0; font-size: 13px; color: var(--muted); }
 /* 1.68.0 (o dono, com o print da barra lateral: "não deve criar scroll ali embaixo, na mensagem lá da conversa colocar ...
@@ -1135,3 +1134,12 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 36px; margin: -8px -10px -8px 4px; opacity: 1; pointer-events: auto; cursor: pointer; background: var(--muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; }
 .busca-rapida input::-webkit-search-cancel-button { display: none; }
+
+/* 1.82.0 (o PADROES.md, «O contorno do foco só com o teclado»; o dono: "percebi que o foco em vários campos fica muito
+   estranho"): o contorno só com o teclado (o data-foco="teclado" que o teclas.js põe no <html>), na cor do app, 2 px, com os
+   cantos do próprio elemento; nas linhas de lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de volta depois
+   de desenhar a tela (o voltarFoco), nada: o campo de texto fica só com a borda dele. */
+.linha:focus-visible, .conv:focus-visible, .conv-abrir:focus-visible, .side-link:focus-visible, .side-item:focus-visible,
+.side-conv:focus-visible, .side-nova:focus-visible, .side-todas:focus-visible { outline-offset: -2px; }
+html:not([data-foco="teclado"]) :focus-visible,
+html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }

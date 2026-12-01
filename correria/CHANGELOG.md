@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.82.0
+
+- No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas e da barra lateral. Um clique ou um toque não deixa mais o contorno em volta do que você tocou, também depois que a tela se redesenha.
+- Passar o mouse não pinta mais nada nas opções das caixas de seleção nem no X de uma conversa da barra lateral (só as linhas da barra lateral continuam com o fundo claro).
+
 ## 1.81.0
 
 - **Mais dez quadros prontos.** Da casa: **Rondas para fazer** (as rondas atrasadas e há quantos dias, com as Rondas ligadas), **Gás de hoje** (o consumo do dia e o do dia anterior) e **Energia solar** (o que os painéis geraram hoje, o que a casa usou do sol, o que foi para a rede e o que veio dela; só com o painel solar na Energia do Home Assistant). Dos apps: **Benefícios** (o que sobra de cada um e até quando; o vencido em vermelho) e **Gastos fora do padrão** (GerencIA), **Cupons** (EconomIA), **Por onde começar** (as tarefas que o Comece por aqui do ResolvIA já escolheu, sem gastar a IA de novo), **Próximos 7 dias** (os compromissos a partir de amanhã, sem os remédios e as rotinas) e **Quero jogar** e **Quero ler** (OdisseIA).
