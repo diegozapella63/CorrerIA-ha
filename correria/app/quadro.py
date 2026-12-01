@@ -117,6 +117,17 @@ MODELOS = (
     ("promocoes", "Promoções", "Os itens da lista em oferta agora.", "economia"),
     ("por_pessoa", "Quem faz o quê", "Quantas tarefas cada pessoa tem.", "resolvia"),
     ("lembretes", "Lembretes de hoje", "Os blocos que abrem hoje e a que horas.", "memoria"),
+    # 1.81.0 (o dono, à revisão dos quadros que ainda cabem: "Todos")
+    ("rondas", "Rondas para fazer", "As rondas atrasadas e há quantos dias.", ""),
+    ("gas_hoje", "Gás de hoje", "O consumo de gás do dia, e o do dia anterior.", ""),
+    ("solar", "Energia solar", "O que os painéis geraram hoje e o que foi para a rede.", ""),
+    ("beneficios", "Benefícios", "O que sobra de cada benefício e até quando.", "gerencia"),
+    ("fora_padrao", "Gastos fora do padrão", "O que veio mais caro, repetido ou grande no mês.", "gerencia"),
+    ("cupons", "Cupons", "Os cupons válidos, com o código e a validade.", "economia"),
+    ("comece", "Por onde começar", "As tarefas que o Comece por aqui escolheu.", "resolvia"),
+    ("semana", "Próximos 7 dias", "Os compromissos dos próximos dias.", "cronologia"),
+    ("quero_jogar", "Quero jogar", "Os jogos da lista da casa.", "odisseia"),
+    ("quero_ler", "Quero ler", "Os livros da lista da casa.", "odisseia"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
@@ -150,6 +161,14 @@ EXTRAS = {
     "promocoes": (("economia", "promocoes", {}),),
     "por_pessoa": (("resolvia", "por_pessoa", {}),),
     "lembretes": (("memoria", "lembretes_hoje", {}),),
+    # 1.81.0 (o Benefícios usa a mesma leitura das Milhas, gerencia:beneficios)
+    "beneficios": (("gerencia", "beneficios", {}),),
+    "fora_padrao": (("gerencia", "fora_do_padrao", {}),),
+    "cupons": (("economia", "cupons", {}),),
+    "comece": (("resolvia", "comece_por_aqui", {}),),
+    "semana": (("cronologia", "agenda", {"limite": 100}, "cronologia:agenda_semana"),),
+    "quero_jogar": (("odisseia", "buscar", {"situacao": "quero", "tipo": "jogo", "limite": 20}, "odisseia:buscar_jogos"),),
+    "quero_ler": (("odisseia", "buscar", {"situacao": "quero", "tipo": "livro", "limite": 20}, "odisseia:buscar_livros"),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -187,7 +206,10 @@ IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "bate
              "alertas": "sensor", "ar_casa": "vento", "agua_hoje": "umidade", "energia_mes": "energia", "internet": "sem_sinal",
              "celulares": "bateria", "plantas": "umidade", "campainha": "porta", "sol": "calor", "cambio": "dinheiro", "milhas": "dinheiro",
              "a_venda": "dinheiro", "quero_ver": "serie", "amanha": "evento", "gastos_mes": "dinheiro", "assinaturas": "conta",
-             "promocoes": "compras", "por_pessoa": "tarefa", "lembretes": "bloco"}
+             "promocoes": "compras", "por_pessoa": "tarefa", "lembretes": "bloco",
+             # 1.81.0
+             "rondas": "tarefa", "gas_hoje": "combustivel", "solar": "calor", "beneficios": "beneficio", "fora_padrao": "aviso",
+             "cupons": "beneficio", "comece": "tarefa", "semana": "evento", "quero_jogar": "jogo", "quero_ler": "livro"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
@@ -1228,6 +1250,162 @@ def _lembretes(texto):
              "cartao": {"ic": "bloco"}} for x in its][:MAX_SENSORES]
 
 
+# 1.81.0 (o dono, à revisão dos quadros que ainda cabem: "Todos")
+def fontes_solar(prefs):
+    """Da Energia do Home Assistant (energy/get_prefs): ([geração solar], [o que veio da rede], [o que foi para a rede]), os
+    medidores de cada um. A rede antiga tem flow_from/flow_to; a nova, stat_energy_from/stat_energy_to na própria fonte."""
+    sol, de, para = [], [], []
+    for s in (prefs or {}).get("energy_sources") or []:
+        if not isinstance(s, dict):
+            continue
+        if s.get("type") == "solar" and s.get("stat_energy_from"):
+            sol.append(s["stat_energy_from"])
+        elif s.get("type") == "grid":
+            de += [f["stat_energy_from"] for f in s.get("flow_from") or [] if isinstance(f, dict) and f.get("stat_energy_from")]
+            para += [f["stat_energy_to"] for f in s.get("flow_to") or [] if isinstance(f, dict) and f.get("stat_energy_to")]
+            de += [s["stat_energy_from"]] if s.get("stat_energy_from") else []
+            para += [s["stat_energy_to"]] if s.get("stat_energy_to") else []
+    return sol, de, para
+
+
+def _solar(d):
+    """Energia solar: {gerado, para_rede?, da_rede?, un} de hoje (o server.py soma o change de cada medidor no dia)."""
+    if not isinstance(d, dict) or _num(d.get("gerado")) is None:
+        return []
+    un, g, pr, dr = d.get("un") or "kWh", _num(d["gerado"]), _num(d.get("para_rede")), _num(d.get("da_rede"))
+    out = [{"nome": "Gerado hoje", "valor": f"{_br(g, 1)} {un}", "destaque": True}]
+    if pr is not None:
+        out += [{"nome": "Usado do sol", "valor": f"{_br(max(0.0, g - pr), 1)} {un}", "n": round(max(0.0, g - pr), 2)},
+                {"nome": "Foi para a rede", "valor": f"{_br(pr, 1)} {un}", "n": round(pr, 2)}]
+    if dr is not None:
+        out.append({"nome": "Veio da rede", "valor": f"{_br(dr, 1)} {un}", "n": round(dr, 2)})
+    return out
+
+
+def _rondas(d):
+    """Rondas para fazer: as atrasadas ([{ronda, nome, onde, dias, prazo}], as do aviso das rondas); a nunca feita primeiro."""
+    if not isinstance(d, list):
+        return []
+    its = sorted((x for x in d if isinstance(x, dict) and x.get("nome")), key=lambda x: -(x["dias"] if isinstance(x.get("dias"), int) else 10 ** 6))
+    if not its:
+        return [{"nome": "Nenhuma ronda atrasada", "valor": ""}]
+
+    def quando(x):
+        n = x.get("dias")
+        return "nunca feita" if not isinstance(n, int) else f"há {n} dia{'s' if n != 1 else ''}"
+    return [{"nome": str(x["nome"]) + (f" · {x['onde']}" if x.get("onde") else ""), "valor": quando(x), "tom": "atrasado", "cartao": {"ic": "tarefa"}}
+            for x in its][:MAX_SENSORES]
+
+
+def _beneficios(texto):
+    """Benefícios: a parte «Benefícios (nome | de onde | o que é | situação):» do gerencia_beneficios (em texto): o que sobra
+    de cada um e até quando; o vencido em vermelho."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    out, dentro = [], False
+    for linha in texto.splitlines():
+        t = linha.strip()
+        if t.startswith("Benefícios ("):
+            dentro = True
+            continue
+        if not t or t.endswith("):"):
+            dentro = False
+            continue
+        p = [x.strip() for x in t.split(" | ")]
+        if dentro and len(p) >= 4 and p[0]:
+            venc = "(vencido)" in p[3]
+            out.append({"nome": p[0], "valor": p[3].replace(" (vencido)", ""), **({"tom": "atrasado"} if venc else {}), "cartao": {"ic": "beneficio"}})
+    return out[:MAX_SENSORES] or [{"nome": "Nenhum benefício", "valor": ""}]
+
+
+def _fora_padrao(texto):
+    """Gastos fora do padrão: o gerencia_fora_do_padrao (em texto): o mais caro que o costume (com o quanto a mais), o que parece
+    repetido e a compra grande."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    out = []
+    for linha in texto.splitlines():
+        m = re.match(r"^- (.+): (R\$ .+|\d+ vezes de .+)$", linha.strip())
+        if not m:
+            continue
+        pct = re.search(r"\+(\d+)%\)", m.group(2))
+        out.append({"nome": m.group(1), "valor": m.group(2).split(" (")[0] + (f" · +{pct.group(1)}%" if pct else ""), "cartao": {"ic": "aviso"}})
+    return out[:MAX_SENSORES] or [{"nome": "Nada fora do padrão", "valor": ""}]
+
+
+def _cupons(texto):
+    """Cupons: o economia_cupons (em texto: «- Loja: benefício (código X) (condição) até dd/mm/aaaa»): a loja, o desconto, o
+    código e a validade."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    out = []
+    for linha in texto.splitlines():
+        m = re.match(r"^- ([^:]+): (.+)$", linha.strip())
+        if not m:
+            continue
+        loja, resto = m.groups()
+        cod, ate = re.search(r"\(código ([^)]+)\)", resto), re.search(r" até (\d{2}/\d{2})(?:/\d{4})?", resto)
+        ben = re.split(r" \(| até \d{2}/|, guardado pela pessoa", resto)[0].strip()
+        out.append({"nome": f"{loja.strip()} · {ben}", "valor": " · ".join(x for x in (cod.group(1) if cod else "", f"até {ate.group(1)}" if ate else "") if x),
+                    "cartao": {"ic": "beneficio"}})
+    return out[:MAX_SENSORES] or [{"nome": "Nenhum cupom válido", "valor": ""}]
+
+
+def _comece(texto):
+    """Por onde começar: o resolvia_comece_por_aqui (em texto: «- Tarefa (Lista; id …): motivo»): o que a IA do ResolvIA já
+    escolheu, com a lista de cada uma (sem pedir de novo: não gasta a IA)."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    out = []
+    for linha in texto.splitlines():
+        m = re.match(r"^- (.+?) \(([^;()]+); id [^)]*\)(?:: .*)?$", linha.strip())
+        if m:
+            out.append({"nome": m.group(1), "valor": m.group(2), "cartao": {"ic": "tarefa"}})
+    t = texto.strip()
+    vazio = "Tudo feito" if "já foram feitas" in t else "Nenhuma tarefa pendente" if t.startswith("Nenhuma tarefa") else "Nada escolhido ainda"
+    return out[:MAX_SENSORES] or [{"nome": vazio, "valor": ""}]
+
+
+SEM_NA_SEMANA = ("Remédio", "Rotina da casa")  # os modelos da CronologIA que já estão na Agenda de hoje, todo dia
+
+
+def _semana(texto, hoje=None):
+    """Próximos 7 dias: os eventos da agenda da CronologIA (o cronologia_agenda sem período: de hoje a 7 dias, em JSON) a partir
+    de amanhã, sem os remédios e as rotinas, pelo dia e pela hora."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("eventos"), list):
+        return []
+    hoje = hoje or datetime.date.today()
+    evs = sorted((e for e in d["eventos"] if isinstance(e, dict) and e.get("titulo") and str(e.get("data") or "") > hoje.isoformat()
+                  and e.get("modelo") not in SEM_NA_SEMANA),
+                 key=lambda e: (str(e.get("data")), not e.get("dia_todo"), str(e.get("inicio") or "")))
+    if not evs:
+        return [{"nome": "Nada marcado nos próximos dias", "valor": ""}]
+    return [{"nome": str(e["titulo"]), "valor": _dia_curto(e["data"], hoje) + ("" if e.get("dia_todo") or not e.get("inicio") else f" · {e['inicio']}"),
+             "cartao": {"ic": "evento"}} for e in evs][:MAX_SENSORES]
+
+
+def _quero(tipo, vazio):
+    """Quero jogar e Quero ler: o odisseia_buscar com o tipo (em texto: «- id | Nome (ano) · jogo · quero jogar» ou, no livro,
+    «… · livro · quero ler · Autor»): o nome e o ano (no livro, o autor)."""
+    def ler(texto):
+        if not isinstance(texto, str):
+            return []
+        out = []
+        for linha in texto.splitlines():
+            linha = linha.strip()
+            if not linha.startswith("- ") or " | " not in linha:
+                continue
+            partes = [p.strip() for p in linha[2:].split(" | ", 1)[1].split(" · ")]
+            if len(partes) < 2 or partes[1] != tipo:
+                continue
+            m = re.match(r"^(.*?)\s*\((\d{4})\)$", partes[0])
+            extra = partes[3] if tipo == "livro" and len(partes) > 3 else (m.group(2) if m else "")
+            out.append({"nome": m.group(1) if m else partes[0], "valor": extra, "cartao": {"ic": tipo}})
+        return out[:MAX_SENSORES] or ([{"nome": vazio, "valor": ""}] if texto.strip() else [])
+    return ler
+
+
 def linhas_modelo(tipo, estados, mapa=None, apps=None):
     """1.68.0: as linhas de um quadro pronto (MODELOS)."""
     mapa = mapa or {}
@@ -1257,6 +1435,12 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _energia_hoje((apps or {}).get("casa:agua_hoje"))
     if tipo == "energia_mes":
         return _energia_mes((apps or {}).get("casa:energia_mes"))
+    if tipo == "gas_hoje":  # 1.81.0
+        return _energia_hoje((apps or {}).get("casa:gas_hoje"))
+    if tipo == "solar":
+        return _solar((apps or {}).get("casa:solar"))
+    if tipo == "rondas":
+        return _rondas((apps or {}).get("correria:rondas"))
     apps = apps or {}
     if tipo == "combustivel":
         return _combustivel(apps.get("economia:combustivel"))
@@ -1270,7 +1454,12 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
                   "quero_ver": ("odisseia:buscar", _quero_ver), "amanha": ("cronologia:agenda_amanha", _amanha),
                   "gastos_mes": ("gerencia:gastos_mes", _gastos_mes), "assinaturas": ("gerencia:assinaturas", _assinaturas),
                   "promocoes": ("economia:promocoes", _promocoes), "por_pessoa": ("resolvia:por_pessoa", _por_pessoa),
-                  "lembretes": ("memoria:lembretes_hoje", _lembretes)}
+                  "lembretes": ("memoria:lembretes_hoje", _lembretes),
+                  # 1.81.0
+                  "beneficios": ("gerencia:beneficios", _beneficios), "fora_padrao": ("gerencia:fora_do_padrao", _fora_padrao),
+                  "cupons": ("economia:cupons", _cupons), "comece": ("resolvia:comece_por_aqui", _comece),
+                  "semana": ("cronologia:agenda_semana", _semana), "quero_jogar": ("odisseia:buscar_jogos", _quero("jogo", "Nada em Quero jogar")),
+                  "quero_ler": ("odisseia:buscar_livros", _quero("livro", "Nada em Quero ler"))}
     if tipo in pelo_texto:
         chave, fn = pelo_texto[tipo]
         return fn(apps.get(chave))

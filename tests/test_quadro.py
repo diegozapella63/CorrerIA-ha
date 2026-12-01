@@ -1195,3 +1195,128 @@ class TestQuadros179(unittest.TestCase):
                                              {"nome": "Treino", "valor": "07:00 · passou", "cartao": {"ic": "bloco"}}])
         for fn in (Q._cambio, Q._milhas, Q._a_venda, Q._quero_ver, Q._amanha, Q._gastos_mes, Q._assinaturas, Q._promocoes, Q._por_pessoa, Q._lembretes):
             self.assertEqual(fn(None), [], f"{fn.__name__}: o app fora, ou de antes (sem a ferramenta): sem página")
+
+
+class TestQuadros181(unittest.TestCase):
+    """1.81.0 (o dono, à revisão dos quadros que ainda cabem: "Todos"): Rondas para fazer, Gás de hoje, Energia solar,
+    Benefícios, Gastos fora do padrão, Cupons, Por onde começar, Próximos 7 dias, Quero jogar e Quero ler."""
+
+    def test_no_catalogo_com_icone_e_leitura(self):
+        novos = ["rondas", "gas_hoje", "solar", "beneficios", "fora_padrao", "cupons", "comece", "semana", "quero_jogar", "quero_ler"]
+        self.assertEqual([m[0] for m in Q.MODELOS][-10:], novos)
+        self.assertLessEqual(len(Q.MODELOS), Q.MAX_LISTAS)
+        for t in novos:
+            self.assertIn(t, Q.IC_PAGINA, t)
+        self.assertEqual(Q.EXTRAS["semana"][0][3], "cronologia:agenda_semana")
+        self.assertEqual((Q.EXTRAS["quero_jogar"][0][2]["tipo"], Q.EXTRAS["quero_ler"][0][2]["tipo"]), ("jogo", "livro"))
+        self.assertEqual(Q.EXTRAS["beneficios"][0][:2], Q.EXTRAS["milhas"][0][:2], "a mesma leitura das Milhas")
+
+    def test_os_da_casa_e_as_rondas(self):
+        self.assertEqual(Q.linhas_modelo("gas_hoje", [], {}, {"casa:gas_hoje": [{"nome": "Medidor de gás", "hoje": 0.42, "antes": 0.55, "un": "m³"}]}),
+                         [{"nome": "Medidor de gás", "valor": "0,4 m³ · ontem 0,6", "n": 0.42}])
+        self.assertEqual(Q.linhas_modelo("solar", [], {}, {"casa:solar": {"gerado": 18.4, "para_rede": 6.1, "da_rede": 4.3, "un": "kWh"}}),
+                         [{"nome": "Gerado hoje", "valor": "18,4 kWh", "destaque": True}, {"nome": "Usado do sol", "valor": "12,3 kWh", "n": 12.3},
+                          {"nome": "Foi para a rede", "valor": "6,1 kWh", "n": 6.1}, {"nome": "Veio da rede", "valor": "4,3 kWh", "n": 4.3}])
+        self.assertEqual(Q._solar({"gerado": 2.0, "un": "kWh"}), [{"nome": "Gerado hoje", "valor": "2 kWh", "destaque": True}], "sem a rede")
+        self.assertEqual((Q._solar(None), Q._solar({})), ([], []), "sem painel solar: sem página")
+        prefs = {"energy_sources": [{"type": "solar", "stat_energy_from": "sensor.solar"},
+                                    {"type": "grid", "flow_from": [{"stat_energy_from": "sensor.rede_in"}], "flow_to": [{"stat_energy_to": "sensor.rede_out"}]},
+                                    {"type": "grid", "stat_energy_from": "sensor.rede2_in", "stat_energy_to": "sensor.rede2_out"}, "lixo"]}
+        self.assertEqual(Q.fontes_solar(prefs), (["sensor.solar"], ["sensor.rede_in", "sensor.rede2_in"], ["sensor.rede_out", "sensor.rede2_out"]))
+        self.assertEqual(Q.fontes_solar(None), ([], [], []))
+        r = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Cozinha", "dias": 34, "prazo": 30},
+             {"ronda": "semana", "nome": "Ronda da semana", "onde": "", "dias": None, "prazo": 7},
+             {"ronda": "casa", "nome": "Ronda da casa", "onde": "Sala", "dias": 1, "prazo": 0}]
+        self.assertEqual(Q.linhas_modelo("rondas", [], {}, {"correria:rondas": r}),
+                         [{"nome": "Ronda da semana", "valor": "nunca feita", "tom": "atrasado", "cartao": {"ic": "tarefa"}},
+                          {"nome": "Ronda da casa · Cozinha", "valor": "há 34 dias", "tom": "atrasado", "cartao": {"ic": "tarefa"}},
+                          {"nome": "Ronda da casa · Sala", "valor": "há 1 dia", "tom": "atrasado", "cartao": {"ic": "tarefa"}}])
+        self.assertEqual(Q._rondas([]), [{"nome": "Nenhuma ronda atrasada", "valor": ""}])
+        self.assertEqual(Q._rondas(None), [], "as Rondas desligadas: sem página")
+
+    def test_os_dos_apps(self):
+        ben = ("Benefícios (nome | de onde | o que é | situação):\nCrédito | Cartão Exemplo | - | sobra R$ 30,00 de R$ 50,00, até 10/12/2026\n"
+               "Cashback | Banco Exemplo | - | sobra R$ 5,00 de R$ 10,00, até 01/11/2026 (vencido)\n\n"
+               "Milhas (programa | de quem | saldo | nível | vencem | trocas que já dão):\nProg | Ana | 1.000 | - | - | -")
+        self.assertEqual(Q._beneficios(ben), [{"nome": "Crédito", "valor": "sobra R$ 30,00 de R$ 50,00, até 10/12/2026", "cartao": {"ic": "beneficio"}},
+                                              {"nome": "Cashback", "valor": "sobra R$ 5,00 de R$ 10,00, até 01/11/2026", "tom": "atrasado", "cartao": {"ic": "beneficio"}}])
+        self.assertEqual(Q._beneficios("Milhas (programa | de quem | saldo | nível | vencem | trocas que já dão):\nProg | Ana | 1.000 | - | - | -"),
+                         [{"nome": "Nenhum benefício", "valor": ""}], "só milhas")
+        fora = ("Fora do padrão nos gastos de novembro de 2026 (até o dia 30): 3.\nMais caro que o costume (1):\n"
+                "- Mercado: R$ 980,00 (a média de 3 meses é R$ 700,00; +R$ 280,00, +40%)\nParece repetido (1):\n- Padaria: Centro: 2 vezes de R$ 18,50 em 28/11/2026\n"
+                "Compra grande, fora do costume (1):\n- Geladeira: R$ 4.000,00 em 20/11/2026 (uma compra de costume fica perto de R$ 80,00)")
+        self.assertEqual(Q._fora_padrao(fora), [{"nome": "Mercado", "valor": "R$ 980,00 · +40%", "cartao": {"ic": "aviso"}},
+                                                {"nome": "Padaria: Centro", "valor": "2 vezes de R$ 18,50 em 28/11/2026", "cartao": {"ic": "aviso"}},
+                                                {"nome": "Geladeira", "valor": "R$ 4.000,00 em 20/11/2026", "cartao": {"ic": "aviso"}}])
+        self.assertEqual(Q._fora_padrao("Nada fora do padrão nos gastos de novembro de 2026 (até o dia 30)."), [{"nome": "Nada fora do padrão", "valor": ""}])
+        cup = ("Cupons válidos:\n- Loja Exemplo: R$ 20 de desconto (código BEMVINDO20) (Acima de R$ 200) até 15/12/2026\n"
+               "- Outra Loja: Frete grátis, guardado pela pessoa")
+        self.assertEqual(Q._cupons(cup), [{"nome": "Loja Exemplo · R$ 20 de desconto", "valor": "BEMVINDO20 · até 15/12", "cartao": {"ic": "beneficio"}},
+                                          {"nome": "Outra Loja · Frete grátis", "valor": "", "cartao": {"ic": "beneficio"}}])
+        self.assertEqual(Q._cupons("Nenhum cupom válido nas lojas acompanhadas."), [{"nome": "Nenhum cupom válido", "valor": ""}])
+        com = "Comece por aqui (escolhidas pela IA hoje):\n- Trocar o filtro (da cozinha) (Casa; id todo.casa:1): atrasada\n- Regar (Jardim; id todo.j:2)"
+        self.assertEqual(Q._comece(com), [{"nome": "Trocar o filtro (da cozinha)", "valor": "Casa", "cartao": {"ic": "tarefa"}},
+                                          {"nome": "Regar", "valor": "Jardim", "cartao": {"ic": "tarefa"}}])
+        self.assertEqual([Q._comece(t)[0]["nome"] for t in ("As tarefas que a IA escolheu (hoje) já foram feitas. Abra o Agora.",
+                                                            "Nenhuma tarefa pendente nas listas ativas: nada para escolher.",
+                                                            "A IA ainda não escolheu por onde começar: abra o Agora no ResolvIA.")],
+                         ["Tudo feito", "Nenhuma tarefa pendente", "Nada escolhido ainda"])
+        import datetime as dt
+        hoje = dt.date(2026, 11, 30)
+        sem = json.dumps({"eventos": [{"titulo": "Hoje", "data": "2026-11-30", "inicio": "10:00"},
+                                      {"titulo": "Vitamina", "data": "2026-12-01", "inicio": "08:00", "modelo": "Remédio"},
+                                      {"titulo": "Dentista", "data": "2026-12-02", "inicio": "09:30"},
+                                      {"titulo": "Aniversário da Ana", "data": "2026-12-01", "dia_todo": True},
+                                      {"titulo": "Conta de luz", "data": "2026-12-05", "modelo": "Conta a pagar", "dia_todo": True}]})
+        self.assertEqual(Q._semana(sem, hoje), [{"nome": "Aniversário da Ana", "valor": "amanhã", "cartao": {"ic": "evento"}},
+                                                {"nome": "Dentista", "valor": "qua 02/12 · 09:30", "cartao": {"ic": "evento"}},
+                                                {"nome": "Conta de luz", "valor": "sáb 05/12", "cartao": {"ic": "evento"}}])
+        self.assertEqual(Q._semana(json.dumps({"eventos": []}), hoje), [{"nome": "Nada marcado nos próximos dias", "valor": ""}])
+        od = ("3 títulos:\n- j1 | Jogo Exemplo (2025) · jogo · quero jogar\n- f1 | Filme (2024) · filme · quero ver\n"
+              "- l1 | Livro Exemplo (2023) · livro · quero ler · Autora Exemplo")
+        self.assertEqual(Q.linhas_modelo("quero_jogar", [], {}, {"odisseia:buscar_jogos": od}), [{"nome": "Jogo Exemplo", "valor": "2025", "cartao": {"ic": "jogo"}}])
+        self.assertEqual(Q.linhas_modelo("quero_ler", [], {}, {"odisseia:buscar_livros": od}), [{"nome": "Livro Exemplo", "valor": "Autora Exemplo", "cartao": {"ic": "livro"}}])
+        self.assertEqual(Q.linhas_modelo("quero_ler", [], {}, {"odisseia:buscar_livros": "0 títulos."}), [{"nome": "Nada em Quero ler", "valor": ""}])
+        for fn in (Q._beneficios, Q._fora_padrao, Q._cupons, Q._comece, Q._semana, Q._quero("jogo", "x")):
+            self.assertEqual(fn(None), [], "o app fora, ou de antes (sem a ferramenta): sem página")
+
+
+class TestQuadros181NoServidor(Base):
+    """1.81.0: a Energia solar pelas estatísticas do Home Assistant, as Rondas para fazer do aviso das rondas e as leituras
+    guardadas com nome (a mesma ferramenta, outros argumentos)."""
+
+    def test_solar_rondas_e_extras(self):
+        from unittest import mock
+        velho = (S.TOKEN, S.APPS.lista, S.APPS.usar)
+        S.TOKEN = "x"
+        S._solar_cache.update(t=0.0, v=None)
+        S._extras_cache.clear()
+        try:
+            prefs = {"energy_sources": [{"type": "solar", "stat_energy_from": "sensor.solar"}, {"type": "grid", "flow_to": [{"stat_energy_to": "sensor.out"}]}]}
+            with mock.patch.object(S, "energia_prefs", return_value=(prefs, {})), \
+                    mock.patch.object(S.haws, "comando", return_value={"sensor.solar": [{"change": 12.5}], "sensor.out": [{"change": 3.25}]}) as ws:
+                self.assertEqual(S.quadro_solar(), {"gerado": 12.5, "un": "kWh", "para_rede": 3.25})
+                cmd = ws.call_args[0][2]
+                self.assertEqual((cmd["period"], cmd["statistic_ids"]), ("day", ["sensor.solar", "sensor.out"]))
+                S.quadro_solar()
+                self.assertEqual(ws.call_count, 1, "guardado")
+            S._solar_cache.update(t=0.0, v=None)
+            with mock.patch.object(S, "energia_prefs", return_value=({"energy_sources": [{"type": "grid"}]}, {})):
+                self.assertIsNone(S.quadro_solar(), "sem painel solar: nada")
+            S._solar_cache.update(t=0.0, v=None)
+            with mock.patch.object(S, "energia_prefs", return_value=(prefs, {})), mock.patch.object(S.haws, "comando", side_effect=OSError("fora")):
+                self.assertIsNone(S.quadro_solar(), "o Home Assistant fora: nada")
+            atras = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Sala", "dias": 40, "prazo": 30}]
+            with mock.patch.dict(S.ESTADO, {"rondas_atrasadas": atras}):
+                with mock.patch.object(S, "rondas_ligadas", return_value=True):
+                    self.assertEqual(S.quadro_rondas(), atras)
+                with mock.patch.object(S, "rondas_ligadas", return_value=False):
+                    self.assertIsNone(S.quadro_rondas(), "as Rondas desligadas: sem página")
+            S.APPS.lista = lambda: [{"app": "odisseia", "nome": "OdisseIA"}]
+            S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0: f"{nome} {args.get('tipo') or '-'}"
+            self.assertEqual(S.quadro_extras(["quero_ver", "quero_jogar", "quero_ler"]),
+                             {"odisseia:buscar": "buscar -", "odisseia:buscar_jogos": "buscar jogo", "odisseia:buscar_livros": "buscar livro"})
+        finally:
+            S.TOKEN, S.APPS.lista, S.APPS.usar = velho
+            S._solar_cache.update(t=0.0, v=None)
+            S._extras_cache.clear()

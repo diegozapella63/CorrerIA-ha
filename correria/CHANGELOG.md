@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.81.0
+
+- **Mais dez quadros prontos.** Da casa: **Rondas para fazer** (as rondas atrasadas e há quantos dias, com as Rondas ligadas), **Gás de hoje** (o consumo do dia e o do dia anterior) e **Energia solar** (o que os painéis geraram hoje, o que a casa usou do sol, o que foi para a rede e o que veio dela; só com o painel solar na Energia do Home Assistant). Dos apps: **Benefícios** (o que sobra de cada um e até quando; o vencido em vermelho) e **Gastos fora do padrão** (GerencIA), **Cupons** (EconomIA), **Por onde começar** (as tarefas que o Comece por aqui do ResolvIA já escolheu, sem gastar a IA de novo), **Próximos 7 dias** (os compromissos a partir de amanhã, sem os remédios e as rotinas) e **Quero jogar** e **Quero ler** (OdisseIA).
+
 ## 1.80.0
 
 - Dentro de toda busca está escrito só **Procurar** (as rondas, as etapas, as conversas, a barra lateral, as Configurações e a Memória da IA).

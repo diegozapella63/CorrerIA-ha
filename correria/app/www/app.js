@@ -1307,7 +1307,10 @@
     // 1.79.0
     alertas: 'alert', ar_casa: 'wind', agua_hoje: 'droplet', energia_mes: 'zap', internet: 'gauge', celulares: 'battery', plantas: 'droplet',
     campainha: 'bell', sol: 'sun', cambio: 'wallet', milhas: 'trofeu', a_venda: 'wallet', quero_ver: 'clapperboard', amanha: 'calendar-days',
-    gastos_mes: 'chart', assinaturas: 'tv', promocoes: 'cart', por_pessoa: 'list-checks', lembretes: 'book' };
+    gastos_mes: 'chart', assinaturas: 'tv', promocoes: 'cart', por_pessoa: 'list-checks', lembretes: 'book',
+    // 1.81.0
+    rondas: 'ronda', gas_hoje: 'fuel', solar: 'sun', beneficios: 'gift', fora_padrao: 'alert', cupons: 'receipt', comece: 'sparkles',
+    semana: 'calendar-days', quero_jogar: 'gamepad', quero_ler: 'book-open' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.' };

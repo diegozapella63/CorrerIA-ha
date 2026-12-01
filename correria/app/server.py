@@ -2741,6 +2741,12 @@ def _quadro_de(q, est, mapa, todas=False):
         apps_ = {**(apps_ or {}), "casa:agua_hoje": quadro_energia_hoje("water")}
     if usa("energia_mes"):  # 1.79.0: as estatísticas do mês (o recorder do Home Assistant, pelo WebSocket)
         apps_ = {**(apps_ or {}), "casa:energia_mes": quadro_energia_mes(est)}
+    if usa("gas_hoje"):  # 1.81.0: o Gás de hoje, a Energia solar e as Rondas para fazer
+        apps_ = {**(apps_ or {}), "casa:gas_hoje": quadro_energia_hoje("gas")}
+    if usa("solar"):
+        apps_ = {**(apps_ or {}), "casa:solar": quadro_solar()}
+    if usa("rondas"):
+        apps_ = {**(apps_ or {}), "correria:rondas": quadro_rondas()}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
                           tempo_previsao(est) if usa("tempo") else None, apps_)
 
@@ -2796,6 +2802,18 @@ QUADRO_EXTRAS_EXEMPLO = {
     "gerencia:resumo": "Caixa: saldo de hoje R$ 3.240,50. Neste mês: entrou R$ 8.000,00, saiu R$ 4.759,50, a receber R$ 0,00, "
                        "a pagar R$ 1.200,00. Atrasado: R$ 0,00.",
     "gerencia:previsao_mes": "Previsão de gastos de novembro de 2026: R$ 6.300,00.",
+    # 1.81.0: os quadros novos, na prévia (inventados)
+    "gerencia:beneficios": "Benefícios (nome | de onde | o que é | situação):\nCrédito de streaming | Cartão Exemplo | - | sobra R$ 30,00 de R$ 50,00, até 10/12/2026\n"
+                           "Sala VIP | Cartão Exemplo | - | sobram 2 de 4, até 31/12/2026",
+    "gerencia:fora_do_padrao": "Fora do padrão nos gastos de novembro de 2026 (até o dia 30): 2.\nMais caro que o costume (1):\n"
+                               "- Mercado: R$ 980,00 (a média de 3 meses é R$ 700,00; +R$ 280,00, +40%)\nParece repetido (1):\n- Padaria: 2 vezes de R$ 18,50 em 28/11/2026",
+    "economia:cupons": "Cupons válidos:\n- Loja Exemplo: R$ 20 de desconto (código BEMVINDO20) (Acima de R$ 200) até 15/12/2026",
+    "resolvia:comece_por_aqui": "Comece por aqui (escolhidas pela IA hoje às 08:10):\n- Trocar o filtro da água (Casa; id todo.casa:1): está atrasada\n"
+                                "- Regar as plantas (Jardim; id todo.jardim:2): vence hoje",
+    "cronologia:agenda_semana": json.dumps({"eventos": [{"titulo": "Dentista", "data": (datetime.now().date() + timedelta(days=2)).isoformat(), "inicio": "09:30"},
+                                                        {"titulo": "Aniversário da Ana", "data": (datetime.now().date() + timedelta(days=4)).isoformat(), "dia_todo": True}]}),
+    "odisseia:buscar_jogos": "2 títulos:\n- j1 | Jogo Exemplo (2025) · jogo · quero jogar\n- j2 | Outro Jogo (2024) · jogo · quero jogar",
+    "odisseia:buscar_livros": "1 título:\n- l1 | Livro Exemplo (2023) · livro · quero ler · Autora Exemplo",
 }
 
 
@@ -2815,13 +2833,14 @@ QUADRO_ENERGIA_HOJE_EXEMPLO = [{"nome": "Casa toda", "hoje": 8.4, "antes": 11.2,
 
 
 QUADRO_AGUA_HOJE_EXEMPLO = [{"nome": "Hidrômetro", "hoje": 312.0, "antes": 405.0, "un": "L"}]
-_consumo_caches = {"energy": _energia_hoje_cache, "water": {"t": 0.0, "v": None}}
+QUADRO_GAS_HOJE_EXEMPLO = [{"nome": "Medidor de gás", "hoje": 0.42, "antes": 0.55, "un": "m³"}]  # 1.81.0
+_consumo_caches = {"energy": _energia_hoje_cache, "water": {"t": 0.0, "v": None}, "gas": {"t": 0.0, "v": None}}
 
 
 def quadro_energia_hoje(dc="energy"):
     """1.77.0; 1.79.0: dc water, a Água de hoje (o mesmo, para os medidores de água)."""
     if not TOKEN and DEV:
-        return QUADRO_ENERGIA_HOJE_EXEMPLO if dc == "energy" else QUADRO_AGUA_HOJE_EXEMPLO
+        return {"energy": QUADRO_ENERGIA_HOJE_EXEMPLO, "water": QUADRO_AGUA_HOJE_EXEMPLO, "gas": QUADRO_GAS_HOJE_EXEMPLO}[dc]
     c = _consumo_caches[dc]
     if c["v"] is None or time.time() - c["t"] >= QUADRO_EXTRAS_SEG:
         try:
@@ -2866,6 +2885,49 @@ def quadro_energia_mes(est):
         out.sort(key=lambda d: -d["mes"])
     c.update(t=time.time(), v=out)
     return out
+
+
+# 1.81.0: a Energia solar de hoje (as fontes da Energia do Home Assistant: a geração solar e a rede; o change de hoje de cada
+# medidor pelo recorder/statistics_during_period), guardada 10 minutos; sem painel solar na Energia, nada
+_solar_cache = {"t": 0.0, "v": None}
+QUADRO_SOLAR_EXEMPLO = {"gerado": 18.4, "para_rede": 6.1, "da_rede": 4.3, "un": "kWh"}
+
+
+def quadro_solar():
+    if not TOKEN and DEV:
+        return QUADRO_SOLAR_EXEMPLO
+    c = _solar_cache
+    if c["v"] is not None and time.time() - c["t"] < QUADRO_EXTRAS_SEG:
+        return c["v"] or None
+    sol, de, para = quadro.fontes_solar(energia_prefs()[0])
+    if not sol:
+        c.update(t=time.time(), v={})
+        return None
+    ini = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        r = haws.comando(HA_WS, TOKEN, {"type": "recorder/statistics_during_period", "start_time": ini.isoformat(), "period": "day",
+                                        "statistic_ids": sol + de + para, "types": ["change"], "units": {"energy": "kWh"}}) or {}
+    except Exception as e:  # noqa: BLE001 (o Home Assistant fora do ar: vale o de antes)
+        log(f"Quadro: a energia solar não veio ({e})")
+        return c["v"] or None
+
+    def soma(ids):
+        return round(sum(x.get("change") or 0 for i in ids for x in r.get(i) or [] if isinstance(x, dict)), 2)
+    v = {"gerado": soma(sol), "un": "kWh", **({"para_rede": soma(para)} if para else {}), **({"da_rede": soma(de)} if de else {})}
+    c.update(t=time.time(), v=v)
+    return v
+
+
+# 1.81.0: Rondas para fazer: as atrasadas que o conferir_rondas guarda (de hora em hora e quando uma ronda acaba; sem a IA);
+# com as Rondas desligadas, nada
+QUADRO_RONDAS_EXEMPLO = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Cozinha", "dias": 34, "prazo": 30},
+                         {"ronda": "semana", "nome": "Ronda da semana", "onde": "", "dias": None, "prazo": 7}]
+
+
+def quadro_rondas():
+    if not TOKEN and DEV and not ESTADO.get("rondas_atrasadas"):
+        return QUADRO_RONDAS_EXEMPLO
+    return list(ESTADO.get("rondas_atrasadas") or []) if rondas_ligadas() else None
 
 
 def quadro_extras(tipos):
