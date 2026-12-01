@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.82.1
+
+- Correção: na Tela cheia, as setas ‹ › de um bloco do painel voltaram a passar para o quadro anterior ou o seguinte. Desde a 1.76.0 elas não faziam nada.
+
 ## 1.82.0
 
 - No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas e da barra lateral. Um clique ou um toque não deixa mais o contorno em volta do que você tocou, também depois que a tela se redesenha.

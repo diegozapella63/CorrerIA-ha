@@ -1757,7 +1757,9 @@
       if (d.blocos >= 2) { QD.blocos2 = true; QD.blocos9 = d.blocos >= 9; QD.placar = d.placar !== false; QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; }
       contarAoPainel(); mandarQuadro();
     } else if (d.painel === 'placar') { QD.placar = !!d.tem; mandarQuadro(); }
-    else if (d.painel === 'fixos') { QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; mandarQuadro(); }  // 1.76.0 else if (d.painel === 'quadro') passarQuadro(d.bloco, d.passo);
+    else if (d.painel === 'fixos') { QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; mandarQuadro(); }  // 1.76.0
+    // 1.82.1: as setas ‹ › de um bloco do painel (na 1.76.0 esta linha tinha ido parar dentro do comentário de cima)
+    else if (d.painel === 'quadro') passarQuadro(d.bloco, d.passo);
     else if (d.painel === 'lugar') aplicarLugar(d);
     else if (d.painel === 'pedir') pedirDoPainel(d.texto);
   });

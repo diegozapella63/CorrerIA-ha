@@ -113,12 +113,19 @@ class Tela(unittest.TestCase):
     def arrastar(self, alca, ate, acima=True):
         """1.68.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): segura a alça (o .grip) e solta na borda de cima (ou de
         baixo) da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
+        self.pg.locator(ate).scroll_into_view_if_needed()  # o mouse só alcança o que está à vista
+        self.pg.locator(alca).scroll_into_view_if_needed()
         a, b = self.pg.locator(alca).bounding_box(), self.pg.locator(ate).bounding_box()
         x, y = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2
         self.pg.mouse.move(x, y)
         self.pg.mouse.down()
         self.pg.mouse.move(x, b["y"] + 2 if acima else b["y"] + b["height"] - 2, steps=8)
         self.pg.mouse.up()
+
+    def frame_do_painel(self):
+        """O quadro do painel da CronologIA de mentira, já carregado (ele chega um pouco depois do body.cheia)."""
+        self.pg.frame_locator("#painel").locator("body").wait_for(state="attached")
+        return self.pg.frame(url=lambda u: "hassio_ingress" in u)
 
     def aviso(self, esperado):
         self.pg.wait_for_function("t => document.querySelector('#toast').classList.contains('on') && document.querySelector('#toast').textContent === t", arg=esperado)
@@ -390,7 +397,9 @@ class Tela(unittest.TestCase):
         self.publicar_app()
         S.salvar_config({"numero_id": "109876543210", "token": TOKEN, "segredo": "segredo-de-teste-1234", "endereco": "https://casa-exemplo.duckdns.org:8443", "mcp": True})
         self.abrir()
-        confere = """() => { const vis = e => e && e.getClientRects().length, ruins = [];
+        # o Fechar tudo ganha o ícone e o nome do dobrartudo.js no quadro seguinte ao desenho (antes de pintar): confere depois dele
+        confere = """async () => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const vis = e => e && e.getClientRects().length, ruins = [];
           for (const b of document.querySelectorAll('#app button, #app a.btn')) {
             if (!vis(b) || !b.textContent.trim() || b.querySelector('svg') || b.matches('.conv-abrir, .linha, .uso-bar, .tsw')) continue;
             ruins.push('botão sem ícone: ' + b.textContent.trim().slice(0, 30)); }
@@ -800,15 +809,21 @@ class Tela(unittest.TestCase):
             a = AppDaRonda(nome, [ferr("agora")], {"agora": {"linhas": [{"texto": "Tirar o lixo", "tom": "hoje"}], "total": 1}})
             self.addCleanup(a.fechar)
             a.publicar(S.SHARE_DIR, app)
+        # os apps de mentira deste teste: a lista e as ferramentas guardadas de um teste de antes (os mesmos apps, noutras
+        # portas, já fechados) deixariam um deles de fora do Hoje nos apps
+        S.APPS.lista(forcar=True)
+        S.APPS._ferr.clear()
         S._agora_cache.update(t=0.0, v=None)
         self.addCleanup(S._agora_cache.update, t=0.0, v=None)
         self.addCleanup(S.APPS._ferr.clear)
         S.salvar_config({"ia_on": False})
         self.abrir(espera="#ag-apps .ag-app")
+        self.pg.wait_for_function("document.querySelectorAll('#ag-apps .ag-app').length === 3")
         xs = "[...document.querySelectorAll('#ag-apps .ag-app')].map(e => Math.round(e.getBoundingClientRect().left))"
         self.assertEqual(len(set(self.pg.evaluate(xs))), 1, "no celular, uma coluna")
         self.pg.set_viewport_size({"width": 1280, "height": 900})
-        self.pg.wait_for_function("document.body.classList.contains('lado')")
+        # a barra lateral e o mosaico, desenhados depois da troca de tamanho
+        self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('.ag-grade.mosaico') && document.querySelectorAll('#ag-apps .ag-app').length === 3")
         esq = self.pg.evaluate(xs)
         self.assertEqual((len(esq), esq[0] == esq[2], esq[0] < esq[1]), (3, True, True), "dois por linha")
         larg = "Math.round(document.querySelector('#ag-apps').getBoundingClientRect().width)"
@@ -940,6 +955,7 @@ class Tela(unittest.TestCase):
         self.assertGreater(self.pg.evaluate(rolagem), 0, "a janela rola")
         for v in ("esq_cima", "meio_meio", "dir_baixo", "esq_baixo"):
             bt = f'#qd-onde [data-a="qd-bloco"][data-v="{v}"]'
+            self.pg.locator(bt).wait_for(state="visible")  # a janela pode estar sendo desenhada de novo (o estado que chega)
             antes, topo = self.pg.evaluate(rolagem), self.pg.locator(bt).bounding_box()["y"]
             self.pg.click(bt)
             self.pg.wait_for_selector(bt + '[aria-checked="true"]')
@@ -995,14 +1011,15 @@ class Tela(unittest.TestCase):
         # 1.56.0 (o dono: "3 de 3 colado ali com o texto, uma linha inteira só com um ícone"; "e claro as opções de retrair"):
         # o bloco como um grupo da família, numa linha, e fecha pelo título
         h = self.pg.locator("#qd-esq_baixo .qd-bloco-h")
-        self.assertEqual(h.locator(".qd-bloco-t b").inner_text(), "Bloco da esquerda")
+        # 1.76.0: nove blocos, com o nome do lugar na tela («Inferior esquerdo» é o de baixo da esquerda, o de antes)
+        self.assertEqual(h.locator(".qd-bloco-t b").inner_text(), "Inferior esquerdo")
         self.assertRegex(h.locator(".qd-bloco-t small").inner_text(), r"^\d+ de \d+ à vista · 15 s$")
         caixa = self.pg.evaluate("(() => { const i = document.querySelector('#qd-esq_baixo .qd-bloco-ic').getBoundingClientRect(), t = document.querySelector('#qd-esq_baixo .qd-bloco-t b').getBoundingClientRect(); return [Math.round(i.width), Math.abs(i.top + i.height / 2 - (t.top + t.height)) < 30, t.left > i.right]; })()")
         self.assertEqual(caixa, [36, True, True], "o ícone ao lado do nome, não numa linha só dele")
         h.click()
         self.pg.wait_for_selector("#qd-esq_baixo.fechado")
         self.assertEqual((self.pg.locator("#qd-esq_baixo .chip").count(), h.get_attribute("aria-expanded")), (0, "false"))
-        self.assertIn("qd-bloco-esquerda", self.pg.evaluate("localStorage.getItem('correria-fechadas')"))
+        self.assertIn("qd-bloco-esq_baixo", self.pg.evaluate("localStorage.getItem('correria-fechadas')"))
         self.pg.locator("#qd-esq_baixo .qd-bloco-h").click()
         self.pg.wait_for_selector("#qd-esq_baixo:not(.fechado) .chip")
         self.pg.click('.qd-lista[data-qd="comodos"] .sw')
@@ -1016,7 +1033,8 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator("#app #qd-editor").count(), 0)
         # 1.56.0 (o dono: "faltando opção de retrair nos sensores ali, não colocamos o retrair como padrão?"): cada campo fecha
         # pelo título (o nome não); fechado, o escolhido ao lado, e o aparelho lembra
-        self.assertEqual(self.pg.locator("#qd-editor .dobra-campo").all_inner_texts(), ["O que mostrar", "Bloco na Tela cheia", "Sensores (0 de 8)", "Adicionar sensor"])
+        # 1.73.0: o Como mostrar (linhas ou cartões) e as Colunas
+        self.assertEqual(self.pg.locator("#qd-editor .dobra-campo").all_inner_texts(), ["O que mostrar", "Bloco na Tela cheia", "Como mostrar", "Colunas", "Sensores (0 de 8)", "Adicionar sensor"])
         self.assertEqual(self.pg.locator('#qd-editor .dobra-campo[data-campo="Nome do quadro"]').count(), 0, "o nome não fecha")
         self.pg.click('#qd-editor .dobra-campo[data-campo="Sensores"]')
         self.pg.wait_for_selector('#qd-editor .campo.fechado > .dobra-campo[data-campo="Sensores"]')
@@ -1029,7 +1047,8 @@ class Tela(unittest.TestCase):
         self.pg.go_back()
         self.pg.wait_for_function("!document.getElementById('janela')")
         # 1.60.0 (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar sem salvar
-        # ou salvar as alterações"): com um nome escrito, o Voltar pergunta; o Voltar de novo fecha a pergunta e continua
+        # ou salvar as alterações"): com um nome escrito, o Voltar pergunta; 1.66.0 (o PADROES.md; o dono: "O voltar deve fechar
+        # a tela"): o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar
         self.pg.click('[data-a="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
         self.pg.fill("#qd-nome", "Cozinha")
@@ -1038,8 +1057,12 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.texto("#sair h2"), "Salvar as mudanças?")
         self.assertEqual(self.pg.locator("#sair .btn").all_inner_texts(), ["Descartar", "Salvar"])
         self.pg.go_back()
-        self.pg.wait_for_function("!document.getElementById('sair') && !!document.getElementById('qd-editor')")
-        self.assertEqual(self.pg.input_value("#qd-nome"), "Cozinha", "continua editando, com o que foi escrito")
+        self.pg.wait_for_function("!document.getElementById('sair') && !document.getElementById('janela')")
+        self.assertNotIn("Cozinha", [l["nome"] for l in S.ler_config()["quadro"]["listas"]], "sem salvar")
+        # o X com mudança também pergunta; o Descartar fecha sem salvar
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-achados .btn")
+        self.pg.fill("#qd-nome", "Cozinha")
         self.pg.click('#janela [data-a="janela-fechar"]')
         self.pg.wait_for_selector("#sair")
         self.pg.click('[data-a="sair-descartar"]')
@@ -1126,7 +1149,7 @@ class Tela(unittest.TestCase):
         self.recarregar()
         self.pg.click('[data-a="cheia"]')
         self.pg.wait_for_selector("body.cheia #painel", state="attached")
-        fr = self.pg.frame(url=lambda u: "hassio_ingress" in u)
+        fr = self.frame_do_painel()
         fr.evaluate("window.__q = []; addEventListener('message', (e) => { if (e.data && 'quadro' in e.data) __q.push(e.data.quadro); }); parent.postMessage({painel: 'pronto'}, location.origin);")
         fr.wait_for_function("() => window.__q.some((q) => q && q.titulo)")
         visto = fr.evaluate("window.__q.filter(Boolean).at(-1)")
@@ -1159,14 +1182,18 @@ class Tela(unittest.TestCase):
         self.pg.set_viewport_size({"width": 390, "height": 844})
         self.recarregar()
         self.quadros()
-        rede = S.ler_config()["quadro"]["listas"][-1]["id"]
+        rede = next(l["id"] for l in S.ler_config()["quadro"]["listas"] if l["nome"] == "Rede")  # a última é a das Luzes acesas
         self.pg.click(f'.qd-lista[data-qd="{rede}"] [data-a="qd-editar"]')
         self.pg.wait_for_selector("#qd-editor")
         self.assertEqual(self.pg.input_value("#qd-nome"), "Rede")
         self.pg.click('#qd-editor [data-a="dados-pedir"]')
         self.pg.click('#qd-editor [data-a="qd-apagar"]')
         self.aviso("Quadro apagado")
-        self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), ["comodos", "energia", "placar", "tempo"])
+        # as prontas de sempre, os fixos da CronologIA (1.76.0) e as Luzes acesas, posta acima: a Rede saiu
+        FICAM = ["aseguir", "comodos", "depois", "energia", "folha", "luzes", "placar", "tarefasdia", "tempo"]
+        self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), FICAM)
+        # a janela fechou pelo botão: a entrada dela sai do histórico logo depois (o acertarHistorico); o Voltar vem depois disso
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
         self.pg.go_back()
         self.pg.click('.mais-menu [data-a="opcoes"]')
         self.pg.click('.abas [data-v="opcoes"]')
@@ -1180,7 +1207,7 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.texto("#quadro .qd-lead"), "Os ligados aparecem nos Gráficos.")
         self.assertEqual(self.pg.locator('.qd-lista[data-qd="placar"]').count(), 0,
                          "1.55.0: sem os blocos e sem a CronologIA ligada aqui, o Placar não aparece (o Agora não tem de onde ler)")
-        self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), ["comodos", "energia", "placar", "tempo"], "a lista fica guardada")
+        self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), FICAM, "a lista fica guardada")
         self.assertEqual(self.erros, [])
 
     PAINEL_FALSO = """<!doctype html><body style="margin:0">
@@ -1216,7 +1243,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector("body.cheia.cab-painel.recolhida #painel", state="attached")
         self.assertEqual(self.pg.get_attribute("#painel", "src"), "/api/hassio_ingress/AbC123_-xyz/?painel=1&conversa=1")
         quadro = self.pg.frame_locator("#painel")
-        fr = self.pg.frame(url=lambda u: "hassio_ingress" in u)
+        fr = self.frame_do_painel()
         fr.wait_for_function("() => window.__c.length >= 1")
         self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True}, "conta ao painel: recolhida; 1.51.0: a linha de pedido vale")
         caixa = lambda sel: self.pg.locator(sel).bounding_box()
@@ -1385,7 +1412,10 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         caixas = self.pg.evaluate("[...document.querySelectorAll('#ronda-casa .dados-acoes .btn')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })")
         self.assertEqual(([c[0] for c in caixas], caixas[0][1:]), (["Editar", "Começar"], caixas[1][1:]), "lado a lado, do mesmo tamanho")
         nova = self.pg.locator("#ronda-suas [data-a='rd-editar']")
-        self.assertEqual((nova.inner_text().strip(), nova.get_attribute("class")), ("Nova ronda", "btn out"), "1.61.1: a Nova ronda no fim da lista, com contorno, como a Nova lista do ResolvIA")
+        # 1.64.0 (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja"): a Nova
+        # ronda no fim da lista, cheia em laranja (o PADROES.md, «Nova e Adicionar em laranja»)
+        self.assertEqual((nova.inner_text().strip(), nova.get_attribute("class")), ("Nova ronda", "btn nova"), "a Nova ronda no fim da lista, em laranja")
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#ronda-suas [data-a=\"rd-editar\"]')).backgroundColor"), "rgb(217, 72, 15)", "o laranja da família (#d9480f)")
         self.assertEqual(self.pg.locator("[data-a='rd-avancado']").count(), 0, "1.36.0: o Modo avançado fica em Configurações › Opções")
 
         def avancado(ligado):  # Mais › Configurações › Opções › Rondas › Modo avançado, e de volta às Rondas
@@ -1488,6 +1518,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         tam = self.pg.viewport_size
         self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#sair .sair-caixa')")
+        # a troca de tamanho desenha a tela de novo mais de uma vez (a barra lateral, a Tela cheia): mede depois de assentar
+        self.pg.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        self.pg.locator("#sair .btn").nth(1).wait_for(state="visible")
         cx = self.pg.locator("#sair .sair-caixa").bounding_box()
         bts = [self.pg.locator("#sair .btn").nth(i).bounding_box() for i in range(2)]
         for b in bts:
@@ -2372,7 +2405,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
     def test_lista_de_conversas(self):
         self.abrir_conversa()
         self.pg.click('.cab-bts [data-a="conversas"]')
-        self.pg.wait_for_function("() => (document.querySelector('.vazio') || {}).textContent === 'Nenhuma conversa ainda.'")  # depois do Carregando…
+        # depois do Carregando…; 1.74.1: o Procurar fica à vista também sem conversas, com o «Nada encontrado.» escondido antes
+        self.pg.wait_for_function("() => (document.querySelector('.vazio:not([hidden])') || {}).textContent === 'Nenhuma conversa ainda.'")
+        self.assertTrue(self.pg.is_visible("#busca-conv"), "o Procurar sempre à vista")
         self.assertEqual(self.texto(".cab-tela h1"), "Conversas")
         self.pg.go_back()
         self.pg.wait_for_selector("#ch-txt")
@@ -2415,7 +2450,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector(".ch-vazio")
         self.assertEqual(self.pg.evaluate("history.state"), None)
 
-    def arrastar(self, dx, x=None, alvo="#ch-lista"):
+    def deslizar(self, dx, x=None, alvo="#ch-lista"):
         """Um dedo arrastado dx pixels para o lado (negativo: para a esquerda), como no celular."""
         x = (300 if dx < 0 else 90) if x is None else x
         self.pg.evaluate("""([alvo, x, dx]) => {
@@ -2431,7 +2466,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
     def test_arrastar_troca_de_conversa(self):
         self.abrir_conversa()
         self.pg.wait_for_selector(".ch-vazio")
-        self.arrastar(-150)
+        self.deslizar(-150)
         self.assertEqual(self.pergunta(), "", "sem conversas guardadas, nada muda")
         perguntas = ("Quanto gastei no mercado?", "O que vence esta semana?", "Quanto gastei na farmácia?")
         for n, pergunta in enumerate(perguntas):
@@ -2443,16 +2478,16 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             self.pg.wait_for_selector(RESPOSTA)
         # na mais recente: dedo para a esquerda, as mais antigas, uma a uma; no fim da lista, fica
         for esperado in ("O que vence esta semana?", "Quanto gastei no mercado?", "Quanto gastei no mercado?"):
-            self.arrastar(-150)
+            self.deslizar(-150)
             self.assertEqual(self.pergunta(), esperado)
-        self.arrastar(160)
+        self.deslizar(160)
         self.assertEqual(self.pergunta(), "O que vence esta semana?", "dedo para a direita: a mais nova")
         self.assertEqual(S.conversas_tela("_")[1]["aberta"], True, "fica aberta, como pela lista")
         self.assertEqual(self.pg.evaluate("history.state"), None, "o Voltar do celular não passa pelas conversas")
         # o que não troca: começar na borda (o Voltar do celular), no campo, um arraste mais para baixo que para o lado, pouco
-        self.arrastar(-150, x=380)
-        self.arrastar(-150, alvo="#ch-txt")
-        self.arrastar(-50)
+        self.deslizar(-150, x=380)
+        self.deslizar(-150, alvo="#ch-txt")
+        self.deslizar(-50)
         self.pg.evaluate("""() => { const el = document.querySelector('#ch-lista'), t = (x, y) => new Touch({identifier: 1, target: el, clientX: x, clientY: y});
           el.dispatchEvent(new TouchEvent('touchstart', {touches: [t(300, 200)], changedTouches: [t(300, 200)], bubbles: true}));
           el.dispatchEvent(new TouchEvent('touchend', {touches: [], changedTouches: [t(200, 500)], bubbles: true})); }""")
@@ -2461,14 +2496,14 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # da conversa nova (vazia), dedo para a esquerda: a mais recente; para a direita, nada
         self.pg.click('.cab-bts [data-a="ch-nova"]')
         self.pg.wait_for_selector(".ch-vazio")
-        self.arrastar(160)
+        self.deslizar(160)
         self.assertEqual(self.pergunta(), "")
-        self.arrastar(-150)
+        self.deslizar(-150)
         self.assertEqual(self.pergunta(), "Quanto gastei na farmácia?")
         # fora da conversa (na lista), arrastar não troca nada
         self.pg.click('.cab-bts [data-a="conversas"]')
         self.pg.wait_for_selector(".conv.aberta")
-        self.arrastar(-150, alvo=".conv-pag")
+        self.deslizar(-150, alvo=".conv-pag")
         self.assertEqual(self.texto(".conv.aberta .conv-abrir b"), "Quanto gastei na farmácia?")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
 

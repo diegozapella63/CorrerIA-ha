@@ -611,10 +611,13 @@ class TestListaDeConversas(Base):
         self.assertEqual((len(lista), lista[0]["titulo"], lista[-1]["titulo"]), (30, "pergunta 31", "pergunta 2"), "as mais velhas saem")
 
     def test_a_conversa_da_versao_anterior_vira_a_primeira_da_lista(self):
-        S.gravar_arquivo(S.CONVERSAS_ARQ, json.dumps({"tela": {self.ANA: [{"papel": "eu", "texto": "Quanto gastei?", "em": "2026-11-01T10:00:00"},
-                                                                         {"papel": "ia", "texto": "R$ 300", "em": "2026-11-01T10:00:05"}]}}))
+        # as datas relativas a hoje: uma data fixa passa dos 30 dias da limpeza das conversas velhas e o teste vence
+        antes = datetime.now().replace(microsecond=0) - timedelta(days=2)
+        em1, em2 = antes.isoformat(), (antes + timedelta(seconds=5)).isoformat()
+        S.gravar_arquivo(S.CONVERSAS_ARQ, json.dumps({"tela": {self.ANA: [{"papel": "eu", "texto": "Quanto gastei?", "em": em1},
+                                                                         {"papel": "ia", "texto": "R$ 300", "em": em2}]}}))
         lista = S.conversas_tela(self.ANA)
-        self.assertEqual([(x["titulo"], x["aberta"], x["atualizada"]) for x in lista], [("Quanto gastei?", True, "2026-11-01T10:00:05")])
+        self.assertEqual([(x["titulo"], x["aberta"], x["atualizada"]) for x in lista], [("Quanto gastei?", True, em2)])
         self.assertEqual(S.abrir_conversa(self.ANA, lista[0]["id"])["conversa"], lista[0]["id"], "o mesmo id até gravar")
         self.assertEqual(len(S.conversa_tela(self.ANA)), 2)
 
