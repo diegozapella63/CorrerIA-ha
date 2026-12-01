@@ -976,6 +976,24 @@ body.com-janela { overflow: hidden; }
   .jn-fundo { align-items: center; }
   .janela { border-radius: 22px; max-height: 86vh; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 }
+/* 1.83.0 (o dono: "deveria ter no lado direito uma pré-visualização, não do quadro inteiro, mas do item ali"): a Prévia da
+   janela do quadro, o cartão como nos Gráficos. No celular, o primeiro campo da janela; no computador, a janela mais larga e a
+   Prévia na coluna da direita, parada enquanto os campos rolam (o Salvar embaixo, na largura toda) */
+.qd-previa .qp-corpo > .card { margin: 0; }
+.qd-previa .qp-corpo { transition: opacity .12s ease; }
+.qd-previa .qp-corpo.lendo { opacity: .55; transition-delay: .15s; }  /* só esmaece quando a resposta demora */
+.qd-previa .qp-corpo > .vazio { margin: 0; }
+.qd-previa .qp-erro { color: var(--danger); }
+.qp-frase { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 15px; }
+.qp-frase b { color: var(--text-2); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .qd-previa .qp-corpo { transition: none; } }
+@media (min-width: 1000px) {
+  .janela:has(> .qd-editor.com-previa) { max-width: min(1120px, calc(100vw - 48px)); padding: 20px 24px 24px; }
+  .qd-editor.com-previa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); column-gap: 28px; align-items: start; }
+  .qd-editor.com-previa > .qd-campos { grid-column: 1; grid-row: 1; min-width: 0; }
+  .qd-editor.com-previa > .qd-previa { grid-column: 2; grid-row: 1; position: sticky; top: 4px; margin: 0; max-height: calc(86vh - 56px); overflow: auto; }
+  .qd-editor.com-previa > :not(.qd-campos):not(.qd-previa) { grid-column: 1 / -1; }
+}
 /* Exportar: uma linha por formato, como nos outros apps */
 .exp-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .exp-linha > div { flex: 1 1 200px; min-width: 0; display: grid; }

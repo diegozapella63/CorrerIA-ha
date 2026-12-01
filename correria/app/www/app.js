@@ -111,6 +111,7 @@
     clapperboard: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     busca: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',  // 1.83.0: a Prévia
   };
   const ic = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
 
@@ -223,7 +224,10 @@
   // 1.14.2: o Duck DNS (onde se cria o endereço da casa) e a Cloudflare, em todo lugar onde a tela fala deles
   const DUCK = () => site('https://www.duckdns.org/', 'Duck DNS'), NUVEM = () => site('https://dash.cloudflare.com/', 'Cloudflare');
   const rotulo = (para, icone, titulo) => `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>`;
-  const cab = (icone, titulo, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
+  // 1.83.0: na Prévia do quadro (semDobra), o cartão como nos Gráficos, mas o título não fecha (é só para ver)
+  let semDobra = false;
+  const cab = (icone, titulo, extra = '') => (semDobra ? `<div class="rot"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}</div>`
+    : `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`);
   // 1.64.0 (o dono: "algum atalho para expandir e retrair TUDO"; "também vale para o correria… quadros, rondas, gráficos,
   // editar rondas, editar quadros"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita
   /* 1.79.0 (o dono, na janela do quadro: "conforme vou clicando nos botões o scroll vai se alterando loucamente"): o botão
@@ -916,13 +920,14 @@
     raiz.querySelectorAll('.janela .campo').forEach(c => {
       const r = c.firstElementChild;
       if (!r || !r.matches('label, b') || !c.children[1] || c.closest('li') || c.querySelector('#qd-nome, #rd-nome')) return;
+      if (c.id === 'qd-previa' && DESK && DESK.matches) return;  // 1.83.0: no computador, a Prévia é a coluna da direita, sempre aberta
       const k = c.id ? '#' + c.id : r.textContent.replace(/\s*\(.*\)\s*$/, '').trim();  // com id, o do campo (dois «Sensores» na pronta)
       r.classList.add('dobra-campo');
       r.dataset.campo = k;
       r.setAttribute('role', 'button');
       r.setAttribute('tabindex', '-1');  // 1.63.0 (o dono: "o tab foca em expandir/retrair, quando nunca deveria")
       r.setAttribute('aria-expanded', String(!F.has(k)));
-      const v = valorCampo(c) || (c.querySelector('#qd-busca') ? '' : 'Nenhum');
+      const v = c.hasAttribute('data-sem-valor') ? '' : valorCampo(c) || (c.querySelector('#qd-busca') ? '' : 'Nenhum');  // 1.83.0: a Prévia não tem escolhido
       r.insertAdjacentHTML('beforeend', (v ? `<span class="fl-val">· ${esc(v)}</span>` : '') + ic('chev', 'ic-s seta'));
       c.classList.toggle('fechado', F.has(k));
     });
@@ -1322,10 +1327,13 @@
   const comPlacar = e => e.apps.some(a => a.app === 'cronologia') || comBlocos(e);
   // 1.76.0: os fixos da CronologIA (A seguir, Depois, Tarefas do dia, a folha) só valem nos blocos da Tela cheia
   const listasQuadro = (e, ls) => ls.filter(l => (l.pronta !== 'placar' || comPlacar(e)) && (!FIXOS_CR.includes(l.pronta) || comBlocos(e)));
+  const nSens = k => `${k} ${k === 1 ? 'sensor' : 'sensores'}`;
+  // o que a lista mostra (a linha de baixo do nome nos Quadros; 1.83.0: e na Prévia, quando agora não há nada)
+  const subLista = (l, n = nSens) => (modeloDe(l.pronta) ? modeloDe(l.pronta).sub : SUB_FIXO[l.pronta] || (l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
+    : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
+      : `${n(l.sensores.length)}.`));
   function linhaQuadro(l, n, ordem, blocos) {
-    const sub = modeloDe(l.pronta) ? modeloDe(l.pronta).sub : SUB_FIXO[l.pronta] || (l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
-      : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
-        : `${n(l.sensores.length)}.`);
+    const sub = subLista(l, n);
     // 1.52.0: o Tempo só tem o que editar com os blocos (em qual fica): sem eles, a linha não abre; 1.76.0: o Placar tem o tamanho
     const abre = blocos || (l.pronta !== 'tempo' && !FIXOS_CR.includes(l.pronta));
     const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span>${sub}</span>`;
@@ -1338,7 +1346,7 @@
     const Q = e.quadro;
     if (!Q || !Q.disponivel) return '';
     const blocos = comBlocos(e), qd = S.qd;
-    const n = k => `${k} ${k === 1 ? 'sensor' : 'sensores'}`;
+    const n = nSens;
     const bloco = ([b, nome]) => {
       const ls = listasQuadro(e, Q.listas).filter(l => blocoDe(l.bloco) === b), seg = (Q.trocas || {})[b] || 60;
       // 1.56.0 (o dono: "3 de 3 colado ali com o texto, uma linha inteira só com um ícone"; "e claro as opções de retrair"): cada
@@ -1360,9 +1368,63 @@
         ${blocos ? BLOCOS_Q.map(bloco).join('') : `<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div>`}
           ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes nova-fim"><button class="btn nova" data-a="qd-nova">${ic('plus', 'ic-s')}Novo quadro</button></div>` : ''}</div>`;
   }
+  /* 1.83.0 (o dono: "como podemos criar um modo de prévisualização dos itens dos quadros? pq hoje para cada alteração que faço
+     nos quadros, preciso fechar tudo e ir para tela cheia, só para ver o que é aquele item adicionado do quadro, deveria ter no
+     lado direito uma pré-visualização, não do quadro inteiro, mas do item ali"; "como ele é em modo linha, como é em modo card?
+     isso vale para todos os itens"): a Prévia da janela do quadro. A lista como a janela está agora (listaDoEditor, a mesma que
+     o Salvar grava) vai para o POST /api/quadro/previa, que devolve a página sem gravar; o cartão é o dos Gráficos (o
+     cardPagina, o cartoesQd, o cardPlacarAgora, o cardTempo, o cardEnergia). Cada mudança pede de novo, PREVIA_MS depois (não
+     a cada letra do nome); a resposta de um pedido que já mudou fica de fora. O que só a Tela cheia da CronologIA desenha (A
+     seguir, Depois, Tarefas do dia, a folha do MemorIA) mostra só a frase do que é (SUB_FIXO), sem pedir. No computador, a
+     Prévia é a coluna da direita, parada enquanto a janela rola; no celular, o primeiro campo da janela, que fecha pelo título. */
+  const PREVIA_MS = 300;
+  const listaDoEditor = qd => ({ nome: String(qd.nome || '').trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}),
+    sensores: qd.pronta && qd.modo !== 'escolher' ? [] : qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })),
+    ...(SEM_ESTILO.includes(qd.pronta) ? {} : { estilo: qd.estilo, colunas: qd.colunas }),  // 1.73.0 (o servidor guarda só o que não é o de início)
+    ...(qd.pronta === 'placar' && qd.tamanho === 'compacto' ? { tamanho: 'compacto' } : {}) });  // 1.76.0
+  let previaEspera = null;
+  function agendarPrevia() {
+    const qd = S.qd;
+    if (!qd || FIXOS_CR.includes(qd.pronta)) return;
+    const lista = listaDoEditor(qd), sig = JSON.stringify(lista), P = S.qdPrev && S.qdPrev.de === qd ? S.qdPrev : null;
+    if (P && P.sig === sig) return;
+    S.qdPrev = { ...(P || {}), de: qd, sig, lendo: true };
+    clearTimeout(previaEspera);
+    previaEspera = setTimeout(async () => {
+      let r;
+      try { r = await api.post('quadro/previa', { lista }); } catch (err) { r = { erro: err.message }; }
+      if (!S.qdPrev || S.qdPrev.de !== S.qd || S.qdPrev.sig !== sig) return;  // mudou de novo (ou fechou): vale o pedido seguinte
+      S.qdPrev = { de: qd, sig, pagina: r.pagina || null, vazio: r.vazio || '', erro: r.erro || '' };
+      pintarPrevia();
+    }, P ? PREVIA_MS : 0);
+  }
+  function cartaoPrevia(p) {
+    semDobra = true;
+    try { return p.placar ? cardPlacarAgora(p) : cardPagina(p); } finally { semDobra = false; }
+  }
+  function previaCorpo() {
+    const qd = S.qd, P = S.qdPrev && S.qdPrev.de === qd ? S.qdPrev : null;
+    const nada = (b, frase) => { semDobra = true; try { return `<section class="card ag-pag qp-nada">${cab(icLista(qd), esc(qd.nome || 'Novo quadro'))}<p class="qp-frase">${b ? `<b>${esc(b)}</b>` : ''}<span>${esc(frase)}</span></p></section>`; } finally { semDobra = false; } };
+    if (FIXOS_CR.includes(qd.pronta)) return nada('', SUB_FIXO[qd.pronta]);
+    if (!P || (!P.pagina && !P.vazio && !P.erro)) return '<p class="vazio">Abrindo…</p>';
+    if (P.erro) return `<p class="vazio qp-erro">${esc(P.erro)}</p>`;
+    if (!P.pagina) return nada(P.vazio, qd.pronta ? subLista(qd) : 'Os sensores que você escolher.');
+    return P.pagina.fixo ? nada('', SUB_FIXO[P.pagina.fixo] || '') : cartaoPrevia(P.pagina);
+  }
+  const previaLendo = () => !!(S.qdPrev && S.qdPrev.de === S.qd && S.qdPrev.lendo && (S.qdPrev.pagina || S.qdPrev.vazio));
+  function pintarPrevia() {
+    const box = document.getElementById('qd-previa-corpo');
+    if (!box || !S.qd) return;
+    box.innerHTML = previaCorpo();
+    box.classList.toggle('lendo', previaLendo());
+  }
+  // o campo Prévia (o corpo é inert: só para ver; o Tab e o toque passam por ele)
+  const campoPrevia = () => `<div class="campo qd-previa" id="qd-previa" data-sem-valor>${tituloLinha('eye', 'Prévia')}
+      <div class="qp-corpo${previaLendo() ? ' lendo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div>`;
   // 1.54.0: o editor de uma lista do Quadro, na janela
   function editorQuadro(e) {
     const Q = e.quadro, qd = S.qd, blocos = comBlocos(e);
+    agendarPrevia();  // 1.83.0
       const modelo = modeloDe(qd.pronta);
       const pronta = qd.pronta || '', auto = pronta && pronta !== 'placar' && !modelo && qd.modo !== 'escolher', teto = pronta ? Q.max_pronta : Q.max_sensores;
       // 1.68.0: no Novo quadro, primeiro o que mostrar: um quadro pronto (os que ainda não estão no quadro; o de um app só com
@@ -1378,7 +1440,9 @@
             ${auto ? '' : `${xs.length > 1 ? alca('qds', s.nome || s.rotulo || s.id) : ''}
             <button class="bt-icone" data-a="qd-tirar" data-v="${i}" aria-label="Tirar">${ic('x')}</button>`}</li>`).join('')}</ul>`;
       const autoLista = S.qdAuto || [];
-      return `<div class="qd-editor" id="qd-editor">
+      return `<div class="qd-editor com-previa" id="qd-editor">
+        ${campoPrevia()}
+        <div class="qd-campos">
         ${escolha}
         ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" aria-required="true"${qd.falta ? ' aria-invalid="true"' : ''} autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
@@ -1398,6 +1462,7 @@
           ${qd.sensores.length ? lista(qd.sensores) : '<p class="vazio">Nenhum sensor ainda.</p>'}</div>
         ${qd.sensores.length < teto ? `<div class="campo">${rotulo('qd-busca', 'plus', 'Adicionar sensor')}<input id="qd-busca" class="inp" maxlength="80" autocomplete="off" placeholder="Nome, cômodo ou sensor" value="${esc(S.qdBusca || '')}">
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
+        </div>
         ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
     : `<div class="dados-acoes"><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
           ${qd.id && (!pronta || modelo) ? `<div class="dados-acoes rd-fim"><button class="btn perigo" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar quadro</button></div>` : ''}`}</div>`;
@@ -2695,10 +2760,8 @@
       if (a === 'qd-salvar' && !qd.pronta && !String(qd.nome || '').trim()) { qd.falta = true; toast('Dê um nome ao quadro.'); render(); recusar($('#qd-nome')); return; }
       if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
       else {
-        const sens = qd.pronta && qd.modo !== 'escolher' ? [] : qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) }));
-        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), nome: qd.nome.trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}), bloco: blocoDe(qd.bloco), ligada: qd.ligada !== false, sensores: sens,
-          ...(SEM_ESTILO.includes(qd.pronta) ? {} : { estilo: qd.estilo, colunas: qd.colunas }),  // 1.73.0 (o servidor guarda só o que não é o de início)
-          ...(qd.pronta === 'placar' && qd.tamanho === 'compacto' ? { tamanho: 'compacto' } : {}) };  // 1.76.0
+        // 1.83.0: a mesma lista que a Prévia mostra (listaDoEditor), com o código, o bloco e a chave
+        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), ...listaDoEditor(qd), bloco: blocoDe(qd.bloco), ligada: qd.ligada !== false };
         const i = q.listas.findIndex(l => l.id === qd.id);
         if (i >= 0) q.listas[i] = nova; else q.listas.push(nova);
       }
@@ -3067,7 +3130,7 @@
     if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
     if (el.dataset.f) S.form[el.dataset.f] = el.value;
     if (el.id === 'ch-ed-txt' && S.ch.editando) S.ch.editando.rascunho = el.value;
-    if (S.qd && el.id === 'qd-nome') { S.qd.nome = el.value; S.qd.falta = false; }  // 1.47.0: a lista do Quadro que se edita
+    if (S.qd && el.id === 'qd-nome') { S.qd.nome = el.value; S.qd.falta = false; agendarPrevia(); pintarPrevia(); }  // 1.47.0: a lista do Quadro que se edita; 1.83.0: e a Prévia
     if (S.qd && el.id === 'qd-busca') { S.qdBusca = el.value; buscarSensores(el.value); }
     if (S.ed) {  // 1.30.0: o editor das rondas guarda o que se escreve (a tela é refeita a cada toque)
       if (el.id === 'rd-nome') { S.ed.nome = el.value; S.ed.falta = false; }

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.83.0
+
+- Na janela de um quadro (o **Novo quadro** e o de editar), a **Prévia**: o quadro como ele fica nos Gráficos, com o que está escolhido agora, sem salvar. Troque **Linhas** por **Cartões**, as **Colunas** ou o **Tamanho** do Placar e ela muda na hora.
+- No computador, a janela fica mais larga e a Prévia vai à direita, parada enquanto a janela rola; no celular, é o primeiro campo da janela e fecha pelo título.
+- Um quadro sem nada agora mostra «Nada para mostrar agora» e o que ele mostra quando tiver; o que só a Tela cheia desenha (A seguir, Depois, Tarefas do dia e a Folha do MemorIA) mostra a frase do que é.
+
 ## 1.82.3
 
 - Correção: na janela de um quadro, o **O que mostrar** fechado mostra só o nome do escolhido («O que mostrar · Meus sensores»), sem a linha de explicação colada.
