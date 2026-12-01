@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.82.2
+
+- Na janela de um quadro, o **Bloco na Tela cheia** (Em cima, No meio, Embaixo) fica no quadro recuado, como as outras opções de dentro de um campo.
+
 ## 1.82.1
 
 - Correção: na Tela cheia, as setas ‹ › de um bloco do painel voltaram a passar para o quadro anterior ou o seguinte. Desde a 1.76.0 elas não faziam nada.

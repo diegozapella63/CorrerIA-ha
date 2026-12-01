@@ -950,6 +950,10 @@ class Tela(unittest.TestCase):
         self.quadros()
         self.pg.click('.qd-lista[data-qd="energia"] [data-a="qd-editar"]')
         self.pg.wait_for_selector("#qd-onde .qd-grade")
+        # 1.82.2 (o dono: "sub opções devem estar com recuo maior"): a grade do Bloco no quadro recuado do PADROES.md
+        self.assertEqual(self.pg.locator("#qd-onde > .sub-op > .sub-box > .qd-grade").count(), 1)
+        recuo = self.pg.evaluate("(() => { const t = document.querySelector('#qd-onde > .dobra-campo').getBoundingClientRect(), b = document.querySelector('#qd-onde .sub-box').getBoundingClientRect(); return Math.round(b.left - t.left); })()")
+        self.assertGreaterEqual(recuo, 20, "recuado até depois do ícone do título")
         self.pg.set_viewport_size({"width": 390, "height": 520})
         rolagem = "document.querySelector('#janela .janela').scrollTop"
         self.pg.evaluate(rolagem + " = 99999")
