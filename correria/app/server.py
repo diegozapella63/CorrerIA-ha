@@ -3043,11 +3043,14 @@ def _ler_json(texto):
         return None
 
 
-def agora_apps(pessoa, placar=False):
+def agora_apps(pessoa, placar=False, so=None):
     """Hoje nos apps (os que têm a ferramenta agora) e o placar da CronologIA: (apps, placar). Os apps de uma vez, cada um
-    com até 8 segundos. O placar vem no agora da CronologIA 1.126.0; numa de antes, pela ferramenta placar."""
+    com até 8 segundos. O placar vem no agora da CronologIA 1.126.0; numa de antes, pela ferramenta placar. so (1.83.0): só
+    esse app (a prévia do Placar pergunta só à CronologIA)."""
     pedidos = []
     for a in APPS.lista():
+        if so and a["app"] != so:
+            continue
         try:
             nomes = {f["nome"] for f in APPS.ferramentas(a)["ferramentas"]}
         except Exception:  # noqa: BLE001 (o app fora do ar fica de fora)
@@ -3094,6 +3097,40 @@ def agora_dados(pessoa, forcar=False):
          "em": datetime.now().astimezone().isoformat(timespec="seconds")}
     _agora_cache.update(t=agora, v=v)
     return v
+
+
+# 1.83.0 (o dono: "como podemos criar um modo de prévisualização dos itens dos quadros? pq hoje para cada alteração que faço
+# nos quadros, preciso fechar tudo e ir para tela cheia, só para ver o que é aquele item adicionado"; "como ele é em modo linha,
+# como é em modo card? isso vale para todos os itens"): a página de uma lista só, sem gravar, com o que está escolhido agora na
+# janela do quadro (o Como mostrar, as Colunas, o Tamanho, os sensores). A lista passa pelo quadro.conferir (o que não vale
+# volta como erro) e é calculada como nos Gráficos: o _quadro_de, com os mesmos estados, áreas, apps e extras, e o Placar pela
+# CronologIA, como no Agora. As outras listas do quadro ficam de fora (desligadas na conta).
+NADA_AGORA = "Nada para mostrar agora."
+
+
+def quadro_previa(lista, pessoa):
+    """POST /api/quadro/previa {lista} → {pagina} (como os Gráficos mostram agora) ou {vazio} (a lista sem nada agora)."""
+    if not ler_config()["quadros_on"]:
+        raise ValueError(QUADROS_DESLIGADOS)
+    if not isinstance(lista, dict):
+        raise ValueError("O quadro veio num formato que não vale.")
+    pronta = lista.get("pronta") or ""
+    if pronta and pronta not in dict(quadro.PRONTAS) and pronta not in quadro.MODELO:
+        raise ValueError("Esse quadro pronto não existe.")
+    lid = pronta or "previa"
+    l = {**lista, "id": lid, "ligada": True}
+    if not pronta:  # o Novo quadro ainda sem nome ou sem sensores: a prévia já aparece
+        l["nome"] = " ".join(str(l.get("nome") or "").split()) or "Novo quadro"
+        if not l.get("sensores"):
+            return {"vazio": NADA_AGORA}
+    q = quadro.conferir({"listas": [l]})
+    q["listas"] = [x if x["id"] == lid else dict(x, ligada=False) for x in q["listas"]]  # o conferir põe as prontas de sempre
+    est, mapa = quadro_estados()
+    p = next((x for x in _quadro_de(q, est, mapa, todas=True) if x["id"] == lid), None)
+    if p and p.get("placar"):
+        placar = agora_apps(pessoa, placar=True, so="cronologia")[1]
+        p = dict(p, placar=placar) if placar else None
+    return {"pagina": p} if p else {"vazio": NADA_AGORA}
 
 
 def quadro_mudar(args):
@@ -3874,6 +3911,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, {"lembrancas": lembrancas(), "max": MAX_LEMBRANCAS})
             if p == "/api/rondas/editor":  # 1.30.0: salvar, apagar, voltar ao original, o modo avançado
                 return self.enviar(200, editar_rondas(c))
+            if p == "/api/quadro/previa":  # 1.83.0: a Prévia da janela do quadro (uma lista só, sem gravar)
+                return self.enviar(200, quadro_previa(c.get("lista"), pessoa_da_tela(self.headers)[0]))
             if p == "/api/resumo/testar":  # 1.42.0: o resumo de hoje, agora, só para quem está na tela
                 return self.enviar(200, testar_resumo(self.headers.get("X-Remote-User-Id") or ""))
             if p == "/api/ronda/testar":  # 1.21.0: o Testar no meu celular

@@ -1320,3 +1320,74 @@ class TestQuadros181NoServidor(Base):
             S.TOKEN, S.APPS.lista, S.APPS.usar = velho
             S._solar_cache.update(t=0.0, v=None)
             S._extras_cache.clear()
+
+
+class TestPrevia183(Base):
+    """1.83.0 (o dono: "como podemos criar um modo de prévisualização dos itens dos quadros? pq hoje para cada alteração que
+    faço nos quadros, preciso fechar tudo e ir para tela cheia"; "como ele é em modo linha, como é em modo card?"): POST
+    /api/quadro/previa, a página de uma lista só, com o que está escolhido na janela, sem gravar nada."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(S.APPS._ferr.clear)
+
+    def previa(self, lista):
+        st, r = pedir(self.url + "/api/quadro/previa", "POST", {"lista": lista}, cab=self.CAB)
+        return st, json.loads(r)
+
+    def test_um_quadro_pronto_em_linhas_e_em_cartoes(self):
+        antes = json.dumps(S.ler_config(), sort_keys=True)
+        st, r = self.previa({"nome": "Clima da casa", "pronta": "clima", "sensores": [], "estilo": "linhas", "colunas": 1})
+        self.assertEqual(st, 200)
+        p = r["pagina"]
+        self.assertEqual((p["id"], p["titulo"], p["linhas"][0]["nome"], p["linhas"][0]["valor"]), ("clima", "Clima da casa", "Sala", "23,4 °C"))
+        self.assertNotIn("estilo", p, "em linhas, numa coluna: o de sempre")
+        st, r = self.previa({"pronta": "clima", "estilo": "cartoes", "colunas": 3})
+        p = r["pagina"]
+        self.assertEqual((p["estilo"], p["ic"], p["colunas"], p["linhas"][0]["cartao"]["grande"]), ("cartoes", "temperatura", 3, "23,4°"))
+        st, r = self.previa({"pronta": "saldo", "estilo": "linhas", "colunas": 2})
+        self.assertEqual((r["pagina"]["titulo"], r["pagina"]["colunas"], r["pagina"]["linhas"][0]["valor"]), ("Saldo e mês", 2, "R$ 3.240,50"),
+                         "um quadro de app, pelo mesmo que os Gráficos leem")
+        self.assertEqual(json.dumps(S.ler_config(), sort_keys=True), antes, "a prévia não grava nada")
+
+    def test_meus_sensores_e_as_prontas(self):
+        st, r = self.previa({"nome": "  Rede  ", "sensores": [{"id": "sensor.roteador_cpu"}, {"id": "sensor.roteador_clientes", "nome": "Clientes"}]})
+        self.assertEqual(r["pagina"]["titulo"], "Rede")
+        self.assertEqual(r["pagina"]["linhas"], [{"nome": "Roteador Uso do CPU", "valor": "20%"}, {"nome": "Clientes", "valor": "12"}])
+        st, r = self.previa({"nome": "", "sensores": [{"id": "sensor.roteador_cpu"}]})
+        self.assertEqual(r["pagina"]["titulo"], "Novo quadro", "ainda sem nome, a prévia já aparece")
+        self.assertEqual(self.previa({"nome": "Rede", "sensores": []}), (200, {"vazio": "Nada para mostrar agora."}), "sem sensores ainda")
+        st, r = self.previa({"pronta": "energia", "sensores": []})
+        self.assertEqual((r["pagina"]["energia"]["valor"], [l["nome"] for l in r["pagina"]["linhas"]]), ("1,35 kW", ["Agora", "Chuveiro", "Geladeira", "TV da sala"]),
+                         "a Energia agora no Automático: os aparelhos da Energia do Home Assistant, com o total da rosca")
+        st, r = self.previa({"pronta": "energia", "sensores": [{"id": "sensor.geladeira_potencia"}]})
+        self.assertEqual([l["nome"] for l in r["pagina"]["linhas"]], ["Agora", "Geladeira"], "só os escolhidos")
+        st, r = self.previa({"pronta": "tempo"})
+        self.assertEqual((r["pagina"]["tempo"]["agora"]["texto"], len(r["pagina"]["tempo"]["dias"])), ("Parcialmente nublado", 5))
+        self.assertEqual(self.previa({"pronta": "aseguir"})[1]["pagina"], {"id": "aseguir", "titulo": "A seguir", "bloco": "esq_cima", "fixo": "aseguir"},
+                         "o que só a Tela cheia da CronologIA desenha vai como fixo")
+        self.assertEqual(self.previa({"pronta": "luzes"}), (200, {"vazio": "Nada para mostrar agora."}), "nenhuma luz acesa agora")
+
+    def test_o_placar_pela_cronologia(self):
+        from tests.test_rondas import ferr
+        self.assertEqual(self.previa({"pronta": "placar"})[1], {"vazio": "Nada para mostrar agora."}, "sem a CronologIA ligada")
+        crono = self.ligar("cronologia", "CronologIA", [ferr("agora")], {
+            "agora": {"linhas": [{"texto": "Vitamina D"}], "placar": {"periodo": {"nome": "23 a 29 de nov"}, "pontos": {"Ana": 42, "Beto": 30}, "lider": "Ana"}}})
+        outro = self.ligar("gerencia", "GerencIA", [ferr("agora")], {"agora": {"linhas": []}})
+        st, r = self.previa({"pronta": "placar", "tamanho": "compacto"})
+        p = r["pagina"]
+        self.assertEqual((p["tamanho"], p["placar"]["pessoas"], p["placar"]["lider"]), ("compacto", [{"nome": "Ana", "pontos": 42}, {"nome": "Beto", "pontos": 30}], "Ana"))
+        self.assertNotIn("tamanho", self.previa({"pronta": "placar", "tamanho": "conforto"})[1]["pagina"])
+        self.assertEqual(([c["nome"] for c in crono.feitos], outro.feitos), (["agora", "agora"], []), "pergunta só à CronologIA")
+
+    def test_o_que_nao_vale(self):
+        for lista, parte in (({"pronta": "clima", "estilo": "grade"}, "linhas ou cartões"), ({"pronta": "clima", "colunas": 4}, "Colunas: 1, 2 ou 3"),
+                             ({"pronta": "placar", "tamanho": "enorme"}, "conforto ou compacto"), ({"pronta": "nao_existe"}, "não existe"),
+                             ({"nome": "Rede", "sensores": [{"id": "não é um sensor"}]}, "não é um sensor"),
+                             ({"pronta": "energia", "sensores": ["light.sala"]}, "só sensores de potência"), ("x", "formato")):
+            st, r = self.previa(lista)
+            self.assertEqual(st, 400, lista)
+            self.assertIn(parte, r["erro"], lista)
+        S.gravar_config({"quadros_on": False})
+        st, r = self.previa({"pronta": "clima"})
+        self.assertEqual((st, r["erro"]), (400, S.QUADROS_DESLIGADOS), "os Quadros desligados")
