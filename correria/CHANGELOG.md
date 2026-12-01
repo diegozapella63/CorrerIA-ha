@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.79.0
+
+- **Mais quadros prontos da casa**: **Alertas da casa** (fumaça, gás, monóxido e vazamento), **Ar da casa** (o CO₂ e a poeira fina de cada cômodo), **Água de hoje**, **Energia do mês** (em kWh e em reais), **Internet** (a velocidade e o ping), **Celulares da casa** (a bateria do celular de cada pessoa), **Plantas** (as que pedem água), **Campainha** (quando tocou) e **Sol de hoje**. Cada um só aparece na casa que tem aquele tipo de sensor.
+- **Mais quadros prontos dos apps**: **Câmbio** e **Milhas** (GerencIA), **À venda** (InventarIA), **Quero ver** (OdisseIA) e **Compromissos de amanhã** (CronologIA). E, com as versões novas dos apps, **Gastos do mês** e **Assinaturas** (GerencIA 1.118.0), **Promoções** (EconomIA 1.76.0), **Quem faz o quê** (ResolvIA 2.122.0) e **Lembretes de hoje** (MemorIA 1.71.0).
+- **Etapas novas nas rondas**: **Vantagens dos benefícios** e **Gastos por categoria** (Ronda das finanças), **Quem faz o quê** (Ronda da semana e do mês), **Voltar num dia certo** (Ronda do mês: a tarefa que volta a cada tantos dias pode voltar toda segunda ou todo dia 5) e **Lembretes de hoje** (Ronda do dia e das anotações). Também no Adicionar etapa. Precisam das versões novas do GerencIA, do ResolvIA e do MemorIA.
+- **Gráficos no computador**: o **Hoje nos apps** ocupa a largura toda, com os apps em duas colunas; os outros cartões se encaixam onde há espaço (cada um vai para a coluna mais curta), e as duas colunas terminam na mesma linha.
+- Correção: na janela de um quadro, cada toque numa escolha (o bloco, Como mostrar, as colunas) fazia a janela rolar sozinha, principalmente perto do fim. Agora ela fica onde está.
+
 ## 1.78.0
 
 - Quadro pronto **Metas**: o que falta para ganhar mais nos benefícios do GerencIA (investindo, gastando no cartão, mudando de plano, o próximo nível das milhas), da mais perto de dar para a mais longe, com a barra do quanto já tem. As que já dão ficam em verde. Precisa do GerencIA 1.117.0.

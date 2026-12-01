@@ -168,6 +168,41 @@ class TestExtras172(unittest.TestCase):
             S._extras_cache.clear()
             S._extras_cache.update(velho[3])
 
+    def test_1_79_o_guardado_com_nome_e_a_energia_do_mes(self):
+        """1.79.0: a agenda de amanhã fica guardada à parte da dos aniversários (a mesma ferramenta, outros argumentos); a
+        Energia do mês vem das estatísticas do Home Assistant, com os reais pelo preço do kWh do GerencIA."""
+        from unittest import mock
+        chamadas = []
+        velho = (S.APPS.lista, S.APPS.usar, S.TOKEN, dict(S._extras_cache), dict(S._energia_mes_cache))
+        S.APPS.lista = lambda: [{"app": "cronologia", "nome": "CronologIA"}, {"app": "gerencia", "nome": "GerencIA", "kwh_preco": 0.95}]
+        S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0: chamadas.append((nome, args.get("de"))) or f"{nome} {args.get('de') or args.get('busca')}"
+        S.TOKEN = "x"
+        S._extras_cache.clear()
+        S._energia_mes_cache.update(t=0.0, v=None)
+        try:
+            r = S.quadro_extras(["aniversarios", "amanha"])
+            self.assertEqual(r, {"cronologia:agenda": "agenda aniversario", "cronologia:agenda_amanha": "agenda amanha"})
+            est = [{"entity_id": "sensor.casa_kwh", "state": "1", "attributes": {"device_class": "energy", "state_class": "total_increasing", "friendly_name": "Casa toda"}},
+                   {"entity_id": "sensor.parado", "state": "1", "attributes": {"device_class": "energy", "state_class": "total_increasing"}},
+                   {"entity_id": "sensor.tv", "state": "1", "attributes": {"device_class": "power"}}]
+            with mock.patch.object(S.haws, "comando", return_value={"sensor.casa_kwh": [{"change": 200.0}, {"change": 12.4}], "sensor.parado": [{"change": 0}]}) as ws:
+                d = S.quadro_energia_mes(est)
+                self.assertEqual(d, [{"nome": "Casa toda", "mes": 212.4, "un": "kWh", "reais": 201.78}])
+                cmd = ws.call_args[0][2]
+                self.assertEqual((cmd["type"], cmd["period"], cmd["statistic_ids"], cmd["types"]),
+                                 ("recorder/statistics_during_period", "month", ["sensor.casa_kwh", "sensor.parado"], ["change"]))
+                S.quadro_energia_mes(est)
+                self.assertEqual(ws.call_count, 1, "guardado")
+            S._energia_mes_cache.update(t=0.0, v=None)
+            with mock.patch.object(S.haws, "comando", side_effect=OSError("fora")):
+                self.assertEqual(S.quadro_energia_mes(est), [], "o Home Assistant fora: nada")
+        finally:
+            S.APPS.lista, S.APPS.usar, S.TOKEN = velho[:3]
+            S._extras_cache.clear()
+            S._extras_cache.update(velho[3])
+            S._energia_mes_cache.clear()
+            S._energia_mes_cache.update(velho[4])
+
 
 class TestQuadrosProntos(unittest.TestCase):
     """1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): os quadros prontos
@@ -1079,3 +1114,84 @@ class TestMetas178(unittest.TestCase):
         self.assertEqual(Q._metas(None), [], "o GerencIA fora, ou de antes (sem a ferramenta): sem página")
         self.assertEqual(Q.linhas_modelo("metas", [], {}, {"gerencia:metas": t})[0]["nome"], "Anuidade grátis")
         self.assertEqual(Q.EXTRAS["metas"], (("gerencia", "metas", {}),))
+
+
+class TestQuadros179(unittest.TestCase):
+    """1.79.0 (o dono, à segunda lista de quadros prontos: "Todos")."""
+    import datetime as _dt
+    AGORA = _dt.datetime(2026, 11, 30, 21, 0, tzinfo=_dt.timezone(_dt.timedelta(hours=-3)))
+    CASA = [
+        {"entity_id": "binary_sensor.fumaca_cozinha", "state": "off", "attributes": {"device_class": "smoke", "friendly_name": "Fumaça"}},
+        {"entity_id": "binary_sensor.vaz_lav", "state": "on", "attributes": {"device_class": "moisture", "friendly_name": "Vazamento"}},
+        {"entity_id": "sensor.co2_sala", "state": "1350", "attributes": {"device_class": "carbon_dioxide", "friendly_name": "CO2 sala"}},
+        {"entity_id": "sensor.pm_quarto", "state": "8", "attributes": {"device_class": "pm25", "friendly_name": "PM quarto"}},
+        {"entity_id": "sensor.speed_download", "state": "512.3", "attributes": {"unit_of_measurement": "Mbit/s", "friendly_name": "Download"}},
+        {"entity_id": "sensor.speed_upload", "state": "8.42", "attributes": {"unit_of_measurement": "Mbit/s", "friendly_name": "Upload"}},
+        {"entity_id": "sensor.speed_ping", "state": "12", "attributes": {"unit_of_measurement": "ms", "friendly_name": "Ping"}},
+        {"entity_id": "person.ana", "state": "home", "attributes": {"friendly_name": "Ana", "device_trackers": ["device_tracker.cel_ana"]}},
+        {"entity_id": "person.beto", "state": "home", "attributes": {"friendly_name": "Beto", "device_trackers": ["device_tracker.cel_b"]}},
+        {"entity_id": "sensor.cel_ana_battery_level", "state": "15", "attributes": {}},
+        {"entity_id": "sensor.cel_b_battery_level", "state": "80", "attributes": {}},
+        {"entity_id": "sensor.cel_b_battery_state", "state": "charging", "attributes": {}},
+        {"entity_id": "sensor.solo_samambaia", "state": "18", "attributes": {"device_class": "moisture", "friendly_name": "Samambaia"}},
+        {"entity_id": "sensor.solo_cacto", "state": "40", "attributes": {"device_class": "moisture", "friendly_name": "Cacto"}},
+        {"entity_id": "event.campainha_portao", "state": "2026-11-30T23:30:00+00:00", "attributes": {"device_class": "doorbell", "friendly_name": "Campainha do portão"}},
+        {"entity_id": "sun.sun", "state": "below_horizon", "attributes": {"next_rising": "2026-12-01T08:05:00+00:00", "next_setting": "2026-12-01T22:40:00+00:00"}},
+    ]
+    MAPA = {"binary_sensor.vaz_lav": "Lavanderia", "sensor.co2_sala": "Sala", "sensor.pm_quarto": "Quarto"}
+
+    def test_os_da_casa(self):
+        self.assertEqual(Q.linhas_modelo("alertas", self.CASA, self.MAPA),
+                         [{"nome": "Alertas", "valor": "1", "destaque": True, "tom": "atrasado"}, {"nome": "Lavanderia", "valor": "vazamento", "tom": "atrasado"}])
+        self.assertEqual(Q.linhas_modelo("alertas", [dict(self.CASA[0])], {}), [{"nome": "Tudo certo", "valor": "1 sensor", "destaque": True}])
+        self.assertEqual(Q.linhas_modelo("ar_casa", self.CASA, self.MAPA),
+                         [{"nome": "Sala", "valor": "CO₂ 1350 ppm · ruim", "tom": "atrasado"}, {"nome": "Quarto", "valor": "PM2,5 8 µg/m³ · bom"}])
+        self.assertEqual(Q.linhas_modelo("internet", self.CASA, {}),
+                         [{"nome": "Download", "valor": "512 Mbit/s"}, {"nome": "Upload", "valor": "8,4 Mbit/s"}, {"nome": "Ping", "valor": "12 ms"}])
+        self.assertEqual(Q.linhas_modelo("celulares", self.CASA, {}),
+                         [{"nome": "Ana", "valor": "15%", "n": 15.0, "tom": "atrasado"}, {"nome": "Beto", "valor": "80% · carregando", "n": 80.0}])
+        self.assertEqual(Q.linhas_modelo("plantas", self.CASA, {}),
+                         [{"nome": "Pedem água", "valor": "1 de 2", "destaque": True}, {"nome": "Samambaia", "valor": "18% · regar", "tom": "atrasado"}, {"nome": "Cacto", "valor": "40%"}])
+        self.assertEqual(Q._campainha(self.CASA, {}, self.AGORA), [{"nome": "Campainha do portão", "valor": "hoje 20:30"}])
+        self.assertEqual(Q._sol(self.CASA, {}, self.AGORA), [{"nome": "Agora", "valor": "de noite", "destaque": True}, {"nome": "Nasce", "valor": "amanhã 05:05"},
+                                                             {"nome": "Põe", "valor": "amanhã 19:40"}])
+        for t in ("alertas", "ar_casa", "internet", "celulares", "plantas", "campainha", "sol", "agua_hoje", "energia_mes"):
+            self.assertEqual(Q.linhas_modelo(t, [], {}, {}), [], f"{t}: sem nada na casa, sem página")
+        self.assertEqual(Q.linhas_modelo("energia_mes", [], {}, {"casa:energia_mes": [{"nome": "Casa toda", "mes": 212.4, "un": "kWh", "reais": 201.78}]}),
+                         [{"nome": "Casa toda", "valor": "212 kWh · R$ 201,78", "n": 212.4}])
+        self.assertEqual(Q.linhas_modelo("agua_hoje", [], {}, {"casa:agua_hoje": [{"nome": "Hidrômetro", "hoje": 312.0, "antes": 405.0, "un": "L"}]}),
+                         [{"nome": "Hidrômetro", "valor": "312 L · ontem 405", "n": 312.0}])
+
+    def test_os_dos_apps(self):
+        import json
+        self.assertEqual(Q._cambio("Cotação de venda do Banco Central (PTAX):\n- Dólar: R$ 5,1234 (28/11)\n- Euro: R$ 5,9 (28/11)"),
+                         [{"nome": "Dólar", "valor": "R$ 5,12"}, {"nome": "Euro", "valor": "R$ 5,90"}])
+        ben = "Benefícios…\n\nMilhas (programa | de quem | saldo | nível | vencem | trocas que já dão):\nVoa Mais | Ana | 12.345 | Ouro | 1.000 em 2026-12-15 | -\nOutro | - | 500 | - | - | -"
+        self.assertEqual(Q._milhas(ben), [{"nome": "Voa Mais · Ana", "valor": "12.345 milhas · vencem 1.000 em 15/12"}, {"nome": "Outro", "valor": "500 milhas"}])
+        vendas = json.dumps({"a_venda": [{"nome": "Bicicleta", "preco_pedido": 800}, {"nome": "Mesa"}], "total_a_venda": 2, "soma_pedida": 800})
+        self.assertEqual(Q._a_venda(vendas), [{"nome": "À venda", "valor": "2 · R$ 800,00", "destaque": True}, {"nome": "Bicicleta", "valor": "R$ 800,00"},
+                                              {"nome": "Mesa", "valor": "sem preço"}])
+        quero = "3 títulos:\n- f1 | Um Filme (2024) · filme · quero ver\n- s1 | Uma Série · série · quero ver\n- j1 | Um Jogo (2025) · jogo · quero jogar"
+        self.assertEqual(Q._quero_ver(quero), [{"nome": "Um Filme", "valor": "filme · 2024", "cartao": {"ic": "filme"}}, {"nome": "Uma Série", "valor": "série", "cartao": {"ic": "serie"}}])
+        hoje = self._dt.date(2026, 11, 30)
+        agenda = json.dumps({"eventos": [{"titulo": "Dentista", "data": "2026-12-01", "inicio": "15:00"}, {"titulo": "Feriado", "data": "2026-12-01", "dia_todo": True},
+                                         {"titulo": "Depois", "data": "2026-12-02", "inicio": "09:00"}]})
+        self.assertEqual(Q._amanha(agenda, hoje), [{"nome": "Feriado", "valor": "dia todo", "cartao": {"ic": "evento"}}, {"nome": "Dentista", "valor": "15:00", "cartao": {"ic": "evento"}}])
+        self.assertEqual(Q.EXTRAS["amanha"][0][3], "cronologia:agenda_amanha", "a agenda de amanhã é guardada à parte da dos aniversários")
+        gastos = json.dumps({"mes": "2026-11", "total": 1500, "categorias": [{"nome": "Mercado", "valor": 900}, {"nome": "Casa", "valor": 600}]})
+        self.assertEqual(Q._gastos_mes(gastos), [{"nome": "Total", "valor": "R$ 1.500,00", "destaque": True}, {"nome": "Mercado", "valor": "R$ 900,00", "n": 900.0},
+                                                 {"nome": "Casa", "valor": "R$ 600,00", "n": 600.0}])
+        ass = json.dumps({"total_mes": 89.8, "assinaturas": [{"nome": "Filmes Mais", "valor_mes": 49.9, "dia": 12, "plano": "Família"}, {"nome": "Música", "valor_mes": 39.9}]})
+        self.assertEqual(Q._assinaturas(ass), [{"nome": "Por mês", "valor": "R$ 89,80", "destaque": True}, {"nome": "Filmes Mais · Família", "valor": "R$ 49,90 · dia 12", "n": 49.9},
+                                               {"nome": "Música", "valor": "R$ 39,90", "n": 39.9}])
+        promo = json.dumps({"itens": [{"produto": "Arroz 5 kg", "loja": "Mercado Bom", "preco": 22.9, "preco_normal": 27.5}]})
+        self.assertEqual(Q._promocoes(promo), [{"nome": "Arroz 5 kg", "valor": "R$ 22,90 no Mercado Bom · era R$ 27,50", "cartao": {"ic": "compras"}}])
+        pessoas = json.dumps({"pessoas": [{"nome": "Ana", "pendentes": 7, "atrasadas": 2, "hoje": 1}, {"nome": "Beto", "pendentes": 1, "atrasadas": 0}],
+                              "da_casa": {"pendentes": 10, "atrasadas": 0}})
+        self.assertEqual(Q._por_pessoa(pessoas), [{"nome": "Ana", "valor": "7 pendentes · 2 atrasadas", "n": 7, "tom": "atrasado"},
+                                                  {"nome": "Beto", "valor": "1 pendente", "n": 1}, {"nome": "Da casa", "valor": "10 pendentes", "n": 10}])
+        lem = json.dumps({"hoje": [{"bloco": "Treino", "hora": "07:00", "passou": True}, {"bloco": "Jantar", "hora": "19:00", "titulo": "Cardápio", "passou": False}]})
+        self.assertEqual(Q._lembretes(lem), [{"nome": "Jantar · Cardápio", "valor": "19:00", "cartao": {"ic": "bloco"}},
+                                             {"nome": "Treino", "valor": "07:00 · passou", "cartao": {"ic": "bloco"}}])
+        for fn in (Q._cambio, Q._milhas, Q._a_venda, Q._quero_ver, Q._amanha, Q._gastos_mes, Q._assinaturas, Q._promocoes, Q._por_pessoa, Q._lembretes):
+            self.assertEqual(fn(None), [], f"{fn.__name__}: o app fora, ou de antes (sem a ferramenta): sem página")

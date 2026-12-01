@@ -2737,6 +2737,10 @@ def _quadro_de(q, est, mapa, todas=False):
         apps_ = {**(apps_ or {}), **quadro_extras(extras)}
     if usa("energia_hoje"):  # 1.77.0: o histórico dos medidores de energia do Home Assistant
         apps_ = {**(apps_ or {}), "casa:energia_hoje": quadro_energia_hoje()}
+    if usa("agua_hoje"):  # 1.79.0: o mesmo para os medidores de água
+        apps_ = {**(apps_ or {}), "casa:agua_hoje": quadro_energia_hoje("water")}
+    if usa("energia_mes"):  # 1.79.0: as estatísticas do mês (o recorder do Home Assistant, pelo WebSocket)
+        apps_ = {**(apps_ or {}), "casa:energia_mes": quadro_energia_mes(est)}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
                           tempo_previsao(est) if usa("tempo") else None, apps_)
 
@@ -2810,18 +2814,58 @@ _energia_hoje_cache = {"t": 0.0, "v": None}
 QUADRO_ENERGIA_HOJE_EXEMPLO = [{"nome": "Casa toda", "hoje": 8.4, "antes": 11.2, "un": "kWh"}, {"nome": "Chuveiro", "hoje": 3.1, "antes": 4.0, "un": "kWh"}]
 
 
-def quadro_energia_hoje():
+QUADRO_AGUA_HOJE_EXEMPLO = [{"nome": "Hidrômetro", "hoje": 312.0, "antes": 405.0, "un": "L"}]
+_consumo_caches = {"energy": _energia_hoje_cache, "water": {"t": 0.0, "v": None}}
+
+
+def quadro_energia_hoje(dc="energy"):
+    """1.77.0; 1.79.0: dc water, a Água de hoje (o mesmo, para os medidores de água)."""
     if not TOKEN and DEV:
-        return QUADRO_ENERGIA_HOJE_EXEMPLO
-    c = _energia_hoje_cache
+        return QUADRO_ENERGIA_HOJE_EXEMPLO if dc == "energy" else QUADRO_AGUA_HOJE_EXEMPLO
+    c = _consumo_caches[dc]
     if c["v"] is None or time.time() - c["t"] >= QUADRO_EXTRAS_SEG:
         try:
-            c["v"] = CASA.energia_dia()
+            c["v"] = CASA.energia_dia(dc=dc)
         except Exception as e:  # noqa: BLE001 (o Home Assistant fora do ar: vale o de antes)
             log(f"Quadro: a energia de hoje não veio ({e})")
             c["v"] = c["v"] or []
         c["t"] = time.time()
     return c["v"]
+
+
+# 1.79.0: a Energia do mês, pelas estatísticas do Home Assistant (o recorder/statistics_during_period, o change do mês de
+# cada medidor), guardada 10 minutos; os reais pelo preço do kWh do GerencIA
+_energia_mes_cache = {"t": 0.0, "v": None}
+QUADRO_ENERGIA_MES_EXEMPLO = [{"nome": "Casa toda", "mes": 212.4, "un": "kWh", "reais": 201.78}, {"nome": "Chuveiro", "mes": 61.0, "un": "kWh", "reais": 57.95}]
+
+
+def quadro_energia_mes(est):
+    if not TOKEN and DEV:
+        return QUADRO_ENERGIA_MES_EXEMPLO
+    c = _energia_mes_cache
+    if c["v"] is not None and time.time() - c["t"] < QUADRO_EXTRAS_SEG:
+        return c["v"]
+    med = [s for s in est or [] if isinstance(s, dict) and str(s.get("entity_id", "")).startswith("sensor.")
+           and (s.get("attributes") or {}).get("device_class") == "energy" and (s.get("attributes") or {}).get("state_class") in ("total_increasing", "total")][:20]
+    out = []
+    if med:
+        agora = datetime.now().astimezone()
+        ini = agora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        try:
+            r = haws.comando(HA_WS, TOKEN, {"type": "recorder/statistics_during_period", "start_time": ini.isoformat(), "period": "month",
+                                            "statistic_ids": [s["entity_id"] for s in med], "types": ["change"], "units": {"energy": "kWh"}}) or {}
+        except Exception as e:  # noqa: BLE001 (o Home Assistant fora do ar: vale o de antes)
+            log(f"Quadro: a energia do mês não veio ({e})")
+            return c["v"] or []
+        preco = kwh_do_gerencia()
+        for s in med:
+            mes = sum(x.get("change") or 0 for x in r.get(s["entity_id"]) or [] if isinstance(x, dict))
+            if mes > 0:
+                out.append({"nome": str((s.get("attributes") or {}).get("friendly_name") or s["entity_id"]), "mes": round(mes, 2), "un": "kWh",
+                            **({"reais": round(mes * preco, 2)} if preco else {})})
+        out.sort(key=lambda d: -d["mes"])
+    c.update(t=time.time(), v=out)
+    return out
 
 
 def quadro_extras(tipos):
@@ -2830,8 +2874,10 @@ def quadro_extras(tipos):
         return QUADRO_EXTRAS_EXEMPLO
     por_app, out = {a["app"]: a for a in APPS.lista()}, {}
     for t in tipos:
-        for app, nome, args in quadro.EXTRAS.get(t, ()):
-            a, chave = por_app.get(app), f"{app}:{nome}"
+        for e in quadro.EXTRAS.get(t, ()):
+            # 1.79.0: o quarto item é o nome do guardado (a mesma ferramenta com outros argumentos, como a agenda de amanhã)
+            app, nome, args = e[:3]
+            a, chave = por_app.get(app), e[3] if len(e) > 3 else f"{app}:{nome}"
             if not a:
                 continue
             c = _extras_cache.setdefault(chave, {"t": 0.0, "v": None, "indo": False})

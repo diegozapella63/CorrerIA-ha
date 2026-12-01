@@ -414,6 +414,24 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     _e("rotinas_atrasadas", "Rotinas atrasadas", "Para hoje", "cronologia", "CronologIA", "cronologia_mudar_dia", "Alguma dessas fica para hoje?",
        "Use cronologia_resumo e conte as rotinas de hoje que estão atrasadas ou são de ontem e não foram feitas (o nome e há quantos dias; "
        "até 8; o TOTAL é só o dessas).", se_tem=True, tambem=("cronologia_resumo",)),
+    # 1.79.0 (o dono, às etapas novas dos apps: "pode fazer estas"): com as leituras novas (GerencIA 1.117.0 e 1.118.0, ResolvIA
+    # 2.119.0 e 2.122.0, MemorIA 1.71.0), cada uma no seu grupo
+    _e("metas", "Metas", "Vantagens dos benefícios", "gerencia", "GerencIA", "gerencia_metas", "Já dá para pegar alguma dessas vantagens?",
+       "Use gerencia_metas e conte as vantagens dos benefícios: as que já dão primeiro, depois as mais perto (o que ganha e quanto falta; até 6; "
+       "sem as que não têm como saber). O TOTAL é só o das que já dão.", se_tem=True),
+    _e("gastos_mes", "Por categoria", "Gastos por categoria", "gerencia", "GerencIA", "gerencia_gastos_mes", "Alguma categoria passou do que você queria este mês?",
+       "Use gerencia_gastos_mes e conte o total do mês e o gasto de cada categoria (o nome e o valor, da maior para a menor; até 8; o TOTAL é o "
+       "das categorias).", se_tem=True),
+    _e("por_pessoa", "Quem faz", "Quem faz o quê", "resolvia", "ResolvIA", "resolvia_por_pessoa", "Alguém está com tarefa demais?",
+       "Use resolvia_por_pessoa e conte quantas tarefas abertas cada pessoa tem, com as atrasadas, e as da casa, sem dono (o TOTAL é o das "
+       "pessoas com alguma tarefa).", se_tem=True),
+    _e("dia_fixo", "Dia fixo", "Voltar num dia certo", "resolvia", "ResolvIA", "resolvia_editar_tarefa", "Alguma tarefa deveria voltar sempre no mesmo dia?",
+       "Use resolvia_repeticoes e conte as tarefas que voltam a cada tantos dias depois de concluídas (o nome e de quanto em quanto tempo; até 8; "
+       "sem as que já voltam num dia da semana ou do mês). O TOTAL é só o dessas. Para mudar, resolvia_editar_tarefa com repetir_semana ou "
+       "repetir_dia_mes.", se_tem=True, tambem=("resolvia_repeticoes",)),
+    _e("lembretes_hoje", "Lembretes", "Lembretes de hoje", "memoria", "MemorIA", "memoria_editar_bloco", "Algum bloco de hoje precisa mudar de horário?",
+       "Use memoria_lembretes_hoje e conte os blocos que abrem hoje, com a hora de cada um (os que já passaram por último).", se_tem=True,
+       tambem=("memoria_lembretes_hoje",)),
 ]}}
 for _x in MAIS["mais"]["etapas"]:
     _x["orig"], _x["da"] = _x["id"], "mais"
@@ -429,21 +447,21 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber qu
                                                ["invest", "invest_vence", "invest_novo", "cotacoes", "oportunidades", "milhas", "bens", "bem_novo", "fipe", "valiosos", "sem_valor",
                                                 "sem_foto", "a_venda", "vendidos_lancar", "novidades", "novidades_conferir", "garantias", "recursos"])),
                  ("semana", _ronda_de_mais("Ronda da semana", "Planejar a semana: o que vence, o que está parado e o que precisa de atenção.",
-                                           ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "agenda_semana", "aniversarios", "manut", "equip_sem_manut", "remedios",
+                                           ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "por_pessoa", "agenda_semana", "aniversarios", "manut", "equip_sem_manut", "remedios",
                                             "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue", "combustivel"])),
                  # 1.36.0: a do OdisseIA, sem cômodo
                  ("lazer", _ronda_de_mais("Ronda do lazer", "Escolher o que ver, jogar e ler, e manter as séries em dia.",
                                           ["continuar", "quem_viu", "lancamentos", "quero_ver", "quero_jogar", "quero_ler", "ver_hoje", "em_alta", "estreias", "colecoes", "assinaturas_uso"])),
                  # 1.37.0: cinco rondas novas, todas com as etapas do MAIS
                  ("dia", _ronda_de_mais("Ronda do dia", "Começar o dia sabendo o tempo, a agenda, os remédios e por onde começar.",
-                                        ["tempo_hoje", "temperatura", "agenda_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])),
+                                        ["tempo_hoje", "temperatura", "agenda_hoje", "lembretes_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])),
                  ("noite", _ronda_de_mais("Ronda da noite", "Fechar a casa antes de dormir e deixar o dia de amanhã pronto.",
                                           ["ligado", "luzes", "seguranca", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
                  ("financas", _ronda_de_mais("Ronda das finanças", "Deixar as contas em dia: as faturas, os lançamentos, o saldo e os benefícios.",
-                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo",
-                                              "fora_do_padrao", "subiu", "previsao", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
+                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo", "metas",
+                                              "gastos_mes", "fora_do_padrao", "subiu", "previsao", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
                  ("anotacoes", _ronda_de_mais("Ronda das anotações", "Arrumar as anotações: o que está parado, sem horário ou sem categoria.",
-                                              ["blocos", "folhas", "horarios", "sem_horario", "sem_categoria", "parados", "arquivados"])),
+                                              ["blocos", "folhas", "horarios", "lembretes_hoje", "sem_horario", "sem_categoria", "parados", "arquivados"])),
                  # 1.38.0: a casa no Home Assistant, sem cômodo
                  ("aparelhos", _ronda_de_mais("Ronda dos aparelhos", "Ver no Home Assistant o que gasta, o que ficou aberto e o que precisa de cuidado.",
                                               ["ligado", "energia", "energia_ontem", "luzes", "temperatura", "seguranca", "baterias", "sem_resposta", "casa_em_dia", "aspirador", "equip_sem_manut", "recursos"])),
@@ -461,7 +479,9 @@ for _rid, _depois, _ids in (("casa", "rotina_sai", ["manut"]), ("casa", "manut",
                             ("mes", "repor", ["parados", "memoria_ia"]), ("mes", "saldo", ["subiu"]), ("mes", "subiu", ["previsao"]),
                             # 1.57.3 (o dono: "rondas com uma pergunta só é sacanagem… coloca pelo menos umas 3"): a casa no Home
                             # Assistant, que está sempre lá, também no mês (o dia, a noite e a viagem ganharam as delas acima)
-                            ("mes", "memoria_ia", ["casa_em_dia", "baterias"])):
+                            ("mes", "memoria_ia", ["casa_em_dia", "baterias"]),
+                            # 1.79.0: quem faz o quê e o dia fixo, depois das repetições
+                            ("mes", "repete", ["por_pessoa", "dia_fixo"])):
     _por_id = {e["id"]: e for e in MAIS["mais"]["etapas"]}
     for _r in (RONDAS[_rid], PADRAO[_rid]):
         _k = next(i for i, e in enumerate(_r["etapas"]) if e["id"] == _depois) + 1
@@ -957,7 +977,13 @@ VAZIO = {"Tarefas": ("Nenhuma tarefa encontrada.", "tarefa", "tarefas"), "Rotina
          "Câmbio": ("Não consegui a cotação de hoje.", "moeda", "moedas"),
          "Combustível": ("Sem preço de combustível para a cidade.", "combustível com preço", "combustíveis com preço"),
          "Livros": ("Nenhum livro em Quero ler.", "livro", "livros"),
-         "Rotinas atrasadas": ("Nenhuma rotina atrasada.", "rotina atrasada", "rotinas atrasadas")}
+         "Rotinas atrasadas": ("Nenhuma rotina atrasada.", "rotina atrasada", "rotinas atrasadas"),
+         # 1.79.0
+         "Metas": ("Nenhuma vantagem para pegar agora.", "vantagem para pegar", "vantagens para pegar"),
+         "Por categoria": ("Nenhum gasto neste mês.", "categoria com gasto", "categorias com gasto"),
+         "Quem faz": ("Ninguém tem tarefa aberta.", "pessoa com tarefa", "pessoas com tarefa"),
+         "Dia fixo": ("Nenhuma tarefa volta a cada tantos dias.", "tarefa que volta a cada tantos dias", "tarefas que voltam a cada tantos dias"),
+         "Lembretes": ("Nenhum bloco abre hoje.", "bloco hoje", "blocos hoje")}
 
 
 def vazio(rid, eid, achou):

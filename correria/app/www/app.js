@@ -226,7 +226,10 @@
   const cab = (icone, titulo, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   // 1.64.0 (o dono: "algum atalho para expandir e retrair TUDO"; "também vale para o correria… quadros, rondas, gráficos,
   // editar rondas, editar quadros"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita
-  const dobrarTudoB = (cabecas, escopo = '#app') => `<button type="button" class="dobrar-tudo" data-cabecas="${cabecas}" data-escopo="${escopo}" hidden></button>`;
+  /* 1.79.0 (o dono, na janela do quadro: "conforme vou clicando nos botões o scroll vai se alterando loucamente"): o botão
+     nasce à vista, com a altura dele (o dobrartudo.js esconde depois, se não há o que dobrar); escondido, a linha sumia até o
+     dobrartudo.js mostrar, a tela ficava 50 px mais curta e, perto do fim, a rolagem era cortada e a tela pulava */
+  const dobrarTudoB = (cabecas, escopo = '#app') => `<button type="button" class="dobrar-tudo" data-cabecas="${cabecas}" data-escopo="${escopo}"><span class="dt-l">Fechar tudo</span></button>`;
   const dobrarTudoBt = (cabecas, escopo = '#app') => `<div class="dobrar-linha">${dobrarTudoB(cabecas, escopo)}</div>`;
   // 0.17.0 (padrão da família): toda seção (cartão) contrai e expande num toque no cabeçalho; o aparelho lembra as fechadas
   const fechadas = () => { try { return new Set(JSON.parse(guardada('correria-fechadas') || '[]')); } catch (e) { return new Set(); } };
@@ -566,8 +569,10 @@
         ${a.abrir ? `<a class="ag-abrir" data-a="abrir-app" href="${esc(a.abrir)}" target="_top">Abrir${ic('chev', 'ic-s')}</a>` : ''}</div>
       <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-l-ic" aria-hidden="true">${ic(TIPO_IC[l.tipo] || icApp(a.app))}</span><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}</li>`).join('')}</ul>
       ${a.total > a.linhas.length ? `<p class="ag-mais">e mais ${a.total - a.linhas.length}</p>` : ''}</div>`;
+    // 1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): os apps na .ag-apps-cols (.duas com dois
+    // ou mais), que o CSS põe em duas colunas no computador
     return `<section class="card" id="ag-apps">${cab('layers', 'Hoje nos apps')}
-      ${A.apps.map(app).join('')}
+      ${A.apps.length ? `<div class="ag-apps-cols${A.apps.length > 1 ? ' duas' : ''}">${A.apps.map(app).join('')}</div>` : ''}
       ${A.em_dia.length ? `<p class="ag-em-dia">${ic('check', 'ic-s')}Em dia: ${A.em_dia.map(esc).join(', ')}.</p>` : ''}</section>`;
   }
   function cardPlacarAgora(p) {
@@ -685,6 +690,52 @@
       ${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}`;
   }
   setInterval(() => { if (naAgora() && !document.hidden && Date.now() - (S.agEm || 0) >= AGORA_MS) carregarAgora(); }, 5000);
+  /* 1.79.0 (o dono, nos Gráficos: "veja o espaço vazio do lado do energia agora, ali embaixo caberia ainda mais algum card…
+     inteligente para saber como montar"): no computador, a .ag-grade é um mosaico. As linhas da grade têm 2 px e cada cartão
+     ocupa as linhas da altura dele (com o vão), então o seguinte entra na coluna mais curta, logo embaixo do que acabou. No fim
+     de cada trecho (até um cartão na largura toda, como o Hoje nos apps), o último de cada coluna estica até o fim do mais
+     comprido: a borda de baixo continua alinhada (1.63.5); o fechado não estica. */
+  const MOSAICO_LINHA = 2, MOSAICO_VAO = 18;
+  function mosaico() {
+    const g = document.querySelector('#app .ag-grade');
+    if (!g) return;
+    const cards = [...g.children];
+    cards.forEach(c => { c.style.removeProperty('--mos'); });  // as linhas de cada um (o CSS só usa no computador)
+    g.classList.remove('mosaico');
+    if (!(DESK && DESK.matches) || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
+    g.classList.add('mosaico', 'medindo');  // as alturas sem esticar
+    const alt = cards.map(c => c.getBoundingClientRect().height);
+    g.classList.remove('medindo');
+    const span = cards.map((c, i) => Math.max(1, Math.ceil((alt[i] + MOSAICO_VAO) / MOSAICO_LINHA)));
+    cards.forEach((c, i) => { c.style.setProperty('--mos', span[i]); });
+    const larg = g.getBoundingClientRect().width;
+    const fim = ts => {  // o último de cada coluna do trecho estica até o mais comprido
+      const ult = new Map();
+      ts.forEach(i => {
+        const r = cards[i].getBoundingClientRect(), x = Math.round(r.left);
+        if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
+      });
+      const max = Math.max(...[...ult.values()].map(u => u.b));
+      ult.forEach(({ i, b }) => {
+        const n = Math.round((max - b) / MOSAICO_LINHA);
+        if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
+      });
+    };
+    let trecho = [];
+    cards.forEach((c, i) => {
+      if (c.getBoundingClientRect().width > larg * 0.75) { if (trecho.length) fim(trecho); trecho = []; } else trecho.push(i);
+    });
+    if (trecho.length) fim(trecho);
+  }
+  let mosaicoAgendado = false;
+  const mosaicoDepois = () => {
+    if (mosaicoAgendado) return;
+    mosaicoAgendado = true;
+    requestAnimationFrame(() => { mosaicoAgendado = false; mosaico(); });
+  };
+  window.addEventListener('resize', mosaicoDepois);
+  if (DESK && DESK.addEventListener) DESK.addEventListener('change', mosaicoDepois);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mosaicoDepois);
 
   /* ---------- Configurações › Dados e Aparência (como nos outros apps) */
   // 1.29.0: Configurações › Dados, na ordem da família: Exportar › Backup na pasta share › Importar › Versões anteriores ›
@@ -803,6 +854,8 @@
     const F = fechadas();
     el.querySelectorAll('section.card > .rot[data-dobra]').forEach(r => r.parentElement.classList.toggle('fechada', F.has(r.dataset.dobra)));
     dobrarCampos(el);
+    // 1.79.0: a linha do Fechar tudo (a do app e a que o dobrartudo.js põe nas outras janelas) antes de voltar a rolagem
+    if (window.dobrarTudo) window.dobrarTudo.rotular(document);
     el.querySelector('.janela').scrollTop = topo;
     if (S.sair && mudouEditor()) el.insertAdjacentHTML('beforeend', perguntaSair()); else S.sair = false;  // 1.60.0
     if (foco) voltarFoco(el, foco);
@@ -1231,7 +1284,11 @@
     // 1.77.0: os quadros novos (o dono: "Todos")
     presenca: 'casa', movimento: 'gauge', ligados: 'zap', energia_hoje: 'chart', aspirador: 'refresh', despertadores: 'clock', aniversarios: 'calendar-days',
     manutencoes: 'alert', faturas: 'wallet', investimentos: 'chart', lista_compras: 'cart', continuar: 'clapperboard', garantias: 'package',
-    metas: 'trofeu' };  // 1.78.0
+    metas: 'trofeu',  // 1.78.0
+    // 1.79.0
+    alertas: 'alert', ar_casa: 'wind', agua_hoje: 'droplet', energia_mes: 'zap', internet: 'gauge', celulares: 'battery', plantas: 'droplet',
+    campainha: 'bell', sol: 'sun', cambio: 'wallet', milhas: 'trofeu', a_venda: 'wallet', quero_ver: 'clapperboard', amanha: 'calendar-days',
+    gastos_mes: 'chart', assinaturas: 'tv', promocoes: 'cart', por_pessoa: 'list-checks', lembretes: 'book' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.' };
@@ -2130,6 +2187,7 @@
     marcarAbas();
     const F = fechadas();
     document.querySelectorAll('#app section.card > .rot[data-dobra]').forEach(r => r.parentElement.classList.toggle('fechada', F.has(r.dataset.dobra)));
+    mosaico();  // 1.79.0: os Gráficos no computador
   }
   // 0.16.1 (padrão da família): quando as abas não cabem, a ponta de onde há mais some aos poucos, com uma seta
   // (0.16.2) as abas mudam de largura quando a fonte do app termina de carregar: o tamanho de cada uma é acompanhado

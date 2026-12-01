@@ -326,6 +326,7 @@ class TestHistorico(unittest.TestCase):
         self.assertEqual([x["nome"] for x in d], ["Energia do chuveiro", "Energia da geladeira"])
         self.assertEqual((d[0]["hoje"], d[0]["antes"], d[0]["un"]), (5.0, None, "kWh"))
         self.assertEqual(d[1]["antes"], 1.5)
+        self.assertEqual(self.c.energia_dia(datetime(2026, 11, 7, 23, 59, tzinfo=timezone(timedelta(hours=-3))), dc="water"), [], "1.79.0: sem medidor de água, nada")
         self.assertEqual(C.Casa(lambda c: [{"entity_id": "light.x", "state": "on"}] if c == "/states" else [], lambda c, b: {}, print).energia_dia(), [], "sem medidor, nada")
 
     def test_liga_e_desliga_numero_e_porta(self):

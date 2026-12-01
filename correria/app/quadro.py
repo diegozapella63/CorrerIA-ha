@@ -26,7 +26,7 @@ def seg_ok(v):
 def tempo_txt(v):
     """15 s, 2 min, 1 min 30 s."""
     return f"{v} s" if v < 60 else f"{v // 60} min" + (f" {v % 60} s" if v % 60 else "")
-MAX_LISTAS = 50  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos); 1.77.0: eram 30 (são 34, mais as 8 listas prontas)
+MAX_LISTAS = 80  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos); 1.77.0: eram 30; 1.79.0: eram 50 (são 54, mais as 8 listas prontas)
 MAX_SENSORES = 8
 MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
 MAX_NOME = 40
@@ -97,6 +97,26 @@ MODELOS = (
     ("garantias", "Garantias", "As garantias que vencem.", "inventario"),
     # 1.78.0 (o dono, à leitura das Metas no GerencIA: "Sim, cria"): o gerencia_metas do GerencIA 1.117.0
     ("metas", "Metas", "O que falta para ganhar mais nos benefícios.", "gerencia"),
+    # 1.79.0 (o dono, à segunda lista de quadros prontos: "Todos"): mais nove da casa e dez dos apps
+    ("alertas", "Alertas da casa", "Fumaça, gás, monóxido e vazamento de água.", ""),
+    ("ar_casa", "Ar da casa", "O CO₂ e a poeira fina de cada cômodo: bom, médio ou ruim.", ""),
+    ("agua_hoje", "Água de hoje", "O consumo do dia de cada medidor de água, e o do dia anterior.", ""),
+    ("energia_mes", "Energia do mês", "O consumo do mês até agora, em kWh e em reais.", ""),
+    ("internet", "Internet", "A velocidade de download e de upload e o ping.", ""),
+    ("celulares", "Celulares da casa", "A bateria do celular de cada pessoa.", ""),
+    ("plantas", "Plantas", "As que pedem água, pela umidade da terra.", ""),
+    ("campainha", "Campainha", "Quando tocou pela última vez.", ""),
+    ("sol", "Sol de hoje", "A hora em que o sol nasce e se põe.", ""),
+    ("cambio", "Câmbio", "O dólar, o euro e a libra de hoje.", "gerencia"),
+    ("milhas", "Milhas", "O saldo de cada programa e o que vence.", "gerencia"),
+    ("a_venda", "À venda", "Os itens anunciados e o preço pedido.", "inventario"),
+    ("quero_ver", "Quero ver", "Os filmes e as séries da lista da casa.", "odisseia"),
+    ("amanha", "Compromissos de amanhã", "A agenda do dia seguinte.", "cronologia"),
+    ("gastos_mes", "Gastos do mês", "As categorias que mais gastaram no mês.", "gerencia"),
+    ("assinaturas", "Assinaturas", "Quanto a casa paga por mês em cada serviço.", "gerencia"),
+    ("promocoes", "Promoções", "Os itens da lista em oferta agora.", "economia"),
+    ("por_pessoa", "Quem faz o quê", "Quantas tarefas cada pessoa tem.", "resolvia"),
+    ("lembretes", "Lembretes de hoje", "Os blocos que abrem hoje e a que horas.", "memoria"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
@@ -119,6 +139,17 @@ EXTRAS = {
     "lista_compras": (("economia", "lista", {}),),
     "continuar": (("odisseia", "resumo", {}),),
     "metas": (("gerencia", "metas", {}),),  # 1.78.0
+    # 1.79.0; o quarto item, quando há, é o nome do guardado (a mesma ferramenta com outros argumentos)
+    "cambio": (("gerencia", "cambio", {}),),
+    "milhas": (("gerencia", "beneficios", {}),),
+    "a_venda": (("inventario", "vendas", {}),),
+    "quero_ver": (("odisseia", "buscar", {"situacao": "quero", "limite": 20}),),
+    "amanha": (("cronologia", "agenda", {"de": "amanha", "ate": "depois de amanha", "limite": 30}, "cronologia:agenda_amanha"),),
+    "gastos_mes": (("gerencia", "gastos_mes", {}),),
+    "assinaturas": (("gerencia", "assinaturas", {}),),
+    "promocoes": (("economia", "promocoes", {}),),
+    "por_pessoa": (("resolvia", "por_pessoa", {}),),
+    "lembretes": (("memoria", "lembretes_hoje", {}),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -151,7 +182,12 @@ IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "bate
              # 1.77.0
              "presenca": "sensor", "movimento": "sensor", "ligados": "energia", "energia_hoje": "energia", "aspirador": "atualizar",
              "despertadores": "evento", "aniversarios": "evento", "manutencoes": "manutencao", "faturas": "conta", "investimentos": "dinheiro",
-             "lista_compras": "compras", "continuar": "serie", "garantias": "garantia", "metas": "dinheiro"}
+             "lista_compras": "compras", "continuar": "serie", "garantias": "garantia", "metas": "dinheiro",
+             # 1.79.0
+             "alertas": "sensor", "ar_casa": "vento", "agua_hoje": "umidade", "energia_mes": "energia", "internet": "sem_sinal",
+             "celulares": "bateria", "plantas": "umidade", "campainha": "porta", "sol": "calor", "cambio": "dinheiro", "milhas": "dinheiro",
+             "a_venda": "dinheiro", "quero_ver": "serie", "amanha": "evento", "gastos_mes": "dinheiro", "assinaturas": "conta",
+             "promocoes": "compras", "por_pessoa": "tarefa", "lembretes": "bloco"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
@@ -904,6 +940,294 @@ def _metas(texto):
              **({"tom": "hoje"} if m.get("ja") else {}), **({"n": round(_num(m.get("pct")) or 0, 1)} if m.get("tipo") != "plano" else {})} for m in ms][:MAX_SENSORES]
 
 
+# ---------------------------------------------------------------- 1.79.0: mais quadros prontos (o dono: "Todos")
+
+def _hora_de(iso, agora=None):
+    """«hoje 14:03», «amanhã 05:12», «ontem 22:10» ou «12/11 08:00», na hora daqui; "" sem a data."""
+    try:
+        t = datetime.datetime.fromisoformat(str(iso or "").replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    agora = agora or datetime.datetime.now().astimezone()
+    t = t.astimezone(agora.tzinfo) if t.tzinfo else t
+    d = (t.date() - agora.date()).days
+    return ("hoje" if d == 0 else "amanhã" if d == 1 else "ontem" if d == -1 else t.strftime("%d/%m")) + f" {t:%H:%M}"
+
+
+PERIGO = {"smoke": "fumaça", "gas": "gás", "carbon_monoxide": "monóxido", "moisture": "vazamento"}
+
+
+def _alertas(estados, mapa):
+    """Alertas da casa: os sensores de fumaça, gás, monóxido e vazamento (binary_sensor); disparados em vermelho."""
+    sens = [s for s in estados if str(s.get("entity_id") or "").startswith("binary_sensor.") and (s.get("attributes") or {}).get("device_class") in PERIGO]
+    if not sens:
+        return []
+    on = [s for s in sens if s.get("state") == "on"]
+    if not on:
+        return [{"nome": "Tudo certo", "valor": f"{len(sens)} sensor{'es' if len(sens) != 1 else ''}", "destaque": True}]
+    return [{"nome": "Alertas", "valor": str(len(on)), "destaque": True, "tom": "atrasado"}] + \
+        [{"nome": mapa.get(s["entity_id"]) or _nome_de(s), "valor": PERIGO[s["attributes"]["device_class"]], "tom": "atrasado"} for s in on[:MAX_SENSORES - 1]]
+
+
+AR_LIM = {"carbon_dioxide": ("CO₂", "ppm", 800, 1200), "pm25": ("PM2,5", "µg/m³", 12, 35)}
+
+
+def _ar_casa(estados, mapa):
+    """Ar da casa: o CO₂ e a poeira fina (PM2,5) de cada sensor, com bom, médio ou ruim (o ruim primeiro, em vermelho)."""
+    out = []
+    for s in estados:
+        dc = (s.get("attributes") or {}).get("device_class")
+        v = _num(s.get("state"))
+        if not str(s.get("entity_id") or "").startswith("sensor.") or dc not in AR_LIM or v is None:
+            continue
+        rot, un, bom, medio = AR_LIM[dc]
+        nivel = "bom" if v < bom else "médio" if v < medio else "ruim"
+        out.append((nivel != "ruim", dobrar(mapa.get(s["entity_id"]) or _nome_de(s)),
+                    {"nome": mapa.get(s["entity_id"]) or _nome_de(s), "valor": f"{rot} {_br(v, 0)} {un} · {nivel}", **({"tom": "atrasado"} if nivel == "ruim" else {})}))
+    return [x[2] for x in sorted(out, key=lambda x: x[:2])][:MAX_SENSORES]
+
+
+def _energia_mes(dados):
+    """Energia do mês: o consumo do mês até agora de cada medidor (as estatísticas do Home Assistant, que o server.py lê:
+    [{nome, mes, un, reais?}]), com os reais pelo preço do kWh do GerencIA."""
+    if not isinstance(dados, list) or not dados:
+        return []
+    return [{"nome": d["nome"], "valor": f"{_br(d['mes'], 0)} {d.get('un') or 'kWh'}" + (f" · {_reais(d['reais'])}" if d.get("reais") else ""),
+             "n": round(d["mes"], 1)} for d in dados if isinstance(d, dict) and d.get("nome") and isinstance(d.get("mes"), (int, float))][:MAX_SENSORES]
+
+
+def _internet(estados, mapa):
+    """Internet: o download, o upload e o ping do teste de velocidade do Home Assistant (os sensores com «download», «upload» e
+    «ping» no nome)."""
+    def acha(palavra, ms):
+        for s in estados:
+            eid, a = str(s.get("entity_id") or ""), s.get("attributes") or {}
+            un = str(a.get("unit_of_measurement") or "")
+            if eid.startswith("sensor.") and palavra in dobrar(f"{eid} {a.get('friendly_name') or ''}") and _num(s.get("state")) is not None \
+                    and ((un == "ms") if ms else ("bit/s" in un or un.lower() in ("mbps", "kbps", "gbps"))):
+                return _num(s["state"]), un
+        return None
+    linhas = []
+    for nome, palavra, ms in (("Download", "download", False), ("Upload", "upload", False), ("Ping", "ping", True)):
+        v = acha(palavra, ms)
+        if v:
+            linhas.append({"nome": nome, "valor": f"{_br(v[0], 0 if ms or v[0] >= 10 else 1)} {v[1]}"})
+    return linhas
+
+
+def _celulares(estados, mapa):
+    """Celulares da casa: a bateria do celular de cada pessoa (o sensor battery_level do app do Home Assistant, achado pelo
+    rastreador dela, como os Despertadores); carregando, diz; com 20% ou menos e sem carregar, em vermelho."""
+    por_id = {s.get("entity_id"): s for s in estados}
+    out = []
+    for p in sorted((s for s in estados if str(s.get("entity_id") or "").startswith("person.")), key=lambda s: dobrar(_nome_de(s))):
+        for t in (p.get("attributes") or {}).get("device_trackers") or []:
+            slug = str(t).split(".", 1)[-1]
+            b = _num((por_id.get(f"sensor.{slug}_battery_level") or {}).get("state"))
+            if b is None:
+                continue
+            carga = str((por_id.get(f"sensor.{slug}_battery_state") or {}).get("state") or "").lower() in ("charging", "full")
+            out.append({"nome": _nome_de(p), "valor": f"{int(b)}%" + (" · carregando" if carga else ""), "n": round(b, 1),
+                        **({"tom": "atrasado"} if b <= BATERIA_FRACA and not carga else {})})
+            break
+    return out[:MAX_SENSORES]
+
+
+SECA = 25  # a umidade da terra (%) abaixo da qual a planta pede água
+
+
+def _plantas(estados, mapa):
+    """Plantas: os sensores de umidade da terra (sensor moisture); as abaixo de SECA pedem água (primeiro, em vermelho)."""
+    sens = [s for s in estados if str(s.get("entity_id") or "").startswith("sensor.") and (s.get("attributes") or {}).get("device_class") == "moisture"
+            and _num(s.get("state")) is not None]
+    if not sens:
+        return []
+    secas = [s for s in sens if _num(s["state"]) < SECA]
+    linhas = [{"nome": "Pedem água", "valor": f"{len(secas)} de {len(sens)}" if secas else "nenhuma", "destaque": True}]
+    for s in sorted(sens, key=lambda s: _num(s["state"])):
+        v = _num(s["state"])
+        linhas.append({"nome": _nome_de(s), "valor": f"{_br(v, 0)}%" + (" · regar" if v < SECA else ""),
+                       **({"tom": "atrasado"} if v < SECA else {})})
+    return linhas[:MAX_SENSORES]
+
+
+def _campainha(estados, mapa, agora=None):
+    """Campainha: quando cada uma tocou pela última vez (o event.* de campainha, com a hora no estado; ou um sensor com
+    «campainha» ou «doorbell» no nome, pela última vez que ligou)."""
+    out = []
+    for s in estados:
+        eid, a = str(s.get("entity_id") or ""), s.get("attributes") or {}
+        nome = dobrar(f"{eid} {a.get('friendly_name') or ''}")
+        if eid.startswith("event.") and (a.get("device_class") == "doorbell" or "campainha" in nome or "doorbell" in nome):
+            quando = _hora_de(s.get("state"), agora)
+        elif eid.startswith("binary_sensor.") and ("campainha" in nome or "doorbell" in nome):
+            quando = "tocando agora" if s.get("state") == "on" else _hora_de(s.get("last_changed"), agora)
+        else:
+            continue
+        out.append({"nome": _nome_de(s), "valor": quando or "ainda não tocou"})
+    return out[:MAX_SENSORES]
+
+
+def _sol(estados, mapa, agora=None):
+    """Sol de hoje: o próximo nascer e o próximo pôr do sol (o sun.sun do Home Assistant)."""
+    s = next((s for s in estados if s.get("entity_id") == "sun.sun"), None)
+    if not s:
+        return []
+    a = s.get("attributes") or {}
+    linhas = [{"nome": "Agora", "valor": "de dia" if s.get("state") == "above_horizon" else "de noite", "destaque": True}]
+    for nome, k in (("Nasce", "next_rising"), ("Põe", "next_setting")):
+        h = _hora_de(a.get(k), agora)
+        if h:
+            linhas.append({"nome": nome, "valor": h})
+    return linhas if len(linhas) > 1 else []
+
+
+CAMBIO_RE = re.compile(r"^- ([^:]+): R\$ ([\d.,]+)")
+
+
+def _cambio(texto):
+    """Câmbio: as cotações do Banco Central do gerencia_cambio («- Dólar: R$ 5,1234 (28/11)»)."""
+    if not isinstance(texto, str):
+        return []
+    out = []
+    for linha in texto.splitlines():
+        m = CAMBIO_RE.match(linha.strip())
+        if m:
+            n = _num(m.group(2).replace(".", "").replace(",", "."))
+            out.append({"nome": m.group(1).strip(), "valor": _reais(n) if n is not None else m.group(2)})
+    return out[:MAX_SENSORES]
+
+
+def _milhas(texto):
+    """Milhas: os programas de milhas do gerencia_beneficios (a parte «Milhas (programa | de quem | saldo | nível | vencem |
+    trocas que já dão)»): o saldo e o que vence."""
+    if not isinstance(texto, str):
+        return []
+    out, dentro = [], False
+    for linha in texto.splitlines():
+        linha = linha.strip()
+        if linha.startswith("Milhas ("):
+            dentro = True
+            continue
+        if dentro and (not linha or "|" not in linha):
+            break
+        if dentro:
+            p = [x.strip() for x in linha.split("|")]
+            if len(p) < 5:
+                continue
+            vence = re.sub(r"(\d{4})-(\d{2})-(\d{2})", lambda m: f"{m.group(3)}/{m.group(2)}", p[4])
+            out.append({"nome": p[0] + (f" · {p[1]}" if p[1] not in ("", "-") else ""), "valor": f"{p[2]} milhas" + (f" · vencem {vence}" if vence not in ("", "-") else "")})
+    return out[:MAX_SENSORES]
+
+
+def _a_venda(texto):
+    """À venda: os itens anunciados do inventario_vendas (em JSON), com o preço pedido."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("a_venda"), list):
+        return []
+    its = [i for i in d["a_venda"] if isinstance(i, dict) and i.get("nome")]
+    if not its:
+        return [{"nome": "Nada à venda agora", "valor": ""}]
+    linhas = [{"nome": "À venda", "valor": f"{d.get('total_a_venda') or len(its)}" + (f" · {_reais(d['soma_pedida'])}" if _num(d.get("soma_pedida")) else ""), "destaque": True}]
+    linhas += [{"nome": str(i["nome"]), "valor": _reais(i["preco_pedido"]) if _num(i.get("preco_pedido")) else "sem preço"} for i in its]
+    return linhas[:MAX_SENSORES]
+
+
+def _quero_ver(texto):
+    """Quero ver: os filmes e as séries em Quero ver no OdisseIA (o odisseia_buscar, em texto: «- id | Nome (ano) · filme · …»)."""
+    if not isinstance(texto, str):
+        return []
+    out = []
+    for linha in texto.splitlines():
+        linha = linha.strip()
+        if not linha.startswith("- ") or " | " not in linha:
+            continue
+        partes = [p.strip() for p in linha[2:].split(" | ", 1)[1].split(" · ")]
+        if len(partes) < 2 or partes[1] not in ("filme", "série"):
+            continue
+        m = re.match(r"^(.*?)\s*\((\d{4})\)$", partes[0])
+        out.append({"nome": m.group(1) if m else partes[0], "valor": partes[1] + (f" · {m.group(2)}" if m else ""), "cartao": {"ic": "filme" if partes[1] == "filme" else "serie"}})
+    return out[:MAX_SENSORES] or ([{"nome": "Nada em Quero ver", "valor": ""}] if texto.strip() else [])
+
+
+def _amanha(texto, hoje=None):
+    """Compromissos de amanhã: os eventos de amanhã da agenda da CronologIA (o cronologia_agenda, em JSON), pela hora."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("eventos"), list):
+        return []
+    amanha = ((hoje or datetime.date.today()) + datetime.timedelta(days=1)).isoformat()
+    evs = sorted((e for e in d["eventos"] if isinstance(e, dict) and e.get("titulo") and str(e.get("data") or "") == amanha),
+                 key=lambda e: (not e.get("dia_todo"), str(e.get("inicio") or "")))
+    if not evs:
+        return [{"nome": "Nada marcado para amanhã", "valor": ""}]
+    return [{"nome": str(e["titulo"]), "valor": "dia todo" if e.get("dia_todo") else str(e.get("inicio") or ""), "cartao": {"ic": "evento"}} for e in evs][:MAX_SENSORES]
+
+
+def _gastos_mes(texto):
+    """Gastos do mês: as categorias do gerencia_gastos_mes (GerencIA 1.118.0, em JSON), do maior, com a barra."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("categorias"), list):
+        return []
+    cats = [c for c in d["categorias"] if isinstance(c, dict) and c.get("nome") and _num(c.get("valor")) is not None]
+    if not cats:
+        return [{"nome": "Nenhum gasto no mês", "valor": ""}]
+    linhas = [{"nome": "Total", "valor": _reais(d.get("total")), "destaque": True}] if _num(d.get("total")) is not None else []
+    return (linhas + [{"nome": str(c["nome"]), "valor": _reais(c["valor"]), "n": round(_num(c["valor"]), 2)} for c in cats])[:MAX_SENSORES]
+
+
+def _assinaturas(texto):
+    """Assinaturas: o gerencia_assinaturas (GerencIA 1.118.0, em JSON): o total por mês e cada serviço, da mais cara."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("assinaturas"), list):
+        return []
+    its = [a for a in d["assinaturas"] if isinstance(a, dict) and a.get("nome") and _num(a.get("valor_mes")) is not None]
+    if not its:
+        return [{"nome": "Nenhuma assinatura", "valor": ""}]
+    linhas = [{"nome": "Por mês", "valor": _reais(d.get("total_mes")), "destaque": True}] if _num(d.get("total_mes")) is not None else []
+    return (linhas + [{"nome": str(a["nome"]) + (f" · {a['plano']}" if a.get("plano") else ""), "valor": _reais(a["valor_mes"]) + (f" · dia {a['dia']}" if a.get("dia") else ""),
+                       "n": round(_num(a["valor_mes"]), 2)} for a in its])[:MAX_SENSORES]
+
+
+def _promocoes(texto):
+    """Promoções: o economia_promocoes (EconomIA 1.76.0, em JSON): os itens da lista em oferta agora, o preço e a loja."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("itens"), list):
+        return []
+    its = [i for i in d["itens"] if isinstance(i, dict) and i.get("produto") and _num(i.get("preco")) is not None]
+    if not its:
+        return [{"nome": "Nenhuma promoção agora", "valor": ""}]
+    return [{"nome": str(i["produto"]), "valor": f"{_reais(i['preco'])}" + (f" no {i['loja']}" if i.get("loja") else "")
+             + (f" · era {_reais(i['preco_normal'])}" if _num(i.get("preco_normal")) else ""), "cartao": {"ic": "compras"}} for i in its][:MAX_SENSORES]
+
+
+def _por_pessoa(texto):
+    """Quem faz o quê: o resolvia_por_pessoa (ResolvIA 2.122.0, em JSON): as tarefas abertas de cada pessoa e as da casa."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("pessoas"), list):
+        return []
+    def linha(nome, p):
+        at = int(_num(p.get("atrasadas")) or 0)
+        n = int(_num(p.get("pendentes")) or 0)
+        return {"nome": nome, "valor": f"{n} pendente{'s' if n != 1 else ''}" + (f" · {at} atrasada{'s' if at != 1 else ''}" if at else ""), "n": n,
+                **({"tom": "atrasado"} if at else {})}
+    out = [linha(str(p["nome"]), p) for p in d["pessoas"] if isinstance(p, dict) and p.get("nome")]
+    if isinstance(d.get("da_casa"), dict) and _num(d["da_casa"].get("pendentes")):
+        out.append(linha("Da casa", d["da_casa"]))
+    return out[:MAX_SENSORES] or [{"nome": "Nenhuma tarefa aberta", "valor": ""}]
+
+
+def _lembretes(texto):
+    """Lembretes de hoje: o memoria_lembretes_hoje (MemorIA 1.71.0, em JSON): o que abre hoje, pela hora; o que já passou, por último."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("hoje"), list):
+        return []
+    its = sorted((x for x in d["hoje"] if isinstance(x, dict) and x.get("bloco")), key=lambda x: (bool(x.get("passou")), str(x.get("hora") or "")))
+    if not its:
+        return [{"nome": "Nada abre hoje", "valor": ""}]
+    return [{"nome": str(x["bloco"]) + (f" · {x['titulo']}" if x.get("titulo") else ""), "valor": str(x.get("hora") or "") + (" · passou" if x.get("passou") else ""),
+             "cartao": {"ic": "bloco"}} for x in its][:MAX_SENSORES]
+
+
 def linhas_modelo(tipo, estados, mapa=None, apps=None):
     """1.68.0: as linhas de um quadro pronto (MODELOS)."""
     mapa = mapa or {}
@@ -925,6 +1249,14 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return casa177[tipo](estados, mapa)
     if tipo == "energia_hoje":
         return _energia_hoje((apps or {}).get("casa:energia_hoje"))
+    casa179 = {"alertas": _alertas, "ar_casa": _ar_casa, "internet": _internet, "celulares": _celulares, "plantas": _plantas,
+               "campainha": _campainha, "sol": _sol}
+    if tipo in casa179:
+        return casa179[tipo](estados, mapa)
+    if tipo == "agua_hoje":
+        return _energia_hoje((apps or {}).get("casa:agua_hoje"))
+    if tipo == "energia_mes":
+        return _energia_mes((apps or {}).get("casa:energia_mes"))
     apps = apps or {}
     if tipo == "combustivel":
         return _combustivel(apps.get("economia:combustivel"))
@@ -932,7 +1264,13 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _saldo(apps.get("gerencia:resumo"), apps.get("gerencia:previsao_mes"))
     pelo_texto = {"aniversarios": ("cronologia:agenda", _aniversarios), "faturas": ("gerencia:contas_a_pagar", _faturas),
                   "investimentos": ("gerencia:investimentos", _investimentos), "lista_compras": ("economia:lista", _lista_compras),
-                  "continuar": ("odisseia:resumo", _continuar), "metas": ("gerencia:metas", _metas)}
+                  "continuar": ("odisseia:resumo", _continuar), "metas": ("gerencia:metas", _metas),
+                  # 1.79.0
+                  "cambio": ("gerencia:cambio", _cambio), "milhas": ("gerencia:beneficios", _milhas), "a_venda": ("inventario:vendas", _a_venda),
+                  "quero_ver": ("odisseia:buscar", _quero_ver), "amanha": ("cronologia:agenda_amanha", _amanha),
+                  "gastos_mes": ("gerencia:gastos_mes", _gastos_mes), "assinaturas": ("gerencia:assinaturas", _assinaturas),
+                  "promocoes": ("economia:promocoes", _promocoes), "por_pessoa": ("resolvia:por_pessoa", _por_pessoa),
+                  "lembretes": ("memoria:lembretes_hoje", _lembretes)}
     if tipo in pelo_texto:
         chave, fn = pelo_texto[tipo]
         return fn(apps.get(chave))

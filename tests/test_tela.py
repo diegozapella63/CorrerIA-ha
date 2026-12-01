@@ -792,6 +792,37 @@ class Tela(unittest.TestCase):
         self.assertTrue(S.ler_config()["ia_on"])
         self.assertEqual(self.erros, [])
 
+    def test_1_79_hoje_nos_apps_em_duas_colunas(self):
+        """1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): no computador, o Hoje nos apps ocupa a
+        largura da grade e os apps ficam lado a lado; no celular, um embaixo do outro."""
+        from tests.test_rondas import AppDaRonda, ferr
+        for nome, app in (("CronologIA", "cronologia"), ("ResolvIA", "resolvia"), ("InventarIA", "inventario")):
+            a = AppDaRonda(nome, [ferr("agora")], {"agora": {"linhas": [{"texto": "Tirar o lixo", "tom": "hoje"}], "total": 1}})
+            self.addCleanup(a.fechar)
+            a.publicar(S.SHARE_DIR, app)
+        S._agora_cache.update(t=0.0, v=None)
+        self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+        self.addCleanup(S.APPS._ferr.clear)
+        S.salvar_config({"ia_on": False})
+        self.abrir(espera="#ag-apps .ag-app")
+        xs = "[...document.querySelectorAll('#ag-apps .ag-app')].map(e => Math.round(e.getBoundingClientRect().left))"
+        self.assertEqual(len(set(self.pg.evaluate(xs))), 1, "no celular, uma coluna")
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.wait_for_function("document.body.classList.contains('lado')")
+        esq = self.pg.evaluate(xs)
+        self.assertEqual((len(esq), esq[0] == esq[2], esq[0] < esq[1]), (3, True, True), "dois por linha")
+        larg = "Math.round(document.querySelector('#ag-apps').getBoundingClientRect().width)"
+        self.assertEqual(self.pg.evaluate(larg), self.pg.evaluate("Math.round(document.querySelector('.ag-grade').getBoundingClientRect().width)"))
+        # o mosaico (o dono: "veja o espaço vazio do lado do energia agora… inteligente para saber como montar"): cada cartão na
+        # coluna mais curta e, no fim, as duas colunas terminam juntas
+        self.pg.reload()
+        self.pg.wait_for_selector(".ag-grade.mosaico")
+        cols = self.pg.evaluate("""(() => { const g = document.querySelector('.ag-grade'), L = g.getBoundingClientRect().width, m = {};
+            for (const c of g.children) { const r = c.getBoundingClientRect(); if (r.width > L * 0.75) continue;
+              const x = Math.round(r.left); m[x] = Math.max(m[x] || 0, Math.round(r.bottom)); } return Object.values(m); })()""")
+        if len(cols) == 2:
+            self.assertLessEqual(abs(cols[0] - cols[1]), 2, "as duas colunas terminam juntas")
+
     def test_1_52_a_tela_agora(self):
         """1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da
         tela cheia, para que o correria vire uma centralzinha de infos"): sem a IA, o app abre no Agora (sem a Conversa e sem o
@@ -890,6 +921,30 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("#quadro .qd-lista")
         self.assertEqual(self.texto(".cab-tela h1"), "Quadros", "1.60.0: a tela dos Quadros")
         self.assertEqual(self.erros, [])
+
+    def test_1_79_a_janela_do_quadro_nao_pula(self):
+        """1.79.0 (o dono, na janela do quadro: "conforme vou clicando nos botões o scroll vai se alterando loucamente e a tela
+        vai se movendo sozinha"): a janela é desenhada de novo a cada toque; o Fechar tudo nasce à vista e a rolagem volta depois
+        dele, então o botão tocado fica no mesmo lugar, também no fim da rolagem."""
+        self.publicar_app()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.145.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir()
+        self.quadros()
+        self.pg.click('.qd-lista[data-qd="energia"] [data-a="qd-editar"]')
+        self.pg.wait_for_selector("#qd-onde .qd-grade")
+        self.pg.set_viewport_size({"width": 390, "height": 520})
+        rolagem = "document.querySelector('#janela .janela').scrollTop"
+        self.pg.evaluate(rolagem + " = 99999")
+        self.assertGreater(self.pg.evaluate(rolagem), 0, "a janela rola")
+        for v in ("esq_cima", "meio_meio", "dir_baixo", "esq_baixo"):
+            bt = f'#qd-onde [data-a="qd-bloco"][data-v="{v}"]'
+            antes, topo = self.pg.evaluate(rolagem), self.pg.locator(bt).bounding_box()["y"]
+            self.pg.click(bt)
+            self.pg.wait_for_selector(bt + '[aria-checked="true"]')
+            self.pg.wait_for_timeout(100)
+            self.assertEqual((self.pg.evaluate(rolagem), self.pg.locator(bt).bounding_box()["y"]), (antes, topo), v)
 
     def test_1_47_quadro_de_sensores_da_tela_cheia(self):
         """1.47.0: Configurações › Opções › Tela cheia › Quadro de sensores: as duas listas prontas, o tempo de troca e uma lista
