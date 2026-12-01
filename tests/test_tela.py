@@ -1132,8 +1132,12 @@ class Tela(unittest.TestCase):
         # quadros prontos; um toque escolhe (sem nome nem sensores), o Salvar põe no quadro, e ele sai da escolha
         self.pg.click('[data-a="qd-nova"]')
         self.pg.wait_for_selector('#qd-pronto [data-a="qd-modelo"][data-v="luzes"]')
+        # 1.82.3 (o dono, com o print de «O que mostrar · Meus sensoresOs sensores que você escolher.»): ao lado do título,
+        # só o nome do escolhido, sem a linha de explicação colada
+        self.assertEqual(self.pg.locator("#qd-pronto .fl-val").text_content().strip(), "· Meus sensores")
         self.pg.click('#qd-pronto [data-v="luzes"]')
         self.pg.wait_for_selector('#qd-pronto [data-v="luzes"].on')
+        self.assertEqual(self.pg.locator("#qd-pronto .fl-val").text_content().strip(), "· Luzes acesas")
         self.assertEqual(self.pg.locator("#qd-nome, #qd-busca").count(), 0, "um quadro pronto não tem nome nem sensores para escolher")
         self.pg.evaluate("document.querySelector('#toast').classList.remove('on')")
         self.pg.click('[data-a="qd-salvar"]')

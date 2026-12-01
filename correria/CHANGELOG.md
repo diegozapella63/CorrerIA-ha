@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.82.3
+
+- Correção: na janela de um quadro, o **O que mostrar** fechado mostra só o nome do escolhido («O que mostrar · Meus sensores»), sem a linha de explicação colada.
+
 ## 1.82.2
 
 - Na janela de um quadro, o **Bloco na Tela cheia** (Em cima, No meio, Embaixo) fica no quadro recuado, como as outras opções de dentro de um campo.

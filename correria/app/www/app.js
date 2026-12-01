@@ -901,7 +901,9 @@
   const camposFechados = () => { try { return new Set(JSON.parse(guardada('correria-campos') || '[]')); } catch (e) { return new Set(); } };
   function valorCampo(c) {
     const meu = x => x.closest('.campo') === c && !x.closest('.dobra-campo');
-    const txt = b => [...b.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('small, svg'))).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    // 1.82.3 (o dono, com o print de «O que mostrar · Meus sensoresOs sensores que você escolher.»: "tá mostrando tudo colado"):
+    // o botão sem a linha de baixo (small) e sem os ícones, em qualquer nível (nos prontos, a small fica dentro de um span)
+    const txt = b => { const k = b.cloneNode(true); k.querySelectorAll('small, svg').forEach(x => x.remove()); return k.textContent.replace(/\s+/g, ' ').trim(); };
     const v = [...c.querySelectorAll('.on, [aria-checked="true"]')].filter(b => meu(b) && b.matches('button')).map(txt).filter(Boolean);
     if (v.length) return [...new Set(v)].join(', ');
     const nomes = [...c.querySelectorAll('.qd-esc li b')].filter(meu).map(b => b.textContent.trim()).filter(Boolean);
