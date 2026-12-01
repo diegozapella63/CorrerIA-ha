@@ -4,7 +4,9 @@ Authorization: Bearer <chave> e X-App: CorrerIA:
 - ferramentas: GET <url><ferramentas> → {instrucoes, ferramentas: [{nome, titulo, descricao, entrada, grava, apaga}]} e
   POST {nome, argumentos, pessoa, cliente} → {texto} (400 {erro}: argumento inválido, a IA tenta de novo);
 - rota (só quem responde com a IA dele, hoje o GerencIA, para fotos e PDFs): POST {texto, historico, pessoa, canal,
-  anexo?} → {resposta}."""
+  anexo?} → {resposta}.
+1.85.0 (o Adicionar pelo CorrerIA): o arquivo também diz `tela` (o endereço da tela do app no navegador,
+/api/hassio_ingress/<token>) e `novos` ([{tipo, nome, ic}], o que dá para criar pela janela de cadastro do app)."""
 import glob
 import json
 import os
@@ -82,6 +84,40 @@ def painel_de(a):
     return p if PAINEL_APP_RE.match(p) else None
 
 
+# 1.85.0 (o dono: "do lado do tela cheia quero um adicionar… mas não queria escrever as telas do zero no correria para
+# inserir, ele deveria abrir a tela do próprio app"): o endereço da tela de cada app e o que dá para criar nela
+TELA_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]+$")
+TIPO_RE = re.compile(r"^[a-z_]{1,20}$")
+IC_RE = re.compile(r"^[a-z0-9-]{1,30}$")
+MAX_NOVOS = 12
+MAX_NOME_NOVO = 30
+
+
+def tela_de(a):
+    """O endereço da tela do app no navegador (/api/hassio_ingress/<token>), sem a barra do fim; o que não for isso, ""."""
+    t = a.get("tela").rstrip("/") if isinstance(a.get("tela"), str) else ""
+    return t if TELA_RE.fullmatch(t) else ""
+
+
+def novos_de(a):
+    """O que dá para criar no app ([{tipo, nome, ic}], na ordem dele): o tipo em [a-z_] (até 20), o nome curto (até 30, sem
+    quebras de linha), o ícone em [a-z0-9-] (até 30; outro vira "", e a tela usa o do app). Sem tipo ou sem nome, ou o tipo
+    repetido, fica de fora; até 12."""
+    out, vistos = [], set()
+    for n in a.get("novos") if isinstance(a.get("novos"), list) else []:
+        if not isinstance(n, dict) or not isinstance(n.get("tipo"), str) or not TIPO_RE.fullmatch(n["tipo"]) or n["tipo"] in vistos:
+            continue
+        nome = " ".join(n["nome"].split())[:MAX_NOME_NOVO].strip() if isinstance(n.get("nome"), str) else ""
+        if not nome:
+            continue
+        ic_ = n.get("ic") if isinstance(n.get("ic"), str) and IC_RE.fullmatch(n["ic"]) else ""
+        vistos.add(n["tipo"])
+        out.append({"tipo": n["tipo"], "nome": nome, "ic": ic_})
+        if len(out) == MAX_NOVOS:
+            break
+    return out
+
+
 class ErroApp(Exception):
     pass
 
@@ -120,7 +156,7 @@ class Apps:
                         "rota": rota if rota.startswith("/") else "", "url": str(a["url"]).rstrip("/"),
                         "ferramentas": str(a.get("ferramentas") or "") if str(a.get("ferramentas") or "").startswith("/") else "",
                         "ip_url": str(a.get("ip_url") or "").rstrip("/"), "chave": str(a["chave"]), "versao": str(a.get("versao") or ""),
-                        "painel": painel_de(a),
+                        "painel": painel_de(a), "tela": tela_de(a), "novos": novos_de(a),  # 1.85.0: o Adicionar pelo CorrerIA
                         # 1.46.0: o preço do kWh da Conta de luz do GerencIA (o único lugar onde ele é escrito)
                         "kwh_preco": a.get("kwh_preco") if isinstance(a.get("kwh_preco"), (int, float)) and not isinstance(a.get("kwh_preco"), bool) else 0,
                         "anexos": [str(t).lower() for t in a.get("anexos") or [] if isinstance(t, str)] if rota else []})
@@ -131,6 +167,18 @@ class Apps:
         """1.15.0: os apps da família sem a opção CorrerIA ligada (sem o correria.json deles), para a tela mostrar todos."""
         ligados = {a["app"] for a in self.lista()}
         return [{"app": k, "nome": nome, "assunto": assunto} for k, nome, assunto in FAMILIA if k not in ligados]
+
+    def adicionar(self):
+        """1.85.0: o menu do Adicionar pelo CorrerIA: os apps da família (os 7, na ordem do FAMILIA), cada um com `ligado` (a
+        opção CorrerIA ligada nele), a `tela` (o endereço da janela de cadastro; "" sem ela: o clique leva ao app), o
+        `painel` (/app/<slug>, para ir ao app) e os `novos` (o que dá para criar). Desligado, sem nada disso."""
+        por_app = {a["app"]: a for a in self.lista()}
+        out = []
+        for k, nome, _ in FAMILIA:
+            a = por_app.get(k)
+            out.append({"app": k, "nome": nome, "ligado": bool(a), "tela": a["tela"] if a else "",
+                        "painel": a["painel"] if a else None, "novos": a["novos"] if a else []})
+        return out
 
     def publicos(self):
         """O que a tela vê (sem a chave)."""

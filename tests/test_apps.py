@@ -52,6 +52,94 @@ class TestLista(unittest.TestCase):
         self.assertEqual(self.a.escolher("oi")["app"], "cronologia", "sem pista nem última: o primeiro (em ordem)")
 
 
+class TestAdicionar(unittest.TestCase):
+    """1.85.0 (o dono: "do lado do tela cheia quero um adicionar… ele deveria abrir a tela do próprio app"): o `tela` e os
+    `novos` que cada app publica no correria.json, limpos, e o menu do Adicionar com os 7 apps da família."""
+
+    def setUp(self):
+        self.share = pasta_temp()
+        self.a = A.Apps(self.share, print, cache=0)
+
+    def gravar(self, app, **campos):
+        os.makedirs(os.path.join(self.share, app), exist_ok=True)
+        with open(os.path.join(self.share, app, "correria.json"), "w", encoding="utf-8") as f:
+            json.dump({"app": app, "nome": app.title(), "url": f"http://a1b2c3d4-{app}:8099", "chave": "k" * 30, **campos}, f)
+
+    def test_o_endereco_da_tela_so_do_ingress(self):
+        casos = {
+            "/api/hassio_ingress/Ab9_-xY": "/api/hassio_ingress/Ab9_-xY",
+            "/api/hassio_ingress/tok123/": "/api/hassio_ingress/tok123",  # a barra do fim sai
+            "/api/hassio_ingress/": "",
+            "/api/hassio_ingress/a/b": "",
+            "/api/hassio_ingress/../x": "",
+            "/api/hassio_ingress/abc\n": "",
+            "http://evil.example/api/hassio_ingress/abc": "",
+            "//evil.example/api/hassio_ingress/abc": "",
+            "/api/hassio_ingress/abc?x=1": "",
+            "javascript:alert(1)": "",
+            "": "",
+        }
+        for tela, esperado in casos.items():
+            with self.subTest(tela=tela):
+                self.assertEqual(A.tela_de({"tela": tela}), esperado)
+        for ruim in (None, 123, ["/api/hassio_ingress/abc"], {"x": 1}):
+            self.assertEqual(A.tela_de({"tela": ruim}), "", ruim)
+        self.assertEqual(A.tela_de({}), "", "o app que nunca foi aberto ainda não sabe: sem a chave")
+
+    def test_os_novos_limpos(self):
+        novos = [
+            {"tipo": "item", "nome": "Item", "ic": "list-checks"},
+            {"tipo": "consumivel", "nome": "  Consumível \n de casa ", "ic": "package"},  # as quebras viram um espaço
+            {"tipo": "item", "nome": "Repetido", "ic": "x"},  # o tipo repetido fica de fora
+            {"tipo": "Bem", "nome": "Bem", "ic": "car"},  # maiúscula
+            {"tipo": "bem2", "nome": "Bem", "ic": "car"},  # número
+            {"tipo": "a" * 21, "nome": "Comprido", "ic": "car"},  # mais de 20
+            {"tipo": "sem_nome", "ic": "car"},
+            {"tipo": "nome_vazio", "nome": "   ", "ic": "car"},
+            {"tipo": "nome_numero", "nome": 3, "ic": "car"},
+            {"nome": "Sem tipo", "ic": "car"},
+            {"tipo": ["bem"], "nome": "Tipo lista"},
+            "bem",
+            None,
+            {"tipo": "bem", "nome": "Bem com um nome que passa de trinta letras", "ic": "Car Grande"},  # ícone inválido: ""
+            {"tipo": "rotina", "nome": "Rotina", "ic": "c" * 31},
+            {"tipo": "remedio", "nome": "Remédio"},
+        ]
+        self.assertEqual(A.novos_de({"novos": novos}), [
+            {"tipo": "item", "nome": "Item", "ic": "list-checks"},
+            {"tipo": "consumivel", "nome": "Consumível de casa", "ic": "package"},
+            {"tipo": "bem", "nome": "Bem com um nome que passa de t", "ic": ""},
+            {"tipo": "rotina", "nome": "Rotina", "ic": ""},
+            {"tipo": "remedio", "nome": "Remédio", "ic": ""},
+        ])
+        self.assertEqual(len(A.novos_de({"novos": [{"tipo": "t" + "abcdefghijklmnopq"[i], "nome": f"N{i}", "ic": "plus"} for i in range(15)]})),
+                         A.MAX_NOVOS, "até 12")
+        for ruim in (None, "item", {"tipo": "item", "nome": "Item"}, 5):
+            self.assertEqual(A.novos_de({"novos": ruim}), [], ruim)
+        self.assertEqual(A.novos_de({}), [], "um app de antes, sem os novos")
+
+    def test_o_menu_com_os_sete_apps_da_familia(self):
+        self.gravar("inventario", tela="/api/hassio_ingress/inv_TOKEN/", painel="/app/a1b2c3d4_inventario",
+                    novos=[{"tipo": "item", "nome": "Item", "ic": "package"}, {"tipo": "bem", "nome": "Bem", "ic": "car"}])
+        self.gravar("resolvia", novos=[{"tipo": "tarefa", "nome": "Tarefa", "ic": "list-checks"}])  # sem a tela ainda
+        self.gravar("memoria", tela="http://fora/api/hassio_ingress/x")  # um app de antes: sem os novos, a tela inválida
+        menu = self.a.adicionar()
+        self.assertEqual([m["app"] for m in menu], [k for k, _, _ in A.FAMILIA], "os 7, na ordem do FAMILIA")
+        self.assertNotIn("correria", [m["app"] for m in menu], "o CorrerIA não está no próprio menu")
+        por = {m["app"]: m for m in menu}
+        self.assertEqual(por["inventario"], {"app": "inventario", "nome": "InventarIA", "ligado": True, "tela": "/api/hassio_ingress/inv_TOKEN",
+                                             "painel": "/app/a1b2c3d4_inventario",
+                                             "novos": [{"tipo": "item", "nome": "Item", "ic": "package"}, {"tipo": "bem", "nome": "Bem", "ic": "car"}]})
+        self.assertEqual(por["resolvia"], {"app": "resolvia", "nome": "ResolvIA", "ligado": True, "tela": "", "painel": "/app/a1b2c3d4_resolvia",
+                                           "novos": [{"tipo": "tarefa", "nome": "Tarefa", "ic": "list-checks"}]},
+                         "sem a tela: o painel (pelo nome da máquina) para ir ao app")
+        self.assertEqual((por["memoria"]["ligado"], por["memoria"]["tela"], por["memoria"]["novos"]), (True, "", []))
+        self.assertEqual(por["gerencia"], {"app": "gerencia", "nome": "GerencIA", "ligado": False, "tela": "", "painel": None, "novos": []},
+                         "desligado: só o nome")
+        self.assertNotIn("chave", json.dumps(menu), "a chave nunca vai para a tela")
+        self.assertNotIn("k" * 30, json.dumps(menu))
+
+
 class TestPontos(unittest.TestCase):
     """1.39.1 (a foto com uma legenda que pedia o InventarIA foi para o GerencIA): o «para» do assunto do GerencIA contava."""
 
