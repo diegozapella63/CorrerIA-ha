@@ -606,6 +606,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector(".ch-sug .chip")
         self.assertEqual(self.texto(".cab .eyebrow"), "CorrerIA", "sem o login, só o nome do app (sem \"Olá, Você\")")
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, extra_http_headers={"X-Remote-User-Id": "u-ana", "X-Remote-User-Display-Name": "Ana Exemplo"})
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
         self.pg.goto(self.url)
@@ -1334,6 +1335,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             return route.fulfill(status=200, content_type="application/json", body=_json.dumps({"mensagens": espera, "pessoa": "Ana", "ola": "", "conversa": "c1"}))
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
         self.pg.route("**/api/conversa", conversa)
@@ -1359,6 +1361,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         ronda = {"ativa": {"id": "casa", "nome": "Ronda da casa", "onde": "Banheiro de visitas", "n": 9, "total": 12, "etapa": "Novo", "grupo": "Consumíveis", "app": "InventarIA"}, "feitos": []}
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
 
         def conversa(route):
@@ -1383,6 +1386,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         import json as _json
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         etapa = lambda de, app, grupo, titulo, pergunta, le=True: {"id": de.split(".")[1], "de": de, "app": app, "grupo": grupo, "titulo": titulo, "pergunta": pergunta, "pedido": "", "le": le, "ligada": True}
         ed = {"avancado": False, "leituras": [], "max": {"etapas": 30, "pergunta": 160, "pedido": 600, "quando": 160}, "comodos": ["Sala", "Quarto", "Quarto de hóspedes"],
@@ -1592,6 +1596,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         S.lembrar("Creme é sempre Higiene")
         S.lembrar("O mercado da casa é o da esquina")
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
         r = lambda i, nome, resumo: {"id": i, "nome": nome, "resumo": resumo, "onde": [], "livre": False, "sem_onde": True, "opcoes": [], "etapas": [{"id": "x", "titulo": "Luzes", "grupo": "Casa", "app": "Casa"}]}
@@ -1661,6 +1666,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             {"id": "c2", "titulo": "Tarefas da semana", "criada": "2026-11-28T09:00:00-03:00", "atualizada": "2026-11-28T09:00:00-03:00",
              "mensagens": [{"papel": "eu", "texto": "Tarefas da semana"}, {"papel": "ia", "texto": "Trocar o filtro da geladeira e lavar o carro."}]}]}))
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
         self.pg.goto(self.url)
@@ -1688,6 +1694,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         import json as _json
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         est = {"backups": [{"nome": "correria-2026-11-20-101500.zip", "em": "2026-11-20T10:15:00", "tamanho": 20480, "motivo": ""},
                            {"nome": "correria-2026-11-19-101500.zip", "em": "2026-11-19T10:15:00", "tamanho": 20480, "motivo": ""}], "versoes": []}
@@ -1714,6 +1721,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         apps"): o teclas.js (igual em todos): numa grade de escolhas, para baixo vai à opção da linha de baixo, na mesma
         coluna; para cima, à de cima; sem linha ali, o campo seguinte (ou o de antes), sem dar a volta."""
         pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
+        pg.set_default_timeout(8000)
         self.addCleanup(pg.close)
         pg.set_content("""<style>.g{display:grid;grid-template-columns:repeat(3,120px);gap:8px} button{height:40px}</style>
           <div class="jan"><input id="antes"><div class="g" role="group">""" + "".join(f'<button id="b{i}">{i}</button>' for i in range(1, 8))
@@ -1739,6 +1747,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         toca no Adicionar sem janela aberta; o F4 no botão verde da janela de cima (com o que foi escrito no campo), ou, sem
         janela, no do cartão onde está o foco; passando o mouse, o botão diz a tecla."""
         pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
+        pg.set_default_timeout(8000)
         self.addCleanup(pg.close)
         pg.set_content("""<style>.pri{background:#1e8e3e;color:#fff} .out{background:#fff}</style>
           <button id="mais" class="add" onclick="window.feito.push('mais')">+</button>
@@ -1774,6 +1783,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         import json as _json
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         est = {"backups": [{"nome": "correria-2026-11-20-101500.zip", "em": "2026-11-20T10:15:00", "tamanho": 20480, "motivo": ""}],
                "versoes": [{"nome": "correria-2026-11-21-090000-importar.zip", "em": "2026-11-21T09:00:00", "tamanho": 2097152, "motivo": "antes de importar"}]}
@@ -1854,6 +1864,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         import json as _json
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         agora = self.pg.evaluate("new Date().toISOString()")
         msgs = [{"papel": "eu", "texto": "Sim", "em": agora}, {"papel": "ia", "texto": "Feito!\n- Lançado: Feira", "em": agora, "app": "GerencIA", "desfazer": True}]
@@ -1930,6 +1941,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         import json as _json
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         mini = self.pg.evaluate("(() => { const c = document.createElement('canvas'); c.width = 8; c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8); return c.toDataURL('image/jpeg'); })()")
         msgs = [{"papel": "eu", "texto": "olha", "anexo": "Foto 15:00", "mini": mini, "em": "2026-11-18T10:00:00"},
@@ -1968,6 +1980,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         import json as _json
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         msgs = [{"papel": "eu", "texto": "olha isso", "anexo": "Foto 15:00", "em": "2026-11-18T10:00:00"},
                 {"papel": "ia", "texto": "Não encontrei gastos nem recebimentos na foto.", "em": "2026-11-18T10:00:01", "app": "GerencIA", "app_id": "gerencia",
@@ -2310,6 +2323,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.input_value("#ch-txt"), "")
         # um celular (sem mouse): o Enter quebra a linha; uma tecla de verdade (um teclado ligado) e ele passa a enviar
         ctx = self.nav.new_context(viewport={"width": 390, "height": 760}, is_mobile=True, has_touch=True)
+        ctx.set_default_timeout(8000)
         self.addCleanup(ctx.close)
         pg = ctx.new_page()
         pg.goto(self.pg.url)
@@ -2542,6 +2556,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
     def test_sem_camera_escolhe_a_foto(self):
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 390, "height": 844})
+        self.pg.set_default_timeout(8000)
         self.addCleanup(self.pg.close)
         self.pg.add_init_script("Object.defineProperty(navigator, 'mediaDevices', { value: undefined })")
         self.pg.goto(self.url)
@@ -2848,6 +2863,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.get_attribute('.sw[data-a="cor-dia"]', "aria-checked"), "false", "escolher uma cor desliga a Cor do dia")
         # outro aparelho: a cor da casa; o tema, o dele (Sistema)
         outro = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme="light")
+        outro.set_default_timeout(8000)
         self.addCleanup(outro.close)
         outro.goto(self.url)
         outro.wait_for_selector("#ch-txt")
@@ -2904,6 +2920,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         fundo = "() => getComputedStyle(document.body).backgroundColor"
         cartao = "() => { const d = document.createElement('div'); d.style.background = 'var(--card)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }"
         ctx = self.nav.new_context(viewport={"width": 390, "height": 844}, color_scheme="light")
+        ctx.set_default_timeout(8000)
         self.addCleanup(ctx.close)
         ctx.route("http://ha.test/**", servir)
         pg = ctx.new_page()
@@ -2928,6 +2945,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         # sozinho (fora do Home Assistant): as cores do tema padrão do Home Assistant
         for tema, f, c in (("light", "rgb(250, 250, 250)", "rgb(255, 255, 255)"), ("dark", "rgb(17, 17, 17)", "rgb(28, 28, 28)")):
             p2 = self.nav.new_page(viewport={"width": 390, "height": 844}, color_scheme=tema)
+            p2.set_default_timeout(8000)
             self.addCleanup(p2.close)
             p2.goto(self.url)
             p2.wait_for_selector("#ch-txt")
