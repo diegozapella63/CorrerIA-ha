@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.80.0
+
+- Dentro de toda busca está escrito só **Procurar** (as rondas, as etapas, as conversas, a barra lateral, as Configurações e a Memória da IA).
+- O nome de uma ronda e o de um quadro têm a borda na cor do app: é o que não pode ficar vazio. Salvar sem ele deixa a borda vermelha até você escrever; no computador, o cursor vai para ele, e no celular o teclado não abre sozinho.
+- No computador, o **Esc** fecha a janela (o editor de uma ronda ou de um quadro, os backups e as versões), e o Tab não para mais no **Abrir tudo** e no **Fechar tudo**, no X da janela, na alça de arrastar nem na lixeira de uma linha.
+
 ## 1.79.0
 
 - **Mais quadros prontos da casa**: **Alertas da casa** (fumaça, gás, monóxido e vazamento), **Ar da casa** (o CO₂ e a poeira fina de cada cômodo), **Água de hoje**, **Energia do mês** (em kWh e em reais), **Internet** (a velocidade e o ping), **Celulares da casa** (a bateria do celular de cada pessoa), **Plantas** (as que pedem água), **Campainha** (quando tocou) e **Sol de hoje**. Cada um só aparece na casa que tem aquele tipo de sensor.

@@ -240,9 +240,11 @@
      fecha). */
   const buscaTxt = k => (S.busca && S.busca[k]) || '';
   // 1.66.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo
+  // 1.80.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
+  // dentro do campo, só «Procurar»; o ph é o nome para o leitor de tela («Procurar etapa»)
   const campoBusca = (k, ph, vazio = 'Nada encontrado.', lado = '') => {
     const campo = `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('busca', 'ic-s')}</span>
-      <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="${ph}" aria-label="${ph}" value="${esc(buscaTxt(k))}">
+      <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="Procurar" aria-label="${ph}" value="${esc(buscaTxt(k))}">
       <button type="button" class="busca-x" data-a="busca-limpar" data-v="${k}" aria-label="Limpar a busca"${buscaTxt(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
     return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
     <p class="vazio" data-bq-vazio="${k}" hidden>${vazio}</p>`;
@@ -796,7 +798,7 @@
      anteriores, uma lista do Quadro e o editor de uma ronda. O Voltar do celular, o X e o fundo fecham. */
   function janelaConteudo(e) {
     const d = S.dados || { backups: [], versoes: [] };
-    const cabJ = (icone, titulo) => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2><button class="bt-icone" data-a="janela-fechar" aria-label="Fechar">${ic('x')}</button></div>`;
+    const cabJ = (icone, titulo) => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2><button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
     if (S.tela === 'ronda-editor' && S.ed) return { titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda') + dobrarTudoBt('.rot, .rd-app-h, .dobra-campo', '#janela .janela') + telaEditor(true) };
     if (S.qd && S.tela === 'quadros') return { titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro') + dobrarTudoBt('.rot, .dobra-campo', '#janela .janela') + editorQuadro(e) };
     if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Ainda não há backups.</p>') };
@@ -864,6 +866,23 @@
   /* 1.63.0 (o dono: "fui tentando usar tab… muda da tela atrás, focando nas opções da barra lateral"): o teclado de verdade
      (o computador); o elemento com o foco dentro de uma caixa, para pôr de novo depois de desenhar */
   const teclado = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+  /* 1.80.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em desktop, no
+     celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o campo que o Salvar recusou
+     ganha a borda vermelha (aria-invalid, que sai assim que a pessoa escreve); no computador, o foco nele, já à vista; no
+     celular, nunca o foco (abriria o teclado): só a rolagem até ele, quando está fora da tela. Devolve "foco", "rolou" ou "". */
+  function recusar(campo, win = window) {
+    if (!campo) return '';
+    campo.setAttribute('aria-invalid', 'true');
+    campo.addEventListener('input', () => campo.removeAttribute('aria-invalid'), { once: true });
+    if (win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      campo.focus({ preventScroll: true });
+      campo.scrollIntoView({ block: 'center' });
+      return 'foco';
+    }
+    const r = campo.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > (win.innerHeight || 0)) { campo.scrollIntoView({ block: 'center' }); return 'rolou'; }
+    return '';
+  }
   const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
   function focoDe(caixa) {
     const a = document.activeElement;
@@ -1061,7 +1080,7 @@
         <div class="dados-acoes mem-acoes"><button class="btn nova" data-a="lembrar-nova">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
         ${L && L.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
         ${L && L.length ? `<ul class="lembrancas">${L.map(x => `<li${bqAttr('mem', x.texto, x.app || '', x.quem || '')}><span>${esc(x.texto)}<small>${esc([dataCurta(x.em), x.app, x.quem].filter(Boolean).join(' · '))}</small></span>
-          <button class="bt-icone" data-a="lembrar-apagar" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>` : ''}</section>`;
+          <button class="bt-icone" data-a="lembrar-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>` : ''}</section>`;
   }
   /* ---------- 1.30.0: criar e mudar rondas (Mais › Rondas › Editar ou Nova ronda). No modo simples: o nome, se é por cômodo,
      quais etapas prontas entram, a ordem e a pergunta de cada uma. O modo avançado (uma chave na tela Rondas) deixa escrever o
@@ -1109,7 +1128,7 @@
     const etapas = vis.map((i, k) => [ed.etapas[i], i, k]).map(([e, i]) => `<li class="rd-etapa" data-ordem="${i}"${bqAttr('etapas', nomeEtapa(e), e.pergunta || '', e.quando || '')}>
         <div class="rd-cab"><b>${ic(e.le ? 'book' : 'chat', 'ic-s')}${esc(nomeEtapa(e))}</b>
           ${n > 1 ? alca('rd', nomeEtapa(e)) : ''}
-          <button class="bt-icone" data-a="rd-tira" data-i="${i}" aria-label="Tirar da ronda">${ic('trash', 'ic-s')}</button></div>
+          <button class="bt-icone" data-a="rd-tira" data-i="${i}" tabindex="-1" aria-label="Tirar da ronda">${ic('trash', 'ic-s')}</button></div>
         <div class="campo">${rotulo('rd-p-' + i, 'chat', 'Pergunta')}<textarea id="rd-p-${i}" class="inp umalinha" rows="1" maxlength="${E.max.pergunta}" data-rd-p="${i}">${esc(e.pergunta)}</textarea></div>
         ${ed.onde ? `<div class="campo">${rotulo('rd-q-' + i, 'casa', 'Quando perguntar')}<textarea id="rd-q-${i}" class="inp umalinha" rows="1" maxlength="${E.max.quando || 160}" data-rd-q="${i}" placeholder="Sempre">${esc(e.quando || '')}</textarea>
           <small class="dica rd-q-diz" data-rd-diz="${i}">${esc(quandoDiz(e.quando, E.comodos))}</small></div>` : ''}
@@ -1136,7 +1155,7 @@
         ${ed.id && (ed.mudada || ed.minha) ? `<div class="dados-acoes rd-fim"><button class="btn ${ed.mudada ? 'out' : 'perigo'}" data-a="dados-pedir" data-v="rd-fim">${ic(ed.mudada ? 'refresh' : 'trash', 'ic-s')}${ed.mudada ? 'Voltar ao original' : 'Apagar ronda'}</button></div>` : ''}`;
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
-        <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
+        <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" aria-required="true"${ed.falta ? ' aria-invalid="true"' : ''} placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
         <div class="campo">${rotulo('rd-objetivo', 'info', 'Objetivo')}<textarea id="rd-objetivo" class="inp umalinha" rows="1" maxlength="200" placeholder="Para que serve esta ronda">${esc(ed.resumo || '')}</textarea></div>
         <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>Escolhe o cômodo ao começar.</span></div>
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
@@ -1356,7 +1375,7 @@
       const autoLista = S.qdAuto || [];
       return `<div class="qd-editor" id="qd-editor">
         ${escolha}
-        ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" autocomplete="off" value="${esc(qd.nome)}"></div>`}
+        ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" aria-required="true"${qd.falta ? ' aria-invalid="true"' : ''} autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
           <div class="qd-grade" role="radiogroup" aria-label="Bloco na Tela cheia">${[['cima', 'Em cima'], ['meio', 'No meio'], ['baixo', 'Embaixo']].map(([r, rn]) => `<span class="qd-grade-l">${rn}</span>
             <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('colunas', 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div>` : ''}
@@ -1964,7 +1983,7 @@
     return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length ? '<p class="vazio">Nenhuma conversa ainda.</p>'
       : `<ul class="conv-lista">${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
           <b>${esc(x.titulo)}</b>${x.trecho ? `<i class="conv-trecho">${esc(x.trecho)}</i>` : ''}<span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
-          <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
+          <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
         ${achadas ? '' : S.confirma === 'conv-todas' ? confirma('conv-apagar-todas', `Apagar ${L.length === 1 ? 'a conversa' : `as ${L.length} conversas`}?`, 'trash', 'Apagar todas')
           : `<div class="dados-acoes conv-todas"><button class="btn perigo" data-a="dados-pedir" data-v="conv-todas">${ic('trash', 'ic-s')}Apagar todas</button></div>`}`;
   }
@@ -2030,7 +2049,7 @@
     el.innerHTML = `<div class="side-brand"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></div>
       <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha : !!t)}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
-      <div class="side-busca">${campoBusca('conv', 'Procurar')}</div>
+      <div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>
       <div class="side-lista" id="lado-corpo">${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
       <p class="side-foot">CorrerIA ${esc((S.e && S.e.versao) || '')}</p>`;
     if (fid) { const i = document.getElementById(fid); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) { /* sem cursor */ } } }
@@ -2047,7 +2066,7 @@
     if (!L.length) return '<p class="side-vazio">Nenhuma conversa ainda.</p>';
     const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}" data-caminho="/conversa/${esc(encodeURIComponent(x.id))}"${on ? ' aria-current="page"' : ''}>
           <span class="sl-nome">${esc(x.titulo)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
-          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('');
+          <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('');
     if (achadas) return itens;
     const n = L.length;
     return itens + (S.ladoTodas
@@ -2497,7 +2516,7 @@
      perto com o data-ordem (o índice dela na lista que se grava); as linhas do mesmo grupo e do mesmo pai abrem espaço e o
      soltar chama o soltou(grupo, de, para). Pelo ponteiro: o dedo e o mouse. */
   function alca(grupo, nome) {
-    return `<button type="button" class="bt-icone grip" data-arrasta="${grupo}" aria-label="Arrastar ${esc(nome)}" title="Arrastar para mudar a ordem">${ic('grip-vertical')}</button>`;
+    return `<button type="button" class="bt-icone grip" data-arrasta="${grupo}" tabindex="-1" aria-label="Arrastar ${esc(nome)}" title="Arrastar para mudar a ordem">${ic('grip-vertical')}</button>`;
   }
   function rolante(el) {
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -2665,6 +2684,8 @@
     } else if (a === 'qd-salvar' || a === 'qd-apagar') {
       const q = quadroDe(), qd = S.qd;
       if (!qd) return;
+      // 1.80.0 (o PADROES.md, «Campo obrigatório»): o nome que o servidor recusaria, recusado aqui, com o campo à vista
+      if (a === 'qd-salvar' && !qd.pronta && !String(qd.nome || '').trim()) { qd.falta = true; toast('Dê um nome ao quadro.'); render(); recusar($('#qd-nome')); return; }
       if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
       else {
         const sens = qd.pronta && qd.modo !== 'escolher' ? [] : qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) }));
@@ -2819,6 +2840,7 @@
       toast(ja >= 0 ? 'Etapa tirada' : 'Etapa adicionada');
     } else if (a === 'rd-salvar' || a === 'rd-apagar') {
       const ed = S.ed;
+      if (a === 'rd-salvar' && ed && !String(ed.nome || '').trim()) { ed.falta = true; toast('Dê um nome à ronda.'); render(); recusar($('#rd-nome')); return; }  // 1.80.0
       el.disabled = true;
       try {
         S.editor = await api.post('rondas/editor', a === 'rd-salvar'
@@ -3038,10 +3060,10 @@
     if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
     if (el.dataset.f) S.form[el.dataset.f] = el.value;
     if (el.id === 'ch-ed-txt' && S.ch.editando) S.ch.editando.rascunho = el.value;
-    if (S.qd && el.id === 'qd-nome') S.qd.nome = el.value;  // 1.47.0: a lista do Quadro que se edita
+    if (S.qd && el.id === 'qd-nome') { S.qd.nome = el.value; S.qd.falta = false; }  // 1.47.0: a lista do Quadro que se edita
     if (S.qd && el.id === 'qd-busca') { S.qdBusca = el.value; buscarSensores(el.value); }
     if (S.ed) {  // 1.30.0: o editor das rondas guarda o que se escreve (a tela é refeita a cada toque)
-      if (el.id === 'rd-nome') S.ed.nome = el.value;
+      if (el.id === 'rd-nome') { S.ed.nome = el.value; S.ed.falta = false; }
       if (el.id === 'rd-objetivo') S.ed.resumo = el.value;
       if (el.dataset.rdP != null && S.ed.etapas[Number(el.dataset.rdP)]) S.ed.etapas[Number(el.dataset.rdP)].pergunta = el.value;
       if (el.dataset.rdL != null && S.ed.etapas[Number(el.dataset.rdL)]) S.ed.etapas[Number(el.dataset.rdL)].pedido = el.value;
@@ -3073,6 +3095,13 @@
       ev.preventDefault();
       if (S.cheia) return alternarConversa();
       const t = $('#ch-txt'); if (t) t.focus();
+      return;
+    }
+    // 1.80.0 (o dono: "e nem no X em todos apps, já que o ESC vai esse papel"): o Esc fecha a janela (o X saiu do Tab);
+    // com a pergunta de salvar aberta, fecha só a pergunta (continua editando)
+    if (ev.key === 'Escape' && document.getElementById('janela') && !CAM && !(window.__selectSheet && window.__selectSheet.isOpen && window.__selectSheet.isOpen())) {
+      ev.preventDefault();
+      if (S.sair) { S.sair = false; render(); } else fecharJanela();
       return;
     }
     // Tela cheia: o Esc sai (a câmera e o menu do anexo fecham antes, pelo Esc deles)

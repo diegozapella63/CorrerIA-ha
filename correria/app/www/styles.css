@@ -132,6 +132,12 @@ body[data-tela="conversa"]:not(.cheia) .cab { position: sticky; top: 0; z-index:
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
 .inp { width: 100%; min-width: 0; border: 1.5px solid var(--line-2); background: var(--bg); border-radius: var(--r-ctl); padding: 12px 14px; font: 400 16px/1.4 var(--font); outline: none; min-height: 50px; }
 .inp:focus { border-color: var(--accent); }
+/* 1.80.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o campo
+   que o Salvar recusa vazio (o nome da ronda, o do quadro) tem a borda na cor do app, misturada com a de sempre, com a
+   mesma espessura; recusado (aria-invalid), a borda vermelha, a do Apagar, até a pessoa escrever */
+.inp[aria-required="true"] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+.inp[aria-required="true"]:focus { border-color: var(--accent); }
+.inp[aria-invalid="true"], .inp[aria-invalid="true"]:focus { border-color: var(--danger); }
 .inp[readonly] { color: var(--text-2); font-size: 14px; }
 textarea.inp { resize: vertical; min-height: 84px; }
 .copiar { display: flex; gap: 10px; }

@@ -152,7 +152,9 @@ As conversas são de quem está usando a tela (o login do Home Assistant, ligado
 
 No computador (a partir de 1000 px de largura), fica a barra lateral dos outros apps: **Conversa**, **Mais** e as **Conversas** (a aberta marcada, o + para uma nova). A Conversa ocupa o resto da tela. No celular, o botão **Conversas** no alto abre a lista.
 
-**Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla.
+**Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **Esc** fecha a janela aberta. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas, pela alça de arrastar nem pela lixeira de uma linha.
+
+**Campo obrigatório**: o nome de uma ronda e o de um quadro têm a borda na cor do app. Tocar em **Salvar** com ele vazio deixa a borda vermelha até você escrever; no computador, o cursor vai para ele; no celular, o teclado não abre sozinho.
 
 Para não guardar conversas para sempre, em **Configurações › Opções › Conversas**, em **Guardar as conversas por**, escolha por quanto tempo sem uso uma conversa fica: **7**, **30** (o de início) ou **90 dias**, ou **Sempre**. Vale para as conversas daqui e para as mensagens do WhatsApp guardadas no CorrerIA (as do celular de cada pessoa continuam no WhatsApp dela).
 
