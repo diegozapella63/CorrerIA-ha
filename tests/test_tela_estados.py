@@ -452,6 +452,41 @@ addEventListener('location-changed', () => __rotas.push(location.pathname));</sc
         self.assertEqual(fr.locator(".mais-menu").count(), 0, "só o painel em volta manda")
 
 
+class QuadroDoHomeAssistant2(Base):
+    CASA = QuadroDoHomeAssistant.CASA.replace('<body style="margin:0">', '<body style="margin:0;height:3000px">').replace(
+        'style="width:390px;height:800px;border:0"', 'style="width:390px;height:800px;border:0;margin-top:400px"')
+
+    def test_caminho_antes_do_estado_e_a_pagina_em_volta(self):
+        """O caminho que o painel manda antes de o estado chegar espera por ele e abre a tela; o caminho vazio e o mesmo de
+        novo não fazem nada; com o foco no Procurar das Configurações, a página em volta volta para o começo (o tecladoCalmo)."""
+        self.publicar_app()
+        presos = []
+        self.abrir(espera=None, antes=lambda pg: (pg.route("**/casa-falsa.html", lambda r: r.fulfill(body=self.CASA, content_type="text/html")),
+                                                  pg.route("**/api/estado", lambda r: presos.append(r))))
+        self.pg.goto(self.url + "casa-falsa.html")
+        self.pg.wait_for_function("() => document.querySelector('#app').contentDocument && document.querySelector('#app').contentDocument.readyState === 'complete'")
+        while not presos:
+            self.pg.wait_for_timeout(50)
+        mandar = lambda c: self.pg.evaluate("c => document.querySelector('#app').contentWindow.postMessage({type: 'home-assistant/properties', route: c}, '*')", c)
+        mandar({"path": "/mais"})  # o estado ainda não chegou
+        self.pg.wait_for_timeout(400)
+        self.pg.unroute("**/api/estado")
+        for r in presos:
+            r.continue_()
+        fr = self.pg.frame_locator("#app")
+        fr.locator(".mais-menu").wait_for()
+        mandar({})
+        mandar({"path": "/mais"})
+        self.pg.wait_for_timeout(200)
+        self.assertEqual(fr.locator(".mais-menu").count(), 1, "continua no Mais")
+        fr.locator('.mais-menu [data-a="opcoes"]').click()
+        fr.locator("#busca-config").wait_for()
+        self.pg.evaluate("window.scrollTo(0, 300)")
+        app = next(f for f in self.pg.frames if f != self.pg.main_frame)
+        app.focus("#busca-config")
+        self.pg.wait_for_function("() => window.scrollY === 0")
+
+
 class EditorDoQuadro(Base):
     SENSORES = {"sensores": [{"id": "sensor.sala_temp", "nome": "Temperatura da sala", "valor": "23 °C", "area": "Sala"},
                              {"id": "sensor.quarto_temp", "nome": "Temperatura do quarto", "valor": "21 °C", "area": "Quarto"},
@@ -1020,7 +1055,72 @@ class EstadoIncompleto(Base):
                 self.pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
         self.pg.click('.abas [data-v="apps"]')
         self.assertIn("ResolvIA", self.pg.inner_text("#app"))
+        # as chaves também valem sem a parte delas no estado (a resposta do servidor traz o estado inteiro)
+        self.pg.click('.abas [data-v="aparencia"]')
+        espera = self.pg.evaluate("(window.__avisos || []).length")
+        self.pg.click('[data-a="cor-dia"]')
+        self.pg.wait_for_function("n => (window.__avisos || []).length > n", arg=espera)
+        self.pg.click('.abas [data-v="opcoes"]')
+        if self.pg.locator('[data-a="resumo-dia"]').count():
+            self.pg.click('[data-a="resumo-dia"]')
+            self.viu("Resumo do dia ligado")
         self.assertEqual(self.erros, [])
+
+
+class RondasMais(Base):
+    def test_minha_ronda_o_aviso_e_os_testar_que_falham(self):
+        """Uma ronda criada aqui: o Apagar pede a confirmação («Apagar esta ronda?») e apaga. O aviso no celular ligado: tirar
+        quem recebia, o Testar que o servidor recusa e desligar; o Testar do Resumo que o servidor recusa."""
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        minha = {"id": "m123456", "nome": "Ronda do jardim", "resumo": "", "onde": False, "minha": True, "mudada": False,
+                 "etapas": [{"id": "e1", "de": "mais.luzes", "app": "Casa", "nome_app": "Casa", "grupo": "Luzes", "titulo": "Acesas",
+                             "pergunta": "Alguma luz ficou acesa?", "le": False, "ligada": True, "quando": "", "pedido": ""}]}
+        ed = editor()
+        ed["rondas"] = ed["rondas"] + [minha]
+        rondas = dict(RONDAS, rondas=RONDAS["rondas"] + [{"id": "m123456", "nome": "Ronda do jardim", "sem_onde": True, "etapas": [{"grupo": "Luzes", "titulo": "Acesas"}]}],
+                      aviso={"pessoas": [{"id": "person.ana", "nome": "Ana", "celular": True, "eu": True}]})
+        pedidos = []
+
+        def post(r):
+            pedidos.append(json.loads(r.post_data))
+            return ed
+
+        def mudar(e):
+            e["rondas"] = {**(e.get("rondas") or {}), "ligado": True, "escolha": True, "celular": True, "para": ["person.ana"], "hora": "09:00"}
+            e["resumo"] = {"dia": True, "semana": False, "hora": "07:30", "para": ["person.ana"]}
+
+        def antes(pg):
+            self.trocar("**/api/estado", mudar, pg)
+            self.trocar("**/api/config", mudar, pg)
+            self.api("**/api/rondas", get=rondas, pg=pg)
+            self.api("**/api/rondas/editor", get=ed, post=post, pg=pg)
+            self.falhar("**/api/ronda/testar", "O celular não respondeu.", pg=pg)
+            self.falhar("**/api/resumo/testar", "O resumo não saiu.", pg=pg)
+        self.abrir(antes=antes)
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.click('[data-a="rd-editar"][data-v="m123456"]')
+        self.pg.click('#janela [data-a="dados-pedir"][data-v="rd-fim"]')
+        self.ve("#janela .dados-conf", "Apagar esta ronda?")
+        self.pg.click('#janela [data-a="rd-apagar"]')
+        self.viu("Ronda apagada")
+        self.assertEqual(pedidos[-1], {"acao": "apagar", "id": "m123456"})
+        self.recarregar()
+        self.pg.wait_for_selector("#ch-txt")
+        self.opcoes("opcoes")
+        self.pg.click('#ronda-aviso [data-a="ronda-testar"]')
+        self.viu("O celular não respondeu.")
+        self.pg.click('#resumo-aviso [data-a="resumo-testar"]')
+        self.viu("O resumo não saiu.")
+        with self.pg.expect_request(lambda q: q.url.endswith("/api/config") and q.method == "POST") as pedido:
+            self.pg.click('#ronda-aviso [data-a="ronda-pessoa"][data-v="person.ana"]')
+        self.assertEqual(json.loads(pedido.value.post_data), {"ronda_para": []})
+        with self.pg.expect_request(lambda q: q.url.endswith("/api/config") and q.method == "POST") as pedido:
+            self.pg.click('#resumo-aviso [data-a="resumo-pessoa"][data-v="person.ana"]')
+        self.assertEqual(json.loads(pedido.value.post_data), {"resumo_para": []})
+        self.pg.click('[data-a="ronda-celular"]')
+        self.viu("Aviso no celular desligado")
 
 
 class RecusasEArquivos(Base):
