@@ -1004,6 +1004,121 @@ class Celular(Base):
         self.assertNotEqual(self.pg.evaluate("document.activeElement.tagName"), "INPUT", "o campo dos segundos não pega o foco sozinho")
 
 
+RONDAS_EU = {**RONDAS, "aviso": {"pessoas": [{"id": "person.ana", "nome": "Ana", "celular": True, "eu": True}, {"id": "person.beto", "nome": "Beto", "celular": True}]}}
+
+
+class Rondas2(Base):
+    def antes(self, pg, estado=None):
+        self.trocar("**/api/estado", lambda e: e.update(rondas={**(e.get("rondas") or {}), "ligado": True, "escolha": True, **(estado or {})}), pg)
+        self.api("**/api/rondas", get=RONDAS_EU, pg=pg)
+        self.api("**/api/ronda", post={"mensagens": [{"papel": "ia", "texto": "Na sala?"}], "conversa": "c1", "ronda": {"ativa": etapa(1)}}, pg=pg)
+        self.api("**/api/ronda/testar", post={"ok": True}, pg=pg)
+
+    def test_comecar_pelo_mais_e_o_aviso_de_cada_ronda(self):
+        """Mais › Rondas: o Começar de uma ronda por cômodo abre a escolha e, escolhido o cômodo, a Conversa com a ronda; a
+        chave do aviso de uma ronda desliga e liga de novo com o prazo de antes."""
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True})
+        self.abrir(antes=self.antes)
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.click('[data-a="ronda-comecar"][data-v="casa"]')
+        self.pg.wait_for_selector('[data-a="ronda-ir"][data-onde="Sala"]')
+        self.pg.click('[data-a="ronda-ir"][data-onde="Sala"]')
+        self.pg.wait_for_selector(".ch-ronda")
+        self.assertEqual(self.pg.get_attribute("body", "data-tela"), "conversa")
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.click('[data-a="ronda-aviso"][data-r="casa"]')
+        self.viu("Aviso de ronda desligado")
+        self.pg.click('[data-a="ronda-aviso"][data-r="casa"]')
+        self.viu("Aviso de ronda ligado")
+        self.assertEqual(S.ler_config()["ronda_prazos"]["casa"], 3, "volta com o prazo de antes")
+
+    def test_aviso_no_celular_quem_recebe_e_testar(self):
+        """Configurações › Opções › Rondas: ligar o Avisar no celular sem ninguém começa com você; o Horário; Quem recebe põe e
+        tira; o Testar no meu celular manda o aviso."""
+        self.publicar_app()
+        self.abrir(antes=lambda pg: self.antes(pg, {"celular": False, "para": []}))
+        self.opcoes("opcoes")
+        self.pg.click('[data-a="ronda-celular"]')
+        self.viu("Aviso no celular ligado")
+        self.assertEqual(S.ler_config().get("ronda_para"), ["person.ana"], "começa com você")
+        self.pg.unroute("**/api/estado")
+        self.trocar("**/api/estado", lambda e: e.update(rondas={**(e.get("rondas") or {}), "ligado": True, "escolha": True, "celular": True, "para": ["person.ana"], "hora": "09:00"}))
+        self.recarregar()
+        self.pg.wait_for_selector("#ch-txt")
+        self.opcoes("opcoes")
+        self.pg.wait_for_selector("#ronda-aviso .quem-p")
+        self.pg.select_option("#ronda-hora", "08:30")
+        self.viu("Aviso às 08:30")
+        self.pg.click('#ronda-aviso [data-a="ronda-pessoa"][data-v="person.beto"]')
+        for _ in range(30):
+            if "person.beto" in (S.ler_config().get("ronda_para") or []):
+                break
+            self.pg.wait_for_timeout(100)
+        self.assertIn("person.beto", S.ler_config()["ronda_para"])
+        self.pg.click('#ronda-aviso [data-a="ronda-testar"]')
+        self.viu("Aviso enviado para o seu celular")
+
+
+class EditorSemSalvar(Base):
+    def test_a_pergunta_de_salvar_no_editor_da_ronda(self):
+        """A Nova ronda com um nome escrito: o Esc pergunta «Salvar as mudanças?»; tocar fora continua; Descartar fecha sem
+        salvar; e, de novo, o Salvar da pergunta salva."""
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        salvos = []
+        self.abrir(antes=lambda pg: (self.api("**/api/rondas", get=RONDAS, pg=pg),
+                                     self.api("**/api/rondas/editor", get=editor(), post=lambda r: (salvos.append(json.loads(r.post_data)), editor())[1], pg=pg)))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.keyboard.press("F2")  # a Nova ronda da tela
+        self.pg.wait_for_selector("#janela #rd-nome")
+        self.pg.fill("#rd-nome", "Ronda do quintal")
+        self.pg.click('#janela [data-a="rd-add"][data-v="mais.luzes"]')
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#sair")
+        self.pg.click("#sair", position={"x": 5, "y": 5})
+        self.pg.wait_for_selector("#sair", state="detached")
+        self.pg.keyboard.press("Escape")
+        self.pg.click('[data-a="sair-descartar"]')
+        self.pg.wait_for_selector("#janela", state="detached")
+        self.assertEqual(salvos, [])
+        self.pg.click('[data-a="rd-editar"][data-v=""]')
+        self.pg.fill("#rd-nome", "Ronda do quintal")
+        self.pg.click('#janela [data-a="rd-add"][data-v="mais.luzes"]')
+        self.pg.keyboard.press("Escape")
+        self.pg.click('[data-a="sair-salvar"]')
+        self.viu("Ronda salva")
+        self.assertEqual(salvos[-1]["ronda"]["nome"], "Ronda do quintal")
+
+
+class Varios(Base):
+    def test_o_app_que_nao_abre(self):
+        """Sem a resposta do servidor ao abrir, a tela diz que não conseguiu abrir e o porquê."""
+        self.abrir(espera="p.boot", antes=lambda pg: self.falhar("**/api/estado", "O servidor caiu.", pg=pg))
+        self.assertIn("Não consegui abrir o CorrerIA. O servidor caiu.", self.texto("p.boot"))
+
+    def test_copiar_com_a_area_de_transferencia(self):
+        """Com a área de transferência (https), o Copiar copia e diz Copiado."""
+        self.abrir(permissions=["clipboard-read", "clipboard-write"])
+        self.opcoes("whatsapp")
+        self.pg.click('[data-a="whatsapp"]')
+        self.pg.click('[data-a="copiar"][data-v="f-verif"]')
+        self.viu("Copiado")
+        self.assertEqual(self.pg.evaluate("navigator.clipboard.readText()"), self.pg.input_value("#f-verif"))
+
+    def test_na_barra_lateral_apagar_todas(self):
+        """No computador, o Apagar todas da barra lateral pergunta ali mesmo; o Cancelar volta."""
+        self.publicar_app()
+        self.abrir(largura=1280, altura=900, antes=lambda pg: self.api("**/api/conversas*", get={"conversas": [{"id": "c1", "titulo": "Contas", "atualizada": AGORA, "mensagens": 1}]}, pg=pg))
+        self.pg.click('#lado [data-a="conv-todas-lado"]')
+        self.ve("#lado .side-conf", "Apagar a conversa?")
+        self.pg.click('#lado [data-a="lado-todas-nao"]')
+        self.pg.wait_for_selector("#lado .side-conf", state="detached")
+
+
 class Copiar(Base):
     def test_copiar_sem_a_area_de_transferencia(self):
         """Em http, sem a área de transferência: o Copiar seleciona o texto e diz como copiar."""
