@@ -1123,6 +1123,49 @@ class RondasMais(Base):
         self.viu("Aviso no celular desligado")
 
 
+class PedidosDoPainel(Base):
+    PAINEL_FALSO = T.Tela.PAINEL_FALSO
+    frame_do_painel = T.Tela.frame_do_painel
+
+    def test_pedidos_vazio_repetido_e_que_falha(self):
+        """Na Tela cheia, a linha de pedido do painel: o pedido vazio não vai; um segundo pedido antes da resposta do
+        primeiro volta com «Espere a resposta de antes.»; o pedido que o servidor recusa volta com o erro; a mensagem dos
+        fixos sem o que mostrar não quebra nada."""
+        self.publicar_app()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.97.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        presos, vezes = [], []
+
+        def conversa(r):
+            if r.request.method != "POST":
+                return r.continue_()
+            vezes.append(1)
+            if len(vezes) == 1:
+                return presos.append(r)  # o primeiro espera
+            r.fulfill(status=500, json={"erro": "A IA não respondeu."})
+        self.abrir(largura=1440, altura=900, antes=lambda pg: (pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=self.PAINEL_FALSO, content_type="text/html")),
+                                                              pg.add_init_script("Element.prototype.requestFullscreen = function () { return Promise.resolve(); };"),
+                                                              pg.route("**/api/conversa", conversa)))
+        self.pg.click('[data-a="cheia"]')
+        self.pg.wait_for_selector("body.cheia #painel", state="attached")
+        fr = self.frame_do_painel()
+        fr.wait_for_function("() => window.__c && window.__c.length >= 1")
+        fr.evaluate("""window.__p = []; addEventListener('message', (e) => { if (e.data && e.data.pedido) __p.push(e.data.pedido); });
+          parent.postMessage({painel: 'pedir', texto: '   '}, location.origin);
+          parent.postMessage({painel: 'fixos'}, location.origin);
+          parent.postMessage({painel: 'pedir', texto: 'liga a luz'}, location.origin);""")
+        fr.wait_for_function("() => window.__p.some(p => p.enviando)")
+        fr.evaluate("parent.postMessage({painel: 'pedir', texto: 'e a cozinha?'}, location.origin)")
+        fr.wait_for_function("() => window.__p.some(p => p.erro === 'Espere a resposta de antes.')")
+        self.pg.unroute("**/api/conversa")
+        self.pg.route("**/api/conversa", lambda r: r.fulfill(status=500, json={"erro": "A IA não respondeu."}) if r.request.method == "POST" else r.continue_())
+        for r in presos:
+            r.fulfill(status=500, json={"erro": "A IA não respondeu."})
+        fr.wait_for_function("() => window.__p.some(p => p.erro === 'A IA não respondeu.')")
+        self.assertFalse(any(p.get("texto") == "" for p in fr.evaluate("window.__p")), "o vazio não foi")
+
+
 class RecusasEArquivos(Base):
     RECUSA = ("dados/backup", "lembrancas", "conversa/nova", "conversa/apagar", "conversa/apagar-todas")
 
