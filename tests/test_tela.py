@@ -2498,6 +2498,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         pg.wait_for_selector(".ch-msg.ia")  # a conversa de antes (a mesma da tela)
         n = pg.locator(".ch-msg.eu").count()
         self.assertFalse(pg.evaluate("matchMedia('(any-hover: hover), (any-pointer: fine)').matches"))
+        # 1.86.3: no celular, o foco num campo só vem do toque nele (o tecladoCalmo): a pessoa toca e escreve
+        pg.tap("#ch-txt")
         pg.fill("#ch-txt", "Oi")
         pg.press("#ch-txt", "Enter")
         self.assertEqual(pg.input_value("#ch-txt"), "Oi\n", "teclado da tela: outra linha")
