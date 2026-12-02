@@ -2555,11 +2555,13 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         pg = ctx.new_page()
         pg.goto(self.pg.url)
         pg.wait_for_selector(".ch-msg.ia")  # a conversa de antes (a mesma da tela)
+        pg.wait_for_load_state("networkidle")  # um desenho que chega depois trocava a caixa e o Enter se perdia
         n = pg.locator(".ch-msg.eu").count()
         self.assertFalse(pg.evaluate("matchMedia('(any-hover: hover), (any-pointer: fine)').matches"))
         # 1.86.3: no celular, o foco num campo só vem do toque nele (o tecladoCalmo): a pessoa toca e escreve
         pg.tap("#ch-txt")
         pg.fill("#ch-txt", "Oi")
+        pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'ch-txt'")
         pg.press("#ch-txt", "Enter")
         self.assertEqual(pg.input_value("#ch-txt"), "Oi\n", "teclado da tela: outra linha")
         self.assertEqual(pg.locator(".ch-msg.eu").count(), n)
@@ -3199,9 +3201,12 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.set_viewport_size({"width": 1280, "height": 900})
         self.pg.wait_for_selector("#lado .side-nav")
         for n, t in enumerate(("lâmpada da sala", "itens da cozinha"), 1):
-            self.pg.click('#lado [data-a="ch-nova"]')
+            # a resposta da Nova conversa limpa a caixa e põe o foco nela (60 ms depois): escrever antes perdia o texto
+            with self.pg.expect_response(lambda r: "/api/conversa/nova" in r.url):
+                self.pg.click('#lado [data-a="ch-nova"]')
+            self.pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'ch-txt'")
             self.pg.fill("#ch-txt", t)
-            self.pg.keyboard.press("Enter")
+            self.pg.press("#ch-txt", "Enter")
             self.pg.wait_for_function("(t) => [...document.querySelectorAll('#lado .sl-nome')].some(e => e.textContent === t)", arg=t)
             # 1.74.1 (o dono: "a opção de busca aqui deve estar sempre visivel"): já com uma conversa só
             self.assertEqual(self.pg.locator("#lado #busca-conv").count(), 1, f"o Procurar com {n} conversa(s)")
