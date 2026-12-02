@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.86.3
+
+- Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
+
 ## 1.86.2
 
 - Nada muda na tela: saiu um trecho repetido do código que mostra a data das conversas.
