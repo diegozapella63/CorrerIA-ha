@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.87.0
+
+- Na **Tela cheia**, o **Adicionar** também fica no alto, depois do **Sair da tela cheia**. O toque abre o mesmo menu dos apps, embaixo dele. Precisa da CronologIA 1.152.0.
+
 ## 1.86.3
 
 - Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.

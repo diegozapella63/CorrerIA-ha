@@ -1797,12 +1797,14 @@
   }
   function pintarAdd() {
     let el = document.getElementById('ad-menu');
-    const b = S.add && $('#app [data-a="adicionar"]');
-    if (!b) { S.add = null; if (el) el.remove(); return; }  // fechado (ou o botão saiu da tela: a Conversa recolheu)
+    // 1.87.0: aberto pelo Adicionar do painel da Tela cheia (S.add.de, o lugar do botão de lá na tela), o menu vai embaixo dele
+    const de = S.add && S.add.de && S.cheia && cabPainel() ? S.add.de : null;
+    const b = S.add && !de && $('#app [data-a="adicionar"]');
+    if (!b && !de) { S.add = null; if (el) el.remove(); return; }  // fechado (ou o botão saiu da tela: a Conversa recolheu)
     if (!el) { el = document.createElement('div'); el.id = 'ad-menu'; el.className = 'ad-fundo'; document.body.appendChild(el); }
     const html = menuAdicionar(S.e);
     if (el.desenho !== html) { const f = focoDe(el); el.innerHTML = html; el.desenho = html; if (f) voltarFoco(el, f); }
-    const r = b.getBoundingClientRect(), c = el.querySelector('.ad-caixa');
+    const r = de ? { bottom: de.top + de.height, right: de.left + de.width } : b.getBoundingClientRect(), c = el.querySelector('.ad-caixa');
     c.style.top = `${Math.round(r.bottom + 8)}px`;
     c.style.right = `${Math.max(8, Math.round(innerWidth - r.right))}px`;
     mostrarSub();
@@ -1821,6 +1823,19 @@
         sub.style.top = `${Math.max(0, Math.min(b.offsetTop, innerHeight - topo - sub.offsetHeight - 12))}px`;
       }
     });
+  }
+  /* 1.87.0 (o dono, com o print do Tela cheia e do Adicionar: "o adicionar ficou lindo, deixa esse botão na tela cheia
+     também"): na Tela cheia o alto é do painel da CronologIA; o Adicionar de lá manda {painel: "adicionar", x, y, w, h} (o
+     lugar do botão no quadro) e o menu de sempre abre embaixo dele. Outro toque fecha. */
+  function adicionarDoPainel(d, q) {
+    if (S.add) { fecharMenu(); return; }
+    if (!temAdicionar(S.e)) return;
+    const f = q.getBoundingClientRect(), n = v => (Number.isFinite(+v) ? +v : 0);
+    S.add = { app: null, de: { left: f.left + n(d.x), top: f.top + n(d.y), width: n(d.w), height: n(d.h) } };
+    render();
+    // o toque foi dentro do quadro: o foco vem para o menu daqui (o Esc e as setas são deste documento)
+    const c = document.querySelector('#ad-menu .ad-caixa');
+    if (c) { c.tabIndex = -1; c.focus({ preventScroll: true }); }
   }
   function escolherApp(id) {
     if (!S.add || S.add.app === id) return;
@@ -1952,7 +1967,8 @@
     if (!cabPainel() || !q || !q.contentWindow) return;
     // 1.51.0: pedir, a linha de pedido rápido no alto do painel (só com a IA ligada); 1.85.0: recolher_ms, o Recolher daqui, que
     // as Anotações do painel usam (a CronologIA 1.150.0)
-    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs() } }, location.origin); } catch (err) { /* fechou */ }
+    // 1.87.0: adicionar, o Adicionar no alto do painel (algum app da família ligado aqui; a CronologIA 1.152.0 desenha)
+    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e) } }, location.origin); } catch (err) { /* fechou */ }
   }
   /* 1.51.0 (o dono: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações rápidas
      possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): o painel manda {painel: "pedir", texto};
@@ -2012,6 +2028,7 @@
     if (!S.cheia || !q || ev.source !== q.contentWindow || ev.origin !== location.origin || !d || typeof d !== 'object') return;
     if (d.painel === 'conversa') alternarConversa();
     else if (d.painel === 'sair') cheia(false);
+    else if (d.painel === 'adicionar') adicionarDoPainel(d, q);  // 1.87.0
     else if (d.painel === 'pronto') {
       if (d.blocos >= 2) { QD.blocos2 = true; QD.blocos9 = d.blocos >= 9; QD.placar = d.placar !== false; QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; }
       contarAoPainel(); mandarQuadro();

@@ -1381,6 +1381,7 @@ class Tela(unittest.TestCase):
     PAINEL_FALSO = """<!doctype html><body style="margin:0">
 <button id="conv" onclick="parent.postMessage({painel: 'conversa'}, location.origin)">Conversa</button>
 <button id="sair" onclick="parent.postMessage({painel: 'sair'}, location.origin)">Sair</button>
+<button id="add" onclick="parent.postMessage({painel: 'adicionar', x: 1200, y: 10, w: 120, h: 44}, location.origin)">Adicionar</button>
 <div id="folha" style="position: absolute; left: 900px; top: 70px; width: 500px; height: 780px">Folha</div>
 <script>
 window.__c = [];
@@ -1413,7 +1414,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         quadro = self.pg.frame_locator("#painel")
         fr = self.frame_do_painel()
         fr.wait_for_function("() => window.__c.length >= 1")
-        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True, "recolher_ms": 180000},
+        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True, "recolher_ms": 180000, "adicionar": True},
                          "conta ao painel: recolhida; 1.51.0: a linha de pedido vale; 1.85.0: o Recolher (3 minutos de início), para as Anotações")
         caixa = lambda sel: self.pg.locator(sel).bounding_box()
         self.assertEqual(self.pg.locator(".trilho").count(), 0, "sem a faixa")
@@ -1456,6 +1457,44 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         quadro.locator("#sair").click()
         self.pg.wait_for_function("() => !document.body.classList.contains('cheia') && !document.querySelector('#painel')")
         self.assertEqual(self.pg.evaluate("document.body.style.getPropertyValue('--lx')"), "", "saindo, o lugar some")
+
+    def test_1_87_o_adicionar_na_tela_cheia(self):
+        """1.87.0 (o dono: "o adicionar ficou lindo, deixa esse botão na tela cheia também"): o painel da CronologIA 1.152.0 tem o
+        Adicionar no alto; o toque manda o lugar do botão, e o menu dos apps abre embaixo dele, por cima do painel. Outro toque
+        fecha, o Esc também; saindo da Tela cheia, o menu some."""
+        self.apps_do_adicionar()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.152.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir_adicionar(1440, 900)
+        self.pg.add_init_script("Element.prototype.requestFullscreen = function () { return Promise.resolve(); };")
+        self.pg.click('[data-a="cheia"]')
+        self.pg.wait_for_selector("body.cheia.cab-painel #painel", state="attached")
+        fr = self.frame_do_painel()
+        fr.wait_for_function("() => window.__c.length >= 1 && window.__c.at(-1).adicionar === true")
+        self.pg.frame_locator("#painel").locator("#add").click()
+        self.pg.wait_for_selector("#ad-menu .ad-caixa")
+        c = self.pg.locator("#ad-menu .ad-caixa").bounding_box()
+        self.assertAlmostEqual(c["y"], 10 + 44 + 8, delta=1, msg="embaixo do botão do painel")
+        self.assertAlmostEqual(c["x"] + c["width"], 1200 + 120, delta=2, msg="alinhado pela direita com ele")
+        self.assertEqual([" ".join(t.split()) for t in self.pg.locator("#ad-menu .ad-app").all_inner_texts()][:2], ["InventarIA", "ResolvIA"])
+        self.assertTrue(self.pg.evaluate("history.state && history.state.painel"), "o menu ocupa uma entrada (o Voltar fecha)")
+        self.pg.hover('#ad-menu .ad-app[data-v="inventario"]')
+        self.pg.wait_for_selector("#ad-sub-inventario:not([hidden])")
+        self.pg.screenshot(path=self.prints("adicionar-tela-cheia.png"))
+        # outro toque no botão fecha; o Esc também
+        self.pg.frame_locator("#painel").locator("#add").click(force=True)
+        self.pg.wait_for_selector("#ad-menu", state="detached")
+        self.pg.frame_locator("#painel").locator("#add").click()
+        self.pg.wait_for_selector("#ad-menu .ad-caixa")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#ad-menu", state="detached")
+        # saindo da Tela cheia com o menu aberto (o Sair do painel, pela mensagem), ele some
+        self.pg.frame_locator("#painel").locator("#add").click()
+        self.pg.wait_for_selector("#ad-menu .ad-caixa")
+        self.frame_do_painel().evaluate("parent.postMessage({painel: 'sair'}, location.origin)")
+        self.pg.wait_for_selector("#ad-menu", state="detached")
+        self.assertEqual(self.pg.locator("body.cheia").count(), 0)
 
     def test_conversar_com_a_ia(self):
         self.abrir_conversa()
