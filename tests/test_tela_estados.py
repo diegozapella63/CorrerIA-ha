@@ -1888,5 +1888,148 @@ class ConversasComPouco(Base):
         self.pg.wait_for_selector('.conv-lista [data-v="c1"]')
 
 
+class BotoesComEstadoVazio(Base):
+    """Os botões das rondas, do resumo, do Adicionar e da Conversa com o estado de um servidor que manda pouco: sem os
+    prazos, sem quem recebe, sem a lista das rondas, as respostas {} (o botão tocado direto, como o teclado faz)."""
+
+    TOCAR = """([a, ds]) => { const b = document.createElement('button'); b.dataset.a = a; Object.assign(b.dataset, ds || {});
+        const d = document.createElement('div'); d.appendChild(b); document.body.appendChild(d); b.click(); setTimeout(() => d.remove(), 400); }"""
+    MUDAR = """([sel, attrs, valor]) => { const el = document.createElement(sel); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        if (sel === 'select') { const o = document.createElement('option'); o.value = valor; el.appendChild(o); }
+        if (el.type !== 'file') el.value = valor; const d = document.createElement('div'); d.appendChild(el); document.body.appendChild(d);
+        el.dispatchEvent(new Event('change', { bubbles: true })); setTimeout(() => d.remove(), 400); }"""
+
+    def tocar(self, a, espera=250, **ds):
+        self.pg.evaluate(self.TOCAR, [a, ds])
+        self.pg.wait_for_timeout(espera)
+
+    def mudar(self, sel, attrs, valor=""):
+        self.pg.evaluate(self.MUDAR, [sel, attrs, valor])
+        self.pg.wait_for_timeout(250)
+
+    def estado(self, js):
+        self.pg.evaluate("(js) => { new Function('S', js)(window.CORRERIA_TESTE.S); }", js)
+
+    def S(self, campo):
+        return self.pg.evaluate("(c) => c.split('.').reduce((o, k) => o == null ? o : o[k], window.CORRERIA_TESTE.S)", campo)
+
+    def guardar_configs(self, pg):
+        self.configs = []
+        self.api("**/api/config", post=lambda r: (self.configs.append(r.post_data_json), {})[1], pg=pg)
+
+    def test_rondas_e_resumo_sem_prazos_nem_pessoas(self):
+        self.abrir(antes=self.guardar_configs)
+        c = self.configs
+        self.estado("S.e.rondas = {}; S.e.resumo = undefined; S.avisoPessoas = null; localStorage.removeItem('correria-ronda-dias');")
+        self.tocar("ronda-aviso")  # a da casa, sem prazo e sem o de antes: liga com 30
+        self.viu("Aviso de ronda ligado")
+        self.assertEqual(c[-1], {"ronda_prazo": {"ronda": "casa", "dias": 30}})
+        self.estado("S.e.rondas.prazos = { r1: 7 };")
+        self.tocar("ronda-aviso", r="r1")  # a de uma ronda, ligada: desliga e guarda os 7
+        self.viu("Aviso de ronda desligado")
+        self.assertEqual(c[-1], {"ronda_prazo": {"ronda": "r1", "dias": 0}})
+        self.estado("S.e.rondas.prazos = {};")
+        self.tocar("ronda-aviso", r="r1")  # liga de novo com os 7 de antes
+        self.assertEqual(c[-1], {"ronda_prazo": {"ronda": "r1", "dias": 7}})
+        self.tocar("ronda-celular")  # ninguém para começar: só liga
+        self.assertEqual(c[-1], {"ronda_aviso": True})
+        self.estado("S.avisoPessoas = { pessoas: [{ id: 'person.beto' }, { id: 'person.ana', eu: true }] };")
+        self.tocar("ronda-celular")  # começa com você
+        self.assertEqual(c[-1], {"ronda_aviso": True, "ronda_para": ["person.ana"]})
+        self.estado("S.avisoPessoas = {}; S.e.rondas.celular = true;")
+        self.tocar("ronda-celular")
+        self.viu("Aviso no celular desligado")
+        self.tocar("ronda-pessoa", v="person.ana")
+        self.assertEqual(c[-1], {"ronda_para": ["person.ana"]})
+        self.estado("S.e.rondas.para = ['person.ana'];")
+        self.tocar("ronda-pessoa", v="person.ana")
+        self.assertEqual(c[-1], {"ronda_para": []})
+        self.tocar("resumo-dia")
+        self.viu("Resumo do dia ligado")
+        self.estado("S.e.resumo = { semana: true, para: ['person.beto'] };")
+        self.tocar("resumo-semana")
+        self.viu("Resumo da semana desligado")
+        self.tocar("resumo-pessoa", v="person.beto")
+        self.assertEqual(c[-1], {"resumo_para": []})
+        self.estado("S.e.resumo = undefined;")
+        self.tocar("resumo-pessoa", v="person.ana")
+        self.assertEqual(c[-1], {"resumo_para": ["person.ana"]})
+        self.tocar("ronda-dias", v="outro")  # da casa: o campo do outro número
+        self.assertEqual(self.S("rondaOutro"), "casa")
+        self.tocar("ronda-dias", v="15")
+        self.assertEqual(c[-1], {"ronda_prazo": {"ronda": "casa", "dias": 15}})
+        self.tocar("ronda-outro")  # sem o campo: nada escrito
+        self.viu("Escreva de 1 a 365 dias.")
+
+    def test_conversa_rondas_e_menu_com_respostas_vazias(self):
+        def abrir(pg):
+            self.api("**/api/ronda", post=lambda r: {} if r.post_data_json.get("acao") != "sair" else {
+                "ronda": {"ativa": None, "ultimas": {"r1": 2}, "ultimas_de": {}, "prazos": {"r1": 3}, "atrasados": ["r1"]}}, pg=pg)
+            self.api("**/api/lembrancas", post={}, pg=pg)
+            self.api("**/api/conversa/limpar", post={"mensagens": []}, pg=pg)
+            self.api("**/api/conversa/apagar-todas", post={}, pg=pg)
+            self.api("**/api/config", post={}, pg=pg)
+        self.abrir(antes=abrir)
+        self.estado("S.ch.enviando = true; S.rondas = null;")
+        self.tocar("ronda-comecar", v="r9")  # enviando: a ronda espera
+        self.estado("S.ch.enviando = false;")
+        self.tocar("ronda-comecar", espera=600, v="r9")  # nenhuma com esse nome: «Ronda»; a resposta sem nada
+        self.assertEqual(self.S("ch.msgs"), [])
+        self.estado("S.e.rondas = undefined;")
+        self.tocar("ronda-sair", espera=600)  # a resposta com a ronda e o que mudou, sem as rondas no estado
+        self.assertEqual(self.S("ch.rondaAtrasados"), ["r1"])
+        self.tocar("ronda-comecar", v="r9", escolher="1")  # a escolha do cômodo, sem a lista lida
+        self.assertEqual(self.S("tela"), "ronda-escolha")
+        self.tocar("ronda-ir", v="r9")  # sem o cômodo escrito
+        self.viu("Escreva o cômodo.")
+        self.pg.go_back()
+        self.pg.wait_for_timeout(300)
+        self.tocar("lembrar-nova")  # sem o campo: vazio; a resposta sem a lista
+        self.viu("A IA vai lembrar")
+        self.estado("S.ch.editando = { lista: ['Quanto falta?', ''] };")
+        self.tocar("ch-ed-pronto")  # sem o rascunho
+        self.assertIsNone(self.S("ch.editando"))
+        self.tocar("ch-limpar")
+        self.viu("Conversa apagada")
+        self.tocar("conv-apagar-todas")
+        self.viu("Conversas apagadas")
+        self.assertEqual(self.S("ch.lista"), [])
+        self.estado("S.add = { app: null };")
+        self.tocar("adicionar")  # com o menu aberto: fecha
+        self.assertFalse(self.S("add"))
+        self.tocar("ad-app", v="nenhum")  # com o teclado, num app sem nada para criar
+        self.pg.evaluate("document.dispatchEvent(new Event('toggle'))")  # o toggle sem um elemento: nada
+        self.tocar("ir-ia")
+        self.tocar("ir-ia")  # já nas Configurações: só desenha
+        self.tocar("ir-mcp")
+        self.tocar("ir-mcp")
+        self.assertEqual(self.S("aba"), "mcp")
+        self.estado("S.dados = { versoes: [], backups: [] };")
+        self.tocar("janela", v="versoes")  # os dados já lidos: não lê de novo
+        self.pg.wait_for_selector("#janela")
+        self.tocar("janela-fechar")
+        self.pg.evaluate("() => { const i = document.createElement('input'); i.id = 'dados-arquivo'; i.style.display = 'none'; document.body.appendChild(i); }")
+        self.tocar("dados-escolher")
+
+    def test_campos_que_mudam_sem_as_listas(self):
+        self.abrir(antes=self.guardar_configs)
+        self.estado("S.e.fala_tela = undefined; S.e.ias = undefined;")
+        self.mudar("select", {"data-fala": "1"}, "stt.outra")
+        self.viu("Fala para texto: automático")
+        self.mudar("select", {"data-ia-ent": "1"}, "ai_task.outra")
+        self.viu("IA para conversar: a padrão do Home Assistant")
+        self.mudar("select", {"data-ia-pesq": "1"}, "ai_task.outra")
+        self.viu("IA para pesquisar na internet: igual à de conversar")
+        n = len(self.configs)
+        self.mudar("input", {"data-f": "token"}, "  ")  # o token vazio: fica o que estava
+        self.assertEqual(len(self.configs), n)
+        self.mudar("input", {"id": "ch-arquivo", "type": "file"})  # sem arquivo
+        self.mudar("input", {"id": "dados-arquivo", "type": "file"})
+        self.pg.evaluate("""() => { const i = document.createElement('input'); i.type = 'file'; i.id = 'dados-arquivo'; const t = new DataTransfer();
+            t.items.add(new File(['PK'], '', { type: 'application/zip' })); i.files = t.files; document.body.appendChild(i);
+            i.dispatchEvent(new Event('change', { bubbles: true })); setTimeout(() => i.remove(), 400); }""")
+        self.pg.wait_for_function("() => (window.CORRERIA_TESTE.S.importar || {}).nome === 'backup.zip'")
+
+
 if __name__ == "__main__":
     unittest.main()
