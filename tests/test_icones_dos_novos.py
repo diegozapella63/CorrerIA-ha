@@ -1,0 +1,26 @@
+"""1.87.2: o ícone de cada coisa que os apps da família criam pelo Adicionar (os `ic` dos `novos` de cada correria.json) existe
+no IC do app.js; sem ele, o menu mostra o ícone do app no lugar."""
+import os
+import re
+import unittest
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# os ícones que os apps mandam hoje (InventarIA 1.141.0, GerencIA 1.121.0, ResolvIA 2.126.0, CronologIA 1.151.0, MemorIA
+# 1.74.0, EconomIA 1.79.0)
+DOS_APPS = ("package", "car", "droplet", "door-open", "receipt", "banknote", "piggy-bank", "trending-up", "repeat", "landmark",
+            "gift", "target", "list-checks", "notebook-text", "notebook", "tag", "shopping-cart", "calendar-plus", "pill", "spray-can",
+            "wrench")
+
+
+class IconesDosNovos(unittest.TestCase):
+    def test_cada_icone_existe(self):
+        with open(os.path.join(RAIZ, "correria", "app", "www", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        ic = js[js.index("const IC = {"):js.index("};", js.index("const IC = {"))]
+        chaves = set(re.findall(r"^\s+'?([a-z0-9-]+)'?\s*:", ic, re.M)) | set(re.findall(r"IC\['([a-z0-9-]+)'\]\s*=", js))
+        faltam = [n for n in DOS_APPS if n not in chaves]
+        self.assertEqual(faltam, [], "os ícones que faltam no IC")
+
+
+if __name__ == "__main__":
+    unittest.main()

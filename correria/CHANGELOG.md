@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.87.2
+
+- No menu do **Adicionar**, a Folha, o Bloco e a Categoria do MemorIA e o Cômodo do InventarIA aparecem com o ícone deles. Antes, apareciam com o ícone do app.
+
 ## 1.87.1
 
 - Correção: um quadro pronto num formato errado é recusado com o aviso «Esse quadro pronto não existe.», sem dar erro no app.
