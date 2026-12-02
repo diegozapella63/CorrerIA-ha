@@ -209,16 +209,7 @@
   setInterval(aplicarCor, 60000);  // passou da meia-noite com o app aberto: a cor do dia novo
   try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema); } catch (e) { /* antigo */ }
 
-  /* ---------- datas */
-  function quando(isoTxt) {
-    if (!isoTxt) return '';
-    const d = new Date(isoTxt), h = new Date();
-    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    if (d.toDateString() === h.toDateString()) return 'hoje às ' + hora;
-    const ontem = new Date(h); ontem.setDate(h.getDate() - 1);
-    if (d.toDateString() === ontem.toDateString()) return 'ontem às ' + hora;
-    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hora;
-  }
+  /* ---------- datas (o quando() fica mais abaixo, com a lista das conversas) */
   const horaCurta = isoTxt => {
     const d = new Date(isoTxt), h = new Date();
     return d.toDateString() === h.toDateString() ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });

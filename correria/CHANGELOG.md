@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.86.2
+
+- Nada muda na tela: saiu um trecho repetido do código que mostra a data das conversas.
+
 ## 1.86.1
 
 - Configurações: o **Fechar tudo** e o **Abrir tudo** ao lado do Procurar voltam a valer para os cartões de todas as abas, não só para a aba aberta.
