@@ -1415,8 +1415,13 @@
   function pintarPrevia() {
     const box = document.getElementById('qd-previa-corpo');
     if (!box || !S.qd) return;
+    // a tela não pula (o dono, 1.79.0: "o scroll vai se alterando loucamente"): no celular, com a Prévia lá em cima, fora da
+    // vista, o que muda de altura nela vai para a rolagem, e o campo que a pessoa está vendo fica no mesmo lugar (a janela
+    // tem o overflow-anchor: none, então só esta conta vale)
+    const jn = box.closest('.janela'), antes = box.offsetHeight, acima = !!jn && box.getBoundingClientRect().top < jn.getBoundingClientRect().top;
     box.innerHTML = previaCorpo();
     box.classList.toggle('lendo', previaLendo());
+    if (acima && box.offsetHeight !== antes) jn.scrollTop += box.offsetHeight - antes;
   }
   // o campo Prévia (o corpo é inert: só para ver; o Tab e o toque passam por ele)
   const campoPrevia = () => `<div class="campo qd-previa" id="qd-previa" data-sem-valor>${tituloLinha('eye', 'Prévia')}

@@ -950,6 +950,12 @@ class Tela(unittest.TestCase):
         self.quadros()
         self.pg.click('.qd-lista[data-qd="energia"] [data-a="qd-editar"]')
         self.pg.wait_for_selector("#qd-onde .qd-grade")
+        # 1.83.0: o que chega depois de abrir (a Prévia e os sensores do Automático) já chegou; a Prévia fechada (no celular,
+        # ela fecha pelo título), para o Bloco ficar à vista no fim da rolagem, como antes dela
+        self.pg.wait_for_selector("#qd-previa .en-rosca")
+        self.pg.wait_for_selector("#qd-modo .qd-esc li")
+        self.pg.click("#qd-previa > .dobra-campo")
+        self.pg.wait_for_selector("#qd-previa.fechado")
         # 1.82.2 (o dono: "sub opções devem estar com recuo maior"): a grade do Bloco no quadro recuado do PADROES.md
         self.assertEqual(self.pg.locator("#qd-onde > .sub-op > .sub-box > .qd-grade").count(), 1)
         recuo = self.pg.evaluate("(() => { const t = document.querySelector('#qd-onde > .dobra-campo').getBoundingClientRect(), b = document.querySelector('#qd-onde .sub-box').getBoundingClientRect(); return Math.round(b.left - t.left); })()")
@@ -961,6 +967,7 @@ class Tela(unittest.TestCase):
         for v in ("esq_cima", "meio_meio", "dir_baixo", "esq_baixo"):
             bt = f'#qd-onde [data-a="qd-bloco"][data-v="{v}"]'
             self.pg.locator(bt).wait_for(state="visible")  # a janela pode estar sendo desenhada de novo (o estado que chega)
+            self.pg.locator(bt).scroll_into_view_if_needed()  # o clique rolaria até ele antes de tocar
             antes, topo = self.pg.evaluate(rolagem), self.pg.locator(bt).bounding_box()["y"]
             self.pg.click(bt)
             self.pg.wait_for_selector(bt + '[aria-checked="true"]')

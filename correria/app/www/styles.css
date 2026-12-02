@@ -979,6 +979,7 @@ body.com-janela { overflow: hidden; }
 /* 1.83.0 (o dono: "deveria ter no lado direito uma pré-visualização, não do quadro inteiro, mas do item ali"): a Prévia da
    janela do quadro, o cartão como nos Gráficos. No celular, o primeiro campo da janela; no computador, a janela mais larga e a
    Prévia na coluna da direita, parada enquanto os campos rolam (o Salvar embaixo, na largura toda) */
+.janela:has(> .qd-editor.com-previa) { overflow-anchor: none; }  /* a rolagem quando a Prévia muda de altura é a do pintarPrevia */
 .qd-previa .qp-corpo > .card { margin: 0; }
 .qd-previa .qp-corpo { transition: opacity .12s ease; }
 .qd-previa .qp-corpo.lendo { opacity: .55; transition-delay: .15s; }  /* só esmaece quando a resposta demora */
