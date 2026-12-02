@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.86.0
+
+- **Adicionar pelo CorrerIA**: o botão laranja **Adicionar** no alto, ao lado do **Tela cheia** (no celular, só o +). Ele abre a lista dos apps da casa: os ligados ao CorrerIA ficam habilitados; os outros ficam apagados, com o porquê («Integração desligada»).
+- Passe o mouse num app (no celular, toque nele) e aparece ao lado o que dá para criar nele: um item, um consumível ou um bem do InventarIA, um compromisso da CronologIA, uma despesa do GerencIA… No computador, as setas andam pela lista.
+- O toque abre a janela de cadastro do próprio app, a mesma de sempre, num quadro no meio da tela (no celular, na tela toda), também por cima da Tela cheia. Salvou, a janela fecha e aparece «Salvo no InventarIA». O X, o **Voltar**, o **Esc** e o toque fora fecham; se você já escreveu algo, o app pergunta antes se quer salvar.
+- Um app que ainda não foi aberto desde que foi instalado: o toque leva ao próprio app, já com a janela do cadastro aberta.
+- Cada app precisa da versão que mostra o que dá para criar; um app de antes aparece apagado, com «Atualize o app».
+
 ## 1.85.0
 
 - Na **Tela cheia**, as **Anotações** da CronologIA (o botão à esquerda do **Conversar**) fecham sozinhas no mesmo tempo do **Recolher** da Conversa (Configurações › Opções › Tela cheia). O **Fixar** fica no alto da folha. Precisa da CronologIA 1.150.0.

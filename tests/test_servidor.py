@@ -1328,6 +1328,12 @@ class TestMcpHttp(Base):
         self.assertEqual([x["app"] for x in fora], ["cronologia", "economia", "inventario", "memoria", "odisseia", "resolvia"])
         self.assertEqual((fora[0]["nome"], set(fora[0])), ("CronologIA", {"app", "nome", "assunto"}))
         self.assertTrue(all(x["assunto"] and "chave" not in x for x in fora))
+        # 1.86.0: o menu do Adicionar pelo CorrerIA, com os 7 (o GerencIA de mentira ligado, sem a tela nem os novos ainda)
+        menu = est["adicionar"]
+        self.assertEqual([(x["app"], x["ligado"]) for x in menu],
+                         [("cronologia", False), ("economia", False), ("gerencia", True), ("inventario", False), ("memoria", False), ("odisseia", False), ("resolvia", False)])
+        self.assertEqual({k: v for k, v in menu[2].items() if k != "painel"}, {"app": "gerencia", "nome": "GerencIA", "ligado": True, "tela": "", "novos": []})
+        self.assertNotIn("chave", json.dumps(menu))
         self.assertEqual(est["mcp"], {"ligado": False, "endereco": "", "url": "", "cert_confere": None, "pedidos": [], "conexoes": []})
 
 

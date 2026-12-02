@@ -976,6 +976,50 @@ body.com-janela { overflow: hidden; }
   .jn-fundo { align-items: center; }
   .janela { border-radius: 22px; max-height: 86vh; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 }
+/* 1.86.0 (o dono: "do lado do tela cheia quero um adicionar"): o Adicionar pelo CorrerIA. O botão do alto é o Adicionar da
+   família, cheio em laranja (no computador, o + e o nome; no celular e na coluna da Tela cheia, só o +); o menu (#ad-menu) com
+   os apps, e ao lado de cada um (no celular, embaixo) o que dá para criar nele; a janela do app (#ad-janela) é um quadro
+   grande no meio (no celular, a tela toda) com a página do próprio app, que é a janela */
+.cab-bts .bt-icone.bt-add { background: var(--nova, #d9480f); color: #fff; }
+.cab-bts .bt-icone.bt-add:active { background: color-mix(in srgb, var(--nova, #d9480f) 85%, #000); }
+.ad-fundo { position: fixed; inset: 0; z-index: 60; }
+.ad-caixa { position: fixed; width: 290px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .22); }
+.ad-lista { display: flex; flex-direction: column; gap: 2px; }
+.ad-app { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 8px; border-radius: 12px; text-align: left;
+  color: var(--text); font: 500 16px/1.2 var(--font); -webkit-tap-highlight-color: transparent; }
+.ad-app.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }  /* o app aberto ao lado (o fundo claro, como a linha da barra lateral) */
+.ad-app:disabled { opacity: .55; cursor: default; }
+.ad-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); }
+.ad-ic .ic { width: 20px; height: 20px; }
+.ad-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ad-t b { font-weight: 600; }
+.ad-t small { font: 400 13px/1.3 var(--font); color: var(--muted); }
+.ad-seta { color: var(--muted); }
+.ad-sub { position: absolute; right: calc(100% + 4px); width: 230px; padding: 6px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .22); }
+.ad-sub[hidden] { display: none; }
+.ad-op { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 10px; border-radius: 10px; text-align: left;
+  color: var(--text); font: 500 15px/1.2 var(--font); -webkit-tap-highlight-color: transparent; }
+.ad-op .ic-s { flex: none; width: 18px; height: 18px; color: var(--accent-text); }
+@media (max-width: 599px) {  /* o celular: o menu na largura da tela, e o que criar embaixo do app, recuado */
+  .ad-caixa { left: 12px; right: 12px !important; width: auto; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); overflow: auto; }
+  .ad-sub { position: static; width: auto; margin: 0 0 6px 52px; padding: 2px 6px; background: var(--card-2); box-shadow: none; }
+}
+body.com-novo { overflow: hidden; }
+.ad-jn { position: fixed; inset: 0; z-index: 75; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .5); }
+.ad-quadro { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+.ad-quadro:focus { outline: none; }
+.ad-quadro iframe { display: block; width: 100%; height: 100%; border: 0; visibility: hidden; }
+.ad-jn.pronto .ad-quadro iframe { visibility: visible; }
+.ad-abrindo { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+  color: var(--muted); font: 500 16px var(--font); }
+.ad-abrindo .ic { width: 22px; height: 22px; color: var(--accent-text); }
+.ad-jn.pronto .ad-abrindo { display: none; }
+@media (min-width: 1000px) {
+  .ad-quadro { width: min(760px, calc(100% - 64px)); height: min(900px, calc(100% - 64px)); border-radius: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+}
 /* 1.83.0 (o dono: "deveria ter no lado direito uma pré-visualização, não do quadro inteiro, mas do item ali"): a Prévia da
    janela do quadro, o cartão como nos Gráficos. No celular, o primeiro campo da janela; no computador, a janela mais larga e a
    Prévia na coluna da direita, parada enquanto os campos rolam (o Salvar embaixo, na largura toda) */

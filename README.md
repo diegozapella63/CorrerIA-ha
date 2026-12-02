@@ -20,6 +20,7 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
 - **Gráficos**: o que vale agora na casa. O que cada app diz para hoje, o tempo, a energia (uma rosca com o total), o placar da CronologIA e os seus quadros. Sem a IA, o CorrerIA abre aqui.
 - **Quadros**: os seus sensores e quadros prontos (Clima da casa, Luzes acesas, Ar-condicionado, Baterias fracas, Remédios de hoje, Saldo e mês, Combustível…), em linhas ou em cartões. Aparecem nos Gráficos e na Tela cheia.
 - **Tela cheia**: num monitor ou tablet, o painel da CronologIA com a Conversa ao lado e os quadros trocando sozinhos. A linha **Pedir algo…** manda um pedido curto sem abrir a Conversa.
+- **Adicionar pelo CorrerIA**: o botão **Adicionar** mostra os apps da casa e o que dá para criar em cada um (um item do InventarIA, um compromisso da CronologIA, uma despesa do GerencIA…); um toque abre a janela de cadastro do próprio app ali mesmo.
 - **Resumo do dia e da semana**: a IA lê os apps e manda um aviso curto para o celular de quem você escolher.
 - **WhatsApp**: as pessoas da casa conversam com os apps pelo WhatsApp, também por áudio e foto.
 - **Qualquer IA com MCP**: o conector, com login aprovado no painel do Home Assistant (pela porta 443 do roteador ou pelo túnel da Cloudflare).

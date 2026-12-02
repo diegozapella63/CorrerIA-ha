@@ -53,7 +53,7 @@ class TestLista(unittest.TestCase):
 
 
 class TestAdicionar(unittest.TestCase):
-    """1.85.0 (o dono: "do lado do tela cheia quero um adicionar… ele deveria abrir a tela do próprio app"): o `tela` e os
+    """1.86.0 (o dono: "do lado do tela cheia quero um adicionar… ele deveria abrir a tela do próprio app"): o `tela` e os
     `novos` que cada app publica no correria.json, limpos, e o menu do Adicionar com os 7 apps da família."""
 
     def setUp(self):

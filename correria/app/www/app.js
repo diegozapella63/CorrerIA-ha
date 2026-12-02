@@ -114,7 +114,19 @@
     eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',  // 1.83.0: a Prévia
     // 1.84.0: o Acontecendo agora (o mesmo do painel da CronologIA)
     activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+    // 1.86.0: os ícones do que os apps criam pelo Adicionar (os `ic` dos `novos`; sem o ícone aqui, o do app)
+    film: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4"/>',
+    banknote: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+    'piggy-bank': '<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/>',
+    'trending-up': '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    landmark: '<path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7"/><path d="m12 2 8 5H4z"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    'calendar-plus': '<path d="M8 2v4M16 2v4M3 10h18M16 19h6M19 16v6"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/>',
+    car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+    'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
   };
+  IC['shopping-cart'] = IC.cart;
   const ic = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
 
   // tela: '' (a conversa, onde o app abre), 'mais' (o menu, como nos outros apps), 'opcoes' (Configurações) ou 'sobre';
@@ -688,7 +700,7 @@
     if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
     const A = S.ag;
     const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Gráficos')}</h1></div>
-        <div class="cab-bts">${botaoCheia(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
+        <div class="cab-bts">${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
       : topoTela('Gráficos', 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
     const cards = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
@@ -1732,7 +1744,7 @@
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
           ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}</button>` : ''}
-          ${botaoCheia(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
+          ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
       ${pendentes(e)}
       <div class="ch-lista" id="ch-lista">${corpo}</div>
       ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('spark', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe">
@@ -1762,6 +1774,182 @@
       + (f ? '' : `<button class="bt-icone" data-a="conversa-recolher" aria-label="Recolher a Conversa" title="Recolher a Conversa">${ic('recolher')}</button>`)
       + (cabPainel() ? '' : `<button class="bt-icone on" data-a="cheia" aria-label="Sair da tela cheia" title="Sair da tela cheia">${ic('minimize')}</button>`);
   }
+  /* ---------- 1.86.0 (o dono, com o print do Tela cheia: "do lado do tela cheia quero um adicionar (ele deve abrir um popup
+     para mostrar todos os apps ativos, o app que estiver ativo ele mostra habilitado, eu passo com o mouse nesse popup e abre do
+     lado o que pode inserir desse app… mas não queria escrever as telas do zero no correria para inserir, ele deveria abrir a
+     tela do próprio app"; à proposta: "pode criar"): o Adicionar pelo CorrerIA. O botão laranja do alto (`botaoAdicionar`, ao
+     lado do Tela cheia) abre o menu (`#ad-menu`, fora do `#app`) com os 7 apps da família (o `adicionar` do /api/estado): os
+     ligados com o que criar, habilitados; os outros, apagados. Passar o mouse, o foco ou um toque num app mostra ao lado (no
+     celular, embaixo) o que dá para criar nele; o clique abre a janela do próprio app (`#ad-janela`: o
+     `<tela>/?novo=<tipo>&janela=1` num quadro) ou, sem a `tela`, leva ao app (`/app/<slug>/novo/<tipo>`, como o `abrir-app`). A
+     janela avisa por postMessage (só do quadro e da mesma origem): `pronto` tira o «Abrindo…», `salvo` fecha com o «Salvo no
+     <App>», `fechou` fecha. O Voltar, o Esc e o toque fora mandam {novo: 'fechar'} e esperam o `fechou` ou o `salvo` (o app
+     pode perguntar «Salvar as mudanças?»); um app que não disse `pronto` (não abriu, de antes) fecha em 3 s. */
+  const adApps = e => (e && e.adicionar) || [];
+  const temAdicionar = e => adApps(e).some(a => a.ligado);
+  const adPode = a => !!(a.ligado && a.novos.length && (a.tela || a.painel));
+  const adPorque = a => (!a.ligado ? 'Integração desligada' : !a.novos.length ? 'Atualize o app' : 'Abra pelo Home Assistant');
+  function botaoAdicionar(e) {
+    if (!temAdicionar(e)) return '';
+    const nome = lateral();  // no computador, o + e o nome; no celular e na Tela cheia (a coluna da Conversa), só o +
+    return `<button class="bt-icone bt-add${nome ? ' bt-nome' : ''}" data-a="adicionar" aria-haspopup="true" aria-expanded="${S.add ? 'true' : 'false'}" aria-label="Adicionar" title="Adicionar">${ic('plus')}${nome ? '<span>Adicionar</span>' : ''}</button>`;
+  }
+  function menuAdicionar(e) {
+    const L = adApps(e);
+    const linha = a => {
+      const cara = `<span class="ad-ic">${ic(icApp(a.app))}</span>`;
+      if (!adPode(a)) return `<button class="ad-app" data-a="ad-app" data-v="${esc(a.app)}" disabled>${cara}<span class="ad-t"><b>${marcaNome(a.nome)}</b><small>${adPorque(a)}</small></span></button>`;
+      return `<button class="ad-app" data-a="ad-app" data-v="${esc(a.app)}" aria-expanded="false" aria-controls="ad-sub-${esc(a.app)}">${cara}<span class="ad-t"><b>${marcaNome(a.nome)}</b></span>${ic('chev', 'ic-s ad-seta')}</button>
+        <div class="ad-sub" id="ad-sub-${esc(a.app)}" role="group" aria-label="Adicionar no ${esc(a.nome)}" hidden>${a.novos.map(n => `<button class="ad-op" data-a="ad-novo" data-v="${esc(a.app)}:${esc(n.tipo)}">${ic(IC[n.ic] ? n.ic : icApp(a.app), 'ic-s')}<span>${esc(n.nome)}</span></button>`).join('')}</div>`;
+    };
+    return `<div class="ad-caixa" role="dialog" aria-label="Adicionar"><div class="ad-lista" role="group" aria-label="Apps">${L.filter(adPode).map(linha).join('')}${L.filter(a => !adPode(a)).map(linha).join('')}</div></div>`;
+  }
+  function pintarAdd() {
+    let el = document.getElementById('ad-menu');
+    const b = S.add && $('#app [data-a="adicionar"]');
+    if (!b) { S.add = null; if (el) el.remove(); return; }  // fechado (ou o botão saiu da tela: a Conversa recolheu)
+    if (!el) { el = document.createElement('div'); el.id = 'ad-menu'; el.className = 'ad-fundo'; document.body.appendChild(el); }
+    const html = menuAdicionar(S.e);
+    if (el.desenho !== html) { const f = focoDe(el); el.innerHTML = html; el.desenho = html; if (f) voltarFoco(el, f); }
+    const r = b.getBoundingClientRect(), c = el.querySelector('.ad-caixa');
+    c.style.top = `${Math.round(r.bottom + 8)}px`;
+    c.style.right = `${Math.max(8, Math.round(innerWidth - r.right))}px`;
+    mostrarSub();
+  }
+  // o app escolhido (o mouse, o foco ou o toque): o que dá para criar nele aparece ao lado (no celular, embaixo dele)
+  function mostrarSub() {
+    const el = document.getElementById('ad-menu');
+    if (!el || !S.add) return;
+    el.querySelectorAll('.ad-app[aria-controls]').forEach(b => {
+      const on = b.dataset.v === S.add.app, sub = document.getElementById(b.getAttribute('aria-controls'));
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-expanded', on ? 'true' : 'false');
+      sub.hidden = !on;
+      if (on && getComputedStyle(sub).position === 'absolute') {  // ao lado: na altura do app, sem passar do fim da tela
+        const topo = el.querySelector('.ad-caixa').getBoundingClientRect().top;
+        sub.style.top = `${Math.max(0, Math.min(b.offsetTop, innerHeight - topo - sub.offsetHeight - 12))}px`;
+      }
+    });
+  }
+  function escolherApp(id) {
+    if (!S.add || S.add.app === id) return;
+    S.add.app = id;
+    mostrarSub();
+  }
+  function fecharMenu(foco) {
+    S.add = null;
+    render();
+    const b = foco && $('#app [data-a="adicionar"]');
+    if (b) b.focus();
+  }
+  // dentro do Home Assistant, o outro app abre sem recarregar (pushState e location-changed na página em volta, 1.22.0)
+  function irNoHA(href) {
+    try {
+      const p = window.parent;
+      if (p !== window && p.document) {
+        p.history.pushState(null, '', href);
+        p.dispatchEvent(new p.CustomEvent('location-changed', { detail: { replace: false } }));
+        return true;
+      }
+    } catch (e) { /* outra origem em volta */ }
+    return false;
+  }
+  function adNovo(v) {
+    const [app, tipo] = String(v).split(':'), a = adApps(S.e).find(x => x.app === app), n = a && a.novos.find(x => x.tipo === tipo);
+    if (!n || !adPode(a)) return;
+    if (a.tela) {
+      S.add = null;
+      S.novo = { app: a.app, nome: a.nome, tipo, rotulo: n.nome, src: `${a.tela}/?novo=${encodeURIComponent(tipo)}&janela=1`, pronto: false };
+      pintarNovo();
+      render();
+      return;
+    }
+    // sem a tela (o app ainda não foi aberto desde que instalou): o próprio app, já com a janela do cadastro aberta. A entrada
+    // do menu sai antes (o history.back() depois levaria a página em volta de volta para cá)
+    const href = `${a.painel}/novo/${encodeURIComponent(tipo)}`, ir = () => { if (!irNoHA(href)) location.href = href; };
+    S.add = null;
+    if (history.state && history.state.painel) {
+      VOLTANDO = true;
+      window.addEventListener('popstate', ir, { once: true });
+      history.back();
+      render();
+    } else { render(); ir(); }
+  }
+  function pintarNovo() {
+    const N = S.novo;
+    let el = document.getElementById('ad-janela');
+    document.body.classList.toggle('com-novo', !!N);
+    if (!N) { if (el) el.remove(); return; }
+    if (!el || el.dataset.src !== N.src) {
+      if (el) el.remove();
+      el = document.createElement('div');
+      el.id = 'ad-janela'; el.className = 'ad-jn'; el.dataset.src = N.src;
+      el.innerHTML = `<div class="ad-quadro" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(N.rotulo)} · ${esc(N.nome)}">
+        <p class="ad-abrindo">${ic(icApp(N.app))}Abrindo…</p><iframe src="${esc(N.src)}" title="${esc(N.rotulo)} no ${esc(N.nome)}"></iframe></div>`;
+      document.body.appendChild(el);
+      if (teclado()) el.querySelector('.ad-quadro').focus({ preventScroll: true });
+    }
+    el.classList.toggle('pronto', !!N.pronto);
+  }
+  function fecharNovo() {
+    const N = S.novo;
+    if (!N) return;
+    clearTimeout(N.espera);
+    S.novo = null;
+    pintarNovo();
+    render();
+    const b = teclado() && $('#app [data-a="adicionar"]');
+    if (b) b.focus();
+  }
+  // o Voltar, o Esc e o toque fora: a janela do app decide (pode perguntar se salva); quem não disse pronto fecha em 3 s
+  function pedirFecharNovo() {
+    const N = S.novo, q = $('#ad-janela iframe');
+    if (!N) return;
+    try { q.contentWindow.postMessage({ novo: 'fechar' }, location.origin); } catch (e) { /* o quadro ainda não abriu */ }
+    if (!N.pronto && !N.espera) N.espera = setTimeout(() => { if (S.novo === N) fecharNovo(); }, 3000);
+  }
+  window.addEventListener('message', ev => {
+    const N = S.novo, q = $('#ad-janela iframe'), d = ev.data;
+    if (!N || !q || ev.source !== q.contentWindow || ev.origin !== location.origin || !d || typeof d !== 'object') return;
+    if (d.novo === 'pronto') {
+      N.pronto = true;
+      clearTimeout(N.espera); N.espera = null;
+      pintarNovo();
+      if (teclado()) q.focus();
+    } else if (d.novo === 'salvo') {
+      fecharNovo();
+      toast(`Salvo no ${N.nome}`);
+    } else if (d.novo === 'fechou') {
+      fecharNovo();
+      if (d.erro === 'tipo') toast(`O ${N.nome} não tem esse cadastro. Atualize o app.`);
+    }
+  });
+  document.addEventListener('pointerover', ev => {
+    const b = ev.pointerType === 'mouse' && ev.target.closest && ev.target.closest('#ad-menu .ad-app[aria-controls]');
+    if (b) escolherApp(b.dataset.v);
+  });
+  document.addEventListener('focusin', ev => {
+    const b = ev.target.closest && ev.target.closest('#ad-menu .ad-app[aria-controls]');
+    if (b) escolherApp(b.dataset.v);
+  });
+  window.addEventListener('resize', () => { if (S.add) pintarAdd(); });
+  // antes do teclas.js (registrado depois, no fim): o Esc fecha a janela do app (ou o menu), e as setas para o lado passam
+  // do app para o que criar nele e de volta (para cima e para baixo, o teclas.js anda em cada lista)
+  window.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && (S.novo || S.add)) {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (S.novo) pedirFecharNovo(); else fecharMenu(true);
+      return;
+    }
+    if (!S.add || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
+    const a = document.activeElement, sub = a && a.closest && a.closest('.ad-sub');
+    const alvo = sub ? document.querySelector(`#ad-menu [aria-controls="${sub.id}"]`)
+      : a && a.matches && a.matches('.ad-app[aria-controls]') ? document.querySelector(`#${a.getAttribute('aria-controls')} .ad-op`) : null;
+    if (!alvo) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    document.documentElement.setAttribute('data-foco', 'teclado');
+    alvo.focus();
+  }, true);
   /* 1.4.0: com a CronologIA 1.97.0 ou mais nova (painel_cabecalho), os botões da Conversa e do Sair ficam no alto do
      painel, sem a faixa daqui: o painel fica com a tela toda e a Conversa aberta toma o lugar da folha (o painel diz onde,
      {painel: 'lugar', x, y, w, h}); ele avisa o toque nos botões ({painel: 'conversa' | 'sair'}) e aqui se conta se a
@@ -2252,6 +2440,7 @@
     const focoApp = !ativo && teclado() ? focoDe($('#app')) : null;  // 1.63.0: um botão com o foco do teclado continua com ele
     $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'quadros' ? telaQuadros(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaRondas(e) : S.tela === 'mais' ? telaMais() : S.tela === 'agora' ? telaAgora(e, false) : !iaOn(e) ? telaAgora(e, true) : S.tela === 'conversas' ? telaConversas() : conversa(e);
     pintarJanela(e);  // 1.54.0: a janela por cima da tela
+    pintarAdd();  // 1.86.0: o menu do Adicionar (fora do #app)
     aplicarBuscas();  // 1.60.0: a busca rápida filtra o que acabou de ser desenhado
     if (focoApp && !document.querySelector('#janela')) voltarFoco($('#app'), focoApp);
     if (ativo) {
@@ -2338,11 +2527,12 @@
   // 1.59.0 (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"): o Falar
   // ouvindo (ou entendendo) também ocupa uma entrada; o Voltar para a gravação e joga fora o que foi gravado
   const gravando = () => ['abrindo', 'ouvindo', 'entendendo'].includes(S.ch.fala);
-  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma || S.janela || (S.qd && S.tela === 'quadros') || gravando());
+  const temPainel = () => !!((!S.tela && (S.ch.rondas || S.ch.rapidas || S.ch.editando || S.ch.menu)) || S.confirma || S.janela || (S.qd && S.tela === 'quadros') || gravando() || !!S.add || !!S.novo);
   function fecharPaineis() {
     if (gravando()) pararFala();
     Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
     S.confirma = ''; S.importar = null; S.janela = null; S.qd = null;
+    S.add = null;  // 1.86.0: o menu do Adicionar (a janela do app decide sozinha: o popstate manda o fechar)
   }
   function acertarHistorico() {
     const st = history.state || {};
@@ -2368,6 +2558,15 @@
   let PULAR = false;  // 1.60.0: o history.forward() que o próprio app pediu (a pergunta de sair sem salvar)
   window.addEventListener('popstate', () => {
     if (PULAR) { PULAR = false; render(); return; }  // de volta à entrada do editor: a pergunta aparece (ou some)
+    // 1.86.0: o Voltar com a janela de um app aberta: a entrada dela volta (o app pode perguntar se salva) e o app decide; com
+    // a pergunta aberta, o Voltar seguinte manda o fechar de novo e o app fecha sem salvar
+    if (S.novo && !VOLTANDO && !(history.state && history.state.painel)) {
+      PULAR = true;
+      history.forward();
+      setTimeout(() => { if (PULAR) { PULAR = false; render(); } }, 800);
+      pedirFecharNovo();
+      return;
+    }
     const st0 = history.state || {};
     if (!VOLTANDO && mudouEditor() && (S.tela === 'ronda-editor' ? st0.tela !== 'ronda-editor' : !st0.painel)) {
       // 1.60.0: saiu do editor com mudanças: volta para a entrada dele e pergunta; 1.66.0 (o dono: "O voltar deve fechar a
@@ -2670,6 +2869,8 @@
     const rot = ev.target.closest('.rot[data-dobra]');
     if (rot && !ev.target.closest('button, a, input')) return dobrar(rot);
     if (ev.target.id === 'janela') { fecharJanela(); return; }  // 1.54.0: o toque no fundo fecha a janela
+    if (ev.target.id === 'ad-menu') { fecharMenu(); return; }  // 1.86.0: o toque fora do menu do Adicionar
+    if (ev.target.id === 'ad-janela') { pedirFecharNovo(); return; }  // e fora da janela do app (o app decide)
     const campo = ev.target.closest('.dobra-campo[data-campo]');
     if (campo && !ev.target.closest('a')) { ev.preventDefault(); return dobrarCampo(campo); }
     const el = ev.target.closest('[data-a]');
@@ -2821,15 +3022,21 @@
       S.rondaOutro = false;
       await acao('config', { ronda_prazo: { ronda: rid, dias: n } }, `Aviso depois de ${n} dias sem ronda`);
     } else if (a === 'abrir-app') {  // 1.22.0: outro app, dentro do Home Assistant, sem recarregar (o Voltar volta para cá)
-      const href = el.getAttribute('href');
-      try {
-        const p = window.parent;
-        if (p !== window && p.document) {
-          ev.preventDefault();
-          p.history.pushState(null, '', href);
-          p.dispatchEvent(new p.CustomEvent('location-changed', { detail: { replace: false } }));
-        }
-      } catch (e) { /* outra origem em volta: o link abre sozinho */ }
+      if (irNoHA(el.getAttribute('href'))) ev.preventDefault();  // fora dele (outra origem em volta), o link abre sozinho
+    } else if (a === 'adicionar') {  // 1.86.0: o menu dos apps; com o teclado, já no primeiro que pode criar
+      if (S.add) fecharMenu();
+      else {
+        S.add = { app: null };
+        render();
+        const p = !ev.detail && $('#ad-menu .ad-app:not([disabled])');
+        if (p) p.focus();
+      }
+    } else if (a === 'ad-app') {  // o toque (no celular) num app mostra o que criar nele; com o teclado, entra nele
+      escolherApp(el.dataset.v);
+      const p = !ev.detail && document.querySelector(`#ad-sub-${CSS.escape(el.dataset.v)} .ad-op`);
+      if (p) p.focus();
+    } else if (a === 'ad-novo') {
+      adNovo(el.dataset.v);
     } else if (a === 'ronda-comecar') {  // da tela Rondas: vai para a Conversa e começa (ou abre a escolha do cômodo)
       const id = el.dataset.v, escolher = !!el.dataset.escolher, r = (S.rondas || []).find(x => x.id === id);
       if (escolher) {  // 1.50.0: a escolha do cômodo numa tela dela; escolhido, a Conversa
@@ -3358,7 +3565,7 @@
     });
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
   }
-  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]',
+  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa, #ad-menu .ad-caixa, #ad-janela .ad-quadro', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]',
     // F2: a Nova <coisa> da tela (a Nova ronda, o Novo quadro) ou, na Conversa, a Nova conversa
     adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); } });
 })();

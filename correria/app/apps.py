@@ -5,7 +5,7 @@ Authorization: Bearer <chave> e X-App: CorrerIA:
   POST {nome, argumentos, pessoa, cliente} → {texto} (400 {erro}: argumento inválido, a IA tenta de novo);
 - rota (só quem responde com a IA dele, hoje o GerencIA, para fotos e PDFs): POST {texto, historico, pessoa, canal,
   anexo?} → {resposta}.
-1.85.0 (o Adicionar pelo CorrerIA): o arquivo também diz `tela` (o endereço da tela do app no navegador,
+1.86.0 (o Adicionar pelo CorrerIA): o arquivo também diz `tela` (o endereço da tela do app no navegador,
 /api/hassio_ingress/<token>) e `novos` ([{tipo, nome, ic}], o que dá para criar pela janela de cadastro do app)."""
 import glob
 import json
@@ -84,7 +84,7 @@ def painel_de(a):
     return p if PAINEL_APP_RE.match(p) else None
 
 
-# 1.85.0 (o dono: "do lado do tela cheia quero um adicionar… mas não queria escrever as telas do zero no correria para
+# 1.86.0 (o dono: "do lado do tela cheia quero um adicionar… mas não queria escrever as telas do zero no correria para
 # inserir, ele deveria abrir a tela do próprio app"): o endereço da tela de cada app e o que dá para criar nela
 TELA_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]+$")
 TIPO_RE = re.compile(r"^[a-z_]{1,20}$")
@@ -156,7 +156,7 @@ class Apps:
                         "rota": rota if rota.startswith("/") else "", "url": str(a["url"]).rstrip("/"),
                         "ferramentas": str(a.get("ferramentas") or "") if str(a.get("ferramentas") or "").startswith("/") else "",
                         "ip_url": str(a.get("ip_url") or "").rstrip("/"), "chave": str(a["chave"]), "versao": str(a.get("versao") or ""),
-                        "painel": painel_de(a), "tela": tela_de(a), "novos": novos_de(a),  # 1.85.0: o Adicionar pelo CorrerIA
+                        "painel": painel_de(a), "tela": tela_de(a), "novos": novos_de(a),  # 1.86.0: o Adicionar pelo CorrerIA
                         # 1.46.0: o preço do kWh da Conta de luz do GerencIA (o único lugar onde ele é escrito)
                         "kwh_preco": a.get("kwh_preco") if isinstance(a.get("kwh_preco"), (int, float)) and not isinstance(a.get("kwh_preco"), bool) else 0,
                         "anexos": [str(t).lower() for t in a.get("anexos") or [] if isinstance(t, str)] if rota else []})
@@ -169,7 +169,7 @@ class Apps:
         return [{"app": k, "nome": nome, "assunto": assunto} for k, nome, assunto in FAMILIA if k not in ligados]
 
     def adicionar(self):
-        """1.85.0: o menu do Adicionar pelo CorrerIA: os apps da família (os 7, na ordem do FAMILIA), cada um com `ligado` (a
+        """1.86.0: o menu do Adicionar pelo CorrerIA: os apps da família (os 7, na ordem do FAMILIA), cada um com `ligado` (a
         opção CorrerIA ligada nele), a `tela` (o endereço da janela de cadastro; "" sem ela: o clique leva ao app), o
         `painel` (/app/<slug>, para ir ao app) e os `novos` (o que dá para criar). Desligado, sem nada disso."""
         por_app = {a["app"]: a for a in self.lista()}

@@ -610,7 +610,7 @@ class Tela(unittest.TestCase):
         self.addCleanup(self.pg.close)
         self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
         self.pg.goto(self.url)
-        self.pg.wait_for_function("() => /Olá/.test(document.querySelector('.cab .eyebrow').textContent)")
+        self.pg.wait_for_function("() => /Olá/.test((document.querySelector('.cab .eyebrow') || {}).textContent)")  # antes do estado, o «Abrindo…»
         self.assertEqual(self.pg.text_content(".cab .eyebrow"), "CorrerIA · Olá, Ana", "como nos outros apps: o primeiro nome da pessoa")
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-ola.png"))
 
@@ -3452,6 +3452,335 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.assertGreater(topo[1], 40, f"{largura} px: o cabeçalho continua aparecendo")
             self.assertTrue(self.pg.is_visible('.cab [data-a="mais"], .cab h1'), f"{largura} px: os botões e o título continuam visíveis")
             self.pg.evaluate("window.scrollTo(0, 0)")
+
+    # ------------------------------------------------------------------------------------------------
+    # 1.86.0 (o dono, com o print do Tela cheia: "do lado do tela cheia quero um adicionar (ele deve abrir um popup para mostrar
+    # todos os apps ativos, o app que estiver ativo ele mostra habilitado, eu passo com o mouse nesse popup e abre do lado o que
+    # pode inserir desse app…) mas não queria escrever as telas do zero no correria para inserir, ele deveria abrir a tela do
+    # próprio app"): o Adicionar pelo CorrerIA. O app de mentira é a janela de cadastro de um app no modo ?novo=<tipo>&janela=1,
+    # com os avisos do contrato (o AGENTS.md, «Como os apps conversam»): pronto ao desenhar, salvo no Salvar, fechou no X e na
+    # ordem fechar (com algo escrito, pergunta antes; com a pergunta aberta, fecha). As ordens que chegam ficam no __ordens da
+    # página do CorrerIA. O consumível é um app que não responde (nem o pronto); o bem, um tipo que o app não tem.
+    APP_FALSO = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>body{margin:0;font:16px/1.4 system-ui,sans-serif;background:#f6f7f9;color:#1d1f23}.j{padding:22px 22px 28px}
+h2{display:flex;align-items:center;gap:12px;margin:0 0 20px;font-size:24px}h2 i{width:38px;height:38px;border-radius:12px;background:#e3ecfb}
+h2 span{flex:1}#x{width:40px;height:40px;border:0;border-radius:50%;background:#e9ebef;font-size:18px}
+label{display:block;margin:14px 0 6px;color:#5b616b;font-size:14px}input{width:100%;height:50px;box-sizing:border-box;padding:0 14px;
+border:1px solid #cfd4dc;border-radius:12px;font:inherit;background:#fff}.chips{display:flex;gap:8px;flex-wrap:wrap}.chips b{padding:12px 16px;
+border:1px solid #cfd4dc;border-radius:12px;font-weight:500}.chips b.on{background:#2f6fd8;border-color:#2f6fd8;color:#fff}
+#salvar{margin-top:26px;width:100%;height:50px;border:0;border-radius:12px;background:#1e8e3e;color:#fff;font:600 16px system-ui,sans-serif}
+#pergunta{display:none;margin:16px 0 0;font-weight:600}</style></head><body><div class="j">
+<h2><i></i><span id="titulo">Novo item</span><button id="x" aria-label="Fechar">✕</button></h2>
+<label for="nome">Nome</label><input id="nome" placeholder="O que é">
+<label>Cômodo</label><div class="chips"><b class="on">Garagem</b><b>Cozinha</b><b>Sala</b><b>Escritório</b></div>
+<label for="valor">Valor</label><input id="valor" placeholder="R$ 0,00">
+<button id="salvar">Salvar</button><p id="pergunta">Salvar as mudanças?</p></div>
+<script>
+const tipo = new URLSearchParams(location.search).get('novo');
+const diz = (m) => parent.postMessage(Object.assign({tipo}, m), location.origin);
+if (tipo !== 'consumivel') {
+  let perguntando = false;
+  addEventListener('message', (e) => {
+    if (e.source !== parent || e.origin !== location.origin) return;
+    (parent.__ordens = parent.__ordens || []).push(e.data);
+    if (e.data.novo !== 'fechar') return;
+    if (!nome.value || perguntando) diz({novo: 'fechou'});
+    else { perguntando = true; pergunta.style.display = 'block'; }
+  });
+  salvar.onclick = () => diz({novo: 'salvo', nome: nome.value});
+  x.onclick = () => diz({novo: 'fechou'});
+  if (tipo === 'bem') diz({novo: 'fechou', erro: 'tipo'});
+  else diz({novo: 'pronto'});
+}
+</script></body></html>"""
+
+    def apps_do_adicionar(self):
+        """A casa inventada do Adicionar: o InventarIA com a tela (o endereço dele no navegador), o ResolvIA sem ela (ainda não
+        foi aberto desde que instalou: o clique leva ao app), o EconomIA fora do Home Assistant (sem a tela nem o painel), o
+        MemorIA de antes (sem os novos) e os outros três desligados."""
+        def publicar(app, nome, **campos):
+            os.makedirs(os.path.join(S.SHARE_DIR, app), exist_ok=True)
+            with open(os.path.join(S.SHARE_DIR, app, "correria.json"), "w", encoding="utf-8") as f:
+                json.dump({"app": app, "nome": nome, "assunto": "um assunto", "url": self.app.url, "chave": "chave-" + "x" * 30, "versao": "9.9.9", **campos}, f)
+        publicar("inventario", "InventarIA", tela="/api/hassio_ingress/Inv_TOKEN-1", painel="/app/a1b2c3d4_inventario",
+                 novos=[{"tipo": "item", "nome": "Item", "ic": "package"}, {"tipo": "consumivel", "nome": "Consumível", "ic": "spray-can"},
+                        {"tipo": "bem", "nome": "Bem", "ic": "um-icone-que-nao-ha"}])
+        publicar("resolvia", "ResolvIA", painel="/app/a1b2c3d4_resolvia", novos=[{"tipo": "tarefa", "nome": "Tarefa", "ic": "list-checks"}])
+        publicar("economia", "EconomIA", novos=[{"tipo": "item", "nome": "Item", "ic": "cart"}])
+        publicar("memoria", "MemorIA")
+
+    def abrir_adicionar(self, largura, altura, url=None, espera="#ch-txt"):
+        """A tela num tamanho (o computador, 1280×800, ou o celular), no tema claro, com o app de mentira no endereço do ingress."""
+        self.pg = self.nav.new_page(viewport={"width": largura, "height": altura}, color_scheme="light")
+        self.addCleanup(self.pg.close)
+        self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        self.pg.set_default_timeout(5000)
+        self.pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=self.APP_FALSO if "novo=" in r.request.url else self.PAINEL_FALSO, content_type="text/html"))
+        self.pg.goto(url or self.url)
+        if espera:
+            self.pg.wait_for_selector(espera)
+            self.pg.wait_for_function("window.CORRERIA_TESTE.S.ch.msgs !== null")  # a conversa chegou: a tela parou de se desenhar
+        self.addCleanup(lambda: self.assertEqual(self.erros, [], "nenhum erro na página"))
+
+    def prints(self, nome):
+        return os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), nome)
+
+    def janela_do_app(self):
+        """O quadro da janela do app de mentira (o iframe dentro do #ad-janela), já desenhado."""
+        self.pg.frame_locator("#ad-janela iframe").locator("#nome").wait_for()
+        return self.pg.frame(url=lambda u: "novo=" in u)
+
+    def abrir_novo(self, app, v, espera=True):
+        self.pg.click('#app [data-a="adicionar"]')
+        self.pg.hover(f'#ad-menu .ad-app[data-v="{app}"]')
+        self.pg.click(f'#ad-menu [data-a="ad-novo"][data-v="{v}"]')
+        if espera:
+            self.pg.wait_for_selector("#ad-janela")
+
+    def laranja(self):
+        """O Adicionar do alto no laranja da família (a tela pode se desenhar de novo no meio: espera o botão de agora)."""
+        self.pg.wait_for_function("""() => { const b = document.querySelector('#app [data-a="adicionar"]');
+            return !!b && getComputedStyle(b).backgroundColor === 'rgb(217, 72, 15)'; }""")
+
+    def test_1_86_o_menu_do_adicionar(self):
+        """O Adicionar ao lado do Tela cheia, laranja e com o nome no computador; o menu com os apps da família (os que podem
+        criar, habilitados; os outros apagados, com o porquê); passar o mouse num app mostra ao lado o que dá para criar nele; o
+        teclado anda pelas setas; o Esc, o Voltar e o toque fora fecham."""
+        self.apps_do_adicionar()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:  # o Tela cheia (a CronologIA não está ligada aqui)
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.95.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir_adicionar(1280, 800)
+        bt, cheia = self.pg.locator('#app .cab-bts [data-a="adicionar"]'), self.pg.locator('#app .cab-bts [data-a="cheia"]')
+        self.assertEqual((self.texto('#app [data-a="adicionar"]'), bt.get_attribute("aria-expanded")), ("Adicionar", "false"))
+        self.laranja()
+        b, c = bt.bounding_box(), cheia.bounding_box()
+        self.assertGreater(b["x"], c["x"] + c["width"], "logo depois do Tela cheia, à direita")
+        self.assertAlmostEqual(b["y"], c["y"], delta=1)
+        self.assertEqual((b["height"], c["height"]), (44, 44))
+        bt.click()
+        self.pg.wait_for_selector("#ad-menu .ad-caixa")
+        self.assertEqual(bt.get_attribute("aria-expanded"), "true")
+        self.assertTrue(self.pg.evaluate("history.state && history.state.painel"), "o menu ocupa uma entrada (o Voltar fecha)")
+        apps_ = self.pg.locator("#ad-menu .ad-app")
+        self.assertEqual([" ".join(t.split()) for t in apps_.all_inner_texts()],
+                         ["InventarIA", "ResolvIA", "CronologIA Integração desligada", "EconomIA Abra pelo Home Assistant",
+                          "GerencIA Integração desligada", "MemorIA Atualize o app", "OdisseIA Integração desligada"],
+                         "os que podem criar primeiro; os outros apagados, na ordem da família, com o porquê")
+        self.assertEqual(apps_.evaluate_all("bs => bs.map(b => b.disabled)"), [False, False, True, True, True, True, True])
+        caixa = self.pg.locator("#ad-menu .ad-caixa").bounding_box()
+        self.assertGreaterEqual(caixa["y"], b["y"] + b["height"])
+        self.assertAlmostEqual(caixa["x"] + caixa["width"], b["x"] + b["width"], delta=2, msg="embaixo do botão, alinhado pela direita")
+        self.assertEqual(self.pg.locator("#ad-menu .ad-sub:not([hidden])").count(), 0, "nada aberto ao lado antes de escolher um app")
+        # passar o mouse: ao lado, o que dá para criar no app; outro app troca; um apagado não muda nada
+        self.pg.hover('#ad-menu .ad-app[data-v="inventario"]')
+        sub = self.pg.locator("#ad-sub-inventario")
+        sub.wait_for()
+        self.assertEqual(sub.locator(".ad-op").all_inner_texts(), ["Item", "Consumível", "Bem"])
+        s, linha = sub.bounding_box(), self.pg.locator('#ad-menu .ad-app[data-v="inventario"]').bounding_box()
+        self.assertLessEqual(s["x"] + s["width"], caixa["x"], "ao lado, à esquerda do menu")
+        self.assertAlmostEqual(s["y"], linha["y"] - 6, delta=8, msg="na altura do app")
+        icones = sub.locator(".ad-op svg").evaluate_all("ss => ss.map(s => s.innerHTML)")
+        app_ic = self.pg.locator('#ad-menu .ad-app[data-v="inventario"] .ad-ic svg').inner_html()
+        self.assertEqual((icones[0] == app_ic, icones[1] != app_ic, icones[2] == app_ic), (True, True, True),
+                         "cada um com o ícone que o app diz; um ícone que não há aqui vira o do app")
+        self.pg.screenshot(path=self.prints("adicionar-menu.png"))
+        self.pg.hover('#ad-menu .ad-app[data-v="resolvia"]')
+        self.pg.wait_for_selector("#ad-sub-resolvia:not([hidden])")
+        self.assertTrue(self.pg.locator("#ad-sub-inventario").is_hidden())
+        self.assertEqual(self.pg.locator('#ad-menu .ad-app.on').get_attribute("data-v"), "resolvia")
+        self.pg.hover('#ad-menu .ad-app[data-v="gerencia"]', force=True)
+        self.assertTrue(self.pg.locator("#ad-sub-resolvia").is_visible(), "o apagado não abre nada")
+        # o Esc fecha (o foco volta ao botão) e a entrada do histórico sai
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#ad-menu", state="detached")
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
+        self.assertEqual(self.pg.evaluate("document.activeElement.dataset.a"), "adicionar")
+        # o teclado: o Enter abre no primeiro app; para cima e para baixo, os apps (o teclas.js); para o lado, entra e sai do
+        # que criar nele
+        self.pg.keyboard.press("Enter")
+        self.pg.wait_for_selector("#ad-sub-inventario:not([hidden])")
+        ativo = lambda: self.pg.evaluate("[document.activeElement.dataset.a, document.activeElement.dataset.v]")
+        self.assertEqual(ativo(), ["ad-app", "inventario"])
+        self.pg.keyboard.press("ArrowDown")
+        self.assertEqual(ativo(), ["ad-app", "resolvia"])
+        self.pg.wait_for_selector("#ad-sub-resolvia:not([hidden])")
+        self.pg.keyboard.press("ArrowDown")
+        self.assertEqual(ativo(), ["ad-novo", "resolvia:tarefa"], "os apagados ficam de fora: embaixo do último, o que criar nele")
+        self.pg.keyboard.press("ArrowLeft")
+        self.assertEqual(ativo(), ["ad-app", "resolvia"])
+        self.pg.keyboard.press("ArrowRight")
+        self.assertEqual(ativo(), ["ad-novo", "resolvia:tarefa"])
+        self.pg.keyboard.press("ArrowLeft")
+        self.assertEqual(ativo(), ["ad-app", "resolvia"])
+        self.pg.keyboard.press("ArrowUp")
+        self.pg.keyboard.press("ArrowLeft")
+        self.assertEqual(ativo(), ["ad-novo", "inventario:item"])
+        self.pg.keyboard.press("ArrowDown")
+        self.assertEqual(ativo(), ["ad-novo", "inventario:consumivel"])
+        self.pg.keyboard.press("Enter")  # o Enter no que criar abre a janela
+        self.pg.wait_for_selector("#ad-janela")
+        self.assertEqual(self.pg.get_attribute("#ad-janela iframe", "src"), "/api/hassio_ingress/Inv_TOKEN-1/?novo=consumivel&janela=1")
+        self.assertEqual(self.pg.evaluate("document.activeElement.className"), "ad-quadro", "o foco do teclado na janela")
+        # o consumível é um app que não responde: o «Abrindo…» fica, e o Esc fecha em 3 s
+        self.pg.wait_for_timeout(300)
+        self.assertTrue(self.pg.locator("#ad-janela .ad-abrindo").is_visible())
+        self.assertEqual(self.texto("#ad-janela .ad-abrindo"), "Abrindo…")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_timeout(1500)
+        self.assertEqual(self.pg.locator("#ad-janela").count(), 1, "espera a resposta")
+        self.pg.wait_for_selector("#ad-janela", state="detached", timeout=4000)
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
+        # o Voltar e o toque fora fecham o menu
+        bt.click()
+        self.pg.wait_for_selector("#ad-menu")
+        self.pg.go_back()
+        self.pg.wait_for_selector("#ad-menu", state="detached")
+        bt.click()
+        self.pg.wait_for_selector("#ad-menu")
+        self.pg.mouse.click(40, 700)
+        self.pg.wait_for_selector("#ad-menu", state="detached")
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
+
+    def test_1_86_a_janela_do_app(self):
+        """O clique no que criar abre a janela do próprio app num quadro grande no meio (`<tela>/?novo=<tipo>&janela=1`): o
+        «Abrindo…» até o pronto; o salvo fecha com «Salvo no InventarIA»; o fechou (o X do app) fecha; o Esc, o Voltar e o
+        toque fora mandam o fechar e esperam o app (que pergunta antes, se algo foi escrito); só o quadro e a mesma origem
+        valem; um tipo que o app não tem avisa."""
+        self.apps_do_adicionar()
+        self.abrir_adicionar(1280, 800)
+        self.abrir_novo("inventario", "inventario:item")
+        self.assertEqual(self.pg.get_attribute("#ad-janela iframe", "src"), "/api/hassio_ingress/Inv_TOKEN-1/?novo=item&janela=1")
+        self.assertEqual(self.pg.locator("#ad-menu").count(), 0, "o menu fecha")
+        self.pg.wait_for_selector("#ad-janela.pronto")
+        self.assertTrue(self.pg.locator("#ad-janela .ad-abrindo").is_hidden(), "o pronto tira o «Abrindo…»")
+        q = self.pg.locator("#ad-janela .ad-quadro").bounding_box()
+        self.assertEqual((q["width"], q["height"]), (760, 736), "um quadro grande")
+        self.assertAlmostEqual(q["x"] + q["width"] / 2, 640, delta=1, msg="no meio")
+        self.assertTrue(self.pg.evaluate("document.body.classList.contains('com-novo') && history.state.painel === 1"), "uma entrada só (a do menu)")
+        fr = self.janela_do_app()
+        fr.fill("#nome", "Furadeira")
+        fr.fill("#valor", "R$ 389,90")
+        self.pg.screenshot(path=self.prints("adicionar-janela.png"))
+        # só o quadro e a mesma origem: o aviso de outro lugar não vale
+        self.pg.evaluate("postMessage({novo: 'salvo', tipo: 'item'}, location.origin)")
+        self.pg.wait_for_timeout(200)
+        self.assertEqual(self.pg.locator("#ad-janela").count(), 1)
+        fr.click("#salvar")
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        self.aviso("Salvo no InventarIA")
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
+        self.assertFalse(self.pg.evaluate("document.body.classList.contains('com-novo')"))
+        # o X do próprio app: fechou
+        self.abrir_novo("inventario", "inventario:item")
+        self.janela_do_app().click("#x")
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
+        # o Esc (na página do CorrerIA) manda o fechar: nada escrito, o app fecha
+        self.pg.evaluate("window.__ordens = []")
+        self.abrir_novo("inventario", "inventario:item")
+        self.janela_do_app()
+        self.pg.evaluate("document.activeElement.blur()")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        self.assertEqual(self.pg.evaluate("window.__ordens"), [{"novo": "fechar"}])
+        # o Voltar com algo escrito: o app pergunta, a janela fica (com a entrada de volta); o Voltar de novo fecha sem salvar
+        self.abrir_novo("inventario", "inventario:item")
+        fr = self.janela_do_app()
+        fr.fill("#nome", "Parafusadeira")
+        self.pg.evaluate("document.querySelector('#toast').classList.remove('on')")  # o «Salvo» de antes
+        self.pg.go_back()
+        fr.wait_for_selector("#pergunta", state="visible")
+        self.pg.wait_for_function("history.state && history.state.painel === 1")
+        self.assertEqual(self.pg.locator("#ad-janela").count(), 1)
+        self.pg.go_back()
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        self.assertEqual(self.pg.evaluate("window.__ordens"), [{"novo": "fechar"}] * 3)
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
+        self.assertEqual(self.pg.locator("#toast.on").count(), 0, "fechou sem salvar: nada de aviso")
+        # o toque fora do quadro
+        self.abrir_novo("inventario", "inventario:item")
+        self.janela_do_app()
+        self.pg.mouse.click(30, 400)
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        self.assertEqual(len(self.pg.evaluate("window.__ordens")), 4)
+        # um tipo que o app não tem
+        self.abrir_novo("inventario", "inventario:bem", espera=False)  # o app responde na hora: a janela nem chega a aparecer
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        self.aviso("O InventarIA não tem esse cadastro. Atualize o app.")
+
+    def test_1_86_na_tela_cheia(self):
+        """A janela do app abre por cima da Tela cheia, que continua aberta embaixo; o Esc fecha a janela, não a Tela cheia."""
+        self.apps_do_adicionar()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.95.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir_adicionar(1440, 900)
+        self.pg.add_init_script("Element.prototype.requestFullscreen = function () { return Promise.resolve(); };")
+        self.recarregar()
+        self.pg.click('[data-a="cheia"]')
+        self.pg.click('[data-a="conversa-abrir"]')
+        self.pg.wait_for_selector("body.cheia:not(.recolhida) #ch-txt")
+        self.assertEqual(self.texto('#app [data-a="adicionar"]'), "", "na coluna da Conversa, só o +")
+        self.abrir_novo("inventario", "inventario:item")
+        self.pg.wait_for_selector("#ad-janela.pronto")
+        self.assertTrue(self.pg.evaluate("document.body.classList.contains('cheia') && !!document.querySelector('#painel')"), "a Tela cheia continua embaixo")
+        self.assertTrue(self.pg.evaluate("!!document.elementFromPoint(720, 450).closest('#ad-janela')"), "a janela por cima")
+        self.pg.evaluate("document.activeElement.blur()")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        self.pg.wait_for_timeout(200)
+        self.assertTrue(self.pg.evaluate("document.body.classList.contains('cheia')"), "o Esc fechou a janela, não a Tela cheia")
+
+    def test_1_86_no_celular_e_sem_a_tela(self):
+        """No celular: sem nenhum app ligado, sem o Adicionar; com eles, só o ícone no alto (também sem a Tela cheia), o menu
+        na largura da tela, o que criar embaixo do app e a janela na tela toda. Sem a tela do app, o clique leva ao app
+        (`/app/<slug>/novo/<tipo>`): dentro do Home Assistant, pela página em volta, sem recarregar."""
+        self.abrir_adicionar(390, 844)
+        self.assertEqual(self.pg.locator('[data-a="adicionar"]').count(), 0, "nenhum app ligado: sem o Adicionar")
+        self.apps_do_adicionar()
+        self.recarregar()
+        self.pg.wait_for_function("window.CORRERIA_TESTE && window.CORRERIA_TESTE.S.ch.msgs !== null")
+        bt = self.pg.locator('#app [data-a="adicionar"]')
+        bt.wait_for()
+        self.assertEqual((self.texto('#app [data-a="adicionar"]'), self.pg.locator('[data-a="cheia"]').count()), ("", 0), "só o ícone, sem a Tela cheia")
+        self.laranja()
+        bt.click()
+        caixa = self.pg.locator("#ad-menu .ad-caixa").bounding_box()
+        self.assertEqual((caixa["x"], caixa["x"] + caixa["width"]), (12, 378), "na largura da tela")
+        self.pg.click('#ad-menu .ad-app[data-v="inventario"]')
+        sub, linha = self.pg.locator("#ad-sub-inventario"), self.pg.locator('#ad-menu .ad-app[data-v="inventario"]').bounding_box()
+        sub.wait_for()
+        s = sub.bounding_box()
+        self.assertGreaterEqual(s["y"], linha["y"] + linha["height"], "embaixo do app")
+        self.assertGreater(s["x"], linha["x"] + 30, "recuado")
+        self.pg.click('#ad-menu [data-v="inventario:item"]')
+        self.pg.wait_for_selector("#ad-janela.pronto")
+        self.assertEqual(self.pg.locator("#ad-janela .ad-quadro").bounding_box(), {"x": 0, "y": 0, "width": 390, "height": 844}, "a tela toda")
+        self.pg.go_back()
+        self.pg.wait_for_selector("#ad-janela", state="detached")
+        # sem a tela, fora do Home Assistant: o endereço do app na própria página
+        self.pg.route("**/app/**", lambda r: r.fulfill(body="<p>ResolvIA</p>", content_type="text/html"))
+        bt.click()
+        self.pg.click('#ad-menu .ad-app[data-v="resolvia"]')
+        self.pg.click('#ad-menu [data-v="resolvia:tarefa"]')
+        self.pg.wait_for_url("**/app/a1b2c3d4_resolvia/novo/tarefa")
+        # dentro do Home Assistant (a página em volta, como o painel do app): pushState e location-changed lá, sem recarregar; a
+        # entrada do menu sai antes (senão o history.back() dela levaria a página em volta de volta)
+        casa = ('<!doctype html><meta charset="utf-8"><body style="margin:0"><iframe id="ha" src="/" style="width:390px;height:844px;border:0"></iframe>'
+                "<script>window.__ev = []; addEventListener('location-changed', (e) => __ev.push([location.pathname, e.detail.replace]));</script>")
+        self.pg.route("**/casa-de-teste", lambda r: r.fulfill(body=casa, content_type="text/html"))
+        self.pg.goto(self.url + "casa-de-teste")
+        ha = self.pg.frame_locator("#ha")
+        ha.locator("#ch-txt").wait_for()
+        ha.locator('#app [data-a="adicionar"]').click()
+        ha.locator('#ad-menu .ad-app[data-v="resolvia"]').click()
+        ha.locator('#ad-menu [data-v="resolvia:tarefa"]').click()
+        self.pg.wait_for_function("window.__ev.length > 0")
+        self.pg.wait_for_timeout(300)
+        self.assertEqual(self.pg.evaluate("[window.__ev, location.pathname]"), [[["/app/a1b2c3d4_resolvia/novo/tarefa", False]], "/app/a1b2c3d4_resolvia/novo/tarefa"])
+        dentro = self.pg.frame(url=lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1])))
+        self.assertEqual(dentro.evaluate("[!!document.querySelector('#ad-menu'), !!(history.state && history.state.painel)]"), [False, False])
 
 
 # 1.17.2: o teclado do celular não deixa a página em volta do app (a do Home Assistant) rolada: o app dentro de um quadro,

@@ -2042,6 +2042,8 @@ def estado():
         "pessoas": pessoas,
         "apps": lista,
         "apps_desligados": APPS.desligados(),  # 1.15.0: os da família sem a opção CorrerIA ligada
+        # 1.86.0: o menu do Adicionar pelo CorrerIA: os 7 apps da família, cada um com ligado, tela, painel e novos (sem a chave)
+        "adicionar": APPS.adicionar(),
         # 1.38.0: o Falar de Integrações: a escolhida (ou a automática) para o microfone e para os áudios do WhatsApp
         "fala": FALA.status("ogg", c["fala"]),
         "fala_tela": FALA.status("wav", c["fala"]),
