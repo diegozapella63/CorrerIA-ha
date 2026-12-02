@@ -999,6 +999,81 @@ class Integracoes(Base):
         self.viu("Fala para texto: automático")
 
 
+class EstadoIncompleto(Base):
+    FORA = ("webhook", "ia", "ias", "fala", "fala_tela", "casa", "resumo", "aparencia", "apps_desligados", "uso_ia", "sensores")
+
+    def test_cada_tela_sem_as_partes_que_faltam(self):
+        """Um servidor que manda o estado sem várias partes (de outra versão ou com um problema): cada aba das
+        Configurações, o Mais, as Rondas e os Gráficos abrem sem erro, com o que tem."""
+        def mudar(e):
+            for k in self.FORA:
+                e.pop(k, None)
+            e["apps"] = [{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "erro": "não respondeu"},
+                         {"app": "resolvia", "nome": "ResolvIA", "assunto": "tarefas", "ferramentas": True, "anexos": ["image/jpeg"]}]
+            e["recolher"] = 7
+            e["apagar_dias"] = 12
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
+        self.opcoes()
+        for aba in ("apps", "whatsapp", "mcp", "dados", "aparencia", "opcoes"):
+            if self.pg.locator(f'.abas [data-v="{aba}"]').count():
+                self.pg.click(f'.abas [data-v="{aba}"]')
+                self.pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
+        self.pg.click('.abas [data-v="apps"]')
+        self.assertIn("ResolvIA", self.pg.inner_text("#app"))
+        self.assertEqual(self.erros, [])
+
+
+class RecusasEArquivos(Base):
+    RECUSA = ("dados/backup", "lembrancas", "conversa/nova", "conversa/apagar", "conversa/apagar-todas")
+
+    def test_o_que_o_servidor_recusa_e_os_arquivos_grandes(self):
+        """O servidor que recusa o Criar backup, a Memória da IA, a Nova conversa e o Apagar de uma conversa e de todas: o
+        aviso de cada um, e nada muda. O arquivo grande demais para a Conversa (15 MB) e para o Importar (30 MB) é recusado
+        antes de ir; o arquivo sem nome vira «Foto»."""
+        def recusa(route):
+            rota = route.request.url.split("/api/", 1)[1].split("?")[0]
+            if route.request.method == "POST" and rota in self.RECUSA:
+                return route.fulfill(status=500, json={"erro": f"Recusado: {rota}."})
+            route.continue_()
+        self.publicar_app()
+        self.abrir(antes=lambda pg: pg.route("**/api/**", recusa))
+        self.pg.fill("#ch-txt", "quanto gastei?")
+        self.pg.keyboard.press("Enter")
+        self.pg.wait_for_selector('.cab-bts [data-a="ch-nova"]')
+        self.pg.click('.cab-bts [data-a="ch-nova"]')
+        self.viu("Recusado: conversa/nova.")
+        self.assertIn("quanto gastei?", self.pg.inner_text("#app"), "a conversa ficou")
+        grande = b"x" * (15 * 1024 * 1024 + 10)
+        self.pg.click('[data-a="ch-menu"]')
+        with self.pg.expect_file_chooser() as fc:
+            self.pg.click('[data-a="ch-anexar"]')
+        fc.value.set_files(files=[{"name": "nota.pdf", "mimeType": "application/pdf", "buffer": grande}], timeout=60000)
+        self.viu("O arquivo é grande demais (até 15 MB).")
+        self.pg.click('[data-a="ch-menu"]')
+        with self.pg.expect_file_chooser() as fc:
+            self.pg.click('[data-a="ch-anexar"]')
+        fc.value.set_files(files=[{"name": "", "mimeType": "image/png", "buffer": b"\x89PNG"}])
+        self.pg.wait_for_selector("text=Foto")
+        self.opcoes("apps")
+        self.pg.fill("#lembrar-texto", "A Ana paga as contas")
+        self.pg.click('[data-a="lembrar-nova"]')
+        self.viu("Recusado: lembrancas.")
+        self.pg.click('.abas [data-v="dados"]')
+        self.pg.click('[data-a="dados-backup"]')
+        self.viu("Recusado: dados/backup.")
+        self.pg.set_input_files("#dados-arquivo", files=[{"name": "correria.zip", "mimeType": "application/zip", "buffer": b"x" * (30 * 1024 * 1024 + 10)}], timeout=60000)
+        self.viu("O arquivo é grande demais (até 30 MB).")
+        self.recarregar()
+        self.pg.wait_for_selector('.cab-bts [data-a="conversas"]')
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.pg.wait_for_selector('[data-a="conv-apagar"]')
+        self.pg.locator('[data-a="conv-apagar"]').first.click()
+        self.viu("Recusado: conversa/apagar.")
+        self.pg.click('[data-a="dados-pedir"][data-v="conv-todas"]')
+        self.pg.click('[data-a="conv-apagar-todas"]')
+        self.viu("Recusado: conversa/apagar-todas.")
+
+
 class Conversas(Base):
     def test_procurar_apagar_e_apagar_todas(self):
         """A lista das conversas: procurar acha no servidor (o trecho da mensagem), uma achada sai pela lixeira, nenhuma com
