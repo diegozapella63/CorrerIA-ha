@@ -1,0 +1,773 @@
+"""A tela do CorrerIA nos estados que a casa de teste não tem: as respostas do servidor trocadas no caminho (page.route),
+como chegariam de outra casa, de um app de outra versão ou de um servidor com problema: o WhatsApp e o conector em cada
+estado, os Gráficos com o tempo, a energia, o placar e os quadros, as falhas de cada pedido e o aparelho sem
+armazenamento. Pessoas, números e valores inventados (Ana, Beto)."""
+import json
+import unittest
+from datetime import datetime, timezone
+
+from tests import test_tela as T
+
+S = T.S
+AGORA = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")  # agora, no fuso do aparelho
+
+
+class Base(unittest.TestCase):
+    """O servidor, a Meta e o GerencIA de mentira do tests/test_tela.py (as mesmas funções, sem repetir os testes de lá)."""
+    setUpClass = classmethod(T.Tela.setUpClass.__func__)
+    tearDownClass = classmethod(T.Tela.tearDownClass.__func__)
+    setUp = T.Tela.setUp
+    opcoes = T.Tela.opcoes
+    texto = T.Tela.texto
+    aviso = T.Tela.aviso
+    publicar_app = T.Tela.publicar_app
+    recarregar = T.Tela.recarregar
+    quadros = T.Tela.quadros
+
+    def abrir(self, espera="#ch-txt", largura=390, altura=844, antes=None, **kw):
+        """A página; antes(pg), antes de abrir (as rotas trocadas, os scripts de início)."""
+        self.pg = self.nav.new_page(viewport={"width": largura, "height": altura}, color_scheme="dark", **kw)
+        self.addCleanup(self.pg.close)
+        self.pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        self.pg.set_default_timeout(5000)
+        self.pg.set_default_navigation_timeout(20000)  # o /api/estado trocado no caminho passa pelo servidor de verdade antes
+        # todos os avisos (o #toast), em ordem: dois que chegam juntos não se perdem
+        self.pg.add_init_script("""addEventListener('DOMContentLoaded', () => { const t = document.querySelector('#toast'); window.__avisos = [];
+            if (t) new MutationObserver(() => window.__avisos.push(t.textContent)).observe(t, { childList: true, characterData: true, subtree: true }); });""")
+        if antes:
+            antes(self.pg)
+        self.pg.goto(self.url)
+        if espera:
+            self.pg.wait_for_selector(espera)
+        self.addCleanup(lambda: self.assertEqual(self.erros, [], "nenhum erro na página"))
+
+    def trocar(self, padrao, mudar, pg=None):
+        """A resposta de verdade do servidor, mudada por mudar(j) (que muda j ou devolve outra)."""
+        def rota(route):
+            r = route.fetch()
+            try:
+                j = r.json()
+            except Exception:  # noqa: BLE001
+                return route.fulfill(response=r)
+            novo = mudar(j)
+            route.fulfill(response=r, json=j if novo is None else novo)
+        (pg or self.pg).route(padrao, rota)
+
+    def falhar(self, padrao, erro="O servidor caiu.", status=500, pg=None):
+        (pg or self.pg).route(padrao, lambda route: route.fulfill(status=status, json={"erro": erro} if erro else None, body=None if erro else "x"))
+
+    def responder(self, padrao, j, pg=None):
+        (pg or self.pg).route(padrao, lambda route: route.fulfill(status=200, json=j))
+
+    def api(self, padrao, get=None, post=None, pg=None):
+        """O pedido trocado: get e post são o JSON da resposta, uma função do pedido que devolve o JSON, ou um erro (str);
+        None deixa o pedido ir ao servidor."""
+        def rota(route):
+            r = route.request
+            x = get if r.method == "GET" else post
+            if x is None:
+                return route.continue_()
+            if callable(x):
+                x = x(r)
+            if isinstance(x, str):
+                return route.fulfill(status=500, json={"erro": x})
+            route.fulfill(json=x)
+        (pg or self.pg).route(padrao, rota)
+
+    def com_estado(self, mudar):
+        """Troca o /api/estado e abre a página de novo."""
+        self.pg.unroute("**/api/estado")
+        self.trocar("**/api/estado", mudar)
+        self.recarregar()
+
+    def aba(self, aba):
+        self.opcoes(aba)
+
+    def viu(self, texto):
+        """O aviso apareceu (agora ou antes, mesmo que outro tenha vindo logo depois)."""
+        self.pg.wait_for_function("t => (window.__avisos || []).includes(t)", arg=texto)
+
+    def ve(self, sel, *textos):
+        t = self.pg.inner_text(sel)
+        for x in textos:
+            self.assertIn(x, t)
+        return t
+
+
+class Configuracoes(Base):
+    def test_whatsapp_webhook_e_pessoas_em_cada_estado(self):
+        """O WhatsApp ligado, de outra casa: a fala que não serve sem dizer o porquê, o certificado de outro endereço, a conexão
+        de fora que não abriu, a última mensagem da Meta, quem saiu do Home Assistant e um registro de um tipo novo."""
+        def casa(e):
+            e["config"].update(whatsapp=True, numero_id="109876543210", token="••••1234", segredo="••••abcd", endereco="https://casa-exemplo.duckdns.org:8443", webhook="https://casa-exemplo.duckdns.org:8443/webhook")
+            e["pronto"], e["conta"], e["fala"] = True, {"numero": "+55 11 90000-0000"}, {"pronta": False}
+            w = e.setdefault("webhook", {})
+            w.update(https=True, cert_confere=False, cert_nome="outro.exemplo", porta=8443, ultimo=AGORA, fora={"em": AGORA, "ok": False, "erro": "Recusou a conexão"})
+            e["pessoas"] = [{"id": "person.ana", "nome": "", "numero": "5511900000000", "fora": True}, {"id": "person.beto", "nome": "Beto", "numero": ""}]
+            e["registro"] = [{"tipo": "outro", "quem": "Ana", "em": AGORA, "texto": "Um tipo novo"}, {"tipo": "mcp", "quem": "Beto", "em": "2026-11-20T10:00:00-03:00", "texto": "Mudou", "app": "GerencIA"}]
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", casa, pg))
+        self.aba("whatsapp")
+        self.ve("#whatsapp", "+55 11 90000-0000", "Falta a fala para texto no Home Assistant.")
+        self.ve("#webhook", "O certificado é de outro.exemplo", "mas não abriu", "Recusou a conexão", "Última mensagem da Meta")
+        self.ve("#pessoas", "Não está mais no Home Assistant")
+        self.assertEqual(self.texto("#pessoas .pessoa .av"), "?", "sem nome, o ponto de interrogação")
+        self.ve("#mensagens", "Um tipo novo", "Mudou")
+
+        def verificado(e):
+            casa(e)
+            e["webhook"].update(ultimo=None, verificado_em=AGORA, cert_confere=True, cert_nome="", certificado="fullchain.pem", fora={"em": AGORA, "ok": True})
+            e["config"]["endereco"] = "endereço sem https"
+            e["pessoas"] = []
+            e.pop("registro", None)
+        self.com_estado(verificado)
+        self.aba("whatsapp")
+        self.ve("#webhook", "A Meta confirmou o endereço", "Certificado fullchain.pem", "Chegou uma conexão de fora")
+        self.ve("#pessoas", "Nenhuma pessoa no Home Assistant.")
+        self.ve("#mensagens", "Nenhuma mensagem ainda.")
+
+    def test_conector_pelo_tunel_e_pela_porta(self):
+        """O conector ligado em cada caminho: o túnel com a porta fechada, sem nada que chegou e com uma conexão; sem o túnel,
+        uma porta no endereço (as IAs só conectam na 443) e um endereço que não é um endereço."""
+        base = {"ligado": True, "endereco": "https://correria.exemplo.com.br", "url": "https://correria.exemplo.com.br/mcp",
+                "pedidos": [{"id": "p1", "nome": "IA Um", "codigo": "1234", "host": "ia-um.exemplo"}, {"id": "p2", "nome": "IA Dois", "codigo": "5678", "host": "ia-dois.exemplo"}],
+                "conexoes": [{"id": "c1", "nome": "", "pessoa": "Ana", "usado": AGORA}]}
+
+        def tunel(**t):
+            def mudar(e):
+                e["mcp"] = dict(base)
+                e.setdefault("webhook", {}).update(porta=8443, https=True, tunel={"ligado": True, **t})
+                e["registro_mcp"] = [{"tipo": "mcp", "quem": "IA Um", "em": AGORA, "texto": "Lançou", "app": "GerencIA"}]
+            return mudar
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", tunel(aberto=False, porta=8444), pg))
+        self.ve(".aviso-topo", "2 pedidos para conectar")
+        self.aba("mcp")
+        self.ve("#mcp", "A porta 8444 não abriu", "IA Um quer se conectar", "IA Dois quer se conectar", "usou")
+        self.assertIn("service: http://127.0.0.1:8444", self.pg.input_value("#f-tunel"), "o IP do Home Assistant no endereço")
+        self.com_estado(tunel(aberto=True))
+        self.aba("mcp")
+        self.ve("#mcp", "Nada chegou pelo túnel")
+        self.assertIn(":8444", self.pg.input_value("#f-tunel"), "sem a porta, a 8444")
+        self.com_estado(tunel(aberto=True, em=AGORA))
+        self.aba("mcp")
+        self.ve("#mcp", "Chegou uma conexão pelo túnel")
+
+        def porta(e):
+            e["mcp"] = {**base, "endereco": "https://correria.exemplo.com.br:8443", "pedidos": [], "conexoes": []}
+            e.setdefault("webhook", {}).update(porta=8443, https=True, tunel={"ligado": False})
+        self.com_estado(porta)
+        self.aba("mcp")
+        self.ve("#mcp", "As IAs só conectam na porta 443")
+
+        def torto(e):
+            e["mcp"] = {"ligado": True, "endereco": "não é um endereço"}
+            e.setdefault("webhook", {}).update(porta=8443, https=False, tunel={"ligado": True})
+            e.pop("registro_mcp", None)
+        self.com_estado(torto)
+        self.aba("mcp")
+        self.assertIn("correria.seu-dominio.com.br", self.pg.input_value("#f-tunel"), "o endereço torto não entra no túnel")
+        self.assertIn("Nenhuma mudança ainda.", self.pg.text_content("#mudancas"))
+
+    def test_apps_ia_e_falar_em_cada_estado(self):
+        """Os apps que recebem só fotos, só PDF, que só respondem e o que deu erro; a IA sem nenhuma no Home Assistant, a
+        escolhida que saiu e a que respondeu; o Falar com o motor escolhido que sumiu e os áudios do WhatsApp que não servem."""
+        def mudar(e):
+            e["apps"] = [
+                {"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "gravam": True, "anexos": ["image/jpeg"]},
+                {"app": "inventario", "nome": "InventarIA", "assunto": "inventário", "ferramentas": True, "guarda": ["application/pdf"]},
+                {"app": "memoria", "nome": "MemorIA", "assunto": "anotações", "conversa": True},
+                {"app": "odisseia", "nome": "OdisseIA", "assunto": "filmes", "anexos": ["image/png"]},
+                {"app": "economia", "nome": "EconomIA", "assunto": "compras", "erro": "Não respondeu"},
+            ]
+            e["apps_desligados"] = [{"app": "resolvia", "nome": "ResolvIA", "assunto": "tarefas"}]
+            e["ias"] = {"lista": [], "escolhida": "", "pesquisa": ""}
+            e["ia"] = {"ok": None}
+            e["config"]["whatsapp"] = True
+            e["fala_tela"] = {"pronta": True, "escolha_sumiu": True, "automatico": "Whisper", "opcoes": [{"id": "stt.whisper", "nome": "Whisper"}]}
+            e["fala"] = {"pronta": False}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
+        self.aba("apps")
+        apps = self.ve("#apps", "Lê e muda; recebe fotos.", "Lê; recebe PDF.", "Responde.", "Recebe fotos.", "Não respondeu", "Desligados (1)")
+        self.assertIn("Ligue no app", apps)
+        self.ve("#ia", "Nenhuma IA")
+        self.ve("#falar", "Transcreve com a fala para texto do Home Assistant", "O escolhido não foi encontrado", "Áudios do WhatsApp")
+        self.assertEqual(self.pg.inner_text("#f-fala option[value='']"), "Automático: Whisper")
+
+        def saiu(e):
+            e["apps"] = []
+            e["apps_desligados"] = [{"app": "resolvia", "nome": "ResolvIA", "assunto": "tarefas"}]
+            e["ias"] = {"lista": [{"id": "ai_task.uma", "nome": "Uma IA"}], "escolhida": "ai_task.sumiu"}
+            e["ia"] = {"ok": None}
+            e.pop("fala_tela", None)
+        self.com_estado(saiu)
+        self.aba("apps")
+        self.ve("#apps", "Nenhum app ligado", "Desligados (1)")
+        self.ve("#ia", "A IA escolhida saiu do Home Assistant")
+        self.ve("#falar", "Sem fala para texto", "Como configurar")
+
+        def respondeu(e):
+            e["ias"] = {"lista": [{"id": "ai_task.uma", "nome": "Uma IA"}]}
+            e["ia"] = {"ok": True, "em": AGORA}
+        self.com_estado(respondeu)
+        self.aba("apps")
+        self.ve("#ia", "Usando Uma IA, que respondeu hoje às")
+
+        def sem_nada(e):
+            e["apps"], e["ias"] = [], {}
+            e.pop("ia", None)
+        self.com_estado(sem_nada)
+        self.aba("apps")
+        self.assertEqual(self.pg.locator("#ia").count(), 0, "sem app com ferramentas e sem IA, sem o cartão")
+
+    def test_uso_da_ia_em_cada_estado(self):
+        """O Uso da IA com chamadas sem cota e com erro, os tipos dos últimos 7 dias e o provedor de cada IA em uso."""
+        dias = [{"dia": f"2026-11-{d:02d}", "chamadas": d % 3, "erros": 1 if d == 26 else 0, "cota": 2 if d == 27 else 0} for d in range(25, 31)]
+        dias.append({"dia": "2026-12-01", "chamadas": 5, "erros": 0, "cota": 0})
+
+        def uso(e):
+            e["ias"] = {"lista": [{"id": "ai_task.openai", "nome": "ChatGPT"}, {"id": "ai_task.gemini", "nome": "Google Gemini"}], "escolhida": "", "pesquisa": ""}
+            e["ia"] = {"ok": None}
+            e["uso_ia"] = {"hoje": {"chamadas": 5, "cota": 2}, "semana": {"chamadas": 9, "erros": 1, "tipos": {"conversa": 5, "nova": 2}}, "mes": {"chamadas": 1200, "tokens": 1234567},
+                           "dias": dias, "ultimas": [{"tipo": "conversa", "resultado": "cota", "ia": "Uma IA", "segundos": 1.5, "tokens": 900, "quando": "data ruim", "erro": "Sem cota"},
+                                                     {"tipo": "outro", "resultado": "ok", "segundos": 2, "tokens": 1500, "quando": "2026-11-20T10:00:00-03:00"}]}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
+        self.aba("apps")
+        t = self.ve("#uso", "2 vezes sem cota", "1 com erro", "1234,6 mil", "Conversa", "nova")
+        self.assertIn("Sem cota", self.pg.text_content("#uso details"), "o porquê, nas Últimas chamadas")
+        self.assertNotIn("OpenAI", t, "duas IAs de provedores diferentes, nenhuma escolhida: o painel do provedor")
+        self.pg.click('[data-a="uso-dia"][data-v="2026-11-26"]')
+        self.ve(".uso-cap", "1 com erro")
+        self.pg.click('[data-a="uso-dia"][data-v="2026-11-27"]')
+        self.ve(".uso-cap", "2 sem cota")
+
+        def um_provedor(e):
+            uso(e)
+            e["ias"] = {"lista": [{"id": "ai_task.claude", "nome": "Claude"}]}
+            e["uso_ia"]["ultimas"] = []
+            e["uso_ia"]["hoje"] = {"chamadas": 1, "cota": 1}
+        self.com_estado(um_provedor)
+        self.aba("apps")
+        self.ve("#uso", "Claude: consumo e custo", "1 vez sem cota")
+        self.assertIn("Nenhuma chamada ainda.", self.pg.text_content("#uso details"))
+
+
+AGORA_RICO = {
+    "em": AGORA, "em_dia": ["ResolvIA", "MemorIA"],
+    "apps": [
+        {"app": "gerencia", "nome": "GerencIA", "abrir": "/app/abc_gerencia", "total": 5, "linhas": [
+            {"texto": "Conta de luz", "detalhe": "R$ 120,00", "tom": "hoje", "tipo": "conta"}, {"texto": "Um tipo novo", "tipo": "desconhecido"}]},
+        {"app": "zzz", "nome": "OutroIA", "total": 1, "linhas": [{"texto": "Sem tipo"}]},
+    ],
+    "paginas": [
+        {"id": "placar", "titulo": "Placar", "placar": {"pessoas": [{"nome": "Ana", "pontos": 10}, {"nome": "Beto", "pontos": 3}], "lider": "Ana", "periodo": "Esta semana", "premio": "Sorvete"}},
+        {"id": "placar2", "titulo": "Placar pequeno", "tamanho": "compacto", "placar": {"pessoas": [{"nome": "Ana", "pontos": 0}, {"nome": "Beto", "pontos": 0}], "lider": "empate", "premio": "Pizza"}},
+        {"id": "placar3", "titulo": "Placar vazio", "placar": {"pessoas": [{"nome": "Ana", "pontos": 0}], "lider": "ninguém"}},
+        {"id": "placar4", "titulo": "Placar sem líder", "placar": {"pessoas": [{"nome": "Ana", "pontos": 2}]}},
+        {"id": "tempo", "titulo": "Tempo", "linhas": [], "tempo": {"un": "°C", "agora": {"temp": 24, "sensacao": 27, "umidade": 60, "vento": 10, "cond": "rainy", "texto": "Chuva"},
+                                                                  "dias": [{"nome": "Hoje", "curto": "Hoje", "cond": "sunny", "max": 30, "min": 18, "chuva": 60, "texto": "Sol"},
+                                                                           {"nome": "Amanhã", "curto": "Qua", "cond": "uma-condição-nova", "max": None, "min": 17, "texto": "?"}]}},
+        {"id": "tempo2", "titulo": "Tempo sem leitura", "linhas": [], "tempo": {"un": "°C", "agora": {"temp": None, "cond": "uma-condição-nova", "texto": "Sem leitura", "vento": 3, "vento_un": "m/s"}, "dias": [{"nome": "Ontem", "curto": "Ont", "cond": "sunny"}]}},
+        {"id": "energia", "titulo": "Energia agora", "energia": {"total": 3000}, "linhas": [
+            {"nome": "Agora", "valor": "3 kW", "destaque": True, "n": 3000}, {"nome": "Ar", "valor": "1,50 kW", "n": 1500}, {"nome": "Geladeira", "valor": "200 W", "n": 200}]},
+        {"id": "energia2", "titulo": "Energia com outros", "energia": {"total": 1000, "valor": "1,00 kW"}, "linhas": [
+            {"nome": "TV", "valor": "100 W", "n": 100}, {"nome": "Outros", "valor": "50 W", "n": 50}, {"nome": "Rádio", "valor": "5 W", "n": 5}]},
+        {"id": "comodos", "titulo": "Energia por cômodo", "colunas": 2, "linhas": [{"nome": "Sala", "valor": "1 kW", "n": 1000}, {"nome": "Quarto", "valor": "desligado", "n": None}]},
+        {"id": "ar", "titulo": "Ar-condicionado", "estilo": "cartoes", "ic": "frio", "linhas": [
+            {"nome": "Resumo", "valor": "2 ligados", "destaque": True},
+            {"nome": "Sala", "valor": "23°", "tom": "on", "cartao": {"ic": "frio", "grande": "23°", "titulo": "Frio", "pequeno": "automático"}},
+            {"nome": "Quarto", "valor": "um valor que é bem comprido", "cartao": {"ic": "não-existe"}}]},
+        {"id": "luzes", "titulo": "Luzes", "estilo": "cartoes", "linhas": [{"nome": "Sala", "valor": "acesa"}]},
+        {"id": "clima", "titulo": "Clima da casa", "linhas": [{"nome": "Sala", "valor": "24° · 60%", "partes": [{"ic": "temperatura", "texto": "24°"}, {"ic": "umidade", "texto": "60%"}, {"ic": "outro", "texto": "x"}, None]},
+                                                            {"nome": "Quarto", "valor": "22°", "partes": "não é uma lista"}]},
+        {"id": "aseguir", "fixo": "aseguir", "titulo": "A seguir", "linhas": []},
+    ],
+}
+
+
+class Graficos(Base):
+    def graficos(self):
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-agora"]')
+        self.pg.wait_for_selector(".ag-grade")
+
+    def test_tempo_energia_placar_e_quadros(self):
+        """Os Gráficos com tudo o que os apps e o Home Assistant mandam: os apps de hoje (o link, o detalhe, o «e mais», os em dia),
+        os placares (o líder, o empate, ninguém pontuou, o compacto sem o prêmio), o tempo (a sensação, a umidade, o vento, a
+        condição que o app não conhece, a leitura que faltou), a energia (com os Outros), as colunas, os cartões e as partes."""
+        self.abrir(antes=lambda pg: self.responder("**/api/agora*", AGORA_RICO, pg))
+        self.graficos()
+        self.ve("#ag-apps", "Conta de luz", "R$ 120,00", "e mais 3", "Em dia: ResolvIA, MemorIA.", "OutroIA")
+        self.assertEqual(self.pg.get_attribute("#ag-apps .ag-abrir", "href"), "/app/abc_gerencia")
+        self.ve("#ag-placar", "Na frente: Ana", "Sorvete", "Esta semana")
+        t = self.ve("#ag-placar2", "Empate")
+        self.assertNotIn("Pizza", t, "o compacto não tem o prêmio")
+        self.ve("#ag-placar3", "Ninguém pontuou ainda")
+        self.assertEqual(self.pg.locator("#ag-placar4 .ag-lider").count(), 0, "sem líder, sem a linha")
+        self.ve("#ag-tempo", "Sensação de 27°", "Umidade 60%", "Vento 10 km/h", "30°", "60%")
+        self.ve("#ag-tempo2", "–", "Vento 3 m/s")
+        self.ve("#ag-energia", "Ar", "Geladeira", "Outros", "3", "kW")
+        self.ve("#ag-energia2", "Outros", "1,00")
+        self.assertEqual(self.pg.locator("#ag-energia2 .en-leg li.outros").count(), 1, "os Outros de lá e o que faltou viram um só")
+        self.assertIn("cols", self.pg.get_attribute("#ag-comodos dl", "class"))
+        self.ve("#ag-ar", "2 ligados", "23°", "Frio", "automático", "um valor que é bem comprido")
+        self.ve("#ag-luzes", "acesa")
+        self.assertEqual(self.pg.locator("#ag-clima .qd-p").count(), 2, "só as partes que o app conhece")
+        self.ve("#ag-clima", "22°")
+        self.assertEqual(self.pg.locator("#ag-aseguir").count(), 0, "os fixos da CronologIA só na Tela cheia")
+        self.ve("#app", "Atualizado às")
+
+    def graficos_vazio(self):
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-agora"]')
+        self.pg.wait_for_selector(".ag-vazio")
+
+    def test_sem_nada_sem_apps_e_quando_falha(self):
+        """Sem nada para mostrar (com e sem os Quadros, com e sem apps), e o pedido que falha: o aviso, e a tela continua."""
+        vazio = {"em": AGORA, "apps": [], "em_dia": [], "paginas": []}
+        self.publicar_app()
+        self.abrir(antes=lambda pg: self.responder("**/api/agora*", vazio, pg))
+        self.graficos_vazio()
+        self.ve(".ag-vazio", "Escolha os quadros em Mais › Quadros.")
+        self.pg.click('.ag-vazio [data-a="ir-quadro"]')
+        self.pg.wait_for_selector("#quadro-listas")
+        # os Quadros desligados: «Nada para mostrar ainda.» e o botão leva às Configurações › Opções
+        S.gravar_config({"quadros_on": False})
+        self.recarregar()
+        self.pg.wait_for_selector("#ch-txt")
+        self.graficos_vazio()
+        self.assertEqual(self.texto(".ag-vazio p"), "Nada para mostrar ainda.")
+        self.pg.click('.ag-vazio [data-a="ir-quadro"]')
+        self.pg.wait_for_selector('.abas [data-v="opcoes"].on')
+        self.ve("#quadro", "Usar os Quadros")
+        # o pedido que falha: o aviso, e os Gráficos vazios continuam
+        self.pg.unroute("**/api/agora*")
+        self.falhar("**/api/agora*", "Sem os apps agora.")
+        self.recarregar()
+        self.pg.wait_for_selector("#ch-txt")
+        self.graficos_vazio()
+        self.viu("Sem os apps agora.")
+
+    def test_sem_a_ia_abre_nos_graficos(self):
+        """Sem a IA, o app abre nos Gráficos, com o alto da Conversa (o olá) e o botão do Mais; sem apps, o que fazer."""
+        self.abrir(espera=".ag-grade", antes=lambda pg: (self.trocar("**/api/estado", lambda e: e.update(ia_on=False), pg), self.responder("**/api/agora*", AGORA_RICO, pg)))
+        self.assertEqual(self.pg.get_attribute("body", "data-tela"), "agora")
+        self.ve("#app .cab", "Gráficos")
+        self.pg.unroute("**/api/agora*")
+        self.responder("**/api/agora*", {"em": AGORA, "apps": [], "em_dia": [], "paginas": []})
+        self.recarregar()
+        self.pg.wait_for_selector(".ag-vazio")
+        self.ve(".ag-vazio", "Nenhum app ligado")
+        self.pg.click('.ag-vazio [data-a="ir-quadro"]')
+        self.pg.wait_for_selector("#apps")
+
+
+class Falhas(Base):
+    def test_cada_pedido_que_falha_avisa(self):
+        """Cada leitura que falha diz o porquê e a tela continua: a conversa, a lista das conversas, os Dados, a Memória da IA,
+        as Rondas e o editor delas, a escolha da ronda e o abrir de uma conversa."""
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True})
+        self.abrir(antes=lambda pg: self.falhar("**/api/conversa", "Falhou a conversa.", pg=pg))
+        self.viu("Falhou a conversa.")
+        self.falhar("**/api/conversas", "Falhou a lista.")
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.viu("Falhou a lista.")
+        self.ve("#app", "Nenhuma conversa ainda.")
+        self.pg.click('[data-a="voltar"]')
+        self.falhar("**/api/dados", "Falhou os dados.")
+        self.falhar("**/api/lembrancas", "Falhou a memória.")
+        self.opcoes("apps")
+        self.viu("Falhou a memória.")
+        self.pg.click('.abas [data-v="dados"]')
+        self.viu("Falhou os dados.")
+        self.pg.click('[data-a="janela"][data-v="backups"]')
+        self.ve("#janela", "Ainda não há backups.")
+        self.pg.click('[data-a="janela-fechar"]')
+        self.falhar("**/api/rondas", "Falhou as rondas.")
+        self.falhar("**/api/rondas/editor", "Falhou o editor.")
+        self.pg.click('[data-a="voltar"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.viu("Falhou as rondas.")
+        self.ve("#app", "Nenhuma ronda disponível")
+        self.pg.click('[data-a="rd-editar"][data-v=""]')
+        self.viu("Falhou o editor.")
+
+    def test_guardado_estragado_e_sem_armazenamento(self):
+        """O que o aparelho guardou estragado (as seções fechadas, os campos, a cor, as perguntas) não trava a tela: vale o de
+        início. Sem o armazenamento do aparelho (o modo privado), tudo funciona só nesta vez."""
+        estragado = """for (const k of ['correria-fechadas', 'correria-campos', 'correria-rd-apps', 'correria-cor', 'correria-perguntas']) localStorage.setItem(k, '{estragado');"""
+        self.publicar_app()
+        self.abrir(antes=lambda pg: pg.add_init_script(estragado))
+        self.pg.wait_for_selector(".ch-sug .chip")
+        self.assertGreater(self.pg.locator(".ch-sug .chip").count(), 0, "as perguntas prontas dos apps")
+        self.pg.click('[data-a="ch-ed-abrir"]')
+        self.pg.wait_for_selector(".ch-ed")
+        self.pg.click('[data-a="ch-ed-pronto"]')
+        self.opcoes("apps")
+        self.assertEqual(self.pg.locator("#app section.card.fechada").count(), 0, "as seções abertas")
+        sem = """Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('bloqueado'); } });"""
+        self.abrir(antes=lambda pg: pg.add_init_script(sem))
+        self.pg.click('[data-a="ch-ed-abrir"]')
+        self.pg.fill("#ch-ed-txt", "Uma pergunta só desta vez")
+        self.pg.click('[data-a="ch-ed-add"]')
+        self.pg.click('[data-a="ch-ed-pronto"]')
+        self.opcoes("aparencia")
+        self.pg.click('[data-a="tema"][data-v="claro"]')
+        self.assertEqual(self.pg.get_attribute("html", "data-theme"), "light", "o tema muda nesta vez")
+
+
+class QuadroDoHomeAssistant(Base):
+    """O CorrerIA dentro do painel do Home Assistant (um quadro na mesma origem): o tema de lá, os links /app/<slug>/<caminho>
+    que o painel passa por mensagem (home-assistant/properties) e o Abrir de um app, que muda o endereço de lá."""
+    CASA = """<!doctype html><html><body style="margin:0"><home-assistant></home-assistant>
+<iframe id="app" src="/" style="width:390px;height:800px;border:0"></iframe>
+<script>document.querySelector('home-assistant').hass = { themes: { darkMode: false } }; window.__rotas = [];
+addEventListener('location-changed', () => __rotas.push(location.pathname));</script></body></html>"""
+
+    def test_links_do_painel_e_o_tema_de_la(self):
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True})
+        self.abrir(espera=None, antes=lambda pg: (pg.route("**/casa-falsa.html", lambda r: r.fulfill(body=self.CASA, content_type="text/html")),
+                                                  self.responder("**/api/agora*", AGORA_RICO, pg)))
+        self.pg.goto(self.url + "casa-falsa.html")
+        fr = self.pg.frame_locator("#app")
+        fr.locator("#ch-txt").wait_for()
+        app = next(f for f in self.pg.frames if f != self.pg.main_frame)
+        self.assertEqual(app.evaluate("document.documentElement.dataset.theme"), "light", "o tema do Home Assistant (claro)")
+        mandar = lambda p: self.pg.evaluate("p => document.querySelector('#app').contentWindow.postMessage({type: 'home-assistant/properties', route: {path: p}}, '*')", p)
+        mandar("/agora/")
+        fr.locator(".ag-grade").wait_for()
+        fr.locator('#ag-apps .ag-abrir').click()
+        self.pg.wait_for_function("() => window.__rotas.includes('/app/abc_gerencia')")
+        mandar("/mais")
+        fr.locator(".mais-menu").wait_for()
+        mandar("/rondas")
+        app.wait_for_function("() => document.body.dataset.tela === 'ronda-escolha'")
+        with self.pg.expect_request("**/api/conversa/abrir") as pedido:
+            mandar("/conversa/%ZZ")  # um id que não se decodifica: vai como veio
+        self.assertEqual(json.loads(pedido.value.post_data), {"id": "%ZZ"})
+        app.evaluate("postMessage({type: 'home-assistant/properties', route: {path: '/mais'}}, '*')")  # de outro lugar: nada
+        self.pg.wait_for_timeout(200)
+        self.assertEqual(fr.locator(".mais-menu").count(), 0, "só o painel em volta manda")
+
+
+class EditorDoQuadro(Base):
+    SENSORES = {"sensores": [{"id": "sensor.sala_temp", "nome": "Temperatura da sala", "valor": "23 °C", "area": "Sala"},
+                             {"id": "sensor.quarto_temp", "nome": "Temperatura do quarto", "valor": "21 °C", "area": "Quarto"},
+                             {"id": "sensor.porta", "nome": "Porta da frente", "valor": "", "area": ""}],
+                "automatico": [{"id": "sensor.ar_w", "nome": "Ar", "valor": "900 W", "area": "Sala"}, {"id": "sensor.tv_w", "nome": "TV", "valor": "80 W", "area": ""}]}
+
+    def sensores(self, pg):
+        def r(route):
+            q = route.request.url
+            j = dict(self.SENSORES)
+            if "tipo=potencia" not in q:
+                j.pop("automatico")
+            if "q=nada" in q:
+                j = {"sensores": []}
+            route.fulfill(json=j)
+        pg.route("**/api/quadro/sensores*", r)
+
+    def test_novo_quadro_meus_sensores_e_apagar(self):
+        """Mais › Quadros › Novo quadro: um pronto ou Meus sensores; sem o nome, o aviso e a borda vermelha; procurar e pôr
+        sensores, tirar um, Cartões e 3 colunas; salvo, aparece na lista; aberto de novo, Apagar quadro."""
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-editor #qd-pronto")
+        self.pg.click('[data-a="qd-modelo"][data-v="clima"]')
+        self.assertEqual(self.pg.locator("#qd-nome").count(), 0, "um quadro pronto não tem o nome")
+        self.pg.click('[data-a="qd-modelo"][data-v=""]')
+        self.pg.click('[data-a="qd-salvar"]')
+        self.aviso("Dê um nome ao quadro.")
+        self.assertEqual(self.pg.get_attribute("#qd-nome", "aria-invalid"), "true")
+        self.pg.fill("#qd-nome", "Temperaturas")
+        self.pg.fill("#qd-busca", "nada")
+        self.pg.wait_for_selector("text=Nenhum sensor com esse nome.")
+        self.pg.fill("#qd-busca", "temp")
+        self.pg.wait_for_selector('[data-a="qd-por"][data-v="sensor.sala_temp"]')
+        self.pg.click('[data-a="qd-por"][data-v="sensor.sala_temp"]')
+        self.pg.click('[data-a="qd-por"][data-v="sensor.quarto_temp"]')
+        self.pg.click('[data-a="qd-por"][data-v="sensor.porta"]')
+        self.assertEqual(self.pg.locator(".qd-esc li").count(), 3)
+        self.pg.click('.qd-esc li:last-child [data-a="qd-tirar"]')
+        self.assertEqual(self.pg.locator(".qd-esc li").count(), 2)
+        self.pg.click('[data-a="qd-estilo"][data-v="cartoes"]')
+        self.assertEqual(self.pg.get_attribute('[data-a="qd-colunas"][data-v="2"]', "aria-checked"), "true", "Cartões começam com 2 colunas")
+        self.pg.click('[data-a="qd-colunas"][data-v="3"]')
+        self.pg.click('[data-a="qd-salvar"]')
+        self.aviso("Quadro salvo")
+        self.pg.wait_for_selector("#janela", state="detached")
+        q = next(l for l in S.ler_config()["quadro"]["listas"] if l["nome"] == "Temperaturas")
+        self.assertEqual(([s["id"] for s in q["sensores"]], q.get("estilo"), q.get("colunas")), (["sensor.sala_temp", "sensor.quarto_temp"], "cartoes", 3))
+        self.pg.click(f'[data-a="qd-editar"][data-v="{q["id"]}"]')
+        self.pg.click('[data-a="dados-pedir"][data-v="qd-fim"]')
+        self.pg.click('[data-a="qd-apagar"]')
+        self.aviso("Quadro apagado")
+        self.assertNotIn("Temperaturas", [l["nome"] for l in S.ler_config()["quadro"]["listas"]])
+
+    def test_energia_automatica_ou_escolhida_e_sair_sem_salvar(self):
+        """A Energia agora: Automático mostra os aparelhos da Energia do Home Assistant; Escolher começa com eles; mudou e fechou,
+        a pergunta de salvar, e Descartar fecha sem mudar."""
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        self.pg.click('[data-a="qd-editar"][data-v="energia"]')
+        self.pg.wait_for_selector("text=Os aparelhos da Energia do Home Assistant")
+        self.pg.click('[data-a="qd-modo"][data-v="escolher"]')
+        self.assertEqual(self.pg.locator(".qd-esc li").count(), 2, "começa com os aparelhos de agora")
+        self.pg.click('[data-a="qd-modo"][data-v="auto"]')
+        self.assertEqual(self.pg.locator('[data-a="qd-tirar"]').count(), 0, "no Automático, sem o Tirar")
+        self.pg.click('[data-a="qd-modo"][data-v="escolher"]')
+        self.pg.click('.qd-esc li:first-child [data-a="qd-tirar"]')
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#sair")
+        self.pg.click('[data-a="sair-descartar"]')
+        self.pg.wait_for_selector("#janela", state="detached")
+        self.assertEqual(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "energia")["sensores"], [], "descartado: continua no Automático")
+
+    def test_blocos_da_tela_cheia(self):
+        """Com a Tela cheia e o Quadro no painel, os nove blocos: fechar um pelo título, o tempo de troca (um dos botões ou o
+        Outro, de 5 a 3600 segundos), um bloco sem nenhum quadro, o Placar compacto, o bloco de cada quadro e o Mostrar."""
+        import os
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.145.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        self.pg.wait_for_selector("#qd-esq_cima")
+        self.ve("#qd-meio_meio", "Nenhum quadro neste bloco.")
+        self.pg.click('#qd-dir_meio [data-a="qd-bloco-dobra"]')
+        self.pg.wait_for_selector("#qd-dir_meio.fechado")
+        self.pg.click('#qd-esq_baixo [data-a="qd-tempo"][data-v="30"]')
+        self.aviso("Salvo")
+        self.pg.click('#qd-esq_baixo [data-a="qd-tempo-outro"]')
+        self.pg.fill("#qd-outro-esq_baixo", "2")
+        self.pg.click('[data-a="qd-tempo-salvar"][data-b="esq_baixo"]')
+        self.aviso("Escolha de 5 a 3600 segundos.")
+        self.pg.fill("#qd-outro-esq_baixo", "90")
+        self.pg.click('[data-a="qd-tempo-salvar"][data-b="esq_baixo"]')
+        self.aviso("Troca a cada 1 min 30 s")
+        self.ve("#qd-esq_baixo", "1 min 30 s")
+        self.pg.click('[data-a="qd-lista"][data-v="tempo"]')
+        self.aviso("Fora do quadro")
+        self.pg.click('[data-a="qd-editar"][data-v="placar"]')
+        self.pg.click('[data-a="qd-tamanho"][data-v="compacto"]')
+        self.pg.click('[data-a="qd-bloco"][data-v="dir_baixo"]')
+        self.pg.click('[data-a="qd-salvar"]')
+        self.aviso("Quadro salvo")
+        p = next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "placar")
+        self.assertEqual((p.get("tamanho"), p["bloco"]), ("compacto", "dir_baixo"))
+        self.pg.click('[data-a="qd-editar"][data-v="aseguir"]')
+        self.pg.wait_for_selector("#qd-onde")
+        self.assertEqual(self.pg.locator("#qd-estilo").count(), 0, "um fixo da CronologIA não tem o Como mostrar")
+        self.pg.click('[data-a="janela-fechar"]')
+        self.pg.wait_for_selector("#janela", state="detached")
+
+
+def etapa(n, total=3):
+    return {"nome": "Ronda da casa", "onde": "", "grupo": "Tarefas", "etapa": "Arrumar", "n": n, "total": total}
+
+
+CONVERSA = {"pessoa": "Ana", "ola": "Ana", "conversa": "c1", "ronda": {"ativa": etapa(1), "feitos": []}, "mensagens": [
+    {"papel": "eu", "texto": "A nota", "anexo": "nota.pdf"},
+    {"papel": "ia", "texto": "Li o arquivo.", "arquivo": "nota.pdf", "app": "GerencIA"},
+    {"papel": "eu", "texto": "Ronda", "ronda": True},
+    {"papel": "ia", "texto": "Na sala, *tudo certo*?\n\n- um\n- dois", "abrir": {"texto": "Abrir o InventarIA", "href": "/app/abc_inventario/comodo/Sala"}},
+    {"papel": "ia", "texto": "Um link que não é de um app.", "abrir": {"href": "javascript:alert(1)"}},
+    {"papel": "ia", "texto": "Feito!", "desfazer": True, "em": AGORA, "outros": [{"app": "inventario", "nome": "InventarIA"}]},
+]}
+
+
+class Conversa(Base):
+    def test_o_que_chega_na_conversa(self):
+        """A conversa com o arquivo lido (sem a miniatura, o clipe), o link do app da etapa (só /app/<slug>), o Desfazer, o
+        «Era para outro app?» e a faixa da ronda; o pedido que falha devolve o texto à caixa; a ronda anda, volta e sai."""
+        self.publicar_app()
+        respostas = []
+
+        def post_conversa(r):
+            corpo = json.loads(r.post_data)
+            respostas.append(corpo)
+            if corpo.get("desfazer"):
+                return "Não deu para desfazer agora."
+            return {"mensagens": CONVERSA["mensagens"][:2] + [{"papel": "eu", "texto": corpo["texto"]}, {"papel": "ia", "texto": "Mandei para o InventarIA."}], "conversa": "c1", "ronda": {"ativa": etapa(1)}}
+
+        def post_ronda(r):
+            corpo = json.loads(r.post_data)
+            respostas.append(corpo)
+            if corpo["acao"] == "voltar":
+                return "A ronda não volta agora."
+            ativa = None if corpo["acao"] == "sair" else etapa(3)
+            return {"mensagens": [{"papel": "ia", "texto": f"Ronda: {corpo['acao']}"}], "conversa": "c1", "ronda": {"ativa": ativa, "feitos": ["Sala"]}}
+
+        def antes(pg):
+            self.trocar("**/api/estado", lambda e: e.update(rondas={**(e.get("rondas") or {}), "ligado": True, "atrasados": ["Sala", "Quarto"]}), pg)
+            self.api("**/api/conversa", get=CONVERSA, post=post_conversa, pg=pg)
+            self.api("**/api/ronda", post=post_ronda, pg=pg)
+        self.abrir(antes=antes)
+        self.pg.wait_for_selector(".ch-leu")
+        self.assertEqual(self.pg.locator(".ch-leu img").count(), 0, "sem a miniatura, o clipe")
+        self.ve(".ch-leu", "nota.pdf")
+        self.assertEqual(self.pg.locator(".ch-abrir").count(), 1, "só o link de um app")
+        self.assertEqual(self.pg.get_attribute(".ch-abrir", "href"), "/app/abc_inventario/comodo/Sala")
+        self.ve(".ch-outros", "Era para outro app?", "InventarIA")
+        self.assertEqual(self.pg.get_attribute('.cab-bts [data-a="rondas"]', "aria-label"), "Rondas: 2 cômodos atrasados")
+        self.ve(".ch-ronda", "casa", "Tarefas: Arrumar · 1 de 3")
+        self.assertTrue(self.pg.is_disabled('[data-a="ronda-voltar"]'), "na primeira etapa, sem o Voltar")
+        self.pg.click('[data-a="ch-desfazer"]')
+        self.viu("Não deu para desfazer agora.")
+        self.assertEqual(self.pg.input_value("#ch-txt"), "Desfazer", "o pedido que falhou volta para a caixa")
+        self.pg.fill("#ch-txt", "")
+        self.pg.click('.ch-outros [data-a="ch-para"]')
+        self.pg.wait_for_selector("text=Mandei para o InventarIA.")
+        self.assertEqual(respostas[-1], {"texto": "É para o InventarIA.", "para": "inventario"})
+        self.pg.click('[data-a="ronda-proxima"]')
+        self.pg.wait_for_selector('[data-a="ronda-proxima"]:has-text("Concluir")')
+        self.pg.click('[data-a="ronda-voltar"]')
+        self.viu("A ronda não volta agora.")
+        self.pg.click('[data-a="ronda-sair"]')
+        self.pg.wait_for_selector(".ch-ronda", state="detached")
+        self.assertEqual(respostas[-1]["acao"], "sair")
+
+    def test_anexo_que_nao_e_foto_e_app_que_so_guarda_foto(self):
+        """Um app que só guarda fotos: a conversa vazia diz «ou mande uma foto»; um PDF anexado aparece com o clipe e sai
+        no X."""
+        def antes(pg):
+            self.trocar("**/api/estado", lambda e: e.update(apps=[{"app": "resolvia", "nome": "ResolvIA", "assunto": "tarefas", "ferramentas": True, "guarda": ["image/jpeg"]}]), pg)
+            self.api("**/api/conversa", get={"mensagens": [], "pessoa": "Ana", "ola": "", "conversa": None}, pg=pg)
+        self.abrir(antes=antes)
+        self.pg.wait_for_selector(".ch-vazio")
+        self.ve(".ch-vazio", "ou mande uma foto.")
+        self.pg.click('[data-a="ch-menu"]')
+        self.pg.set_input_files("#ch-arquivo", files=[{"name": "conta.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 inventado"}])
+        self.pg.wait_for_selector(".ch-prev")
+        self.assertEqual(self.pg.locator(".ch-prev img").count(), 0, "um PDF não tem a imagem")
+        self.ve(".ch-prev", "conta.pdf")
+        self.pg.click('[data-a="ch-anexo-rm"]')
+        self.pg.wait_for_selector(".ch-prev", state="detached")
+
+
+RONDAS = {"ativa": None, "feitos": [], "ultimas": {}, "prazos": {"casa": 3},
+          "ultimas_de": {"casa": {"Sala": 0, "Quarto": 5, "Cozinha": None}, "compras": {"": 0}},
+          "atrasados": ["Quarto"], "atrasados_de": [{"ronda": "casa", "onde": "Quarto"}],
+          "rondas": [{"id": "casa", "nome": "Ronda da casa", "resumo": "Os cômodos, um por um", "onde": ["Sala", "Quarto", "Cozinha"],
+                      "etapas": [{"grupo": "Tarefas", "titulo": "Arrumar"}, {"grupo": "Itens", "titulo": "Novo"}]},
+                     {"id": "compras", "nome": "Compras", "sem_onde": True, "etapas": [{"grupo": "Compras", "titulo": "Mercado"}]},
+                     {"id": "livre", "nome": "Ronda livre", "livre": True, "etapas": [{"grupo": "Livre", "titulo": "Uma"}]}],
+          "sem_resposta": ["ResolvIA", "EconomIA"],
+          "aviso": {"pessoas": [{"id": "person.ana", "nome": "Ana", "celular": False, "eu": True}, {"id": "person.beto", "nome": "Beto", "celular": False}]}}
+
+
+class Rondas(Base):
+    def antes_rondas(self, pg, rondas=RONDAS, estado=None, resumo=None):
+        def mudar(e):
+            e["rondas"] = {**(e.get("rondas") or {}), "ligado": True, "escolha": True, **(estado or {})}
+            if resumo:
+                e["resumo"] = resumo
+        self.trocar("**/api/estado", mudar, pg)
+        self.api("**/api/rondas", get=rondas, pg=pg)
+
+    def test_escolha_da_ronda(self):
+        """A escolha: os apps que não responderam (e o Tentar de novo), a busca com mais de três escolhas, o cômodo feito hoje,
+        o atrasado, o nunca feito, a ronda sem cômodo feita hoje (Fazer de novo) e a livre, que pede o cômodo escrito."""
+        self.publicar_app()
+        comecou = []
+
+        def ronda(r):
+            comecou.append(json.loads(r.post_data))
+            return {"mensagens": [{"papel": "ia", "texto": "Começou."}], "conversa": "c1", "ronda": {"ativa": etapa(1, 1)}}
+        self.abrir(antes=lambda pg: (self.antes_rondas(pg), self.api("**/api/ronda", post=ronda, pg=pg)))
+        self.pg.click('.cab-bts [data-a="rondas"]')
+        self.pg.wait_for_selector(".ch-ronda-esc")
+        self.ve(".ronda-mudos", "ResolvIA e EconomIA não responderam agora")
+        self.ve('[data-a="ronda-ir"][data-onde="Sala"]', "feita hoje")
+        self.assertIn("feito", self.pg.get_attribute('[data-a="ronda-ir"][data-onde="Sala"]', "class"))
+        self.ve('[data-a="ronda-ir"][data-onde="Quarto"]', "feita há 5 dias")
+        self.assertIn("atrasado", self.pg.get_attribute('[data-a="ronda-ir"][data-onde="Quarto"]', "class"))
+        self.ve('[data-a="ronda-ir"][data-onde="Cozinha"]', "nunca feita")
+        self.ve('[data-a="ronda-ir"][data-v="compras"]', "Fazer de novo", "feita hoje")
+        self.pg.fill("#busca-escolha", "quarto")
+        self.assertTrue(self.pg.is_hidden('[data-a="ronda-ir"][data-onde="Sala"]'))
+        self.pg.click('[data-a="busca-limpar"][data-v="escolha"]')
+        self.pg.click('[data-a="rondas-de-novo"]')
+        self.pg.wait_for_selector(".ronda-mudos")
+        self.pg.click('[data-a="ronda-ir"][data-v="livre"]')
+        self.viu("Escreva o cômodo.")
+        self.pg.fill("#ch-ronda-onde", "Varanda")
+        self.pg.click('[data-a="ronda-ir"][data-v="livre"]')
+        self.pg.wait_for_selector("text=Começou.")
+        self.assertEqual(comecou[-1], {"acao": "iniciar", "ronda": "livre", "onde": "Varanda"})
+        self.ve(".ch-ronda", "Concluir")
+
+    def test_escolha_que_falha_e_ronda_que_nao_comeca(self):
+        """A lista das rondas que não vem: o aviso e a escolha fecha; a ronda que não começa: o aviso e a conversa como estava."""
+        self.publicar_app()
+        self.abrir(antes=lambda pg: (self.antes_rondas(pg, rondas="Sem as rondas agora."), self.api("**/api/ronda", post="A ronda não começou.", pg=pg)))
+        self.pg.click('.cab-bts [data-a="rondas"]')
+        self.viu("Sem as rondas agora.")
+        self.pg.unroute("**/api/rondas")
+        self.api("**/api/rondas", get=RONDAS)
+        self.pg.click('[data-a="voltar"]')
+        self.pg.click('.cab-bts [data-a="rondas"]')
+        self.pg.click('[data-a="ronda-ir"][data-v="compras"]')
+        self.viu("A ronda não começou.")
+        self.assertEqual(self.pg.locator(".ch-msg.ronda").count(), 0, "a etapa que não começou sai da conversa")
+
+    def test_aviso_e_quem_recebe(self):
+        """Configurações › Opções › Rondas com o aviso no celular: o horário, quem recebe (ninguém com celular: o Testar fica
+        desligado, com o porquê), as últimas rondas (a de uma ronda que saiu diz o id); o Resumo do dia com o seu quem recebe;
+        e as respostas do Home Assistant: o erro e nenhuma pessoa."""
+        self.publicar_app()
+        hist = [{"ronda": "casa", "onde": "", "em": AGORA, "pessoa": "Ana"}, {"ronda": "sumiu", "onde": "", "em": AGORA}]
+        estado = {"celular": True, "hora": "09:00", "para": ["person.beto"], "prazos": {}, "historico": hist}
+
+        def antes(pg):
+            self.antes_rondas(pg, estado=estado, resumo={"dia": True, "semana": False, "hora": "07:00", "para": []})
+            self.api("**/api/ronda/testar", post="Sem o celular.", pg=pg)
+            self.api("**/api/resumo/testar", post={"ok": True}, pg=pg)
+        self.abrir(antes=antes)
+        self.opcoes("opcoes")
+        self.pg.wait_for_selector("#ronda-aviso .quem-p")
+        self.ve("#ronda-aviso", "Sem celular para Beto")
+        self.assertEqual(self.pg.get_attribute("#ronda-aviso .op-testar", "title"), "Sem celular ligado a você no Home Assistant.")
+        self.assertTrue(self.pg.is_disabled("#ronda-aviso .op-testar"))
+        self.assertIn("sumiu", self.pg.text_content(".ronda-ult"), "uma ronda que saiu: o id")
+        self.ve("#resumo-aviso", "Escolha quem recebe.")
+        self.pg.click('#resumo-aviso [data-a="resumo-pessoa"][data-v="person.ana"]')
+        for _ in range(30):  # o servidor grava
+            if S.ler_config().get("resumo_para"):
+                break
+            self.pg.wait_for_timeout(100)
+        self.assertEqual(S.ler_config().get("resumo_para"), ["person.ana"])
+        self.pg.unroute("**/api/rondas")
+        self.api("**/api/rondas", get={**RONDAS, "aviso": {"erro": "O Home Assistant não respondeu."}})
+        self.recarregar()
+        self.pg.wait_for_selector("#ch-txt")
+        self.opcoes("opcoes")
+        self.pg.wait_for_selector("#ronda-aviso >> text=O Home Assistant não respondeu.")
+        self.pg.unroute("**/api/rondas")
+        self.api("**/api/rondas", get={**RONDAS, "aviso": {"pessoas": []}})
+        self.recarregar()
+        self.pg.wait_for_selector("#ch-txt")
+        self.opcoes("opcoes")
+        self.pg.wait_for_selector("#ronda-aviso >> text=Nenhuma pessoa da casa no Home Assistant.")
+
+    def test_prazo_de_cada_ronda(self):
+        """Mais › Rondas: o prazo fora dos botões abre no Outro, com o número; um número fora de 1 a 365 é recusado; o Outro
+        de novo; e a chave do aviso desliga e liga de novo com o prazo de antes."""
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True})
+        self.abrir(antes=lambda pg: self.api("**/api/rondas", get=RONDAS, pg=pg))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.wait_for_selector("#ronda-casa")
+        self.assertEqual(self.pg.input_value("#ronda-outro-casa"), "3", "3 dias: no Outro")
+        self.pg.fill("#ronda-outro-casa", "400")
+        self.pg.click('[data-a="ronda-outro"][data-r="casa"]')
+        self.viu("Escreva de 1 a 365 dias.")
+        self.pg.fill("#ronda-outro-casa", "20")
+        self.pg.click('[data-a="ronda-outro"][data-r="casa"]')
+        self.viu("Aviso depois de 20 dias sem ronda")
+
+
+if __name__ == "__main__":
+    unittest.main()

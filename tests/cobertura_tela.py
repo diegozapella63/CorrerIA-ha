@@ -210,6 +210,23 @@ def juntar(pasta, alvos):
                         for a, b, fn, chamada in s["funcoes"]:
                             p["funcoes"][(a, b)] = (fn, chamada or p["funcoes"].get((a, b), ("", 0))[1])
                         break
+    # o arquivo mudou no meio (alguém mexendo na tela enquanto os testes rodavam): vale só a versão que está no disco
+    for nome, _, caminho in alvos:
+        try:
+            with open(caminho, encoding="utf-8", newline="") as f:
+                disco = f.read()
+        except (OSError, TypeError):
+            continue
+        meus = [k for k in pedacos if k[0] == nome]
+        iguais = []
+        for k in meus:
+            with open(os.path.join(pasta, "fontes", k[1] + ".js"), encoding="utf-8", newline="", errors="surrogatepass") as f:
+                if f.read() in disco:
+                    iguais.append(k)
+        if iguais and len(iguais) < len(meus):
+            for k in meus:
+                if k not in iguais:
+                    del pedacos[k]
     res = {}
     for nome, _, _ in alvos:
         r = res[nome] = {"linhas": [0, 0], "caminhos": [0, 0], "funcoes": [0, 0], "faltam_linhas": set(),
