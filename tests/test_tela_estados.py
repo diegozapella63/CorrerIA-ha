@@ -1813,5 +1813,80 @@ class EditorDoQuadroComPouco(Base):
         self.pg.wait_for_selector("#janela", state="detached")
 
 
+
+class MicrofoneSemNome(Base):
+    MIC = """window.__erro = ''; window.__espera = 0;
+      Object.defineProperty(window, 'isSecureContext', { configurable: true, get: () => window.__seguro !== false });
+      if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async (c) => {
+        if (window.__espera) await new Promise((r) => setTimeout(r, window.__espera));
+        if (window.__erro === 'nulo') throw null;
+        if (window.__erro === 'vazio') throw {};
+        if (window.__erro === 'sem') throw Object.assign(new Error('sem'), { name: 'NoApi' });
+        const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };"""
+
+    def test_erro_sem_nome_em_http_e_sair_abrindo(self):
+        """O microfone que falha sem dizer o porquê («erro»); sem o microfone num endereço http, diz que precisa de https
+        (e a câmera também); o app que sai de vista enquanto o microfone abre para de ouvir."""
+        def antes(pg):
+            pg.add_init_script(self.MIC)
+            self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}, apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg"]}]), pg)
+        self.abrir(antes=antes)
+        for erro in ("nulo", "vazio"):
+            self.pg.evaluate("n => { window.__erro = n; window.__avisos = []; }", erro)
+            self.pg.click('[data-a="ch-falar"]')
+            self.viu("Não consegui abrir o microfone (erro).")
+        self.pg.evaluate("window.__erro = 'sem'; window.__seguro = false; window.__avisos = [];")
+        self.pg.click('[data-a="ch-falar"]')
+        self.pg.wait_for_function("() => (window.__avisos || []).some(a => a.includes('endereço seguro (https)'))")
+        self.pg.evaluate("Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })")
+        self.pg.click('[data-a="ch-menu"]')
+        self.pg.click('[data-a="ch-camera"]')
+        self.ve("#camera .cam-msg", "endereço seguro (https)")
+        self.pg.click('#camera [data-a="cam-fechar"]')
+        self.pg.wait_for_selector("#camera", state="detached")
+
+    def test_sai_de_vista_enquanto_o_microfone_abre(self):
+        def antes(pg):
+            pg.add_init_script(self.MIC)
+            self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}), pg)
+        self.abrir(antes=antes)
+        self.pg.evaluate("window.__espera = 600")
+        self.pg.click('[data-a="ch-falar"]')
+        self.pg.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))")
+        self.pg.wait_for_timeout(900)
+        self.assertEqual(self.pg.evaluate("window.CORRERIA_TESTE.S.ch.fala"), "", "parou: não ficou ouvindo")
+
+
+
+class ConversasComPouco(Base):
+    def test_datas_busca_sem_lista_e_que_falha(self):
+        """As conversas de ontem, de outro dia e com a data estragada; a busca que volta sem a lista e a que falha; voltar à
+        tela com algo escrito procura de novo."""
+        from datetime import timedelta
+        ontem = (datetime.now(timezone.utc).astimezone() - timedelta(days=1)).isoformat(timespec="seconds")
+        lista = [{"id": "c1", "titulo": "Ontem", "atualizada": ontem, "mensagens": 2},
+                 {"id": "c2", "titulo": "Outro dia", "atualizada": "2026-10-05T10:00:00-03:00", "mensagens": 1},
+                 {"id": "c3", "titulo": "Sem data", "atualizada": "x", "mensagens": 0}]
+        busca = [{}]
+
+        def conversas(r):
+            if "q=" not in r.url:
+                return {"conversas": lista}
+            return busca[0]
+        self.abrir(antes=lambda pg: self.api("**/api/conversas*", get=conversas, pg=pg))
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.pg.wait_for_selector(".conv-lista")
+        self.ve(".conv-lista", "ontem às", "05/10 às")
+        self.pg.fill("#busca-conv", "feira")
+        self.pg.wait_for_selector("text=Nenhuma conversa com isso.")
+        busca[0] = "A busca caiu."
+        self.pg.fill("#busca-conv", "mercado")
+        self.viu("A busca caiu.")
+        busca[0] = {"conversas": [lista[0]]}
+        self.pg.click('[data-a="voltar"]')
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.pg.wait_for_selector('.conv-lista [data-v="c1"]')
+
+
 if __name__ == "__main__":
     unittest.main()
