@@ -1084,6 +1084,13 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_timeout(400)
         self.assertEqual(len(pedidos), n)
         self.assertEqual(json.dumps(S.ler_config()["quadro"], sort_keys=True), antes)
+        # o servidor recusa: o erro no lugar da Prévia
+        self.pg.click('#janela [data-a="janela-fechar"]')
+        self.pg.wait_for_function("!document.getElementById('janela')")
+        self.pg.route("**/api/quadro/previa", lambda r: r.fulfill(status=400, content_type="application/json", body=json.dumps({"erro": "Colunas: 1, 2 ou 3."})))
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-previa .qp-erro")
+        self.assertEqual(self.texto("#qd-previa .qp-erro"), "Colunas: 1, 2 ou 3.")
 
     def test_1_47_quadro_de_sensores_da_tela_cheia(self):
         """1.47.0: Configurações › Opções › Tela cheia › Quadro de sensores: as duas listas prontas, o tempo de troca e uma lista

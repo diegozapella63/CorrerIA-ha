@@ -1409,7 +1409,7 @@
     if (!P || (!P.pagina && !P.vazio && !P.erro)) return '<p class="vazio">Abrindo…</p>';
     if (P.erro) return `<p class="vazio qp-erro">${esc(P.erro)}</p>`;
     if (!P.pagina) return nada(P.vazio, qd.pronta ? subLista(qd) : 'Os sensores que você escolher.');
-    return P.pagina.fixo ? nada('', SUB_FIXO[P.pagina.fixo] || '') : cartaoPrevia(P.pagina);
+    return cartaoPrevia(P.pagina);
   }
   const previaLendo = () => !!(S.qdPrev && S.qdPrev.de === S.qd && S.qdPrev.lendo && (S.qdPrev.pagina || S.qdPrev.vazio));
   function pintarPrevia() {
