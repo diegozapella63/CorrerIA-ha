@@ -1615,5 +1615,203 @@ class Copiar(Base):
         self.viu("Toque e segure no texto para copiar")
 
 
+
+class RespostasSemOsCampos(Base):
+    def test_conversa_conversas_memoria_e_erro_sem_corpo(self):
+        """Um servidor de outra versão que responde sem os campos (a conversa, a lista, a Memória da IA): a tela fica com
+        listas vazias, sem erro. O erro sem corpo nenhum vira «Erro 500»."""
+        self.publicar_app()
+        conversas = {"conversas": [{"id": "c1", "titulo": "Ana e a feira", "atualizada": AGORA}]}
+
+        def rotas(pg):
+            self.api("**/api/conversa", post={}, pg=pg)
+            self.api("**/api/conversa/nova", post={}, pg=pg)
+            self.api("**/api/conversa/abrir", post={}, pg=pg)
+            self.api("**/api/conversa/apagar", post={}, pg=pg)
+            self.api("**/api/conversas*", get=conversas, pg=pg)
+            self.api("**/api/lembrancas", get={}, post={}, pg=pg)
+            self.falhar("**/api/dados", erro=None, pg=pg)
+        self.abrir(antes=rotas)
+        self.pg.fill("#ch-txt", "Oi")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_timeout(600)  # a resposta sem as mensagens: a conversa fica vazia
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.pg.wait_for_selector('[data-a="conv-abrir"][data-v="c1"]')
+        self.pg.click('[data-a="conv-abrir"][data-v="c1"]')
+        self.pg.wait_for_selector("#ch-txt")
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.pg.click('[data-a="conv-apagar"][data-v="c1"]')
+        self.viu("Conversa apagada")
+        self.pg.click('[data-a="voltar"]')
+        self.opcoes("apps")
+        self.pg.wait_for_selector("#lembrar-texto")
+        self.pg.fill("#lembrar-texto", "Beto acorda cedo")
+        self.pg.click('[data-a="lembrar-nova"]')
+        self.pg.click('.abas [data-v="dados"]')
+        self.viu("Erro 500")
+
+
+
+class HistoricoDoNavegador(Base):
+    antes_rondas = Rondas.antes_rondas
+
+    def test_entradas_de_uma_tela_que_ja_fechou(self):
+        """O Voltar e o Avançar do navegador chegam a uma entrada de uma tela que já não está aberta: as Rondas ainda não
+        lidas (lê), o editor de uma ronda (as Rondas) e a escolha da ronda (a Conversa). E a ronda feita ontem diz «ontem»."""
+        self.publicar_app()
+        rondas = json.loads(json.dumps(RONDAS))
+        rondas["ultimas_de"]["casa"]["Sala"] = 1
+        self.abrir(antes=lambda pg: self.antes_rondas(pg, rondas))
+        ir = "t => { history.pushState({ tela: t }, ''); history.pushState({ tela: '' }, ''); history.back(); }"
+        self.pg.evaluate(ir, "rondas")
+        self.pg.wait_for_selector(".ronda-card")
+        self.pg.evaluate(ir, "ronda-editor")
+        self.pg.wait_for_selector(".ronda-card")
+        self.assertEqual(self.pg.locator("#janela .janela").count(), 0, "sem o editor aberto, as Rondas")
+        self.pg.evaluate(ir, "ronda-escolha")
+        self.pg.wait_for_selector("#ch-txt")
+        self.pg.click('.cab-bts [data-a="rondas"]')
+        self.ve('[data-a="ronda-ir"][data-onde="Sala"]', "feita ontem")
+
+
+
+class ConfiguracoesComPouco(Base):
+    def test_uso_sem_tipos_casa_de_fora_e_app_que_nao_faz_nada(self):
+        """O Uso da IA de um dia só, sem os tipos e sem as últimas chamadas, sem a lista das IAs; a Casa fora do Home
+        Assistant; um app sem ferramentas, sem conversa e sem arquivos. Depois, o Uso sem nenhum dia: sem o cartão."""
+        def mudar(e):
+            e["apps"] = [{"app": "memoria", "nome": "MemorIA", "assunto": "anotações"}]
+            e["uso_ia"] = {"hoje": {"chamadas": 0}, "semana": {"chamadas": 0}, "mes": {"chamadas": 0}, "dias": [{"dia": "2026-12-01", "chamadas": 0}]}
+            e.pop("ias", None)
+            e.pop("ia", None)
+            e["casa"] = {**(e.get("casa") or {}), "ligado": True, "disponivel": False}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
+        self.aba("apps")
+        self.ve("#uso", "Hoje: 0 chamadas.", "O consumo exato fica no painel do provedor da IA.")
+        self.assertNotIn("Últimas chamadas (", self.pg.inner_text("#uso"))
+        self.assertEqual(self.pg.locator("#apps .app-l small.le").count(), 0, "o app que não faz nada: sem a linha")
+        if self.pg.locator("#casa").count():
+            self.ve("#casa", "Só dentro do Home Assistant.")
+        self.pg.fill("#busca-config", "chamadas")
+        self.pg.wait_for_selector("#uso")
+        self.pg.fill("#busca-config", "")
+
+        def sem_dias(e):
+            e["uso_ia"] = {"hoje": {"chamadas": 0}, "dias": []}
+        self.com_estado(sem_dias)
+        self.aba("apps")
+        self.assertEqual(self.pg.locator("#uso").count(), 0)
+
+
+
+class QuadroNaTelaCheia(Base):
+    PAGINAS = [{"id": "a", "titulo": "Ar", "bloco": "esq_baixo", "estilo": "cartoes", "ic": "snowflake", "colunas": 2, "linhas": []},
+               {"id": "placar", "titulo": "Placar", "bloco": "meio_baixo", "placar": True, "tamanho": "compacto"},
+               {"id": "aseguir", "titulo": "A seguir", "bloco": "meio_cima", "fixo": "aseguir"},
+               {"id": "tempo", "titulo": "Tempo", "bloco": "dir_baixo", "tempo": {"un": "°C", "dias": []}, "linhas": []}]
+
+    def test_o_quadro_ligado_desligado_e_que_falha(self):
+        """O /api/quadro sem as páginas e sem os tempos, desligado e que falha; uma página com o modo, as colunas, o Placar
+        compacto, um fixo e o tempo; a seta de um bloco com um passo que não vale. A tela não quebra e o painel recebe."""
+        respostas = [{"ligado": True}]
+
+        def quadro(route):
+            r = respostas[0]
+            if r is None:
+                return route.fulfill(status=500, json={"erro": "caiu"})
+            route.fulfill(json=r)
+
+        def antes(pg):
+            def mudar(e):
+                e["painel"] = "/api/hassio_ingress/AbC123_-xyz/?painel=1"
+                e["cheia"] = True
+            self.trocar("**/api/estado", mudar, pg)
+            pg.route("**/api/quadro", quadro)
+            pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=T.Tela.PAINEL_FALSO, content_type="text/html"))
+            pg.add_init_script("Element.prototype.requestFullscreen = function () { return Promise.resolve(); };")
+        self.abrir(largura=1440, altura=900, antes=antes)
+
+        def entrar(blocos):
+            self.pg.click('[data-a="cheia"]')
+            self.pg.wait_for_selector("body.cheia #painel", state="attached")
+            self.pg.frame_locator("#painel").locator("body").wait_for(state="attached")
+            fr = self.pg.frame(url=lambda u: "hassio_ingress" in u)
+            fr.evaluate("b => { window.__m = []; addEventListener('message', (e) => __m.push(e.data)); parent.postMessage({ painel: 'pronto', blocos: b, tem: { aseguir: true } }, location.origin); }", blocos)
+            fr.wait_for_function("() => window.__m.some((m) => m && 'blocos' in m)")
+            return fr
+
+        def sair():
+            self.pg.keyboard.press("Escape")
+            self.pg.wait_for_selector("body:not(.cheia)")
+        fr = entrar(2)
+        fr.evaluate("parent.postMessage({ painel: 'quadro', bloco: 'esquerda', passo: 5 }, location.origin)")
+        sair()
+        respostas[0] = {"ligado": False}
+        fr = entrar(9)
+        self.assertIsNone(fr.evaluate("window.__m.filter((m) => m && 'blocos' in m).at(-1).blocos"), "desligado: o painel de sempre")
+        sair()
+        respostas[0] = {"ligado": True, "paginas": self.PAGINAS, "trocas": {"esq_baixo": 30}}
+        fr = entrar(9)
+        fr.wait_for_function("() => window.__m.some((m) => m && m.blocos && m.blocos.esq_baixo)")
+        b = fr.evaluate("window.__m.filter((m) => m && m.blocos && m.blocos.esq_baixo).at(-1).blocos")
+        self.assertEqual((b["esq_baixo"]["estilo"], b["esq_baixo"]["colunas"]), ("cartoes", 2))
+        self.assertEqual(b["meio_baixo"]["tamanho"], "compacto")
+        self.assertEqual(b["meio_cima"]["fixo"], "aseguir")
+        self.assertIn("tempo", b["dir_baixo"])
+        sair()
+        respostas[0] = None
+        fr = entrar(9)
+        # o pedido do painel: vazio não vai; a resposta sem as mensagens e a da IA sem texto
+        self.api("**/api/conversa", post={"mensagens": [{"papel": "eu", "texto": "Liga a luz"}, {"papel": "ia"}]})
+        fr.evaluate("parent.postMessage({ painel: 'pedir' }, location.origin); parent.postMessage({ painel: 'pedir', texto: 'Liga a luz' }, location.origin)")
+        fr.wait_for_function("() => window.__m.some((m) => m && m.pedido && m.pedido.enviando === false)")
+        self.assertEqual(fr.evaluate("window.__m.filter((m) => m && m.pedido).at(-1).pedido.resposta"), "")
+        self.pg.unroute("**/api/conversa")
+        self.api("**/api/conversa", post={})
+        fr.evaluate("parent.postMessage({ painel: 'pedir', texto: 'De novo' }, location.origin)")
+        fr.wait_for_function("() => window.__m.filter((m) => m && m.pedido && m.pedido.enviando === false).length >= 2")
+        sair()
+
+
+
+class EditorDoQuadroComPouco(Base):
+    def test_modelos_de_outra_versao_e_a_busca_que_falha(self):
+        """Um quadro pronto que ainda não está disponível e um que a tela não conhece (sem o ícone dele); sem os tempos dos
+        blocos; a busca de sensores sem a lista, com sensores sem valor nem cômodo, e que falha. O X sem mudança fecha."""
+        respostas = [{}]
+
+        def sensores(route):
+            r = respostas[0]
+            if r is None:
+                return route.fulfill(status=500, json={"erro": "A busca caiu."})
+            route.fulfill(json=r)
+
+        def antes(pg):
+            def mudar(e):
+                q = e["quadro"]
+                q["modelos"] = [{"tipo": "luzes", "nome": "Luzes acesas", "texto": "As luzes", "disponivel": False},
+                                {"tipo": "um_novo", "nome": "Um novo", "texto": "De outra versão", "disponivel": True}]
+                q.pop("trocas", None)
+            self.trocar("**/api/estado", mudar, pg)
+            pg.route("**/api/quadro/sensores*", sensores)
+        self.abrir(antes=antes)
+        self.quadros()
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-editor #qd-pronto")
+        self.assertTrue(self.pg.is_disabled('[data-a="qd-modelo"][data-v="luzes"]'), "o que não está disponível fica apagado")
+        self.pg.fill("#qd-busca", "sala")
+        self.pg.wait_for_timeout(500)
+        respostas[0] = {"sensores": [{"id": "sensor.x", "nome": "Sensor X"}]}
+        self.pg.fill("#qd-busca", "sensor")
+        self.pg.wait_for_selector('[data-a="qd-por"][data-v="sensor.x"]')
+        respostas[0] = None
+        self.pg.fill("#qd-busca", "outro")
+        self.viu("A busca caiu.")
+        self.pg.click('[data-a="qd-modelo"][data-v="um_novo"]')
+        self.pg.click('[data-a="qd-modelo"][data-v=""]')
+        self.pg.click('[data-a="janela-fechar"]')
+        self.pg.wait_for_selector("#janela", state="detached")
+
+
 if __name__ == "__main__":
     unittest.main()
