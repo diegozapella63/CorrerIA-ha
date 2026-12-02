@@ -3,7 +3,9 @@ como chegariam de outra casa, de um app de outra versão ou de um servidor com p
 estado, os Gráficos com o tempo, a energia, o placar e os quadros, as falhas de cada pedido e o aparelho sem
 armazenamento. Pessoas, números e valores inventados (Ana, Beto)."""
 import json
+import os
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 
 from tests import test_tela as T
@@ -1130,6 +1132,57 @@ class Varios(Base):
         self.pg.wait_for_selector("#tema.fechada")
         self.pg.click(".busca-linha .dobrar-tudo")
         self.pg.wait_for_selector("#tema:not(.fechada)")
+
+
+class Chaves(Base):
+    def duas(self, sel, *avisos):
+        """Toca na chave uma vez por aviso esperado (liga e desliga, ou o contrário)."""
+        for a in avisos:
+            self.pg.click(sel)
+            self.viu(a)
+
+    def vezes(self, sel, n):
+        """Toca n vezes, cada uma esperando o aviso seguinte."""
+        for _ in range(n):
+            antes = self.pg.evaluate("(window.__avisos || []).length")
+            self.pg.click(sel)
+            self.pg.wait_for_function("n => (window.__avisos || []).length > n", arg=antes)
+
+    def test_cada_chave_liga_e_desliga(self):
+        """Cada chave das Configurações liga e desliga de novo, com o aviso de cada vez: a Casa, o WhatsApp, o conector, o
+        Resumo do dia e o da semana (com quem recebe), as Rondas, os Quadros, a
+        Tela cheia e o Quadro no painel."""
+        self.publicar_app()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "CronologIA", "nome": "CronologIA", "versao": "1.95.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        gente = {"pessoas": [{"id": "person.ana", "nome": "Ana", "celular": True, "eu": True}]}
+        p = mock.patch.object(S, "pessoas_do_aviso", lambda u: gente)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(S.salvar_config, {"resumo": False, "resumo_semana": False, "resumo_para": [], "ronda_para": [], "ronda_aviso": False, "rondas_on": False, "cheia": False, "quadros_on": False, "casa": True, "whatsapp": False, "mcp": False})
+        self.abrir()
+        self.opcoes("apps")
+        self.duas('[data-a="casa"]', "Casa desligada", "Casa ligada")
+        self.pg.click('.abas [data-v="whatsapp"]')
+        self.duas('[data-a="whatsapp"]', "WhatsApp ligado", "WhatsApp desligado")
+        self.pg.click('.abas [data-v="mcp"]')
+        self.duas('[data-a="mcp"]', "Conector ligado", "Conector desligado")
+        self.pg.click('.abas [data-v="opcoes"]')
+        self.pg.wait_for_selector('.abas [data-v="opcoes"].on')
+        self.duas('[data-a="resumo-dia"]', "Resumo do dia ligado")
+        self.duas('[data-a="resumo-semana"]', "Resumo da semana ligado", "Resumo da semana desligado")
+        p = '#resumo-aviso [data-a="resumo-pessoa"]'
+        self.pg.click(p)
+        self.pg.wait_for_selector(p + '[aria-pressed="true"]')
+        self.pg.click(p)
+        self.pg.wait_for_selector(p + '[aria-pressed="false"]')
+        self.duas('[data-a="resumo-dia"]', "Resumo do dia desligado")
+        self.vezes('[data-a="rondas-ligar"]', 2)  # liga e desliga (as rondas valem com a IA do Home Assistant)
+        for sel in ('[data-a="quadros-ligar"]', '[data-a="cheia-ligar"]'):  # ligados, para o Quadro no painel aparecer
+            self.vezes(sel, 2 if self.pg.get_attribute(sel, "aria-checked") == "true" else 1)
+        self.vezes('[data-a="qd-ligar"]', 2)
+        self.duas('[data-a="cheia-ligar"]', "Tela cheia desligada")
 
 
 class Copiar(Base):
