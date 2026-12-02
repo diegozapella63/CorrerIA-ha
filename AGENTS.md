@@ -342,3 +342,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.87.1 (achado na Prévia da 1.83.0): uma `pronta` que não é texto (um número, uma lista, um objeto) dava 500 no `quadro_previa` e no `quadro.conferir` (o `in` de um dicionário com uma chave que não se compara); os dois respondem «Esse quadro pronto não existe.» (400). Teste: o `test_o_que_nao_vale` do `TestPrevia183`.
 
 1.87.2: no `IC`, o `door-open` (o Cômodo do InventarIA 1.141.0), o `notebook`, o `notebook-text` e o `tag` (o MemorIA 1.74.0). Teste: `tests/test_icones_dos_novos.py` (cada `ic` que os apps mandam nos `novos` existe no `IC`; um app novo, um ícone novo, entra na lista `DOS_APPS`).
+
+1.88.0 (a sobra da 1.83.0: "a Prévia não se atualiza sozinha com o tempo"): no `agendarPrevia`, depois de cada resposta, o `previaViva` pede de novo em `PREVIA_VIVA_MS` (30 s; o `window.CORRERIA_PREVIA_VIVA` troca nos testes) se a janela e a lista são as mesmas (o `sig` zerado força o pedido); mudou ou fechou, o pedido seguinte não vem. Teste: `test_1_88_a_previa_pede_de_novo_com_o_tempo`.

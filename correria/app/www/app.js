@@ -1389,6 +1389,9 @@
      seguir, Depois, Tarefas do dia, a folha do MemorIA) mostra só a frase do que é (SUB_FIXO), sem pedir. No computador, a
      Prévia é a coluna da direita, parada enquanto a janela rola; no celular, o primeiro campo da janela, que fecha pelo título. */
   const PREVIA_MS = 300;
+  // 1.88.0: com a janela aberta e sem mudança, a Prévia pede de novo de tempos em tempos (os sensores e os apps mudam com o tempo)
+  const PREVIA_VIVA_MS = window.CORRERIA_PREVIA_VIVA || 30000;
+  let previaViva = 0;
   const listaDoEditor = qd => ({ nome: String(qd.nome || '').trim(), ...(qd.pronta ? { pronta: qd.pronta } : {}),
     sensores: qd.pronta && qd.modo !== 'escolher' ? [] : qd.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })),
     ...(SEM_ESTILO.includes(qd.pronta) ? {} : { estilo: qd.estilo, colunas: qd.colunas }),  // 1.73.0 (o servidor guarda só o que não é o de início)
@@ -1407,6 +1410,8 @@
       if (!S.qdPrev || S.qdPrev.de !== S.qd || S.qdPrev.sig !== sig) return;  // mudou de novo (ou fechou): vale o pedido seguinte
       S.qdPrev = { de: qd, sig, pagina: r.pagina || null, vazio: r.vazio || '', erro: r.erro || '' };
       pintarPrevia();
+      clearTimeout(previaViva);
+      previaViva = setTimeout(() => { if (S.qd === qd && S.qdPrev && S.qdPrev.de === qd && S.qdPrev.sig === sig) { S.qdPrev.sig = ''; agendarPrevia(); } }, PREVIA_VIVA_MS);
     }, P ? PREVIA_MS : 0);
   }
   function cartaoPrevia(p) {

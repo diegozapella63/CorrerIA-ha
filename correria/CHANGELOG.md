@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.88.0
+
+- A **Prévia** da janela do quadro se atualiza sozinha a cada 30 segundos enquanto a janela está aberta: os sensores e os apps mudam com o tempo.
+
 ## 1.87.2
 
 - No menu do **Adicionar**, a Folha, o Bloco e a Categoria do MemorIA e o Cômodo do InventarIA aparecem com o ícone deles. Antes, apareciam com o ícone do app.

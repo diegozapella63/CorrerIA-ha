@@ -974,6 +974,26 @@ class Tela(unittest.TestCase):
             self.pg.wait_for_timeout(100)
             self.assertEqual((self.pg.evaluate(rolagem), self.pg.locator(bt).bounding_box()["y"]), (antes, topo), v)
 
+    def test_1_88_a_previa_pede_de_novo_com_o_tempo(self):
+        """1.88.0 (a sobra da 1.83.0: "a Prévia não se atualiza sozinha com o tempo"): com a janela do quadro aberta e nada
+        mudando, a Prévia pede de novo a cada PREVIA_VIVA_MS (30 s; aqui, 400 ms); fechada a janela, para."""
+        pedidos = []
+        self.pg = None
+        self.abrir(tema="light")
+        self.pg.add_init_script("window.CORRERIA_PREVIA_VIVA = 400")
+        self.recarregar()
+        self.pg.on("request", lambda r: pedidos.append(1) if r.url.endswith("/api/quadro/previa") else None)
+        self.quadros()
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-previa .qp-nada")
+        self.pg.wait_for_timeout(1500)
+        self.assertGreaterEqual(len(pedidos), 3, f"a Prévia pediu de novo, sem mudança ({len(pedidos)})")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#janela .janela", state="detached")
+        n = len(pedidos)
+        self.pg.wait_for_timeout(1000)
+        self.assertEqual(len(pedidos), n, "fechada a janela, para")
+
     def test_1_83_a_previa_do_item_na_janela_do_quadro(self):
         """1.83.0 (o dono: "como podemos criar um modo de prévisualização dos itens dos quadros? pq hoje para cada alteração que
         faço nos quadros, preciso fechar tudo e ir para tela cheia… deveria ter no lado direito uma pré-visualização, não do
