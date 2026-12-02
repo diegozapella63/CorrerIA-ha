@@ -534,7 +534,7 @@ class EditorDoQuadro(Base):
         self.abrir(antes=self.sensores)
         self.quadros()
         self.pg.wait_for_selector("#qd-esq_cima")
-        self.ve("#qd-meio_meio", "Nenhum quadro neste bloco.")
+        self.ve("#qd-dir_baixo", "Nenhum quadro neste bloco.")  # 1.84.0: o Acontecendo agora começa no do meio
         self.pg.click('#qd-dir_meio [data-a="qd-bloco-dobra"]')
         self.pg.wait_for_selector("#qd-dir_meio.fechado")
         self.pg.click('#qd-esq_baixo [data-a="qd-tempo"][data-v="30"]')
