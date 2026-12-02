@@ -769,5 +769,215 @@ class Rondas(Base):
         self.viu("Aviso depois de 20 dias sem ronda")
 
 
+def editor(avancado=True):
+    etapa_ = lambda de, app, grupo, titulo, pergunta, ligada=True, **kw: {"de": de, "app": app, "nome_app": app, "grupo": grupo, "titulo": titulo, "pergunta": pergunta, "le": True, "ligada": ligada, **kw}
+    return {"avancado": avancado, "comodos": ["Sala", "Quarto", "Quarto de hóspedes"], "max": {"etapas": 3, "pergunta": 120, "pedido": 400, "quando": 160},
+            "rondas": [{"id": "casa", "nome": "Ronda da casa", "resumo": "Os cômodos", "onde": True, "minha": False, "mudada": True, "etapas": [
+                dict(etapa_("casa.arrumar", "ResolvIA", "Tarefas", "Arrumar", "Algo para arrumar?"), id="e1", quando="", pedido=""),
+                dict(etapa_("casa.velha", "EconomIA", "Compras", "Mercado", "Falta algo?", ligada=False), id="e2", quando="", pedido="")]}],
+            "catalogo": [etapa_("casa.arrumar", "ResolvIA", "Tarefas", "Arrumar", "Algo para arrumar?"),
+                         etapa_("mais.luzes", "Casa", "Luzes", "Acesas", "Alguma luz ficou acesa?"),
+                         etapa_("mais.tempo", "Casa", "Tempo", "Hoje", "Vai chover hoje?"),
+                         etapa_("mais.fora", "MemorIA", "Notas", "Velhas", "Alguma nota velha?", ligada=False)],
+            "leituras": [{"id": "resolvia_tarefas", "nome_app": "ResolvIA", "titulo": "Tarefas"}]}
+
+
+class EditorDaRonda(Base):
+    def test_editar_uma_ronda_mudada(self):
+        """Mais › Rondas › Editar: a etapa de um app desligado fica guardada sem aparecer; Por cômodo abre o Quando perguntar,
+        que diz o que entendeu (só, não, nenhum cômodo); o Adicionar etapa põe e tira (até o máximo), um grupo fecha pelo
+        nome, a Etapa livre do modo avançado entra; o Salvar recusa sem nome e mostra o erro do servidor em cima dele; a
+        ronda mudada volta ao original."""
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        salvos = []
+
+        def post(r):
+            corpo = json.loads(r.post_data)
+            salvos.append(corpo)
+            if corpo["acao"] == "salvar" and len([x for x in salvos if x["acao"] == "salvar"]) == 1:
+                return "Cada etapa precisa de uma pergunta."
+            return editor()
+        self.abrir(antes=lambda pg: (self.api("**/api/rondas", get=RONDAS, pg=pg), self.api("**/api/rondas/editor", get=editor(), post=post, pg=pg)))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.click('[data-a="rd-editar"][data-v="casa"]')
+        self.pg.wait_for_selector("#janela #rd-etapas")
+        self.assertEqual(self.pg.locator("#janela .rd-etapa").count(), 1, "a etapa do app desligado não aparece")
+        self.assertEqual(self.pg.locator("#janela [data-rd-q]").count(), 1, "Por cômodo: o Quando perguntar")
+        self.pg.fill("#rd-q-0", "não perguntar no quarto de hóspedes")
+        self.assertEqual(self.texto('[data-rd-diz="0"]'), "Não pergunta em: Quarto de hóspedes.")
+        self.pg.fill("#rd-q-0", "só na sala")
+        self.assertEqual(self.texto('[data-rd-diz="0"]'), "Só pergunta em: Sala.")
+        self.pg.fill("#rd-q-0", "na varanda")
+        self.assertEqual(self.texto('[data-rd-diz="0"]'), "Nenhum cômodo reconhecido.")
+        self.pg.fill("#rd-l-0", "Conte as tarefas de arrumar")
+        self.pg.click('#janela [data-a="rd-onde"]')
+        self.assertEqual(self.pg.locator("#janela [data-rd-q]").count(), 0, "sem cômodo, sem o Quando perguntar")
+        self.pg.click('#janela [data-a="rd-abrir-add"]')
+        self.pg.click('#janela [data-a="rd-add"][data-v="mais.luzes"]')
+        self.viu("Etapa adicionada")
+        self.pg.click('#janela [data-a="rd-add"][data-v="mais.tempo"]')
+        self.viu("Uma ronda tem até 3 etapas.")
+        self.pg.click('#janela [data-a="rd-add"][data-v="mais.luzes"]')
+        self.viu("Etapa tirada")
+        self.pg.click('#janela [data-a="rd-app-dobra"][data-v="Casa"]')
+        self.pg.wait_for_selector('#janela .rd-app.fechado')
+        self.pg.click('#janela [data-a="rd-add-livre"]')
+        self.assertEqual(self.pg.locator("#janela .rd-etapa").count(), 2, "a etapa livre entrou")
+        self.pg.click('#janela .rd-etapa:last-child [data-a="rd-tira"]')
+        self.assertEqual(self.pg.locator("#janela .rd-etapa").count(), 1)
+        self.pg.fill("#rd-nome", "")
+        self.pg.click('#janela [data-a="rd-salvar"]')
+        self.viu("Dê um nome à ronda.")
+        self.assertEqual(self.pg.get_attribute("#rd-nome", "aria-invalid"), "true")
+        self.pg.fill("#rd-nome", "Ronda da casa toda")
+        self.pg.click('#janela [data-a="rd-salvar"]')
+        self.pg.wait_for_selector("#janela .rd-erro")
+        self.ve("#janela .rd-erro", "Cada etapa precisa de uma pergunta.")
+        self.assertEqual(salvos[-1]["ronda"]["etapas"][0]["pedido"], "Conte as tarefas de arrumar")
+        self.assertEqual(len(salvos[-1]["ronda"]["etapas"]), 2, "a etapa escondida vai junto")
+        self.pg.click('#janela [data-a="rd-salvar"]')
+        self.viu("Ronda salva")
+        self.pg.wait_for_selector("#janela", state="detached")
+        self.pg.click('[data-a="rd-editar"][data-v="casa"]')
+        self.pg.click('#janela [data-a="dados-pedir"][data-v="rd-fim"]')
+        self.ve("#janela .dados-conf", "Voltar esta ronda ao que era?")
+        self.pg.click('#janela [data-a="rd-apagar"]')
+        self.viu("Ronda como era")
+        self.assertEqual(salvos[-1], {"acao": "restaurar", "id": "casa"})
+
+    def test_modo_avancado_nas_opcoes(self):
+        """Configurações › Opções › Rondas: o Modo avançado liga e desliga pelo servidor; a resposta que falha avisa."""
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        vezes = []
+
+        def post(r):
+            vezes.append(json.loads(r.post_data))
+            return editor(avancado=json.loads(r.post_data).get("liga")) if len(vezes) == 1 else "O servidor recusou."
+        self.abrir(antes=lambda pg: (self.api("**/api/rondas", get=RONDAS, pg=pg), self.api("**/api/rondas/editor", get=editor(avancado=False), post=post, pg=pg),
+                                     self.trocar("**/api/estado", lambda e: e.update(rondas={**(e.get("rondas") or {}), "ligado": True, "escolha": True}), pg)))
+        self.opcoes("opcoes")
+        self.pg.click('[data-a="rd-avancado"]')
+        self.viu("Modo avançado ligado")
+        self.assertEqual(vezes[0], {"acao": "avancado", "liga": True})
+        self.pg.click('[data-a="rd-avancado"]')
+        self.viu("O servidor recusou.")
+
+
+class Teclado(Base):
+    def test_teclas_na_conversa_e_nos_titulos(self):
+        """Ctrl+Espaço põe o cursor na caixa; o Enter e o Espaço num título fecham a seção; no Editar perguntas, o Enter na
+        nova pergunta põe ela, e o Enter numa pergunta mudada sai do campo."""
+        self.publicar_app()
+        self.abrir()
+        self.pg.locator("body").press("Control+Space")
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "ch-txt")
+        self.pg.click('[data-a="ch-ed-abrir"]')
+        self.pg.fill("#ch-ed-txt", "Uma pergunta nova?")
+        self.pg.press("#ch-ed-txt", "Enter")
+        self.pg.wait_for_selector('.ch-ed-txt:has-text("Uma pergunta nova?")', state="attached")
+        self.pg.focus("#ch-ed-q-0")
+        self.pg.press("#ch-ed-q-0", "Enter")
+        self.assertNotEqual(self.pg.evaluate("document.activeElement.id"), "ch-ed-q-0", "o Enter sai do campo")
+        self.pg.click('[data-a="ch-ed-pronto"]')
+        self.opcoes("aparencia")
+        self.pg.focus("#tema .rot")
+        self.pg.keyboard.press("Enter")
+        self.pg.wait_for_selector("#tema.fechada")
+        self.pg.keyboard.press(" ")
+        self.pg.wait_for_selector("#tema:not(.fechada)")
+
+
+class CameraEMicrofone(Base):
+    MIC = """window.__erro = '';
+      if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async (c) => {
+        if (window.__erro === 'sem') throw Object.assign(new Error('sem'), { name: 'NoApi' });
+        if (window.__erro) throw new DOMException('não deu', window.__erro);
+        const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };"""
+
+    def test_cada_erro_do_microfone_e_da_camera(self):
+        """O Falar da Conversa: cada erro do microfone vira o aviso dele; ouvindo, o Cancelar para. A câmera: sem permissão e
+        outro erro dizem o porquê e oferecem escolher a foto; sem a câmera no navegador, também."""
+        def antes(pg):
+            pg.add_init_script(self.MIC)
+            self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}, apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg"]}]), pg)
+        self.abrir(antes=antes)
+        for nome, aviso in (("NotAllowedError", "O microfone está bloqueado."), ("NotFoundError", "Não achei um microfone neste aparelho."),
+                            ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone (não deu)."),
+                            ("sem", "Este navegador não deixa usar o microfone aqui.")):
+            self.pg.evaluate("n => { window.__erro = n; window.__avisos = []; }", nome)
+            self.pg.click('[data-a="ch-falar"]')
+            self.pg.wait_for_function("t => (window.__avisos || []).some(a => a.startsWith(t))", arg=aviso)
+        self.pg.evaluate("window.__erro = ''")
+        self.pg.click('[data-a="ch-falar"]')
+        self.pg.wait_for_selector('[data-a="ch-falar-x"]')
+        self.pg.click('[data-a="ch-falar-x"]')
+        self.pg.wait_for_selector('[data-a="ch-falar-x"]', state="detached")
+        for nome, msg in (("NotAllowedError", "Sem permissão para usar a câmera."), ("OutroErro", "Não deu para abrir a câmera.")):
+            self.pg.evaluate("n => { window.__erro = n; }", nome)
+            self.pg.click('[data-a="ch-menu"]')
+            self.pg.click('[data-a="ch-camera"]')
+            self.pg.wait_for_selector("#camera .cam-msg")
+            self.ve("#camera .cam-msg", msg)
+            self.assertTrue(self.pg.evaluate("!!window.CORRERIA_TESTE.CAM"), "a câmera está aberta")
+            self.pg.click('#camera [data-a="cam-fechar"]')
+            self.pg.wait_for_selector("#camera", state="detached")
+        self.pg.evaluate("Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })")
+        self.pg.click('[data-a="ch-menu"]')
+        self.pg.click('[data-a="ch-camera"]')
+        self.ve("#camera .cam-msg", "Este navegador não deixa usar a câmera aqui.")
+        with self.pg.expect_file_chooser():
+            self.pg.click('#camera [data-a="cam-galeria"]')
+        self.pg.wait_for_selector("#camera", state="detached")
+
+
+class Conversas(Base):
+    def test_procurar_apagar_e_apagar_todas(self):
+        """A lista das conversas: procurar acha no servidor (o trecho da mensagem), uma achada sai pela lixeira, nenhuma com
+        isso diz; o Apagar todas pede a confirmação; abrir uma que sumiu avisa e lê a lista de novo."""
+        lista = [{"id": "c1", "titulo": "Contas do mês", "atualizada": AGORA, "mensagens": 1, "aberta": True},
+                 {"id": "c2", "titulo": "Viagem", "atualizada": "2026-11-20T10:00:00-03:00", "mensagens": 3}]
+
+        def conversas(r):
+            q = (r.url.split("q=") + [""])[1]
+            if q == "nada":
+                return {"conversas": []}
+            if q:
+                return {"conversas": [dict(lista[1], trecho="…passagem de ônibus…")]}
+            return {"conversas": lista}
+        self.abrir(antes=lambda pg: (self.api("**/api/conversas*", get=conversas, pg=pg), self.api("**/api/conversa/apagar", post={"mensagens": [], "conversa": "c1", "conversas": lista[:1]}, pg=pg),
+                                     self.api("**/api/conversa/abrir", post="Essa conversa não existe mais.", pg=pg), self.api("**/api/conversa/apagar-todas", post={"mensagens": [], "conversas": []}, pg=pg)))
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.pg.wait_for_selector(".conv-lista")
+        self.ve(".conv-lista", "Contas do mês", "1 mensagem · aberta", "Viagem", "3 mensagens")
+        self.pg.fill("#busca-conv", "nada")
+        self.pg.wait_for_selector("text=Nenhuma conversa com isso.")
+        self.pg.fill("#busca-conv", "onibus")
+        self.pg.wait_for_selector(".conv-trecho")
+        self.pg.click('[data-a="conv-apagar"][data-v="c2"]')
+        self.viu("Conversa apagada")
+        self.pg.wait_for_selector(".conv-trecho", state="detached")
+        self.pg.click('[data-a="busca-limpar"][data-v="conv"]')
+        self.pg.click('[data-a="conv-abrir"][data-v="c1"]')
+        self.viu("Essa conversa não existe mais.")
+        self.pg.click('[data-a="dados-pedir"][data-v="conv-todas"]')
+        self.ve(".dados-conf", "Apagar as 2 conversas?")  # a lista lida de novo, depois do abrir que falhou
+        self.pg.click('[data-a="conv-apagar-todas"]')
+        self.viu("Conversas apagadas")
+
+
+class Copiar(Base):
+    def test_copiar_sem_a_area_de_transferencia(self):
+        """Em http, sem a área de transferência: o Copiar seleciona o texto e diz como copiar."""
+        self.abrir(antes=lambda pg: pg.add_init_script("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })"))
+        self.opcoes("whatsapp")
+        self.pg.click('[data-a="whatsapp"]')
+        self.pg.wait_for_selector('[data-a="copiar"][data-v="f-verif"]')
+        self.pg.click('[data-a="copiar"][data-v="f-verif"]')
+        self.viu("Toque e segure no texto para copiar")
+
+
 if __name__ == "__main__":
     unittest.main()
