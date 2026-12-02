@@ -1320,6 +1320,40 @@ class RecusasEArquivos(Base):
         self.viu("Recusado: conversa/apagar-todas.")
 
 
+class CameraAoVivo(Base):
+    CAM = """window.__lenta = 0; navigator.vibrate = () => { throw new Error('sem vibração'); };
+      HTMLMediaElement.prototype.play = function () { return Promise.reject(new Error('sem som')); };
+      navigator.mediaDevices.getUserMedia = async () => { if (window.__lenta) await new Promise(r => setTimeout(r, window.__lenta));
+        const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 64, 48); return c.captureStream(); };"""
+
+    def test_fechar_antes_de_abrir_e_a_foto_sem_vibrar(self):
+        """A câmera fechada antes de abrir não fica ligada; o vídeo que não toca sozinho e o celular sem vibração não impedem a
+        foto: ela vai para a caixa da Conversa."""
+        def antes(pg):
+            pg.add_init_script(self.CAM)
+            self.trocar("**/api/estado", lambda e: e.update(apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg"]}]), pg)
+        self.abrir(antes=antes)
+        self.pg.evaluate("window.__lenta = 500")
+        self.pg.click('[data-a="ch-menu"]')
+        self.pg.click('[data-a="ch-camera"]')
+        self.pg.wait_for_selector("#camera")
+        self.pg.click('#camera [data-a="cam-fechar"]')
+        self.pg.wait_for_selector("#camera", state="detached")
+        self.pg.wait_for_timeout(700)
+        self.assertEqual(self.pg.locator("#camera").count(), 0, "não abriu depois de fechada")
+        self.pg.evaluate("window.__lenta = 0")
+        self.pg.click('[data-a="ch-menu"]')
+        self.pg.click('[data-a="ch-camera"]')
+        self.pg.wait_for_selector('#camera [data-a="cam-foto"]:not([disabled])')
+        self.pg.evaluate("Object.defineProperty(document.querySelector('#camera video'), 'videoWidth', { configurable: true, get: () => 0 })")
+        self.pg.click('#camera [data-a="cam-foto"]')  # sem o primeiro quadro do vídeo, ainda não fotografa
+        self.assertEqual(self.pg.locator("#camera").count(), 1)
+        self.pg.evaluate("Object.defineProperty(document.querySelector('#camera video'), 'videoWidth', { configurable: true, get: () => 64 }); Object.defineProperty(document.querySelector('#camera video'), 'videoHeight', { get: () => 48 })")
+        self.pg.click('#camera [data-a="cam-foto"]')
+        self.pg.wait_for_selector("#camera", state="detached")
+        self.pg.wait_for_selector("text=Foto ")
+
+
 class Conversas(Base):
     def test_procurar_apagar_e_apagar_todas(self):
         """A lista das conversas: procurar acha no servidor (o trecho da mensagem), uma achada sai pela lixeira, nenhuma com
