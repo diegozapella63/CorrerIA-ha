@@ -1222,6 +1222,46 @@ class PedidosDoPainel(Base):
         self.assertFalse(any(p.get("texto") == "" for p in fr.evaluate("window.__p")), "o vazio não foi")
 
 
+class DeslizarEntreConversas(Base):
+    DESLIZA = """([dx, sel]) => { const alvo = document.querySelector(sel || '#ch-lista') || document.body;
+      const t = x => new Touch({ identifier: 1, target: alvo, clientX: x, clientY: 300 });
+      alvo.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(200)], changedTouches: [t(200)] }));
+      alvo.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(200 + dx)] })); }"""
+
+    def test_deslizar_que_falha_que_espera_e_sem_animacao(self):
+        """Deslizar o dedo para trocar de conversa (sem a animação, com o reduzir movimento): o abrir que o servidor recusa
+        avisa e lê a lista de novo; um segundo deslize antes da resposta não faz nada; a resposta sem as partes vale; no fim
+        da lista, nada; o deslize que começa numa faixa que rola para o lado e o toque cancelado não trocam."""
+        self.publicar_app()
+        abertos, presos = [], []
+        lista = {"conversas": [{"id": "c1", "titulo": "Contas", "atualizada": AGORA, "mensagens": 1}, {"id": "c2", "titulo": "Viagem", "atualizada": AGORA, "mensagens": 2}]}
+
+        def abrir(route):
+            abertos.append(1)
+            if len(abertos) == 1:
+                return route.fulfill(status=500, json={"erro": "Essa conversa sumiu."})
+            presos.append(route)
+        self.abrir(has_touch=True, reduced_motion="reduce", antes=lambda pg: (self.responder("**/api/conversas*", lista, pg), pg.route("**/api/conversa/abrir", abrir)))
+        self.pg.wait_for_selector("#ch-lista", state="attached")
+        self.pg.evaluate(self.DESLIZA, [-120, None])
+        self.viu("Essa conversa sumiu.")
+        self.pg.evaluate(self.DESLIZA, [-120, None])
+        while not presos:
+            self.pg.wait_for_timeout(50)
+        self.pg.evaluate(self.DESLIZA, [-120, None])  # ainda trocando: nada
+        self.assertEqual(len(abertos), 2)
+        presos.pop().fulfill(json={})
+        self.pg.wait_for_timeout(200)
+        self.pg.evaluate(self.DESLIZA, [120, None])  # para trás da primeira: o fim da lista
+        self.pg.evaluate("""() => { const d = document.createElement('div'); d.id = 'faixa'; d.style.cssText = 'overflow-x:auto;width:100px';
+            d.innerHTML = '<div style="width:600px;height:20px">faixa</div>'; document.querySelector('#app').appendChild(d); }""")
+        self.pg.evaluate(self.DESLIZA, [-120, "#faixa > div"])
+        self.pg.evaluate("document.dispatchEvent(new TouchEvent('touchcancel'))")
+        self.pg.wait_for_timeout(200)
+        self.assertEqual(len(abertos), 2, "a faixa que rola e o toque cancelado não trocam")
+        self.assertEqual(self.erros, [])
+
+
 class RecusasEArquivos(Base):
     RECUSA = ("dados/backup", "lembrancas", "conversa/nova", "conversa/apagar", "conversa/apagar-todas")
 
