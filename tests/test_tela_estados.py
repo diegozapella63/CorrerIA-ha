@@ -1091,7 +1091,7 @@ class Integracoes(Base):
 
 
 class EstadoIncompleto(Base):
-    FORA = ("webhook", "ia", "ias", "fala", "fala_tela", "casa", "resumo", "aparencia", "apps_desligados", "uso_ia", "sensores")
+    FORA = ("webhook", "ia", "ias", "fala", "fala_tela", "casa", "resumo", "aparencia", "apps_desligados", "uso_ia", "sensores", "mcp", "rondas", "quadro", "versao")
 
     def test_cada_tela_sem_as_partes_que_faltam(self):
         """Um servidor que manda o estado sem várias partes (de outra versão ou com um problema): cada aba das
@@ -1102,6 +1102,8 @@ class EstadoIncompleto(Base):
             e["apps"] = [{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "erro": "não respondeu"},
                          {"app": "resolvia", "nome": "ResolvIA", "assunto": "tarefas", "ferramentas": True, "anexos": ["image/jpeg"]}]
             e["recolher"] = 7
+            e["painel"] = "/api/hassio_ingress/AbC123_-xyz/?painel=1"
+            e["cheia"] = True
             e["apagar_dias"] = 12
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
         self.opcoes()
@@ -1111,6 +1113,11 @@ class EstadoIncompleto(Base):
                 self.pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
         self.pg.click('.abas [data-v="apps"]')
         self.assertIn("ResolvIA", self.pg.inner_text("#app"))
+        self.pg.go_back()
+        self.pg.wait_for_selector(".mais-menu")
+        self.assertIn("CorrerIA", self.pg.inner_text(".mais-ver"))
+        self.pg.click('.mais-menu [data-a="opcoes"]')
+        self.pg.wait_for_selector(".abas")
         # as chaves também valem sem a parte delas no estado (a resposta do servidor traz o estado inteiro)
         self.pg.click('.abas [data-v="aparencia"]')
         espera = self.pg.evaluate("(window.__avisos || []).length")
