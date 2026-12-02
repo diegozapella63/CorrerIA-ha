@@ -1413,6 +1413,7 @@ class TestHttps(Base):
                 pedir(url.replace("https", "http"))  # sem TLS numa porta https: não responde
             self.assertEqual(S.estado()["webhook"]["certificado"], "fullchain.pem")
             self.assertTrue(S.estado()["webhook"]["https"])
+
             # o Duck DNS renovou: o certificado novo vale sem reiniciar
             antes = hook._ctx
             time.sleep(0.05)
@@ -1795,6 +1796,30 @@ class TestCasosRaros(Base):
             S.main()
         self.assertEqual(subidos, [(("0.0.0.0", S.PORTA_WEBHOOK), S.Webhook), (("0.0.0.0", S.PORTA), S.Tela)])
         self.assertIn(f"CorrerIA {S.VERSAO}", str(log.call_args_list[-1]))
+
+
+class TestGravarJuntos(Base):
+    def test_duas_gravacoes_ao_mesmo_tempo(self):
+        """1.88.1: o GitHub caiu no os.replace do config.json (o .tmp de nome só, trocado por outra gravação)."""
+        erros = []
+
+        def gravar(n):
+            try:
+                for i in range(20):
+                    S.gravar_arquivo(S.CONFIG_ARQ, json.dumps({"n": n, "i": i}))
+            except OSError as e:  # pragma: no cover - era o erro
+                erros.append(e)
+        fios = [threading.Thread(target=gravar, args=(n,)) for n in range(6)]
+        for f in fios:
+            f.start()
+        for f in fios:
+            f.join()
+        self.assertEqual(erros, [])
+        with open(S.CONFIG_ARQ, encoding="utf-8") as f:
+            self.assertEqual(set(json.load(f)), {"n", "i"})
+        pasta = os.path.dirname(S.CONFIG_ARQ)
+        self.assertEqual([x for x in os.listdir(pasta) if x.endswith(".tmp")], [], "nenhum temporário sobra")
+
 
 
 if __name__ == "__main__":

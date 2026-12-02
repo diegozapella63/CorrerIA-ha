@@ -103,17 +103,23 @@ def agora_iso():
     return datetime.now().isoformat(timespec="seconds")
 
 
+_GRAVANDO = threading.RLock()
+
+
 def gravar_arquivo(caminho, conteudo):
     if os.path.basename(caminho) in copias.ARQUIVOS and os.path.dirname(os.path.abspath(caminho)) == os.path.abspath(DATA_DIR):
         versao_automatica()  # 1.54.0: a cópia de antes desta mudança, de 10 em 10 minutos de uso
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
-    tmp = caminho + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(conteudo)
-        f.flush()
-        os.fsync(f.fileno())
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, caminho)
+    # 1.88.1: um temporário por gravação; com um nome só, duas gravações ao mesmo tempo (o config.json lido por dois
+    # pedidos) trocavam o arquivo uma da outra e a segunda caía no os.replace (FileNotFoundError)
+    tmp = f"{caminho}.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(3)}.tmp"
+    with _GRAVANDO:  # e uma de cada vez: inteira, a última vale
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(conteudo)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, caminho)
 
 
 def ler_json(caminho):

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.88.1
+
+- Duas gravações das configurações ao mesmo tempo já não falham: uma delas podia dar erro e a mudança se perdia.
+
 ## 1.88.0
 
 - A **Prévia** da janela do quadro se atualiza sozinha a cada 30 segundos enquanto a janela está aberta: os sensores e os apps mudam com o tempo.
