@@ -3130,7 +3130,8 @@
     if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
     if (el.dataset.f) S.form[el.dataset.f] = el.value;
     if (el.id === 'ch-ed-txt' && S.ch.editando) S.ch.editando.rascunho = el.value;
-    if (S.qd && el.id === 'qd-nome') { S.qd.nome = el.value; S.qd.falta = false; agendarPrevia(); pintarPrevia(); }  // 1.47.0: a lista do Quadro que se edita; 1.83.0: e a Prévia
+    if (S.qd && el.id === 'qd-nome') { S.qd.nome = el.value; S.qd.falta = false; }  // 1.47.0: a lista do Quadro que se edita
+    if (S.qd && el.id === 'qd-nome') { agendarPrevia(); pintarPrevia(); }  // 1.83.0: e a Prévia (o nome é o título dela)
     if (S.qd && el.id === 'qd-busca') { S.qdBusca = el.value; buscarSensores(el.value); }
     if (S.ed) {  // 1.30.0: o editor das rondas guarda o que se escreve (a tela é refeita a cada toque)
       if (el.id === 'rd-nome') { S.ed.nome = el.value; S.ed.falta = false; }
