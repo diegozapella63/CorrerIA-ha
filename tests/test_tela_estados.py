@@ -542,6 +542,34 @@ class EditorDoQuadro(Base):
         self.aviso("Quadro apagado")
         self.assertNotIn("Temperaturas", [l["nome"] for l in S.ler_config()["quadro"]["listas"]])
 
+    def test_linhas_depois_de_cartoes_a_pergunta_e_o_teclado(self):
+        """No Novo quadro: Linhas depois de Cartões volta a 1 coluna; o título de um campo fecha e abre pelo Enter e pelo
+        Espaço; mudou e o Esc pergunta; o Esc de novo fecha só a pergunta e continua editando; o Descartar fecha."""
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        self.pg.click('[data-a="qd-nova"]')
+        self.pg.wait_for_selector("#qd-editor #qd-pronto")
+        self.pg.click('[data-a="qd-modelo"][data-v=""]')
+        self.pg.click('[data-a="qd-estilo"][data-v="cartoes"]')
+        self.pg.click('[data-a="qd-estilo"][data-v="linhas"]')
+        self.assertEqual(self.pg.get_attribute('[data-a="qd-colunas"][data-v="1"]', "aria-checked"), "true", "Linhas voltam a 1 coluna")
+        titulo = '#janela .dobra-campo[data-campo]:not([data-sem-valor]) >> nth=1'
+        self.pg.locator(titulo).focus()
+        self.pg.keyboard.press("Enter")
+        self.pg.wait_for_selector("#janela .campo.fechado")
+        self.pg.locator(titulo).focus()
+        self.pg.keyboard.press(" ")
+        self.pg.wait_for_selector("#janela .campo.fechado", state="detached")
+        self.pg.fill("#qd-nome", "Na varanda")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#sair")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#sair", state="detached")
+        self.assertEqual(self.pg.input_value("#qd-nome"), "Na varanda", "continua editando")
+        self.pg.keyboard.press("Escape")
+        self.pg.click('[data-a="sair-descartar"]')
+        self.pg.wait_for_selector("#janela", state="detached")
+
     def test_energia_automatica_ou_escolhida_e_sair_sem_salvar(self):
         """A Energia agora: Automático mostra os aparelhos da Energia do Home Assistant; Escolher começa com eles; mudou e fechou,
         a pergunta de salvar, e Descartar fecha sem mudar."""
@@ -883,6 +911,34 @@ class EditorDaRonda(Base):
         self.pg.click('#janela [data-a="rd-apagar"]')
         self.viu("Ronda como era")
         self.assertEqual(salvos[-1], {"acao": "restaurar", "id": "casa"})
+
+    def test_nova_ronda_sem_nada_para_adicionar(self):
+        """A Nova ronda sem nenhum app ligado: o Adicionar etapa diz «Nenhum app ligado.» (também na Etapa livre, que fecha
+        e abre pelo nome); uma etapa que só pergunta tem o balão; o Quando perguntar vale sem o limite do servidor."""
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        ed = editor()
+        ed.update(catalogo=[], leituras=[], max={"etapas": 3, "pergunta": 120, "pedido": 400})
+        ed["rondas"][0]["etapas"][0]["le"] = False
+        self.abrir(antes=lambda pg: (self.api("**/api/rondas", get=RONDAS, pg=pg), self.api("**/api/rondas/editor", get=ed, pg=pg)))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.click('[data-a="rd-editar"][data-v="casa"]')
+        self.pg.wait_for_selector("#janela [data-rd-q]")
+        self.assertEqual(self.pg.get_attribute("#rd-q-0", "maxlength"), "160")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#janela", state="detached")
+        self.pg.click('[data-a="rd-editar"][data-v=""]')
+        self.pg.wait_for_selector("#janela #rd-nome")
+        self.assertIn("Nova ronda", self.pg.inner_text("#janela .jn-cab"))
+        if self.pg.locator('#janela [data-a="rd-abrir-add"]').count():  # a ronda nova já abre com o Adicionar etapa
+            self.pg.click('#janela [data-a="rd-abrir-add"]')
+        self.pg.wait_for_selector("#janela #rd-catalogo")
+        self.assertIn("Nenhum app ligado.", self.pg.inner_text("#janela #rd-catalogo"))
+        self.pg.click('#janela .rd-livre [data-a="rd-app-dobra"]')
+        self.pg.wait_for_selector("#janela .rd-livre.fechado")
+        self.pg.click('#janela .rd-livre [data-a="rd-app-dobra"]')
+        self.pg.wait_for_selector("#janela .rd-livre:not(.fechado)")
 
     def test_modo_avancado_nas_opcoes(self):
         """Configurações › Opções › Rondas: o Modo avançado liga e desliga pelo servidor; a resposta que falha avisa."""
