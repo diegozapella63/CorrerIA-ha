@@ -968,6 +968,42 @@ class Conversas(Base):
         self.viu("Conversas apagadas")
 
 
+class Celular(Base):
+    def test_nada_abre_o_teclado_sozinho(self):
+        """No celular (o dedo, sem mouse): o toque na caixa põe o foco; logo depois de sair dela, o app ainda pode pôr o foco
+        de volta; passado o tempo, o foco que o app põe num campo não vale (o teclado não abre sozinho), como o do Outro
+        tempo de um quadro; o toque no rótulo de um campo vale."""
+        import os
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:  # os blocos da Tela cheia
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.145.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir(has_touch=True, is_mobile=True)
+        self.assertTrue(self.pg.evaluate("matchMedia('(hover: none) and (pointer: coarse)').matches"))
+        self.pg.tap("#ch-txt")
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "ch-txt", "o toque põe o foco")
+        self.pg.evaluate("document.activeElement.blur(); document.querySelector('#ch-txt').focus()")
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "ch-txt", "logo depois de sair, o app pode voltar o foco")
+        self.pg.evaluate("document.activeElement.blur()")
+        self.pg.wait_for_timeout(1700)
+        self.pg.evaluate("document.querySelector('#ch-txt').focus()")
+        self.assertNotEqual(self.pg.evaluate("document.activeElement.id"), "ch-txt", "o foco que o app põe sozinho não vale")
+        self.pg.tap('.cab-bts [data-a="mais"]')
+        self.pg.tap('.mais-menu [data-a="opcoes"]')
+        self.pg.tap('.abas [data-v="whatsapp"]')
+        self.pg.tap('[data-a="whatsapp"]')
+        self.pg.wait_for_selector('label[for="f-numero"]')
+        self.pg.tap('label[for="f-numero"]')
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "f-numero", "o toque no rótulo vale")
+        self.pg.evaluate("document.activeElement.blur()")
+        self.pg.wait_for_timeout(1700)
+        self.pg.tap('[data-a="voltar"]')
+        self.pg.tap('.mais-menu [data-a="tela-quadros"]')
+        self.pg.tap('#qd-esq_baixo [data-a="qd-tempo-outro"]')
+        self.pg.wait_for_selector("#qd-outro-esq_baixo")
+        self.pg.wait_for_timeout(200)
+        self.assertNotEqual(self.pg.evaluate("document.activeElement.tagName"), "INPUT", "o campo dos segundos não pega o foco sozinho")
+
+
 class Copiar(Base):
     def test_copiar_sem_a_area_de_transferencia(self):
         """Em http, sem a área de transferência: o Copiar seleciona o texto e diz como copiar."""
