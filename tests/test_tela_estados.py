@@ -2031,5 +2031,80 @@ class BotoesComEstadoVazio(Base):
         self.pg.wait_for_function("() => (window.CORRERIA_TESTE.S.importar || {}).nome === 'backup.zip'")
 
 
+class BotoesComEstadoVazio2(BotoesComEstadoVazio):
+    """Mais botões tocados direto: o editor do Quadro sem nada, o Conferir, a ronda que falha e a Conversa sem as mensagens."""
+
+    test_rondas_e_resumo_sem_prazos_nem_pessoas = None
+    test_conversa_rondas_e_menu_com_respostas_vazias = None
+    test_campos_que_mudam_sem_as_listas = None
+
+    def test_editor_do_quadro_sem_nada(self):
+        def abrir(pg):
+            self.guardar_configs(pg)
+            self.api("**/api/sensores**", get={"sensores": []}, pg=pg)
+            conta = iter([{"conta": {"nome": "Casa"}}, {}])
+            self.api("**/api/conferir", post=lambda r: next(conta), pg=pg)
+        self.abrir(antes=abrir)
+        self.estado("S.e.quadro = S.e.quadro || {}; S.e.quadro.listas = []; S.e.quadro.trocas = {}; S.e.quadro.max_sensores = 8; S.e.quadro.max_pronta = 4;")
+        self.tocar("qd-tempo-salvar", b="esq_baixo")  # sem o campo dos segundos
+        self.viu("Escolha de 5 a 3600 segundos.")
+        self.tocar("qd-tamanho", v="compacto")  # sem o editor aberto: nada
+        self.tocar("qd-por", v="sensor.x")  # nem achados nem editor
+        self.tocar("qd-salvar")  # sem o editor: nada
+        self.tocar("qd-editar", v="nao-existe")  # um que não existe: o Novo quadro
+        self.assertEqual(self.S("qd.tamanho"), "")
+        self.tocar("qd-tamanho", v="confortavel")
+        self.tocar("qd-modo", v="escolher")  # sem os de início lidos: nenhum
+        self.assertEqual(self.S("qd.sensores"), [])
+        self.estado("S.qdAchados = null;")
+        self.tocar("qd-por", v="sensor.x")
+        self.tocar("qd-cancelar")
+        self.assertIsNone(self.S("qd"))
+        self.tocar("conferir")
+        self.viu("Conferido com a Meta")
+        self.tocar("conferir")  # sem a conta: sem o aviso
+        self.estado("S.e.cheia = true; S.cheia = false;")
+        self.tocar("cheia-ligar")
+        self.viu("Tela cheia desligada")
+        self.pg.evaluate("() => { const j = document.createElement('div'); j.id = 'janela'; document.body.appendChild(j); j.click(); j.remove(); }")
+
+    def test_ronda_e_conversa_sem_as_mensagens(self):
+        def abrir(pg):
+            self.api("**/api/ronda", post=lambda r: "A ronda caiu." if r.post_data_json.get("acao") == "proxima" else {"ronda": {"ativa": None, "atrasados": ["r1"]}}, pg=pg)
+            self.api("**/api/rondas", get={}, pg=pg)
+            self.api("**/api/conversa/limpar", post="Não deu para apagar.", pg=pg)
+            self.api("**/api/conversa/nova", post={}, pg=pg)
+            self.api("**/api/conversa", get={}, post={}, pg=pg)
+        self.abrir(antes=abrir)
+        self.estado("S.ch.ronda = { nome: '', grupo: 'Sala', etapa: 'Luz', n: 1, total: 2 }; S.ch.msgs = undefined;")
+        self.tocar("ronda-proxima", espera=500)  # sem o nome: «Ronda»; falha e a mensagem sai
+        self.viu("A ronda caiu.")
+        self.assertEqual(self.S("ch.msgs"), [])
+        self.estado("S.e.rondas = {}; S.ch.rondaFeitos = undefined;")
+        self.tocar("ronda-sair", espera=500)
+        self.assertEqual(self.S("e.rondas.atrasados_de"), [])
+        self.assertEqual(self.S("ch.rondaFeitos"), [])
+        self.estado("S.ch.rondas = { aberto: true, lista: [] };")
+        self.tocar("rondas-de-novo", espera=500)  # a lista lida de novo, sem as rondas
+        self.assertEqual(self.S("ch.rondas.lista"), [])
+        self.assertEqual(self.S("ch.rondas.mudos"), [])
+        self.tocar("ch-limpar")
+        self.viu("Não deu para apagar.")
+        self.estado("S.ch.editando = { lista: ['Quanto falta?'], rascunho: ' E amanhã? ' };")
+        self.tocar("ch-ed-pronto")
+        self.estado("S.ch.enviando = false; S.ch.texto = ''; S.ch.anexo = null;")
+        self.tocar("ch-enviar")  # nada escrito: nada vai
+        self.estado("S.ch.msgs = undefined; S.ch.texto = 'Oi'; S.cheia = true; S.aberta = false;")
+        self.tocar("ch-enviar", espera=600)  # a resposta sem nada; com a Conversa recolhida, o ponto
+        self.assertTrue(self.S("ch.novidade"))
+        self.estado("S.cheia = false; S.tela = 'conversas';")
+        self.tocar("ch-nova", espera=500)  # das Conversas sem a entrada no histórico: volta direto
+        self.assertEqual(self.S("tela"), "")
+        self.estado("S.tela = 'ronda-escolha'; S.rondaDaConversa = false; S.cheia = true;")
+        self.tocar("ronda-ir", v="r1", sem="1", espera=500)  # do Mais › Rondas na Tela cheia: a entrada vira a da Conversa
+        self.assertEqual(self.pg.evaluate("history.state"), {"cheia": 1})
+        self.estado("S.cheia = false;")
+
+
 if __name__ == "__main__":
     unittest.main()
