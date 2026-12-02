@@ -2106,5 +2106,63 @@ class BotoesComEstadoVazio2(BotoesComEstadoVazio):
         self.estado("S.cheia = false;")
 
 
+class BotoesComEstadoVazio3(BotoesComEstadoVazio):
+    """A largura que muda com o menu do Adicionar aberto, o link para outro app numa resposta e o Falar enquanto espera."""
+
+    test_rondas_e_resumo_sem_prazos_nem_pessoas = None
+    test_conversa_rondas_e_menu_com_respostas_vazias = None
+    test_campos_que_mudam_sem_as_listas = None
+
+    def test_largura_que_muda_links_e_falar_esperando(self):
+        self.abrir()
+        self.estado("S.add = { app: null }; window.CORRERIA_TESTE.render();")
+        self.pg.set_viewport_size({"width": 1200, "height": 800})  # do celular para o computador, com o menu aberto
+        self.pg.wait_for_timeout(300)
+        self.estado("S.add = null; window.CORRERIA_TESTE.render();")
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        self.pg.wait_for_timeout(300)
+        self.estado("""S.ch.msgs = [{ papel: 'ia', texto: 'A lista está aqui.', abrir: { href: '/app/resolvia/listas' } },
+            { papel: 'ia', texto: 'E esta não.', abrir: { href: 'https://outro.site/' } }]; window.CORRERIA_TESTE.render();""")
+        self.assertEqual(self.pg.locator(".ch-abrir").count(), 1, "só o link de um app, com o nome de início")
+        self.assertIn("Abrir", self.pg.inner_text(".ch-abrir"))
+        self.estado("S.ch.enviando = true;")
+        self.tocar("ch-falar")  # esperando a resposta: o microfone não abre
+        self.assertFalse(self.S("ch.fala"))
+        self.estado("S.ch.enviando = false; S.cheia = true;")
+        self.tocar("ir-ia")  # na Tela cheia: a entrada da tela leva a marca dela
+        self.assertEqual(self.pg.evaluate("history.state"), {"tela": "opcoes", "cheia": 1})
+        self.estado("S.cheia = false;")
+        self.pg.evaluate("""() => { const i = document.createElement('input'); i.dataset.busca = 'conv'; document.body.appendChild(i);
+            i.dispatchEvent(new Event('input', { bubbles: true })); i.remove(); }""")  # a busca das conversas vazia: a lista inteira
+        self.assertIsNone(self.S("convAchadas"))
+        self.estado("S.tela = ''; S.ch.fala = 'entendendo'; history.pushState({}, '');")
+        self.pg.go_back()  # o Voltar enquanto entende o que foi falado: para
+        self.pg.wait_for_function("() => window.CORRERIA_TESTE.S.ch.fala === ''")
+
+
+class CaminhoDeForaComPouco(Base):
+    """O caminho de fora (o webhook e o conector) de um servidor que manda pouco: o túnel com um endereço que não é um
+    endereço e o conector sem endereço; depois, o webhook sem nada."""
+
+    def test_tunel_com_endereco_torto_e_sem_webhook(self):
+        def torto(e):
+            e["webhook"] = {"https": True, "porta": 8443, "tunel": {"ligado": True, "aberto": True}}
+            e.setdefault("config", {}).update(endereco="não é um endereço", whatsapp=True)
+            e["mcp"] = {"ligado": True}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", torto, pg))
+        self.aba("whatsapp")
+        self.ve("#webhook", "Nada chegou pelo túnel")  # o mesmo nome (nenhum) dos dois lados: pelo túnel
+        self.pg.click('.abas [data-v="mcp"]')
+        self.pg.wait_for_selector("#mcp")
+        self.assertNotIn("Nada chegou pelo túnel", self.pg.inner_text("#mcp"), "o conector sem endereço: nada a dizer do túnel")
+
+        def sem(e):
+            e["webhook"] = {}
+            e["config"]["whatsapp"] = True
+        self.com_estado(sem)
+        self.aba("whatsapp")
+        self.ve("#webhook", "Sem certificado")
+
+
 if __name__ == "__main__":
     unittest.main()
