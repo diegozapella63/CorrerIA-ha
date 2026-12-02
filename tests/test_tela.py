@@ -1413,7 +1413,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         quadro = self.pg.frame_locator("#painel")
         fr = self.frame_do_painel()
         fr.wait_for_function("() => window.__c.length >= 1")
-        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True}, "conta ao painel: recolhida; 1.51.0: a linha de pedido vale")
+        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True, "recolher_ms": 180000},
+                         "conta ao painel: recolhida; 1.51.0: a linha de pedido vale; 1.85.0: o Recolher (3 minutos de início), para as Anotações")
         caixa = lambda sel: self.pg.locator(sel).bounding_box()
         self.assertEqual(self.pg.locator(".trilho").count(), 0, "sem a faixa")
         self.assertEqual(caixa("#painel")["width"], 1440, "o painel com a tela toda")

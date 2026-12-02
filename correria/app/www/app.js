@@ -1771,8 +1771,9 @@
   function contarAoPainel() {
     const q = $('#painel');
     if (!cabPainel() || !q || !q.contentWindow) return;
-    // 1.51.0: pedir, a linha de pedido rápido no alto do painel (só com a IA ligada)
-    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length) } }, location.origin); } catch (err) { /* fechou */ }
+    // 1.51.0: pedir, a linha de pedido rápido no alto do painel (só com a IA ligada); 1.85.0: recolher_ms, o Recolher daqui, que
+    // as Anotações do painel usam (a CronologIA 1.150.0)
+    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs() } }, location.origin); } catch (err) { /* fechou */ }
   }
   /* 1.51.0 (o dono: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações rápidas
      possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): o painel manda {painel: "pedir", texto};

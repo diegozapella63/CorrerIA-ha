@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.85.0
+
+- Na **Tela cheia**, as **Anotações** da CronologIA (o botão à esquerda do **Conversar**) fecham sozinhas no mesmo tempo do **Recolher** da Conversa (Configurações › Opções › Tela cheia). O **Fixar** fica no alto da folha. Precisa da CronologIA 1.150.0.
+
 ## 1.84.0
 
 - **Acontecendo agora** virou um quadro à parte: o que está acontecendo neste minuto (um compromisso em andamento, um remédio na hora) pode ir para um bloco da Tela cheia separado do **A seguir**. Ele aparece só quando há algo acontecendo. Precisa da CronologIA 1.148.0.
