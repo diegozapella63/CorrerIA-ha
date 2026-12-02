@@ -3118,7 +3118,8 @@ def quadro_previa(lista, pessoa):
     if not isinstance(lista, dict):
         raise ValueError("O quadro veio num formato que não vale.")
     pronta = lista.get("pronta") or ""
-    if pronta and pronta not in dict(quadro.PRONTAS) and pronta not in quadro.MODELO:
+    # 1.87.1: uma pronta que não é texto (um número, uma lista) não existe: o erro de sempre, não um 500
+    if pronta and (not isinstance(pronta, str) or (pronta not in dict(quadro.PRONTAS) and pronta not in quadro.MODELO)):
         raise ValueError("Esse quadro pronto não existe.")
     lid = pronta or "previa"
     l = {**lista, "id": lid, "ligada": True}

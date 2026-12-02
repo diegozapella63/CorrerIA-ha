@@ -1427,6 +1427,7 @@ class TestPrevia183(Base):
     def test_o_que_nao_vale(self):
         for lista, parte in (({"pronta": "clima", "estilo": "grade"}, "linhas ou cartões"), ({"pronta": "clima", "colunas": 4}, "Colunas: 1, 2 ou 3"),
                              ({"pronta": "placar", "tamanho": "enorme"}, "conforto ou compacto"), ({"pronta": "nao_existe"}, "não existe"),
+                             ({"pronta": ["clima"]}, "não existe"), ({"pronta": {"x": 1}}, "não existe"), ({"pronta": 7}, "não existe"),  # 1.87.1: era 500
                              ({"nome": "Rede", "sensores": [{"id": "não é um sensor"}]}, "não é um sensor"),
                              ({"pronta": "energia", "sensores": ["light.sala"]}, "só sensores de potência"), ("x", "formato")):
             st, r = self.previa(lista)

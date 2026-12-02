@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.87.1
+
+- Correção: um quadro pronto num formato errado é recusado com o aviso «Esse quadro pronto não existe.», sem dar erro no app.
+
 ## 1.87.0
 
 - Na **Tela cheia**, o **Adicionar** também fica no alto, depois do **Sair da tela cheia**. O toque abre o mesmo menu dos apps, embaixo dele. Precisa da CronologIA 1.152.0.

@@ -313,6 +313,8 @@ def conferir(q):
             raise ValueError("Colunas: 1, 2 ou 3.")
         if "tamanho" in l and l["tamanho"] not in TAMANHOS:  # 1.76.0
             raise ValueError("Tamanho: conforto ou compacto.")
+        if l.get("pronta") and not isinstance(l["pronta"], str):  # 1.87.1: um número ou uma lista ali era um 500
+            raise ValueError("Esse quadro pronto não existe.")
         if l.get("pronta") in MODELO:  # 1.68.0: um quadro pronto não tem sensores
             continue
         if l.get("pronta"):
