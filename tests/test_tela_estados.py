@@ -935,6 +935,70 @@ class CameraEMicrofone(Base):
         self.pg.wait_for_selector("#camera", state="detached")
 
 
+class FalarComOSomDeMentira(Base):
+    # o som todo de mentira (o microfone e o AudioContext: só o webkitAudioContext, que recusa a taxa pedida, começa suspenso
+    # e não fecha direito), que roda em qualquer máquina; o som chega pelo window.__falar(n), n pedaços de 4096 amostras
+    SOM = """(() => {
+      navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+      class Ctx {
+        constructor(o) { if (o) throw new Error('sem essa taxa'); this.state = 'suspended'; this.sampleRate = 16000; this.destination = {}; }
+        resume() { return Promise.reject(new Error('não')); }
+        close() { return Promise.reject(new Error('não')); }
+        createMediaStreamSource() { return { connect() {}, disconnect() { throw new Error('já fechado'); } }; }
+        createScriptProcessor() { const no = { connect() {}, disconnect() {} }; window.__no = no; return no; }
+      }
+      window.AudioContext = undefined; window.webkitAudioContext = Ctx;
+      window.__falar = n => { for (let i = 0; i < n; i++) window.__no.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(4096).fill(0.2) } }); };
+    })();"""
+
+    def test_pouco_som_fala_vazia_e_fala_que_falha(self):
+        """O Falar da Conversa: pouco som, «Não ouvi nada»; a fala que volta vazia não vira pergunta; a fala que falha, o
+        aviso dela."""
+        falas = []
+
+        def fala(r):
+            falas.append(1)
+            return r.fulfill(status=500, json={"erro": "A fala caiu."}) if len(falas) == 2 else r.fulfill(json={"texto": ""})
+
+        def antes(pg):
+            pg.add_init_script(self.SOM)
+            pg.route("**/api/fala", fala)
+            self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}, apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True}]), pg)
+        self.abrir(antes=antes)
+        for n, aviso in ((1, "Não ouvi nada. Toque no microfone e fale."), (3, None), (3, "A fala caiu.")):
+            self.pg.click('[data-a="ch-falar"]')
+            self.pg.wait_for_selector('[data-a="ch-falar-x"]')
+            self.pg.wait_for_function("() => !!window.__no")
+            self.pg.evaluate("n => window.__falar(n)", n)
+            self.pg.click('[data-a="ch-falar"]')
+            if aviso:
+                self.viu(aviso)
+            else:
+                self.pg.wait_for_function("() => !document.querySelector('[data-a=\"ch-falar-x\"]')")
+            self.pg.wait_for_selector('[data-a="ch-falar-x"]', state="detached")
+            self.pg.evaluate("window.__no = null")
+        self.assertEqual(len(falas), 2, "o pouco som não vai ao servidor")
+        self.assertEqual(self.pg.locator(".msg.eu, .ch-msg.eu").count(), 0, "a fala vazia não vira pergunta")
+
+
+class Integracoes(Base):
+    def test_voltar_ao_automatico_e_a_padrao(self):
+        """Integrações com a IA e a fala escolhidas: voltar para a padrão do Home Assistant, a de pesquisar igual à de
+        conversar e a fala para texto automática dizem o que ficou."""
+        ias = {"lista": [{"id": "ai_task.gpt", "nome": "OpenAI GPT"}, {"id": "ai_task.gemini", "nome": "Gemini"}], "escolhida": "ai_task.gpt", "pesquisa": "ai_task.gemini"}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", lambda e: e.update(
+            ias=ias, ia={"ok": True, "nome": "OpenAI GPT", "em": AGORA}, fala_escolha="stt.whisper",
+            fala_tela={"pronta": True, "nome": "Whisper", "opcoes": [{"id": "stt.whisper", "nome": "Whisper"}], "automatico": "Whisper"},
+            apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True}]), pg))
+        self.opcoes("apps")
+        self.pg.select_option("#f-ia", "")
+        self.viu("IA para conversar: a padrão do Home Assistant")
+        self.pg.select_option("#f-ia-pesquisa", "")
+        self.viu("IA para pesquisar na internet: igual à de conversar")
+        self.pg.select_option("#f-fala", "")
+        self.viu("Fala para texto: automático")
+
+
 class Conversas(Base):
     def test_procurar_apagar_e_apagar_todas(self):
         """A lista das conversas: procurar acha no servidor (o trecho da mensagem), uma achada sai pela lixeira, nenhuma com
