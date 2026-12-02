@@ -287,7 +287,8 @@ class TestQuadro(unittest.TestCase):
         self.assertEqual((q["ligado"], q["trocas"], [(l["id"], l["nome"], l["bloco"], l["ligada"]) for l in q["listas"]]),
                          (True, {b: 60 for b in Q.BLOCOS}, [("tempo", "Tempo", "esq_baixo", True), ("energia", "Energia agora", "esq_baixo", True), ("comodos", "Energia por cômodo", "esq_baixo", True),
                                                             ("placar", "Placar", "meio_baixo", True), ("aseguir", "A seguir", "esq_cima", True), ("depois", "Depois", "esq_meio", True),
-                                                            ("tarefasdia", "Tarefas do dia", "meio_cima", True), ("folha", "Folha do MemorIA", "dir_cima", True)]))
+                                                            ("tarefasdia", "Tarefas do dia", "meio_cima", True), ("folha", "Folha do MemorIA", "dir_cima", True),
+                                                            ("agora", "Acontecendo agora", "meio_meio", False)]))
         p = Q.paginas(q, ESTADOS, AREAS)
         self.assertEqual([(x["titulo"], x["bloco"]) for x in p], [("Energia agora", "esq_baixo"), ("Energia por cômodo", "esq_baixo"), ("Placar", "meio_baixo"), ("A seguir", "esq_cima"),
                                                                  ("Depois", "esq_meio"), ("Tarefas do dia", "meio_cima"), ("Folha do MemorIA", "dir_cima")])
@@ -311,7 +312,7 @@ class TestQuadro(unittest.TestCase):
     def test_a_lista_da_pessoa(self):
         q = Q.conferir({"segundos": 30, "listas": [{"id": "energia", "pronta": "energia", "ligada": False},
                                                     {"id": "q1", "nome": "  Rede  ", "sensores": ["sensor.clientes", {"id": "sensor.cpu", "nome": "CPU"}, "sensor.temp", "binary_sensor.porta", "sensor.caido", "sensor.sumiu"]}]})
-        self.assertEqual((q["trocas"]["esq_baixo"], [l["id"] for l in q["listas"]]), (30, ["energia", "q1", "tempo", "comodos", "placar", "aseguir", "depois", "tarefasdia", "folha"]),
+        self.assertEqual((q["trocas"]["esq_baixo"], [l["id"] for l in q["listas"]]), (30, ["energia", "q1", "tempo", "comodos", "placar", "aseguir", "depois", "tarefasdia", "folha", "agora"]),
                          "as prontas que faltavam voltam; o segundos de antes é o bloco de baixo da esquerda")
         self.assertFalse(q["listas"][2]["ligada"], "1.52.0: o Tempo chega desligado num quadro que já existia")
         p = Q.paginas(q, ESTADOS, {})
@@ -346,7 +347,8 @@ class TestQuadro(unittest.TestCase):
                                                  {"id": "q2", "nome": " "}, {"id": "Q 3", "nome": "D"}, "x"]})
         self.assertEqual((q["trocas"]["esq_baixo"], [(l["id"], l["nome"], l["sensores"]) for l in q["listas"]]),
                          (60, [("q1", "A", [{"id": "sensor.a"}]), ("tempo", "Tempo", []), ("energia", "Energia agora", []), ("comodos", "Energia por cômodo", []), ("placar", "Placar", []),
-                          ("aseguir", "A seguir", []), ("depois", "Depois", []), ("tarefasdia", "Tarefas do dia", []), ("folha", "Folha do MemorIA", [])]))
+                          ("aseguir", "A seguir", []), ("depois", "Depois", []), ("tarefasdia", "Tarefas do dia", []), ("folha", "Folha do MemorIA", []),
+                          ("agora", "Acontecendo agora", [])]))
 
     def test_os_sensores_para_escolher(self):
         todos = Q.sensores(ESTADOS, "", AREAS)
@@ -377,7 +379,7 @@ class TestQuadro(unittest.TestCase):
         q, t = Q.mudar(q, {"lista": "energia", "ligada": False}, ESTADOS)
         self.assertFalse(next(l for l in q["listas"] if l["id"] == "energia")["ligada"])
         q, t = Q.mudar(q, {"lista": "Internet", "apagar": True}, ESTADOS)
-        self.assertEqual(([l["id"] for l in q["listas"] if l["id"] != "tempo"], t), (["energia", "comodos", "placar", "aseguir", "depois", "tarefasdia", "folha"], "Quadro: lista «Internet» apagada."))
+        self.assertEqual(([l["id"] for l in q["listas"] if l["id"] != "tempo"], t), (["energia", "comodos", "placar", "aseguir", "depois", "tarefasdia", "folha", "agora"], "Quadro: lista «Internet» apagada."))
         for args, parte in (({}, "Nada a mudar"), ({"sensores": ["sensor.cpu"]}, "Falta a lista"), ({"lista": "Nova"}, "mande os sensores"),
                             ({"lista": "Nova", "apagar": True}, "Não há a lista"), ({"lista": "energia", "apagar": True}, "não se apaga"),
                             ({"lista": "energia", "sensores": ["sensor.cpu"]}, "Não achei"), ({"lista": "energia", "novo_nome": "X"}, "não muda de nome"),
@@ -992,9 +994,10 @@ class TestBlocos176(unittest.TestCase):
         self.assertEqual([(l["id"], l["bloco"]) for l in q["listas"]][:2], [("energia", "meio_baixo"), ("placar", "esq_baixo")])
         self.assertEqual((q["trocas"]["esq_baixo"], q["trocas"]["meio_baixo"], q["trocas"]["dir_cima"]), (30, 45, 60))
         self.assertEqual({l["id"]: l["bloco"] for l in q["listas"] if l["id"] in Q.FIXOS},
-                         {"placar": "esq_baixo", "aseguir": "esq_cima", "depois": "esq_meio", "tarefasdia": "meio_cima", "folha": "dir_cima"},
+                         {"placar": "esq_baixo", "aseguir": "esq_cima", "depois": "esq_meio", "tarefasdia": "meio_cima", "folha": "dir_cima", "agora": "meio_meio"},
                          "os fixos que faltavam chegam ligados, no lugar de hoje")
-        self.assertTrue(all(l["ligada"] for l in q["listas"] if l["id"] in Q.FIXOS))
+        self.assertTrue(all(l["ligada"] for l in q["listas"] if l["id"] in Q.FIXOS and l["id"] != "agora"))
+        self.assertFalse(next(l for l in q["listas"] if l["id"] == "agora")["ligada"], "1.84.0: o Acontecendo agora chega desligado")
 
     def test_o_placar_compacto(self):
         q = Q.limpar({"listas": [{"id": "placar", "pronta": "placar", "tamanho": "compacto"}, {"id": "energia", "pronta": "energia", "tamanho": "compacto"}]})
@@ -1019,6 +1022,45 @@ class TestBlocos176(unittest.TestCase):
         with self.assertRaises(ValueError) as cm:
             Q.mudar(None, {"lista": "Depois", "sensores": ["sensor.cpu"]}, ESTADOS)
         self.assertIn("não tem sensores", str(cm.exception))
+
+
+class TestAgora184(unittest.TestCase):
+    """1.84.0 (o dono, com o print do A seguir e do Depois: "separar o agora e o depois em itens separados para ser adicionado em
+    diferentes quadros"): o Acontecendo agora é uma pronta à parte, que a CronologIA 1.148.0 desenha."""
+
+    def test_chega_desligado_numa_casa_nova_e_numa_que_ja_tinha_o_quadro(self):
+        nova = next(l for l in Q.limpar(None)["listas"] if l["id"] == "agora")
+        self.assertEqual(nova, {"id": "agora", "nome": "Acontecendo agora", "pronta": "agora", "bloco": "meio_meio", "ligada": False, "sensores": []},
+                         "numa instalação nova, desligado: o A seguir continua com os dois")
+        self.assertEqual(next(l for l in Q.PADRAO["listas"] if l["id"] == "agora")["ligada"], False)
+        # a casa que já tinha o quadro (as listas de antes, ligadas ou não, ficam como estavam)
+        antes = {"listas": [{"id": "aseguir", "pronta": "aseguir", "bloco": "esq_cima"}, {"id": "tempo", "pronta": "tempo", "ligada": False},
+                            {"id": "q1", "nome": "Rede", "sensores": ["sensor.cpu"]}]}
+        q = Q.limpar(antes)
+        por = {l["id"]: l for l in q["listas"]}
+        self.assertEqual((por["agora"]["ligada"], por["agora"]["bloco"], por["aseguir"]["ligada"], por["tempo"]["ligada"], por["q1"]["ligada"]),
+                         (False, "meio_meio", True, False, True))
+        self.assertEqual([l["id"] for l in q["listas"]][:3], ["aseguir", "tempo", "q1"], "a ordem de antes; a pronta nova no fim")
+        self.assertNotIn("agora", [p["id"] for p in Q.paginas(q, ESTADOS, AREAS)], "desligado, não vai para o painel")
+        # ligado (pela tela ou pela IA), fica ligado e vai como fixo, no bloco escolhido
+        q["listas"] = [dict(l, ligada=True, bloco="esq_cima") if l["id"] == "agora" else dict(l, bloco="esq_meio") if l["id"] == "aseguir" else l for l in q["listas"]]
+        q = Q.conferir(q)
+        self.assertIn({"id": "agora", "titulo": "Acontecendo agora", "bloco": "esq_cima", "fixo": "agora"}, Q.paginas(q, ESTADOS, AREAS))
+        self.assertTrue(next(l for l in Q.limpar(q)["listas"] if l["id"] == "agora")["ligada"], "guardado ligado, continua ligado")
+
+    def test_pela_ia(self):
+        q, t = Q.mudar(None, {"lista": "Acontecendo agora", "ligada": True, "bloco": "meio_cima"}, ESTADOS)
+        self.assertEqual(t, "Quadro: «Acontecendo agora» no bloco superior do meio; «Acontecendo agora» ligada.")
+        self.assertIn({"id": "agora", "titulo": "Acontecendo agora", "bloco": "meio_cima", "fixo": "agora"}, Q.paginas(q, ESTADOS, AREAS))
+        for args, parte in (({"lista": "agora", "sensores": ["sensor.cpu"]}, "não tem sensores"), ({"lista": "agora", "estilo": "cartoes"}, "tem o desenho dele"),
+                            ({"lista": "Acontecendo agora", "apagar": True}, "não se apaga"), ({"lista": "agora", "novo_nome": "Agora"}, "não muda de nome")):
+            with self.assertRaises(ValueError) as cm:
+                Q.mudar(q, args, ESTADOS)
+            self.assertIn(parte, str(cm.exception))
+        txt = Q.texto(None, ESTADOS, AREAS)
+        self.assertIn("Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são da CronologIA", txt)
+        self.assertIn("com o Acontecendo agora num bloco, o A seguir fica sem ele", txt)
+        self.assertIn("Meio do meio (meio_meio, troca a cada 1 min):\n- Acontecendo agora (desligada): a CronologIA desenha, só na Tela cheia e só com algo acontecendo", txt)
 
 
 class TestQuadros177(unittest.TestCase):
@@ -1366,6 +1408,8 @@ class TestPrevia183(Base):
         self.assertEqual((r["pagina"]["tempo"]["agora"]["texto"], len(r["pagina"]["tempo"]["dias"])), ("Parcialmente nublado", 5))
         self.assertEqual(self.previa({"pronta": "aseguir"})[1]["pagina"], {"id": "aseguir", "titulo": "A seguir", "bloco": "esq_cima", "fixo": "aseguir"},
                          "o que só a Tela cheia da CronologIA desenha vai como fixo")
+        self.assertEqual(self.previa({"pronta": "agora"})[1]["pagina"], {"id": "agora", "titulo": "Acontecendo agora", "bloco": "meio_meio", "fixo": "agora"},
+                         "1.84.0: o Acontecendo agora também, mesmo desligado (a prévia mostra a lista da janela)")
         self.assertEqual(self.previa({"pronta": "luzes"}), (200, {"vazio": "Nada para mostrar agora."}), "nenhuma luz acesa agora")
 
     def test_o_placar_pela_cronologia(self):

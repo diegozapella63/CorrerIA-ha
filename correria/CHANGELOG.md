@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.84.0
+
+- **Acontecendo agora** virou um quadro à parte: o que está acontecendo neste minuto (um compromisso em andamento, um remédio na hora) pode ir para um bloco da Tela cheia separado do **A seguir**. Ele aparece só quando há algo acontecendo. Precisa da CronologIA 1.148.0.
+- Ele chega desligado, no bloco do meio do meio: ligue em **Mais › Quadros** e escolha o bloco. Desligado, o A seguir continua mostrando os dois juntos, como antes.
+
 ## 1.83.0
 
 - Na janela de um quadro (o **Novo quadro** e o de editar), a **Prévia**: o quadro como ele fica nos Gráficos, com o que está escolhido agora, sem salvar. Troque **Linhas** por **Cartões**, as **Colunas** ou o **Tamanho** do Placar e ela muda na hora.

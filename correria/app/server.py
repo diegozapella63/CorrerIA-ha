@@ -568,7 +568,7 @@ CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, l
 QUADRO_F = {"nome": "quadro", "titulo": "Quadro (Gráficos e Tela cheia)", "grava": False, "apaga": False,
             "descricao": "O Quadro do CorrerIA: as listas dos Gráficos e da Tela cheia (o Tempo, a energia, o Placar e as listas de sensores), "
                          "na Tela cheia os nove blocos do painel que alternam as listas (três colunas, cada uma com o bloco de cima, o do meio e o "
-                         "de baixo; A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar da CronologIA também são listas), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
+                         "de baixo; Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar da CronologIA também são listas), de quanto em quanto tempo cada um troca e cada lista com os sensores e os valores de agora.",
             "entrada": {"type": "object", "properties": {}, "additionalProperties": False}}
 MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": True, "apaga": True,
                   "descricao": "Muda o Quadro (as listas dos Gráficos e da Tela cheia): liga ou desliga na Tela cheia (ligado), o tempo de troca de um bloco (segundos "
@@ -577,7 +577,8 @@ MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": T
                                "meio_meio, meio_baixo, dir_cima, dir_meio, dir_baixo), novo_nome, ligada (false tira do quadro sem "
                                "apagar) ou apagar true. As listas prontas: Energia agora e Energia por cômodo (sensores: só os de potência, até 40; "
                                "automatico true volta aos aparelhos da Energia do Home Assistant), o Tempo, o Placar (e o tamanho: compacto ou conforto), "
-                               "A seguir, Depois, Tarefas do dia e a Folha do MemorIA (os da CronologIA: só mudam de bloco, ligam e desligam). "
+                               "A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Acontecendo agora (os da CronologIA: só mudam de bloco, ligam e desligam; "
+                               "o Acontecendo agora começa desligado e, ligado, tira o que acontece agora de cima do A seguir e põe no bloco dele). "
                                "Os quadros prontos (o correria_quadro lista os que faltam: Clima da casa, Luzes acesas, Portas e janelas, Baterias "
                                "fracas e um de cada app ligado, como Tarefas, Agenda de hoje e Contas) entram com lista = o nome deles, sem sensores, "
                                "e saem com apagar true. estilo (linhas ou cartoes) e colunas (1, 2 ou 3) mudam como uma lista aparece; "

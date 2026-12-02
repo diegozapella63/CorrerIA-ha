@@ -1091,6 +1091,15 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_timeout(400)
         self.assertEqual(len(pedidos), n)
         self.assertEqual(json.dumps(S.ler_config()["quadro"], sort_keys=True), antes)
+        # 1.84.0: o Acontecendo agora, um fixo da CronologIA à parte do A seguir, com a frase dele
+        self.pg.click('#janela [data-a="janela-fechar"]')
+        self.pg.wait_for_function("!document.getElementById('janela')")
+        self.pg.click('.qd-lista[data-qd="agora"] [data-a="qd-editar"]')
+        self.pg.wait_for_selector("#qd-previa .qp-nada")
+        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-frase")),
+                         ("Acontecendo agora", "O que está acontecendo agora, da CronologIA. Aparece só quando há algo."))
+        self.pg.wait_for_timeout(400)
+        self.assertEqual(len(pedidos), n)
         # o servidor recusa: o erro no lugar da Prévia
         self.pg.click('#janela [data-a="janela-fechar"]')
         self.pg.wait_for_function("!document.getElementById('janela')")
@@ -1162,6 +1171,16 @@ class Tela(unittest.TestCase):
         self.pg.click('.qd-lista[data-qd="comodos"] .sw')
         self.pg.wait_for_selector('.qd-lista[data-qd="comodos"] .sw[aria-checked="false"]')
         self.assertFalse(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "comodos")["ligada"])
+        # 1.84.0 (o dono: "separar o agora e o depois em itens separados para ser adicionado em diferentes quadros"): o
+        # Acontecendo agora é um quadro à parte, no bloco do meio do meio, desligado de início; ligado aqui para o resto do teste
+        ag = self.pg.locator('#qd-meio_meio .qd-lista[data-qd="agora"]')
+        self.assertEqual((ag.count(), self.texto('.qd-lista[data-qd="agora"] .qd-abre b'), self.texto('.qd-lista[data-qd="agora"] .qd-abre span')),
+                         (1, "Acontecendo agora", "O que está acontecendo agora, da CronologIA. Aparece só quando há algo."))
+        self.assertEqual(ag.locator(".sw").get_attribute("aria-checked"), "false")
+        self.assertTrue(ag.locator(".qd-abre b svg.ic-s path").get_attribute("d").startswith("M22 12h-2.48"), "o ícone do pulso, como no painel da CronologIA")
+        ag.locator(".sw").click()
+        self.pg.wait_for_selector('.qd-lista[data-qd="agora"] .sw[aria-checked="true"]')
+        self.assertTrue(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "agora")["ligada"])
         # uma lista nova: o nome, a busca e os sensores escolhidos
         self.pg.click('[data-a="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
@@ -1317,6 +1336,14 @@ class Tela(unittest.TestCase):
                          ("aseguir", "depois", "tarefasdia", None, "Rede"), "a folha fica de fora até a CronologIA ter uma")
         fr.evaluate("parent.postMessage({painel: 'fixos', tem: {folha: true}}, location.origin)")
         fr.wait_for_function("() => { const b = window.__b.filter(Boolean).at(-1); return b.dir_cima && b.dir_cima.fixo === 'folha'; }")
+        # 1.84.0: o Acontecendo agora (ligado acima) só vai com a CronologIA 1.148.0 dizendo que há algo agora; uma de antes não
+        # diz (tem sem o agora), e o bloco ficaria vazio
+        self.assertIsNone(fr.evaluate("window.__b.filter(Boolean).at(-1).meio_meio"), "a CronologIA de antes: sem o bloco")
+        fr.evaluate("parent.postMessage({painel: 'fixos', tem: {folha: true, agora: true}}, location.origin)")
+        fr.wait_for_function("() => { const b = window.__b.filter(Boolean).at(-1); return b.meio_meio && b.meio_meio.fixo === 'agora'; }")
+        self.assertEqual(fr.evaluate("window.__b.filter(Boolean).at(-1).meio_meio"), {"titulo": "Acontecendo agora", "fixo": "agora", "n": 1, "de": 1})
+        fr.evaluate("parent.postMessage({painel: 'fixos', tem: {folha: true, agora: false}}, location.origin)")
+        fr.wait_for_function("() => { const b = window.__b.filter(Boolean).at(-1); return b.meio_meio === null && b.dir_cima && b.dir_cima.fixo === 'folha'; }")
         # editar e apagar a lista
         self.pg.evaluate("history.back()")
         self.pg.wait_for_selector("body:not(.cheia)")
@@ -1331,7 +1358,7 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-editor [data-a="qd-apagar"]')
         self.aviso("Quadro apagado")
         # as prontas de sempre, os fixos da CronologIA (1.76.0) e as Luzes acesas, posta acima: a Rede saiu
-        FICAM = ["aseguir", "comodos", "depois", "energia", "folha", "luzes", "placar", "tarefasdia", "tempo"]
+        FICAM = ["agora", "aseguir", "comodos", "depois", "energia", "folha", "luzes", "placar", "tarefasdia", "tempo"]
         self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), FICAM)
         # a janela fechou pelo botão: a entrada dela sai do histórico logo depois (o acertarHistorico); o Voltar vem depois disso
         self.pg.wait_for_function("!(history.state && history.state.painel)")

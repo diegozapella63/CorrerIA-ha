@@ -36,9 +36,14 @@ FORA = ("person", "device_tracker", "zone", "update", "automation", "script", "s
 # etc..)"; "já deixa os blocos padrões igual hoje"): o que era fixo no painel da CronologIA também é uma lista pronta (FIXOS:
 # ela desenha; aqui só se escolhe o bloco), e cada um começa onde estava
 PRONTAS = (("tempo", "Tempo"), ("energia", "Energia agora"), ("comodos", "Energia por cômodo"), ("placar", "Placar"),
-           ("aseguir", "A seguir"), ("depois", "Depois"), ("tarefasdia", "Tarefas do dia"), ("folha", "Folha do MemorIA"))
-FIXOS = ("aseguir", "depois", "tarefasdia", "folha", "placar")  # a CronologIA desenha (só na Tela cheia; o Placar também nos Gráficos)
-SEM_SENSORES = ("placar", "tempo", "aseguir", "depois", "tarefasdia", "folha")  # as prontas que não têm sensores para escolher
+           ("aseguir", "A seguir"), ("depois", "Depois"), ("tarefasdia", "Tarefas do dia"), ("folha", "Folha do MemorIA"),
+           ("agora", "Acontecendo agora"))
+# 1.84.0 (o dono, com o print do A seguir e do Depois: "separar o agora e o depois em itens separados para ser adicionado em
+# diferentes quadros"): o Acontecendo agora, que a CronologIA desenhava em cima do A seguir, é uma pronta à parte (a CronologIA
+# 1.148.0 desenha; sem ela num bloco, o A seguir continua com os dois). Chega desligada (DESLIGADAS), também numa casa nova
+FIXOS = ("aseguir", "depois", "tarefasdia", "folha", "placar", "agora")  # a CronologIA desenha (só na Tela cheia; o Placar também nos Gráficos)
+SEM_SENSORES = ("placar", "tempo", "aseguir", "depois", "tarefasdia", "folha", "agora")  # as prontas que não têm sensores para escolher
+DESLIGADAS = ("agora",)  # as prontas que começam desligadas em toda casa (o Tempo, só numa que já tinha o quadro)
 # 1.76.0 (o dono: "criar também o bloco da direita"; "nas opções bloco inferior esquerdo, bloco superior esquerdo e por aí vai";
 # "e também vamos ter bloco do meio esquerdo… e bloco do meio da direita"): três colunas da Tela cheia, cada uma com o bloco
 # de cima, o do meio e o de baixo; cada bloco troca de lista no seu tempo
@@ -47,7 +52,8 @@ NOME_BLOCO = {"esq_cima": "Superior esquerdo", "esq_meio": "Meio esquerdo", "esq
               "meio_cima": "Superior do meio", "meio_meio": "Meio do meio", "meio_baixo": "Inferior do meio",
               "dir_cima": "Superior direito", "dir_meio": "Meio direito", "dir_baixo": "Inferior direito"}
 BLOCO_ANTIGO = {"esquerda": "esq_baixo", "meio": "meio_baixo", "direita": "dir_baixo"}  # os dois blocos de antes da 1.76.0
-BLOCO_PRONTA = {"placar": "meio_baixo", "aseguir": "esq_cima", "depois": "esq_meio", "tarefasdia": "meio_cima", "folha": "dir_cima"}  # onde cada pronta começa
+BLOCO_PRONTA = {"placar": "meio_baixo", "aseguir": "esq_cima", "depois": "esq_meio", "tarefasdia": "meio_cima", "folha": "dir_cima",
+                "agora": "meio_meio"}  # onde cada pronta começa (o Acontecendo agora num bloco vazio de início: não divide a vez com outra)
 DIAS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
 DIAS_TEMPO = 3  # a previsão em texto: hoje e os próximos dois dias
 DIAS_PREVISAO = 5  # 1.53.0: a previsão desenhada (o Agora e a Tela cheia): hoje e os próximos quatro
@@ -186,7 +192,7 @@ def sem_sensores(p):
 ESTILOS = ("linhas", "cartoes")
 ESTILO_PADRAO = {"ar": "cartoes"}  # o Ar-condicionado começa em cartões
 COLUNAS = (1, 2, 3)
-SEM_ESTILO = ("placar", "tempo", "energia", "aseguir", "depois", "tarefasdia", "folha")  # desenhadas do jeito delas (o placar, a previsão, a rosca, a CronologIA)
+SEM_ESTILO = ("placar", "tempo", "energia", "aseguir", "depois", "tarefasdia", "folha", "agora")  # desenhadas do jeito delas (o placar, a previsão, a rosca, a CronologIA)
 # 1.76.0 (o dono: "criar do placar o modo compacto e o modo conforto, que é o atual, para se eu quiser usar em um quadro menor,
 # ele caber"): o tamanho do Placar; só o compacto fica guardado
 TAMANHOS = ("conforto", "compacto")
@@ -224,7 +230,7 @@ def estilo_de(l):
 
 
 def _pronta(p, n, ligada=True):
-    return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esq_baixo"), "ligada": ligada, "sensores": []}
+    return {"id": p, "nome": n, "pronta": p, "bloco": BLOCO_PRONTA.get(p, "esq_baixo"), "ligada": ligada and p not in DESLIGADAS, "sensores": []}
 
 
 PADRAO = {"ligado": True, "trocas": {b: 60 for b in BLOCOS}, "listas": [_pronta(p, n) for p, n in PRONTAS]}
@@ -275,8 +281,8 @@ def limpar(q):
         listas.append({"id": lid, "nome": nome, **({"pronta": pronta} if pronta else {}), "bloco": bloco, "ligada": l.get("ligada") is not False, "sensores": sens, **forma})
     novo = not isinstance(q.get("listas"), list)
     for p, n in PRONTAS:
-        if p not in vistos:  # 1.52.0: a pronta nova (o Tempo) chega desligada numa casa que já tinha o quadro
-            listas.append(_pronta(p, n, novo or p != "tempo"))
+        if p not in vistos:  # 1.52.0: a pronta nova (o Tempo) chega desligada numa casa que já tinha o quadro; 1.84.0: o
+            listas.append(_pronta(p, n, novo or p != "tempo"))  # Acontecendo agora, em toda casa (DESLIGADAS, no _pronta)
     # 1.76.0: o tempo de cada bloco (os de antes: segundos, o de baixo da esquerda, e segundos_meio, o de baixo do meio)
     t = q.get("trocas") if isinstance(q.get("trocas"), dict) else {}
     antes = {"esq_baixo": q.get("segundos"), "meio_baixo": q.get("segundos_meio")}
@@ -1587,7 +1593,8 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
     tempo = tempo_txt
     out = [f"Quadro (as listas dos Gráficos do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
            "nove blocos (três colunas, cada uma com o de cima, o do meio e o de baixo); cada bloco troca de lista no seu tempo. "
-           "A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são da CronologIA e só aparecem na Tela cheia (o Placar também nos Gráficos)."]
+           "Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são da CronologIA e só aparecem na Tela cheia "
+           "(o Placar também nos Gráficos); com o Acontecendo agora num bloco, o A seguir fica sem ele."]
     for b in BLOCOS:
         out.append(f"{NOME_BLOCO[b]} ({b}, troca a cada {tempo(q['trocas'][b])}):")
         for l in [l for l in q["listas"] if l["bloco"] == b] or [None]:
@@ -1599,6 +1606,7 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
             pronta = " (quadro pronto)" if l.get("pronta") in MODELO else "" if not l.get("pronta") or l["pronta"] in SEM_SENSORES else \
                 f" (pronta, com {n} sensor{'es' if n != 1 else ''} escolhido{'s' if n != 1 else ''})" if n else f" (pronta, automática: {auto})"
             mostra = "o Placar da CronologIA" if l.get("pronta") == "placar" else \
+                "a CronologIA desenha, só na Tela cheia e só com algo acontecendo" if l.get("pronta") == "agora" else \
                 "a CronologIA desenha, só na Tela cheia" if l.get("pronta") in FIXOS else \
                 "; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"
             out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")

@@ -112,6 +112,8 @@
     busca: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
     eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',  // 1.83.0: a Prévia
+    // 1.84.0: o Acontecendo agora (o mesmo do painel da CronologIA)
+    activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
   };
   const ic = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
 
@@ -819,8 +821,9 @@
   // 1.73.0 (o dono: "na parte de quadros temos que ter a opção de indicar se queremos em forma de linha (e a quantidade de
   // colunas) ou em forma animada"): o estilo e as colunas de cada lista (os de início, como o quadro.estilo_de do servidor)
   const ESTILO_INICIO = { ar: 'cartoes' };
-  // 1.76.0: o que era fixo no painel da CronologIA (ela desenha; aqui só o bloco): A seguir, Depois, Tarefas do dia e a folha
-  const FIXOS_CR = ['aseguir', 'depois', 'tarefasdia', 'folha'];
+  // 1.76.0: o que era fixo no painel da CronologIA (ela desenha; aqui só o bloco): A seguir, Depois, Tarefas do dia e a folha;
+  // 1.84.0 (o dono: "separar o agora e o depois em itens separados para ser adicionado em diferentes quadros"): o Acontecendo agora
+  const FIXOS_CR = ['aseguir', 'depois', 'tarefasdia', 'folha', 'agora'];
   const SEM_ESTILO = ['placar', 'tempo', 'energia', ...FIXOS_CR];
   const estiloDe = l => {
     const e = l.estilo === 'linhas' || l.estilo === 'cartoes' ? l.estilo : ESTILO_INICIO[l.pronta] || 'linhas';
@@ -1319,8 +1322,9 @@
     rondas: 'ronda', gas_hoje: 'fuel', solar: 'sun', beneficios: 'gift', fora_padrao: 'alert', cupons: 'receipt', comece: 'sparkles',
     semana: 'calendar-days', quero_jogar: 'gamepad', quero_ler: 'book-open' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
-  const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book' };
-  const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.' };
+  const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
+  const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.',
+    agora: 'O que está acontecendo agora, da CronologIA. Aparece só quando há algo.' };
   const icLista = l => (IC_MODELO[l.pronta] || IC_FIXO[l.pronta] || (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge'));
   // 1.55.0 (o dono: "não faz sentido mostrar cronologia ali se a integração com ele está desligada"): o Placar só com a
   // CronologIA ligada no CorrerIA (o Agora lê o placar por ela) ou nos blocos da Tela cheia (o painel dela desenha)
@@ -1501,7 +1505,10 @@
   // folha, entram só quando ela diz que têm o que mostrar, tem); com uma de antes ({blocos: 2}), o de baixo da esquerda e o do meio
   const zeros = v => Object.fromEntries(BLOCOS_IDS.map(b => [b, v]));
   const QD = { paginas: [], ligado: false, i: zeros(0), seg: zeros(60), pede: null, troca: {}, blocos2: false, blocos9: false, placar: true, tem: {} };
-  const doBloco = b => QD.paginas.filter(p => blocoDe(p.bloco) === b && (!p.placar || (QD.blocos2 && QD.placar)) && (!p.fixo || (QD.blocos9 && QD.tem[p.fixo] !== false)));
+  // 1.84.0: o Acontecendo agora só com a CronologIA 1.148.0 dizendo que há algo (tem.agora; uma de antes não diz, e o bloco
+  // ficaria vazio)
+  const doBloco = b => QD.paginas.filter(p => blocoDe(p.bloco) === b && (!p.placar || (QD.blocos2 && QD.placar))
+    && (!p.fixo || (QD.blocos9 && (p.fixo === 'agora' ? QD.tem.agora === true : QD.tem[p.fixo] !== false))));
   function paginaDe(b) {
     const ps = doBloco(b);
     if (!ps.length) return null;
