@@ -1118,6 +1118,19 @@ class Varios(Base):
         self.pg.click('#lado [data-a="lado-todas-nao"]')
         self.pg.wait_for_selector("#lado .side-conf", state="detached")
 
+    def test_fechar_tudo_vale_para_todas_as_abas(self):
+        """Configurações: o Fechar tudo ao lado da busca fecha os cartões de todas as abas, e o Abrir tudo abre de novo
+        (1.86.1: o botão tinha ficado sem o data-todas e só fechava a aba aberta)."""
+        self.abrir()
+        self.opcoes("apps")
+        self.assertIsNotNone(self.pg.get_attribute(".busca-linha .dobrar-tudo", "data-todas"))
+        self.pg.click(".busca-linha .dobrar-tudo")
+        self.pg.wait_for_function("() => JSON.parse(localStorage.getItem('correria-fechadas') || '[]').includes('Tema')")
+        self.pg.click('.abas [data-v="aparencia"]')
+        self.pg.wait_for_selector("#tema.fechada")
+        self.pg.click(".busca-linha .dobrar-tudo")
+        self.pg.wait_for_selector("#tema:not(.fechada)")
+
 
 class Copiar(Base):
     def test_copiar_sem_a_area_de_transferencia(self):

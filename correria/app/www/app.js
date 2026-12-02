@@ -541,7 +541,7 @@
     // 0.15.0: o estado do WhatsApp só na aba dele (o MCP funciona sem o WhatsApp)
     return `${topoTela('Configurações', 'Mais')}
       ${pendentes(e)}
-      ${campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', dobrarTudoB('.card > .rot').replace(' hidden>', ' data-todas hidden>'))}
+      ${campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', dobrarTudoB('.card > .rot').replace('<button ', '<button data-todas '))}
       ${busca ? '' : `<div class="abas-wrap"><nav class="abas" role="tablist" aria-label="Configurações">${abasDe(e).map(([k, n, i]) => `<button role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</nav>
         <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`}
       ${corpo}`;

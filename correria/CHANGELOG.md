@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.86.1
+
+- Configurações: o **Fechar tudo** e o **Abrir tudo** ao lado do Procurar voltam a valer para os cartões de todas as abas, não só para a aba aberta.
+
 ## 1.86.0
 
 - **Adicionar pelo CorrerIA**: o botão laranja **Adicionar** no alto, ao lado do **Tela cheia** (no celular, só o +). Ele abre a lista dos apps da casa: os ligados ao CorrerIA ficam habilitados; os outros ficam apagados, com o porquê («Integração desligada»).
