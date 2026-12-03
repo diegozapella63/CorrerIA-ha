@@ -3809,6 +3809,43 @@ if (tipo !== 'consumivel') {
         self.pg.wait_for_timeout(200)
         self.assertTrue(self.pg.evaluate("document.body.classList.contains('cheia')"), "o Esc fechou a janela, não a Tela cheia")
 
+    def test_1_89_2_o_adicionar_nao_mexe_na_conversa(self):
+        """1.89.2 (o dono: "pq ao clicar no adicionar do correria o scroll da conversa é alterado?"): com a Conversa rolada
+        para cima, abrir e fechar o menu do Adicionar (o toque no botão, o toque fora, o Esc e o Voltar) não leva a lista até
+        a última mensagem."""
+        self.apps_do_adicionar()
+        for largura, altura in ((1280, 800), (390, 760)):
+            with self.subTest(largura=largura):
+                self.abrir_adicionar(largura, altura)
+                self.pg.evaluate("""() => { const T = window.CORRERIA_TESTE;
+                    T.S.ch.msgs = Array.from({length: 40}, (_, i) => ({papel: i % 2 ? 'ia' : 'eu', texto: 'Mensagem de exemplo ' + i}));
+                    T.render(); window.scrollTo(0, 300); }""")
+                self.pg.wait_for_timeout(100)
+                y = self.pg.evaluate("window.scrollY")
+                self.assertGreater(self.pg.evaluate("document.body.scrollHeight - innerHeight"), y + 500, "rolada para cima")
+                bt = self.pg.locator('#app [data-a="adicionar"]')
+                bt.click()
+                self.pg.wait_for_selector("#nv-menu .nv-caixa")
+                self.assertEqual((self.pg.evaluate("window.scrollY"), bt.get_attribute("aria-expanded")), (y, "true"), "abrir não rola")
+                self.pg.click("#nv-menu", position={"x": 5, "y": altura - 5})
+                self.pg.wait_for_selector("#nv-menu", state="detached")
+                self.assertEqual((self.pg.evaluate("window.scrollY"), bt.get_attribute("aria-expanded")), (y, "false"), "o toque fora não rola")
+                bt.click()
+                self.pg.wait_for_selector("#nv-menu .nv-caixa")
+                self.pg.keyboard.press("Escape")
+                self.pg.wait_for_selector("#nv-menu", state="detached")
+                self.assertEqual(self.pg.evaluate("window.scrollY"), y, "o Esc não rola")
+                self.pg.wait_for_function("!(history.state && history.state.painel)")
+                bt.click()
+                self.pg.wait_for_selector("#nv-menu .nv-caixa")
+                self.pg.wait_for_function("history.state && history.state.painel")
+                self.pg.go_back()
+                self.pg.wait_for_selector("#nv-menu", state="detached")
+                self.assertEqual((self.pg.evaluate("window.scrollY"), bt.get_attribute("aria-expanded")), (y, "false"), "o Voltar não rola")
+                bt.click()  # depois do Voltar, abre de novo
+                self.pg.wait_for_selector("#nv-menu .nv-caixa")
+                self.pg.close()
+
     def test_1_86_no_celular_e_sem_a_tela(self):
         """No celular: sem nenhum app ligado, sem o Adicionar; com eles, só o ícone no alto (também sem a Tela cheia), o menu
         na largura da tela, o que criar embaixo do app e a janela na tela toda. Sem a tela do app, o clique leva ao app

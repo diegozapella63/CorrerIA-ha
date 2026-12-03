@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.89.2
+
+- Abrir e fechar o **Adicionar** não leva mais a Conversa até a última mensagem: quem tinha subido para ler continua no mesmo lugar.
+
 ## 1.89.1
 
 - No menu do **Adicionar**, o nome de cada app aparece também no navegador com bloqueador de anúncios (ele escondia os nomes).

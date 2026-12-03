@@ -1847,7 +1847,7 @@
     if (!temAdicionar(S.e)) return;
     const f = q.getBoundingClientRect(), n = v => (Number.isFinite(+v) ? +v : 0);
     S.add = { app: null, de: { left: f.left + n(d.x), top: f.top + n(d.y), width: n(d.w), height: n(d.h) } };
-    render();
+    mudouMenu();
     // o toque foi dentro do quadro: o foco vem para o menu daqui (o Esc e as setas são deste documento)
     const c = document.querySelector('#nv-menu .nv-caixa');
     if (c) { c.tabIndex = -1; c.focus({ preventScroll: true }); }
@@ -1857,9 +1857,18 @@
     S.add.app = id;
     mostrarSub();
   }
+  /* 1.89.2 (o dono: "pq ao clicar no adicionar do correria o scroll da conversa é alterado?"): o menu abre e fecha sem
+     desenhar a tela de novo; o render da Conversa rola a lista até a última mensagem, e quem tinha subido para ler perdia o
+     lugar. Muda só o aria-expanded do botão, a entrada do histórico e o menu. */
+  function mudouMenu() {
+    const b = $('#app [data-a="adicionar"]');
+    if (b) b.setAttribute('aria-expanded', S.add ? 'true' : 'false');
+    acertarHistorico();
+    pintarAdd();
+  }
   function fecharMenu(foco) {
     S.add = null;
-    render();
+    mudouMenu();
     const b = foco && $('#app [data-a="adicionar"]');
     if (b) b.focus();
   }
@@ -2603,6 +2612,12 @@
     }
     const meu = VOLTANDO;  // o Voltar que o próprio app pediu (a entrada de um painel já fechado) não fecha o que abriu depois
     VOLTANDO = false;
+    if (!meu && S.add && !(history.state && history.state.painel)) {
+      // 1.89.2: o Voltar com só o menu do Adicionar aberto fecha o menu, sem desenhar a tela (a Conversa fica onde estava)
+      S.add = null;
+      const st = history.state || {};
+      if (!temPainel() && (st.tela || '') === S.tela && !(CAM && !st.cam) && !(S.cheia && !st.cheia)) { mudouMenu(); return; }
+    }
     if (!meu && !(history.state && history.state.painel) && temPainel()) fecharPaineis();  // o Voltar do celular fecha o que estava aberto por cima
     if (CAM && !(history.state && history.state.cam)) { fecharCamera(true); return; }  // o Voltar do celular fecha a câmera
     if (S.cheia && !(history.state && history.state.cheia)) { cheia(false, true); return; }  // e sai da Tela cheia
@@ -3050,7 +3065,7 @@
       if (S.add) fecharMenu();
       else {
         S.add = { app: null };
-        render();
+        mudouMenu();
         const p = !ev.detail && $('#nv-menu .nv-app:not([disabled])');
         if (p) p.focus();
       }
