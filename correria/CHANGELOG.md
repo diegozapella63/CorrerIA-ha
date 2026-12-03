@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.90.0
+
+- Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao início: a **Conversa** ou, sem a IA, os **Gráficos**.
+- As escolhas em botões (o Tema, Quem recebe) têm a borda; a marcada fica cheia na cor do app.
+
 ## 1.89.2
 
 - Abrir e fechar o **Adicionar** não leva mais a Conversa até a última mensagem: quem tinha subido para ler continua no mesmo lugar.

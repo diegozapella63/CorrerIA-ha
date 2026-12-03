@@ -695,7 +695,7 @@
   function telaAgora(e, inicio) {
     if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
     const A = S.ag;
-    const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Gráficos')}</h1></div>
+    const topo = inicio ? `<header class="cab"><div class="cab-l"><p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p><h1>${tituloTela('Gráficos')}</h1></div>
         <div class="cab-bts">${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
       : topoTela('Gráficos', 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
@@ -1744,7 +1744,7 @@
         <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera', 'ic-s')}Tirar foto</button>
         <button class="ch-op" role="menuitem" data-a="ch-galeria">${ic('image', 'ic-s')}Escolher fotos</button>
         <button class="ch-op" role="menuitem" data-a="ch-anexar">${ic('arquivo', 'ic-s')}Escolher arquivo</button></div>` : '';
-    return `<header class="cab"><div class="cab-l"><p class="eyebrow"><span class="brand">${ICONE_APP}Correr<span>IA</span></span>${c.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(c.ola)}` : ''}</p><h1>${tituloTela('Conversa')}</h1></div>
+    return `<header class="cab"><div class="cab-l"><p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${c.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(c.ola)}` : ''}</p><h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
           ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}</button>` : ''}
@@ -2351,7 +2351,7 @@
     // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
-    el.innerHTML = `<div class="side-brand"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></div>
+    el.innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></button>
       <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha : !!t)}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>

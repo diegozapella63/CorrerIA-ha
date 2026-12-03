@@ -75,6 +75,10 @@ body[data-tela="conversa"]:not(.cheia) .cab { position: sticky; top: 0; z-index:
 .eyebrow { margin: 0; font: 600 12px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .brand { font: 600 21px/1 var(--font-d); letter-spacing: 0; text-transform: none; color: var(--text); }
 .brand span, .wm span { color: var(--accent-text); }
+/* 1.90.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do app,
+   no alto e na barra lateral, são o botão que leva ao início (a Conversa ou, sem a IA, os Gráficos); .ir-inicio, porque a .marca é a do Sobre */
+button.ir-inicio { text-align: left; -webkit-tap-highlight-color: transparent; }
+button.side-brand.ir-inicio { width: 100%; }
 .app-ic { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .28em; vertical-align: -.2em; overflow: visible; }
 .cab h1 { margin: 6px 0 0; font: 700 34px/1.02 var(--font-d); } /* o PADROES.md: 34 px */
 .sync { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: var(--muted); font-size: 14px; }
@@ -478,12 +482,11 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .mais-ver small { font-size: 13px; text-align: center; }
 
 /* ---------- Configurações › Aparência (como nos outros apps): o tema em três botões e a cor em etiquetas */
-.temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: var(--card-2); }
-.temas button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; border-radius: 10px; color: var(--muted); font: 500 15px/1.1 var(--font); }
+.temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.temas button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.1 var(--font); }
 .temas button .ic { width: 22px; height: 22px; }
-.temas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
-.temas button.on .ic { color: var(--accent-text); }
-:root[data-theme="dark"] .temas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
+.temas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.temas button.on .ic { color: inherit; }
 .cores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0 -6px; }
 .tsw { --sw-bg: var(--card); position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); min-width: 0; }
 .tsw svg { width: 48px; height: 36px; overflow: visible; }
@@ -778,8 +781,8 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 .quem-p b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quem-p { flex-wrap: wrap; row-gap: 0; }
 .quem-p span { flex-basis: 100%; text-align: center; color: var(--muted); font-size: 12px; white-space: nowrap; line-height: 1.1; }
-.quem-p.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
-.quem-p.on .ic-s { color: var(--accent); }
+.quem-p.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.quem-p.on .ic-s, .quem-p.on span { color: inherit; }
 .op-testar { width: 100%; margin-top: 14px; }
 #ronda-aviso .sub-box .campo + .campo { margin-top: 14px; }
 
