@@ -1,5 +1,5 @@
 name: CorrerIA
-version: "1.88.1"
+version: "1.89.0"
 slug: correria
 description: Os apps no WhatsApp (API oficial da Meta) e em qualquer IA com MCP. Pergunte, lance e marque como feito, com a IA.
 url: https://github.com/diegozapella63/CorrerIA-ha
@@ -13,6 +13,7 @@ ingress_port: 8099
 panel_icon: mdi:message-flash
 panel_title: CorrerIA
 homeassistant_api: true
+hassio_api: true
 ports:
   8443/tcp: 8443
   8444/tcp: 8444

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.89.0
+
+- Na **Prévia** da janela do quadro, um quadro que ainda não tem nada na sua casa aparece com dados de exemplo, com o aviso «Exemplo: ainda não há nada para mostrar». Antes, só dizia que não havia nada.
+- **Adicionar**: a janela de cadastro de um app abre aqui também quando o app ainda não foi aberto desde que atualizou. Antes, o toque levava para a tela do app e saía do CorrerIA.
+- No menu do **Adicionar**, a Lista do ResolvIA e o Item à venda do InventarIA aparecem com o ícone deles.
+
 ## 1.88.1
 
 - Duas gravações das configurações ao mesmo tempo já não falham: uma delas podia dar erro e a mudança se perdia.

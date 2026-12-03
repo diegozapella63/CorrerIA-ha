@@ -1031,6 +1031,8 @@ body.com-novo { overflow: hidden; }
 .qd-previa .qp-erro { color: var(--danger); }
 .qp-frase { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 15px; }
 .qp-frase b { color: var(--text-2); font-weight: 600; }
+.qd-previa .qp-exemplo { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }  /* 1.89.0 */
+.qd-previa .qp-exemplo .ic-s { color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { .qd-previa .qp-corpo { transition: none; } }
 @media (min-width: 1000px) {
   .janela:has(> .qd-editor.com-previa) { max-width: min(1120px, calc(100vw - 48px)); padding: 20px 24px 24px; }

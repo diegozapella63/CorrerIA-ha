@@ -1398,7 +1398,9 @@ class TestPrevia183(Base):
         self.assertEqual(r["pagina"]["linhas"], [{"nome": "Roteador Uso do CPU", "valor": "20%"}, {"nome": "Clientes", "valor": "12"}])
         st, r = self.previa({"nome": "", "sensores": [{"id": "sensor.roteador_cpu"}]})
         self.assertEqual(r["pagina"]["titulo"], "Novo quadro", "ainda sem nome, a prévia já aparece")
-        self.assertEqual(self.previa({"nome": "Rede", "sensores": []}), (200, {"vazio": "Nada para mostrar agora."}), "sem sensores ainda")
+        st, r = self.previa({"nome": "Rede", "sensores": []})
+        self.assertEqual((r["exemplo"], r["pagina"]["exemplo"], r["pagina"]["titulo"]), (True, True, "Rede"),
+                         "1.89.0: sem sensores ainda, o exemplo com os sensores da casa inventada")
         st, r = self.previa({"pronta": "energia", "sensores": []})
         self.assertEqual((r["pagina"]["energia"]["valor"], [l["nome"] for l in r["pagina"]["linhas"]]), ("1,35 kW", ["Agora", "Chuveiro", "Geladeira", "TV da sala"]),
                          "a Energia agora no Automático: os aparelhos da Energia do Home Assistant, com o total da rosca")
@@ -1410,11 +1412,14 @@ class TestPrevia183(Base):
                          "o que só a Tela cheia da CronologIA desenha vai como fixo")
         self.assertEqual(self.previa({"pronta": "agora"})[1]["pagina"], {"id": "agora", "titulo": "Acontecendo agora", "bloco": "meio_meio", "fixo": "agora"},
                          "1.84.0: o Acontecendo agora também, mesmo desligado (a prévia mostra a lista da janela)")
-        self.assertEqual(self.previa({"pronta": "luzes"}), (200, {"vazio": "Nada para mostrar agora."}), "nenhuma luz acesa agora")
+        st, r = self.previa({"pronta": "luzes"})
+        self.assertTrue(r["exemplo"], "1.89.0: nenhuma luz acesa agora: as da casa inventada")
+        self.assertIn("Luz da sala", [l["nome"] for l in r["pagina"]["linhas"]])
 
     def test_o_placar_pela_cronologia(self):
         from tests.test_rondas import ferr
-        self.assertEqual(self.previa({"pronta": "placar"})[1], {"vazio": "Nada para mostrar agora."}, "sem a CronologIA ligada")
+        st, r = self.previa({"pronta": "placar"})
+        self.assertEqual((r["exemplo"], r["pagina"]["placar"]["lider"]), (True, "Ana"), "1.89.0: sem a CronologIA ligada, o placar de exemplo")
         crono = self.ligar("cronologia", "CronologIA", [ferr("agora")], {
             "agora": {"linhas": [{"texto": "Vitamina D"}], "placar": {"periodo": {"nome": "23 a 29 de nov"}, "pontos": {"Ana": 42, "Beto": 30}, "lider": "Ana"}}})
         outro = self.ligar("gerencia", "GerencIA", [ferr("agora")], {"agora": {"linhas": []}})
@@ -1436,3 +1441,21 @@ class TestPrevia183(Base):
         S.gravar_config({"quadros_on": False})
         st, r = self.previa({"pronta": "clima"})
         self.assertEqual((st, r["erro"]), (400, S.QUADROS_DESLIGADOS), "os Quadros desligados")
+
+    def test_1_89_todo_quadro_sem_nada_tem_o_exemplo(self):
+        """1.89.0 (o dono: "quadros que não tem nada para mostrar, você pode montar dados ficticios, para a prévia é o melhor do
+        que só dizer que não tem nada"): todo tipo de quadro, sem nada na casa, ganha a página com a casa inventada."""
+        from unittest import mock
+        antes = json.dumps(S.ler_config(), sort_keys=True)
+        with mock.patch.object(S, "_quadro_de", return_value=[]):  # a casa sem nada para nenhum quadro
+            for t in [None] + [m[0] for m in Q.MODELOS] + [p[0] for p in Q.PRONTAS]:
+                st, r = self.previa({"nome": "X", **({"pronta": t} if t else {}), "sensores": []})
+                self.assertEqual((st, r.get("exemplo")), (200, True), t)
+                self.assertTrue(r["pagina"]["exemplo"], t)
+                if t not in Q.FIXOS and t != "tempo":
+                    self.assertTrue(r["pagina"].get("linhas") or r["pagina"].get("placar"), t)
+        self.assertEqual(json.dumps(S.ler_config(), sort_keys=True), antes, "o exemplo não grava nada")
+        with mock.patch.object(S, "quadro_exemplo", return_value=None):
+            self.assertEqual(self.previa({"nome": "Rede", "sensores": []}), (200, {"vazio": "Nada para mostrar agora."}), "sem o exemplo: o de antes")
+        st, r = self.previa({"pronta": "clima"})
+        self.assertNotIn("exemplo", r, "com o que mostrar, a casa de verdade")

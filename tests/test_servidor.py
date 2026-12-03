@@ -1336,6 +1336,31 @@ class TestMcpHttp(Base):
         self.assertNotIn("chave", json.dumps(menu))
         self.assertEqual(est["mcp"], {"ligado": False, "endereco": "", "url": "", "cert_confere": None, "pedidos": [], "conexoes": []})
 
+    def test_1_89_a_tela_pelo_supervisor(self):
+        """1.89.0: o app ligado que ainda não gravou a `tela` no correria.json ganha a do Supervisor (o ingress_url do
+        addons/<slug>/info), guardada; sem o token, sem o painel ou sem resposta, fica sem (o clique leva ao app)."""
+        sup = ServidorFalso({"/addons/a1b2c3d4_inventario/info": (200, {"result": "ok", "data": {"ingress_url": "/api/hassio_ingress/Tok_en-1/"}}),
+                             "/addons/a1b2c3d4_memoria/info": (200, {"result": "ok", "data": {"ingress_url": "http://outro/"}})})
+        menu = [{"app": "inventario", "ligado": True, "tela": "", "painel": "/app/a1b2c3d4_inventario", "novos": []},
+                {"app": "resolvia", "ligado": True, "tela": "/api/hassio_ingress/Ja_tem", "painel": "/app/a1b2c3d4_resolvia", "novos": []},
+                {"app": "memoria", "ligado": True, "tela": "", "painel": "/app/a1b2c3d4_memoria", "novos": []},
+                {"app": "odisseia", "ligado": True, "tela": "", "painel": None, "novos": []},
+                {"app": "gerencia", "ligado": False, "tela": "", "painel": None, "novos": []}]
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "SUPERVISOR", sup.url), mock.patch.object(S, "_telas_sup", {}), \
+                mock.patch.object(S.APPS, "adicionar", lambda: [dict(x) for x in menu]):
+            telas = [x["tela"] for x in S.adicionar_com_tela()]
+            self.assertEqual(telas, ["/api/hassio_ingress/Tok_en-1", "/api/hassio_ingress/Ja_tem", "", "", ""])
+            self.assertEqual(sup.pedidos[0][2].get("Authorization"), "Bearer t")
+            n = len(sup.pedidos)
+            S.adicionar_com_tela()
+            self.assertEqual(len(sup.pedidos), n, "guardada: não pergunta de novo")
+            self.assertEqual(S.tela_supervisor("/app/a1b2c3d4_odisseia"), "", "o Supervisor não conhece: sem a tela")
+        with mock.patch.object(S, "TOKEN", None):
+            self.assertEqual(S.tela_supervisor("/app/a1b2c3d4_inventario"), "")
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "SUPERVISOR", "http://127.0.0.1:9"), mock.patch.object(S, "_telas_sup", {}):
+            self.assertEqual(S.tela_supervisor("/app/x_y"), "", "fora do ar")
+            self.assertEqual(S.tela_supervisor("/hassio/x"), "")
+
 
 # ---------------------------------------------------------------------------------------------------------------
 class TestWebhook(Base):
