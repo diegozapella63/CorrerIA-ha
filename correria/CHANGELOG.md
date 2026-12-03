@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.89.1
+
+- No menu do **Adicionar**, o nome de cada app aparece também no navegador com bloqueador de anúncios (ele escondia os nomes).
+- Na **Tela cheia**, a Conversa não tem mais o +: o Adicionar fica no alto do painel.
+
 ## 1.89.0
 
 - Na **Prévia** da janela do quadro, um quadro que ainda não tem nada na sua casa aparece com dados de exemplo, com o aviso «Exemplo: ainda não há nada para mostrar». Antes, só dizia que não havia nada.

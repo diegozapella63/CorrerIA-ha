@@ -1997,7 +1997,7 @@ class BotoesComEstadoVazio(Base):
         self.estado("S.add = { app: null };")
         self.tocar("adicionar")  # com o menu aberto: fecha
         self.assertFalse(self.S("add"))
-        self.tocar("ad-app", v="nenhum")  # com o teclado, num app sem nada para criar
+        self.tocar("nv-app", v="nenhum")  # com o teclado, num app sem nada para criar
         self.pg.evaluate("document.dispatchEvent(new Event('toggle'))")  # o toggle sem um elemento: nada
         self.tocar("ir-ia")
         self.tocar("ir-ia")  # já nas Configurações: só desenha
