@@ -722,7 +722,8 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
   body.lado { --side-w: 272px; padding-left: var(--side-w); }
   body.lado #lado { display: flex; flex-direction: column; gap: 2px; position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--side-w);
     padding: 22px 14px 18px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
-  body.lado #app { max-width: 960px; padding: 28px 40px 72px; }
+  /* 1.92.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"; "os outros ficam presos e sobram os lados"): todas as telas na largura toda, como a Conversa */
+  body.lado #app { max-width: none; padding: 28px 40px 72px; }
   body.lado[data-tela="conversa"] #app { max-width: none; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
   body.lado[data-tela="conversa"]:not(.cheia) .cab { margin: -28px -40px 18px; padding: 28px 40px 12px; }
   body.lado .ch-pe { left: var(--side-w); padding-left: 40px; padding-right: 40px; }

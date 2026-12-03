@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.92.0
+
+- No computador, todas as telas usam a largura toda da janela, como a Conversa: os lados não sobram mais vazios.
+
 ## 1.91.1
 
 - Num quadro em cartões com uma coluna, a Prévia, os Gráficos e a Tela cheia mostram uma coluna. Antes mostravam duas.
