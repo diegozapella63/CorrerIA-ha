@@ -49,8 +49,10 @@ class Escolhas(unittest.TestCase):
 class Marca(unittest.TestCase):
     def test_o_alto_e_a_barra_lateral_levam_ao_inicio(self):
         attrs = 'data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">'
-        self.assertEqual(APP.count('<button type="button" class="brand ir-inicio" ' + attrs + '${ICONE_APP}Correr<span>IA</span></button>'), 2,
-                         "o alto dos Gráficos de início (sem a IA) e o da Conversa")
+        # 1.91.0 (o dono: "quando eu clico em mais, ele some o cabeçalho do correria, nunca deve sumir"): o alto do app
+        # num lugar só, o eyebrowApp, nos Gráficos de início (sem a IA), na Conversa e em toda tela (topoTela)
+        self.assertEqual(APP.count('<button type="button" class="brand ir-inicio" ' + attrs + '${ICONE_APP}Correr<span>IA</span></button>'), 1)
+        self.assertEqual(APP.count("${eyebrowApp()}"), 3, "os Gráficos de início, a Conversa e o topoTela")
         self.assertIn('<button type="button" class="side-brand ir-inicio" ' + attrs + '<span class="side-raio"', APP)
         self.assertNotIn('<span class="brand">', APP)
         self.assertNotIn('<div class="side-brand">', APP)

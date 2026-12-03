@@ -3066,6 +3066,10 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.wait_for_selector(".mais-menu")
         self.assertEqual(self.texto(".cab-tela h1"), "Mais")
+        # 1.91.0 (o dono: "quando eu clico em mais, ele some o cabeçalho do correria, nunca deve sumir"): o alto do app
+        # (o ícone e o nome, como na Conversa) também no Mais, com o título e o ícone dele
+        self.assertTrue(self.pg.locator(".cab-sub .eyebrow .brand").is_visible(), "o ícone e o nome do app no Mais")
+        self.assertEqual(self.pg.locator(".cab-sub h1 .tela-ic").count(), 1, "o título com o ícone")
         self.assertEqual([t.strip() for t in self.pg.locator(".mais-menu .linha-t b").all_inner_texts()], ["Gráficos", "Quadros", "Configurações", "Sobre"], "1.52.0: o Agora primeiro")
         self.pg.click('.mais-menu [data-a="opcoes"]')
         self.pg.wait_for_selector(".abas")
@@ -3243,6 +3247,10 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.wait_for_selector(".ch-ronda-onde .btn")
         self.assertEqual(self.texto('#lado .side-link[aria-current="page"]'), "Minhas rondas")
         self.assertEqual((self.texto("h1"), self.pg.locator(".cab-tela .voltar").count()), ("Minhas rondas", 0))  # 1.73.0
+        # 1.91.0 (o dono: "minhas rondas perdeu icone, não aparece cabeçalho"): o ícone no título e o alto da tela (no
+        # computador, o «Olá» e o Adicionar; o ícone e o nome do app ficam na barra lateral)
+        self.assertEqual(self.pg.locator(".cab-sub h1 .tela-ic").count(), 1, "o ícone de Minhas rondas")
+        self.assertEqual(self.pg.locator(".cab-sub .eyebrow").count(), 1, "o alto da tela")
         # 1.63.1 (o dono: "quando uma ronda usar cômodos ela fica em uma coluna só, caso contrário pode usar duas colunas")
         esc = self.pg.locator(".ch-ronda-esc.tela").bounding_box()
         com = self.pg.locator(".ch-ronda-esc.tela > .ch-ronda-op.com-onde")

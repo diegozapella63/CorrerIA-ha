@@ -98,6 +98,11 @@ button.side-brand.ir-inicio { width: 100%; }
 @media (max-width: 400px) { .abas button { padding: 0 6px; font-size: 14.5px; } }
 @media (max-width: 360px) { .abas { gap: 0; padding: 3px; } .abas button { padding: 0 4px; font-size: 13.5px; } }
 .cab-tela + .sync { margin-top: -8px; }
+/* 1.91.0: toda tela com o alto do app (o ícone, o nome e o «Olá»), o ‹ de voltar e o título embaixo */
+.cab-sub { margin-bottom: 18px; }
+.cab-sub .cab-tela { margin: 6px 0 0; }
+.cab-sub .cab-tela h1 { margin: 0; }
+.cab-sub + .sync { margin-top: -8px; }
 .sync + .aviso-topo { margin-top: 14px; }
 
 /* ---------- cartões */

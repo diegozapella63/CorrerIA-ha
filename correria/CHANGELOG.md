@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.91.0
+
+- Toda tela tem o alto do app: o ícone, o nome e o Olá, também em Mais, Configurações, Minhas rondas e as outras telas. Antes, ao abrir o Mais, o alto sumia.
+- Minhas rondas voltou a ter o ícone no título.
+
 ## 1.90.0
 
 - Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao início: a **Conversa** ou, sem a IA, os **Gráficos**.
