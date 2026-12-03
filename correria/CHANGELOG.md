@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.91.1
+
+- Num quadro em cartões com uma coluna, a Prévia, os Gráficos e a Tela cheia mostram uma coluna. Antes mostravam duas.
+
 ## 1.91.0
 
 - Toda tela tem o alto do app: o ícone, o nome e o Olá, também em Mais, Configurações, Minhas rondas e as outras telas. Antes, ao abrir o Mais, o alto sumia.

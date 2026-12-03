@@ -1538,10 +1538,12 @@ def paginas(q, estados, mapa=None, energia=None, previsao=None, apps=None):
 
 
 def _forma(l):
-    """1.73.0: o estilo e as colunas que a página leva, só quando não são o de sempre (linhas, uma coluna); em cartões, o ícone
-    do quadro (IC_PAGINA; uma lista da pessoa, o do sensor)."""
+    """1.73.0: o estilo e as colunas que a página leva, só quando não são o de sempre; em cartões, o ícone do quadro
+    (IC_PAGINA; uma lista da pessoa, o do sensor). 1.91.1: os cartões levam sempre as colunas; sem elas, a tela e a
+    CronologIA desenham duas, e os cartões numa coluna só apareciam em duas."""
     e, c = estilo_de(l)
-    return {**({"estilo": e, "ic": IC_PAGINA.get(l.get("pronta") or "", "sensor")} if e != "linhas" else {}), **({"colunas": c} if c != 1 else {})}
+    return {**({"estilo": e, "ic": IC_PAGINA.get(l.get("pronta") or "", "sensor")} if e != "linhas" else {}),
+            **({"colunas": c} if c != 1 or e == "cartoes" else {})}
 
 
 def _barras(linhas, estados):

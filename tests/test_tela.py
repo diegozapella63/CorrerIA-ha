@@ -1039,6 +1039,9 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-colunas [data-v="3"]')
         self.pg.wait_for_selector('#qd-previa .qd-cards[style="--c:3"]')
         self.assertEqual(pedidos[-1], {"nome": "Clima da casa", "pronta": "clima", "sensores": [], "estilo": "cartoes", "colunas": 3}, "o que a janela tem agora, sem salvar")
+        # 1.91.1 (o dono: "pq quando coloco uma coluna, mostra 2?"): cartões numa coluna, uma coluna na Prévia
+        self.pg.click('#qd-colunas [data-v="1"]')
+        self.pg.wait_for_selector('#qd-previa .qd-cards[style="--c:1"]')
         self.pg.click('#qd-pronto [data-v="saldo"]')
         self.pg.wait_for_function("(document.querySelector('#qd-previa .rot h2') || {}).textContent === 'Saldo e mês'")
         self.pg.click('#qd-estilo [data-v="cartoes"]')
