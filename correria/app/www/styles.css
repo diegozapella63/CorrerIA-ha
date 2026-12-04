@@ -991,6 +991,9 @@ body.com-janela { overflow: hidden; }
    grande no meio (no celular, a tela toda) com a página do próprio app, que é a janela */
 .cab-bts .bt-icone.bt-add { background: var(--nova, #d9480f); color: #fff; }
 .cab-bts .bt-icone.bt-add:active { background: color-mix(in srgb, var(--nova, #d9480f) 85%, #000); }
+/* 1.92.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador (fora da Tela cheia), os botões do alto
+   com 50 px, a altura dos botões da família; sem o nome, o círculo também com 50 */
+@media (min-width: 1000px) { body:not(.cheia) .cab-bts .bt-icone { height: 50px; min-width: 50px; } }
 .nv-fundo { position: fixed; inset: 0; z-index: 60; }
 .nv-caixa { position: fixed; width: 290px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
   box-shadow: 0 14px 40px rgba(0, 0, 0, .22); }

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.92.1
+
+- No computador, os botões do alto (Tela cheia, Adicionar) têm a altura dos botões dos outros apps. Sem lugar para o nome, o botão redondo fica do mesmo tamanho.
+
 ## 1.92.0
 
 - No computador, todas as telas usam a largura toda da janela, como a Conversa: os lados não sobram mais vazios.
