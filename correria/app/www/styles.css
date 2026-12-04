@@ -1100,6 +1100,9 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .qd-bloco-h .seta { flex: none; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
 .qd-bloco.fechado .qd-bloco-h .seta { transform: none; }
 .qd-bloco > .sub-op { padding-bottom: 10px; }
+/* 1.93.0: o Procurar dos Quadros: o bloco fechado só abre enquanto se procura, e procurando só ficam os quadros */
+.qd-bloco.fechado:not(.buscando) > .sub-op { display: none; }
+.qd-bloco.buscando .qd-bloco-corpo > .campo, .qd-bloco.buscando .qd-bloco-corpo > .dica, .qd-bloco.buscando .qd-bloco-corpo > .vazio { display: none; }
 /* 1.57.0 (o dono: "não combinamos que ele fica num sub menu? igual o tela cheia?"): o que é de cada bloco fica no quadro
    recuado, com a linha fina entre um quadro e outro (o «Itens dentro de um campo» do PADROES.md) */
 .qd-bloco-corpo .qd-lista { padding-top: 10px; padding-bottom: 10px; margin: 0; }

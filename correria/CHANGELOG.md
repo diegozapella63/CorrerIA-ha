@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.93.0
+
+- Em **Mais › Quadros**, o **Procurar** no alto: filtra os quadros pelo nome e pelo que cada um mostra. Um bloco fechado com o que você procura abre enquanto você procura.
+
 ## 1.92.1
 
 - No computador, os botões do alto (Tela cheia, Adicionar) têm a altura dos botões dos outros apps. Sem lugar para o nome, o botão redondo fica do mesmo tamanho.

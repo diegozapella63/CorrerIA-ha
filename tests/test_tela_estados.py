@@ -589,6 +589,33 @@ class EditorDoQuadro(Base):
         self.pg.wait_for_selector("#janela", state="detached")
         self.assertEqual(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "energia")["sensores"], [], "descartado: continua no Automático")
 
+    def test_1_93_procurar_nos_quadros(self):
+        """1.93.0 (o dono, com o print dos Quadros: "criar campo de busca aqui"): o Procurar filtra os quadros pelo nome, e o
+        bloco fechado com o que casa abre enquanto se procura."""
+        import os
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.145.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        self.pg.wait_for_selector("#busca-quadros")
+        bloco = self.pg.evaluate("document.querySelector('[data-qd=\"placar\"]').closest('.qd-bloco').id")
+        self.pg.click(f'#{bloco} [data-a="qd-bloco-dobra"]')
+        self.pg.wait_for_selector(f"#{bloco}.fechado")
+        self.assertFalse(self.pg.is_visible('[data-qd="placar"]'), "fechado")
+        self.pg.fill("#busca-quadros", "PLACAR")
+        vis = self.pg.evaluate("[...document.querySelectorAll('.qd-lista')].filter(x => x.offsetParent).map(x => x.dataset.qd)")
+        self.assertEqual(vis, ["placar"])
+        blocos = self.pg.evaluate("[...document.querySelectorAll('.qd-bloco')].filter(x => x.offsetParent).map(x => x.id)")
+        self.assertEqual(blocos, [bloco], "só o bloco dele, aberto enquanto se procura")
+        self.assertFalse(self.pg.is_visible(f"#{bloco} .qd-bloco-corpo > .campo"), "procurando, só os quadros")
+        self.pg.fill("#busca-quadros", "nada disso")
+        self.ve('[data-bq-vazio="quadros"]', "Nenhum quadro com esse nome.")
+        self.pg.click('[data-a="busca-limpar"][data-v="quadros"]')
+        self.assertFalse(self.pg.is_visible('[data-qd="placar"]'), "sem a busca, o bloco volta fechado")
+        self.pg.click(f'#{bloco} [data-a="qd-bloco-dobra"]')
+        self.pg.wait_for_selector(f"#{bloco}:not(.fechado)")
+
     def test_blocos_da_tela_cheia(self):
         """Com a Tela cheia e o Quadro no painel, os nove blocos: fechar um pelo título, o tempo de troca (um dos botões ou o
         Outro, de 5 a 3600 segundos), um bloco sem nenhum quadro, o Placar compacto, o bloco de cada quadro e o Mostrar."""

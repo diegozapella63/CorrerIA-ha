@@ -1290,7 +1290,11 @@
   function telaQuadros(e) {
     // 1.66.0 (o dono: "O fechar tudo serve para dentro das listas e não para a parte de fora, deixa esse fechar e abrir tudo
     // ao lado direito do título 'listas'"): só os blocos, no título do cartão
+    // 1.93.0 (o dono, com o print dos Quadros: "criar campo de busca aqui"): o Procurar no alto, como nas Rondas; filtra
+    // pelo nome e pelo que o quadro mostra, e um bloco fechado com o que casa abre enquanto se procura
+    const nQd = (e.quadro && e.quadro.disponivel && e.quadro.listas.length) || 0;
     return `${topoTela('Quadros', 'Mais')}
+      ${nQd > 1 ? campoBusca('quadros', 'Procurar quadro', 'Nenhum quadro com esse nome.') : ''}
       <section class="card" id="quadro">${cab('layers', 'Listas', dobrarTudoB('.qd-bloco-h', '#quadro'))}
         <p class="lead qd-lead">Os ligados aparecem nos Gráficos${comBlocos(e) ? ' e na Tela cheia' : ''}.</p>
         ${blocoQuadro(e)}</section>`;
@@ -1349,7 +1353,7 @@
     // 1.52.0: o Tempo só tem o que editar com os blocos (em qual fica): sem eles, a linha não abre; 1.76.0: o Placar tem o tamanho
     const abre = blocos || (l.pronta !== 'tempo' && !FIXOS_CR.includes(l.pronta));
     const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span>${sub}</span>`;
-    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}">${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
+    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}"${bqAttr('quadros', l.nome, sub)}>${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
         ${alca('qd', l.nome)}
         <span class="abre-sep${abre ? '' : ' oculto'}" aria-hidden="true"></span>
         <button class="sw${l.ligada ? ' on' : ''}" data-a="qd-lista" data-v="${esc(l.id)}" role="switch" aria-checked="${!!l.ligada}" aria-label="Mostrar ${esc(l.nome)}"></button></div>`;
@@ -1367,9 +1371,9 @@
       const k = 'qd-bloco-' + b, fechado = fechadas().has(k), vis = ls.filter(l => l.ligada).length;
       // 1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): o Outro, aberto quando o tempo não é um dos botões
       const outro = !!(S.qdOutro || {})[b] || !Q.tempos.includes(seg);
-      return `<div class="qd-bloco${fechado ? ' fechado' : ''}" id="qd-${b}">
+      return `<div class="qd-bloco${fechado ? ' fechado' : ''}" id="qd-${b}" data-bq-grupo="quadros">
         <button type="button" class="qd-bloco-h" data-a="qd-bloco-dobra" tabindex="-1" data-v="${k}" aria-expanded="${!fechado}"><span class="qd-bloco-ic">${ic('colunas')}</span><span class="qd-bloco-t"><b>${nome}</b><small>${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</small></span>${ic('chev', 'ic-s seta')}</button>
-        ${fechado ? '' : `<div class="sub-op"><div class="sub-box qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
+        ${`<div class="sub-op"><div class="sub-box qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${!outro && seg === t}" class="chip${!outro && seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}
             <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
           ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="number" inputmode="numeric" min="5" max="3600" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
