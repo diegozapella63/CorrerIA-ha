@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.97.0
+
+- Cada quadro pronto ganhou o desenho dele, o **Próprio**, e é como todos começam: os números grandes em quadrinhos (Saldo e mês, Câmbio, Internet, Combustível), as barras (Gastos do mês, Energia de hoje, Metas), um ponto por aparelho (Luzes, Fechaduras, Quem está em casa), a hora com a linha do dia (Agenda, Despertadores, Lembretes), a lista com a faixa do prazo (Tarefas, Contas, Faturas) e as capas (Filmes e séries, Quero jogar, Quero ler). O Ar-condicionado continua nos cartões.
+- Em **Como mostrar**, as três escolhas numa linha: Próprio, Linhas e Cartões. Linhas e Cartões continuam valendo para quem preferir.
+- Nos números, a letra acompanha o número mais comprido do quadro: nada fica cortado no celular.
+- O mesmo desenho aparece na Tela cheia, com a CronologIA 1.165.0.
+
 ## 1.96.0
 
 - Embaixo do título de toda tela, uma linha divisória, como nos outros apps.

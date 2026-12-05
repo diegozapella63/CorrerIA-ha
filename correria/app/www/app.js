@@ -661,7 +661,8 @@
     if (p.energia && p.linhas.some(l => l.n > 0)) return cardEnergia(p);
     const ns = p.linhas.filter(l => l.n != null).map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
     const icone = p.id === 'tempo' ? 'sun' : p.id === 'energia' || p.id === 'comodos' ? 'zap' : IC_MODELO[p.id] || 'gauge';  // 1.72.0: o do quadro pronto
-    if (p.estilo === 'cartoes') return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${cartoesQd(p)}</section>`;  // 1.73.0
+    if (p.estilo === 'cartoes' || (p.estilo === 'proprio' && p.vis === 'cartoes')) return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${cartoesQd(p)}</section>`;  // 1.73.0
+    if (p.estilo === 'proprio' && VIS_DESENHO[p.vis]) return `<section class="card ag-pag vis-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${VIS_DESENHO[p.vis](p)}</section>`;  // 1.97.0
     return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}
       <dl class="ag-qd${p.colunas > 1 ? ' cols' : ''}" style="--c:${p.colunas || 1}">${p.linhas.map(l => `<div class="${l.destaque ? 'big' : ''}"><dt>${esc(l.nome)}</dt><dd>${valorQd(l)}</dd>${barra(l.n, max)}</div>`).join('')}</dl></section>`;
   }
@@ -688,6 +689,54 @@
     return `${destaque.map(l => `<p class="qd-c-resumo"><span>${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`).join('')}
       <div class="qd-cards" style="--c:${p.colunas || 2}">${resto.map(um).join('')}</div>`;
   }
+  /* 1.97.0 (o dono, aos desenhos de cada quadro: "Pode fazer de todos ficou excelente"): o desenho próprio de cada quadro
+     pronto (estilo proprio; o servidor diz qual, vis). numeros: cada valor grande num quadrinho; barras: quanto cada um; estado:
+     o que está ligado, aberto ou em casa, com o ponto; agenda: a hora à esquerda e a linha do dia; lista: o que fazer, com a
+     faixa da cor do prazo; capas: os filmes, as séries, os jogos e os livros. A linha em destaque é o resumo, em cima. O mesmo
+     desenho na Tela cheia (o _pnProprio da CronologIA). */
+  const VIS_ALERTA = /destrancad|abert[ao]|desarmad|vazamento|fumaça|monóxido|sem resposta|regar|fraca|atrasad/i;
+  const visSegs = v => String(v || '').split(' · ').map(x => x.trim()).filter(Boolean);
+  const visResumo = p => p.linhas.filter(l => l.destaque).map(l => `<p class="vis-hero"><span>${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`).join('');
+  const visIc = (l, p) => { const k = (l.cartao && CARTAO_IC[l.cartao.ic]) ? l.cartao.ic : p.ic; return CARTAO_IC[k] || 'gauge'; };
+  const visCor = nome => { let h = 0; for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return EN_CORES[h % EN_CORES.length].fill; };
+  const visIniciais = nome => String(nome).replace(/^(o|a|os|as)\s+/i, '').split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const VIS_DESENHO = {
+    numeros: p => {
+      const um = l => {
+        const ps = Array.isArray(l.partes) ? l.partes.filter(x => x && x.texto) : [], sg = visSegs(l.valor), c = l.cartao || {};
+        const grande = c.grande || (ps[0] && ps[0].texto) || sg[0] || '', resto = c.pequeno || (ps.length ? ps.slice(1).map(x => x.texto) : sg.slice(1)).join(' · ');
+        /* a letra pelo tamanho do número: o mais comprido do quadro cabe na largura do quadrinho (--k em cqi), e todos ficam do
+           mesmo tamanho; o resumo, sozinho na largura toda */
+        const k = l.destaque ? Math.min(40, Math.floor(190 / Math.max(4, grande.length))) : 0;
+        return `<div class="vis-n${l.destaque ? ' hero' : ''}${l.tom ? ` ${l.tom}` : ''}"${k ? ` style="--k:${k}"` : ''}><span class="vis-n-t">${ic(visIc(l, p), 'ic-s')}<span>${esc(l.nome)}</span></span>
+          <b class="vis-n-g">${esc(grande)}</b>${resto ? `<small>${esc(resto)}</small>` : ''}</div>`;
+      };
+      const grandes = p.linhas.filter(l => !l.destaque).map(l => { const ps = Array.isArray(l.partes) ? l.partes.filter(x => x && x.texto) : [];
+        return String((l.cartao && l.cartao.grande) || (ps[0] && ps[0].texto) || visSegs(l.valor)[0] || ''); });
+      const k = Math.min(40, Math.floor(190 / Math.max(4, ...grandes.map(g => g.length))));
+      return `<div class="vis-num" style="--k:${k}">${p.linhas.map(um).join('')}</div>`;
+    },
+    barras: p => {
+      const ls = p.linhas.filter(l => !l.destaque), ns = ls.filter(l => typeof l.n === 'number').map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
+      return `${visResumo(p)}<ul class="vis-bar">${ls.map((l, k) => { const sg = visSegs(l.valor);
+        return `<li class="${l.tom || ''}"><span class="vis-b-l"><span>${esc(l.nome)}</span><b>${esc(sg[0] || '')}</b></span>${sg.length > 1 ? `<small>${esc(sg.slice(1).join(' · '))}</small>` : ''}
+          ${typeof l.n === 'number' && max > 0 ? `<span class="vis-b-t" aria-hidden="true"><i style="--c:${l.tom === 'atrasado' ? 'var(--danger)' : EN_CORES[k % EN_CORES.length].fill};width:${Math.max(2, Math.round((l.n / max) * 100))}%"></i></span>` : ''}</li>`; }).join('')}</ul>`;
+    },
+    estado: p => {
+      const ls = p.linhas.filter(l => !l.destaque);
+      const um = l => { const alerta = l.tom === 'atrasado' || VIS_ALERTA.test(`${l.nome} ${l.valor}`);
+        return `<li class="${alerta ? 'alerta' : l.tom === 'hoje' ? 'ok' : ''}"><i class="vis-dot" aria-hidden="true"></i><span><b>${esc(l.nome)}</b>${l.valor ? `<small>${esc(l.valor)}</small>` : ''}</span></li>`; };
+      const resumo = p.linhas.filter(l => l.destaque).map(l => { const alerta = VIS_ALERTA.test(l.valor) && !/tudo|nenhum|em dia/i.test(l.valor);
+        return `<p class="vis-hero${ls.length ? '' : ' so'}${alerta ? ' alerta' : ''}"><span>${ls.length ? '' : ic(alerta ? 'alert' : 'check', 'ic-s')}${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`; }).join('');
+      return `${resumo}${ls.length ? `<ul class="vis-est">${ls.map(um).join('')}</ul>` : ''}`;
+    },
+    agenda: p => `${visResumo(p)}<ol class="vis-ag">${p.linhas.filter(l => !l.destaque).map(l => { const sg = visSegs(l.valor), h = String(sg[0] || '').replace(/^às\s+/i, '');
+      return `<li class="${l.tom || ''}"><span class="vis-ag-h">${esc(h)}</span><i class="vis-ag-p" aria-hidden="true"></i><span class="vis-ag-t"><b>${esc(l.nome)}</b>${sg.length > 1 ? `<small>${esc(sg.slice(1).join(' · '))}</small>` : ''}</span></li>`; }).join('')}</ol>`,
+    lista: p => `${visResumo(p)}<ul class="vis-lst">${p.linhas.filter(l => !l.destaque).map(l => { const sg = visSegs(l.valor), direita = sg[0] && sg[0].length <= 14 && /R\$|\d/.test(sg[0]) && !/^(há|em|até|às)\b/i.test(sg[0]);
+      return `<li class="${l.tom || ''}"><span class="vis-l-ic" aria-hidden="true">${ic(visIc(l, p), 'ic-s')}</span><span class="vis-l-t"><b>${esc(l.nome)}</b>${(direita ? sg.slice(1) : sg).length ? `<small>${esc((direita ? sg.slice(1) : sg).join(' · '))}</small>` : ''}</span>${direita ? `<b class="vis-l-v">${esc(sg[0])}</b>` : ''}</li>`; }).join('')}</ul>`,
+    capas: p => `${visResumo(p)}<div class="vis-capas">${p.linhas.filter(l => !l.destaque).map(l => `<div class="vis-capa${l.tom ? ` ${l.tom}` : ''}" style="--c:${visCor(l.nome)}">
+      <span class="vis-capa-arte" aria-hidden="true">${ic(visIc(l, p))}<b>${esc(visIniciais(l.nome))}</b></span><b class="vis-capa-n">${esc(l.nome)}</b>${l.valor ? `<small>${esc(l.valor)}</small>` : ''}</div>`).join('')}</div>`,
+  };
   function valorQd(l) {
     const ps = Array.isArray(l.partes) ? l.partes.filter(x => x && PARTE_IC[x.ic] && x.texto) : [];
     return ps.length ? ps.map(x => `<span class="qd-p">${ic(PARTE_IC[x.ic], 'ic-s')}${esc(x.texto)}</span>`).join('') : esc(l.valor);
@@ -828,14 +877,16 @@
   const sigQd = qd => JSON.stringify([qd.nome || '', qd.bloco || '', qd.modo || '', qd.sensores.map(x => [x.id, x.nome || '']), qd.estilo || '', qd.colunas || 0, qd.tamanho || '']);
   // 1.73.0 (o dono: "na parte de quadros temos que ter a opção de indicar se queremos em forma de linha (e a quantidade de
   // colunas) ou em forma animada"): o estilo e as colunas de cada lista (os de início, como o quadro.estilo_de do servidor)
-  const ESTILO_INICIO = { ar: 'cartoes' };
+  const ESTILO_INICIO = {};  // 1.97.0: os prontos começam no desenho próprio (o do Ar-condicionado são os cartões)
+  const proprios = () => (S.e && S.e.quadro && S.e.quadro.proprios) || [];  // 1.97.0: os quadros com desenho próprio (quadro.VIS)
   // 1.76.0: o que era fixo no painel da CronologIA (ela desenha; aqui só o bloco): A seguir, Depois, Tarefas do dia e a folha;
   // 1.84.0 (o dono: "separar o agora e o depois em itens separados para ser adicionado em diferentes quadros"): o Acontecendo agora
   const FIXOS_CR = ['aseguir', 'depois', 'tarefasdia', 'folha', 'agora'];
   const SEM_ESTILO = ['placar', 'tempo', 'energia', ...FIXOS_CR];
   const estiloDe = l => {
-    const e = l.estilo === 'linhas' || l.estilo === 'cartoes' ? l.estilo : ESTILO_INICIO[l.pronta] || 'linhas';
-    return [e, [1, 2, 3].includes(l.colunas) ? l.colunas : e === 'cartoes' ? 2 : 1];
+    const tem = proprios().includes(l.pronta);
+    const e = l.estilo === 'linhas' || l.estilo === 'cartoes' || (l.estilo === 'proprio' && tem) ? l.estilo : ESTILO_INICIO[l.pronta] || (tem ? 'proprio' : 'linhas');
+    return [e, [1, 2, 3].includes(l.colunas) ? l.colunas : e === 'linhas' ? 1 : 2];
   };
   const mudouEditor = () => !!((S.tela === 'ronda-editor' && S.ed && S.ed.orig !== sigEd(S.ed)) || (S.tela === 'quadros' && S.qd && S.qd.orig !== sigQd(S.qd)));
   const perguntaSair = () => `<div class="sair-fundo" id="sair" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t">
@@ -1480,9 +1531,9 @@
           <div class="sub-op"><div class="sub-box"><div class="qd-grade" role="radiogroup" aria-label="Bloco na Tela cheia">${[['cima', 'Em cima'], ['meio', 'No meio'], ['baixo', 'Embaixo']].map(([r, rn]) => `<span class="qd-grade-l">${rn}</span>
             <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('colunas', 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div></div></div>` : ''}
         ${SEM_ESTILO.includes(pronta) ? '' : `<div class="campo" id="qd-estilo">${tituloLinha('layers', 'Como mostrar')}
-          <div class="chips-tempo" role="radiogroup" aria-label="Como mostrar">${[['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div></div>
-        <div class="campo" id="qd-colunas">${tituloLinha('colunas', 'Colunas')}
-          <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}
+          <div class="chips-tempo${proprios().includes(pronta) ? ' tres' : ''}" role="radiogroup" aria-label="Como mostrar">${[...(proprios().includes(pronta) ? [['proprio', 'Próprio', 'sparkles']] : []), ['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>${qd.estilo === 'proprio' ? '<span class="dica">O desenho feito para este quadro.</span>' : ''}</div>
+        ${qd.estilo === 'proprio' && pronta !== 'ar' ? '' : `<div class="campo" id="qd-colunas">${tituloLinha('colunas', 'Colunas')}
+          <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}`}
         ${pronta === 'placar' ? `<div class="campo" id="qd-tamanho">${tituloLinha('layers', 'Tamanho')}
           <div class="chips-tempo" role="radiogroup" aria-label="Tamanho">${[['conforto', 'Confortável', 'list-checks'], ['compacto', 'Compacto', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${(qd.tamanho || 'conforto') === v}" class="chip${(qd.tamanho || 'conforto') === v ? ' on' : ''}" data-a="qd-tamanho" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
           <span class="dica">O compacto cabe num quadro menor.</span></div>` : ''}
@@ -1536,7 +1587,7 @@
     if (!ps.length) return null;
     const k = ((QD.i[b] % ps.length) + ps.length) % ps.length, p = ps[k];
     return { titulo: p.titulo, ...(p.fixo ? { fixo: p.fixo } : p.placar ? { placar: true, ...(p.tamanho === 'compacto' ? { tamanho: 'compacto' } : {}) } : { linhas: p.linhas }), ...(p.tempo ? { tempo: p.tempo } : {}), n: k + 1, de: ps.length,
-      ...(p.estilo ? { estilo: p.estilo, ic: p.ic } : {}), ...(p.colunas ? { colunas: p.colunas } : {}) };  // 1.73.0: o modo e as colunas, para a CronologIA
+      ...(p.estilo ? { estilo: p.estilo, ic: p.ic, ...(p.vis ? { vis: p.vis } : {}) } : {}), ...(p.colunas ? { colunas: p.colunas } : {}) };  // 1.97.0: o desenho próprio (vis)  // 1.73.0: o modo e as colunas, para a CronologIA
   }
   function mandarQuadro() {
     const q = $('#painel');
@@ -2983,7 +3034,7 @@
     } else if (a === 'qd-bloco') {
       if (S.qd) { S.qd.bloco = el.dataset.v; render(); }
     } else if (a === 'qd-estilo') {  // 1.73.0: Linhas ou Cartões; as colunas voltam às de início do estilo
-      if (S.qd && S.qd.estilo !== el.dataset.v) { S.qd.estilo = el.dataset.v; S.qd.colunas = el.dataset.v === 'cartoes' ? 2 : 1; render(); }
+      if (S.qd && S.qd.estilo !== el.dataset.v) { S.qd.estilo = el.dataset.v; S.qd.colunas = el.dataset.v === 'linhas' ? 1 : 2; render(); }
     } else if (a === 'qd-tamanho') {  // 1.76.0: o Placar compacto ou confortável
       if (S.qd) { S.qd.tamanho = el.dataset.v === 'compacto' ? 'compacto' : ''; render(); }
     } else if (a === 'qd-colunas') {

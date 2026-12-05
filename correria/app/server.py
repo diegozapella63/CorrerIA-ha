@@ -626,8 +626,8 @@ MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": T
                                "o Acontecendo agora começa desligado e, ligado, tira o que acontece agora de cima do A seguir e põe no bloco dele). "
                                "Os quadros prontos (o correria_quadro lista os que faltam: Clima da casa, Luzes acesas, Portas e janelas, Baterias "
                                "fracas e um de cada app ligado, como Tarefas, Agenda de hoje e Contas) entram com lista = o nome deles, sem sensores, "
-                               "e saem com apagar true. estilo (linhas ou cartoes) e colunas (1, 2 ou 3) mudam como uma lista aparece; "
-                               "o Ar-condicionado começa em cartões.",
+                               "e saem com apagar true. estilo (proprio, linhas ou cartoes) e colunas (1, 2 ou 3, nas linhas e nos cartões) mudam como "
+                               "uma lista aparece; os quadros prontos começam no desenho próprio de cada um (proprio).",
                   "entrada": {"type": "object", "properties": {
                       "ligado": {"type": "boolean"}, "segundos": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG},
                       "segundos_meio": {"type": "integer", "minimum": quadro.MIN_SEG, "maximum": quadro.MAX_SEG, "description": "O tempo do bloco de baixo do meio (o nome de antes)."},
@@ -635,7 +635,7 @@ MUDAR_QUADRO_F = {"nome": "mudar_quadro", "titulo": "Mudar o Quadro", "grava": T
                       "sensores": {"type": "array", "items": {"type": "string"}, "description": "Os sensores da lista, na ordem: o id (sensor.x) ou o nome."},
                       "automatico": {"type": "boolean", "description": "Numa lista pronta da energia: volta aos aparelhos da Energia do Home Assistant."},
                       "bloco": {"type": "string", "enum": list(quadro.BLOCOS)},
-                      "estilo": {"type": "string", "enum": list(quadro.ESTILOS), "description": "Como a lista aparece: linhas ou cartoes."},
+                      "estilo": {"type": "string", "enum": list(quadro.ESTILOS), "description": "Como a lista aparece: proprio (o desenho do quadro pronto), linhas ou cartoes."},
                       "colunas": {"type": "integer", "enum": list(quadro.COLUNAS)},
                       "tamanho": {"type": "string", "enum": list(quadro.TAMANHOS), "description": "Só no Placar: compacto (cabe num quadro menor) ou conforto (o de sempre)."},
                       "novo_nome": {"type": "string"}, "ligada": {"type": "boolean"}, "apagar": {"type": "boolean"}}, "additionalProperties": False}}
@@ -2070,7 +2070,8 @@ def estado():
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
-                       max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos()),
+                       max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos(),
+                       proprios=sorted(quadro.VIS)),  # 1.97.0: os quadros com desenho próprio
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
         "rondas": {"ligado": rondas_ligadas(c), "escolha": c["rondas_on"], "avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"], "celular": c["ronda_aviso"],
                    **_atrasados_para_tela(ESTADO.get("rondas_atrasadas")),

@@ -189,8 +189,30 @@ def sem_sensores(p):
 # 1.73.0 (o dono, com o print do Ar-condicionado em linhas: "na parte de quadros temos que ter a opção de indicar se queremos em
 # forma de linha (e a quantidade de colunas) ou em forma animada… algo mais caprichado com o ar, o modo, a temperatura atual"):
 # cada lista diz como mostrar (estilo) e em quantas colunas; só fica guardado o que é diferente do de início da lista
-ESTILOS = ("linhas", "cartoes")
-ESTILO_PADRAO = {"ar": "cartoes"}  # o Ar-condicionado começa em cartões
+ESTILOS = ("linhas", "cartoes", "proprio")
+ESTILO_PADRAO = {}  # 1.97.0: os prontos começam no desenho próprio (VIS); o Ar-condicionado, em cartões
+# 1.97.0 (o dono, aos desenhos de cada quadro: "Pode fazer de todos ficou excelente"): o desenho próprio de cada quadro pronto
+# (estilo proprio, o de início deles): numeros (cada valor grande num quadrinho), barras (quanto cada um, numa barra), estado
+# (o que está ligado, aberto ou em casa, com o ponto), agenda (a hora à esquerda e a linha do dia), lista (o que fazer, com a
+# faixa da cor do prazo), capas (os filmes, as séries, os jogos e os livros) e cartoes (o Ar-condicionado). Quem desenha é a
+# tela daqui e a CronologIA; uma lista da pessoa (os sensores) não tem desenho próprio.
+VIS = {
+    "clima": "numeros", "internet": "numeros", "cambio": "numeros", "combustivel": "numeros", "saldo": "numeros", "solar": "numeros",
+    "sol": "numeros", "ar_casa": "numeros",
+    "energia_hoje": "barras", "agua_hoje": "barras", "gas_hoje": "barras", "energia_mes": "barras", "gastos_mes": "barras",
+    "assinaturas": "barras", "investimentos": "barras", "por_pessoa": "barras", "metas": "barras", "celulares": "barras",
+    "baterias": "barras", "plantas": "barras", "comodos": "barras",
+    "luzes": "estado", "aberturas": "estado", "seguranca": "estado", "ligados": "estado", "movimento": "estado", "presenca": "estado",
+    "alertas": "estado", "sem_resposta": "estado", "casa_em_dia": "estado", "tocando": "estado", "campainha": "estado",
+    "aspirador": "estado",
+    "agenda": "agenda", "amanha": "agenda", "semana": "agenda", "remedios": "agenda", "lembretes": "agenda", "anotacoes": "agenda",
+    "aniversarios": "agenda", "despertadores": "agenda",
+    "tarefas": "lista", "atrasadas": "lista", "comece": "lista", "manutencoes": "lista", "contas": "lista", "faturas": "lista",
+    "estoque": "lista", "garantias": "lista", "compras": "lista", "lista_compras": "lista", "promocoes": "lista", "cupons": "lista",
+    "a_venda": "lista", "fora_padrao": "lista", "beneficios": "lista", "milhas": "lista", "rondas": "lista",
+    "estreias": "capas", "episodios": "capas", "continuar": "capas", "quero_ver": "capas", "quero_jogar": "capas", "quero_ler": "capas",
+    "ar": "cartoes",
+}
 COLUNAS = (1, 2, 3)
 SEM_ESTILO = ("placar", "tempo", "energia", "aseguir", "depois", "tarefasdia", "folha", "agora")  # desenhadas do jeito delas (o placar, a previsão, a rosca, a CronologIA)
 # 1.76.0 (o dono: "criar do placar o modo compacto e o modo conforto, que é o atual, para se eu quiser usar em um quadro menor,
@@ -209,7 +231,7 @@ IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "bate
              "despertadores": "evento", "aniversarios": "evento", "manutencoes": "manutencao", "faturas": "conta", "investimentos": "dinheiro",
              "lista_compras": "compras", "continuar": "serie", "garantias": "garantia", "metas": "dinheiro",
              # 1.79.0
-             "alertas": "sensor", "ar_casa": "vento", "agua_hoje": "umidade", "energia_mes": "energia", "internet": "sem_sinal",
+             "alertas": "sensor", "ar_casa": "vento", "agua_hoje": "umidade", "energia_mes": "energia", "internet": "sensor",
              "celulares": "bateria", "plantas": "umidade", "campainha": "porta", "sol": "calor", "cambio": "dinheiro", "milhas": "dinheiro",
              "a_venda": "dinheiro", "quero_ver": "serie", "amanha": "evento", "gastos_mes": "dinheiro", "assinaturas": "conta",
              "promocoes": "compras", "por_pessoa": "tarefa", "lembretes": "bloco",
@@ -224,8 +246,10 @@ IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "list
 def estilo_de(l):
     """(estilo, colunas) de uma lista: o guardado ou o de início (o Ar-condicionado em cartões; em cartões, 2 colunas)."""
     p = l.get("pronta") or ""
-    e = l.get("estilo") if l.get("estilo") in ESTILOS else ESTILO_PADRAO.get(p, "linhas")
-    c = l.get("colunas") if l.get("colunas") in COLUNAS and not isinstance(l.get("colunas"), bool) else (2 if e == "cartoes" else 1)
+    e = l.get("estilo") if l.get("estilo") in ESTILOS and (l.get("estilo") != "proprio" or p in VIS) else ESTILO_PADRAO.get(p, "proprio" if p in VIS else "linhas")
+    if e == "proprio" and VIS[p] != "cartoes":  # 1.97.0: o desenho próprio decide as colunas (menos o dos cartões)
+        return e, 1
+    c = l.get("colunas") if l.get("colunas") in COLUNAS and not isinstance(l.get("colunas"), bool) else (2 if e in ("cartoes", "proprio") else 1)
     return e, c
 
 
@@ -308,7 +332,7 @@ def conferir(q):
         if "bloco" in l and l["bloco"] not in BLOCOS and l["bloco"] not in BLOCO_ANTIGO:
             raise ValueError("Cada lista fica num dos nove blocos da Tela cheia.")
         if "estilo" in l and l["estilo"] not in ESTILOS:  # 1.73.0
-            raise ValueError("Como mostrar: linhas ou cartões.")
+            raise ValueError("Como mostrar: próprio, linhas ou cartões.")
         if "colunas" in l and (l["colunas"] not in COLUNAS or isinstance(l["colunas"], bool)):
             raise ValueError("Colunas: 1, 2 ou 3.")
         if "tamanho" in l and l["tamanho"] not in TAMANHOS:  # 1.76.0
@@ -1542,7 +1566,10 @@ def _forma(l):
     (IC_PAGINA; uma lista da pessoa, o do sensor). 1.91.1: os cartões levam sempre as colunas; sem elas, a tela e a
     CronologIA desenham duas, e os cartões numa coluna só apareciam em duas."""
     e, c = estilo_de(l)
-    return {**({"estilo": e, "ic": IC_PAGINA.get(l.get("pronta") or "", "sensor")} if e != "linhas" else {}),
+    p = l.get("pronta") or ""
+    if e == "proprio":  # 1.97.0: o desenho de cada quadro (VIS); o do Ar-condicionado são os cartões, em 2 colunas
+        return {"estilo": "proprio", "vis": VIS[p], "ic": IC_PAGINA.get(p, "sensor"), **({"colunas": c} if VIS[p] == "cartoes" else {})}
+    return {**({"estilo": e, "ic": IC_PAGINA.get(p, "sensor")} if e != "linhas" else {}),
             **({"colunas": c} if c != 1 or e == "cartoes" else {})}
 
 
@@ -1716,7 +1743,9 @@ def mudar(q, args, estados):
                     raise ValueError(f"O {atual['nome']} tem o desenho dele: não muda o jeito de mostrar.")
                 if "estilo" in args:
                     if args["estilo"] not in ESTILOS:
-                        raise ValueError("estilo: linhas ou cartoes.")
+                        raise ValueError("estilo: proprio, linhas ou cartoes.")
+                    if args["estilo"] == "proprio" and atual.get("pronta") not in VIS:  # 1.97.0
+                        raise ValueError(f"O {atual['nome']} não tem um desenho próprio: linhas ou cartoes.")
                     atual["estilo"] = args["estilo"]
                     atual.pop("colunas", None) if "colunas" not in args else None
                 if "colunas" in args:
@@ -1724,7 +1753,7 @@ def mudar(q, args, estados):
                         raise ValueError("colunas: 1, 2 ou 3.")
                     atual["colunas"] = args["colunas"]
                 e, c = estilo_de(atual)
-                feito.append(f"«{atual['nome']}» em {'cartões' if e == 'cartoes' else 'linhas'}, {c} coluna{'s' if c > 1 else ''}")
+                feito.append(f"«{atual['nome']}» no desenho próprio" if e == "proprio" else f"«{atual['nome']}» em {'cartões' if e == 'cartoes' else 'linhas'}, {c} coluna{'s' if c > 1 else ''}")
             if "tamanho" in args:  # 1.76.0: o Placar compacto ou confortável
                 if atual.get("pronta") != "placar":
                     raise ValueError("tamanho vale só no Placar.")
