@@ -660,7 +660,7 @@
     if (p.tempo && p.tempo.agora) return cardTempo(p);
     if (p.energia && p.linhas.some(l => l.n > 0)) return cardEnergia(p);
     const ns = p.linhas.filter(l => l.n != null).map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
-    const icone = p.id === 'tempo' ? 'sun' : p.id === 'energia' || p.id === 'comodos' ? 'zap' : IC_MODELO[p.id] || 'gauge';  // 1.72.0: o do quadro pronto
+    const icone = p.id === 'tempo' ? 'sun' : p.id === 'energia' || p.id === 'comodos' ? 'zap' : IC_MODELO[p.id] || IC_FIXO[p.id] || 'gauge';  // 1.72.0: o do quadro pronto
     if (p.estilo === 'cartoes' || (p.estilo === 'proprio' && p.vis === 'cartoes')) return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${cartoesQd(p)}</section>`;  // 1.73.0
     if (p.estilo === 'proprio' && VIS_DESENHO[p.vis]) return `<section class="card ag-pag vis-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${VIS_DESENHO[p.vis](p)}</section>`;  // 1.97.0
     return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}
@@ -1397,6 +1397,16 @@
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.',
     agora: 'O que está acontecendo agora, da CronologIA. Aparece só quando há algo.' };
+  /* 1.98.0 (o dono: "a prévia não mostra o exemplo real, igual a opção de NOVO QUADRO"): os quadros que vêm da CronologIA e
+     do MemorIA não passam pelo servidor; a Prévia mostra um exemplo com uma casa inventada, no desenho de linhas */
+  const EXEMPLO_FIXO = {
+    agora: [{ nome: 'Aula de natação da Ana', valor: 'até 15:30', destaque: true }, { nome: 'Começou', valor: 'às 14:30' }],
+    aseguir: [{ nome: 'Dentista do Beto', valor: '16:00 · em 1 h', destaque: true }, { nome: 'Onde', valor: 'Clínica do bairro' }],
+    depois: [{ nome: 'Buscar a Ana na escola', valor: '18:00' }, { nome: 'Passear com o Rex', valor: '19:00' }, { nome: 'Jantar em família', valor: '20:00' }],
+    tarefasdia: [{ nome: 'Regar as plantas', valor: 'Ana · +5' }, { nome: 'Dar ração ao Rex', valor: 'Beto · +3' }, { nome: 'Remédio da Aurora', valor: '21:00' }],
+    folha: [{ nome: 'Ideias para o fim de semana', valor: 'Parque com o Rex, cinema com a Ana', destaque: true }, { nome: 'Bloco', valor: 'Casa' }],
+  };
+  const exemploFixo = qd => ({ id: qd.pronta, titulo: qd.nome || 'Novo quadro', linhas: EXEMPLO_FIXO[qd.pronta] || [] });
   const icLista = l => (IC_MODELO[l.pronta] || IC_FIXO[l.pronta] || (l.pronta === 'placar' ? 'trofeu' : l.pronta === 'tempo' ? 'sun' : l.pronta ? 'zap' : 'gauge'));
   // 1.55.0 (o dono: "não faz sentido mostrar cronologia ali se a integração com ele está desligada"): o Placar só com a
   // CronologIA ligada no CorrerIA (o Agora lê o placar por ela) ou nos blocos da Tela cheia (o painel dela desenha)
@@ -1487,7 +1497,7 @@
   function previaCorpo() {
     const qd = S.qd, P = S.qdPrev && S.qdPrev.de === qd ? S.qdPrev : null;
     const nada = (b, frase) => { semDobra = true; try { return `<section class="card ag-pag qp-nada">${cab(icLista(qd), esc(qd.nome || 'Novo quadro'))}<p class="qp-frase">${b ? `<b>${esc(b)}</b>` : ''}<span>${esc(frase)}</span></p></section>`; } finally { semDobra = false; } };
-    if (FIXOS_CR.includes(qd.pronta)) return nada('', SUB_FIXO[qd.pronta]);
+    if (FIXOS_CR.includes(qd.pronta)) return `<p class="qp-exemplo">${ic('info', 'ic-s')}<span>Exemplo. ${esc(SUB_FIXO[qd.pronta])}</span></p>${cartaoPrevia(exemploFixo(qd))}`;
     if (!P || (!P.pagina && !P.vazio && !P.erro)) return '<p class="vazio">Abrindo…</p>';
     if (P.erro) return `<p class="vazio qp-erro">${esc(P.erro)}</p>`;
     if (!P.pagina) return nada(P.vazio, qd.pronta ? subLista(qd) : 'Os sensores que você escolher.');

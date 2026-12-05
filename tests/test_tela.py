@@ -1027,11 +1027,11 @@ class Tela(unittest.TestCase):
         self.assertEqual((self.texto("#qd-previa .qp-exemplo"), self.texto("#qd-previa .rot h2")), ("Exemplo: ainda não há nada para mostrar.", "Novo quadro"),
                          "o Novo quadro, ainda sem sensores: o exemplo, com o aviso")
         self.assertGreater(self.pg.locator("#qd-previa dl.ag-qd dt").count(), 0, "com os sensores da casa inventada")
-        # um quadro pronto: o cartão dos Gráficos, em linhas
+        # um quadro pronto: o cartão dos Gráficos, no desenho próprio dele (1.97.0)
         self.pg.click('#qd-pronto [data-v="clima"]')
         # 1.89.0: o exemplo já tinha o dl.ag-qd; espera a página do Clima da casa
-        self.pg.wait_for_function("(document.querySelector('#qd-previa .rot h2') || {}).textContent === 'Clima da casa' && !!document.querySelector('#qd-previa dl.ag-qd')")
-        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa dl.ag-qd dt")), ("Clima da casa", "Sala"))
+        self.pg.wait_for_function("(document.querySelector('#qd-previa .rot h2') || {}).textContent === 'Clima da casa' && !!document.querySelector('#qd-previa .vis-num')")
+        self.assertEqual((self.texto("#qd-previa .rot h2"), self.pg.locator("#qd-previa .vis-n-t span").first.inner_text()), ("Clima da casa", "Sala"))
         self.assertEqual(self.pg.locator("#qd-previa .rot[data-dobra], #qd-previa .dobra-ic").count(), 0, "o título do cartão não fecha: é só para ver")
         self.assertTrue(self.pg.evaluate("document.getElementById('qd-previa-corpo').inert"), "o Tab e o toque passam pela Prévia")
         # Linhas › Cartões e as Colunas: a prévia muda (aqui embaixo, longe da Prévia, a tela não pula quando ela muda)
@@ -1117,11 +1117,13 @@ class Tela(unittest.TestCase):
         self.pg.click('#janela [data-a="janela-fechar"]')
         self.pg.click('[data-a="sair-descartar"]')
         self.pg.wait_for_function("!document.getElementById('janela')")
-        # o que só a Tela cheia da CronologIA desenha: só a frase do que é, sem pedir ao servidor
+        # o que só a Tela cheia da CronologIA desenha: 1.98.0, um exemplo inventado e a frase do que é, sem pedir ao servidor
         n = len(pedidos)
         self.pg.click('.qd-lista[data-qd="aseguir"] [data-a="qd-editar"]')
-        self.pg.wait_for_selector("#qd-previa .qp-nada")
-        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-frase")), ("A seguir", "O próximo compromisso da CronologIA."))
+        self.pg.wait_for_selector("#qd-previa .ag-qd")
+        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-exemplo")), ("A seguir", "Exemplo. O próximo compromisso da CronologIA."))
+        self.assertEqual(self.pg.locator("#qd-previa .ag-qd dt").first.inner_text(), "Dentista do Beto")
+        self.assertEqual(self.pg.locator("#qd-previa .qp-nada").count(), 0)
         self.pg.wait_for_timeout(400)
         self.assertEqual(len(pedidos), n)
         self.assertEqual(json.dumps(S.ler_config()["quadro"], sort_keys=True), antes)
@@ -1129,9 +1131,10 @@ class Tela(unittest.TestCase):
         self.pg.click('#janela [data-a="janela-fechar"]')
         self.pg.wait_for_function("!document.getElementById('janela')")
         self.pg.click('.qd-lista[data-qd="agora"] [data-a="qd-editar"]')
-        self.pg.wait_for_selector("#qd-previa .qp-nada")
-        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-frase")),
-                         ("Acontecendo agora", "O que está acontecendo agora, da CronologIA. Aparece só quando há algo."))
+        self.pg.wait_for_selector("#qd-previa .ag-qd")
+        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-exemplo")),
+                         ("Acontecendo agora", "Exemplo. O que está acontecendo agora, da CronologIA. Aparece só quando há algo."))
+        self.assertEqual(self.pg.locator("#qd-previa .ag-qd .big dt").inner_text(), "Aula de natação da Ana")
         self.pg.wait_for_timeout(400)
         self.assertEqual(len(pedidos), n)
         # o servidor recusa: o erro no lugar da Prévia

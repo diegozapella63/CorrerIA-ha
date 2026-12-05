@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.98.0
+
+- Na janela do quadro, a **Prévia** do **Acontecendo agora**, do **A seguir**, do **Depois**, das **Tarefas do dia** e da **Folha do MemorIA** mostra um exemplo com uma casa inventada, como no **Novo quadro**, e não só a frase do que é.
+
 ## 1.97.4
 
 - Nas janelas do quadro e da ronda, o **Apagar** é só a lixeira, à esquerda do **Salvar**, como nos outros apps.
