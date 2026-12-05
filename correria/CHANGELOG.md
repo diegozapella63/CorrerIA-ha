@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.98.1
+
+- O botão verde da **Nova ronda** e do **Novo quadro** diz **Adicionar**; numa ronda ou num quadro que já existe, **Salvar**.
+
 ## 1.98.0
 
 - Na janela do quadro, a **Prévia** do **Acontecendo agora**, do **A seguir**, do **Depois**, das **Tarefas do dia** e da **Folha do MemorIA** mostra um exemplo com uma casa inventada, como no **Novo quadro**, e não só a frase do que é.

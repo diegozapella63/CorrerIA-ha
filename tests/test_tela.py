@@ -1020,6 +1020,8 @@ class Tela(unittest.TestCase):
         self.quadros()
         self.pg.click('[data-a="qd-nova"]')
         self.pg.wait_for_selector("#qd-previa .qp-exemplo")
+        # 1.98.1: o Novo quadro grava com o Adicionar; um quadro que já existe, com o Salvar (abaixo)
+        self.assertEqual(self.pg.locator('#janela [data-a="qd-salvar"]').inner_text().strip(), "Adicionar")
         # no celular, o primeiro campo da janela, logo depois do título; fecha pelo título como os outros
         self.assertEqual(self.pg.evaluate("document.querySelector('#janela .campo').id"), "qd-previa")
         self.assertEqual(self.pg.locator("#qd-editor .dobra-campo").first.inner_text(), "Prévia")
@@ -1124,6 +1126,7 @@ class Tela(unittest.TestCase):
         self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-exemplo")), ("A seguir", "Exemplo. O próximo compromisso da CronologIA."))
         self.assertEqual(self.pg.locator("#qd-previa .ag-qd dt").first.inner_text(), "Dentista do Beto")
         self.assertEqual(self.pg.locator("#qd-previa .qp-nada").count(), 0)
+        self.assertEqual(self.pg.locator('#janela [data-a="qd-salvar"]').inner_text().strip(), "Salvar")
         self.pg.wait_for_timeout(400)
         self.assertEqual(len(pedidos), n)
         self.assertEqual(json.dumps(S.ler_config()["quadro"], sort_keys=True), antes)
@@ -1801,6 +1804,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.locator("#ronda-suas [data-a='rd-editar']").click()
         self.pg.wait_for_selector("#rd-catalogo")
         self.assertEqual(self.pg.locator("#janela .jn-cab h2").inner_text().strip(), "Nova ronda")
+        # 1.98.1 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando"): na nova, Adicionar
+        self.assertEqual(self.pg.locator("[data-a='rd-salvar']").inner_text().strip(), "Adicionar")
         self.pg.locator("[data-a='rd-add-livre']").click()
         self.pg.wait_for_selector("[data-rd-l='0']")
         self.assertEqual(self.pg.locator(".rd-cab b").inner_text().strip(), "EconomIA · Lista de compras")
