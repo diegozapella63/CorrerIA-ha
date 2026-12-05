@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.96.0
+
+- Embaixo do título de toda tela, uma linha divisória, como nos outros apps.
+- No Sobre, o Meu GitHub com o mesmo espaço dos outros blocos.
+
 ## 1.95.0
 
 - Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.

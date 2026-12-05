@@ -1232,3 +1232,21 @@ html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !imp
 .abas-wrap { margin: 0 0 18px; }
 #app > .dobrar-linha, .ch-ronda-esc.tela > .dobrar-linha { margin: -10px 0 8px; }
 .ag-grade { margin-top: 0; }
+
+/* 1.96.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima…
+   coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das telas»): embaixo do título, a linha de 6 px,
+   com os cantos redondos, no cinza dos campos, na largura toda. Na Tela cheia, não. */
+body:not(.cheia) .cab { flex-wrap: wrap; }
+body:not(.cheia) .cab::after {
+  content: "";
+  flex: 0 0 100%;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: var(--line);
+}
+body:not(.cheia) .cab-sub .cab-tela { margin-bottom: 0; }
+body:not(.cheia) .cab-sub { margin-bottom: 18px; }
+/* 1.96.0 (o dono: "Os espaçamentos não estão no padrão, você não arrumou em todos os apps?"): no Sobre, o Meu GitHub a 18 px
+   do último cartão (o botão é inline-flex, as margens somavam 32) */
+#app > .card + .sb-github { margin-top: 0; }
