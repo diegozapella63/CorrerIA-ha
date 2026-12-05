@@ -3919,6 +3919,8 @@ if (tipo !== 'consumivel') {
         # 1.97.2 (o dono: "Quando clico ele expande, quando clico de novo ele não retrai"): o segundo toque no mesmo app fecha, a
         # seta gira de volta; o terceiro abre de novo
         gira = lambda: self.pg.evaluate("getComputedStyle(document.querySelector('#nv-menu .nv-app[data-v=\"inventario\"] .nv-seta')).transform")
+        # (a seta gira em .15 s: espera a volta acabar; no GitHub, lido logo depois do toque, ainda estava no começo)
+        self.pg.wait_for_function("(t => t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)')(getComputedStyle(document.querySelector('#nv-menu .nv-app[data-v=\"inventario\"] .nv-seta')).transform)", timeout=2000)
         self.assertNotIn(gira(), ("none", "matrix(1, 0, 0, 1, 0, 0)"), "aberto: a seta para baixo")
         self.pg.click('#nv-menu .nv-app[data-v="inventario"]')
         sub.wait_for(state="hidden")
