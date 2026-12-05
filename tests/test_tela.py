@@ -919,6 +919,13 @@ class Tela(unittest.TestCase):
         self.pg.click('#lado [data-a="lado-ir"][data-v="agora"]')
         self.pg.wait_for_selector("#ag-energia")
         self.assertEqual(self.pg.get_attribute('#lado [data-v="agora"]', "aria-current"), "page")
+        # 1.97.4 (o dono: "pq o gráfico mostra o mais, se ele não veio da sessão mais?"): pela barra lateral, sem o ‹ Mais; o Mais também sem o ‹
+        self.assertEqual(self.pg.locator(".cab-tela .voltar").count(), 0)
+        self.pg.click('#lado [data-a="lado-ir"][data-v="mais"]')
+        self.pg.wait_for_selector(".mais-menu")
+        self.assertEqual(self.pg.locator(".cab-tela .voltar").count(), 0)
+        self.pg.click('#lado [data-a="lado-ir"][data-v="agora"]')
+        self.pg.wait_for_selector("#ag-energia")
         ys = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .card')].slice(0, 2).map((c) => Math.round(c.getBoundingClientRect().top))")
         self.assertEqual(ys[0], ys[1], "duas colunas")
         self.pg.locator("#ag-energia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-energia-pc.png"))

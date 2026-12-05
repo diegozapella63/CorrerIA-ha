@@ -330,6 +330,11 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 /* 1.64.0 (o dono: "Deixa aquele botão de salvar assim preenchendo a largura da tela que já fica top"): numa janela, os botões
    na largura dela, também no computador (os 280 px à direita são dos cartões da tela) */
 @media (min-width: 1000px) { .janela .dados-acoes { grid-template-columns: 1fr; justify-content: stretch; } .janela .dados-acoes.dois { grid-template-columns: 1fr 1fr; } }
+/* 1.97.4 (o dono: "apagar quadro fora do padrão lá na esquerda sem lable"): o Apagar só com a lixeira, à esquerda, e o
+   Salvar no resto da largura (fora da janela, no computador, os 280 px dele à direita) */
+.dados-acoes.pe-apagar { grid-template-columns: 58px 1fr; }
+.dados-acoes .btn.so-ic { padding: 0; justify-content: center; }
+@media (min-width: 1000px) { .dados-acoes.pe-apagar { grid-template-columns: 58px 280px; } .janela .dados-acoes.pe-apagar { grid-template-columns: 58px 1fr; } }
 .dados-conf p { margin: 0 0 10px; overflow-wrap: anywhere; }
 ul.zips { list-style: none; margin: 14px 0 0; padding: 0; }
 ul.zips li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }

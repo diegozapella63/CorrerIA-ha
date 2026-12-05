@@ -552,7 +552,7 @@
     // dono: "renomear para minhas rondas, e acho que você tirou da tela mais a aba rondas, que é onde configura as rondas"): a
     // linha da barra lateral é a escolha da ronda (Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
     const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
-    return `${topoTela('Mais', comIA ? 'Conversa' : 'Gráficos')}
+    return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
       <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, no chat ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
@@ -746,7 +746,9 @@
     const A = S.ag;
     const topo = inicio ? `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Gráficos')}</h1></div>
         <div class="cab-bts">${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
-      : topoTela('Gráficos', 'Mais');
+      // 1.97.4 (o dono, com o print dos Gráficos no computador: "pq o gráfico mostra o mais, se ele não veio da sessão mais?"):
+      // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
+      : topoTela('Gráficos', lateral() ? '' : 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
     const cards = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -811,6 +813,9 @@
   const tamanho = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   // a confirmação fica no lugar do botão: Cancelar e o botão que faz, lado a lado
   // 1.54.0 (PADROES.md: "botões de apagar devem ser sempre assim nesse tom vermelho"): o Apagar da confirmação em vermelho
+  // 1.97.4: o Apagar do pé de uma janela que edita (o quadro, a ronda): só a lixeira, à esquerda do Salvar, com o nome no
+  // aria-label e no title (como no OdisseIA e no InventarIA)
+  const apagarPe = (v, nome) => `<button class="btn perigo so-ic" data-a="dados-pedir" data-v="${v}" aria-label="${nome}" title="${nome}">${ic('trash', 'ic-s')}</button>`;
   const confirma = (id, texto, icone, rotuloBotao, dados2) => `<div class="dados-conf"><p>${esc(texto)}</p><div class="dados-acoes dois">
       <button class="btn out" data-a="dados-cancelar">${ic('x', 'ic-s')}Cancelar</button>
       <button class="btn ${/^Apagar/.test(rotuloBotao) ? 'perigo' : 'pri'}" data-a="${id}" ${dados2 || ''}>${ic(icone, 'ic-s')}${esc(rotuloBotao)}</button></div></div>`;
@@ -1220,8 +1225,10 @@
           <div class="dados-acoes"><button class="btn nova" data-a="rd-add-livre">${ic('plus', 'ic-s')}Adicionar etapa livre</button></div>` : '<p class="vazio">Nenhum app ligado.</p>'}</div></div></div>` : '';
     const fim = S.confirma === 'rd-fim'
       ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'refresh' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
-      : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes"><button class="btn pri" data-a="rd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
-        ${ed.id && (ed.mudada || ed.minha) ? `<div class="dados-acoes rd-fim"><button class="btn ${ed.mudada ? 'out' : 'perigo'}" data-a="dados-pedir" data-v="rd-fim">${ic(ed.mudada ? 'refresh' : 'trash', 'ic-s')}${ed.mudada ? 'Voltar ao original' : 'Apagar ronda'}</button></div>` : ''}`;
+      // 1.97.4 (o dono: "apagar quadro fora do padrão lá na esquerda sem lable"): o Apagar é só a lixeira, à esquerda do
+      // Salvar (o apagarPe); o Voltar ao original, que não apaga, continua embaixo, com o nome
+      : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes${ed.id && ed.minha && !ed.mudada ? ' pe-apagar' : ''}">${ed.id && ed.minha && !ed.mudada ? apagarPe('rd-fim', 'Apagar ronda') : ''}<button class="btn pri" data-a="rd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
+        ${ed.id && ed.mudada ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim">${ic('refresh', 'ic-s')}Voltar ao original</button></div>` : ''}`;
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
         <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" aria-required="true"${ed.falta ? ' aria-invalid="true"' : ''} placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
@@ -1546,8 +1553,7 @@
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
         </div>
         ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
-    : `<div class="dados-acoes"><button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>
-          ${qd.id && (!pronta || modelo) ? `<div class="dados-acoes rd-fim"><button class="btn perigo" data-a="dados-pedir" data-v="qd-fim">${ic('trash', 'ic-s')}Apagar quadro</button></div>` : ''}`}</div>`;
+    : `<div class="dados-acoes${qd.id && (!pronta || modelo) ? ' pe-apagar' : ''}">${qd.id && (!pronta || modelo) ? apagarPe('qd-fim', 'Apagar quadro') : ''}<button class="btn pri" data-a="qd-salvar">${ic('check', 'ic-s')}Salvar</button></div>`}</div>`;
   }
 
   const quadroDe = () => {

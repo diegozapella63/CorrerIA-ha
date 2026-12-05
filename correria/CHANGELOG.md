@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.97.4
+
+- Nas janelas do quadro e da ronda, o **Apagar** é só a lixeira, à esquerda do **Salvar**, como nos outros apps.
+- No computador, os **Gráficos** e o **Mais**, abertos pela barra lateral, ficam sem o **‹ Mais** no alto.
+
 ## 1.97.3
 
 - No **Adicionar**, a janela do app fechada sem salvar (o Voltar, o X, o toque fora) volta para a lista dos apps, com o mesmo app aberto. Salvou, fecha tudo.

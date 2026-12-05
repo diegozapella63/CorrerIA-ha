@@ -537,6 +537,12 @@ class EditorDoQuadro(Base):
         q = next(l for l in S.ler_config()["quadro"]["listas"] if l["nome"] == "Temperaturas")
         self.assertEqual(([s["id"] for s in q["sensores"]], q.get("estilo"), q.get("colunas")), (["sensor.sala_temp", "sensor.quarto_temp"], "cartoes", 3))
         self.pg.click(f'[data-a="qd-editar"][data-v="{q["id"]}"]')
+        # 1.97.4 (o dono: "apagar quadro fora do padrão lá na esquerda sem lable"): só a lixeira, à esquerda do Salvar, na mesma linha
+        self.pg.wait_for_selector('#janela [data-a="dados-pedir"][data-v="qd-fim"]')
+        pe = self.pg.evaluate("""(v) => { const b = document.querySelector(`#janela [data-a="dados-pedir"][data-v="${v}"]`), s = b.parentElement.lastElementChild;
+            const rb = b.getBoundingClientRect(), rs = s.getBoundingClientRect();
+            return [b.textContent.trim(), b.getAttribute('aria-label'), b.classList.contains('so-ic'), b.parentElement.classList.contains('pe-apagar'), s.dataset.a, Math.round(rb.top) === Math.round(rs.top) && rb.right < rs.left]; }""", "qd-fim")
+        self.assertEqual(pe, ["", "Apagar quadro", True, True, "qd-salvar", True])
         self.pg.click('[data-a="dados-pedir"][data-v="qd-fim"]')
         self.pg.click('[data-a="qd-apagar"]')
         self.aviso("Quadro apagado")
@@ -1191,6 +1197,12 @@ class RondasMais(Base):
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.click('.mais-menu [data-a="tela-rondas"]')
         self.pg.click('[data-a="rd-editar"][data-v="m123456"]')
+        # 1.97.4 (o dono: "apagar quadro fora do padrão lá na esquerda sem lable"): só a lixeira, à esquerda do Salvar, na mesma linha
+        self.pg.wait_for_selector('#janela [data-a="dados-pedir"][data-v="rd-fim"]')
+        pe = self.pg.evaluate("""(v) => { const b = document.querySelector(`#janela [data-a="dados-pedir"][data-v="${v}"]`), s = b.parentElement.lastElementChild;
+            const rb = b.getBoundingClientRect(), rs = s.getBoundingClientRect();
+            return [b.textContent.trim(), b.getAttribute('aria-label'), b.classList.contains('so-ic'), b.parentElement.classList.contains('pe-apagar'), s.dataset.a, Math.round(rb.top) === Math.round(rs.top) && rb.right < rs.left]; }""", "rd-fim")
+        self.assertEqual(pe, ["", "Apagar ronda", True, True, "rd-salvar", True])
         self.pg.click('#janela [data-a="dados-pedir"][data-v="rd-fim"]')
         self.ve("#janela .dados-conf", "Apagar esta ronda?")
         self.pg.click('#janela [data-a="rd-apagar"]')
