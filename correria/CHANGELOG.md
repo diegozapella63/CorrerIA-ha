@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.97.1
+
+- Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.
+
 ## 1.97.0
 
 - Cada quadro pronto ganhou o desenho dele, o **Próprio**, e é como todos começam: os números grandes em quadrinhos (Saldo e mês, Câmbio, Internet, Combustível), as barras (Gastos do mês, Energia de hoje, Metas), um ponto por aparelho (Luzes, Fechaduras, Quem está em casa), a hora com a linha do dia (Agenda, Despertadores, Lembretes), a lista com a faixa do prazo (Tarefas, Contas, Faturas) e as capas (Filmes e séries, Quero jogar, Quero ler). O Ar-condicionado continua nos cartões.
