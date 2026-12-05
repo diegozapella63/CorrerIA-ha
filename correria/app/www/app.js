@@ -143,7 +143,7 @@
   const guardada = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
   const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto',
-    ch: { msgs: null, texto: '', anexo: null, enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '' } };
+    ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '' } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
      CronologIA e no ResolvIA), em todas as telas: o app, Conversa e Mais, as conversas e a versão (pintarLado) */
   const DESK = window.matchMedia ? matchMedia('(min-width: 1000px)') : null;
@@ -1809,7 +1809,9 @@
         ? `<div class="ch-desfazer"><button class="btn out" data-a="ch-desfazer">${ic('voltar', 'ic-s')}Desfazer</button></div>` : '';
       const sim = k => k === M.length - 1 && M[k].confirmar && !c.enviando
         ? `<div class="ch-sim"><button class="btn out" data-a="ch-resp" data-v="Não">${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="ch-resp" data-v="Sim">${ic('check', 'ic-s')}Sim</button></div>` : '';
-      corpo = M.map((m, k) => `<div class="ch-msg ${m.papel === 'ia' ? 'ia' : 'eu'}${m.ronda ? ' ronda' : ''}"><div class="ch-bolha">${m.anexo ? `<span class="ch-anexo">${m.mini ? `<img class="ch-mini" src="${esc(m.mini)}" alt="">` : ic('clip', 'ic-s')}${esc(m.anexo)}</span>` : ''}${m.texto ? (m.papel === 'ia' ? formatar(m.texto) : `<p>${esc(m.texto)}</p>`) : ''}</div>${sim(k)}${desfazer(m, k)}${outrosApps(m, k)}${abrirApp(m)}${leuArquivo(m, k)}${m.app ? `<small class="ch-app">${esc(m.app)}</small>` : ''}</div>`).join('')
+      // 1.99.0: as miniaturas de todas as fotos da mensagem
+      const minis = m => (m.minis || (m.mini ? [m.mini] : [])).map(x => `<img class="ch-mini" src="${esc(x)}" alt="">`).join('');
+      corpo = M.map((m, k) => `<div class="ch-msg ${m.papel === 'ia' ? 'ia' : 'eu'}${m.ronda ? ' ronda' : ''}"><div class="ch-bolha">${m.anexo ? `<span class="ch-anexo">${minis(m) || ic('clip', 'ic-s')}${esc(m.anexo)}</span>` : ''}${m.texto ? (m.papel === 'ia' ? formatar(m.texto) : `<p>${esc(m.texto)}</p>`) : ''}</div>${sim(k)}${desfazer(m, k)}${outrosApps(m, k)}${abrirApp(m)}${leuArquivo(m, k)}${m.app ? `<small class="ch-app">${esc(m.app)}</small>` : ''}</div>`).join('')
         + (c.enviando ? '<div class="ch-msg ia"><div class="ch-bolha ch-pensando" aria-label="Pensando"><span></span><span></span><span></span><em id="ch-passo">' + esc(c.passo || '') + '</em></div></div>' : '');
     }
     const le = e.apps.some(a => (a.anexos || []).length || (a.guarda || []).length), f = c.fala, ouvindo = f === 'ouvindo' || f === 'abrindo';
@@ -1833,7 +1835,7 @@
       ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('spark', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe">
         ${faixaRonda()}
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
-        ${c.anexo ? `<div class="ch-prev">${/^data:image\//.test(c.anexo.b64 || '') ? `<img src="${c.anexo.b64}" alt="">` : ic('clip', 'ic-s')}<span>${esc(c.anexo.nome)}</span><button data-a="ch-anexo-rm" aria-label="Tirar o arquivo">${ic('x', 'ic-s')}</button></div>` : ''}
+        ${c.anexos.length ? `<div class="ch-prevs">${c.anexos.map((x, i) => `<div class="ch-prev">${/^data:image\//.test(x.b64 || '') ? `<img src="${x.b64}" alt="">` : ic('clip', 'ic-s')}<span>${esc(x.nome)}</span><button data-a="ch-anexo-rm" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">${ic('x', 'ic-s')}</button></div>`).join('')}</div>` : ''}
         <div class="ch-barra${ouvindo ? ' ouvindo' : ''}">${esquerda}
           <textarea id="ch-txt" class="inp" rows="1" data-size="off" placeholder="${lugar}" enterkeyhint="${matchMedia('(hover: none) and (pointer: coarse)').matches ? 'enter' : 'send'}"${f ? ' disabled' : ''}>${esc(c.texto)}</textarea>
           ${rap ? `<button class="ch-bt ch-qbt${aberto ? ' on' : ''}" data-a="ch-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${aberto ? 'true' : 'false'}">${ic('sparkles')}<span class="ch-bt-n">Perguntas prontas</span></button>` : ''}
@@ -2253,7 +2255,7 @@
     const c = S.ch, f = c.fala;
     if (f === 'ouvindo' || f === 'abrindo')
       return `<button id="ch-pri" class="ch-bt pri gravando" data-a="ch-falar" aria-label="Pronto: enviar o que falei" title="Pronto: enviar o que falei"${f === 'abrindo' ? ' disabled' : ''}>${ic('check')}<span class="ch-bt-n">Pronto</span></button>`;
-    if (!f && (e.fala_tela || {}).pronta && !c.texto.trim() && !c.anexo)
+    if (!f && (e.fala_tela || {}).pronta && !c.texto.trim() && !c.anexos.length)
       return `<button id="ch-pri" class="ch-bt pri" data-a="ch-falar" aria-label="Falar" title="Falar"${c.enviando ? ' disabled' : ''}>${ic('mic')}<span class="ch-bt-n">Falar</span></button>`;
     return `<button id="ch-pri" class="ch-bt pri" data-a="ch-enviar" aria-label="Enviar"${c.enviando || f ? ' disabled' : ''}>${ic('send')}<span class="ch-bt-n">Enviar</span></button>`;
   }
@@ -2541,7 +2543,7 @@
     cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
     try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* ok */ }
     const agora = new Date();
-    S.ch.anexo = { nome: `Foto ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`, b64: cv.toDataURL('image/jpeg', 0.86) };
+    poeAnexo({ nome: `Foto ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`, b64: cv.toDataURL('image/jpeg', 0.86) });
     fecharCamera();
     render();
     if (!noCelular()) setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
@@ -2841,6 +2843,32 @@
         <div class="ch-ronda-bts"><button class="btn out" data-a="ronda-voltar"${r.n <= 1 || S.ch.enviando ? ' disabled' : ''}>${ic('back', 'ic-s')}Voltar</button>
           <button class="btn pri" data-a="ronda-proxima"${S.ch.enviando ? ' disabled' : ''}>${ic(ult ? 'check' : 'chev', 'ic-s')}${ult ? 'Concluir' : 'Próxima'}</button></div></div>`;
   }
+  // 1.99.0: no app do Home Assistant no Android, o Escolher fotos é de uma em uma (escolhendo várias, ele não entrega nenhuma)
+  if (/Home Assistant\//.test(navigator.userAgent) && /Android/.test(navigator.userAgent)) { const g = document.getElementById('ch-galeria'); if (g) g.multiple = false; }
+  // 1.99.0 (o dono: "as imagens que eu mando no correria não podem ir para os apps?"): até 6 fotos (ou arquivos) por mensagem
+  const MAX_ANEXOS = 6;
+  function poeAnexo(a) {
+    if (S.ch.anexos.length >= MAX_ANEXOS) { toast(`Até ${MAX_ANEXOS} arquivos por mensagem.`); return false; }
+    S.ch.anexos.push(a);
+    return true;
+  }
+  // a foto com até 1600 px, em JPEG (como a da câmera); a que não abre fica como veio
+  function encolher(b64) {
+    return new Promise(ok2 => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const e = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(im.naturalWidth * e)); cv.height = Math.max(1, Math.round(im.naturalHeight * e));
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          ok2(cv.toDataURL('image/jpeg', 0.86));
+        } catch (err) { ok2(b64); }
+      };
+      im.onerror = () => ok2(b64);
+      im.src = b64;
+    });
+  }
   // 1.26.0: a miniatura da foto (96 px, JPEG), para a conversa mostrar qual foto foi; um PDF ou uma foto que não abre: nenhuma
   function miniatura(b64) {
     return new Promise(ok2 => {
@@ -2879,23 +2907,25 @@
   async function enviarConversa(texto, para, desfazer) {
     const c = S.ch;
     texto = String(texto == null ? c.texto : texto).trim();
-    if ((!texto && !c.anexo) || c.enviando) return;
-    const anexo = c.anexo;
+    if ((!texto && !c.anexos.length) || c.enviando) return;
+    const anexos = c.anexos;
     c.enviando = true;
-    if (anexo && !anexo.mini) anexo.mini = await miniatura(anexo.b64);
-    c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto, anexo: anexo ? anexo.nome : '', mini: anexo ? anexo.mini : '' }]);
-    c.texto = ''; c.anexo = null; c.enviando = true;
+    for (const a of anexos) if (!a.mini) a.mini = await miniatura(a.b64);
+    const nome = anexos.length === 1 ? anexos[0].nome : anexos.length ? `${anexos.length} ${anexos.every(a => /^data:image\//.test(a.b64)) ? 'fotos' : 'arquivos'}` : '';
+    c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto, anexo: nome, mini: anexos.length ? anexos[0].mini : '', ...(anexos.length > 1 ? { minis: anexos.map(a => a.mini).filter(Boolean) } : {}) }]);
+    c.texto = ''; c.anexos = []; c.enviando = true;
     render();
     try {
       seguirPasso(true);
-      const r = await api.post('conversa', { texto, ...(anexo ? { anexo } : {}), ...(para ? { para } : {}), ...(desfazer ? { desfazer: true } : {}) });
+      // 1.99.0: as fotos vão todas juntas (até 6); uma só continua como antes
+      const r = await api.post('conversa', { texto, ...(anexos.length === 1 ? { anexo: anexos[0] } : anexos.length ? { anexos } : {}), ...(para ? { para } : {}), ...(desfazer ? { desfazer: true } : {}) });
       c.msgs = r.mensagens || [];
       c.conversa = r.conversa || null;
       if (r.ronda) c.ronda = r.ronda.ativa || null;
       c.lista = undefined;  // a lista muda (a conversa nova entra, a de agora sobe)
     } catch (err) {
       c.msgs = c.msgs.slice(0, -1);
-      c.texto = texto; c.anexo = anexo;
+      c.texto = texto; c.anexos = anexos;
       toast(err.message);
     }
     c.enviando = false;
@@ -3432,7 +3462,7 @@
       S.ch.menu = false; render();
       $('#ch-arquivo').click();
     } else if (a === 'ch-anexo-rm') {
-      S.ch.anexo = null; render();
+      S.ch.anexos.splice(+el.dataset.i || 0, 1); render();
     } else if (a === 'ch-limpar') {
       try { S.ch.msgs = (await api.post('conversa/limpar', {})).mensagens; render(); toast('Conversa apagada'); } catch (err) { toast(err.message); }
     } else if (a === 'conversas') {
@@ -3441,7 +3471,7 @@
       pararFala();
       try {
         const r = a === 'ch-nova' ? await api.post('conversa/nova', {}) : await api.post('conversa/abrir', { id: el.dataset.v }); S.ch.ronda = null; S.ch.rondas = null;
-        Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas, texto: a === 'ch-nova' ? '' : S.ch.texto, anexo: null, rapidas: false, menu: false });
+        Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas, texto: a === 'ch-nova' ? '' : S.ch.texto, anexos: [], rapidas: false, menu: false });
         // 1.8.0: pela barra lateral, de outra tela, abre a Conversa
         if (S.tela === 'conversas') voltar(); else if (S.tela && lateral()) abrirTela(''); else render();
         // 1.57.3 (o dono: "quando clico em nova conversa não deixar focado já na pergunta para abrir o teclado"): só com teclado de verdade
@@ -3550,13 +3580,15 @@
   });
   document.addEventListener('change', async ev => {
     const el = ev.target;
-    if (el.id === 'ch-arquivo' || el.id === 'ch-foto' || el.id === 'ch-galeria') {  // a foto ou o PDF da conversa
-      const f = el.files && el.files[0];
+    if (el.id === 'ch-arquivo' || el.id === 'ch-foto' || el.id === 'ch-galeria') {  // as fotos ou o PDF da conversa
+      const fs = Array.from(el.files || []);
       el.value = '';
-      if (!f) return;
-      if (f.size > 15 * 1024 * 1024) return toast('O arquivo é grande demais (até 15 MB).');
-      const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
-      S.ch.anexo = { nome: f.name || 'Foto', b64 };
+      for (const f of fs) {
+        if (f.size > 15 * 1024 * 1024) { toast('O arquivo é grande demais (até 15 MB).'); continue; }
+        const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
+        // 1.99.0: a foto da galeria vai como a da câmera, com até 1600 px (o app guarda e manda aos outros apps)
+        if (!poeAnexo({ nome: f.name || 'Foto', b64: /^image\/(jpeg|png|webp)$/.test(f.type) ? await encolher(b64) : b64 })) break;
+      }
       render();
       return;
     }

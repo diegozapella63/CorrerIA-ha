@@ -155,7 +155,7 @@ def _dinheiro(v, chave=""):
 
 def cria_na_hora(f, args, pedido):
     """1.75.0: a criação que o CorrerIA faz assim que a IA chama, sem o sim (veja CRIA_RE)."""
-    if not (f and f.get("grava")) or f.get("apaga") or f.get("anexo") or (f.get("app") or {}).get("app") in SO_COM_SIM:
+    if not (f and f.get("grava")) or f.get("apaga") or (f.get("anexo") and not f.get("anexo_opcional")) or (f.get("app") or {}).get("app") in SO_COM_SIM:
         return False
     if not CRIA_RE.match(str(f.get("nome") or "")):
         return False
@@ -189,7 +189,8 @@ def catalogo(lista):
         obrig = f["entrada"].get("required") or []
         linhas.append(f"{f['id']} | {'faz na hora (abrir, destrancar e o alarme esperam o sim)' if na_hora(f) else 'grava' if f['grava'] else 'lê'} | {f['app']['nome']}: {f['descricao']} | entrada: {ent}"
                       + (f" | obrigatórios: {', '.join(obrig)}" if obrig else "")
-                      + (f" | recebe o arquivo que a pessoa mandou ({', '.join(TIPO_NOME.get(t, t) for t in f['anexo'])}; não vai nos argumentos: o CorrerIA manda junto)" if f.get("anexo") else ""))
+                      + (f" | recebe as fotos que a pessoa mandou, se houver ({', '.join(TIPO_NOME.get(t, t) for t in f['anexo'])}; opcional; não vão nos argumentos: o CorrerIA manda junto)" if f.get("anexo_opcional")
+                         else f" | recebe o arquivo que a pessoa mandou ({', '.join(TIPO_NOME.get(t, t) for t in f['anexo'])}; não vai nos argumentos: o CorrerIA manda junto)" if f.get("anexo") else ""))
     return "\n".join(linhas)
 
 
@@ -283,7 +284,9 @@ class Agente:
                           "Só as ferramentas marcadas «recebe o arquivo» o recebem, e só as do tipo dele. Para saber o que há nele (uma "
                           "lista, um convite, uma receita, um bilhete, um encarte), chame a ferramenta de ler o arquivo do app do assunto "
                           "(<app>_ler_arquivo) e, com o que ela devolver, proponha as mudanças pelas ferramentas de gravar desse app. Para "
-                          "guardar a foto numa tarefa ou num item, ache o id com uma ferramenta de leitura e chame a que guarda a foto. Para "
+                          "criar ou mudar algo com as fotos (uma tarefa nova com a foto do produto), use a ferramenta de criar ou de mudar "
+                          "marcada «recebe as fotos… opcional»: as fotos vão junto, sem outra chamada. Para guardar a foto numa tarefa ou "
+                          "num item que já existe, ache o id com uma ferramenta de leitura e chame a que guarda a foto. Para "
                           "cadastrar no inventário o que está na foto, chame a de cadastrar pela foto, sem pedir o nome: o app lê. Se a "
                           "pessoa não disse o que fazer com o arquivo nem de que app é, pergunte. Nunca descreva o arquivo sem tê-lo lido "
                           "por uma ferramenta. Este arquivo é outro, não o de antes na conversa: não suponha que é a mesma coisa (nem por um "
@@ -340,6 +343,7 @@ class Agente:
         leu_arquivo = bool(lido)  # o arquivo que a pessoa mandou foi lido por uma ferramenta (agora ou antes, nesta conversa)
         usou_arquivo = trocou_nome = False
         feitos_d = []  # 1.69.0: o que a casa fez na hora (sem o sim), para o Desfazer
+        fotos_usadas = False
         recusadas = 0
         for rodada in range(RODADAS):
             ultima = rodada == RODADAS - 1
@@ -371,7 +375,7 @@ class Agente:
             # 1.39.1 (o dono mandou outra foto com «Adicionar no escritório também» e a IA propôs «mais um Splitter…», o nome da
             # foto anterior): o arquivo à mão ainda não lido é outra coisa; o nome de uma gravação que recebe o arquivo vem da
             # pessoa ou da leitura. Volta uma vez para a IA; depois, o nome sai (o app lê o arquivo) e o resumo é o do app.
-            de_outro = [(f, c) for f, c in gravar if anexo and not leu_arquivo and f.get("anexo") and nome_de_fora(c.get("argumentos"), pedido)]
+            de_outro = [(f, c) for f, c in gravar if anexo and not leu_arquivo and f.get("anexo") and not f.get("anexo_opcional") and nome_de_fora(c.get("argumentos"), pedido)]
             if de_outro and not ultima and not trocou_nome:
                 trocou_nome = True
                 for f, c in de_outro:
@@ -399,7 +403,9 @@ class Agente:
                 for f, c in diretas[:MAX_ACOES]:
                     args = c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {}
                     passo("Fazendo na casa…" if (f.get("app") or {}).get("app") == "casa" else f"Fazendo no {f['app']['nome']}…")
-                    res, erro = self.usar(f, args, pessoa, cliente)
+                    # 1.99.0: a criação que recebe as fotos (a tarefa nova) as leva junto; usadas, elas saem da conversa (fotos_usadas)
+                    res, erro = self.usar(f, args, pessoa, cliente, anexo=anexo if f.get("anexo") and not fotos_usadas else None)
+                    fotos_usadas = fotos_usadas or bool(anexo and f.get("anexo") and not erro)
                     falhou = falhou or erro
                     if f["app"]["nome"] not in usados:
                         usados.append(f["app"]["nome"])
@@ -410,7 +416,8 @@ class Agente:
                     linhas_d.append(f"- Não deu: {resumo.rstrip('. ')}. {primeira}".rstrip() if erro else f"- {primeira or 'feito.'}")
                 feito_agora = ("" if falhou else "Feito!\n") + "\n".join(linhas_d)
                 if not gravar:
-                    return {"resposta": feito_agora, "pendente": [], "apps": usados, "feitos": feitos_d}
+                    return {"resposta": feito_agora, "pendente": [], "apps": usados, "feitos": feitos_d,
+                            **({"fotos_usadas": True, "arquivo": True} if fotos_usadas else {})}
             if gravar:
                 pend = [{"ferramenta": f["id"], "argumentos": c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {},
                          "resumo": str(c.get("resumo") or "").strip()[:200] or f"{f['titulo']}: {F.resumo_args(c.get('argumentos'))}", "app": f["app"]["nome"]}
@@ -429,7 +436,8 @@ class Agente:
                 # 1.10.0: o Sim e o Não vêm em botões, na tela e no WhatsApp (escrever sim também vale)
                 return {"resposta": f"{frase}Vou fazer {'isto' if len(pend) == 1 else 'isto tudo'}:\n{linhas}\n\nToque em *Sim* para confirmar.",
                         "pendente": pend, "apps": sorted({p["app"] for p in pend} | set(usados)), **({"feitos": feitos_d} if feitos_d else {}),
-                        **({"arquivo": True} if usou_arquivo or any(f.get("anexo") for f, _ in gravar) else {})}
+                        **({"fotos_usadas": True} if fotos_usadas else {}),
+                        **({"arquivo": True} if usou_arquivo or any(f.get("anexo") and (anexo or not f.get("anexo_opcional")) for f, _ in gravar) else {})}
             todas_ler = [(f, c) for f, c in achadas if not f["grava"]]
             ler = todas_ler[:MAX_CHAMADAS]
             if (ler or desconhecidas) and not ultima:

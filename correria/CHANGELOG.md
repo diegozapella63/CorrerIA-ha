@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.99.0
+
+- **Fotos para os apps**: as fotos que você manda na conversa vão junto para o app quando você pede para criar ou mudar algo («cadastra a tarefa trocar a lâmpada», com a foto). Antes a foto ficava só na conversa.
+- **Várias fotos de uma vez** (até 6): na tela, dá para pôr mais de uma foto na mesma mensagem; no WhatsApp, as fotos de um mesmo álbum chegam juntas e a resposta vem uma vez só.
+
 ## 1.98.1
 
 - O botão verde da **Nova ronda** e do **Novo quadro** diz **Adicionar**; numa ronda ou num quadro que já existe, **Salvar**.

@@ -130,13 +130,19 @@ class Ferramentas:
 
     def usar(self, f, argumentos, pessoa, cliente, anexo=None, recusa=None):
         """Chama a ferramenta; devolve (texto, erro). erro: o app recusou (argumento inválido) ou não respondeu.
-        anexo (1.17.0): a foto que a pessoa mandou há pouco; só vai para a ferramenta que recebe aquele tipo."""
+        anexo (1.17.0): a foto que a pessoa mandou há pouco; só vai para a ferramenta que recebe aquele tipo. 1.99.0: também
+        a lista das fotos da mensagem (até 6): o app recebe a última em anexo e todas em anexos. Na ferramenta de anexo opcional
+        (criar uma tarefa), sem foto ela funciona do mesmo jeito."""
         args = argumentos if isinstance(argumentos, dict) else {}
+        fotos = [a for a in (anexo if isinstance(anexo, list) else [anexo] if anexo else []) if isinstance(a, dict)]
+        anexos = None
         if f.get("anexo"):
-            if not anexo:
+            servem = [a for a in fotos if str(a.get("tipo") or "").lower() in f["anexo"]]
+            if not fotos and not f.get("anexo_opcional"):
                 return "Falta o arquivo: peça para a pessoa mandar (pelo clipe) e tente de novo.", True
-            if str(anexo.get("tipo") or "").lower() not in f["anexo"]:  # 1.24.0: o tipo que não serve, dito com as palavras da pessoa
-                return f"Esta ferramenta não recebe esse tipo de arquivo ({anexo.get('tipo') or 'desconhecido'}); recebe: {', '.join(f['anexo'])}. Diga isso à pessoa.", True
+            if fotos and not servem and not f.get("anexo_opcional"):  # 1.24.0: o tipo que não serve, dito com as palavras da pessoa
+                return f"Esta ferramenta não recebe esse tipo de arquivo ({fotos[-1].get('tipo') or 'desconhecido'}); recebe: {', '.join(f['anexo'])}. Diga isso à pessoa.", True
+            anexo, anexos = (servem[-1], servem) if servem else (None, None)
         else:
             anexo = None
         if f["app"]["app"] == PROPRIO["app"]:
@@ -156,7 +162,7 @@ class Ferramentas:
         try:
             if f["nome"] == PERGUNTAR:
                 return self.apps.perguntar(f["app"], str(args.get("pergunta") or "").strip()[:2000] or "Oi", [], pessoa or {}, canal="correria"), False
-            return self.apps.usar(f["app"], f["nome"], args, pessoa, cliente, **({"anexo": anexo} if anexo else {})), False
+            return self.apps.usar(f["app"], f["nome"], args, pessoa, cliente, **({"anexo": anexo, "anexos": anexos} if anexo else {})), False
         except A.ErroFerramenta as e:
             if recusa is not None:  # 1.26.0: o app recusou os argumentos (dá para corrigir e tentar de novo)
                 recusa.append(True)

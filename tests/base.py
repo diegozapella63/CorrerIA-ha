@@ -117,6 +117,7 @@ def importar_servidor(**env):
         os.makedirs(os.environ[k], exist_ok=True)
     os.environ.setdefault("CORRERIA_DEV", "1")
     os.environ.setdefault("CORRERIA_LOG_HTTP", "0")
+    os.environ.setdefault("CORRERIA_ALBUM_SEG", "0")  # 1.99.0: sem esperar o álbum do WhatsApp (o teste dele liga)
     os.environ.pop("SUPERVISOR_TOKEN", None)
     os.environ.update(env)
     return importlib.import_module("server")

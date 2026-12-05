@@ -270,15 +270,19 @@ class Apps:
             lista.append({"nome": f["nome"], "titulo": str(f.get("titulo") or f["nome"])[:80], "descricao": str(f.get("descricao") or "")[:1500],
                           "entrada": entrada, "grava": f.get("grava") is True, "apaga": f.get("apaga") is True,
                           # 1.17.0: os tipos de arquivo que a ferramenta recebe junto (a foto que a pessoa mandou)
-                          "anexo": [str(t).lower() for t in f["anexo"] if isinstance(t, str)][:8] if isinstance(f.get("anexo"), list) else []})
+                          "anexo": [str(t).lower() for t in f["anexo"] if isinstance(t, str)][:8] if isinstance(f.get("anexo"), list) else [],
+                          # 1.99.0: as fotos vão junto se houver, e a ferramenta também serve sem elas (criar uma tarefa)
+                          "anexo_opcional": f.get("anexo_opcional") is True and isinstance(f.get("anexo"), list) and bool(f["anexo"])})
         v = {"instrucoes": str(r.get("instrucoes") or "")[:1500], "ferramentas": lista[:MAX_FERRAMENTAS]}
         self._ferr[app["app"]] = (time.time(), app["chave"], v)
         return v
 
-    def usar(self, app, nome, argumentos, pessoa, cliente, timeout=60, anexo=None):
+    def usar(self, app, nome, argumentos, pessoa, cliente, timeout=60, anexo=None, anexos=None):
         """Chama uma ferramenta do app; devolve o texto do resultado (ErroFerramenta: argumento inválido). anexo
-        (1.17.0): {tipo, nome, b64}, a foto que a pessoa mandou, para uma ferramenta que recebe arquivo."""
+        (1.17.0): {tipo, nome, b64}, a foto que a pessoa mandou, para uma ferramenta que recebe arquivo. anexos (1.99.0):
+        todas as fotos da mensagem (até 6, a última também é o anexo), para quem guarda mais de uma."""
         r = self._pedir(app, app["ferramentas"], {"nome": nome, "argumentos": argumentos if isinstance(argumentos, dict) else {},
-                                                  "pessoa": pessoa or {}, "cliente": cliente, **({"anexo": anexo} if anexo else {})},
+                                                  "pessoa": pessoa or {}, "cliente": cliente, **({"anexo": anexo} if anexo else {}),
+                                                  **({"anexos": anexos} if anexos and len(anexos) > 1 else {})},
                         timeout=timeout, ferramenta=True)
         return str(r.get("texto") if r.get("texto") is not None else json.dumps(r, ensure_ascii=False))[:MAX_TEXTO]

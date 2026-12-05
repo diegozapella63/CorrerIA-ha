@@ -67,7 +67,8 @@ class Servidor:
             return {}
         if metodo == "tools/list":
             # 1.17.0: as que recebem a foto da conversa ficam de fora: por aqui não há como mandar a foto
-            return {"tools": [ferramenta_mcp(f) for f in self.ferr.todas() if not f.get("anexo")]}
+            # 1.99.0: a de anexo opcional (criar uma tarefa) também vai: por aqui ela só não leva foto
+            return {"tools": [ferramenta_mcp(f) for f in self.ferr.todas() if not f.get("anexo") or f.get("anexo_opcional")]}
         if metodo == "tools/call":
             nome, args = params.get("name"), params.get("arguments")
             if args is not None and not isinstance(args, dict):

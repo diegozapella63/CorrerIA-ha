@@ -1081,21 +1081,31 @@ def guardar_pendente(chave, acoes):
 
 # 1.17.0: a última foto que cada conversa mandou (na memória, por 30 minutos), para a ferramenta que recebe foto: pôr a
 # foto numa tarefa do ResolvIA. Não fica em disco nem nas conversas guardadas.
+# 1.99.0 (o dono: "as imagens que eu mando no correria não podem ir para os apps? … cadastrar tarefa xxxx… a imagem não é
+# gravada"; "adiciona na lista de compras, mandei imagens mas não salvou as imagens"): até MAX_FOTOS fotos por conversa: as
+# que chegam juntas (a mensagem da tela com várias, o álbum do WhatsApp). A mensagem seguinte com foto é outro assunto e
+# troca as de antes (1.39.1: a foto de outro item não é a mesma coisa).
 FOTOS = {}
 FOTO_SEG = 30 * 60
+MAX_FOTOS = 6
 MINI_RE = re.compile(r"^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$")
 
 
-def guardar_foto(chave, anexo):
+def guardar_foto(chave, anexo, juntar=False):
+    """anexo: uma foto ({tipo, nome, b64}), uma lista delas ou None (tira as fotos da conversa). juntar: junta às de antes
+    (a próxima foto do mesmo álbum); sem ele, troca."""
     agora = time.time()
     for k in [k for k, v in FOTOS.items() if agora - v["em"] > FOTO_SEG]:
         FOTOS.pop(k, None)
-    if anexo is None:
+    novas = [a for a in (anexo if isinstance(anexo, list) else [anexo]) if isinstance(a, dict)]
+    if not novas:
         FOTOS.pop(chave, None)
-    else:
-        while len(FOTOS) >= 20 and chave not in FOTOS:
-            FOTOS.pop(min(FOTOS, key=lambda k: FOTOS[k]["em"]))
-        FOTOS[chave] = {"em": agora, "anexo": anexo, "lido": {}}
+        return
+    while len(FOTOS) >= 20 and chave not in FOTOS:
+        FOTOS.pop(min(FOTOS, key=lambda k: FOTOS[k]["em"]))
+    antes = FOTOS.get(chave)
+    lista = (antes["anexos"] if antes and juntar else []) + novas
+    FOTOS[chave] = {"em": agora, "anexos": lista[-MAX_FOTOS:], "lido": {}}
 
 
 def lido_de(chave):
@@ -1114,9 +1124,23 @@ def erro_para_gente(texto):
     return t or "o app não aceitou."
 
 
-def foto_de(chave):
+def fotos_de(chave):
+    """1.99.0: as fotos (e o arquivo) à mão nesta conversa, da mais antiga à mais nova; [] sem nenhuma."""
     v = FOTOS.get(chave)
-    return v["anexo"] if v and time.time() - v["em"] <= FOTO_SEG else None
+    return list(v["anexos"]) if v and time.time() - v["em"] <= FOTO_SEG else []
+
+
+def foto_de(chave):
+    """O último arquivo à mão (o que as ferramentas de ler recebem); None sem nenhum."""
+    fs = fotos_de(chave)
+    return fs[-1] if fs else None
+
+
+def foto_txt(fotos):
+    """O que a IA sabe do arquivo à mão: «foto, foto JPG» ou «3 fotos (foto JPG)»."""
+    f = fotos[-1]
+    tipo = ia.TIPO_NOME.get(f.get("tipo"), f.get("tipo") or "arquivo")
+    return f"{f.get('nome') or 'arquivo'}, {tipo}" if len(fotos) == 1 else f"{len(fotos)} fotos ({tipo})"
 
 
 NOTA_RE = re.compile(r"\b(nota fiscal|notinha|nota d[aeo] (compra|mercado|supermercado|farmacia|loja|pet ?shop)|cupom fiscal|recibo d[aeo] (compra|mercado))\b")
@@ -1180,8 +1204,9 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
         recusa = []
         if chave and chave.startswith("tela:"):
             PASSOS[chave] = f"Fazendo no {f['app']['nome']}…"
-        texto, erro = FERR.usar(f, a.get("argumentos") or {}, pessoa, cliente, anexo=foto_de(chave) if chave and f.get("anexo") else None, recusa=recusa)
-        if f.get("anexo") and not erro:
+        fotos = fotos_de(chave) if chave and f.get("anexo") else []
+        texto, erro = FERR.usar(f, a.get("argumentos") or {}, pessoa, cliente, anexo=fotos or None, recusa=recusa)
+        if fotos and not erro:
             guardar_foto(chave, None)  # a foto foi para o lugar dela: não vai duas vezes
         if erro:
             linhas.append(f"- Não deu: {str(a.get('resumo') or f['titulo']).rstrip('. ')}. {erro_para_gente(texto)}")
@@ -1190,7 +1215,7 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
         else:
             linhas.append(f"- {ia.sem_ids(texto.splitlines()[0]) if texto else 'feito.'}")  # 1.75.0: sem o id que é para a IA
             feitos.append({"ferramenta": f["id"], "argumentos": a.get("argumentos") or {}, "resumo": a.get("resumo") or f["titulo"], "resultado": str(texto or "")[:600]})
-            if f.get("anexo"):
+            if fotos:
                 CANAL.arquivo = True
         if f["app"]["nome"] not in nomes:
             nomes.append(f["app"]["nome"])
@@ -1217,10 +1242,9 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente):
                         + "\nCorrija os argumentos pelo que o erro diz e chame de novo só as que não deram; se faltar um dado que só eu sei, "
                           "pergunte uma coisa só. Não repita as que já foram feitas.)")
                 try:
-                    foto = foto_de(chave)
+                    fotos = fotos_de(chave)
                     r = AGENTE.responder(hist + [{"papel": "eu", "texto": nota}], pessoa, canal, cliente,
-                                         **({"foto": f"{foto.get('nome') or 'arquivo'}, {ia.TIPO_NOME.get(foto.get('tipo'), foto.get('tipo') or 'arquivo')}",
-                                             "anexo": foto, "lido": lido_de(chave)} if foto else {}),
+                                         **({"foto": foto_txt(fotos), "anexo": fotos, "lido": lido_de(chave)} if fotos else {}),
                                          passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None)
                 except ia.ErroIA as e:
                     log("IA:", e)
@@ -1243,10 +1267,9 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente):
         return None
     CANAL.tipo = "whatsapp" if canal == "whatsapp" else "conversa"
     try:
-        foto = foto_de(chave)
+        fotos = fotos_de(chave)
         r = AGENTE.responder(hist + [{"papel": "eu", "texto": texto}], pessoa, canal, cliente,
-                             **({"foto": f"{foto.get('nome') or 'arquivo'}, {ia.TIPO_NOME.get(foto.get('tipo'), foto.get('tipo') or 'arquivo')}",
-                                 "anexo": foto, "lido": lido_de(chave)} if foto else {}),
+                             **({"foto": foto_txt(fotos), "anexo": fotos, "lido": lido_de(chave)} if fotos else {}),
                                          passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None)
     except ia.ErroIA as e:
         log("IA:", e)
@@ -1259,6 +1282,8 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente):
         return f"A IA do Home Assistant não respondeu agora ({str(e).rstrip('.')}). Tente de novo daqui a pouco.", [], False
     if r["pendente"]:
         guardar_pendente(chave, r["pendente"])
+    if r.get("fotos_usadas"):
+        guardar_foto(chave, None)  # 1.99.0: a criação feita na hora levou as fotos: não vão duas vezes
     if r.get("arquivo"):
         CANAL.arquivo = True  # 1.26.0: a resposta usou o arquivo da conversa: a tela mostra qual
     feitos = [x for x in r.get("feitos") or [] if not x.get("erro")]
@@ -1490,6 +1515,49 @@ def _ronda_wa_etapa(k, de, r, pessoa):
     return f"*{rot}*\n{whatsapp.para_whatsapp(texto)}", SIM_NAO if confirmar else BOTOES_RONDA
 
 
+# 1.99.0: o álbum do WhatsApp chega como uma mensagem por foto (a legenda só na primeira). As fotos que chegam em seguida,
+# até ALBUM_SEG segundos uma da outra, ficam juntas e a IA responde uma vez só, com todas à mão.
+ALBUM = {}
+ALBUM_SEG = float(os.environ.get("CORRERIA_ALBUM_SEG", "4"))
+ALBUM_TRAVA = threading.Lock()
+
+
+def album_juntar(wa, de, pessoa, foto, legenda):
+    k = "wa:" + whatsapp.canonico(de)
+    with ALBUM_TRAVA:
+        a = ALBUM.get(k)
+        if a and a.get("timer"):
+            a["timer"].cancel()
+        if not a:
+            a = ALBUM[k] = {"fotos": [], "legendas": []}
+        a["fotos"].append(foto)
+        if legenda:
+            a["legendas"].append(legenda)
+        a.update(wa=wa, pessoa=pessoa)
+        if ALBUM_SEG > 0:
+            a["timer"] = threading.Timer(ALBUM_SEG, album_fechar, (k, de))
+            a["timer"].daemon = True
+            a["timer"].start()
+            return None
+    return album_fechar(k, de)
+
+
+def album_fechar(k, de):
+    with ALBUM_TRAVA:
+        a = ALBUM.pop(k, None)
+    if not a:
+        return None
+    guardar_foto(k, a["fotos"])
+    n = min(len(a["fotos"]), MAX_FOTOS)
+    texto = "\n".join(a["legendas"])[:2000] or ("Mandei uma foto." if n == 1 else f"Mandei {n} fotos.")
+    try:
+        return responder_texto(a["wa"], de, a["pessoa"], texto, ja_registrada=True)
+    except Exception as e:  # noqa: BLE001  (fora da linha do webhook: o erro vai para o registro)
+        log("WhatsApp: erro ao responder às fotos:", e)
+        registrar("erro", "CorrerIA", str(e))
+        return None
+
+
 def tratar_anexo(wa, m, de, pessoa):
     """Uma foto ou um documento (PDF): vai para o app do assunto que lê esse tipo (pela legenda, pela última conversa
     ou o primeiro), junto com a legenda; o app lê com a IA e responde."""
@@ -1500,15 +1568,16 @@ def tratar_anexo(wa, m, de, pessoa):
     nome = str(info.get("filename") or "")[:120]
     rot = ROTULO.get(tipo, tipo)
     registrar("recebida", pessoa["nome"], f"[{rot}] {legenda}".strip())
-    if foto_para_ferramenta(legenda, mime, ultimo_app(de)):
+    no_album = "wa:" + whatsapp.canonico(de) in ALBUM  # 1.99.0: a foto seguinte do mesmo álbum vai junto com a primeira
+    if no_album or foto_para_ferramenta(legenda, mime, ultimo_app(de)):
         # 1.17.0: uma foto para guardar (numa tarefa): fica à mão e a IA com as ferramentas decide onde
         try:
             bruto, tipo_meta = wa.midia(info.get("id"))
         except whatsapp.ErroWhatsApp as e:
             registrar("erro", "WhatsApp", str(e))
             return enviar(wa, de, pessoa, f"Não consegui pegar o arquivo: {str(e).rstrip('.')}. Mande de novo, por favor.")
-        guardar_foto("wa:" + whatsapp.canonico(de), {"tipo": tipo_meta or mime, "nome": nome or "foto", "b64": f"data:{tipo_meta or mime};base64," + base64.b64encode(bruto).decode()})
-        return responder_texto(wa, de, pessoa, legenda or "Mandei uma foto.", ja_registrada=True)
+        foto = {"tipo": tipo_meta or mime, "nome": nome or "foto", "b64": f"data:{tipo_meta or mime};base64," + base64.b64encode(bruto).decode()}
+        return album_juntar(wa, de, pessoa, foto, legenda)
     app = APPS.escolher(legenda, ultimo_app(de), tipo=mime)
     if not app:
         return enviar(wa, de, pessoa, NAO_LE if APPS.lista() else SEM_APP)
@@ -2348,11 +2417,16 @@ def conversar(corpo, pessoa, chave):
 
 
 def _conversar(corpo, pessoa, chave):
-    """Uma mensagem da conversa da tela: texto e/ou um anexo ({nome, b64} em data URL). Devolve a conversa toda."""
+    """Uma mensagem da conversa da tela: texto e/ou um anexo ({nome, b64} em data URL). 1.99.0: ou anexos, até MAX_FOTOS
+    (as fotos de uma tarefa nova). Devolve a conversa toda."""
     if not ler_config()["ia_on"]:
         raise ValueError(IA_DESLIGADA)
     texto = str(corpo.get("texto") or "").strip()[:2000]
-    anexo = corpo.get("anexo") if isinstance(corpo.get("anexo"), dict) and corpo["anexo"].get("b64") else None
+    brutos = corpo.get("anexos") if isinstance(corpo.get("anexos"), list) else [corpo.get("anexo")]
+    brutos = [a for a in brutos if isinstance(a, dict) and a.get("b64")]
+    if len(brutos) > MAX_FOTOS:
+        raise ValueError(f"Mande até {MAX_FOTOS} arquivos de uma vez.")
+    anexo = brutos[0] if brutos else None
     if not texto and not anexo:
         raise ValueError("Escreva uma mensagem.")
     lista = conversa_tela(chave)
@@ -2360,17 +2434,25 @@ def _conversar(corpo, pessoa, chave):
     ultimo = next((m.get("app_id") for m in reversed(lista) if m.get("app_id")), None)
     eu = {"papel": "eu", "texto": texto, "em": agora_iso()}
     tipo = None
-    if anexo:
-        b64 = str(anexo["b64"])
+    anexos, minis = [], []
+    for a in brutos:
+        b64 = str(a["b64"])
         m = re.match(r"^data:([\w.+-]+/[\w.+-]+);base64,", b64)
-        tipo = (m.group(1) if m else str(anexo.get("tipo") or "")).lower()
+        t = (m.group(1) if m else str(a.get("tipo") or "")).lower()
         if len(b64) * 3 // 4 > MAX_ANEXO:
             raise ValueError("O arquivo é grande demais (até 15 MB).")
-        eu["anexo"] = str(anexo.get("nome") or ("PDF" if tipo == "application/pdf" else "Foto"))[:120]
-        mini = str(anexo.get("mini") or "")  # 1.26.0: a miniatura que a tela fez (uns 96 px), para ver qual foto foi
+        mini = str(a.get("mini") or "")  # 1.26.0: a miniatura que a tela fez (uns 96 px), para ver qual foto foi
         if MINI_RE.match(mini) and len(mini) <= 16000:
-            eu["mini"] = mini
-        anexo = {"tipo": tipo, "nome": str(anexo.get("nome") or "")[:120], "b64": b64}
+            minis.append(mini)
+        anexos.append({"tipo": t, "nome": str(a.get("nome") or "")[:120], "b64": b64})
+    if anexos:
+        anexo, tipo = anexos[0], anexos[0]["tipo"]
+        eu["anexo"] = (str(anexo["nome"] or ("PDF" if tipo == "application/pdf" else "Foto"))[:120] if len(anexos) == 1
+                       else f"{len(anexos)} fotos" if all(a["tipo"].startswith("image/") for a in anexos) else f"{len(anexos)} arquivos")
+        if minis:
+            eu["mini"] = minis[0]
+        if len(minis) > 1:
+            eu["minis"] = minis
     CANAL.arquivo = False
     CANAL.feitos = None
     PASSOS["tela:" + chave] = "Pensando…"
@@ -2413,10 +2495,14 @@ def _conversar(corpo, pessoa, chave):
         guardar_pendente("tela:" + chave, None)
         r = (rondas.sem_anexo(et, tipo), [et["nome_app"]], False)
         anexo = None
-    elif anexo and (na_etapa or (not et and foto_para_ferramenta(texto, tipo, ultimo, apps_da_ultima(lista)))):
+    elif anexo and (na_etapa or (not et and (foto_para_ferramenta(texto, tipo, ultimo, apps_da_ultima(lista))
+                                               # 1.99.0: várias fotos sem legenda vão para as ferramentas (quem lê pela rota
+                                               # recebe uma só, e a IA pergunta o que fazer com elas)
+                                               or (len(anexos) > 1 and not texto and bool(FERR.recebem(tipo)))))):
         # 1.17.0: uma foto para guardar (numa tarefa): fica à mão e a IA com as ferramentas decide onde
-        guardar_foto("tela:" + chave, anexo)
-        r = responder_ia("tela:" + chave, texto or "Mandei uma foto.", hist, pessoa, "correria", "CorrerIA")
+        guardar_foto("tela:" + chave, anexos)
+        r = responder_ia("tela:" + chave, texto or ("Mandei uma foto." if len(anexos) == 1 else f"Mandei {len(anexos)} fotos."),
+                         hist, pessoa, "correria", "CorrerIA")
         anexo = None if r is not None else anexo
     elif anexo:
         guardar_pendente("tela:" + chave, None)
@@ -2441,6 +2527,8 @@ def _conversar(corpo, pessoa, chave):
             try:
                 resposta = APPS.perguntar(app, texto, hist, pessoa, timeout=300 if anexo else 150, anexo=anexo, canal="correria")
                 leu = anexo
+                if len(anexos) > 1:  # 1.99.0: quem lê pela rota recebe um arquivo só
+                    resposta += f"\n\n(O {app['nome']} leu só o primeiro arquivo. Mande os outros um de cada vez.)"
             except apps.ErroApp as e:
                 log("CorrerIA:", e)
                 resposta = f"Não consegui falar com o {app['nome']} agora. {e}"
