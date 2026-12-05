@@ -1951,8 +1951,10 @@
     const [app, tipo] = String(v).split(':'), a = adApps(S.e).find(x => x.app === app), n = a && a.novos.find(x => x.tipo === tipo);
     if (!n || !adPode(a)) return;
     if (a.tela) {
+      // 1.97.3: volta, o menu de onde a janela saiu (o app aberto nele e, na Tela cheia, o lugar do botão do painel)
+      const volta = { app: a.app, de: S.add && S.add.de };
       S.add = null;
-      S.novo = { app: a.app, nome: a.nome, tipo, rotulo: n.nome, src: `${a.tela}/?novo=${encodeURIComponent(tipo)}&janela=1`, pronto: false };
+      S.novo = { app: a.app, nome: a.nome, tipo, rotulo: n.nome, src: `${a.tela}/?novo=${encodeURIComponent(tipo)}&janela=1`, pronto: false, volta };
       pintarNovo();
       render();
       return;
@@ -1984,14 +1986,21 @@
     }
     el.classList.toggle('pronto', !!N.pronto);
   }
-  function fecharNovo() {
+  /* 1.97.3 (o dono, com o print do menu do Adicionar: "quando eu clico ali em folha por exemplo e eu abro a tela e fecho pelo
+     voltar ele não volta para esse menu, ele fecha e volta pra tela principal"): fechada sem salvar (o Voltar, o X, o
+     Cancelar, o toque fora), a janela do app volta para o menu de onde saiu, com o mesmo app aberto, como toda janela aberta
+     de dentro de outra (o PADROES.md); salva (ou o app sem esse cadastro), fecha tudo. A entrada do menu no histórico ficou
+     embaixo da janela, então o Voltar seguinte fecha o menu. */
+  function fecharNovo(fim) {
     const N = S.novo;
     if (!N) return;
     clearTimeout(N.espera);
     S.novo = null;
     pintarNovo();
+    if (!fim && N.volta && temAdicionar(S.e)) S.add = { app: N.volta.app, de: N.volta.de };
     render();
-    const b = teclado() && $('#app [data-a="adicionar"]');
+    if (!teclado()) return;
+    const b = S.add ? $(`#nv-menu .nv-app[data-v="${N.volta.app}"]`) : $('#app [data-a="adicionar"]');
     if (b) b.focus();
   }
   // o Voltar, o Esc e o toque fora: a janela do app decide (pode perguntar se salva); quem não disse pronto fecha em 3 s
@@ -2010,10 +2019,10 @@
       pintarNovo();
       if (teclado()) q.focus();
     } else if (d.novo === 'salvo') {
-      fecharNovo();
+      fecharNovo(true);
       toast(`Salvo no ${N.nome}`);
     } else if (d.novo === 'fechou') {
-      fecharNovo();
+      fecharNovo(d.erro === 'tipo');
       if (d.erro === 'tipo') toast(`O ${N.nome} não tem esse cadastro. Atualize o app.`);
     }
   });
@@ -2609,7 +2618,7 @@
     pararFala();
     S.busca = {}; S.convAchadas = null;  // 1.60.0: a busca rápida é da tela de onde se saiu
     // 1.31.4: a Conversa abre sempre no chat: o que ficou aberto nela (perguntas prontas, Editar perguntas, o menu do clipe) fecha ao sair
-    if (t) Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
+    if (t || S.tela === 'ronda-escolha') Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
     S.tela = t;
     // o que a tela nova já abre por cima (a escolha da ronda, vindo do Começar) vai na mesma entrada: um Voltar só
     // 1.31.5: a entrada do painel que acabou de fechar vira a da tela nova (senão sobrava uma entrada vazia no caminho da volta)
@@ -2624,6 +2633,7 @@
      ocupa uma entrada do histórico enquanto está aberto; o Voltar do celular fecha isso, em vez de sair do app. A cada
      render o histórico é acertado com o que está aberto: abriu, entra a entrada; fechou pelo botão, ela sai. */
   let VOLTANDO = false;
+  let PULAR = false;  // 1.60.0: o history.forward() que o próprio app pediu (a pergunta de sair sem salvar)
   // 1.59.0 (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"): o Falar
   // ouvindo (ou entendendo) também ocupa uma entrada; o Voltar para a gravação e joga fora o que foi gravado
   const gravando = () => ['abrindo', 'ouvindo', 'entendendo'].includes(S.ch.fala);
@@ -2635,6 +2645,9 @@
     S.add = null;  // 1.86.0: o menu do Adicionar (a janela do app decide sozinha: o popstate manda o fechar)
   }
   function acertarHistorico() {
+    // 1.97.3: no meio do history.forward() que o próprio app pediu, nada: a entrada de agora ainda é a de baixo, e uma posta
+    // sem um toque o Chrome pula no Voltar seguinte. O popstate do forward desenha de novo e acerta
+    if (PULAR) return;
     const st = history.state || {};
     if (temPainel() && !st.painel) history.pushState({ ...st, painel: 1 }, '');
     else if (!temPainel() && st.painel && !VOLTANDO) {
@@ -2655,7 +2668,6 @@
       history.go(-n);
     } else { S.tela = ''; render(); }
   }
-  let PULAR = false;  // 1.60.0: o history.forward() que o próprio app pediu (a pergunta de sair sem salvar)
   window.addEventListener('popstate', () => {
     if (PULAR) { PULAR = false; render(); return; }  // de volta à entrada do editor: a pergunta aparece (ou some)
     // 1.86.0: o Voltar com a janela de um app aberta: a entrada dela volta (o app pode perguntar se salva) e o app decide; com
@@ -2689,7 +2701,11 @@
     if (!meu && !(history.state && history.state.painel) && temPainel()) fecharPaineis();  // o Voltar do celular fecha o que estava aberto por cima
     if (CAM && !(history.state && history.state.cam)) { fecharCamera(true); return; }  // o Voltar do celular fecha a câmera
     if (S.cheia && !(history.state && history.state.cheia)) { cheia(false, true); return; }  // e sai da Tela cheia
+    const antes = S.tela;
     S.tela = (history.state && history.state.tela) || '';
+    // 1.97.3 (o dono: "quando clico em rondas e fecho ele fica com a cor do ícone como se estivesse com foco ainda"): saindo
+    // da escolha da ronda pelo Voltar, a escolha acaba (o botão das Rondas no alto da Conversa ficava aceso)
+    if (antes === 'ronda-escolha' && S.tela !== 'ronda-escolha') S.ch.rondas = null;
     window.scrollTo(0, 0);
     render();
     if (S.tela === 'rondas' && !S.rondas) carregarRondas();

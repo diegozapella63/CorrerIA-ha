@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.97.3
+
+- No **Adicionar**, a janela do app fechada sem salvar (o Voltar, o X, o toque fora) volta para a lista dos apps, com o mesmo app aberto. Salvou, fecha tudo.
+- Saindo da escolha da ronda pelo Voltar, o botão das **Rondas** no alto da Conversa não fica mais aceso.
+
 ## 1.97.2
 
 - No menu do **Adicionar**, no celular, um toque no app aberto fecha o que dá para criar nele; outro toque abre de novo. A seta aponta para baixo com o app aberto.
