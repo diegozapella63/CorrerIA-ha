@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.95.0
+
+- Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.
+- A linha da contagem com o Selecionar e a do Abrir tudo ficam com o mesmo espaço em cima e embaixo.
+
 ## 1.94.0
 
 - **Quadros**: com o **Procurar** à vista, o **Abrir tudo** e o **Fechar tudo** dos blocos ficam ao lado dele, como nas Rondas e nas Configurações.

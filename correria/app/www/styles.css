@@ -1223,3 +1223,12 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .side-conv:focus-visible, .side-nova:focus-visible, .side-todas:focus-visible { outline-offset: -2px; }
 html:not([data-foco="teclado"]) :focus-visible,
 html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }
+
+/* 1.95.0 (o dono: "Espaçamentos devem ser padrões… veja o espaçamento do card filtrar e agrupar e dos botões de selecionar
+   e fechar"; o PADROES.md, «Espaçamentos»): entre dois blocos de uma tela, 18 px; a linha sem cartão (a do Abrir tudo
+   sozinha) com 8 px em cima e embaixo. */
+.busca-linha, .busca-rapida { margin-bottom: 18px; }
+.busca-linha > .busca-rapida { margin-bottom: 0; }
+.abas-wrap { margin: 0 0 18px; }
+#app > .dobrar-linha, .ch-ronda-esc.tela > .dobrar-linha { margin: -10px 0 8px; }
+.ag-grade { margin-top: 0; }
