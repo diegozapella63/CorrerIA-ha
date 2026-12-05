@@ -1294,8 +1294,10 @@
     // pelo nome e pelo que o quadro mostra, e um bloco fechado com o que casa abre enquanto se procura
     const nQd = (e.quadro && e.quadro.disponivel && e.quadro.listas.length) || 0;
     return `${topoTela('Quadros', 'Mais')}
-      ${nQd > 1 ? campoBusca('quadros', 'Procurar quadro', 'Nenhum quadro com esse nome.') : ''}
-      <section class="card" id="quadro">${cab('layers', 'Listas', dobrarTudoB('.qd-bloco-h', '#quadro'))}
+      ${/* 1.94.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): com
+          o Procurar, o Abrir tudo e o Fechar tudo dos blocos vão para a linha dele; sem, ficam no título do cartão */ ''}
+      ${nQd > 1 ? campoBusca('quadros', 'Procurar quadro', 'Nenhum quadro com esse nome.', dobrarTudoB('.qd-bloco-h', '#quadro')) : ''}
+      <section class="card" id="quadro">${cab('layers', 'Listas', nQd > 1 ? '' : dobrarTudoB('.qd-bloco-h', '#quadro'))}
         <p class="lead qd-lead">Os ligados aparecem nos Gráficos${comBlocos(e) ? ' e na Tela cheia' : ''}.</p>
         ${blocoQuadro(e)}</section>`;
   }

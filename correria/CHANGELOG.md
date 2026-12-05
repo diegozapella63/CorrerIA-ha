@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.94.0
+
+- **Quadros**: com o **Procurar** à vista, o **Abrir tudo** e o **Fechar tudo** dos blocos ficam ao lado dele, como nas Rondas e nas Configurações.
+
 ## 1.93.0
 
 - Em **Mais › Quadros**, o **Procurar** no alto: filtra os quadros pelo nome e pelo que cada um mostra. Um bloco fechado com o que você procura abre enquanto você procura.

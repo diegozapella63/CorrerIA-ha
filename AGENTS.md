@@ -364,3 +364,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.92.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no `www/styles.css`, o `body:not(.cheia) .cab-bts .bt-icone` com 50 px (`height`, `min-width`: redondo também) a partir de 1000 px; na Tela cheia e no celular, como antes. Teste: `tests/test_largura_toda.py`.
 
 1.93.0 (o dono, com o print dos Quadros: "criar campo de busca aqui"): no `telaQuadros`, o `campoBusca('quadros', …)` (com dois quadros ou mais); o `bqAttr('quadros', nome, sub)` em cada `.qd-lista` e o `data-bq-grupo` em cada `.qd-bloco`, que agora desenha o corpo também fechado (o CSS `.qd-bloco.fechado:not(.buscando) > .sub-op` esconde; procurando, saem o Trocar a cada e o vazio). Teste: `test_1_93_procurar_nos_quadros` no `tests/test_tela_estados.py`.
+
+1.94.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): no `telaQuadros`, com `nQd > 1`, o `dobrarTudoB(".qd-bloco-h", "#quadro")` no `lado` do `campoBusca("quadros", …)` e fora do `cab` do `#quadro`; com um quadro, sem a busca, continua no título Listas.
