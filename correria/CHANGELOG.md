@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.97.2
+
+- No menu do **Adicionar**, no celular, um toque no app aberto fecha o que dá para criar nele; outro toque abre de novo. A seta aponta para baixo com o app aberto.
+
 ## 1.97.1
 
 - Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.

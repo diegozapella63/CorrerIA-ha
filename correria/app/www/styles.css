@@ -1018,6 +1018,8 @@ body.com-janela { overflow: hidden; }
 @media (max-width: 599px) {  /* o celular: o menu na largura da tela, e o que criar embaixo do app, recuado */
   .nv-caixa { left: 12px; right: 12px !important; width: auto; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); overflow: auto; }
   .nv-sub { position: static; width: auto; margin: 0 0 6px 52px; padding: 2px 6px; background: var(--card-2); box-shadow: none; }
+  .nv-seta { transition: transform .15s; }
+  .nv-app.on .nv-seta { transform: rotate(90deg); }  /* 1.97.2: aberto, a seta para baixo (o PADROES.md, «Setas») */
 }
 body.com-novo { overflow: hidden; }
 .nv-jn { position: fixed; inset: 0; z-index: 75; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .5); }

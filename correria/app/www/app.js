@@ -2021,6 +2021,11 @@
     const b = ev.pointerType === 'mouse' && ev.target.closest && ev.target.closest('#nv-menu .nv-app[aria-controls]');
     if (b) escolherApp(b.dataset.v);
   });
+  // o app aberto antes do toque (o foco do toque já abre o app, e o clique do mesmo toque não pode fechar)
+  document.addEventListener('pointerdown', ev => {
+    const b = ev.target.closest && ev.target.closest('#nv-menu .nv-app[aria-controls]');
+    if (b && S.add) S.add.antes = S.add.app;
+  }, true);
   document.addEventListener('focusin', ev => {
     const b = ev.target.closest && ev.target.closest('#nv-menu .nv-app[aria-controls]');
     if (b) escolherApp(b.dataset.v);
@@ -3133,6 +3138,12 @@
         if (p) p.focus();
       }
     } else if (a === 'nv-app') {  // o toque (no celular) num app mostra o que criar nele; com o teclado, entra nele
+      // 1.97.2 (o dono: "Quando clico ele expande, quando clico de novo ele não retrai"): no celular (o que criar embaixo do app),
+      // o toque no app que já estava aberto antes do toque fecha; o foco do toque abre antes do clique, por isso o «antes»
+      const sub = document.getElementById(`nv-sub-${el.dataset.v}`);
+      if (ev.detail && S.add && S.add.antes === el.dataset.v && sub && getComputedStyle(sub).position === 'static') {
+        S.add.app = null; S.add.antes = null; mostrarSub(); return;
+      }
       escolherApp(el.dataset.v);
       const p = !ev.detail && document.querySelector(`#nv-sub-${CSS.escape(el.dataset.v)} .nv-op`);
       if (p) p.focus();
