@@ -1389,8 +1389,110 @@ class CameraAoVivo(Base):
         self.assertEqual(self.pg.locator("#camera").count(), 1)
         self.pg.evaluate("Object.defineProperty(document.querySelector('#camera video'), 'videoWidth', { configurable: true, get: () => 64 }); Object.defineProperty(document.querySelector('#camera video'), 'videoHeight', { get: () => 48 })")
         self.pg.click('#camera [data-a="cam-foto"]')
+        # 1.100.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez?"): a câmera fica aberta para a próxima
+        self.pg.wait_for_selector("#camera .cam-pronto")
+        self.assertEqual(self.texto("#camera .cam-dica"), "1 foto. Tire outra ou toque em Pronto")
+        self.assertEqual(self.texto("#camera .cam-n"), "1")
+        self.pg.wait_for_timeout(1100)  # o nome é a hora com os segundos
+        self.pg.click('#camera [data-a="cam-foto"]')
+        self.pg.wait_for_function("document.querySelector('#camera .cam-n').textContent === '2'")
+        self.assertEqual(self.texto("#camera .cam-dica"), "2 fotos. Tire outra ou toque em Pronto")
+        self.pg.click('#camera .cam-pronto')
         self.pg.wait_for_selector("#camera", state="detached")
+        self.assertEqual(self.pg.locator(".ch-prev").count(), 2, "as duas fotos na caixa")
         self.pg.wait_for_selector("text=Foto ")
+        # o Adicionar mais abre a câmera de novo; a sexta foto fecha sozinha, com o aviso
+        self.pg.evaluate("window.CORRERIA_TESTE.S.ch.anexos.push(...[1, 2, 3].map(i => ({ nome: 'f' + i + '.jpg', b64: 'data:image/jpeg;base64,AA==' }))); window.CORRERIA_TESTE.render()")
+        self.pg.click('[data-a="ch-mais"]')
+        self.pg.wait_for_selector('#camera [data-a="cam-foto"]:not([disabled])')
+        self.pg.evaluate("Object.defineProperty(document.querySelector('#camera video'), 'videoWidth', { configurable: true, get: () => 64 }); Object.defineProperty(document.querySelector('#camera video'), 'videoHeight', { get: () => 48 })")
+        self.pg.click('#camera [data-a="cam-foto"]')
+        self.pg.wait_for_selector("#camera", state="detached")
+        self.viu("Até 6 arquivos por mensagem.")
+        self.assertEqual(self.pg.locator(".ch-prev").count(), 6)
+        self.assertEqual(self.pg.locator('[data-a="ch-mais"]').count(), 0, "com 6, sem o Adicionar mais")
+        # com as 6, a câmera aberta pelo clipe fecha na primeira, sem pôr a sétima
+        self.pg.click('[data-a="ch-menu"]')
+        self.pg.click('[data-a="ch-camera"]')
+        self.pg.wait_for_selector('#camera [data-a="cam-foto"]:not([disabled])')
+        self.pg.evaluate("Object.defineProperty(document.querySelector('#camera video'), 'videoWidth', { configurable: true, get: () => 64 }); Object.defineProperty(document.querySelector('#camera video'), 'videoHeight', { get: () => 48 })")
+        self.pg.click('#camera [data-a="cam-foto"]')
+        self.pg.wait_for_selector("#camera", state="detached")
+        self.assertEqual(self.pg.locator(".ch-prev").count(), 6)
+
+
+class VariosArquivosEFalar(Base):
+    """1.100.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez? E tem como no chat se eu coloco uma foto mesmo
+    assim puder mandar um áudio junto?"; "Mesma coisa pode enviar vários arquivos de uma vez e não só um por um")."""
+    SOM = FalarComOSomDeMentira.SOM
+
+    def test_varios_arquivos_o_adicionar_mais_e_falar_com_eles(self):
+        pedidos = []
+
+        def conversa(r):
+            pedidos.append(r.post_data_json)
+            return {"mensagens": [{"papel": "eu", "texto": "Lança as duas", "anexo": "3 arquivos"}, {"papel": "ia", "texto": "Li as três."}], "conversa": "c1"}
+
+        def antes(pg):
+            pg.add_init_script(self.SOM)
+            pg.route("**/api/fala", lambda r: r.fulfill(json={"texto": "Lança as duas"}))
+            self.api("**/api/conversa", post=conversa, pg=pg)
+            self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}, apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg", "application/pdf"]}]), pg)
+        self.abrir(antes=antes)
+        self.assertEqual(self.pg.get_attribute("#ch-arquivo", "multiple"), "", "Escolher arquivo: vários de uma vez")
+        self.assertEqual(self.pg.get_attribute("#ch-galeria", "multiple"), "")
+        self.pg.click('[data-a="ch-menu"]')
+        with self.pg.expect_file_chooser() as fc:
+            self.pg.click('[data-a="ch-anexar"]')
+        self.assertTrue(fc.value.is_multiple())
+        fc.value.set_files(files=[{"name": "conta.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 inventado"},
+                                  {"name": "nota.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 inventado 2"}])
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 2")
+        self.assertEqual(self.pg.locator(".ch-prev span").all_inner_texts(), ["conta.pdf", "nota.pdf"])
+        # o Adicionar mais abre o mesmo seletor de antes
+        self.assertEqual(self.texto('[data-a="ch-mais"]'), "Adicionar mais")
+        with self.pg.expect_file_chooser() as fc:
+            self.pg.click('[data-a="ch-mais"]')
+        self.assertEqual(fc.value.element.get_attribute("id"), "ch-arquivo")
+        fc.value.set_files(files=[{"name": "recibo.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 inventado 3"}])
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 3")
+        # com os anexos e sem texto: o Falar ao lado do Enviar, sem as perguntas prontas
+        self.assertEqual(self.pg.get_attribute("#ch-pri", "data-a"), "ch-enviar")
+        self.assertEqual(self.pg.locator(".ch-falar2").count(), 1)
+        self.assertEqual(self.pg.locator('[data-a="ch-rapidas"]').count(), 0)
+        larg = self.pg.evaluate("[...document.querySelectorAll('.ch-barra .ch-bt')].map(b => Math.round(b.getBoundingClientRect().width))")
+        self.assertTrue(all(w == 46 for w in larg), f"os botões redondos do mesmo tamanho ({larg})")
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        self.pg.click(".ch-falar2")
+        self.pg.wait_for_selector('[data-a="ch-falar-x"]')
+        self.assertEqual(self.pg.locator(".ch-falar2").count(), 0, "ouvindo: só o Pronto")
+        self.pg.wait_for_function("() => !!window.__no")
+        self.pg.evaluate("window.__falar(3)")
+        self.pg.click('[data-a="ch-falar"]')
+        self.pg.wait_for_selector("text=Li as três.")
+        self.assertEqual(len(pedidos), 1)
+        self.assertEqual(pedidos[0]["texto"], "Lança as duas", "o que falou vai com os arquivos")
+        self.assertEqual([a["nome"] for a in pedidos[0]["anexos"]], ["conta.pdf", "nota.pdf", "recibo.pdf"])
+        self.assertEqual(self.pg.locator(".ch-prev").count(), 0)
+        # escrevendo, o Falar some (o Enviar manda o texto)
+        self.pg.set_input_files("#ch-galeria", files=[{"name": "foto.jpg", "mimeType": "image/jpeg", "buffer": b"\xff\xd8\xff\xe0foto"}])
+        self.pg.wait_for_selector(".ch-falar2")
+        self.pg.fill("#ch-txt", "Essa também")
+        self.pg.wait_for_selector(".ch-falar2", state="detached")
+        self.pg.fill("#ch-txt", "")
+        self.pg.wait_for_selector(".ch-falar2")
+
+    def test_no_app_do_android_de_um_em_um(self):
+        """No app do Home Assistant no Android, escolhendo vários, nada chega: os dois seletores de um em um, com o Adicionar
+        mais embaixo."""
+        self.abrir(user_agent="Mozilla/5.0 (Linux; Android 14) Home Assistant/2026.11.0", antes=lambda pg: self.trocar("**/api/estado", lambda e: e.update(apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg"]}]), pg))
+        self.assertIsNone(self.pg.get_attribute("#ch-arquivo", "multiple"))
+        self.assertIsNone(self.pg.get_attribute("#ch-galeria", "multiple"))
+        self.pg.set_input_files("#ch-galeria", files=[{"name": "a.jpg", "mimeType": "image/jpeg", "buffer": b"\xff\xd8\xff\xe0foto"}])
+        self.pg.wait_for_selector('[data-a="ch-mais"]')
+        with self.pg.expect_file_chooser() as fc:
+            self.pg.click('[data-a="ch-mais"]')
+        self.assertEqual(fc.value.element.get_attribute("id"), "ch-galeria", "sem uma escolha antes, a galeria")
 
 
 class Conversas(Base):

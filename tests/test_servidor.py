@@ -851,6 +851,116 @@ class TestComFerramentas(Base):
         self.assertNotIn("c24", S.FOTOS, "as vencidas saem")
         self.assertNotIn("c23", S.FOTOS)
 
+    # ---- 1.99.0 (o dono: "cadastrar tarefa xxxx, daí eu mando com a imagem, mas a imagem não é gravada"; "adiciona na lista de
+    # compras, mandei imagens mas não salvou as imagens"): as fotos vão junto para a ferramenta que cria, várias de uma vez
+    CRIAR = [{"nome": "criar_tarefa", "titulo": "Criar tarefa", "descricao": "Cria uma tarefa numa lista.",
+              "entrada": {"type": "object", "properties": {"texto": {"type": "string"}, "lista": {"type": "string"}}, "required": ["texto"]},
+              "grava": True, "anexo": ["image/jpeg"], "anexo_opcional": True},
+             {"nome": "anexar_foto", "titulo": "Pôr a foto na tarefa", "descricao": "Guarda a foto numa tarefa.",
+              "entrada": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}, "grava": True, "anexo": ["image/jpeg"]}]
+
+    @staticmethod
+    def foto(n):
+        return {"tipo": "image/jpeg", "nome": f"f{n}.jpg", "b64": f"data:image/jpeg;base64,/9j/{n}"}
+
+    def resolvia_criar(self):
+        app = AppFalso("ResolvIA", ferramentas=self.CRIAR)
+        self.addCleanup(app.fechar)
+        app.publicar(S.SHARE_DIR, "resolvia")
+        self.addCleanup(S.FOTOS.clear)
+        return app
+
+    def test_1_99_varias_fotos_a_mao(self):
+        self.addCleanup(S.FOTOS.clear)
+        S.guardar_foto("c", [self.foto(i) for i in range(8)])
+        self.assertEqual([x["nome"] for x in S.fotos_de("c")], [f"f{i}.jpg" for i in range(2, 8)], "até 6, as mais novas")
+        self.assertEqual(S.foto_de("c")["nome"], "f7.jpg", "a última é a que as leituras recebem")
+        S.guardar_foto("c", self.foto(9), juntar=True)
+        self.assertEqual([x["nome"] for x in S.fotos_de("c")][-2:], ["f7.jpg", "f9.jpg"], "juntar: a do mesmo álbum vai no fim")
+        S.guardar_foto("c", self.foto(10))
+        self.assertEqual([x["nome"] for x in S.fotos_de("c")], ["f10.jpg"], "sem juntar, troca (outro pedido, outra foto)")
+        S.guardar_foto("c", ["não é foto", None])
+        self.assertEqual((S.fotos_de("c"), S.foto_de("c")), ([], None))
+        self.assertEqual(S.foto_txt([self.foto(1)]), "f1.jpg, foto JPG")
+        self.assertEqual(S.foto_txt([self.foto(1), self.foto(2), self.foto(3)]), "3 fotos (foto JPG)")
+
+    def test_1_99_a_ferramenta_que_cria_recebe_as_fotos(self):
+        rv = self.resolvia_criar()
+        S.guardar_foto("k", [self.foto(1), self.foto(2)])
+        criar = next(f for f in S.FERR.todas() if f["id"] == "resolvia_criar_tarefa")
+        self.assertTrue(criar["anexo_opcional"])
+        pessoa = {"id": "person.ana", "nome": "Ana"}
+        res, erro = S.FERR.usar(criar, {"texto": "Trocar a lâmpada"}, pessoa, "CorrerIA", anexo=S.fotos_de("k"))
+        self.assertFalse(erro, res)
+        c = rv.feitos[-1]
+        self.assertEqual((c["anexo"]["nome"], [a["nome"] for a in c["anexos"]]), ("f2.jpg", ["f1.jpg", "f2.jpg"]), "a última e todas, fora dos argumentos")
+        self.assertNotIn("anexo", c["argumentos"])
+        S.FERR.usar(criar, {"texto": "Uma"}, pessoa, "CorrerIA", anexo=[self.foto(3)])
+        self.assertNotIn("anexos", rv.feitos[-1], "uma foto só: só o anexo")
+        S.FERR.usar(criar, {"texto": "Sem foto"}, pessoa, "CorrerIA")
+        self.assertNotIn("anexo", rv.feitos[-1], "a opcional funciona sem foto")
+        S.FERR.usar(criar, {"texto": "PDF"}, pessoa, "CorrerIA", anexo={"tipo": "application/pdf", "nome": "a.pdf", "b64": "data:application/pdf;base64,JVBE"})
+        self.assertNotIn("anexo", rv.feitos[-1], "o tipo que ela não recebe fica de fora, e ela cria assim mesmo")
+        anexar = next(f for f in S.FERR.todas() if f["id"] == "resolvia_anexar_foto")
+        n = len(rv.feitos)
+        self.assertIn("Falta o arquivo", S.FERR.usar(anexar, {"id": "todo.casa:t1"}, pessoa, "CorrerIA")[0])
+        self.assertIn("não recebe esse tipo", S.FERR.usar(anexar, {"id": "todo.casa:t1"}, pessoa, "CorrerIA", anexo={"tipo": "image/heic", "nome": "x", "b64": "x"})[0])
+        self.assertEqual(len(rv.feitos), n, "a obrigatória sem a foto não chega ao app")
+        # o conector MCP lista a que cria (sem as fotos), não a que só guarda a foto
+        nomes = [t["name"] for t in S.mcp.Servidor(S.FERR, "9.9.9", "base").tratar({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, {})["result"]["tools"]]
+        self.assertIn("resolvia_criar_tarefa", nomes)
+        self.assertNotIn("resolvia_anexar_foto", nomes)
+
+    def test_1_99_duas_fotos_pela_tela_numa_tarefa_nova(self):
+        rv = self.resolvia_criar()
+        pessoa, chave = {"id": "person.ana", "nome": "Ana"}, "u-ana"
+        self.ia({"chamar": [{"ferramenta": "resolvia_criar_tarefa", "argumentos": {"texto": "Trocar a lâmpada da sala", "lista": "Casa"},
+                             "resumo": "Criar a tarefa Trocar a lâmpada da sala"}]})
+        mini = "data:image/jpeg;base64,/9j/bWluaQ=="
+        fotos = [{**self.foto(1), "mini": mini}, {**self.foto(2), "mini": mini}]
+        r = S.conversar({"texto": "cadastra a tarefa trocar a lâmpada da sala", "anexos": fotos}, pessoa, chave)
+        eu = r["mensagens"][-2]
+        self.assertEqual((eu["anexo"], eu["minis"]), ("2 fotos", [mini, mini]))
+        self.assertIn("2 fotos (foto JPG)", self.falsa.pedidos[0])
+        self.assertIn("recebe as fotos que a pessoa mandou, se houver", self.falsa.pedidos[0])
+        if r["mensagens"][-1].get("confirmar"):
+            r = S.conversar({"texto": "sim"}, pessoa, chave)
+        c = next(x for x in rv.feitos if x["nome"] == "criar_tarefa")
+        self.assertEqual(([a["nome"] for a in c["anexos"]], c["anexo"]["nome"]), (["f1.jpg", "f2.jpg"], "f2.jpg"))
+        self.assertTrue(all("mini" not in a for a in c["anexos"]), "a miniatura não vai para o app")
+        self.assertEqual(S.fotos_de("tela:" + chave), [], "as fotos foram para a tarefa: não vão de novo")
+        with self.assertRaisesRegex(ValueError, "até 6"):
+            S.conversar({"anexos": [self.foto(i) for i in range(7)]}, pessoa, chave)
+
+    def test_1_99_o_album_do_whatsapp_numa_mensagem_so(self):
+        rv = self.resolvia_criar()
+        for n in (1, 2, 3):
+            self.meta.rotas[f"/FA{n}"] = (200, {"url": f"{self.meta.url}/arquivo/FA{n}", "mime_type": "image/jpeg", "file_size": 4})
+            self.meta.rotas[f"/arquivo/FA{n}"] = (200, b"\xff\xd8" + bytes([n]))
+        self.ia({"chamar": [{"ferramenta": "resolvia_criar_tarefa", "argumentos": {"texto": "Comprar pilhas", "lista": "Compras"},
+                             "resumo": "Pôr Comprar pilhas em Compras"}]})
+        n = len(self.meta.textos())
+        with mock.patch.object(S, "ALBUM_SEG", 0.4):
+            for i, leg in ((1, "adiciona na lista de compras"), (2, ""), (3, "as três")):
+                S.receber(entrega({"from": ANA_WA, "id": f"wamid.fa{i}", "type": "image", "image": {"id": f"FA{i}", "mime_type": "image/jpeg", "caption": leg}}))
+            self.assertEqual(self.meta.textos()[n:], [], "espera o álbum acabar")
+            self.assertTrue(esperar(lambda: len(self.meta.textos()) > n))
+        self.assertEqual(len(self.falsa.pedidos), 1, "uma resposta só para as três")
+        self.assertIn("adiciona na lista de compras\nas três", self.falsa.pedidos[0])
+        self.assertIn("3 fotos (foto JPG)", self.falsa.pedidos[0])
+        if "Sim" in self.meta.textos()[-1][1]:
+            self.mandar("sim")
+        c = next(x for x in rv.feitos if x["nome"] == "criar_tarefa")
+        self.assertEqual(len(c["anexos"]), 3)
+        self.assertEqual(S.ALBUM, {})
+        # sem legenda nenhuma, o texto diz quantas
+        S.ALBUM.clear()
+        self.ia({"resposta": "O que faço com elas?"})
+        with mock.patch.object(S, "foto_para_ferramenta", lambda *a, **k: True):
+            S.receber(entrega({"from": ANA_WA, "id": "wamid.fa9", "type": "image", "image": {"id": "FA1", "mime_type": "image/jpeg"}}))
+        self.assertIn("Mandei uma foto.", self.falsa.pedidos[-1])
+        self.assertIsNone(S.album_fechar("wa:nada", ANA_WA), "um álbum que já fechou não responde de novo")
+
     def test_nao_e_outra_pergunta(self):
         self.ia(LANCAR)
         self.mandar("lança 32,50 de feira")

@@ -124,7 +124,8 @@ class TestEstilo173(unittest.TestCase):
     def test_de_inicio_e_guardado(self):
         q = Q.limpar({"listas": [{"id": "ar", "pronta": "ar"}, {"id": "luzes", "pronta": "luzes"}, {"id": "tempo", "pronta": "tempo", "estilo": "cartoes"}]})
         ar, luzes, tempo = (next(l for l in q["listas"] if l["id"] == i) for i in ("ar", "luzes", "tempo"))
-        self.assertEqual((Q.estilo_de(ar), Q.estilo_de(luzes)), (("cartoes", 2), ("linhas", 1)))
+        # 1.97.0: os prontos começam no desenho próprio; o do Ar-condicionado são os cartões, em 2 colunas
+        self.assertEqual((Q.estilo_de(ar), Q.estilo_de(luzes)), (("proprio", 2), ("proprio", 1)))
         self.assertNotIn("estilo", ar, "o de início não fica guardado")
         self.assertNotIn("estilo", tempo, "o Tempo tem o desenho dele")
         q = Q.limpar({"listas": [{"id": "ar", "pronta": "ar", "estilo": "linhas"}, {"id": "luzes", "pronta": "luzes", "estilo": "cartoes", "colunas": 3}]})
@@ -138,16 +139,23 @@ class TestEstilo173(unittest.TestCase):
         pags = Q.paginas({"listas": [{"id": "ar", "pronta": "ar"}, {"id": "luzes", "pronta": "luzes", "colunas": 2}]}, self.AR + [
             {"entity_id": "light.a", "state": "on", "attributes": {"friendly_name": "Luz"}}])
         ar, luzes = (next(p for p in pags if p["id"] == i) for i in ("ar", "luzes"))
-        self.assertEqual((ar.get("estilo"), ar.get("colunas")), ("cartoes", 2))
+        self.assertEqual((ar.get("estilo"), ar.get("vis"), ar.get("colunas")), ("proprio", "cartoes", 2))
         self.assertEqual(ar["linhas"][1]["cartao"], {"ic": "seco", "titulo": "secando", "grande": "23°"})
+        self.assertEqual((luzes.get("estilo"), luzes.get("vis"), luzes.get("colunas")), ("proprio", "estado", None), "1.97.0: o desenho próprio decide as colunas")
+        pags = Q.paginas({"listas": [{"id": "luzes", "pronta": "luzes", "estilo": "linhas", "colunas": 2}]}, [
+            {"entity_id": "light.a", "state": "on", "attributes": {"friendly_name": "Luz"}}])
+        luzes = next(p for p in pags if p["id"] == "luzes")
         self.assertEqual((luzes.get("estilo"), luzes.get("colunas")), (None, 2), "linhas: o estilo não vai; as colunas, sim")
 
     def test_1_91_1_cartoes_numa_coluna_levam_o_1(self):
         # 1.91.1 (o dono: "pq quando coloco uma coluna, mostra 2?"): sem as colunas, a tela desenha os cartões em duas
         pags = Q.paginas({"listas": [{"id": "ar", "pronta": "ar", "colunas": 1}]}, self.AR)
         ar = next(p for p in pags if p["id"] == "ar")
+        self.assertEqual((ar.get("estilo"), ar.get("vis"), ar.get("colunas")), ("proprio", "cartoes", 1))
+        pags = Q.paginas({"listas": [{"id": "ar", "pronta": "ar", "estilo": "cartoes", "colunas": 1}]}, self.AR)
+        ar = next(p for p in pags if p["id"] == "ar")
         self.assertEqual((ar.get("estilo"), ar.get("colunas")), ("cartoes", 1))
-        um = Q._forma({"id": "luzes", "pronta": "luzes", "colunas": 1})
+        um = Q._forma({"id": "luzes", "pronta": "luzes", "estilo": "linhas", "colunas": 1})
         self.assertNotIn("colunas", um, "linhas numa coluna: o de sempre")
 
     def test_mudar_pela_ia(self):
@@ -280,7 +288,8 @@ class TestQuadrosProntos(unittest.TestCase):
             Q.mudar(q, {"lista": "Tempo", "apagar": True}, self.CASA)
         Q.conferir(dict(q, listas=q["listas"] + [{"id": "tarefas", "pronta": "tarefas", "sensores": []}]))
         pags = Q.paginas(dict(q, listas=q["listas"] + [{"id": "luzes", "pronta": "luzes"}]), self.CASA, self.MAPA)
-        self.assertIn({"id": "luzes", "titulo": "Luzes acesas", "bloco": "esq_baixo", "linhas": Q.linhas_modelo("luzes", self.CASA, self.MAPA)}, pags)
+        self.assertIn({"id": "luzes", "titulo": "Luzes acesas", "bloco": "esq_baixo", "linhas": Q.linhas_modelo("luzes", self.CASA, self.MAPA),
+                       "estilo": "proprio", "vis": "estado", "ic": "luz"}, pags)
         t = Q.texto(q, self.CASA, self.MAPA, apps_ligados={"resolvia"})
         self.assertIn("Quadros prontos para adicionar", t)
         self.assertIn("Tarefas (", t)

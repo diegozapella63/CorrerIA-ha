@@ -930,7 +930,8 @@ class Tela(unittest.TestCase):
         self.assertEqual(ys[0], ys[1], "duas colunas")
         self.pg.locator("#ag-energia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-energia-pc.png"))
         # 1.55.2 (o dono: "energia por cômodo era para deixar como estava, só o energia agora era para mudar"): as barras
-        self.assertEqual((self.pg.locator("#ag-comodos .en-rosca").count(), self.pg.locator("#ag-comodos .ag-bar").count() > 0), (0, True))
+        # 1.97.0: o desenho próprio da Energia por cômodo são as barras (vis barras)
+        self.assertEqual((self.pg.locator("#ag-comodos .en-rosca").count(), self.pg.locator("#ag-comodos .vis-bar .vis-b-t").count() > 0), (0, True))
         # sem nada para mostrar: o caminho para o Quadro
         q = S.ler_config()["quadro"]
         S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]])})
@@ -1204,7 +1205,8 @@ class Tela(unittest.TestCase):
         self.assertEqual(caixa, [36, True, True], "o ícone ao lado do nome, não numa linha só dele")
         h.click()
         self.pg.wait_for_selector("#qd-esq_baixo.fechado")
-        self.assertEqual((self.pg.locator("#qd-esq_baixo .chip").count(), h.get_attribute("aria-expanded")), (0, "false"))
+        # 1.93.0: fechado, o corpo continua no lugar (a busca procura nele), só escondido
+        self.assertEqual((self.pg.locator("#qd-esq_baixo .chip:visible").count(), h.get_attribute("aria-expanded")), (0, "false"))
         self.assertIn("qd-bloco-esq_baixo", self.pg.evaluate("localStorage.getItem('correria-fechadas')"))
         self.pg.locator("#qd-esq_baixo .qd-bloco-h").click()
         self.pg.wait_for_selector("#qd-esq_baixo:not(.fechado) .chip")
@@ -2298,6 +2300,11 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.go_back()
         self.pg.wait_for_selector("#ch-txt")
         self.assertEqual((self.pg.url, self.pg.locator(".ch-ronda-onde").count()), (endereco, 0), "o Voltar fechou a escolha e ficou no app")
+        # 1.97.3 (o dono: "quando clico em rondas e fecho ele fica com a cor do ícone como se estivesse com foco ainda"): depois do
+        # Voltar, o botão das Rondas apagado e nenhuma entrada vazia no histórico
+        self.pg.wait_for_function("!document.querySelector('[data-a=\"rondas\"]').classList.contains('on')")
+        self.pg.wait_for_timeout(150)
+        self.assertFalse(self.pg.evaluate("!!(history.state && history.state.painel)"), "nenhuma entrada de painel sobrando")
         self.pg.click('[data-a="rondas"]')
         self.pg.wait_for_selector(".ch-ronda-onde .btn")
         self.pg.click('[data-a="voltar"]')
@@ -2797,7 +2804,10 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_function("() => document.querySelector('#camera video').videoWidth > 0")
         self.pg.click("#camera .cam-disparo")
         self.pg.wait_for_selector(".ch-prev img")
-        self.assertEqual(self.pg.locator("#camera").count(), 0, "a foto fecha a câmera")
+        # 1.100.0: a câmera fica aberta para a próxima foto; o Pronto fecha
+        self.assertEqual(self.pg.locator("#camera .cam-n").inner_text().strip(), "1")
+        self.pg.click("#camera .cam-pronto")
+        self.pg.wait_for_function("() => !document.querySelector('#camera')")
         self.assertTrue(self.texto(".ch-prev span").startswith("Foto "))
         self.assertEqual(self.pg.evaluate("history.state"), None, "a câmera não deixa entrada no histórico")
         self.pg.fill("#ch-txt", "Quanto deu?")
@@ -3338,7 +3348,8 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.click('.mais-menu [data-a="sobre"]')
         self.pg.wait_for_selector(".sobre-topo")
         app = self.pg.locator("#app").bounding_box()
-        self.assertEqual((round(app["width"]), round(app["x"] - 272), round(1280 - app["x"] - app["width"])), (960, 24, 24), "no meio, com 960")
+        # 1.92.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"): a largura toda
+        self.assertEqual((round(app["width"]), round(app["x"] - 272), round(1280 - app["x"] - app["width"])), (1008, 0, 0), "a largura toda, sem sobrar os lados")
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-computador-sobre.png"))
         # a Nova conversa da lateral volta para a Conversa
         self.pg.click('#lado [data-a="ch-nova"]')
@@ -3640,6 +3651,15 @@ if (tipo !== 'consumivel') {
         if espera:
             self.pg.wait_for_selector("#nv-janela")
 
+    def volta_ao_menu(self, app="inventario"):
+        """1.97.3 (o dono: "quando eu clico ali em folha por exemplo e eu abro a tela e fecho pelo voltar ele não volta para esse
+        menu"): a janela fechada sem salvar volta ao menu, com o mesmo app aberto, na entrada dele; o Esc fecha o menu."""
+        self.pg.wait_for_selector(f"#nv-menu #nv-sub-{app}:not([hidden])")
+        self.pg.wait_for_function("history.state && history.state.painel")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#nv-menu", state="detached")
+        self.pg.wait_for_function("!(history.state && history.state.painel)")
+
     def laranja(self):
         """O Adicionar do alto no laranja da família (a tela pode se desenhar de novo no meio: espera o botão de agora)."""
         self.pg.wait_for_function("""() => { const b = document.querySelector('#app [data-a="adicionar"]');
@@ -3660,7 +3680,7 @@ if (tipo !== 'consumivel') {
         b, c = bt.bounding_box(), cheia.bounding_box()
         self.assertGreater(b["x"], c["x"] + c["width"], "logo depois do Tela cheia, à direita")
         self.assertAlmostEqual(b["y"], c["y"], delta=1)
-        self.assertEqual((b["height"], c["height"]), (44, 44))
+        self.assertEqual((b["height"], c["height"]), (50, 50), "1.92.1: os do alto com 50 px no computador")
         bt.click()
         self.pg.wait_for_selector("#nv-menu .nv-caixa")
         self.assertEqual(bt.get_attribute("aria-expanded"), "true")
@@ -3733,7 +3753,7 @@ if (tipo !== 'consumivel') {
         self.pg.wait_for_timeout(1500)
         self.assertEqual(self.pg.locator("#nv-janela").count(), 1, "espera a resposta")
         self.pg.wait_for_selector("#nv-janela", state="detached", timeout=4000)
-        self.pg.wait_for_function("!(history.state && history.state.painel)")
+        self.volta_ao_menu()
         # o Voltar e o toque fora fecham o menu
         bt.click()
         self.pg.wait_for_selector("#nv-menu")
@@ -3778,7 +3798,7 @@ if (tipo !== 'consumivel') {
         self.abrir_novo("inventario", "inventario:item")
         self.janela_do_app().click("#x")
         self.pg.wait_for_selector("#nv-janela", state="detached")
-        self.pg.wait_for_function("!(history.state && history.state.painel)")
+        self.volta_ao_menu()
         # o Esc (na página do CorrerIA) manda o fechar: nada escrito, o app fecha
         self.pg.evaluate("window.__ordens = []")
         self.abrir_novo("inventario", "inventario:item")
@@ -3787,6 +3807,7 @@ if (tipo !== 'consumivel') {
         self.pg.keyboard.press("Escape")
         self.pg.wait_for_selector("#nv-janela", state="detached")
         self.assertEqual(self.pg.evaluate("window.__ordens"), [{"novo": "fechar"}])
+        self.volta_ao_menu()
         # o Voltar com algo escrito: o app pergunta, a janela fica (com a entrada de volta); o Voltar de novo fecha sem salvar
         self.abrir_novo("inventario", "inventario:item")
         fr = self.janela_do_app()
@@ -3799,14 +3820,15 @@ if (tipo !== 'consumivel') {
         self.pg.go_back()
         self.pg.wait_for_selector("#nv-janela", state="detached")
         self.assertEqual(self.pg.evaluate("window.__ordens"), [{"novo": "fechar"}] * 3)
-        self.pg.wait_for_function("!(history.state && history.state.painel)")
         self.assertEqual(self.pg.locator("#toast.on").count(), 0, "fechou sem salvar: nada de aviso")
+        self.volta_ao_menu()
         # o toque fora do quadro
         self.abrir_novo("inventario", "inventario:item")
         self.janela_do_app()
         self.pg.mouse.click(30, 400)
         self.pg.wait_for_selector("#nv-janela", state="detached")
         self.assertEqual(len(self.pg.evaluate("window.__ordens")), 4)
+        self.volta_ao_menu()
         # um tipo que o app não tem
         self.abrir_novo("inventario", "inventario:bem", espera=False)  # o app responde na hora: a janela nem chega a aparecer
         self.pg.wait_for_selector("#nv-janela", state="detached")
@@ -3894,6 +3916,15 @@ if (tipo !== 'consumivel') {
         s = sub.bounding_box()
         self.assertGreaterEqual(s["y"], linha["y"] + linha["height"], "embaixo do app")
         self.assertGreater(s["x"], linha["x"] + 30, "recuado")
+        # 1.97.2 (o dono: "Quando clico ele expande, quando clico de novo ele não retrai"): o segundo toque no mesmo app fecha, a
+        # seta gira de volta; o terceiro abre de novo
+        gira = lambda: self.pg.evaluate("getComputedStyle(document.querySelector('#nv-menu .nv-app[data-v=\"inventario\"] .nv-seta')).transform")
+        self.assertNotIn(gira(), ("none", "matrix(1, 0, 0, 1, 0, 0)"), "aberto: a seta para baixo")
+        self.pg.click('#nv-menu .nv-app[data-v="inventario"]')
+        sub.wait_for(state="hidden")
+        self.assertEqual(self.pg.get_attribute('#nv-menu .nv-app[data-v="inventario"]', "aria-expanded"), "false")
+        self.pg.click('#nv-menu .nv-app[data-v="inventario"]')
+        sub.wait_for()
         self.pg.click('#nv-menu [data-v="inventario:item"]')
         self.pg.wait_for_selector("#nv-janela.pronto")
         self.assertEqual(self.pg.locator("#nv-janela .nv-quadro").bounding_box(), {"x": 0, "y": 0, "width": 390, "height": 844}, "a tela toda")
@@ -3901,7 +3932,7 @@ if (tipo !== 'consumivel') {
         self.pg.wait_for_selector("#nv-janela", state="detached")
         # sem a tela, fora do Home Assistant: o endereço do app na própria página
         self.pg.route("**/app/**", lambda r: r.fulfill(body="<p>ResolvIA</p>", content_type="text/html"))
-        bt.click()
+        self.pg.wait_for_selector("#nv-menu #nv-sub-inventario:not([hidden])")  # 1.97.3: o Voltar volta ao menu, no mesmo app
         self.pg.click('#nv-menu .nv-app[data-v="resolvia"]')
         self.pg.click('#nv-menu [data-v="resolvia:tarefa"]')
         self.pg.wait_for_url("**/app/a1b2c3d4_resolvia/novo/tarefa")

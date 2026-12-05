@@ -1819,7 +1819,7 @@
     // 1.1.0: um botão só para o anexo (Tirar foto, Escolher fotos, Escolher arquivo), e o ✨ das perguntas prontas
     const esquerda = ouvindo ? `<button class="ch-bt" data-a="ch-falar-x" aria-label="Cancelar" title="Cancelar">${ic('x')}<span class="ch-bt-n">Cancelar</span></button>`
       : le ? `<button class="ch-bt${c.menu ? ' on' : ''}" data-a="ch-menu" aria-label="Anexar" title="Anexar" aria-expanded="${c.menu ? 'true' : 'false'}"${f ? ' disabled' : ''}>${ic('clip')}<span class="ch-bt-n">Anexar</span></button>` : '';
-    const rap = !ouvindo && M && M.length && e.apps.length;
+    const rap = !ouvindo && M && M.length && e.apps.length && !c.anexos.length;  // 1.100.0: com um anexo, o Falar no lugar do ✨
     const aberto = rap && (c.rapidas || c.editando);
     const menu = le && c.menu && !ouvindo ? `<div class="ch-menu" role="menu">
         <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera', 'ic-s')}Tirar foto</button>
@@ -1835,11 +1835,11 @@
       ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('spark', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe">
         ${faixaRonda()}
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
-        ${c.anexos.length ? `<div class="ch-prevs">${c.anexos.map((x, i) => `<div class="ch-prev">${/^data:image\//.test(x.b64 || '') ? `<img src="${x.b64}" alt="">` : ic('clip', 'ic-s')}<span>${esc(x.nome)}</span><button data-a="ch-anexo-rm" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">${ic('x', 'ic-s')}</button></div>`).join('')}</div>` : ''}
+        ${c.anexos.length ? `<div class="ch-prevs">${c.anexos.map((x, i) => `<div class="ch-prev">${/^data:image\//.test(x.b64 || '') ? `<img src="${x.b64}" alt="">` : ic('clip', 'ic-s')}<span>${esc(x.nome)}</span><button data-a="ch-anexo-rm" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">${ic('x', 'ic-s')}</button></div>`).join('')}${c.anexos.length < MAX_ANEXOS && !f ? `<button class="ch-mais" data-a="ch-mais">${ic('plus', 'ic-s')}<span>Adicionar mais</span></button>` : ''}</div>` : ''}
         <div class="ch-barra${ouvindo ? ' ouvindo' : ''}">${esquerda}
           <textarea id="ch-txt" class="inp" rows="1" data-size="off" placeholder="${lugar}" enterkeyhint="${matchMedia('(hover: none) and (pointer: coarse)').matches ? 'enter' : 'send'}"${f ? ' disabled' : ''}>${esc(c.texto)}</textarea>
           ${rap ? `<button class="ch-bt ch-qbt${aberto ? ' on' : ''}" data-a="ch-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${aberto ? 'true' : 'false'}">${ic('sparkles')}<span class="ch-bt-n">Perguntas prontas</span></button>` : ''}
-          ${botaoPri(e)}</div>
+          ${botaoFalar2(e)}${botaoPri(e)}</div>
       </div>`}`;
   }
   /* ---------- Tela cheia (1.2.0): numa tela grande (1100 px ou mais, como nos outros apps), o painel da CronologIA (o A
@@ -2046,12 +2046,13 @@
   });
   document.addEventListener('pointerover', ev => {
     const b = ev.pointerType === 'mouse' && ev.target.closest && ev.target.closest('#nv-menu .nv-app[aria-controls]');
-    if (b) escolherApp(b.dataset.v);
+    if (b && S.add && S.add.app !== b.dataset.v) { escolherApp(b.dataset.v); S.add.peloMouse = true; }
   });
-  // o app aberto antes do toque (o foco do toque já abre o app, e o clique do mesmo toque não pode fechar)
+  // o app aberto antes do toque (o foco do toque já abre o app, e o clique do mesmo toque não pode fechar); 1.99.1: o que o
+  // mouse acabou de abrir ao passar (numa janela estreita, o que criar embaixo do app) também não fecha no primeiro clique
   document.addEventListener('pointerdown', ev => {
     const b = ev.target.closest && ev.target.closest('#nv-menu .nv-app[aria-controls]');
-    if (b && S.add) S.add.antes = S.add.app;
+    if (b && S.add) { S.add.antes = S.add.peloMouse ? null : S.add.app; S.add.peloMouse = false; }
   }, true);
   document.addEventListener('focusin', ev => {
     const b = ev.target.closest && ev.target.closest('#nv-menu .nv-app[aria-controls]');
@@ -2251,6 +2252,13 @@
   }
 
   // o botão redondo da conversa: com a caixa vazia, o microfone (Falar); ouvindo, o Pronto; com texto ou arquivo, o Enviar
+  // 1.100.0 (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?"): com um anexo e a caixa vazia, o
+  // Falar fica ao lado do Enviar; o que falou vai com os anexos (o enviarConversa leva os dois)
+  function botaoFalar2(e) {
+    const c = S.ch;
+    return !c.fala && (e.fala_tela || {}).pronta && c.anexos.length && !c.texto.trim()
+      ? `<button class="ch-bt ch-falar2" data-a="ch-falar" aria-label="Falar: a legenda do anexo" title="Falar"${c.enviando ? ' disabled' : ''}>${ic('mic')}<span class="ch-bt-n">Falar</span></button>` : '';
+  }
   function botaoPri(e) {
     const c = S.ch, f = c.fala;
     if (f === 'ouvindo' || f === 'abrindo')
@@ -2524,8 +2532,9 @@
     }
     $('.cam-ui', el).innerHTML = `<div class="cam-top"><button class="cam-btn" data-a="cam-fechar" aria-label="Fechar">${ic('x')}</button><span class="cam-titulo">Tirar foto</span><span class="cam-btn vazio"></span></div>
       ${CAM.status === 'erro' ? `<div class="cam-msg">${ic('camera')}<p>${esc(CAM.erro)}</p><button class="btn pri" data-a="cam-galeria">${ic('image', 'ic-s')}Tirar ou escolher foto</button></div>`
-        : `<div class="cam-meio"></div><p class="cam-dica">${CAM.status === 'abrindo' ? 'Abrindo a câmera…' : 'Enquadre e toque no botão'}</p>
-      <div class="cam-baixo"><button class="cam-disparo" data-a="cam-foto" aria-label="Fotografar"${CAM.status !== 'ao-vivo' ? ' disabled' : ''}><span></span></button></div>`}`;
+        : `<div class="cam-meio"></div><p class="cam-dica">${CAM.status === 'abrindo' ? 'Abrindo a câmera…' : CAM.n ? `${CAM.n} ${CAM.n === 1 ? 'foto' : 'fotos'}. Tire outra ou toque em Pronto` : 'Enquadre e toque no botão'}</p>
+      <div class="cam-baixo"><span class="cam-lado">${CAM.ult ? `<img class="cam-ult" src="${CAM.ult}" alt=""><b class="cam-n">${CAM.n}</b>` : ''}</span><button class="cam-disparo" data-a="cam-foto" aria-label="Fotografar"${CAM.status !== 'ao-vivo' ? ' disabled' : ''}><span></span></button>
+        <span class="cam-lado">${CAM.n ? `<button class="cam-pronto" data-a="cam-fechar">${ic('check', 'ic-s')}Pronto</button>` : ''}</span></div>`}`;
   }
   function fecharCamera(semHistorico) {
     if (!CAM) return;
@@ -2542,8 +2551,16 @@
     cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
     cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
     try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* ok */ }
-    const agora = new Date();
-    poeAnexo({ nome: `Foto ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`, b64: cv.toDataURL('image/jpeg', 0.86) });
+    const agora = new Date(), b64 = cv.toDataURL('image/jpeg', 0.86);
+    // 1.100.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez?"): a câmera fica aberta para a próxima; o
+    // Pronto (ou o X, ou o Voltar) fecha com as fotos tiradas
+    if (!poeAnexo({ nome: `Foto ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`, b64 })) return camPronto();
+    CAM.n = (CAM.n || 0) + 1; CAM.ult = b64;
+    render();
+    if (S.ch.anexos.length >= MAX_ANEXOS) { toast(`Até ${MAX_ANEXOS} arquivos por mensagem.`); return camPronto(); }
+    pintarCamera();
+  }
+  function camPronto() {
     fecharCamera();
     render();
     if (!noCelular()) setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
@@ -2844,7 +2861,8 @@
           <button class="btn pri" data-a="ronda-proxima"${S.ch.enviando ? ' disabled' : ''}>${ic(ult ? 'check' : 'chev', 'ic-s')}${ult ? 'Concluir' : 'Próxima'}</button></div></div>`;
   }
   // 1.99.0: no app do Home Assistant no Android, o Escolher fotos é de uma em uma (escolhendo várias, ele não entrega nenhuma)
-  if (/Home Assistant\//.test(navigator.userAgent) && /Android/.test(navigator.userAgent)) { const g = document.getElementById('ch-galeria'); if (g) g.multiple = false; }
+  // 1.100.0: o Escolher arquivo também escolhe vários; no app do Android, os dois de um em um, com o Adicionar mais embaixo
+  if (/Home Assistant\//.test(navigator.userAgent) && /Android/.test(navigator.userAgent)) ['ch-galeria', 'ch-arquivo'].forEach(id => { const g = document.getElementById(id); if (g) g.multiple = false; });
   // 1.99.0 (o dono: "as imagens que eu mando no correria não podem ir para os apps?"): até 6 fotos (ou arquivos) por mensagem
   const MAX_ANEXOS = 6;
   function poeAnexo(a) {
@@ -3456,11 +3474,15 @@
     } else if (a === 'ch-menu') {
       S.ch.menu = !S.ch.menu; if (S.ch.menu) S.ch.rapidas = false; render();
     } else if (a === 'ch-galeria') {
-      S.ch.menu = false; render();
+      S.ch.menu = false; S.ch.fonte = 'galeria'; render();
       $('#ch-galeria').click();
     } else if (a === 'ch-anexar') {
-      S.ch.menu = false; render();
+      S.ch.menu = false; S.ch.fonte = 'arquivo'; render();
       $('#ch-arquivo').click();
+    } else if (a === 'ch-mais') {  // 1.100.0: mais um do mesmo jeito (no app do Android, o seletor é de um em um)
+      const fonte = S.ch.fonte || 'galeria';
+      if (fonte === 'camera') abrirCamera();
+      else $(fonte === 'arquivo' ? '#ch-arquivo' : '#ch-galeria').click();
     } else if (a === 'ch-anexo-rm') {
       S.ch.anexos.splice(+el.dataset.i || 0, 1); render();
     } else if (a === 'ch-limpar') {
@@ -3497,10 +3519,10 @@
         render(); toast('Conversa apagada');
       } catch (err) { toast(err.message); }
     } else if (a === 'ch-camera') {
-      S.ch.menu = false; render();
+      S.ch.menu = false; S.ch.fonte = 'camera'; render();
       abrirCamera();
     } else if (a === 'cam-fechar') {
-      fecharCamera();
+      camPronto();
     } else if (a === 'cam-foto') {
       camFoto();
     } else if (a === 'cam-galeria') {
@@ -3543,6 +3565,9 @@
       S.ch.texto = el.value; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 140) + 'px';
       const b = $('#ch-pri'), novo = botaoPri(S.e);  // o microfone vira Enviar ao escrever (e volta com a caixa vazia)
       if (b && !novo.includes(`data-a="${b.dataset.a}"`)) b.outerHTML = novo;
+      const f2 = $('.ch-falar2'), quer2 = botaoFalar2(S.e);
+      if (f2 && !quer2) f2.remove();
+      else if (!f2 && quer2 && $('#ch-pri')) $('#ch-pri').insertAdjacentHTML('beforebegin', quer2);
     }
   });
   /* 1.4.1: o Enter envia (o Shift+Enter quebra a linha, como no WhatsApp Web, no Telegram e no Slack) quando há um

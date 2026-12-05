@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.100.0
+
+- **Várias fotos e arquivos de uma vez** na Conversa: o **Escolher arquivo** também pega vários; a câmera fica aberta para tirar uma foto depois da outra (**Pronto** volta com todas); embaixo dos escolhidos, **Adicionar mais** abre de novo o mesmo jeito. Até 6 por mensagem. No app do Home Assistant no Android, que só entrega um por vez, é pelo Adicionar mais.
+- **Falar com a foto**: com um anexo e a caixa vazia, o microfone fica ao lado do Enviar. O que você falar vai junto com as fotos e os arquivos.
+- Com o mouse numa janela estreita, o primeiro clique num app do menu do **Adicionar** não fecha mais o que acabou de abrir.
+
 ## 1.99.0
 
 - **Fotos para os apps**: as fotos que você manda na conversa vão junto para o app quando você pede para criar ou mudar algo («cadastra a tarefa trocar a lâmpada», com a foto). Antes a foto ficava só na conversa.
