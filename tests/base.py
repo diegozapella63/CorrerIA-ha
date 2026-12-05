@@ -162,6 +162,8 @@ class AppFalso(ServidorFalso):
                 return 200, {"texto": f"Criada em {c['argumentos'].get('lista')}: {c['argumentos'].get('texto')}. id: todo.casa:t1"}
             if c["nome"] == "editar_tarefa":
                 return 200, {"texto": "Tarefa mudada."}
+            if c["nome"] == "cadastrar_por_foto":  # 1.101.0: como o InventarIA
+                return 200, {"texto": f"Cadastrado pela foto: {len(c.get('anexos') or ([c['anexo']] if c.get('anexo') else []))} foto(s)."}
             return 404, {"erro": f"Ferramenta desconhecida: {c['nome']}."}
         self.rotas["/api/integracao/ferramentas"] = rota
 

@@ -1189,6 +1189,9 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
     lista, linhas, nomes = FERR.todas(), [], []
     feitos = []
     CANAL.feitos = feitos
+    # 1.101.0 (o dono: "Mandei 4 fotos… ele só fez um cadastro?"): as fotos valem para todas as mudanças deste sim que as
+    # pedem (cada cadastro pela foto leva as dele) e saem da conversa só no fim; a que só aceita (anexo_opcional) leva só a primeira vez
+    usou_fotos = opcional_usou = False
     for a in acoes:
         if a.get("ferramenta") == ia.LEMBRAR["id"]:  # 1.27.0: a lembrança da casa é daqui, não de um app
             try:
@@ -1204,10 +1207,11 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
         recusa = []
         if chave and chave.startswith("tela:"):
             PASSOS[chave] = f"Fazendo no {f['app']['nome']}…"
-        fotos = fotos_de(chave) if chave and f.get("anexo") else []
+        fotos = fotos_de(chave) if chave and f.get("anexo") and not (f.get("anexo_opcional") and opcional_usou) else []
         texto, erro = FERR.usar(f, a.get("argumentos") or {}, pessoa, cliente, anexo=fotos or None, recusa=recusa)
         if fotos and not erro:
-            guardar_foto(chave, None)  # a foto foi para o lugar dela: não vai duas vezes
+            usou_fotos = True
+            opcional_usou = opcional_usou or bool(f.get("anexo_opcional"))
         if erro:
             linhas.append(f"- Não deu: {str(a.get('resumo') or f['titulo']).rstrip('. ')}. {erro_para_gente(texto)}")
             if falhas is not None and recusa:
@@ -1221,6 +1225,8 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
             nomes.append(f["app"]["nome"])
         if erro:
             registrar("erro", f["app"]["nome"], texto, canal="whatsapp" if cliente == "WhatsApp" else "tela")
+    if usou_fotos:
+        guardar_foto(chave, None)  # as fotos foram para o lugar delas: não vão duas vezes
     ok = all(not x.startswith("- Não deu") for x in linhas)
     return ("Feito!\n" if ok else "") + "\n".join(linhas), nomes
 
@@ -2525,10 +2531,12 @@ def _conversar(corpo, pessoa, chave):
         else:
             PASSOS["tela:" + chave] = f"O {app['nome']} está lendo o arquivo…" if anexo else f"Perguntando ao {app['nome']}…"
             try:
-                resposta = APPS.perguntar(app, texto, hist, pessoa, timeout=300 if anexo else 150, anexo=anexo, canal="correria")
+                resposta = APPS.perguntar(app, texto, hist, pessoa, timeout=300 if anexo else 150, anexo=anexo, canal="correria", anexos=anexos)
                 leu = anexo
-                if len(anexos) > 1:  # 1.99.0: quem lê pela rota recebe um arquivo só
-                    resposta += f"\n\n(O {app['nome']} leu só o primeiro arquivo. Mande os outros um de cada vez.)"
+                cabe = app.get("anexos_max") or 1  # 1.101.0: o app que lê vários de uma vez (o GerencIA 1.133.0) recebe todos
+                if len(anexos) > cabe:  # 1.99.0: quem lê pela rota recebe um arquivo só
+                    resposta += (f"\n\n(O {app['nome']} leu só o primeiro arquivo. Mande os outros um de cada vez.)" if cabe == 1 else
+                                 f"\n\n(O {app['nome']} leu os {cabe} primeiros arquivos. Mande os outros depois.)")
             except apps.ErroApp as e:
                 log("CorrerIA:", e)
                 resposta = f"Não consegui falar com o {app['nome']} agora. {e}"

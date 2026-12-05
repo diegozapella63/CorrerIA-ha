@@ -193,6 +193,32 @@ class TestPerguntar(unittest.TestCase):
         self.a.perguntar(self.a.lista()[0], "oi", [], {})
         self.assertNotIn("anexo", self.app.pedidos[1][3], "sem anexo, nem o campo")
 
+    def test_1_101_todos_os_arquivos_para_quem_le_varios(self):
+        """1.101.0 (o dono: "Veja se tem outros apps assim que só vai deixar uma foto"): o app que diz anexos_max (o GerencIA
+        1.133.0, 6) recebe todos os arquivos da mensagem pela rota; o que não diz, só o anexo."""
+        foto = {"tipo": "image/jpeg", "nome": "", "b64": "data:image/jpeg;base64,/9j/"}
+        publicar(self.share, "gerencia", self.app.url, "GerencIA")
+        app = self.a.lista()[0]
+        self.assertEqual(app["anexos_max"], 1, "sem anexos_max, um só")
+        self.a.perguntar(app, "oi", [], {}, anexo=foto, anexos=[foto, foto])
+        self.assertNotIn("anexos", self.app.pedidos[-1][3])
+        arq = os.path.join(self.share, "gerencia", "correria.json")
+        with open(arq, encoding="utf-8") as f:
+            j = json.load(f)
+        for valor, esperado in ((6, 6), (40, 6), (0, 1), (True, 1), ("6", 1)):
+            j.update(rota="/api/integracao/conversa", anexos_max=valor)
+            with open(arq, "w", encoding="utf-8") as f:
+                json.dump(j, f)
+            self.assertEqual(self.a.lista()[0]["anexos_max"], esperado, valor)
+        j.update(anexos_max=2)
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump(j, f)
+        app = self.a.lista()[0]
+        self.a.perguntar(app, "oi", [], {}, anexo=foto, anexos=[foto, dict(foto, nome="b"), dict(foto, nome="c")])
+        self.assertEqual([x["nome"] for x in self.app.pedidos[-1][3]["anexos"]], ["", "b"], "até quantos ele lê")
+        self.a.perguntar(app, "oi", [], {}, anexo=foto, anexos=[foto])
+        self.assertNotIn("anexos", self.app.pedidos[-1][3], "um só: só o anexo")
+
     def test_tenta_o_ip_quando_o_nome_nao_responde(self):
         publicar(self.share, "gerencia", f"http://127.0.0.1:{porta_livre()}", "GerencIA", ip_url=self.app.url)
         self.assertEqual(self.a.perguntar(self.a.lista()[0], "oi", [], {}, timeout=3), "Você gastou R$ 123,45.")
@@ -258,6 +284,17 @@ class TestFerramentas(unittest.TestCase):
         self.app.chave = "outra"
         with self.assertRaisesRegex(A.ErroApp, "recusou a chave"):
             self.a.usar(app, "resumo", {}, {}, "Claude")
+
+    def test_1_101_varias_fotos_esperam_mais(self):
+        """1.101.0: com várias fotos, o app lê cada uma: a ferramenta espera até 150 s."""
+        from unittest import mock
+        app = self.a.lista()[0]
+        foto = {"tipo": "image/jpeg", "nome": "f", "b64": "x"}
+        with mock.patch.object(self.a, "_pedir", return_value={"texto": "ok"}) as pedir:
+            self.a.usar(app, "resumo", {}, {}, "CorrerIA", anexo=foto, anexos=[foto, foto])
+            self.assertEqual(pedir.call_args.kwargs["timeout"], 150)
+            self.a.usar(app, "resumo", {}, {}, "CorrerIA", anexo=foto, anexos=[foto])
+            self.assertEqual(pedir.call_args.kwargs["timeout"], 60, "uma foto só: o de sempre")
 
     def test_nome_do_app_invalido(self):
         publicar(self.share, "Outro App", "http://x")

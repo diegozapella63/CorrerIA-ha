@@ -159,7 +159,9 @@ class Apps:
                         "painel": painel_de(a), "tela": tela_de(a), "novos": novos_de(a),  # 1.86.0: o Adicionar pelo CorrerIA
                         # 1.46.0: o preço do kWh da Conta de luz do GerencIA (o único lugar onde ele é escrito)
                         "kwh_preco": a.get("kwh_preco") if isinstance(a.get("kwh_preco"), (int, float)) and not isinstance(a.get("kwh_preco"), bool) else 0,
-                        "anexos": [str(t).lower() for t in a.get("anexos") or [] if isinstance(t, str)] if rota else []})
+                        "anexos": [str(t).lower() for t in a.get("anexos") or [] if isinstance(t, str)] if rota else [],
+                        # 1.101.0: quantos arquivos a rota lê de uma vez (o GerencIA 1.133.0: 6); sem dizer, um só
+                        "anexos_max": max(1, min(6, a["anexos_max"])) if rota and isinstance(a.get("anexos_max"), int) and not isinstance(a.get("anexos_max"), bool) else 1})
         self._lista, self._quando = out, time.time()
         return out
 
@@ -240,13 +242,16 @@ class Apps:
                 ultimo_erro = e
         raise ErroApp(f"Não consegui falar com o {app['nome']} ({getattr(ultimo_erro, 'reason', ultimo_erro)}).")
 
-    def perguntar(self, app, texto, historico, pessoa, timeout=150, anexo=None, canal="whatsapp"):
+    def perguntar(self, app, texto, historico, pessoa, timeout=150, anexo=None, canal="whatsapp", anexos=None):
         """Pergunta ao app (pela rota, com a IA dele) e devolve o texto da resposta. anexo: {tipo, nome, b64} (uma foto
         ou um PDF, em data URL), para os apps que leem esse tipo. canal: de onde veio a pergunta (whatsapp, ou
-        correria: a conversa na tela do CorrerIA, o Claude ou o Gemini)."""
+        correria: a conversa na tela do CorrerIA, o Claude ou o Gemini). anexos (1.101.0): todos os arquivos da mensagem,
+        só para o app que lê mais de um de uma vez (anexos_max)."""
         if not app.get("rota"):
             raise ErroApp(f"O {app['nome']} não responde perguntas, só pelas ferramentas.")
-        corpo = {"texto": texto, "historico": historico, "pessoa": pessoa, "canal": canal, **({"anexo": anexo} if anexo else {})}
+        varios = anexos[:app.get("anexos_max") or 1] if isinstance(anexos, list) and len(anexos) > 1 and (app.get("anexos_max") or 1) > 1 else []
+        corpo = {"texto": texto, "historico": historico, "pessoa": pessoa, "canal": canal, **({"anexo": anexo} if anexo else {}),
+                 **({"anexos": varios} if varios else {})}
         resp = self._pedir(app, app["rota"], corpo, timeout=timeout)
         txt = str(resp.get("resposta") or "").strip() or "Não entendi. Pode dizer de outro jeito?"
         # 1.16.2: o erro cru da IA do app ({"error": {"code": 503, "status": "UNAVAILABLE"}}) não vai para a conversa
@@ -284,5 +289,5 @@ class Apps:
         r = self._pedir(app, app["ferramentas"], {"nome": nome, "argumentos": argumentos if isinstance(argumentos, dict) else {},
                                                   "pessoa": pessoa or {}, "cliente": cliente, **({"anexo": anexo} if anexo else {}),
                                                   **({"anexos": anexos} if anexos and len(anexos) > 1 else {})},
-                        timeout=timeout, ferramenta=True)
+                        timeout=max(timeout, 150) if anexos and len(anexos) > 1 else timeout, ferramenta=True)  # 1.101.0: o app lê cada foto
         return str(r.get("texto") if r.get("texto") is not None else json.dumps(r, ensure_ascii=False))[:MAX_TEXTO]

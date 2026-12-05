@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.101.0
+
+- Várias fotos de coisas diferentes numa mensagem viram um cadastro para cada uma, cada um com a sua foto. Antes, só o primeiro levava as fotos.
+- A IA lê as fotos antes de cadastrar, e o nome que ela não leu nem você disse não vale.
+- O «Feito!» não mostra mais o código interno do item.
+- As fotos e os PDFs de uma mensagem vão todos para o app que lê arquivos (o GerencIA 1.133.0): antes, só o primeiro. Um app de antes lê o primeiro, e a resposta diz.
+
 ## 1.100.0
 
 - **Várias fotos e arquivos de uma vez** na Conversa: o **Escolher arquivo** também pega vários; a câmera fica aberta para tirar uma foto depois da outra (**Pronto** volta com todas); embaixo dos escolhidos, **Adicionar mais** abre de novo o mesmo jeito. Até 6 por mensagem. No app do Home Assistant no Android, que só entrega um por vez, é pelo Adicionar mais.

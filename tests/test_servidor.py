@@ -520,6 +520,32 @@ class TestConversaTela(Base):
             with self.assertRaisesRegex(ValueError, "grande demais"):
                 S.conversar({"anexo": {"b64": "data:image/jpeg;base64,/9j/4AAQSkZJRg=="}}, pessoa, chave)
 
+    def test_1_101_varios_arquivos_pela_rota(self):
+        """1.101.0 (o dono: "Veja se tem outros apps assim que só vai deixar uma foto"): o app que lê vários pela rota (anexos_max,
+        o GerencIA 1.133.0) recebe todos; o de antes lê o primeiro, e a resposta diz."""
+        self.configurar()
+        pessoa, chave = S.pessoa_da_tela(self.ANA)
+        fotos = [{"nome": f"nota{n}.jpg", "b64": "data:image/jpeg;base64,/9j/"} for n in (1, 2)]
+        r = S.conversar({"texto": "quanto deu?", "anexos": fotos}, pessoa, chave)
+        self.assertNotIn("anexos", self.gerencia.pedidos[-1][3])
+        self.assertIn("(O GerencIA leu só o primeiro arquivo. Mande os outros um de cada vez.)", r["mensagens"][-1]["texto"])
+        arq = os.path.join(S.SHARE_DIR, "gerencia", "correria.json")
+        with open(arq) as f:
+            j = json.load(f)
+        j["anexos_max"] = 6
+        with open(arq, "w") as f:
+            json.dump(j, f)
+        S.APPS._quando = 0
+        r = S.conversar({"texto": "quanto deu?", "anexos": fotos}, pessoa, chave)
+        self.assertEqual([a["nome"] for a in self.gerencia.pedidos[-1][3]["anexos"]], ["nota1.jpg", "nota2.jpg"])
+        self.assertNotIn("leu", r["mensagens"][-1]["texto"])
+        j["anexos_max"] = 2
+        with open(arq, "w") as f:
+            json.dump(j, f)
+        S.APPS._quando = 0
+        r = S.conversar({"texto": "quanto deu?", "anexos": fotos + [dict(fotos[0], nome="nota3.jpg")]}, pessoa, chave)
+        self.assertIn("(O GerencIA leu os 2 primeiros arquivos. Mande os outros depois.)", r["mensagens"][-1]["texto"])
+
     def test_sem_app_e_erros(self):
         pessoa, chave = S.pessoa_da_tela({})
         self.assertEqual(S.conversar({"texto": "oi"}, pessoa, chave)["mensagens"][-1]["texto"], S.SEM_APP)
@@ -931,6 +957,32 @@ class TestComFerramentas(Base):
         self.assertEqual(S.fotos_de("tela:" + chave), [], "as fotos foram para a tarefa: não vão de novo")
         with self.assertRaisesRegex(ValueError, "até 6"):
             S.conversar({"anexos": [self.foto(i) for i in range(7)]}, pessoa, chave)
+
+    def test_1_101_as_fotos_valem_para_cada_cadastro_do_sim(self):
+        """1.101.0 (o dono: "Mandei 4 fotos… ele só fez um cadastro?"): as fotos vão para cada mudança do mesmo sim que as pede
+        e saem da conversa só no fim; a que só aceita as fotos (anexo_opcional) leva na primeira vez."""
+        ferr = self.CRIAR + [{"nome": "cadastrar_por_foto", "titulo": "Cadastrar pela foto", "descricao": "Cadastra o que há na foto.",
+                              "entrada": {"type": "object", "properties": {"comodo": {"type": "string"}}, "required": ["comodo"]},
+                              "grava": True, "anexo": ["image/jpeg"]}]
+        app = AppFalso("InventarIA", ferramentas=ferr)
+        self.addCleanup(app.fechar)
+        app.publicar(S.SHARE_DIR, "inventario")
+        self.addCleanup(S.FOTOS.clear)
+        pessoa, chave = {"id": "person.ana", "nome": "Ana"}, "tela:u-ana"
+        S.guardar_foto(chave, [self.foto(1), self.foto(2)])
+        cad = {"ferramenta": "inventario_cadastrar_por_foto", "argumentos": {"comodo": "Sala"}, "resumo": "Cadastrar a foto na Sala"}
+        def cria(t):
+            return {"ferramenta": "inventario_criar_tarefa", "argumentos": {"texto": t, "lista": "Casa"}, "resumo": f"Criar {t}"}
+        txt, _ = S.executar([cad, cria("A"), cad, cria("B")], pessoa, "CorrerIA", chave)
+        self.assertTrue(txt.startswith("Feito!"), txt)
+        self.assertEqual([len(x.get("anexos") or []) for x in app.feitos if x["nome"] == "cadastrar_por_foto"], [2, 2], "cada cadastro leva as fotos")
+        self.assertEqual(["anexo" in x for x in app.feitos if x["nome"] == "criar_tarefa"], [True, False], "a que só aceita, na primeira vez")
+        self.assertEqual(S.fotos_de(chave), [], "no fim, as fotos saem da conversa")
+        # nada deu certo com as fotos: elas ficam à mão
+        S.guardar_foto(chave, [self.foto(1), self.foto(2)])
+        txt, _ = S.executar([{"ferramenta": "inventario_anexar_foto", "argumentos": {"id": "x"}, "resumo": "Pôr a foto"}], pessoa, "CorrerIA", chave)
+        self.assertIn("Não deu", txt)
+        self.assertEqual(len(S.fotos_de(chave)), 2)
 
     def test_1_99_o_album_do_whatsapp_numa_mensagem_so(self):
         rv = self.resolvia_criar()

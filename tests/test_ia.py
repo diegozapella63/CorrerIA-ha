@@ -209,6 +209,35 @@ class TestAgente(unittest.TestCase):
         self.assertFalse(I.nome_de_fora({"nome": ""}, "x"))
         self.assertFalse(I.nome_de_fora("x", "x"))
 
+    def test_1_101_varias_fotos_e_os_nomes_dos_itens(self):
+        """1.101.0 (o dono, com 4 fotos de 4 coisas: "Mandei 4 fotos… ele só fez um cadastro?"): com várias fotos, a IA lê
+        antes e faz um cadastro por coisa; o nome de um item que ninguém leu nem a pessoa disse também volta para a IA."""
+        from unittest import mock
+        self.assertTrue(I.nome_de_fora({"itens": [{"nome": "Ventilador"}, {"nome": "Hub USB"}]}, "põe o ventilador na sala"))
+        self.assertFalse(I.nome_de_fora({"itens": [{"nome": "Ventilador"}, {"fotos": [2]}]}, "põe o ventilador na sala"))
+        self.assertEqual(I.nomes_de({"itens": "x"}), [])
+        a = {"nome": "X", "itens": [{"nome": "Y", "fotos": [1]}, "z"]}
+        I.sem_nomes(a)
+        self.assertEqual(a, {"itens": [{"fotos": [1]}, "z"]})
+        base = next(f for f in self.ferr.todas() if f["grava"])
+        itens = {"type": "array", "items": {"type": "object", "properties": {"nome": {"type": "string"}, "fotos": {"type": "array", "items": {"type": "integer"}}}}}
+        cad = dict(base, id="inventario_cadastrar_por_foto", nome="cadastrar_por_foto", titulo="Cadastrar pela foto", anexo=["image/jpeg"],
+                   entrada={"type": "object", "properties": {"comodo": {"type": "string"}, "itens": itens}, "required": ["comodo"]})
+        def inventado():
+            return {"chamar": [{"ferramenta": "inventario_cadastrar_por_foto", "resumo": "Cadastrar 2 coisas na Sala",
+                                "argumentos": {"comodo": "Sala", "itens": [{"nome": "Luminária Lua", "fotos": [1]}, {"nome": "Hub USB", "fotos": [2]}]}}]}
+        foto = {"tipo": "image/jpeg", "nome": "f", "b64": "x"}
+        with mock.patch.object(self.ferr, "todas", return_value=self.ferr.todas() + [cad]):
+            r = self.agente(inventado(), inventado()).responder(self.hist("põe na sala"), ANA, "correria", "CorrerIA", AGORA,
+                                                               foto="2 fotos (foto JPG)", anexo=[foto, foto])
+            self.assertIn("São várias fotos, e cada uma pode ser de uma coisa diferente", self.ia.pedidos[0])
+            self.assertIn("um inventario_cadastrar_por_foto só, com itens", self.ia.pedidos[0])
+            self.assertIn("«Luminária Lua», «Hub USB»", self.ia.pedidos[1])
+            self.assertEqual(r["pendente"][0]["argumentos"], {"comodo": "Sala", "itens": [{"fotos": [1]}, {"fotos": [2]}]},
+                             "insistindo, os nomes saem e o app lê cada foto")
+            self.agente({"resposta": "Vou ler."}).responder(self.hist("põe na sala"), ANA, "correria", "CorrerIA", AGORA, foto="f, foto JPG", anexo=foto)
+            self.assertNotIn("São várias fotos", self.ia.pedidos[0], "uma foto só, sem isso")
+
     def test_o_arquivo_e_lido_uma_vez_por_conversa(self):
         """1.26.0 (o dono: cada «analisei de novo» vinha com outra lista): a leitura do arquivo fica guardada; a mesma leitura
         não chama o app de novo e as respostas seguintes falam dela."""
@@ -449,6 +478,11 @@ class TestCriarNaHora175(unittest.TestCase):
         self.assertFalse(I.cria_na_hora(f, {"itens": [{"nome": "Furadeira"}]}, "(Quero desfazer o que o app acabou de fazer: cadastra a furadeira)"))
         self.assertEqual(I.sem_ids("Criada em Casa: Pão. id: todo.casa:a001-b2"), "Criada em Casa: Pão.")
         self.assertEqual(I.sem_ids("Movido (ids: i1, i2) para a Sala"), "Movido para a Sala")
+        # 1.101.0: o «id» sem os dois pontos, no fim do Feito do InventarIA
+        self.assertEqual(I.sem_ids("Cadastrado em Sala: Ventilador (SAL-007, Sala, R$ 150,00, id sal-007)."),
+                         "Cadastrado em Sala: Ventilador (SAL-007, Sala, R$ 150,00).")
+        self.assertEqual(I.sem_ids("Pronto (id sal-007)."), "Pronto.")
+        self.assertEqual(I.sem_ids("O id do item é outro"), "O id do item é outro", "uma palavra depois do id fica")
 
 
 if __name__ == "__main__":

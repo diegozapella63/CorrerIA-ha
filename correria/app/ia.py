@@ -173,7 +173,14 @@ def cria_na_hora(f, args, pedido):
 def sem_ids(t):
     """1.75.0 (o dono, com o «Feito!» que terminava em «id: todo.tarefas_…:a001…»): o id que o app manda para a IA não
     aparece para a pessoa."""
-    return re.sub(r"\s*\(?\bids?\s*[:=]\s*[\w.:@/-]+(?:,\s*[\w.:@/-]+)*\)?", "", str(t or "")).strip()
+    return SEM_ID_RE.sub("", str(t or "")).strip()
+
+
+# 1.101.0 (o dono, com o «Feito!» do InventarIA que terminava em «, id» e o código do item): também o «id» sem os dois pontos, com o valor que tem
+# número, ponto, traço ou dois pontos (nunca uma palavra, como «id do item»); entre parênteses some com eles, depois de uma
+# vírgula some com ela
+_ID_TXT = r"\bids?(?:\s*[:=]\s*|\s+)(?=[\w.:@/-]*[\d_.:-])[\w.:@/-]+(?:,\s*(?=[\w.:@/-]*[\d_.:-])[\w.:@/-]+)*"
+SEM_ID_RE = re.compile(rf"\s*\(\s*{_ID_TXT}\s*\)|\s*[,;]\s*{_ID_TXT}|\s*{_ID_TXT}")
 
 
 # 1.75.0: o texto da IA junto do pedido do sim que conta como feito o que ainda espera o sim («Tarefa criada na lista…»)
@@ -291,6 +298,14 @@ class Agente:
                           "pessoa não disse o que fazer com o arquivo nem de que app é, pergunte. Nunca descreva o arquivo sem tê-lo lido "
                           "por uma ferramenta. Este arquivo é outro, não o de antes na conversa: não suponha que é a mesma coisa (nem por um "
                           "«também», que fala do que fazer, não do que é), e não use o nome nem o que foi lido de um arquivo anterior.")
+            if re.match(r"\d+ fotos", foto):
+                # 1.101.0 (o dono, com 4 fotos de 4 coisas: "Mandei 4 fotos… ele só fez um cadastro?")
+                partes.append("São várias fotos, e cada uma pode ser de uma coisa diferente. Antes de cadastrar, leia com a ferramenta de ler "
+                              "o arquivo do app: ela lê cada foto e diz o que há em cada uma. Coisas diferentes viram um cadastro para cada "
+                              "uma, com a foto dela"
+                              + (" (no inventário, um inventario_cadastrar_por_foto só, com itens: um por coisa, cada um com fotos [o número "
+                                 "da foto], o nome lido e o valor dele)" if "inventario_cadastrar_por_foto" in {f["id"] for f in lista} else "")
+                              + ". A mesma coisa vista de outros ângulos é um cadastro só, com todas as fotos.")
             if {"economia_ler_arquivo", "economia_comprei"} <= {f["id"] for f in lista}:
                 # 1.42.0 (o dono, à nota de compra numa foto só: "faz primeiro o lote 1")
                 partes.append("Se o arquivo é uma nota ou cupom de compra (a pessoa diz nota, notinha, cupom fiscal ou recibo da compra): chame "
@@ -380,11 +395,11 @@ class Agente:
                 trocou_nome = True
                 for f, c in de_outro:
                     resultados.append(f"{f['id']}({json.dumps(c.get('argumentos'), ensure_ascii=False)}) → ERRO: não foi proposta: o arquivo desta "
-                                      f"mensagem ainda não foi lido e a pessoa não disse o nome «{c['argumentos']['nome']}». É outro arquivo, não o de "
+                                      f"mensagem ainda não foi lido e a pessoa não disse o nome «{'», «'.join(nomes_de(c['argumentos']))}». É outro arquivo, não o de "
                                       "antes: mande sem o nome (o app lê o arquivo) ou leia antes com a ferramenta de ler do app e use o que ela devolver.")
                 continue
             for f, c in de_outro:
-                c["argumentos"].pop("nome", None)
+                sem_nomes(c["argumentos"])
                 c["resumo"] = f"{f['titulo']}: {F.resumo_args(c['argumentos'])}"
             if gravar and leu_de_fora and not desconfiou and not ultima and any(f.get("apaga") for f, _ in gravar) and not APAGAR_RE.search(pedido):
                 desconfiou = True
@@ -499,13 +514,27 @@ class Agente:
         return {"resposta": SEM_RESPOSTA, "pendente": [], "apps": usados}
 
 
+def nomes_de(args):
+    """Os nomes de uma gravação: o «nome» e, 1.101.0, o de cada um dos «itens» (um cadastro por foto)."""
+    if not isinstance(args, dict):
+        return []
+    itens = args.get("itens") if isinstance(args.get("itens"), list) else []
+    return [x for x in [args.get("nome")] + [i.get("nome") for i in itens if isinstance(i, dict)] if isinstance(x, str) and x.strip()]
+
+
+def sem_nomes(args):
+    """1.101.0: tira o nome da gravação e de cada item: o app lê as fotos."""
+    args.pop("nome", None)
+    for i in args.get("itens") if isinstance(args.get("itens"), list) else []:
+        if isinstance(i, dict):
+            i.pop("nome", None)
+
+
 def nome_de_fora(args, pedido):
-    """1.39.1: o nome numa gravação que não saiu da mensagem da pessoa (nenhuma palavra dele está no que ela escreveu)."""
-    nome = (args or {}).get("nome") if isinstance(args, dict) else None
-    if not isinstance(nome, str) or not nome.strip():
-        return False
+    """1.39.1: o nome numa gravação que não saiu da mensagem da pessoa (nenhuma palavra dele está no que ela escreveu);
+    1.101.0: também o de um dos itens."""
     dela = set(re.findall(r"[a-z0-9]{3,}", _dobra(pedido)))
-    return not (set(re.findall(r"[a-z0-9]{3,}", _dobra(nome))) & dela)
+    return any(not (set(re.findall(r"[a-z0-9]{3,}", _dobra(nome))) & dela) for nome in nomes_de(args))
 
 
 def _dobra(t):
