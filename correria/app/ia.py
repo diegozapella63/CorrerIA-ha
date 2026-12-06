@@ -317,7 +317,9 @@ class Agente:
             # 1.47.0 (o dono: «Adiciona esse saldo de 27 reais da loja… na parte de benefícios», que a IA não sabia fazer)
             partes.append("Um saldo, um crédito, um vale, um cupom ou um gift card para usar depois é um benefício do GerencIA: proponha "
                           "gerencia_novo_beneficio (tipo saldo, com o valor em total e o nome de onde é), não um lançamento nem o ajuste do "
-                          "saldo do caixa. Com o nome e o valor ditos pela pessoa, proponha direto, sem pedir de novo"
+                          "saldo do caixa. Em descricao, escreva sempre o que é e como usar, pelo que a pessoa mandou e pelo que você sabe "
+                          "(1.102.1, o dono: «se você tem o contexto, porque não deixar escrito no benefício o que é?»); num print com mais de um "
+                          "benefício, um cadastro para cada. Com o nome e o valor ditos pela pessoa, proponha direto, sem pedir de novo"
                           + ("; faltando um deles e havendo um arquivo, leia antes com gerencia_ler_arquivo e o_que beneficios." if foto else "."))
         fatos = [str(x).strip() for x in (self.lembrancas() if self.lembrancas else []) if str(x).strip()]
         if fatos:

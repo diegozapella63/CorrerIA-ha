@@ -55,6 +55,8 @@ class TestAgente(unittest.TestCase):
         ag.responder(self.hist("guarda esse vale de 27 reais da loja"), ANA, "correria", "CorrerIA", AGORA)
         self.assertIn("é um benefício do GerencIA: proponha gerencia_novo_beneficio (tipo saldo", self.ia.pedidos[1])
         self.assertIn("proponha direto, sem pedir de novo.", self.ia.pedidos[1])
+        self.assertIn("Em descricao, escreva sempre o que é e como usar", self.ia.pedidos[1], "1.102.1: o O que é do benefício")
+        self.assertIn("num print com mais de um benefício, um cadastro para cada", self.ia.pedidos[1])
         ag.responder(self.hist("guarda esse vale"), ANA, "correria", "CorrerIA", AGORA, foto="uma foto")
         self.assertIn("leia antes com gerencia_ler_arquivo e o_que beneficios.", self.ia.pedidos[2])
 
