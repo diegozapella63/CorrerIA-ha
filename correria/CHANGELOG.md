@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.102.0
+
+Nas caixas de seleção com 8 opções ou mais, a janela tem o **Procurar** no alto. Ele filtra enquanto você escreve, sem acento nem maiúscula, e diz quando nada casa; o X limpa e a lista volta inteira. A janela não muda de altura. No celular, o teclado só abre quando você toca no campo. No computador, é só começar a escrever com a janela aberta, e o Enter escolhe a primeira opção que sobrou.
+
 ## 1.101.0
 
 - Várias fotos de coisas diferentes numa mensagem viram um cadastro para cada uma, cada um com a sua foto. Antes, só o primeiro levava as fotos.
