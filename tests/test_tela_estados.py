@@ -1495,6 +1495,48 @@ class VariosArquivosEFalar(Base):
         self.assertEqual(fc.value.element.get_attribute("id"), "ch-galeria", "sem uma escolha antes, a galeria")
 
 
+    def test_1_103_colar_a_foto(self):
+        """1.103.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): o Ctrl+V com uma foto
+        ou um PDF na área de transferência anexa como o clipe; o texto colado continua indo para a caixa."""
+        pedidos = []
+
+        def conversa(r):
+            pedidos.append(r.post_data_json)
+            return {"mensagens": [{"papel": "eu", "texto": "Essa", "anexo": "2 arquivos"}, {"papel": "ia", "texto": "Li as duas."}], "conversa": "c1"}
+
+        def antes(pg):
+            self.api("**/api/conversa", post=conversa, pg=pg)
+            self.trocar("**/api/estado", lambda e: e.update(apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg", "application/pdf"]}]), pg)
+        self.abrir(antes=antes)
+        colar = """async tipos => {
+          const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8);
+          const png = await new Promise(r => c.toBlob(r, 'image/png'));
+          const dt = new DataTransfer();
+          for (const t of tipos) {
+            if (t === 'texto') dt.setData('text/plain', 'oi');
+            else dt.items.add(t === 'pdf' ? new File(['%PDF-1.4 x'], 'conta.pdf', {type: 'application/pdf'}) : new File([png], 'image.png', {type: 'image/png'}));
+          }
+          const ev = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+          document.querySelector('#ch-txt').dispatchEvent(ev);
+          return ev.defaultPrevented;
+        }"""
+        self.assertFalse(self.pg.evaluate(colar, ["texto"]), "só texto: a caixa recebe")
+        self.assertEqual(self.pg.locator(".ch-prev").count(), 0)
+        self.assertTrue(self.pg.evaluate(colar, ["foto", "pdf"]), "uma foto e um PDF de uma vez")
+        self.pg.wait_for_function("document.querySelectorAll('.ch-prev').length === 2")
+        self.assertEqual(self.pg.locator(".ch-prev img").count(), 1, "a foto com a miniatura")
+        self.assertEqual(self.pg.locator('[data-a="ch-mais"]').count(), 1)
+        with self.pg.expect_file_chooser() as fc:
+            self.pg.click('[data-a="ch-mais"]')
+        self.assertEqual(fc.value.element.get_attribute("id"), "ch-arquivo", "o Adicionar mais abre os arquivos")
+        fc.value.set_files(files=[])
+        self.pg.fill("#ch-txt", "Essa")
+        self.pg.click("#ch-pri")
+        self.pg.wait_for_selector("text=Li as duas.")
+        self.assertEqual([a["nome"] for a in pedidos[0]["anexos"]], ["image.png", "conta.pdf"])
+        self.assertTrue(pedidos[0]["anexos"][0]["b64"].startswith("data:image/jpeg"), "a foto colada vai em JPEG, como a da galeria")
+
+
 class Conversas(Base):
     def test_procurar_apagar_e_apagar_todas(self):
         """A lista das conversas: procurar acha no servidor (o trecho da mensagem), uma achada sai pela lixeira, nenhuma com

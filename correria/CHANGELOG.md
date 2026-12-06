@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.103.0
+
+- **Conversa**: o **Ctrl+V** com uma foto ou um PDF copiado anexa como o clipe, até 6 por mensagem. O texto colado continua indo para a caixa.
+
 ## 1.102.1
 
 - Um saldo, um vale ou um crédito que você manda para a IA guardar no GerencIA já vai com o **O que é** escrito, pelo print e pelo que ela sabe. Num print com mais de um benefício, ela propõe um cadastro para cada.

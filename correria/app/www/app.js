@@ -3603,18 +3603,32 @@
     if (ev.key === 'Enter' && !ev.isComposing && ev.target.id === 'ch-ed-txt') { ev.preventDefault(); perguntaNova(); }
     if (ev.key === 'Enter' && !ev.isComposing && ev.target.dataset && ev.target.dataset.edI != null) { ev.preventDefault(); ev.target.blur(); }
   });
+  async function anexarArquivos(fs) {
+    for (const f of fs) {
+      if (f.size > 15 * 1024 * 1024) { toast('O arquivo é grande demais (até 15 MB).'); continue; }
+      const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
+      // 1.99.0: a foto da galeria vai como a da câmera, com até 1600 px (o app guarda e manda aos outros apps)
+      if (!poeAnexo({ nome: f.name || 'Foto', b64: /^image\/(jpeg|png|webp)$/.test(f.type) ? await encolher(b64) : b64 })) break;
+    }
+    render();
+  }
+  // 1.103.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): com a caixa da Conversa à vista,
+  // as fotos e os PDFs colados vão junto da próxima mensagem (como o clipe); o texto colado continua indo para a caixa
+  document.addEventListener('paste', ev => {
+    const t = $('#ch-txt');
+    if (!t || t.disabled) return;
+    const fs = Array.from((ev.clipboardData && ev.clipboardData.files) || []).filter(f => /^image\//.test(f.type) || f.type === 'application/pdf');
+    if (!fs.length) return;
+    ev.preventDefault();
+    if (!S.ch.fonte) S.ch.fonte = 'arquivo';
+    anexarArquivos(fs);
+  });
   document.addEventListener('change', async ev => {
     const el = ev.target;
     if (el.id === 'ch-arquivo' || el.id === 'ch-foto' || el.id === 'ch-galeria') {  // as fotos ou o PDF da conversa
       const fs = Array.from(el.files || []);
       el.value = '';
-      for (const f of fs) {
-        if (f.size > 15 * 1024 * 1024) { toast('O arquivo é grande demais (até 15 MB).'); continue; }
-        const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
-        // 1.99.0: a foto da galeria vai como a da câmera, com até 1600 px (o app guarda e manda aos outros apps)
-        if (!poeAnexo({ nome: f.name || 'Foto', b64: /^image\/(jpeg|png|webp)$/.test(f.type) ? await encolher(b64) : b64 })) break;
-      }
-      render();
+      await anexarArquivos(fs);
       return;
     }
     if (el.id === 'dados-arquivo') {  // 1.29.0: o .zip do Importar; a troca só depois de confirmar
