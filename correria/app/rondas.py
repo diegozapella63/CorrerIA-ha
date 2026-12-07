@@ -432,6 +432,16 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     _e("lembretes_hoje", "Lembretes", "Lembretes de hoje", "memoria", "MemorIA", "memoria_editar_bloco", "Algum bloco de hoje precisa mudar de horário?",
        "Use memoria_lembretes_hoje e conte os blocos que abrem hoje, com a hora de cada um (os que já passaram por último).", se_tem=True,
        tambem=("memoria_lembretes_hoje",)),
+    # 1.106.0 (o dono: "O esquema de salário que fizemos… funciona no correria e está nas configurações das rondas?"): o Salário
+    # por hora do GerencIA 1.150.0 nas rondas, só com ele ligado e pronto lá (so_com horas: o Horas trabalhadas no Adicionar, opcoes_apps)
+    _e("horas_hoje", "Horas", "Horas de hoje", "gerencia", "GerencIA", "gerencia_lancar_horas", "Quantas horas você trabalhou hoje?",
+       "Use gerencia_horas e conte as horas lançadas neste mês, a previsão do mês e quanto vai no salário; diga se hoje já tem horas "
+       "lançadas. O TOTAL é 1 se hoje ainda não tem horas lançadas e 0 se já tem.", so_com="horas", se_tem=True, tambem=("gerencia_horas",),
+       depois="Para lançar, use gerencia_lancar_horas com as horas como eu disser (8, 7,5 ou 7:30), de hoje."),
+    _e("horas_mes", "Horas do mês", "Horas do mês", "gerencia", "GerencIA", "gerencia_lancar_horas", "Falta lançar as horas de algum dia?",
+       "Use gerencia_horas e conte as horas lançadas neste mês, a média por dia útil, a previsão do mês e quanto vai no salário, que entra "
+       "no mês seguinte (os últimos dias lançados, até 6). O TOTAL é o número de dias com horas lançadas no mês.", so_com="horas",
+       tambem=("gerencia_horas",), depois="Para lançar, use gerencia_lancar_horas uma vez para cada dia, com a data (AAAA-MM-DD) e as horas."),
 ]}}
 for _x in MAIS["mais"]["etapas"]:
     _x["orig"], _x["da"] = _x["id"], "mais"
@@ -448,7 +458,7 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber qu
                                                 "sem_foto", "a_venda", "vendidos_lancar", "novidades", "novidades_conferir", "garantias", "recursos"])),
                  ("semana", _ronda_de_mais("Ronda da semana", "Planejar a semana: o que vence, o que está parado e o que precisa de atenção.",
                                            ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "por_pessoa", "agenda_semana", "aniversarios", "manut", "equip_sem_manut", "remedios",
-                                            "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue", "combustivel"])),
+                                            "consumiveis_semana", "atrasadas", "horas_mes", "placar", "premio", "premio_entregue", "combustivel"])),
                  # 1.36.0: a do OdisseIA, sem cômodo
                  ("lazer", _ronda_de_mais("Ronda do lazer", "Escolher o que ver, jogar e ler, e manter as séries em dia.",
                                           ["continuar", "quem_viu", "lancamentos", "quero_ver", "quero_jogar", "quero_ler", "ver_hoje", "em_alta", "estreias", "colecoes", "assinaturas_uso"])),
@@ -456,9 +466,9 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber qu
                  ("dia", _ronda_de_mais("Ronda do dia", "Começar o dia sabendo o tempo, a agenda, os remédios e por onde começar.",
                                         ["tempo_hoje", "temperatura", "agenda_hoje", "lembretes_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])),
                  ("noite", _ronda_de_mais("Ronda da noite", "Fechar a casa antes de dormir e deixar o dia de amanhã pronto.",
-                                          ["ligado", "luzes", "seguranca", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
+                                          ["ligado", "luzes", "seguranca", "remedio_hoje", "horas_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
                  ("financas", _ronda_de_mais("Ronda das finanças", "Deixar as contas em dia: as faturas, os lançamentos, o saldo e os benefícios.",
-                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo", "metas",
+                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "horas_mes", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo", "metas",
                                               "gastos_mes", "fora_do_padrao", "subiu", "previsao", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
                  ("anotacoes", _ronda_de_mais("Ronda das anotações", "Arrumar as anotações: o que está parado, sem horário ou sem categoria.",
                                               ["blocos", "folhas", "horarios", "lembretes_hoje", "sem_horario", "sem_categoria", "parados", "arquivados"])),
@@ -712,7 +722,7 @@ def disponiveis(ferr, pessoa=None, de_antes=()):
     todas = ferr.todas()
     ids = {f["id"] for f in todas}
     inv = _resumo_inventario(ferr, todas, pessoa)
-    ligado = opcoes(inv)
+    ligado = opcoes(inv) | opcoes_apps(ferr)
     comodos = [str(c.get("nome")) for c in inv.get("comodos") or [] if isinstance(c, dict) and c.get("nome")][:60]
     if comodos:
         _COMODOS = comodos
@@ -736,6 +746,14 @@ def opcoes(inv):
     if o.get("garantia") is not False:  # 1.63.7: Controlar garantia (InventarIA 1.124.0); num InventarIA de antes, sem a chave, vale
         ligado.add("garantia")
     return ligado
+
+
+def opcoes_apps(ferr):
+    """1.106.0: o que os outros apps dizem que está ligado pelo Adicionar (os novos do correria.json): horas, o Salário por hora
+    do GerencIA 1.150.0, que só põe o Horas trabalhadas ligado e pronto."""
+    lista = getattr(getattr(ferr, "apps", None), "lista", list)()
+    return {"horas"} if any(a.get("app") == "gerencia" and a.get("ferramentas") and any(n.get("tipo") == "horas" for n in a.get("novos") or [])
+                            for a in lista) else set()
 
 
 def etapa_de(rid, eid):
@@ -983,7 +1001,10 @@ VAZIO = {"Tarefas": ("Nenhuma tarefa encontrada.", "tarefa", "tarefas"), "Rotina
          "Por categoria": ("Nenhum gasto neste mês.", "categoria com gasto", "categorias com gasto"),
          "Quem faz": ("Ninguém tem tarefa aberta.", "pessoa com tarefa", "pessoas com tarefa"),
          "Dia fixo": ("Nenhuma tarefa volta a cada tantos dias.", "tarefa que volta a cada tantos dias", "tarefas que voltam a cada tantos dias"),
-         "Lembretes": ("Nenhum bloco abre hoje.", "bloco hoje", "blocos hoje")}
+         "Lembretes": ("Nenhum bloco abre hoje.", "bloco hoje", "blocos hoje"),
+         # 1.106.0
+         "Horas": ("As horas de hoje já estão lançadas.", "dia sem horas", "dias sem horas"),
+         "Horas do mês": ("Nenhuma hora lançada neste mês.", "dia com horas", "dias com horas")}
 
 
 def vazio(rid, eid, achou):

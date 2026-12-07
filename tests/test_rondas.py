@@ -202,11 +202,12 @@ class TestEditor(Base):
         tem["gerencia"] += " metas gastos_mes"
         tem["resolvia"] += " por_pessoa"
         tem["memoria"] += " lembretes_hoje"
+        tem["gerencia"] += " horas lancar_horas"  # 1.106.0: o Salário por hora (GerencIA 1.150.0)
         for c in rondas.catalogo():
             for f in (c["precisa"], *c["tambem"]):
                 app, _, nome = f.partition("_")
                 self.assertIn(nome, tem[app].split(), c["de"])
-        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 121))
+        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 123))
         for e in rondas.MAIS["mais"]["etapas"]:  # o que a IA lê também é de uma ferramenta que o app tem
             for f in re.findall(r"Use ([a-z]+)_([a-z_]+)", e["pedido"] or ""):
                 self.assertIn(f[1], tem[f[0]].split(), e["id"])
@@ -235,7 +236,7 @@ class TestEditor(Base):
                          ("Ronda do patrimônio", True, ["invest", "invest_vence", "invest_novo", "valiosos", "sem_valor", "sem_foto", "garantias"]), "sem os bens e as novidades, desligados na casa de teste")
         self.assertEqual((L["semana"]["nome"], [e["id"] for e in L["semana"]["etapas"]]), ("Ronda da semana", ["hoje", "externos", "atrasadas"]), "só as etapas dos apps ligados (aqui, o ResolvIA e o GerencIA)")
         self.assertEqual([e["id"] for e in rondas.PADRAO["semana"]["etapas"]], ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "por_pessoa", "agenda_semana", "aniversarios", "manut", "equip_sem_manut",
-                                                                         "remedios", "consumiveis_semana", "atrasadas", "placar", "premio", "premio_entregue", "combustivel"])
+                                                                         "remedios", "consumiveis_semana", "atrasadas", "horas_mes", "placar", "premio", "premio_entregue", "combustivel"])
         ed = self.j("/api/rondas/editor")[1]
         pat = next(r for r in ed["rondas"] if r["id"] == "patrimonio")
         self.assertEqual((pat["minha"], pat["mudada"], [e["de"] for e in pat["etapas"]][:2]), (False, False, ["mais.invest", "mais.invest_vence"]))
@@ -249,7 +250,7 @@ class TestEditor(Base):
         sem = next(r for r in ed["rondas"] if r["id"] == "semana")
         self.assertEqual((st, sem["nome"], sem["mudada"]), (200, "Minha semana", True))
         ed = self.j("/api/rondas/editor", {"acao": "restaurar", "id": "semana"})[1]
-        self.assertEqual(len(next(r for r in ed["rondas"] if r["id"] == "semana")["etapas"]), 18)
+        self.assertEqual(len(next(r for r in ed["rondas"] if r["id"] == "semana")["etapas"]), 19)
 
     def test_ronda_do_lazer(self):
         """1.36.0 (o dono: "veja mais quais etapas e ferramentas podem ficar nas rondas como templates"): a Ronda do lazer, com
@@ -296,7 +297,7 @@ class TestEditor(Base):
         etapa lê."""
         P = {r: [e["id"] for e in rondas.PADRAO[r]["etapas"]] for r in ("dia", "noite", "financas", "anotacoes", "viagem", "compras", "chegada")}
         self.assertEqual(P["dia"], ["tempo_hoje", "temperatura", "agenda_hoje", "lembretes_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])
-        self.assertEqual(P["noite"], ["ligado", "luzes", "seguranca", "remedio_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])
+        self.assertEqual(P["noite"], ["ligado", "luzes", "seguranca", "remedio_hoje", "horas_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])
         self.assertEqual(P["financas"][:2], ["faturas_email", "atrasadas"])
         self.assertEqual(P["anotacoes"], ["blocos", "folhas", "horarios", "lembretes_hoje", "sem_horario", "sem_categoria", "parados", "arquivados"])  # 1.38.0
         self.assertEqual(P["viagem"], ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])
@@ -1580,6 +1581,54 @@ class TestEtapas179(unittest.TestCase):
         self.assertEqual(P["financas"][P["financas"].index("beneficio_novo") + 1:][:3], ["metas", "gastos_mes", "fora_do_padrao"])
         self.assertEqual(P["mes"][P["mes"].index("repete") + 1:][:2], ["por_pessoa", "dia_fixo"])
         self.assertIn("repetir_semana", rondas.pedido("mes", "dia_fixo", "", [], 3, 14))
+
+
+class TestHoras1106(Base):
+    """1.106.0 (o dono: "O esquema de salário que fizemos… funciona no correria e está nas configurações das rondas?"): o Salário
+    por hora do GerencIA 1.150.0 nas rondas, só com ele ligado e pronto lá (o Horas trabalhadas nos novos do correria.json)."""
+
+    def gerencia(self, horas):
+        self.ligar("gerencia", "GerencIA", [ferr("horas"), ferr("lancar_horas", grava=True)], {"horas": "Horas de dezembro: 16 h."})
+        if horas:
+            arq = os.path.join(S.SHARE_DIR, "gerencia", "correria.json")
+            with open(arq, encoding="utf-8") as f:
+                d = json.load(f)
+            d["novos"] = [{"tipo": "despesa", "nome": "Despesa", "ic": "minus"}, {"tipo": "horas", "nome": "Horas trabalhadas", "ic": "clock"}]
+            with open(arq, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+
+    def etapas(self, rid):
+        return next(([e["id"] for e in r["etapas"]] for r in self.j("/api/rondas")[1]["rondas"] if r["id"] == rid), None)
+
+    def test_onde_ficam_e_o_que_pedem(self):
+        E = {e["id"]: e for e in rondas.MAIS["mais"]["etapas"]}
+        P = {r: [e["id"] for e in v["etapas"]] for r, v in rondas.PADRAO.items()}
+        for eid in ("horas_hoje", "horas_mes"):
+            self.assertEqual((rondas.precisa_todas(E[eid]), E[eid]["so_com"]), (("gerencia_lancar_horas", "gerencia_horas"), "horas"), eid)
+            p = E[eid]["pergunta"]
+            self.assertEqual((p.count("?"), p.endswith("?"), "," in p, " ou " in p), (1, True, False, False), p)
+        self.assertEqual(P["noite"][P["noite"].index("remedio_hoje") + 1], "horas_hoje")
+        self.assertEqual(P["financas"][P["financas"].index("recebidos") + 1], "horas_mes")
+        self.assertEqual(P["semana"][P["semana"].index("atrasadas") + 1], "horas_mes")
+        self.assertTrue(E["horas_hoje"]["se_tem"])
+        self.assertFalse(E["horas_mes"].get("se_tem"), "mesmo sem horas no mês, a pergunta vale")
+        self.assertEqual((rondas.vazio("noite", "horas_hoje", 0), rondas.vazio("financas", "horas_mes", 0), rondas.vazio("financas", "horas_mes", 3)),
+                         ("As horas de hoje já estão lançadas.", "Nenhuma hora lançada neste mês.", "3 dias com horas no GerencIA."))
+        self.assertIn("Use gerencia_horas e conte", rondas.pedido("noite", "horas_hoje", "", [], 5, 9))
+        self.assertIn("gerencia_lancar_horas", rondas.contexto("noite", "horas_hoje", ""))
+
+    def test_so_com_o_salario_por_hora_ligado(self):
+        self.gerencia(horas=False)
+        self.assertIsNone(self.etapas("noite"), "sem o Salário por hora, a noite não tem etapa do GerencIA")
+        self.assertNotIn("horas", rondas.opcoes_apps(S.FERR))
+        self.gerencia(horas=True)
+        self.assertEqual(self.etapas("noite"), ["horas_hoje"])
+        self.assertEqual(self.etapas("financas"), ["horas_mes"])
+        self.assertIn("horas", next(r for r in self.j("/api/rondas")[1]["rondas"] if r["id"] == "noite")["opcoes"])
+        st, r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "noite"})
+        self.assertEqual((st, r["ronda"]["ativa"]["id"]), (200, "noite"))
+        self.assertIn("Quantas horas você trabalhou hoje?", r["mensagens"][-1]["texto"])
+        self.j("/api/ronda", {"acao": "sair"})
 
 
 class TestFerramentas148(Base):

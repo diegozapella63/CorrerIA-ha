@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.106.0
+
+- **Rondas**: o Salário por hora do GerencIA entra nas rondas, só com ele ligado e pronto lá. A **Ronda da noite** pergunta *Quantas horas você trabalhou hoje?* e mostra o que já deu no mês; com as horas de hoje já lançadas, só mostra. As rondas **das finanças** e **da semana** contam as horas do mês, a previsão e o salário, e perguntam *Falta lançar as horas de algum dia?*. A resposta lança as horas no GerencIA, depois do sim.
+
 ## 1.105.0
 
 - **Gráficos › Hoje nos apps**: a linha das **Horas** do GerencIA (com o Salário por hora ligado lá) ganha o botão **Adicionar**, que abre o Lançar horas do próprio GerencIA aqui mesmo. Salvou, o Hoje nos apps já mostra as horas novas; fechou sem salvar, volta para os Gráficos.
