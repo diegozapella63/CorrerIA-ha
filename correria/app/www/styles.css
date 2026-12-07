@@ -1000,12 +1000,11 @@ body.com-janela { overflow: hidden; }
   .jn-fundo { align-items: center; }
   .janela { border-radius: 22px; max-height: 86vh; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 }
-/* 1.86.0 (o dono: "do lado do tela cheia quero um adicionar"): o Adicionar pelo CorrerIA. O botão do alto é o Adicionar da
-   família, cheio em laranja (no computador, o + e o nome; no celular e na coluna da Tela cheia, só o +); o menu (#nv-menu) com
-   os apps, e ao lado de cada um (no celular, embaixo) o que dá para criar nele; a janela do app (#nv-janela) é um quadro
-   grande no meio (no celular, a tela toda) com a página do próprio app, que é a janela */
-.cab-bts .bt-icone.bt-add { background: var(--nova, #d9480f); color: #fff; }
-.cab-bts .bt-icone.bt-add:active { background: color-mix(in srgb, var(--nova, #d9480f) 85%, #000); }
+/* 1.86.0 (o dono: "do lado do tela cheia quero um adicionar"): o Adicionar pelo CorrerIA (no computador, o + e o nome; no
+   celular e na coluna da Tela cheia, só o +); o menu (#nv-menu) com os apps, e ao lado de cada um (no celular, embaixo) o que
+   dá para criar nele; a janela do app (#nv-janela) é um quadro grande no meio (no celular, a tela toda) com a página do
+   próprio app, que é a janela. 1.104.1 (o dono: "O mais lá no correria pode deixar na mesma cor do tema"): o botão é como
+   os outros do alto, na cor do app, sem o laranja */
 /* 1.92.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador (fora da Tela cheia), os botões do alto
    com 50 px, a altura dos botões da família; sem o nome, o círculo também com 50 */
 @media (min-width: 1000px) { body:not(.cheia) .cab-bts .bt-icone { height: 50px; min-width: 50px; } }

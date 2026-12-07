@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.104.1
+
+- **Adicionar**: o botão + do alto fica na cor do app, como os outros botões do alto.
+
 ## 1.104.0
 
 - **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco.

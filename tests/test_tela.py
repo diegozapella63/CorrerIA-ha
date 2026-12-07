@@ -3660,13 +3660,17 @@ if (tipo !== 'consumivel') {
         self.pg.wait_for_selector("#nv-menu", state="detached")
         self.pg.wait_for_function("!(history.state && history.state.painel)")
 
-    def laranja(self):
-        """O Adicionar do alto no laranja da família (a tela pode se desenhar de novo no meio: espera o botão de agora)."""
+    def na_cor_do_app(self):
+        """1.104.1 (o dono: "O mais lá no correria pode deixar na mesma cor do tema"): o Adicionar do alto na cor do app, como
+        o botão do lado (a tela pode se desenhar de novo no meio: espera o botão de agora)."""
         self.pg.wait_for_function("""() => { const b = document.querySelector('#app [data-a="adicionar"]');
-            return !!b && getComputedStyle(b).backgroundColor === 'rgb(217, 72, 15)'; }""")
+            const o = b && [...b.parentElement.querySelectorAll('.bt-icone')].find(x => x !== b && !x.classList.contains('on'));
+            const cs = b && getComputedStyle(b);
+            return !!o && cs.backgroundColor === getComputedStyle(o).backgroundColor && cs.color === getComputedStyle(o).color
+              && cs.backgroundColor !== 'rgb(217, 72, 15)'; }""")
 
     def test_1_86_o_menu_do_adicionar(self):
-        """O Adicionar ao lado do Tela cheia, laranja e com o nome no computador; o menu com os apps da família (os que podem
+        """O Adicionar ao lado do Tela cheia, na cor do app e com o nome no computador; o menu com os apps da família (os que podem
         criar, habilitados; os outros apagados, com o porquê); passar o mouse num app mostra ao lado o que dá para criar nele; o
         teclado anda pelas setas; o Esc, o Voltar e o toque fora fecham."""
         self.apps_do_adicionar()
@@ -3676,7 +3680,7 @@ if (tipo !== 'consumivel') {
         self.abrir_adicionar(1280, 800)
         bt, cheia = self.pg.locator('#app .cab-bts [data-a="adicionar"]'), self.pg.locator('#app .cab-bts [data-a="cheia"]')
         self.assertEqual((self.texto('#app [data-a="adicionar"]'), bt.get_attribute("aria-expanded")), ("Adicionar", "false"))
-        self.laranja()
+        self.na_cor_do_app()
         b, c = bt.bounding_box(), cheia.bounding_box()
         self.assertGreater(b["x"], c["x"] + c["width"], "logo depois do Tela cheia, à direita")
         self.assertAlmostEqual(b["y"], c["y"], delta=1)
@@ -3906,7 +3910,7 @@ if (tipo !== 'consumivel') {
         bt = self.pg.locator('#app [data-a="adicionar"]')
         bt.wait_for()
         self.assertEqual((self.texto('#app [data-a="adicionar"]'), self.pg.locator('[data-a="cheia"]').count()), ("", 0), "só o ícone, sem a Tela cheia")
-        self.laranja()
+        self.na_cor_do_app()
         bt.click()
         caixa = self.pg.locator("#nv-menu .nv-caixa").bounding_box()
         self.assertEqual((caixa["x"], caixa["x"] + caixa["width"]), (12, 378), "na largura da tela")
