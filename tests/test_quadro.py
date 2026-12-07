@@ -963,6 +963,9 @@ class TestAgora152(Base):
         # 1.53.0: o tipo de cada linha (o ícone), só um nome de verdade
         self.assertEqual(S.limpar_agora({"linhas": [{"texto": "A", "tipo": "remedio"}, {"texto": "B", "tipo": "<x>"}, {"texto": "C", "tipo": 3}]})["linhas"],
                          [{"texto": "A", "tipo": "remedio"}, {"texto": "B"}, {"texto": "C"}])
+        # 1.105.0: o novo da linha (o cadastro do Adicionar que o botão dela abre), só um nome de verdade
+        self.assertEqual(S.limpar_agora({"linhas": [{"texto": "A", "tipo": "horas", "novo": "horas"}, {"texto": "B", "novo": "<x>"}, {"texto": "C", "novo": 3}]})["linhas"],
+                         [{"texto": "A", "tipo": "horas", "novo": "horas"}, {"texto": "B"}, {"texto": "C"}])
         self.assertIsNone(S.limpar_placar({"pontos": "x"}))
         self.assertIsNone(S.limpar_placar({"pontos": {"": 1, "Ana": "x", "Beto": True}}))
         self.assertEqual(S.limpar_placar({"pontos": {"Ana": 0}, "periodo": "x", "lider": "ninguém pontuou"}),

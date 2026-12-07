@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.105.0
+
+- **Gráficos › Hoje nos apps**: a linha das **Horas** do GerencIA (com o Salário por hora ligado lá) ganha o botão **Adicionar**, que abre o Lançar horas do próprio GerencIA aqui mesmo. Salvou, o Hoje nos apps já mostra as horas novas; fechou sem salvar, volta para os Gráficos.
+
 ## 1.104.1
 
 - **Adicionar**: o botão + do alto fica na cor do app, como os outros botões do alto.

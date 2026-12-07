@@ -3158,7 +3158,10 @@ def limpar_agora(v):
             continue
         d, tom = _uma_linha(l.get("detalhe")), l.get("tom") if l.get("tom") in ("atrasado", "hoje") else ""
         tipo = l.get("tipo") if isinstance(l.get("tipo"), str) and re.fullmatch(r"[a-z_]{1,20}", l["tipo"]) else ""  # 1.53.0: o ícone
-        linhas.append({"texto": t, **({"detalhe": d} if d else {}), **({"tom": tom} if tom else {}), **({"tipo": tipo} if tipo else {})})
+        # 1.105.0: o que o botão da linha abre no app (o tipo de um dos novos dele, pelo Adicionar: as Horas do GerencIA)
+        novo = l.get("novo") if isinstance(l.get("novo"), str) and re.fullmatch(r"[a-z_]{1,20}", l["novo"]) else ""
+        linhas.append({"texto": t, **({"detalhe": d} if d else {}), **({"tom": tom} if tom else {}), **({"tipo": tipo} if tipo else {}),
+                       **({"novo": novo} if novo else {})})
         if len(linhas) >= AGORA_LINHAS:
             break
     tot = v.get("total")

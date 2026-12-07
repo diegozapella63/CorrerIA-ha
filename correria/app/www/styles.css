@@ -863,6 +863,8 @@ ul.ag-linhas > li.atrasado .ag-l-ic { color: var(--danger); }
 .ag-t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.ag-linhas small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.ag-linhas > li.atrasado small { color: var(--danger); }
+/* 1.105.0: o Adicionar de uma linha (as Horas do GerencIA), embaixo do detalhe */
+ul.ag-linhas .ag-l-bt { justify-self: start; margin-top: 6px; padding: 0 18px; }
 .ag-mais { margin: 2px 0 0 56px; color: var(--muted); font-size: 13.5px; }
 .ag-em-dia { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 #ag-apps > .ag-em-dia:nth-child(2) { margin-top: 0; padding-top: 0; border-top: 0; }

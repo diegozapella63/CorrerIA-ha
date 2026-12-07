@@ -3898,6 +3898,53 @@ if (tipo !== 'consumivel') {
                 self.pg.wait_for_selector("#nv-menu .nv-caixa")
                 self.pg.close()
 
+    def test_1_105_o_adicionar_numa_linha_do_hoje_nos_apps(self):
+        """1.105.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): a linha do Hoje nos apps
+        com o novo (as Horas do GerencIA) ganha o Adicionar, que abre a janela do próprio app; fechada sem salvar, não abre o
+        menu do Adicionar; salva, o Agora lê os apps de novo. Sem o cadastro nos novos do app, sem o botão."""
+        from tests.test_rondas import AppDaRonda, ferr
+        linhas = {"agora": {"linhas": [{"texto": "Horas de dezembro", "detalhe": "hoje sem horas · 30 h lançadas", "tom": "hoje", "tipo": "horas", "novo": "horas"},
+                                       {"texto": "Luz", "detalhe": "vence amanhã", "tipo": "conta", "novo": "despesa"}]}}
+        g = AppDaRonda("GerencIA", [ferr("agora")], linhas)
+        self.addCleanup(g.fechar)
+        g.publicar(S.SHARE_DIR, "gerencia")
+        with open(os.path.join(S.SHARE_DIR, "gerencia", "correria.json"), encoding="utf-8") as f:
+            pub = json.load(f)
+        pub.update(tela="/api/hassio_ingress/Ger_TOKEN-1", painel="/app/a1b2c3d4_gerencia", novos=[{"tipo": "horas", "nome": "Horas trabalhadas", "ic": "clock"}])
+        with open(os.path.join(S.SHARE_DIR, "gerencia", "correria.json"), "w", encoding="utf-8") as f:
+            json.dump(pub, f)
+        S._agora_cache.update(t=0.0, v=None)
+        self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+        self.addCleanup(S.APPS._ferr.clear)
+        S.salvar_config({"ia_on": False})
+        self.abrir_adicionar(390, 844, espera=None)
+        self.pg.wait_for_selector("#ag-apps .ag-app")
+        bts = self.pg.locator("#ag-apps .ag-l-bt")
+        self.assertEqual(bts.count(), 1, "só a linha com um cadastro que o app tem")
+        self.assertEqual((bts.get_attribute("data-v"), bts.get_attribute("aria-label"), bts.inner_text()),
+                         ("gerencia:horas", "Adicionar horas trabalhadas no GerencIA", "Adicionar"))
+        self.assertEqual(round(bts.bounding_box()["height"]), 50)
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+        self.pg.screenshot(path=self.prints("agora-horas.png"), full_page=True)
+        bts.click()
+        self.assertEqual(self.pg.get_attribute("#nv-janela iframe", "src"), "/api/hassio_ingress/Ger_TOKEN-1/?novo=horas&janela=1")
+        self.janela_do_app().click("#x")
+        self.pg.wait_for_selector("#nv-janela", state="detached")
+        self.assertEqual(self.pg.locator("#nv-menu").count(), 0, "aberta pela linha: não volta ao menu")
+        pedidos = len(g.feitos)
+        self.pg.click("#ag-apps .ag-l-bt")
+        fr = self.janela_do_app()
+        fr.fill("#nome", "8")
+        fr.click("#salvar")
+        self.pg.wait_for_selector("#nv-janela", state="detached")
+        self.aviso("Salvo no GerencIA")
+        self.pg.wait_for_function("n => window.CORRERIA_TESTE.S.agEm && true", arg=pedidos)
+        for _ in range(50):
+            if len(g.feitos) > pedidos:
+                break
+            self.pg.wait_for_timeout(100)
+        self.assertGreater(len(g.feitos), pedidos, "o Agora lê de novo")
+
     def test_1_86_no_celular_e_sem_a_tela(self):
         """No celular: sem nenhum app ligado, sem o Adicionar; com eles, só o ícone no alto (também sem a Tela cheia), o menu
         na largura da tela, o que criar embaixo do app e a janela na tela toda. Sem a tela do app, o clique leva ao app

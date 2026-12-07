@@ -579,11 +579,18 @@
   // manda no agora) vira o ícone; sem o tipo (um app de antes), o ícone do app
   const TIPO_IC = { remedio: 'pill', rotina: 'spray-can', conta: 'receipt', manutencao: 'wrench', evento: 'calendar', tarefa: 'list-checks',
     lista: 'list-checks', compras: 'cart', repor: 'refresh', consumivel: 'package', garantia: 'shield', fatura: 'mail', aviso: 'alert',
-    beneficio: 'gift', oportunidade: 'chart', saldo: 'wallet', bloco: 'book-open', serie: 'tv', filme: 'clapperboard', jogo: 'gamepad', livro: 'book' };
+    beneficio: 'gift', oportunidade: 'chart', saldo: 'wallet', bloco: 'book-open', serie: 'tv', filme: 'clapperboard', jogo: 'gamepad', livro: 'book',
+    horas: 'clock' };
+  /* 1.105.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): a linha com o novo (o tipo
+     de um cadastro do Adicionar daquele app) ganha o Adicionar, que abre a janela do próprio app (adNovo, sem voltar ao menu) */
+  function botaoLinha(a, l) {
+    const A = l.novo && adApps(S.e).find(x => x.app === a.app), n = A && adPode(A) && A.novos.find(x => x.tipo === l.novo);
+    return n ? `<button class="btn nova ag-l-bt" data-a="ad-novo" data-v="${esc(a.app)}:${esc(n.tipo)}" data-solo="1" aria-label="Adicionar ${esc(n.nome.toLowerCase())} no ${esc(a.nome)}">${ic('plus')}Adicionar</button>` : '';
+  }
   function cardHojeApps(A) {
     const app = a => `<div class="ag-app" data-app="${esc(a.app)}"><div class="ag-app-h"><span class="rot-ic">${ic(icApp(a.app))}</span><b>${marcaNome(a.nome)}</b>
         ${a.abrir ? `<a class="ag-abrir" data-a="abrir-app" href="${esc(a.abrir)}" target="_top">Abrir${ic('chev', 'ic-s')}</a>` : ''}</div>
-      <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-l-ic" aria-hidden="true">${ic(TIPO_IC[l.tipo] || icApp(a.app))}</span><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}</li>`).join('')}</ul>
+      <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-l-ic" aria-hidden="true">${ic(TIPO_IC[l.tipo] || icApp(a.app))}</span><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}${botaoLinha(a, l)}</li>`).join('')}</ul>
       ${a.total > a.linhas.length ? `<p class="ag-mais">e mais ${a.total - a.linhas.length}</p>` : ''}</div>`;
     // 1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): os apps na .ag-apps-cols (.duas com dois
     // ou mais), que o CSS põe em duas colunas no computador
@@ -1965,12 +1972,13 @@
     } catch (e) { /* outra origem em volta */ }
     return false;
   }
-  function adNovo(v) {
+  function adNovo(v, solo) {
     const [app, tipo] = String(v).split(':'), a = adApps(S.e).find(x => x.app === app), n = a && a.novos.find(x => x.tipo === tipo);
     if (!n || !adPode(a)) return;
     if (a.tela) {
-      // 1.97.3: volta, o menu de onde a janela saiu (o app aberto nele e, na Tela cheia, o lugar do botão do painel)
-      const volta = { app: a.app, de: S.add && S.add.de };
+      // 1.97.3: volta, o menu de onde a janela saiu (o app aberto nele e, na Tela cheia, o lugar do botão do painel); 1.105.0:
+      // aberta pelo Adicionar de uma linha do Hoje nos apps (solo), fecha sem abrir o menu
+      const volta = solo ? null : { app: a.app, de: S.add && S.add.de };
       S.add = null;
       S.novo = { app: a.app, nome: a.nome, tipo, rotulo: n.nome, src: `${a.tela}/?novo=${encodeURIComponent(tipo)}&janela=1`, pronto: false, volta };
       pintarNovo();
@@ -2039,6 +2047,7 @@
     } else if (d.novo === 'salvo') {
       fecharNovo(true);
       toast(`Salvo no ${N.nome}`);
+      if (naAgora()) carregarAgora(true);  // 1.105.0: o Hoje nos apps já com o que acabou de entrar
     } else if (d.novo === 'fechou') {
       fecharNovo(d.erro === 'tipo');
       if (d.erro === 'tipo') toast(`O ${N.nome} não tem esse cadastro. Atualize o app.`);
@@ -3228,7 +3237,7 @@
       const p = !ev.detail && document.querySelector(`#nv-sub-${CSS.escape(el.dataset.v)} .nv-op`);
       if (p) p.focus();
     } else if (a === 'ad-novo') {
-      adNovo(el.dataset.v);
+      adNovo(el.dataset.v, !!el.dataset.solo);
     } else if (a === 'ronda-comecar') {  // da tela Rondas: vai para a Conversa e começa (ou abre a escolha do cômodo)
       const id = el.dataset.v, escolher = !!el.dataset.escolher, r = (S.rondas || []).find(x => x.id === id);
       if (escolher) {  // 1.50.0: a escolha do cômodo numa tela dela; escolhido, a Conversa
