@@ -3755,6 +3755,9 @@
   /* 1.65.0: o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js,
      o mesmo em todos os apps), pelo painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por
      mensagem (home-assistant/properties); a tela abre pelo mesmo toque da barra lateral, depois de os dados chegarem */
+  // 1.104.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra
+  // menor (o semcorte.js, o mesmo em todos os apps)
+  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .btn, .chip, .quem-p' });
   if (window.abaNova) window.abaNova.ligar(document);
   if (window.parent !== window) {
     let visto = null;
