@@ -2436,7 +2436,9 @@ def _conversar(corpo, pessoa, chave):
     if not texto and not anexo:
         raise ValueError("Escreva uma mensagem.")
     lista = conversa_tela(chave)
-    hist = [{"papel": m.get("papel"), "texto": m.get("texto") or (f"[{m['anexo']}]" if m.get("anexo") else "")} for m in lista][-MAX_HISTORICO:]
+    hist = [{"papel": m.get("papel"), "texto": m.get("texto") or (f"[{m['anexo']}]" if m.get("anexo") else ""),
+             **({"anexo": m["anexo"]} if m.get("anexo") and m.get("texto") else {}),
+             **({"app": m["app"]} if m.get("papel") == "ia" and m.get("app") else {})} for m in lista][-MAX_HISTORICO:]
     ultimo = next((m.get("app_id") for m in reversed(lista) if m.get("app_id")), None)
     eu = {"papel": "eu", "texto": texto, "em": agora_iso()}
     tipo = None

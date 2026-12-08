@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.106.1
+
+- **Conversa com foto e contexto**: ao mandar uma foto junto com uma legenda curta (como «Adiciona na cozinha»), a mensagem já vai marcada com o arquivo e o histórico mostra qual app respondeu antes, evitando que a IA ignore a foto ou misture perguntas (como «Qual o valor dele?») com o botão **Sim**.
+
 ## 1.106.0
 
 - **Rondas**: o Salário por hora do GerencIA entra nas rondas, só com ele ligado e pronto lá. A **Ronda da noite** pergunta *Quantas horas você trabalhou hoje?* e mostra o que já deu no mês; com as horas de hoje já lançadas, só mostra. As rondas **das finanças** e **da semana** contam as horas do mês, a previsão e o salário, e perguntam *Falta lançar as horas de algum dia?*. A resposta lança as horas no GerencIA, depois do sim.

@@ -486,6 +486,24 @@ class TestCriarNaHora175(unittest.TestCase):
         self.assertEqual(I.sem_ids("Pronto (id sal-007)."), "Pronto.")
         self.assertEqual(I.sem_ids("O id do item é outro"), "O id do item é outro", "uma palavra depois do id fica")
 
+    def test_1_106_1_contexto_foto_e_pergunta_com_gravacao(self):
+        """1.106.1: a mensagem com foto mostra [anexou …], a resposta anterior mostra o app e a IA não pode misturar
+        pergunta («Qual o valor dele?») com gravação em chamar."""
+        ag = self.agente(
+            {"chamar": [{"ferramenta": "gerencia_lancar", "argumentos": {"descricao": "Mouse", "valor": 0}, "resumo": "Lançar Mouse"}],
+             "resposta": "Estou cadastrando o Mouse. Qual o valor dele?"},
+            {"chamar": [], "resposta": "Qual o valor do mouse?"},
+        )
+        hist = [{"papel": "ia", "texto": "Movido para Cozinha.", "app": "InventarIA"},
+                {"papel": "eu", "texto": "Adiciona na cozinha"}]
+        r = ag.responder(hist, ANA, "correria", "CorrerIA", AGORA, foto="foto.jpg, foto JPG", anexo={"tipo": "image/jpeg", "nome": "foto.jpg", "b64": "x"})
+        self.assertIn("IA (InventarIA): Movido para Cozinha.", self.ia.pedidos[0])
+        self.assertIn("Pessoa [anexou foto.jpg, foto JPG]: Adiciona na cozinha", self.ia.pedidos[0])
+        self.assertIn("o pedido é sobre o que está na foto", self.ia.pedidos[0])
+        self.assertIn("ao mesmo tempo em que propôs uma gravação", self.ia.pedidos[1])
+        self.assertEqual(r["pendente"], [])
+        self.assertEqual(r["resposta"], "Qual o valor do mouse?")
+
 
 if __name__ == "__main__":
     unittest.main()
