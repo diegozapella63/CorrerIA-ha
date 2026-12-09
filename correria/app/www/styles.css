@@ -34,6 +34,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scrollbar-gutter: stable; }
 html, body { background: var(--bg); }
 body { margin: 0; color: var(--text); font: 400 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
@@ -236,6 +237,7 @@ button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; c
 .msgs { display: flex; flex-direction: column; }
 .msg { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .msg:first-child { border-top: 0; }
+.msg:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 72px; }
 .msg-ic { width: 32px; height: 32px; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--card-2); color: var(--text-2); }
 .msg.enviada .msg-ic { background: var(--accent-soft); color: var(--accent-text); }
 .msg.bloqueada .msg-ic, .msg.erro .msg-ic { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
@@ -386,7 +388,7 @@ ul.zips .dados-conf { flex-basis: 100%; }
   padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .ch-pe > * { max-width: 608px; margin-inline: auto; }
 .ch-barra { display: flex; align-items: flex-end; gap: 8px; }
-.ch-barra .inp { flex: 1; min-height: 46px; max-height: 140px; resize: none; padding: 11px 14px; border-radius: 23px; }
+.ch-barra .inp { flex: 1; min-height: 46px; max-height: 140px; field-sizing: content; resize: none; padding: 11px 14px; border-radius: 23px; }
 /* 1.16.2: vazia, a caixa não rola (o texto de exemplo quebrava em duas linhas e criava uma barra de rolagem) */
 .ch-barra .inp:placeholder-shown { overflow: hidden; }
 .ch-barra .inp::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

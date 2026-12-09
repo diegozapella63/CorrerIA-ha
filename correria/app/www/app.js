@@ -1273,10 +1273,9 @@
         ${ed.onde ? `<div class="campo">${rotulo('rd-q-' + i, 'casa', 'Quando perguntar')}<textarea id="rd-q-${i}" class="inp umalinha" rows="1" maxlength="${E.max.quando || 160}" data-rd-q="${i}" placeholder="Sempre">${esc(e.quando || '')}</textarea>
           <small class="dica rd-q-diz" data-rd-diz="${i}">${esc(quandoDiz(e.quando, E.comodos))}</small></div>` : ''}
         ${av ? `<div class="campo">${rotulo('rd-l-' + i, 'book', 'O que a IA lê')}<textarea id="rd-l-${i}" class="inp" rows="2" maxlength="${E.max.pedido}" data-rd-l="${i}" placeholder="${e.ferramenta ? 'O que contar do que ler' : 'Vazio: como na etapa pronta'}">${esc(e.pedido || '')}</textarea></div>` : ''}</li>`).join('');
-    const porApp = {};
     // 1.59.3 (o dono: "sumir com as listas do app que está desativado a integração para não ocupar espaço se ninguém usa"):
     // só as etapas que valem agora (o app ligado e a opção ligada nele)
-    E.catalogo.filter(c => c.ligada).forEach(c => { (porApp[c.nome_app] = porApp[c.nome_app] || []).push(c); });
+    const porApp = Object.groupBy(E.catalogo.filter(c => c.ligada), c => c.nome_app);
     // 1.60.0 (o dono: "e opção de retrair ali no app"; "pesquisa rápida aqui também"): cada app é um grupo que fecha pelo nome
     // (o aparelho lembra); a busca filtra as etapas de todos, também dos fechados
     const appsF = rdAppsFechados();
@@ -1868,7 +1867,7 @@
       const leuArquivo = (m, k) => {
         if (!m.arquivo) return '';
         const de = M.slice(0, k).reverse().find(x => x.papel !== 'ia' && x.anexo === m.arquivo);
-        return `<small class="ch-leu">${de && de.mini ? `<img class="ch-mini" src="${esc(de.mini)}" alt="">` : ic('clip', 'ic-s')}${esc(m.arquivo)}</small>`;
+        return `<small class="ch-leu">${de && de.mini ? `<img class="ch-mini" src="${esc(de.mini)}" alt="" loading="lazy" decoding="async">` : ic('clip', 'ic-s')}${esc(m.arquivo)}</small>`;
       };
       // 1.27.0: o Desfazer embaixo do «Feito!», por 10 minutos
       const desfazer = (m, k) => k === M.length - 1 && m.desfazer && !c.enviando && Date.now() - new Date(m.em).getTime() < 10 * 60 * 1000
@@ -1876,7 +1875,7 @@
       const sim = k => k === M.length - 1 && M[k].confirmar && !c.enviando
         ? `<div class="ch-sim"><button class="btn out" data-a="ch-resp" data-v="Não">${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="ch-resp" data-v="Sim">${ic('check', 'ic-s')}Sim</button></div>` : '';
       // 1.99.0: as miniaturas de todas as fotos da mensagem
-      const minis = m => (m.minis || (m.mini ? [m.mini] : [])).map(x => `<img class="ch-mini" src="${esc(x)}" alt="">`).join('');
+      const minis = m => (m.minis || (m.mini ? [m.mini] : [])).map(x => `<img class="ch-mini" src="${esc(x)}" alt="" loading="lazy" decoding="async">`).join('');
       corpo = M.map((m, k) => `<div class="ch-msg ${m.papel === 'ia' ? 'ia' : 'eu'}${m.ronda ? ' ronda' : ''}"><div class="ch-bolha">${m.anexo ? `<span class="ch-anexo">${minis(m) || ic('clip', 'ic-s')}${esc(m.anexo)}</span>` : ''}${m.texto ? (m.papel === 'ia' ? formatar(m.texto) : `<p>${esc(m.texto)}</p>`) : ''}</div>${sim(k)}${desfazer(m, k)}${outrosApps(m, k)}${abrirApp(m)}${leuArquivo(m, k)}${m.app ? `<small class="ch-app">${esc(m.app)}</small>` : ''}</div>`).join('')
         + (c.enviando ? '<div class="ch-msg ia"><div class="ch-bolha ch-pensando" aria-label="Pensando"><span></span><span></span><span></span><em id="ch-passo">' + esc(c.passo || '') + '</em></div></div>' : '');
     }
@@ -2183,7 +2182,7 @@
       c.conversa = r.conversa || null;
       if (r.ronda) c.ronda = r.ronda.ativa || null;
       c.lista = undefined;
-      const m = [...c.msgs].reverse().find(x => x.papel === 'ia') || {};
+      const m = c.msgs.findLast(x => x.papel === 'ia') || {};
       pedido = { enviando: false, texto, resposta: String(m.texto || ''), confirmar: !!m.confirmar };
     } catch (err) {
       c.msgs = c.msgs.slice(0, -1);
@@ -3634,7 +3633,8 @@
     }
     if (el.dataset.edI != null && S.ch.editando) S.ch.editando.lista[Number(el.dataset.edI)] = el.value;  // 1.12.0: mudar uma pergunta
     if (el.id === 'ch-txt') {
-      S.ch.texto = el.value; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+      S.ch.texto = el.value;
+      if (!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 140) + 'px'; }
       const b = $('#ch-pri'), novo = botaoPri(S.e);  // o microfone vira Enviar ao escrever (e volta com a caixa vazia)
       if (b && !novo.includes(`data-a="${b.dataset.a}"`)) b.outerHTML = novo;
       const f2 = $('.ch-falar2'), quer2 = botaoFalar2(S.e);

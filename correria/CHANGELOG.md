@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.107.1
+
+- Telas mais rápidas e estáveis: listas longas só desenham o que está na tela, a caixa da Conversa cresce por CSS sem travar a digitação e o tema escuro abre sem clarão.
+- Caixas de seleção e janelas mais seguras no teclado do celular e sem rolar a tela de trás.
+
 ## 1.107.0
 
 - **Relatório das rondas (com PDF)**: nova tela **Relatório** (na barra lateral no computador e em **Mais › Relatório** no celular) com resumo das rondas feitas, atrasadas, em dia e cômodos checados; filtros por período (*7 dias*, *30 dias*, *Este mês*, *Mês passado*, *3 meses* ou *Tudo*) e por ronda; gráficos por ronda, por cômodo e por pessoa; histórico detalhado e botão **Baixar PDF**.
