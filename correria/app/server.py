@@ -4046,7 +4046,7 @@ class Tela(BaseHTTPRequestHandler):
                "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
                "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
         if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+            cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
         if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
                 and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
             corpo = gzip.compress(corpo, compresslevel=6)
