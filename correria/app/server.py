@@ -40,6 +40,7 @@ import relatorio
 import haws
 import ia
 import memoria_ia
+import seguranca
 import mcp
 import oauth
 import quadro
@@ -108,7 +109,35 @@ def agora_iso():
     return datetime.now().isoformat(timespec="seconds")
 
 
-_GRAVANDO = threading.RLock()
+_TRAVAS_ARQ = {}
+_TRAVAS_ARQ_GUARDA = threading.Lock()
+
+
+def _trava_do_arquivo(caminho):
+    """Uma gravação de cada vez por arquivo; arquivos diferentes gravam juntos."""
+    with _TRAVAS_ARQ_GUARDA:
+        return _TRAVAS_ARQ.setdefault(os.path.abspath(caminho), threading.RLock())
+
+
+def _sem_temporario(tmp):
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
+
+
+def _firmar_pasta(pasta):
+    """Grava no cartão a troca de nome feita na pasta: sem isso, faltar luz logo depois pode desfazer a troca."""
+    try:
+        fd = os.open(pasta, os.O_RDONLY)
+    except OSError:  # o Windows não abre uma pasta assim
+        return
+    try:
+        os.fsync(fd)
+    except OSError:  # nem todo sistema de arquivos deixa
+        pass
+    finally:
+        os.close(fd)
 
 
 def gravar_arquivo(caminho, conteudo):
@@ -118,13 +147,18 @@ def gravar_arquivo(caminho, conteudo):
     # 1.88.1: um temporário por gravação; com um nome só, duas gravações ao mesmo tempo (o config.json lido por dois
     # pedidos) trocavam o arquivo uma da outra e a segunda caía no os.replace (FileNotFoundError)
     tmp = f"{caminho}.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(3)}.tmp"
-    with _GRAVANDO:  # e uma de cada vez: inteira, a última vale
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(conteudo)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, caminho)
+    with _trava_do_arquivo(caminho):  # e uma de cada vez por arquivo: inteira, a última vale
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(conteudo)
+                f.flush()
+                os.fsync(f.fileno())
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, caminho)
+        except BaseException:
+            _sem_temporario(tmp)
+            raise
+    _firmar_pasta(os.path.dirname(caminho))
 
 
 def ler_json(caminho):
@@ -1954,10 +1988,19 @@ class Webhook(BaseHTTPRequestHandler):
             "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
             "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"})
 
+    def tamanho(self):
+        """O Content-Length do pedido; -1 quando não é um número nem positivo (o pedido é recusado com 400)."""
+        try:
+            return max(-1, int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            return -1
+
     def ler_corpo(self, maximo):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n < 0 or n > maximo:
-            raise ValueError("grande demais")
+        n = self.tamanho()
+        if n < 0:
+            raise ValueError("Tamanho do pedido inválido.")
+        if n > maximo:
+            raise OverflowError("O pedido é grande demais.")
         return self.rfile.read(n) if n else b""
 
     def mcp_ligado(self):
@@ -2009,8 +2052,10 @@ class Webhook(BaseHTTPRequestHandler):
             return self.responder(404)
         try:
             corpo = self.ler_corpo(MAX_MCP)
-        except ValueError:
+        except OverflowError:
             return self.responder(413)
+        except ValueError:
+            return self.responder(400)
         if p == "/mcp":
             return self.post_mcp(corpo)
         try:
@@ -2048,7 +2093,7 @@ class Webhook(BaseHTTPRequestHandler):
         return self.json(status, resp)
 
     def post_webhook(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        n = self.tamanho()
         if n <= 0 or n > MAX_CORPO:
             return self.responder(413 if n > MAX_CORPO else 400)
         corpo = self.rfile.read(n)
@@ -4033,6 +4078,9 @@ class Tela(BaseHTTPRequestHandler):
     timeout = 15
 
     def do_HEAD(self):
+        # HEAD só nos arquivos da tela: numa rota da API, o GET inteiro rodaria à toa (montaria um relatório, um ZIP)
+        if self.caminho().startswith("/api/"):
+            return self.enviar(405, {"erro": "Use GET nesta rota."}, extra={"Allow": "GET, POST"})
         self.do_GET()
 
     def log_message(self, fmt, *args):
@@ -4051,18 +4099,15 @@ class Tela(BaseHTTPRequestHandler):
     def enviar(self, status, corpo, tipo="application/json; charset=utf-8", extra=None):
         if isinstance(corpo, (dict, list)):
             corpo = json.dumps(corpo, ensure_ascii=False).encode()
-        cab = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
-               "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
-               "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
+        cab = {"Cache-Control": "no-store", **seguranca.CABECALHOS, **(extra or {})}
         if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                              "img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob:; "
-                                              "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'")
-        if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
-                and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
-            corpo = _gzip(corpo) if "ETag" in cab else gzip.compress(corpo, compresslevel=6)
-            cab["Content-Encoding"] = "gzip"
-            cab["Vary"] = "Accept-Encoding"
+            cab["Content-Security-Policy"] = seguranca.csp(corpo)
+        if tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml")):
+            cab.setdefault("Vary", "Accept-Encoding")  # a resposta muda com o Accept-Encoding, comprimida ou não
+            if len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower():
+                # o arquivo da tela (com ETag) fica guardado no nível 6; o que muda a cada pedido vai no 1, rápido no Raspberry Pi
+                corpo = _gzip(corpo) if "ETag" in cab else gzip.compress(corpo, compresslevel=1)
+                cab["Content-Encoding"] = "gzip"
         self.send_response(status)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
@@ -4150,6 +4195,8 @@ class Tela(BaseHTTPRequestHandler):
             q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q") or [""])[0]
             return self.enviar(200, {"conversas": conversas_tela(pessoa_da_tela(self.headers)[1], q), "busca": q.strip()[:80]})
         nome = "index.html" if p in ("/", "") else p.lstrip("/")
+        if "\x00" in nome:  # o byte nulo derrubaria o realpath
+            return self.enviar(404, {"erro": "não encontrado"})
         arq = os.path.realpath(os.path.join(WWW, nome))
         if not arq.startswith(os.path.realpath(WWW) + os.sep) or not os.path.isfile(arq):
             return self.enviar(404, {"erro": "não encontrado"})

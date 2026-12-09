@@ -1,44 +1,56 @@
 # Mudanças
 
+## 1.107.11
+
+- O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.
+- Os cartões não entram mais esmaecidos ao rolar. Um campo errado volta a ficar vermelho só depois do **Salvar**.
+- O termo procurado fica marcado só nos resultados, sem pegar a barra lateral nem o alto da tela.
+- Com leitor de tela, o app não lê mais a tela inteira a cada mudança, e o aviso de um campo errado é lido uma vez só.
+- Num celular com o navegador antigo, o editor de rondas não abre mais em branco.
+- Por dentro: o servidor ficou mais protegido, a gravação dos dados ficou mais segura se faltar luz e saiu o código que nenhuma tela usava.
+
 ## 1.107.10
-- Servidor HTTP mais resiliente: fila de conexões ampliada, timeout por conexão, suporte a HEAD, cache de gzip para estáticos, validação de Content-Length, cabeçalhos de segurança em downloads e CSP mais restrita.
+
+- Por dentro: o servidor aguenta melhor conexões ruins e pedidos com defeito.
 
 ## 1.107.9
-- Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
+
+- O botão **Voltar ao topo** fica atrás das janelas abertas.
+- Por dentro: arrumação no código do teclado e da rolagem.
 
 ## 1.107.8
-- Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
+
+- Depois de rolar, aparece embaixo, à direita, o botão redondo **Voltar ao topo**, com a seta para cima. No alto, uma barra fina mostra quanto a tela já rolou.
 
 ## 1.107.7
-- Datas de calendário sem desvio de fuso (`dataSemFuso`, `somarMesesSemFuso`, `mesAnoComparar`), comandos declarativos `commandfor`/`command`, `moverSemPerderEstado` (`moveBefore`), trava de rolagem em modais (`dialog:modal`), transições de grupo (`.vt-item`), contraste automático (`contrast-color`) e indicadores visuais de rolagem em CSS puro (`.scroll-fade-x` e `.scroll-shadow-y`).
+
+- Nada muda na tela: só arrumação por dentro.
 
 ## 1.107.6
 
-- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
-- Adiciona agendamento por prioridade (scheduler.postTask), scrollend, field-sizing: content em textareas e estilo padrão de erros inline.
+- Nada muda na tela: só arrumação por dentro.
 
 ## 1.107.5
 
-- Sincroniza aria-invalid, aria-describedby e região aria-live com :user-invalid em formulários.
-- Pausa animações fora da tela (contentvisibilityautostatechange) e realça buscas com CSS Custom Highlight API.
-- Adiciona transições isoladas por componente (Element.startViewTransition) e fade suave ao rolar.
+- O termo procurado fica marcado na tela, e os cartões entram com um leve esmaecido ao rolar.
+- Com leitor de tela, o aviso de um campo errado é lido em voz alta.
 
 ## 1.107.4
 
-- Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.
+- Nada muda na tela. Por dentro: o app pede ao navegador para seguir o tamanho de letra do celular, onde ele já sabe fazer isso, e deixa para depois o que roda em segundo plano.
 
 ## 1.107.3
 
-- Polimento de UI (Modern Web Guidance): popovers ancorados, View Transitions direcionais, busca Ctrl+F em seções dobradas (beforematch), @container, text-box, scroll-state sticky, scrollbar-gutter/scroll-margin, tipografia/accent-color/:has(:user-invalid) e skeletons de carregamento.
+- Enquanto as rondas e o relatório carregam, barras cinzas ocupam o lugar. Os títulos quebram a linha de um jeito mais equilibrado.
 
 ## 1.107.2
 
-- Respostas do servidor mais rápidas e seguras (compressão gzip, cache com ETag/304 e cabeçalhos de segurança).
-- Imagens com dimensões fixas para evitar pulos na tela, mensagens entre janelas conferindo origem, transições suaves e suporte a alto contraste.
+- As fotos chegam com o espaço certo, e a tela não pula enquanto carregam. Um campo preenchido errado fica com a borda vermelha quando você sai dele.
+- Por dentro: o servidor manda menos dados e ganhou mais proteção.
 
 ## 1.107.1
 
-- Telas mais rápidas e estáveis: listas longas só desenham o que está na tela, a caixa da Conversa cresce por CSS sem travar a digitação e o tema escuro abre sem clarão.
+- Telas mais leves: as listas longas só desenham o que está à vista, a caixa da Conversa cresce com o texto sem travar a digitação e o tema escuro abre sem clarão.
 - Caixas de seleção e janelas mais seguras no teclado do celular e sem rolar a tela de trás.
 
 ## 1.107.0

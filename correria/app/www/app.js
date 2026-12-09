@@ -588,7 +588,7 @@
     </div></section>`;
     let corpo = '';
     if (S.rel.erro) corpo = `<section class="card"><p class="vazio">${esc(S.rel.erro)}</p></section>`;
-    else if (!d || S.rel.lendo) corpo = '<section class="card"><p class="sr-only" role="status">Montando relatório das rondas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div></section>';
+    else if (!d || S.rel.lendo) corpo = '<section class="card"><p class="sr-only">Montando relatório das rondas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div></section>';
     else {
       const r = d.resumo;
       const barras = (id, icone, titulo, lista) => {
@@ -1275,7 +1275,8 @@
         ${av ? `<div class="campo">${rotulo('rd-l-' + i, 'book', 'O que a IA lê')}<textarea id="rd-l-${i}" class="inp" rows="2" maxlength="${E.max.pedido}" data-rd-l="${i}" placeholder="${e.ferramenta ? 'O que contar do que ler' : 'Vazio: como na etapa pronta'}">${esc(e.pedido || '')}</textarea></div>` : ''}</li>`).join('');
     // 1.59.3 (o dono: "sumir com as listas do app que está desativado a integração para não ocupar espaço se ninguém usa"):
     // só as etapas que valem agora (o app ligado e a opção ligada nele)
-    const porApp = Object.groupBy(E.catalogo.filter(c => c.ligada), c => c.nome_app);
+    const porApp = {};  // um laço, não o Object.groupBy: num WebView antigo ele não existe e a tela ficava em branco
+    for (const c of E.catalogo) if (c.ligada) (porApp[c.nome_app] ||= []).push(c);
     // 1.60.0 (o dono: "e opção de retrair ali no app"; "pesquisa rápida aqui também"): cada app é um grupo que fecha pelo nome
     // (o aparelho lembra); a busca filtra as etapas de todos, também dos fechados
     const appsF = rdAppsFechados();
@@ -1324,7 +1325,7 @@
             <button class="btn pri" data-a="ronda-outro" data-r="${esc(r.id)}">${ic('check', 'ic-s')}Salvar</button></div>` : ''}</div></div></div>` : ''}`;
     };
     const H = R.historico || [];
-    const cartoes = !L ? '<section class="card"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:88%"></div></div></section>'
+    const cartoes = !L ? '<section class="card"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:88%"></div></div></section>'
       : !L.length ? '<section class="card"><p class="vazio">Nenhuma ronda disponível: ligue o CorrerIA nos apps.</p></section>'
       : L.map(r => `<section class="card ronda-card" id="ronda-${esc(r.id)}"${bqAttr('rondas', r.nome, r.resumo || '', r.etapas.map(x => `${x.grupo} ${x.titulo || ''}`).join(' '))}>${cab('ronda', esc(r.nome))}
           ${r.resumo ? `<p class="lead">${esc(r.resumo)}</p>` : ''}
