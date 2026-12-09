@@ -11,6 +11,7 @@ Dois servidores (só biblioteca padrão do Python):
   /token); o resto responde 404.
 """
 import base64
+import gzip
 import ipaddress
 import json
 import mimetypes
@@ -20,6 +21,7 @@ import secrets
 import socket
 import ssl
 import threading
+import zlib
 import time
 import urllib.error
 import urllib.parse
@@ -4037,15 +4039,27 @@ class Tela(BaseHTTPRequestHandler):
     def caminho(self):
         return urllib.parse.urlparse(self.path).path
 
-    def enviar(self, status, corpo, tipo="application/json; charset=utf-8"):
+    def enviar(self, status, corpo, tipo="application/json; charset=utf-8", extra=None):
         if isinstance(corpo, (dict, list)):
             corpo = json.dumps(corpo, ensure_ascii=False).encode()
+        cab = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
+               "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
+               "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
+        if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
+            cab["Content-Security-Policy"] = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+        if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+                and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
+            corpo = gzip.compress(corpo, compresslevel=6)
+            cab["Content-Encoding"] = "gzip"
+            cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
-        self.send_header("Cache-Control", "no-store")
+        for k, v in cab.items():
+            self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(corpo)
+        if self.command != "HEAD":
+            self.wfile.write(corpo)
 
     def corpo_json(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -4139,7 +4153,11 @@ class Tela(BaseHTTPRequestHandler):
         tipo = mimetypes.guess_type(arq)[0] or "application/octet-stream"
         if tipo.startswith("text/") or tipo in ("application/javascript", "image/svg+xml"):
             tipo += "; charset=utf-8"
-        return self.enviar(200, dados, tipo)
+        etag = f'W/"{len(dados):x}-{zlib.crc32(dados):x}"'
+        cache = "public, max-age=604800" if arq.endswith((".woff", ".woff2")) else "no-cache"
+        if self.headers.get("If-None-Match") == etag:
+            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag})
+        return self.enviar(200, dados, tipo, {"Cache-Control": cache, "ETag": etag})
 
     def fala(self):
         """POST /api/fala: o microfone da conversa (PCM de 16 kHz, 16 bits, mono, como o Assist) -> {texto}."""

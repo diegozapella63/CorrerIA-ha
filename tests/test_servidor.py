@@ -1757,6 +1757,7 @@ class TestTela(Base):
         self.assertEqual(pedir(self.url + "/api/conversa", "POST", grande)[0], 200, "a conversa leva foto e PDF")
 
     def test_arquivos_da_tela(self):
+        import gzip as _gzip, http.client, urllib.parse
         st, html = pedir(self.url + "/")
         self.assertEqual(st, 200)
         self.assertIn(b"<title>CorrerIA</title>", html)
@@ -1764,6 +1765,27 @@ class TestTela(Base):
             self.assertEqual(pedir(self.url + "/" + arq)[0], 200, arq)
         for ruim in ("/../server.py", "/%2e%2e/server.py", "/nada.js"):
             self.assertEqual(pedir(self.url + ruim)[0], 404, ruim)
+        u = urllib.parse.urlparse(self.url)
+        c = http.client.HTTPConnection(u.hostname, u.port, timeout=5)
+        c.request("GET", "/", headers={"Accept-Encoding": "gzip"})
+        r = c.getresponse()
+        raw = r.read()
+        self.assertEqual(r.status, 200)
+        self.assertEqual(r.getheader("Content-Encoding"), "gzip")
+        self.assertEqual(r.getheader("Vary"), "Accept-Encoding")
+        self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(r.getheader("Referrer-Policy"), "same-origin")
+        self.assertEqual(r.getheader("Cross-Origin-Resource-Policy"), "same-origin")
+        self.assertIn("frame-ancestors 'self'", r.getheader("Content-Security-Policy") or "")
+        self.assertIn("geolocation=()", r.getheader("Permissions-Policy") or "")
+        self.assertIn(b"<title>CorrerIA</title>", _gzip.decompress(raw))
+        etag = r.getheader("ETag")
+        self.assertTrue(etag)
+        c.request("GET", "/", headers={"If-None-Match": etag})
+        r304 = c.getresponse()
+        r304.read()
+        self.assertEqual(r304.status, 304)
+        c.close()
 
     def test_so_pelo_painel(self):
         with mock.patch.object(S, "DEV", False):

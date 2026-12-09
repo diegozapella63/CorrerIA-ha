@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.107.2
+
+- Respostas do servidor mais rápidas e seguras (compressão gzip, cache com ETag/304 e cabeçalhos de segurança).
+- Imagens com dimensões fixas para evitar pulos na tela, mensagens entre janelas conferindo origem, transições suaves e suporte a alto contraste.
+
 ## 1.107.1
 
 - Telas mais rápidas e estáveis: listas longas só desenham o que está na tela, a caixa da Conversa cresce por CSS sem travar a digitação e o tema escuro abre sem clarão.
