@@ -2437,7 +2437,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="voltar"]')
         self.pg.wait_for_selector("#ch-txt")
         self.pg.click('[data-a="mais"]')
-        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Quadros", "Configurações", "Sobre"])
+        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Relatório", "Quadros", "Configurações", "Sobre"])
         self.pg.click('[data-a="tela-rondas"]')
         self.pg.wait_for_selector("#ronda-casa")
         self.assertEqual(self.texto("h1"), "Rondas")
@@ -3308,7 +3308,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.pg.wait_for_selector("#lado .side-nav")
         self.assertEqual(self.texto("#lado .side-brand"), "CorrerIA")
-        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Minhas rondas", "Mais"])
+        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Minhas rondas", "Relatório", "Mais"])
         # 1.70.0 (o dono: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps"): a barra da
         # Conversa larga, com o nome em cada botão; no celular, só o ícone
         self.pg.wait_for_selector("#ch-pri")
