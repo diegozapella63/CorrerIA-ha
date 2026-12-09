@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.107.10
+- Servidor HTTP mais resiliente: fila de conexões ampliada, timeout por conexão, suporte a HEAD, cache de gzip para estáticos, validação de Content-Length, cabeçalhos de segurança em downloads e CSP mais restrita.
+
 ## 1.107.9
 - Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
 

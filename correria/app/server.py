@@ -28,6 +28,7 @@ import urllib.parse
 import urllib.request
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import apps
@@ -1937,6 +1938,7 @@ class Webhook(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("X-Content-Type-Options", "nosniff")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -4023,8 +4025,15 @@ def _ronda_etapa(r, chave_ia, hist, pessoa, canal, cliente):
     return rondas.rotulo(r["id"], eid, r["onde"], r["i"] + 1, len(r["etapas"])), texto, nomes, confirmar, link
 
 
+_gzip = lru_cache(maxsize=64)(lambda corpo: gzip.compress(corpo, compresslevel=6))
+
+
 class Tela(BaseHTTPRequestHandler):
     server_version = "CorrerIA/" + VERSAO
+    timeout = 15
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def log_message(self, fmt, *args):
         if DEV and LOG_HTTP:
@@ -4046,10 +4055,12 @@ class Tela(BaseHTTPRequestHandler):
                "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
                "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
         if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+            cab["Content-Security-Policy"] = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                              "img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob:; "
+                                              "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'")
         if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
                 and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
-            corpo = gzip.compress(corpo, compresslevel=6)
+            corpo = _gzip(corpo) if "ETag" in cab else gzip.compress(corpo, compresslevel=6)
             cab["Content-Encoding"] = "gzip"
             cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
@@ -4062,7 +4073,12 @@ class Tela(BaseHTTPRequestHandler):
             self.wfile.write(corpo)
 
     def corpo_json(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0:
+            raise ValueError("Pedido inválido.")
         if n > (42 * 1024 * 1024 if self.caminho() == "/api/dados/importar" else 22 * 1024 * 1024 if self.caminho() == "/api/conversa"
                 else 1024 * 1024):  # a conversa leva foto ou PDF; o Importar, o .zip do backup
             resto = min(n, 64 * 1024 * 1024)
@@ -4091,14 +4107,8 @@ class Tela(BaseHTTPRequestHandler):
         if p == "/api/dados":  # 1.29.0: os backups da pasta share e as versões anteriores
             return self.enviar(200, dados_estado())
         if p == "/api/dados/exportar":  # o .zip com tudo, para baixar
-            corpo = exportar_zip()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/zip")
-            self.send_header("Content-Disposition", f'attachment; filename="{copias.nome_do_arquivo()}"')
-            self.send_header("Content-Length", str(len(corpo)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            return self.wfile.write(corpo)
+            return self.enviar(200, exportar_zip(), "application/zip",
+                               {"Content-Disposition": f'attachment; filename="{copias.nome_do_arquivo()}"'})
         if p == "/api/conversa/passo":  # 1.27.0: o que a IA está fazendo agora nesta conversa
             return self.enviar(200, {"passo": PASSOS.get("tela:" + pessoa_da_tela(self.headers)[1], "")})
         if p == "/api/lembrancas":  # 1.27.0: o que a casa pediu para a IA lembrar
@@ -4134,13 +4144,8 @@ class Tela(BaseHTTPRequestHandler):
             cor = (qs.get("cor") or ["#FF5A4F"])[0]
             corpo = relatorio.gerar_pdf(dados_r, cor=cor)
             hoje = datetime.now().strftime("%Y-%m-%d")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/pdf")
-            self.send_header("Content-Length", str(len(corpo)))
-            self.send_header("Content-Disposition", f'attachment; filename="correria-rondas-{hoje}.pdf"')
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            return self.wfile.write(corpo)
+            return self.enviar(200, corpo, "application/pdf",
+                               {"Content-Disposition": f'attachment; filename="correria-rondas-{hoje}.pdf"'})
         if p == "/api/conversas":  # 1.61.0: ?q= procura no nome e nas mensagens
             q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q") or [""])[0]
             return self.enviar(200, {"conversas": conversas_tela(pessoa_da_tela(self.headers)[1], q), "busca": q.strip()[:80]})
@@ -4156,12 +4161,17 @@ class Tela(BaseHTTPRequestHandler):
         etag = f'W/"{len(dados):x}-{zlib.crc32(dados):x}"'
         cache = "public, max-age=604800" if arq.endswith((".woff", ".woff2")) else "no-cache"
         if self.headers.get("If-None-Match") == etag:
-            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag})
+            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag, "Vary": "Accept-Encoding"})
         return self.enviar(200, dados, tipo, {"Cache-Control": cache, "ETag": etag})
 
     def fala(self):
         """POST /api/fala: o microfone da conversa (PCM de 16 kHz, 16 bits, mono, como o Assist) -> {texto}."""
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0:
+            return self.enviar(400, {"erro": "Pedido inválido."})
         if n > fala.PCM_MAX:
             resto = min(n, 64 * 1024 * 1024)
             while resto > 0:  # lê e joga fora, para a resposta chegar
@@ -4334,6 +4344,11 @@ def ligar_tunel(ligar):
             log("Túnel: porta fechada")
 
 
+class _ServidorTela(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 128
+
+
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     c = ler_config()  # cria o token de verificação na primeira vez
@@ -4345,8 +4360,7 @@ def main():
     threading.Thread(target=laco_sensores, daemon=True).start()
     cc = certificado()
     log(f"CorrerIA {VERSAO}: tela na porta {PORTA}; webhook e MCP na porta {PORTA_WEBHOOK} ({'https, ' + os.path.basename(cc[0]) if cc else 'http, sem certificado em ' + SSL_DIR})")
-    tela = ThreadingHTTPServer(("0.0.0.0", PORTA), Tela)
-    tela.daemon_threads = True
+    tela = _ServidorTela(("0.0.0.0", PORTA), Tela)
     tela.serve_forever()
 
 
