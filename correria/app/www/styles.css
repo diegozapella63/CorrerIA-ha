@@ -1461,3 +1461,17 @@ p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
   .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
   .skeleton[aria-busy="true"] :is(.skel-bar, .skel-kpi) { forced-color-adjust: none; }
 }
+::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; text-decoration: underline 2px var(--accent); text-underline-offset: 2px; }
+.g-svg, .chart svg { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
+[data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
+.card, .panel { view-transition-scope: all; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
+    :is(.page, main) > :is(.card, .panel) {
+      animation: panel-reveal auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 20%;
+    }
+  }
+}
