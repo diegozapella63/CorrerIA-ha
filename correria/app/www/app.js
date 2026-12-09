@@ -626,7 +626,7 @@
   function carregarAgora(novo) {
     if (agoraLendo) return;
     agoraLendo = true;
-    fetch('api/agora' + (novo ? '?novo=1' : ''), { cache: 'no-store' }).then(ok)
+    fetch('api/agora' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' }).then(ok)
       .then(r => { S.ag = r; S.agEm = Date.now(); })
       .catch(err => { S.ag = S.ag || { paginas: [], apps: [], em_dia: [] }; S.agEm = Date.now(); toast(err.message); })
       .finally(() => { agoraLendo = false; if (naAgora()) render(); });
@@ -2981,7 +2981,7 @@
     S.ch.passo = '';
     if (!liga) return;
     relogioPasso = setInterval(() => {
-      fetch('api/conversa/passo', { cache: 'no-store' }).then(ok).then(r => {
+      fetch('api/conversa/passo', { cache: 'no-store', priority: 'low' }).then(ok).then(r => {
         if (!S.ch.enviando) return;
         S.ch.passo = r.passo || '';
         const e = $('#ch-passo');
