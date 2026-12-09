@@ -1386,12 +1386,11 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .rel-list li.atras .rel-r { color: var(--danger); }
 
 /* Padrões web modernos (Modern Web Guidance): UI, transições, popovers ancorados, containers e skeletons */
-html { scroll-padding-top: 72px; accent-color: var(--accent, #FFB547); }
-@media (min-width: 720px) { html { scrollbar-gutter: stable; } }
-:is(section, .card, .panel, [id], input, select, textarea) { scroll-margin-top: 76px; }
+html { accent-color: var(--accent, #FFB547); }
+:is(input, select, textarea):focus-visible { scroll-margin-top: 20px; }
 h1, h2, h3, .sh-h h2 { text-wrap: balance; }
 p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
-:is(.chip, .pill, .badge, .cnt, .g-n) { text-box: trim-both cap alphabetic; }
+:is(.badge, .cnt, .g-n) { text-box: trim-both cap alphabetic; }
 :is(.page, main) > :is(.card, .panel), .g-panel { container-type: inline-size; container-name: card; }
 @container card (max-width: 340px) { .g-kpis { grid-template-columns: 1fr; } }
 @supports (container-type: scroll-state) {
@@ -1412,7 +1411,6 @@ p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
   html:active-view-transition-type(forward)::view-transition-new(root) { animation-name: vt-slide-from-right; }
   html:active-view-transition-type(backward)::view-transition-old(root) { animation-name: vt-slide-to-right; }
   html:active-view-transition-type(backward)::view-transition-new(root) { animation-name: vt-slide-from-left; }
-  nav.nav, .tabbar, #tabbar { view-transition-name: app-nav; }
   .toast, #toast { transition: opacity 0.16s ease-out, translate 0.16s ease-out; }
   @starting-style { .toast, #toast { opacity: 0; translate: 0 8px; } }
 }
