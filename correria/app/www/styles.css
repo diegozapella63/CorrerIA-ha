@@ -1478,3 +1478,38 @@ p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
     }
   }
 }
+/* Modern Web Guidance: modal scroll-lock, group transitions, contrast-color e scrollability hints */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+.vt-item { view-transition-class: vt-item; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(.vt-item) { animation-duration: 0.22s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes vt-enter { from { opacity: 0; transform: scale(0.96); } }
+  @keyframes vt-exit { to { opacity: 0; transform: scale(0.96); } }
+  ::view-transition-new(.vt-item):only-child { animation: vt-enter 0.2s ease both; }
+  ::view-transition-old(.vt-item):only-child { animation: vt-exit 0.16s ease both; }
+}
+[data-auto-contrast] { --ac-bg: var(--c, var(--accent, #1e8e3e)); background-color: var(--ac-bg); color: #fff; }
+@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+  [data-auto-contrast] { --ac-l: calc(sign(0.45 - y)); color: color(from var(--ac-bg) xyz var(--ac-l) var(--ac-l) var(--ac-l)); }
+}
+@supports (color: contrast-color(red)) {
+  [data-auto-contrast] { color: contrast-color(var(--ac-bg)); }
+}
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.scroll-fade-x { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); }
+@supports (animation-timeline: scroll()) {
+  @keyframes sf-x { 0% { --fade-start: 0px; --fade-end: 24px; } 10%, 90% { --fade-start: 24px; --fade-end: 24px; } 100% { --fade-start: 24px; --fade-end: 0px; } }
+  .scroll-fade-x { animation: sf-x linear both; animation-timeline: scroll(self inline); }
+}
+.scroll-shadow-y { overflow-y: auto; position: relative; }
+@supports (container-type: scroll-state) {
+  .scroll-shadow-y { container-type: scroll-state; }
+  .scroll-shadow-y::before, .scroll-shadow-y::after { content: ""; display: block; position: sticky; left: 0; right: 0; height: 14px; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s; }
+  .scroll-shadow-y::before { top: 0; margin-bottom: -14px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), transparent); }
+  .scroll-shadow-y::after { bottom: 0; margin-top: -14px; background: linear-gradient(to top, rgba(0, 0, 0, 0.14), transparent); }
+  @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
+  @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
+}
