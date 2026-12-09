@@ -1352,3 +1352,34 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .vis-capa-n { font-weight: 600; font-size: 14.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vis-capa small { color: var(--text-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vis-capa.hoje .vis-capa-arte { box-shadow: 0 0 0 3px var(--accent); }
+
+/* 1.107.0: Relatório de rondas */
+.rel-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: center; }
+.rel-tools select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 15px; }
+.rel-hero { position: relative; overflow: hidden; padding-left: 22px; }
+.rel-hero::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--accent); }
+.rel-eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.rel-hero h2 { margin: 0 0 4px; font: 700 22px/1.15 var(--font-d); }
+.rel-sub { margin: 0 0 14px; color: var(--text-2); font-size: 14px; }
+.rel-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 640px) { .rel-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.rel-kpi { padding: 12px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); display: grid; gap: 3px; }
+.rel-kpi b { font: 700 26px/1.05 var(--font-d); font-variant-numeric: tabular-nums; }
+.rel-kpi.perigo b { color: var(--danger); }
+.rel-kpi span { font-size: 13px; color: var(--text-2); }
+.rel-kpi small { font-size: 12px; color: var(--muted); }
+.rel-bars { display: grid; gap: 10px; margin-top: 8px; }
+.rel-bar { display: grid; gap: 5px; }
+.rel-bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14.5px; }
+.rel-bar-top b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-bar-top span { flex: none; font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rel-track { height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
+.rel-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); min-width: 4px; }
+.rel-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
+.rel-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 2px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.rel-list li:first-child { border-top: 0; }
+.rel-list .rel-m { display: grid; gap: 2px; min-width: 0; }
+.rel-list .rel-m b { font-weight: 600; }
+.rel-list .rel-m small { font-size: 13px; color: var(--text-2); }
+.rel-list .rel-r { flex: none; font-size: 13.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rel-list li.atras .rel-r { color: var(--danger); }

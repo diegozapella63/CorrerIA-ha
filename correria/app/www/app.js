@@ -130,6 +130,7 @@
     'calendar-plus': '<path d="M8 2v4M16 2v4M3 10h18M16 19h6M19 16v6"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/>',
     car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
     'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
+    relatorio: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
   };
   IC['shopping-cart'] = IC.cart;
   const ic = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -143,6 +144,7 @@
   const guardada = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
   const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto',
+    rel: { periodo: '30d', ronda: '', dados: null, lendo: false, erro: '' },
     ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '' } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
      CronologIA e no ResolvIA), em todas as telas: o app, Conversa e Mais, as conversas e a versão (pintarLado) */
@@ -154,6 +156,7 @@
     post: (rota, corpo) => fetch('api/' + rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) }).then(ok),
     conversa: () => fetch('api/conversa', { cache: 'no-store' }).then(ok),
     rondas: () => fetch('api/rondas', { cache: 'no-store' }).then(ok),
+    relatorio: qs => fetch('api/relatorio' + (qs ? '?' + qs : ''), { cache: 'no-store' }).then(ok),
     conversas: () => fetch('api/conversas', { cache: 'no-store' }).then(ok),
   };
   async function ok(r) {
@@ -553,9 +556,65 @@
     // linha da barra lateral é a escolha da ronda (Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
     const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
     return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
-      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, no chat ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
+  }
+
+  /* ---------- 1.107.0: Relatório das rondas (tela + Baixar PDF) */
+  const REL_PERIODOS = [['7d', 'Últimos 7 dias'], ['30d', 'Últimos 30 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90d', 'Últimos 3 meses'], ['tudo', 'Todo o histórico']];
+  function relatorioQuery() {
+    const q = new URLSearchParams();
+    q.set('periodo', S.rel.periodo || '30d');
+    if (S.rel.ronda) q.set('ronda', S.rel.ronda);
+    const hex = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    if (/^#[0-9a-f]{6}$/i.test(hex)) q.set('cor', hex);
+    return q.toString();
+  }
+  function carregarRelatorio(forcar) {
+    const qs = relatorioQuery();
+    if (!forcar && S.rel.qs === qs && (S.rel.dados || S.rel.lendo)) return;
+    S.rel.qs = qs; S.rel.lendo = true; S.rel.erro = '';
+    if (S.tela === 'relatorio') render();
+    api.relatorio(qs).then(r => { if (S.rel.qs === qs) { S.rel.dados = r; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } })
+      .catch(err => { if (S.rel.qs === qs) { S.rel.erro = err.message; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } });
+  }
+  function telaRelatorio() {
+    const d = S.rel.dados, opcoes = (d && d.opcoes) || [], qs = relatorioQuery();
+    const filtros = `<section class="card"><div class="rel-tools">
+      <select id="rel-periodo" aria-label="Período">${REL_PERIODOS.map(([k, l]) => `<option value="${k}"${S.rel.periodo === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="rel-ronda" aria-label="Ronda"><option value=""${!S.rel.ronda ? ' selected' : ''}>Todas as rondas</option>${opcoes.map(o => `<option value="${esc(o.id)}"${S.rel.ronda === o.id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>
+      <a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a>
+    </div></section>`;
+    let corpo = '';
+    if (S.rel.erro) corpo = `<section class="card"><p class="vazio">${esc(S.rel.erro)}</p></section>`;
+    else if (!d || S.rel.lendo) corpo = '<section class="card"><p class="vazio">Montando relatório das rondas…</p></section>';
+    else {
+      const r = d.resumo;
+      const barras = (id, icone, titulo, lista) => {
+        if (!lista.length) return '';
+        const mx = Math.max(1, ...lista.map(x => x.vezes));
+        return `<section class="card" id="${id}">${cab(icone, titulo)}<div class="rel-bars">${lista.map(x => `<div class="rel-bar">
+          <div class="rel-bar-top"><b>${esc(x.nome)}</b><span>${x.vezes}x${x.ultima ? ` · ${esc(x.ultima.slice(0, 10))}` : ''}</span></div>
+          <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round((x.vezes / mx) * 100))}%"></i></div></div>`).join('')}</div></section>`;
+      };
+      corpo = `<section class="card rel-hero">
+        <p class="rel-eyebrow">CorrerIA · Relatório de rondas</p>
+        <h2>${esc(d.ronda_nome)} · ${esc(d.periodo.label)}</h2>
+        <p class="rel-sub">${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)}</p>
+        <div class="rel-kpis">
+          <div class="rel-kpi"><b>${r.feitas}</b><span>Rondas feitas</span><small>${r.perguntas} etapas</small></div>
+          <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><b>${r.atrasadas}</b><span>Atrasadas</span><small>${r.atrasadas ? 'precisam de atenção' : 'tudo em dia'}</small></div>
+          <div class="rel-kpi"><b>${r.em_dia}</b><span>Em dia</span><small>rondas configuradas</small></div>
+          <div class="rel-kpi"><b>${r.comodos}</b><span>Cômodos</span><small>checados no período</small></div>
+        </div></section>
+        ${d.atrasadas.length ? `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} dias</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>` : ''}
+        ${barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda)}
+        ${barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)}
+        ${d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : ''}
+        ${d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}`;
+    }
+    return `${topoTela('Relatório', lateral() ? '' : 'Mais')}${filtros}${corpo}`;
   }
 
   /* ---------- 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os
@@ -2460,11 +2519,12 @@
     const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
     // 1.63.2 (o dono: "No modo grande já aparece na barra lateral a rondas então pode tirar do topo da tela na direita"): o ponto dos atrasados vem para cá
     const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Minhas rondas: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'atrasada' : 'atrasadas'}"` : ''}>${ic('ronda')}<span>Minhas rondas</span></button>` : '';
+    const rel = comRondas ? link('relatorio', 'Relatório', 'relatorio', t === 'relatorio') : '';
     // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
     el.innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></button>
-      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha : !!t)}</nav>
+      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>
       <div class="side-lista" id="lado-corpo">${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
@@ -2591,7 +2651,7 @@
     aplicarCor();
     if (S.tela) $('#app').style.paddingBottom = '';
     const focoApp = !ativo && teclado() ? focoDe($('#app')) : null;  // 1.63.0: um botão com o foco do teclado continua com ele
-    $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'quadros' ? telaQuadros(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaRondas(e) : S.tela === 'mais' ? telaMais() : S.tela === 'agora' ? telaAgora(e, false) : !iaOn(e) ? telaAgora(e, true) : S.tela === 'conversas' ? telaConversas() : conversa(e);
+    $('#app').innerHTML = S.cheia && !S.aberta ? (cabPainel() ? '' : trilho()) : S.tela === 'opcoes' ? opcoes(e) : S.tela === 'sobre' ? sobre(e) : S.tela === 'rondas' ? telaRondas(e) : S.tela === 'relatorio' ? telaRelatorio() : S.tela === 'quadros' ? telaQuadros(e) : S.tela === 'ronda-escolha' ? telaEscolhaRonda() : S.tela === 'ronda-editor' ? telaRondas(e) : S.tela === 'mais' ? telaMais() : S.tela === 'agora' ? telaAgora(e, false) : !iaOn(e) ? telaAgora(e, true) : S.tela === 'conversas' ? telaConversas() : conversa(e);
     pintarJanela(e);  // 1.54.0: a janela por cima da tela
     pintarAdd();  // 1.86.0: o menu do Adicionar (fora do #app)
     aplicarBuscas();  // 1.60.0: a busca rápida filtra o que acabou de ser desenhado
@@ -3406,6 +3466,8 @@
       enviarConversa('Desfazer', null, true);
     } else if (a === 'tela-rondas') {
       abrirTela('rondas'); carregarRondas(); carregarEditor();
+    } else if (a === 'tela-relatorio') {
+      abrirTela('relatorio'); carregarRelatorio(true);
     } else if (a === 'tela-quadros') {  // 1.60.0
       abrirTela('quadros');
     } else if (a === 'quadros-ligar') {  // 1.60.0: os Quadros ligam e desligam
@@ -3418,6 +3480,7 @@
       abrirTela(a);
     } else if (a === 'lado-ir') {  // 1.8.0: Conversa e Mais, na barra lateral
       abrirTela(el.dataset.v);
+      if (el.dataset.v === 'relatorio') carregarRelatorio(true);
     } else if (a === 'tema') {
       S.tema = el.dataset.v; guardar('correria-tema', S.tema); aplicarTema(); render();
     } else if (a === 'cor') {  // escolher uma cor desliga a Cor do dia; vale para a casa toda
@@ -3634,6 +3697,8 @@
   });
   document.addEventListener('change', async ev => {
     const el = ev.target;
+    if (el.id === 'rel-periodo') { S.rel.periodo = el.value; carregarRelatorio(true); return; }
+    if (el.id === 'rel-ronda') { S.rel.ronda = el.value; carregarRelatorio(true); return; }
     if (el.id === 'ch-arquivo' || el.id === 'ch-foto' || el.id === 'ch-galeria') {  // as fotos ou o PDF da conversa
       const fs = Array.from(el.files || []);
       el.value = '';

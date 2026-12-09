@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.107.0
+
+- **Relatório das rondas (com PDF)**: nova tela **Relatório** (na barra lateral no computador e em **Mais › Relatório** no celular) com resumo das rondas feitas, atrasadas, em dia e cômodos checados; filtros por período (*7 dias*, *30 dias*, *Este mês*, *Mês passado*, *3 meses* ou *Tudo*) e por ronda; gráficos por ronda, por cômodo e por pessoa; histórico detalhado e botão **Baixar PDF**.
+
 ## 1.106.1
 
 - **Conversa com foto e contexto**: ao mandar uma foto junto com uma legenda curta (como «Adiciona na cozinha»), a mensagem já vai marcada com o arquivo e o histórico mostra qual app respondeu antes, evitando que a IA ignore a foto ou misture perguntas (como «Qual o valor dele?») com o botão **Sim**.

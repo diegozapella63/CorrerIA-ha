@@ -33,6 +33,7 @@ import casa
 import dados as copias  # com outro nome: aqui «dados» é nome de variável em vários lugares
 import fala
 import ferramentas
+import relatorio
 import haws
 import ia
 import memoria_ia
@@ -3894,6 +3895,18 @@ def pessoas_do_aviso(usuario):
         return {"erro": "Não consegui ver as pessoas da casa."}
 
 
+def relatorio_rondas_dados(pessoa, periodo="30d", ronda_id=""):
+    """1.107.0: dados do relatório das rondas (histórico, atrasadas, por ronda, por cômodo e por pessoa)."""
+    disps = rondas_disponiveis(pessoa) if FERR.tem() else []
+    atras = atrasadas_todas(disps)
+    c = ler_config()
+    nomes = {rid: r.get("nome") or rid for rid, r in rondas.RONDAS.items()}
+    return relatorio.dados_relatorio(
+        historico_rondas(), disps, atras, prazos=c.get("ronda_prazos"), nomes_rondas=nomes,
+        periodo=periodo or "30d", ronda_id=ronda_id or "",
+    )
+
+
 def rondas_estado(chave, pessoa=None, listar=False):
     """{ativa: a ronda em andamento ou None, rondas: as que dá para fazer (só com listar: chama o InventarIA)}."""
     r = RONDAS_ATIVAS.get(chave)
@@ -4096,6 +4109,24 @@ class Tela(BaseHTTPRequestHandler):
         if p == "/api/rondas":  # 1.18.0: as rondas que dá para fazer agora (os cômodos vêm do InventarIA)
             pessoa, chave = pessoa_da_tela(self.headers)
             return self.enviar(200, dict(rondas_estado(chave, pessoa, listar=True), aviso=pessoas_do_aviso(self.headers.get("X-Remote-User-Id") or "")))
+        if p in ("/api/relatorio", "/api/relatorio.pdf"):  # 1.107.0: relatório das rondas (JSON e PDF)
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            periodo = (qs.get("periodo") or ["30d"])[0]
+            ronda_id = (qs.get("ronda") or [""])[0]
+            pessoa = pessoa_da_tela(self.headers)[0]
+            dados_r = relatorio_rondas_dados(pessoa, periodo=periodo, ronda_id=ronda_id)
+            if p == "/api/relatorio":
+                return self.enviar(200, dados_r)
+            cor = (qs.get("cor") or ["#FF5A4F"])[0]
+            corpo = relatorio.gerar_pdf(dados_r, cor=cor)
+            hoje = datetime.now().strftime("%Y-%m-%d")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.send_header("Content-Disposition", f'attachment; filename="correria-rondas-{hoje}.pdf"')
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return self.wfile.write(corpo)
         if p == "/api/conversas":  # 1.61.0: ?q= procura no nome e nas mensagens
             q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q") or [""])[0]
             return self.enviar(200, {"conversas": conversas_tela(pessoa_da_tela(self.headers)[1], q), "busca": q.strip()[:80]})
