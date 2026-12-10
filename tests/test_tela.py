@@ -24,6 +24,16 @@ TOKEN = "EAAtoken-de-teste-0000-1234"
 RESPOSTA = ".ch-msg.ia .ch-bolha:not(.ch-pensando)"  # a resposta (o "pensando" também é uma bolha da IA)
 
 
+def sem_csp(nav):
+    """Os testes de comportamento abrem as páginas sem a CSP do app (o bypass_csp do Playwright): o wait_for_function monta
+    a espera dentro da página com o new Function, que o script-src 'self' recusa (1.107.10). Quem passa bypass_csp=False
+    tem a CSP valendo: o test_a_csp_nao_recusa_nada abre as telas assim."""
+    for nome in ("new_page", "new_context"):
+        orig = getattr(nav, nome)
+        setattr(nav, nome, lambda *a, _o=orig, **kw: _o(*a, **{"bypass_csp": True, **kw}))
+    return nav
+
+
 # 1.10.0: as 6 perguntas prontas com o GerencIA ligado
 G6 = ["Quanto gastei este mês?", "O que vence esta semana?", "Qual é o meu patrimônio hoje?", "Quais contas faltam pagar este mês?", "Quanto sobrou este mês?", "Quanto rende a carteira por mês?"]
 
@@ -41,7 +51,7 @@ class Tela(unittest.TestCase):
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.url = f"http://127.0.0.1:{cls.srv.server_address[1]}/"
         cls.pw = sync_playwright().start()
-        cls.nav = cls.pw.chromium.launch()
+        cls.nav = sem_csp(cls.pw.chromium.launch())
 
     @classmethod
     def tearDownClass(cls):
@@ -1985,7 +1995,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
           <div class="jan"><input id="antes"><div class="g" role="group">""" + "".join(f'<button id="b{i}">{i}</button>' for i in range(1, 8))
                        + """</div><input id="depois"></div>""")
         pg.add_script_tag(path=os.path.join(os.path.dirname(__file__), "..", "correria", "app", "www", "teclas.js"))
-        pg.evaluate("tecladoComputador({raiz: () => document, janelas: '.jan', grupos: '.g'})")
+        # o void: o tecladoComputador devolve a função que desliga (1.107.11), e o evaluate do Playwright chama a função que
+        # um texto devolve; sem ele, as teclas eram desligadas logo depois de ligar
+        pg.evaluate("void tecladoComputador({raiz: () => document, janelas: '.jan', grupos: '.g'})")
         foco = lambda: pg.evaluate("document.activeElement.id")
         pg.focus("#b2")
         passos = []
@@ -2015,7 +2027,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             <button class="btn pri" onclick="window.feito.push('salvar:' + window.mudou)">Salvar</button></div>""")
         pg.evaluate("window.feito = []")
         pg.add_script_tag(path=os.path.join(os.path.dirname(__file__), "..", "correria", "app", "www", "teclas.js"))
-        pg.evaluate("tecladoComputador({raiz: () => document, janelas: '.jan:not([hidden])', adicionar: '#mais'})")
+        pg.evaluate("void tecladoComputador({raiz: () => document, janelas: '.jan:not([hidden])', adicionar: '#mais'})")
         feito = lambda: pg.evaluate("window.feito")
         pg.keyboard.press("F2")
         self.assertEqual(feito(), ["mais"], "o F2 toca no Adicionar")
@@ -2609,7 +2621,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
     def test_falar(self):
         """O microfone da conversa (um microfone de mentira do Chromium): com a caixa vazia, o botão redondo é o Falar;
         ouvindo, fica vermelho com o Pronto e o Cancelar no lugar da câmera; o Pronto manda o que foi entendido."""
-        nav = self.pw.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
+        nav = sem_csp(self.pw.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]))
         self.addCleanup(nav.close)
         self.publicar_app()
         for tema, w in (("dark", 390), ("light", 320)):
@@ -2789,7 +2801,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
     def test_tirar_foto(self):
-        nav = self.pw.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
+        nav = sem_csp(self.pw.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]))
         self.addCleanup(nav.close)
         self.publicar_app()
         self.pg = nav.new_page(viewport={"width": 390, "height": 844})
@@ -3078,6 +3090,30 @@ parent.postMessage({painel: 'pronto'}, location.origin);
                           "0.15.0: o áudio na aba do WhatsApp, escrito por extenso")
             self.assertIn("Certificado fullchain.pem · porta 8443", self.texto("#webhook"))
             self.assertRegex(self.texto("#webhook"), r"A Meta confirmou o endereço hoje às \d\d:\d\d\.")
+
+    def test_a_csp_nao_recusa_nada(self):
+        """A CSP do app valendo (os outros testes abrem sem ela, sem_csp): a Conversa, o Mais e cada aba das Configurações
+        abrem sem nenhum script, estilo ou pedido recusado (o securitypolicyviolation) e sem erro na página."""
+        self.publicar_app()
+        pg = self.nav.new_page(viewport={"width": 390, "height": 844}, bypass_csp=False)
+        self.addCleanup(pg.close)
+        pg.set_default_timeout(8000)
+        erros = []
+        pg.on("pageerror", lambda e: erros.append(str(e)))
+        pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and erros.append(m.text))
+        pg.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true)")
+        r = pg.goto(self.url)
+        self.assertIn("script-src 'self'", r.headers.get("content-security-policy", ""), "a página tem a CSP")
+        pg.wait_for_selector("#ch-txt")
+        self.pg = pg
+        self.opcoes()
+        abas = pg.eval_on_selector_all(".abas [data-v]", "bs => bs.map((b) => b.dataset.v)")
+        self.assertGreaterEqual(len(abas), 4)
+        for aba in abas:
+            pg.click(f'.abas [data-v="{aba}"]')
+            pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
+        self.assertEqual(pg.evaluate("window.__csp"), [], "nada recusado pela CSP")
+        self.assertEqual(erros, [], "nenhum erro na página")
 
     def test_tema_claro_e_escuro(self):
         self.abrir("light")
