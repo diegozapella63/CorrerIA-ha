@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.107.14
+
+- **Desligado**, ao lado dos apps, lê melhor; a caixa da pergunta da Conversa tem nome para o leitor de tela.
+- O **Voltar** e as escolhas de tempo têm a altura dos outros botões.
+- Os botões verdes (como o **Criar backup**) e os laranja (como o **Adicionar**) ficaram um pouco mais escuros: o texto branco lê melhor.
+- O contorno que mostra onde está o teclado (Tab) aparece bem em qualquer fundo, e os textos pequenos em cinza e a versão no pé das Configurações ficaram mais escuros.
+- No computador, o título de cada tela ficou menor.
+- Integrações: o Google AI Studio avisa que o site é em inglês.
+
 ## 1.107.13
 
 - **Versões anteriores**: ficam as 3 automáticas e as 3 de antes (de importar, restaurar ou começar do zero) mais recentes. Antes, meia hora de uso tirava a cópia de antes de importar.

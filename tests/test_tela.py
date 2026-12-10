@@ -1685,7 +1685,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # 1.64.0 (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja"): a Nova
         # ronda no fim da lista, cheia em laranja (o PADROES.md, «Nova e Adicionar em laranja»)
         self.assertEqual((nova.inner_text().strip(), nova.get_attribute("class")), ("Nova ronda", "btn nova"), "a Nova ronda no fim da lista, em laranja")
-        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#ronda-suas [data-a=\"rd-editar\"]')).backgroundColor"), "rgb(217, 72, 15)", "o laranja da família (#d9480f)")
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#ronda-suas [data-a=\"rd-editar\"]')).backgroundColor"), "rgb(200, 60, 10)", "o laranja da família (#c83c0a)")
         self.assertEqual(self.pg.locator("[data-a='rd-avancado']").count(), 0, "1.36.0: o Modo avançado fica em Configurações › Opções")
 
         def avancado(ligado):  # Mais › Configurações › Opções › Rondas › Modo avançado, e de volta às Rondas
@@ -2019,7 +2019,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
         pg.set_default_timeout(8000)
         self.addCleanup(pg.close)
-        pg.set_content("""<style>.pri{background:#1e8e3e;color:#fff} .out{background:#fff}</style>
+        pg.set_content("""<style>.pri{background:#1a7f37;color:#fff} .out{background:#fff}</style>
           <button id="mais" class="add" onclick="window.feito.push('mais')">+</button>
           <section class="card"><input id="frase"><button class="btn out" onclick="window.feito.push('cancelar')">Cancelar</button>
             <button class="btn pri" onclick="window.feito.push('memoria')">Adicionar na memória</button></section>
@@ -3469,7 +3469,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.abrir()
             self.opcoes("apps")
             notas = self.pg.locator("#uso .uso-nota")
-            self.assertEqual(notas.all_inner_texts(), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage; o saldo dos créditos, em Billing.",
+            self.assertEqual(notas.all_inner_texts(), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.",
                                                       "Claude: consumo e custo no Claude Console; o saldo dos créditos, em Billing."])
             links = self.pg.eval_on_selector_all("#uso .uso-nota a", "els => els.map(a => [a.textContent, a.href, a.target, a.rel])")
             self.assertEqual(links, [["Google AI Studio", "https://aistudio.google.com/", "_blank", "noopener noreferrer"],
@@ -3485,7 +3485,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             S.salvar_config({"ia_entidade": ""})
             self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
             self.pg.wait_for_function("document.querySelector('#uso .uso-nota a')")
-            self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage; o saldo dos créditos, em Billing."])
+            self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing."])
 
     def test_os_sites_abrem_num_toque(self):
         """1.14.0: onde a tela fala de um site (o painel da Meta, a Cloudflare), o nome abre o site."""
@@ -3618,7 +3618,7 @@ h2 span{flex:1}#x{width:40px;height:40px;border:0;border-radius:50%;background:#
 label{display:block;margin:14px 0 6px;color:#5b616b;font-size:14px}input{width:100%;height:50px;box-sizing:border-box;padding:0 14px;
 border:1px solid #cfd4dc;border-radius:12px;font:inherit;background:#fff}.chips{display:flex;gap:8px;flex-wrap:wrap}.chips b{padding:12px 16px;
 border:1px solid #cfd4dc;border-radius:12px;font-weight:500}.chips b.on{background:#2f6fd8;border-color:#2f6fd8;color:#fff}
-#salvar{margin-top:26px;width:100%;height:50px;border:0;border-radius:12px;background:#1e8e3e;color:#fff;font:600 16px system-ui,sans-serif}
+#salvar{margin-top:26px;width:100%;height:50px;border:0;border-radius:12px;background:#1a7f37;color:#fff;font:600 16px system-ui,sans-serif}
 #pergunta{display:none;margin:16px 0 0;font-weight:600}</style></head><body><div class="j">
 <h2><i></i><span id="titulo">Novo item</span><button id="x" aria-label="Fechar">✕</button></h2>
 <label for="nome">Nome</label><input id="nome" placeholder="O que é">
@@ -3703,7 +3703,7 @@ if (tipo !== 'consumivel') {
             const o = b && [...b.parentElement.querySelectorAll('.bt-icone')].find(x => x !== b && !x.classList.contains('on'));
             const cs = b && getComputedStyle(b);
             return !!o && cs.backgroundColor === getComputedStyle(o).backgroundColor && cs.color === getComputedStyle(o).color
-              && cs.backgroundColor !== 'rgb(217, 72, 15)'; }""")
+              && cs.backgroundColor !== 'rgb(200, 60, 10)'; }""")
 
     def test_1_86_o_menu_do_adicionar(self):
         """O Adicionar ao lado do Tela cheia, na cor do app e com o nome no computador; o menu com os apps da família (os que podem

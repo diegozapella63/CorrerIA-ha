@@ -36,7 +36,7 @@ class Foco(unittest.TestCase):
 
     def test_o_contorno_so_com_o_teclado(self):
         css = ler("styles.css")
-        self.assertIn(":focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }", css)
+        self.assertIn(":focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }", css)
         self.assertIn('html:not([data-foco="teclado"]) :focus-visible,\nhtml:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }', css)
         self.assertRegex(css, r"\.linha:focus-visible, \.conv:focus-visible, \.conv-abrir:focus-visible, \.side-link:focus-visible[^{]*\{ outline-offset: -2px; \}")
         self.assertIn('html[data-foco="teclado"] .ss-opt:focus-visible{background:var(--ss-soft2)}', ler("selectsheet.js"))

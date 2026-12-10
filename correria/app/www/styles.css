@@ -27,7 +27,7 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
-  --text: #121820; --text-2: #3d4754; --muted: #667180;
+  --text: #121820; --text-2: #3d4754; --muted: #5f6977;
   --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f;
   --accent-text: var(--accent-ink, color-mix(in srgb, var(--accent) 50%, #000));
   --bolha: #e3f3e6;
@@ -41,7 +41,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 button:disabled { opacity: .45; cursor: default; }
 a { color: var(--accent-text); }
 svg { display: block; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .ic { width: 22px; height: 22px; flex: none; }
 .ic-s { width: 17px; height: 17px; flex: none; }
 
@@ -70,7 +70,7 @@ body[data-tela="conversa"]:not(.cheia) .cab { position: sticky; top: 0; z-index:
 .sync { margin-bottom: 18px; }
 .cab-tela { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 18px; }
 .cab-tela h1 { margin: 0; font: 700 34px/1.05 var(--font-d); }
-.voltar { display: inline-flex; align-items: center; gap: 2px; margin-left: -6px; padding: 6px 8px 6px 2px; color: var(--accent-text); font: 600 15px var(--font); border-radius: 10px; }
+.voltar { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin-left: -6px; padding: 6px 8px 6px 2px; color: var(--accent-text); font: 600 15px var(--font); border-radius: 10px; }
 .voltar:active { background: var(--card-2); }
 .eyebrow { margin: 0; font: 600 12px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .brand { font: 600 21px/1 var(--font-d); letter-spacing: 0; text-transform: none; color: var(--text); }
@@ -154,10 +154,10 @@ textarea.inp { resize: vertical; min-height: 84px; }
 .copiar.pilha { display: grid; gap: 8px; } /* o caminho do Atalho na largura toda (inteiro também em 320 px), o Copiar embaixo */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1px solid var(--line-2); background: var(--card-2); color: var(--text); min-height: 48px; }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
-.btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+.btn.pri { background: var(--acao, #1a7f37); border-color: transparent; color: #fff; font-weight: 600; }
 /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
-   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
-button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c83c0a, fora da paleta */
+button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; color: #fff; font-weight: 600; }
 /* 1.54.0 (PADROES.md: "o certo é ter cor só na parte importante"): o contorno na cor das linhas, o texto na cor do texto;
    só o .pri é cheio na cor do app. O que apaga, em vermelho */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
@@ -431,7 +431,7 @@ ul.zips .dados-conf { flex-basis: 100%; }
 .ch-ed-dobra .dobra-ic { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
 .ch-ed-dobra .dobra-ic .ic-s { color: var(--muted); }
 .ch-ed-dobra[aria-expanded="false"] .dobra-ic { transform: none; }
-.ch-ed-dobra:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+.ch-ed-dobra:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .ch-ed-modelo { width: 100%; border: 1.5px dashed color-mix(in srgb, var(--card) 80%, var(--text)); background: none; font: inherit; text-align: left; cursor: pointer; }
 .ch-ed-mais-ic { width: 40px; height: 40px; flex: none !important; display: grid; place-items: center; color: var(--accent-text, var(--accent)); }
 .ch-ed-x { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
@@ -486,8 +486,8 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .cam-lado { display: flex; align-items: center; min-width: 0; }
 .cam-lado:last-child { justify-content: flex-end; }
 .cam-ult { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; border: 2px solid #fff; }
-.cam-n { margin-left: -14px; margin-top: -40px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center; background: var(--acao, #1e8e3e); color: #fff; font-size: 13px; }
-.cam-pronto { display: inline-flex; align-items: center; gap: 6px; height: 50px; padding: 0 18px; border-radius: 25px; background: var(--acao, #1e8e3e); color: #fff; font-weight: 600; font-size: 15px; }
+.cam-n { margin-left: -14px; margin-top: -40px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center; background: var(--acao, #1a7f37); color: #fff; font-size: 13px; }
+.cam-pronto { display: inline-flex; align-items: center; gap: 6px; height: 50px; padding: 0 18px; border-radius: 25px; background: var(--acao, #1a7f37); color: #fff; font-weight: 600; font-size: 15px; }
 .ch-mais { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1.5px dashed var(--line-2); background: transparent; color: var(--accent-text); font-size: 14px; font-weight: 600; cursor: pointer; }
 .cam-disparo { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; }
 .cam-disparo span { width: 60px; height: 60px; border-radius: 50%; background: var(--accent); transition: transform .1s; }
@@ -531,7 +531,7 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
 .uso-bar i { display: block; width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .45; transition: opacity .15s; }
 .uso-bar[aria-pressed="true"] i { opacity: 1; }
-.uso-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.uso-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
@@ -616,7 +616,7 @@ select.inp { appearance: none; -webkit-appearance: none; padding-right: 42px; co
 .card.fechada > .rot .dobra-ic { transform: none; }
 .card.fechada > :not(.rot) { display: none !important; }
 .card.fechada > .rot { margin-bottom: 0; }
-.rot[data-dobra]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+.rot[data-dobra]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .sub-box .mudancas { margin-top: 14px; }
 .sub-box .mudancas > .btn { margin-top: 10px; }
 
@@ -689,7 +689,7 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 }
 /* 1.5.0: Configurações › Opções › Tela cheia: o tempo para a Conversa recolher sozinha (quatro botões iguais, lado a lado) */
 .chips-tempo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.chips-tempo .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border-radius: 12px; font-weight: 600; white-space: nowrap; }
+.chips-tempo .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 50px; padding: 10px 6px; border-radius: 12px; font-weight: 600; white-space: nowrap; }
 .chips-tempo .chip.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .chips-tempo .chip.on > .ic-s { color: inherit; }
 .dica { display: block; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
@@ -1110,7 +1110,7 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .qd-bloco { border-top: 1px solid var(--linha, color-mix(in srgb, currentColor 14%, transparent)); padding-top: 4px; }
 .qd-bloco + .qd-bloco { margin-top: 6px; }
 .qd-bloco-h { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.qd-bloco-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.qd-bloco-h:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 10px; }
 .qd-bloco-ic { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .qd-bloco-ic svg { width: 20px; height: 20px; }
 .qd-bloco-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -1206,7 +1206,7 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 
 /* 1.63.0: no computador, o foco do teclado aparece nos botões e nas escolhas; a janela com o foco, sem contorno */
 .janela:focus { outline: none; }
-.janela button:focus-visible, .janela [role="radio"]:focus-visible, #app button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.janela button:focus-visible, .janela [role="radio"]:focus-visible, #app button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 
 /* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
