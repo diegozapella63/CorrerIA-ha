@@ -168,7 +168,7 @@ Em **Configurações › Dados**:
 - **Exportar** baixa um arquivo .zip com tudo o que o CorrerIA guarda: as configurações, o token da Meta, a chave secreta, as IAs conectadas, as conversas, as rondas e o Uso da IA (a Memória da IA não vai: é de todos os apps e fica na pasta share). Quem tem esse arquivo tem a sua conta do WhatsApp Business: guarde como uma senha.
 - **Backup na pasta share**: o **Criar backup** grava o mesmo arquivo em `share/correria/backups` (os 10 últimos); o **Ver backups** abre a lista, cada um com a data, o tamanho e o **Restaurar**.
 - **Importar**: o **Escolher arquivo** troca tudo o que há agora pelo arquivo escolhido.
-- **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3 mais recentes). O **Ver versões** abre a lista, com o porquê de cada uma e o **Restaurar**.
+- **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3 automáticas e as 3 de antes mais recentes: uma cópia automática nunca tira a de antes de uma mudança). O **Ver versões** abre a lista, com o porquê de cada uma e o **Restaurar**.
 - **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas e as que você criou) e o Uso da IA. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
 
 O **Backup na pasta share** também sai pela conversa («faz um backup do CorrerIA»). Restaurar, importar e começar do zero, só aqui.

@@ -107,7 +107,8 @@ def nome_do_arquivo(agora=None, motivo=""):
 
 
 def guardar(pasta, dados, maximo, agora=None, motivo=""):
-    """Grava um .zip em pasta (só do dono) e fica com os `maximo` mais novos. Devolve o nome."""
+    """Grava um .zip em pasta (só do dono) e fica com os `maximo` mais novos do mesmo jeito: os automáticos (sem motivo) e os
+    de antes de uma mudança (com motivo) contam à parte, e uma cópia automática nunca tira a de antes. Devolve o nome."""
     os.makedirs(pasta, exist_ok=True)
     nome = nome_do_arquivo(agora, motivo)
     caminho = os.path.join(pasta, nome)
@@ -118,7 +119,8 @@ def guardar(pasta, dados, maximo, agora=None, motivo=""):
         os.fsync(f.fileno())
     os.chmod(tmp, 0o600)
     os.replace(tmp, caminho)
-    for velho in [x["nome"] for x in listar(pasta)][maximo:]:
+    de_antes = bool(motivo)
+    for velho in [x["nome"] for x in listar(pasta) if bool(NOME_RE.match(x["nome"]).group(3)) == de_antes][maximo:]:
         _tirar(os.path.join(pasta, velho))
     return nome
 

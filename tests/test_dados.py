@@ -78,7 +78,7 @@ class TestZip(unittest.TestCase):
         pasta = os.path.join(self.dir, "b")
         nomes = [D.guardar(pasta, b"zip%d" % i, 3, agora=1795000000 + i * 60, motivo="zero" if i == 4 else "") for i in range(5)]
         lista = D.listar(pasta)
-        self.assertEqual([x["nome"] for x in lista], nomes[:1:-1], "ficam os 3 mais novos, o mais novo primeiro")
+        self.assertEqual([x["nome"] for x in lista], nomes[:0:-1], "ficam os 3 automáticos mais novos e a de antes, o mais novo primeiro")
         self.assertEqual((lista[0]["motivo"], lista[1]["motivo"], lista[0]["tamanho"]), ("antes de começar do zero", "", 4))
         self.assertRegex(lista[0]["em"], r"^2026-\d\d-\d\dT\d\d:\d\d:\d\d$")
         self.assertEqual(oct(os.stat(os.path.join(pasta, nomes[-1])).st_mode & 0o777), "0o600", "só do dono: leva o token e a chave")
@@ -92,11 +92,17 @@ class TestZip(unittest.TestCase):
         self.assertTrue(all(t.endswith(".tmp") for t in tmps) and not any(n.endswith(".tmp") for n in os.listdir(pasta)))
         self.assertEqual(D.abrir(pasta, nomes[-1]), b"b")
         open(os.path.join(pasta, "estranho.zip"), "w").close()
-        self.assertEqual(len(D.listar(pasta)), 3)
+        self.assertEqual(len(D.listar(pasta)), 4)
         for ruim in ("../config.json", "estranho.zip", nomes[0], ""):
             with self.assertRaisesRegex(D.ErroDados, "Não achei esse backup"):
                 D.abrir(pasta, ruim)
         self.assertEqual(D.listar(os.path.join(self.dir, "nao-existe")), [])
+        # a revisão completa de 9/12: as automáticas não tiram as de antes, e as de antes ficam nas 3 mais novas delas
+        pasta = os.path.join(self.dir, "v")
+        antes = [D.guardar(pasta, b"x", 3, agora=1795000000 + i, motivo=m) for i, m in enumerate(("zero", "importar", "restaurar", "zero"))]
+        autos = [D.guardar(pasta, b"x", 3, agora=1795000100 + i) for i in range(5)]
+        ficou = {x["nome"] for x in D.listar(pasta)}
+        self.assertEqual(ficou, set(antes[1:]) | set(autos[2:]))
         self.assertRegex(D.nome_do_arquivo(), r"^correria-\d{4}-\d\d-\d\d-\d{6}\.zip$")
 
 

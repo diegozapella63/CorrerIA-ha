@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.107.13
+
+- **Versões anteriores**: ficam as 3 automáticas e as 3 de antes (de importar, restaurar ou começar do zero) mais recentes. Antes, meia hora de uso tirava a cópia de antes de importar.
+
 ## 1.107.12
 
 - Trocar de conversa enquanto a IA responde não mistura mais as conversas: a resposta fica na conversa em que você perguntou.
