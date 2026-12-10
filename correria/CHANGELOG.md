@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.107.12
+
+- Trocar de conversa enquanto a IA responde não mistura mais as conversas: a resposta fica na conversa em que você perguntou.
+- Quando um app demora para responder, o pedido não é mandado de novo. Antes, um lançamento ou o item de uma foto podia ser gravado duas vezes.
+- As fotos de um álbum do WhatsApp esperam a resposta da mensagem anterior e não apagam mais o «sim» que estava esperando.
+- O aviso de uma IA pedindo para se conectar mostra o nome sem links. Muitos pedidos de um mesmo lugar não travam mais o pedido de outra IA.
+- A IA conectada com uma senha própria precisa dela também para renovar o acesso.
+- Por dentro: o endereço de uma IA conectada é lido só na internet, um app com o nome de outro na pasta share fica de fora, e gravar o quadro, as fotos e os backups ao mesmo tempo ficou seguro.
+
 ## 1.107.11
 
 - O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.

@@ -7,6 +7,7 @@ Em /data/mcp.json ficam os clientes registrados e as conexões (os tokens só co
 códigos de autorização ficam na memória (valem poucos minutos)."""
 import base64
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -21,7 +22,8 @@ from datetime import datetime
 
 ESCOPO = "casa"
 MAX_CLIENTES = 50
-MAX_PEDIDOS = 5          # esperando aprovação ao mesmo tempo
+MAX_PEDIDOS = 20         # esperando aprovação ao mesmo tempo
+MAX_POR_IP = 2           # a revisão: de um mesmo endereço (antes, 5 pedidos de qualquer um travavam o conector do dono)
 PEDIDO_VALE = 10 * 60    # para aprovar
 CODIGO_VALE = 5 * 60     # o código de autorização, para trocar pelo token
 ACESSO_VALE = 60 * 60    # o token de acesso
@@ -79,19 +81,39 @@ class _SemRedirecionar(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _NoIP(urllib.request.HTTPSHandler):
+    """A revisão: conecta no IP que foi conferido (o certificado continua sendo o do nome). Antes, o urllib resolvia o nome
+    de novo, e um DNS que muda de resposta (DNS rebinding) levava o pedido para a rede da casa."""
+
+    def __init__(self, ip):
+        super().__init__()
+        self.ip = ip
+
+    def https_open(self, req):
+        ip = self.ip
+
+        class Conexao(http.client.HTTPSConnection):
+            def connect(self):
+                sock = socket.create_connection((ip, self.port), self.timeout)
+                self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        return self.do_open(Conexao, req, context=self._context)
+
+
 def buscar_cimd(url):
     """Baixa o documento de um cliente (CIMD): só https, só um endereço da internet (nada da rede da casa), até 5 KB, em
     até 5 segundos e sem redirecionar."""
     p = urllib.parse.urlparse(url)
+    if (p.port or 443) != 443:
+        raise ErroOAuth("invalid_client", "O documento do cliente só vale na porta 443.")
     try:
-        ips = {i[4][0] for i in socket.getaddrinfo(p.hostname, p.port or 443, proto=socket.IPPROTO_TCP)}
+        ips = list(dict.fromkeys(i[4][0] for i in socket.getaddrinfo(p.hostname, 443, proto=socket.IPPROTO_TCP)))
     except OSError:
         raise ErroOAuth("invalid_client", "Não achei o endereço do cliente.") from None
     if not ips or not all(ipaddress.ip_address(i.split("%")[0]).is_global for i in ips):
         raise ErroOAuth("invalid_client", "O endereço do cliente não é da internet.")
     pedido = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "CorrerIA"})
     try:
-        with urllib.request.build_opener(_SemRedirecionar).open(pedido, timeout=5) as r:
+        with urllib.request.build_opener(_SemRedirecionar, _NoIP(ips[0])).open(pedido, timeout=5) as r:
             corpo = r.read(CIMD_MAX + 1)
     except (OSError, ValueError):
         raise ErroOAuth("invalid_client", "Não consegui ler o documento do cliente.") from None
@@ -243,7 +265,7 @@ class Autorizacao:
         for h in [k for k, c in self.codigos.items() if c["expira"] < t]:
             self.codigos.pop(h)
 
-    def pedir(self, q, base):
+    def pedir(self, q, base, ip=""):
         """GET /autorizar: confere o pedido e deixa esperando a aprovação. Devolve o pedido (para a página)."""
         g = lambda k: str((q.get(k) or [""])[0]) if isinstance(q.get(k), list) else str(q.get(k) or "")  # noqa: E731
         cid = g("client_id")
@@ -265,11 +287,12 @@ class Autorizacao:
             raise voltar("invalid_target", "Recurso desconhecido.")
         with self.trava:
             self._limpar()
-            if sum(1 for p in self.pedidos.values() if p["estado"] == "esperando") >= MAX_PEDIDOS:
+            esperando = [p for p in self.pedidos.values() if p["estado"] == "esperando"]
+            if len(esperando) >= MAX_PEDIDOS or (ip and sum(1 for p in esperando if p.get("ip") == ip) >= MAX_POR_IP):
                 raise voltar("temporarily_unavailable", "Muitos pedidos esperando aprovação. Tente daqui a pouco.")
             p = {"id": secrets.token_urlsafe(18), "cliente": cid, "nome": cli["nome"], "host": urllib.parse.urlparse(uri).hostname,
                  "redirect_uri": uri, "state": estado, "desafio": desafio, "codigo": str(1000 + secrets.randbelow(9000)),
-                 "criado": self.agora(), "estado": "esperando", "ir": None}
+                 "criado": self.agora(), "estado": "esperando", "ir": None, "ip": ip}
             self.pedidos[p["id"]] = p
         self.log("Conector MCP:", p["nome"], "pediu para conectar (código", p["codigo"] + ")")
         if self.ao_pedir:
@@ -342,6 +365,7 @@ class Autorizacao:
                 calc = base64.urlsafe_b64encode(hashlib.sha256(verif.encode()).digest()).rstrip(b"=").decode()
                 if not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verif) or not secrets.compare_digest(calc, c["desafio"]):
                     raise ErroOAuth("invalid_grant", "code_verifier não confere.")
+                self._autenticado(d, c["cliente"], segredo)
                 agora = self.agora()
                 con = {"cliente": c["cliente"], "nome": c["nome"], "pessoa": c["pessoa"], "criado": int(agora), "usado": int(agora)}
                 conid = "x-" + secrets.token_hex(6)
@@ -356,6 +380,7 @@ class Autorizacao:
                 con = d["conexoes"].get(conid) if conid else None
                 if not con or con.get("renovar_expira", 0) < self.agora() or (cid and cid != con["cliente"]):
                     raise ErroOAuth("invalid_grant", "Conexão desfeita ou vencida. Conecte de novo.")
+                self._autenticado(d, con["cliente"], segredo)
             else:
                 raise ErroOAuth("unsupported_grant_type", "Só authorization_code e refresh_token.")
             acesso, renovar = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
@@ -363,6 +388,14 @@ class Autorizacao:
             con.update(acesso=_hash(acesso), acesso_expira=int(agora + ACESSO_VALE), renovar=_hash(renovar), renovar_expira=int(agora + RENOVAR_VALE))
             self._salvar(d)
         return {"access_token": acesso, "token_type": "Bearer", "expires_in": ACESSO_VALE, "refresh_token": renovar, "scope": ESCOPO}
+
+    @staticmethod
+    def _autenticado(d, cliente, segredo):
+        """A revisão: o cliente com segredo (registrado como confidencial) precisa mandar o segredo. Antes, o pedido sem ele
+        (ou sem o client_id) passava: o código ou a renovação de um cliente confidencial valia sem o segredo."""
+        cli = d["clientes"].get(cliente) or {}
+        if cli.get("segredo") and not (segredo and secrets.compare_digest(cli["segredo"], _hash(segredo))):
+            raise ErroOAuth("invalid_client", "Segredo do cliente inválido.", 401)
 
     # ---------------------------------------------------------------- conexões
     def conexao(self, token):

@@ -2174,19 +2174,22 @@
     if (c.enviando) { contarPedido({ enviando: false, erro: 'Espere a resposta de antes.' }); return; }
     c.enviando = true;
     c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto }]);
+    const troca = c.troca;
     contarPedido({ enviando: true, texto });
     render();
     let pedido;
     try {
       const r = await api.post('conversa', { texto });
-      c.msgs = r.mensagens || [];
-      c.conversa = r.conversa || null;
-      if (r.ronda) c.ronda = r.ronda.ativa || null;
+      if (c.troca === troca) {
+        c.msgs = r.mensagens || [];
+        c.conversa = r.conversa || null;
+        if (r.ronda) c.ronda = r.ronda.ativa || null;
+      }
       c.lista = undefined;
-      const m = c.msgs.findLast(x => x.papel === 'ia') || {};
-      pedido = { enviando: false, texto, resposta: String(m.texto || ''), confirmar: !!m.confirmar };
+      const m = (r.mensagens || []).findLast(x => x.papel === 'ia') || {};
+      pedido = { enviando: false, texto, resposta: String(m.texto || ''), confirmar: !!m.confirmar && c.troca === troca };
     } catch (err) {
-      c.msgs = c.msgs.slice(0, -1);
+      if (c.troca === troca) c.msgs = c.msgs.slice(0, -1);
       pedido = { enviando: false, texto, erro: err.message };
     }
     c.enviando = false;
@@ -2860,17 +2863,20 @@
     if (c.enviando) return;
     c.rondas = null; c.enviando = true;
     if (corpo.acao !== 'sair') c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto: corpo.rotulo || 'Ronda', ronda: true }]);
+    const troca = c.troca;
     render();
     try {
       const r = await api.post('ronda', { acao: corpo.acao, ronda: corpo.ronda, onde: corpo.onde });
-      c.msgs = r.mensagens || [];
-      c.conversa = r.conversa || null;
+      if (c.troca === troca) {
+        c.msgs = r.mensagens || [];
+        c.conversa = r.conversa || null;
+      }
       c.ronda = (r.ronda && r.ronda.ativa) || null;
       guardarRondas(r.ronda);
       c.lista = undefined;
       // 1.50.0: concluída, a conversa fica com a conclusão; o próximo cômodo, pelo botão das Rondas (a escolha é uma tela)
     } catch (err) {
-      if (corpo.acao !== 'sair') c.msgs = c.msgs.slice(0, -1);
+      if (corpo.acao !== 'sair' && c.troca === troca) c.msgs = c.msgs.slice(0, -1);
       toast(err.message);
     }
     c.enviando = false;
@@ -2991,6 +2997,10 @@
     }, 900);
   }
 
+  // A revisão: a conversa da tela mudou (Nova conversa, abrir, apagar) com uma resposta a caminho: o servidor grava a resposta na
+  // conversa em que a pergunta foi feita, e a tela não a desenha por cima da que está aberta agora
+  function trocou() { S.ch.troca = (S.ch.troca || 0) + 1; }
+
   async function enviarConversa(texto, para, desfazer) {
     const c = S.ch;
     texto = String(texto == null ? c.texto : texto).trim();
@@ -3001,18 +3011,20 @@
     const nome = anexos.length === 1 ? anexos[0].nome : anexos.length ? `${anexos.length} ${anexos.every(a => /^data:image\//.test(a.b64)) ? 'fotos' : 'arquivos'}` : '';
     c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto, anexo: nome, mini: anexos.length ? anexos[0].mini : '', ...(anexos.length > 1 ? { minis: anexos.map(a => a.mini).filter(Boolean) } : {}) }]);
     c.texto = ''; c.anexos = []; c.enviando = true;
+    const troca = c.troca;  // a revisão: trocou de conversa no meio, a resposta fica na de antes (o servidor) e não vem para esta
     render();
     try {
       seguirPasso(true);
       // 1.99.0: as fotos vão todas juntas (até 6); uma só continua como antes
       const r = await api.post('conversa', { texto, ...(anexos.length === 1 ? { anexo: anexos[0] } : anexos.length ? { anexos } : {}), ...(para ? { para } : {}), ...(desfazer ? { desfazer: true } : {}) });
-      c.msgs = r.mensagens || [];
-      c.conversa = r.conversa || null;
-      if (r.ronda) c.ronda = r.ronda.ativa || null;
+      if (c.troca === troca) {
+        c.msgs = r.mensagens || [];
+        c.conversa = r.conversa || null;
+        if (r.ronda) c.ronda = r.ronda.ativa || null;
+      }
       c.lista = undefined;  // a lista muda (a conversa nova entra, a de agora sobe)
     } catch (err) {
-      c.msgs = c.msgs.slice(0, -1);
-      c.texto = texto; c.anexos = anexos;
+      if (c.troca === troca) { c.msgs = c.msgs.slice(0, -1); c.texto = texto; c.anexos = anexos; }
       toast(err.message);
     }
     c.enviando = false;
@@ -3558,7 +3570,7 @@
     } else if (a === 'ch-anexo-rm') {
       S.ch.anexos.splice(+el.dataset.i || 0, 1); render();
     } else if (a === 'ch-limpar') {
-      try { S.ch.msgs = (await api.post('conversa/limpar', {})).mensagens; render(); toast('Conversa apagada'); } catch (err) { toast(err.message); }
+      try { S.ch.msgs = (await api.post('conversa/limpar', {})).mensagens; trocou(); render(); toast('Conversa apagada'); } catch (err) { toast(err.message); }
     } else if (a === 'conversas') {
       S.ch.lista = undefined; abrirTela('conversas'); carregarLista();
     } else if (a === 'ch-nova' || a === 'conv-abrir') {
@@ -3566,6 +3578,7 @@
       try {
         const r = a === 'ch-nova' ? await api.post('conversa/nova', {}) : await api.post('conversa/abrir', { id: el.dataset.v }); S.ch.ronda = null; S.ch.rondas = null;
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas, texto: a === 'ch-nova' ? '' : S.ch.texto, anexos: [], rapidas: false, menu: false });
+        trocou();
         // 1.8.0: pela barra lateral, de outra tela, abre a Conversa
         if (S.tela === 'conversas') voltar(); else if (S.tela && lateral()) abrirTela(''); else render();
         // 1.57.3 (o dono: "quando clico em nova conversa não deixar focado já na pergunta para abrir o teclado"): só com teclado de verdade
@@ -3575,6 +3588,7 @@
       try {
         const r = await api.post('conversa/apagar-todas', {}); S.ch.ronda = null; S.ch.rondas = null; S.confirma = ''; S.ladoTodas = false;
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: null, lista: r.conversas || [] });
+        trocou();
         render(); toast('Conversas apagadas');
       } catch (err) { toast(err.message); }
     } else if (a === 'conv-todas-lado') {  // 1.62.0: no computador, a pergunta ali mesmo, na barra lateral
@@ -3587,6 +3601,7 @@
       try {
         const r = await api.post('conversa/apagar', { id: el.dataset.v }); S.ch.ronda = null; S.ch.rondas = null;
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas || [] });
+        trocou();
         if (S.convAchadas) S.convAchadas.lista = S.convAchadas.lista.filter(x => x.id !== el.dataset.v);  // 1.61.0
         render(); toast('Conversa apagada');
       } catch (err) { toast(err.message); }

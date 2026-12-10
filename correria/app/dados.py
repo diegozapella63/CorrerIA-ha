@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import secrets
 import time
 import zipfile
 
@@ -110,7 +111,7 @@ def guardar(pasta, dados, maximo, agora=None, motivo=""):
     os.makedirs(pasta, exist_ok=True)
     nome = nome_do_arquivo(agora, motivo)
     caminho = os.path.join(pasta, nome)
-    tmp = caminho + ".tmp"
+    tmp = f"{caminho}.{os.getpid()}.{secrets.token_hex(4)}.tmp"  # a revisão: dois ao mesmo tempo não gravam no mesmo .tmp
     with open(tmp, "wb") as f:
         f.write(dados)
         f.flush()

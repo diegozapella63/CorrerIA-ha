@@ -29,6 +29,7 @@ class TestAssinatura(unittest.TestCase):
         self.assertTrue(W.assinatura_ok("segredo-do-app", corpo, sig))
         self.assertTrue(W.assinatura_ok("segredo-do-app", corpo, sig.upper().replace("SHA256=", "sha256=")))
         self.assertFalse(W.assinatura_ok("outro", corpo, sig))
+        self.assertFalse(W.assinatura_ok("segredo-do-app", corpo, "sha256=é" + sig[8:]), "a revisão: fora do ASCII é recusada, sem TypeError")
         self.assertFalse(W.assinatura_ok("segredo-do-app", corpo + b" ", sig), "o corpo exato")
         for ruim in ("", None, "md5=abc", sig[7:]):
             self.assertFalse(W.assinatura_ok("segredo-do-app", corpo, ruim))

@@ -45,10 +45,10 @@ class TestOAuth(unittest.TestCase):
     def cliente(self, **extra):
         return self.a.registrar({"client_name": "Claude", "redirect_uris": [VOLTA], "token_endpoint_auth_method": "none", **extra})
 
-    def pedir(self, cid, desafio, **extra):
+    def pedir(self, cid, desafio, ip="", **extra):
         q = {"response_type": "code", "client_id": cid, "redirect_uri": VOLTA, "code_challenge": desafio, "code_challenge_method": "S256",
              "state": "xyz", "scope": "casa", "resource": BASE + "/mcp", **extra}
-        return self.a.pedir({k: [v] for k, v in q.items()}, BASE)
+        return self.a.pedir({k: [v] for k, v in q.items()}, BASE, ip=ip)
 
     def conectar(self):
         c = self.cliente()
@@ -140,11 +140,19 @@ class TestOAuth(unittest.TestCase):
                 self.pedir(c["client_id"], d, **extra)
             self.assertEqual(e.exception.erro, erro)
             self.assertTrue(e.exception.ir.startswith(VOLTA + "?error=" + erro), "volta para o Claude com o erro")
-        for _ in range(5):
+        # a revisão: no máximo 2 esperando de um mesmo endereço; os outros endereços continuam pedindo (antes, 5 pedidos de
+        # qualquer um travavam o conector do dono por 10 minutos)
+        for _ in range(2):
+            self.pedir(c["client_id"], d, ip="203.0.113.9")
+        with self.assertRaises(O.ErroOAuth) as e:
+            self.pedir(c["client_id"], d, ip="203.0.113.9")
+        self.assertEqual(e.exception.erro, "temporarily_unavailable", "no máximo 2 do mesmo endereço")
+        self.assertEqual(self.pedir(c["client_id"], d, ip="198.51.100.4")["ip"], "198.51.100.4")
+        for _ in range(O.MAX_PEDIDOS - 3):
             self.pedir(c["client_id"], d)
         with self.assertRaises(O.ErroOAuth) as e:
-            self.pedir(c["client_id"], d)
-        self.assertEqual(e.exception.erro, "temporarily_unavailable", "no máximo 5 esperando")
+            self.pedir(c["client_id"], d, ip="198.51.100.77")
+        self.assertEqual(e.exception.erro, "temporarily_unavailable", f"no máximo {O.MAX_PEDIDOS} esperando")
 
     def test_erros_do_token(self):
         c = self.cliente()
@@ -193,6 +201,19 @@ class TestOAuth(unittest.TestCase):
         code = urllib.parse.parse_qs(urllib.parse.urlparse(self.a.situacao(p["id"])["ir"]).query)["code"][0]
         tok = self.a.trocar({"grant_type": "authorization_code", "code": code, "code_verifier": v}, basic)
         self.assertEqual(self.a.conexao(tok["access_token"])["nome"], "Gemini")
+        # a revisão: sem o segredo (ou sem o client_id), o código e a renovação do cliente confidencial não valem
+        for sem in ({"client_id": c["client_id"]}, {}):
+            with self.assertRaises(O.ErroOAuth) as e:
+                self.a.trocar({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"], **sem})
+            self.assertEqual((e.exception.erro, e.exception.status), ("invalid_client", 401), sem)
+            p = self.a.pedir({"response_type": ["code"], "client_id": [c["client_id"]], "code_challenge": [d], "code_challenge_method": ["S256"]}, BASE)
+            self.a.decidir(p["id"], True, ANA)
+            code = urllib.parse.parse_qs(urllib.parse.urlparse(self.a.situacao(p["id"])["ir"]).query)["code"][0]
+            with self.assertRaises(O.ErroOAuth) as e:
+                self.a.trocar({"grant_type": "authorization_code", "code": code, "code_verifier": v, **sem})
+            self.assertEqual(e.exception.status, 401, sem)
+        tok = self.a.trocar({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"], "client_secret": c["client_secret"]})
+        self.assertEqual(self.a.conexao(tok["access_token"])["nome"], "Gemini", "com o segredo, a renovação vale")
 
     def test_registro_valida_e_tem_limite(self):
         for corpo in ({}, {"redirect_uris": []}, {"redirect_uris": ["http://claude.ai/volta"]}, {"redirect_uris": ["https://x/#y"]},
@@ -404,6 +425,15 @@ class TestBuscarCIMD(unittest.TestCase):
         with self.ips("93.184.216.34"), mock.patch.object(O.urllib.request.OpenerDirector, "open", return_value=Resposta(b"x" * (O.CIMD_MAX + 9))), \
                 self.assertRaisesRegex(O.ErroOAuth, "grande demais"):
             O.buscar_cimd(DOC)
+
+    def test_conecta_no_ip_conferido_e_so_na_443(self):
+        """A revisão: o pedido vai ao IP que foi conferido, sem perguntar o nome de novo (DNS rebinding); outra porta, não."""
+        with self.ips("93.184.216.34"), mock.patch.object(O.socket, "create_connection", side_effect=OSError("recusou")) as cc, \
+                self.assertRaisesRegex(O.ErroOAuth, "Não consegui ler"):
+            O.buscar_cimd(DOC)
+        self.assertEqual(cc.call_args.args[0], ("93.184.216.34", 443))
+        with self.assertRaisesRegex(O.ErroOAuth, "porta 443"):
+            O.buscar_cimd("https://cliente.exemplo:8443/cimd.json")
 
     def test_nao_redireciona(self):
         self.assertIsNone(O._SemRedirecionar().redirect_request(None, None, 302, "Found", {}, "https://outro.com"))

@@ -83,6 +83,14 @@ class TestZip(unittest.TestCase):
         self.assertRegex(lista[0]["em"], r"^2026-\d\d-\d\dT\d\d:\d\d:\d\d$")
         self.assertEqual(oct(os.stat(os.path.join(pasta, nomes[-1])).st_mode & 0o777), "0o600", "só do dono: leva o token e a chave")
         self.assertEqual(D.abrir(pasta, nomes[-1]), b"zip4")
+        # a revisão: cada um grava no seu .tmp (dois ao mesmo tempo, no mesmo segundo, não se misturam)
+        with mock.patch.object(D.os, "replace", wraps=os.replace) as troca:
+            D.guardar(pasta, b"a", 3, agora=1795000000 + 4 * 60, motivo="zero")
+            D.guardar(pasta, b"b", 3, agora=1795000000 + 4 * 60, motivo="zero")
+        tmps = [c.args[0] for c in troca.call_args_list]
+        self.assertNotEqual(tmps[0], tmps[1])
+        self.assertTrue(all(t.endswith(".tmp") for t in tmps) and not any(n.endswith(".tmp") for n in os.listdir(pasta)))
+        self.assertEqual(D.abrir(pasta, nomes[-1]), b"b")
         open(os.path.join(pasta, "estranho.zip"), "w").close()
         self.assertEqual(len(D.listar(pasta)), 3)
         for ruim in ("../config.json", "estranho.zip", nomes[0], ""):

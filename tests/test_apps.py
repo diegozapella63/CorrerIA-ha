@@ -28,9 +28,15 @@ class TestLista(unittest.TestCase):
         with open(os.path.join(self.share, "incompleto", "correria.json"), "w") as f:
             json.dump({"url": "http://x"}, f)  # sem chave
         os.makedirs(os.path.join(self.share, "outro"))  # sem arquivo
+        # a revisão: o id é o da pasta, e os nomes daqui (a casa, o correria, a internet) não são de um app
+        for pasta, app in (("aaa", "gerencia"), ("casa", "casa"), ("correria", "correria"), ("x", "casa")):
+            os.makedirs(os.path.join(self.share, pasta), exist_ok=True)
+            with open(os.path.join(self.share, pasta, "correria.json"), "w", encoding="utf-8") as f:
+                json.dump({"app": app, "url": "http://x", "chave": "c" * 30}, f)
         lista = self.a.lista()
         self.assertEqual([(x["app"], x["nome"], x["url"], x["ip_url"]) for x in lista], [("gerencia", "GerencIA", "http://gerencia:8099", "http://172.30.33.5:8099")])
-        self.assertEqual(len(self.reg), 1, "o estragado vai para o registro")
+        self.assertEqual(sum(1 for r in self.reg if r[0] == "App com o nome de outro em"), 4)
+        self.assertEqual(len(self.reg), 5, "o estragado e os que usam o nome de outro vão para o registro")
         self.assertEqual(self.a.publicos(), [{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças da casa", "versao": "1.37.0", "anexos": [],
                                               "conversa": True}], "sem a chave")
 
@@ -222,6 +228,27 @@ class TestPerguntar(unittest.TestCase):
     def test_tenta_o_ip_quando_o_nome_nao_responde(self):
         publicar(self.share, "gerencia", f"http://127.0.0.1:{porta_livre()}", "GerencIA", ip_url=self.app.url)
         self.assertEqual(self.a.perguntar(self.a.lista()[0], "oi", [], {}, timeout=3), "Você gastou R$ 123,45.")
+
+    def test_o_post_que_chegou_nao_vai_de_novo_pelo_ip(self):
+        """A revisão: o POST que chegou ao app e demorou (a IA dele passou do prazo) não é repetido no ip_url: o app gravaria
+        duas vezes. O GET e o POST que nem chegou (o nome não existe) continuam indo pelo IP."""
+        import socket
+        import threading
+        lento = socket.socket()
+        lento.bind(("127.0.0.1", 0))
+        lento.listen(1)
+        self.addCleanup(lento.close)
+        aceitos = []
+        threading.Thread(target=lambda: aceitos.append(lento.accept()), daemon=True).start()  # aceita e nunca responde
+        publicar(self.share, "gerencia", f"http://127.0.0.1:{lento.getsockname()[1]}", "GerencIA", ip_url=self.app.url)
+        app = self.a.lista()[0]
+        with self.assertRaisesRegex(A.ErroApp, "O GerencIA não respondeu a tempo .*Confira no app se foi feito"):
+            self.a.perguntar(app, "lança 20 de padaria", [], {}, timeout=1)
+        self.assertEqual(self.app.pedidos, [], "o IP não recebeu o mesmo pedido")
+        self.assertEqual(self.a.perguntar(dict(app, url=f"http://127.0.0.1:{porta_livre()}"), "oi", [], {}, timeout=3),
+                         "Você gastou R$ 123,45.", "a conexão recusada: vai pelo IP")
+        for c, _ in aceitos:
+            c.close()
 
     def test_erros(self):
         publicar(self.share, "gerencia", self.app.url, "GerencIA")

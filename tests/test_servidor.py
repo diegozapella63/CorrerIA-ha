@@ -507,6 +507,46 @@ class TestConversaTela(Base):
         self.assertEqual(S.conversa_tela("_"), [], "cada login a sua")
         self.assertEqual(self.meta.pedidos, [], "a conversa da tela não passa pela Meta")
 
+    def test_trocar_de_conversa_enquanto_a_ia_pensa(self):
+        """A revisão: a resposta vai para a conversa em que a pergunta foi feita. Antes, abrir outra conversa (ou a Nova
+        conversa) enquanto a IA pensava punha a conversa de antes, com a resposta, por cima da que a pessoa abriu."""
+        self.configurar()
+        pessoa, chave = S.pessoa_da_tela(self.ANA)
+        S.conversar({"texto": "Conversa A"}, pessoa, chave)
+        a = S.conversa_aberta(chave)
+        S.nova_conversa(chave)
+        S.conversar({"texto": "Conversa B"}, pessoa, chave)
+        b = S.conversa_aberta(chave)
+        real = S.APPS.perguntar
+
+        def no_meio(fazer):
+            def f(*args, **kw):
+                fazer()  # a pessoa mexe na tela enquanto o app responde
+                return real(*args, **kw)
+            return f
+
+        def eu(cid):
+            conv = {x["id"]: x for x in S._tela_de(S.ler_json(S.CONVERSAS_ARQ), chave)["lista"]}
+            return [m["texto"] for m in conv[cid]["mensagens"] if m["papel"] == "eu"]
+
+        with mock.patch.object(S.APPS, "perguntar", side_effect=no_meio(lambda: S.abrir_conversa(chave, a))):
+            r = S.conversar({"texto": "e em B?"}, pessoa, chave)
+        self.assertEqual((r["conversa"], [m["texto"] for m in r["mensagens"] if m["papel"] == "eu"]), (b, ["Conversa B", "e em B?"]))
+        self.assertEqual((eu(a), eu(b)), (["Conversa A"], ["Conversa B", "e em B?"]), "a A fica como estava")
+        self.assertEqual(S.conversa_aberta(chave), a, "a aberta continua a que a pessoa abriu")
+        S.nova_conversa(chave)
+        with mock.patch.object(S.APPS, "perguntar", side_effect=no_meio(lambda: S.abrir_conversa(chave, b))):
+            r = S.conversar({"texto": "Conversa C"}, pessoa, chave)
+        c = r["conversa"]
+        self.assertNotIn(c, (a, b, None))
+        self.assertEqual((eu(c), eu(b), S.conversa_aberta(chave)), (["Conversa C"], ["Conversa B", "e em B?"], b),
+                         "a nova vira uma conversa da lista, sem abrir por cima da B")
+        with mock.patch.object(S.APPS, "perguntar", side_effect=no_meio(lambda: S.apagar_conversa(chave, b))):
+            r = S.conversar({"texto": "e agora?"}, pessoa, chave)
+        self.assertIsNone(r["conversa"])
+        self.assertNotIn(b, [x["id"] for x in S.conversas_tela(chave)], "a apagada no meio fica apagada")
+        self.assertEqual([x["id"] for x in S.conversas_tela(chave)], [c, a])
+
     def test_foto_ou_pdf(self):
         self.configurar()
         pessoa, chave = S.pessoa_da_tela(self.ANA)
@@ -876,6 +916,22 @@ class TestComFerramentas(Base):
         S.guardar_foto("c23", None)
         self.assertNotIn("c24", S.FOTOS, "as vencidas saem")
         self.assertNotIn("c23", S.FOTOS)
+        # a revisão: várias conversas guardando ao mesmo tempo (o webhook e a tela) não dão RuntimeError no laço
+        import threading
+        erros = []
+
+        def guardar(n):
+            try:
+                for i in range(300):
+                    S.guardar_foto(f"t{n}-{i % 30}", {"tipo": "image/jpeg", "nome": str(i), "b64": "x"})
+            except RuntimeError as e:
+                erros.append(e)
+        fios = [threading.Thread(target=guardar, args=(n,)) for n in range(6)]
+        for f in fios:
+            f.start()
+        for f in fios:
+            f.join(60)
+        self.assertEqual((erros, len(S.FOTOS)), ([], 20))
 
     # ---- 1.99.0 (o dono: "cadastrar tarefa xxxx, daí eu mando com a imagem, mas a imagem não é gravada"; "adiciona na lista de
     # compras, mandei imagens mas não salvou as imagens"): as fotos vão junto para a ferramenta que cria, várias de uma vez
@@ -1012,6 +1068,20 @@ class TestComFerramentas(Base):
             S.receber(entrega({"from": ANA_WA, "id": "wamid.fa9", "type": "image", "image": {"id": "FA1", "mime_type": "image/jpeg"}}))
         self.assertIn("Mandei uma foto.", self.falsa.pedidos[-1])
         self.assertIsNone(S.album_fechar("wa:nada", ANA_WA), "um álbum que já fechou não responde de novo")
+        # a revisão: o álbum fecha na vez da pessoa (a trava do número), não no meio de outra mensagem dela
+        import threading
+        k = "wa:" + S.whatsapp.canonico(ANA_WA)
+        self.ia({"resposta": "Guardei."})
+        S.ALBUM[k] = {"fotos": [self.foto(1)], "legendas": ["depois"], "wa": S.conta(S.ler_config()), "pessoa": {"id": "person.ana", "nome": "Ana"}}
+        with S._travas_numero[S.whatsapp.canonico(ANA_WA)]:
+            t = threading.Thread(target=S.album_fechar, args=(k, ANA_WA), daemon=True)
+            t.start()
+            t.join(0.3)
+            self.assertTrue(t.is_alive(), "espera a mensagem que está sendo tratada")
+            self.assertIn(k, S.ALBUM)
+        t.join(30)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(S.ALBUM, {})
 
     def test_nao_e_outra_pergunta(self):
         self.ia(LANCAR)
@@ -1543,7 +1613,8 @@ class TestWebhook(Base):
         st, corpo = pedir(f"{self.url}/webhook?hub.mode=subscribe&hub.verify_token={v}&hub.challenge=1158201444")
         self.assertEqual((st, corpo), (200, b"1158201444"), "devolve o desafio, em texto")
         self.assertTrue(S.estado()["webhook"]["verificado_em"])
-        for q in (f"hub.mode=subscribe&hub.verify_token=errado&hub.challenge=1", f"hub.mode=outro&hub.verify_token={v}&hub.challenge=1", ""):
+        for q in (f"hub.mode=subscribe&hub.verify_token=errado&hub.challenge=1", f"hub.mode=outro&hub.verify_token={v}&hub.challenge=1", "",
+                  "hub.mode=subscribe&hub.verify_token=%C3%A9rrado&hub.challenge=1"):  # a revisão: fora do ASCII, 403 (era 500)
             self.assertEqual(pedir(f"{self.url}/webhook?{q}")[0], 403)
 
     def test_mensagem_assinada_e_respondida(self):
@@ -1951,6 +2022,15 @@ class TestCasosRaros(Base):
             S._tentar(lambda: (_ for _ in ()).throw(OSError("fora do ar")))
         self.assertIn("fora do ar", str(log.call_args))
         S.avisar_pedido({"nome": "Claude", "codigo": "1234"})  # sem o Home Assistant: nada
+        # a revisão: o nome vem de quem se registrou, sem login: sem as marcas do markdown (um link ou uma imagem no sino)
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "_tentar") as tentar, mock.patch.object(S.threading, "Thread") as fio:
+            fio.side_effect = lambda target, daemon: mock.Mock(start=target)
+            S.avisar_pedido({"nome": "![x](https://exemplo.invalid/a.png) [Aprovar](https://exemplo.invalid)", "codigo": "1234"})
+            S.avisar_pedido({"nome": "[]()", "codigo": "5678"})
+        msgs = [c.args[2]["message"] for c in tentar.call_args_list]
+        self.assertEqual(msgs[0], "xhttps://exemplo.invalid/a.png Aprovarhttps://exemplo.invalid quer se conectar aos apps. Código 1234. "
+                                  "Abra o CorrerIA para aprovar ou recusar.")
+        self.assertTrue(msgs[1].startswith("Uma IA quer se conectar"))
 
     def test_desconectar_o_que_nao_existe_e_erro_inesperado(self):
         st, r = pedir(self.url + "/api/mcp/desconectar", "POST", {"id": "x-nada"})
@@ -2000,7 +2080,9 @@ class TestCasosRaros(Base):
 
             def serve_forever(self):
                 pass
-        with mock.patch.object(S, "ServidorWebhook", Falso), mock.patch.object(S, "ThreadingHTTPServer", Falso), \
+        # a revisão: o main sobe a tela pelo _ServidorTela (1.107.10); sem trocar ele, o teste subia a porta de verdade e
+        # ficava no serve_forever (os testes do GitHub paravam aqui até o tempo acabar)
+        with mock.patch.object(S, "ServidorWebhook", Falso), mock.patch.object(S, "_ServidorTela", Falso), \
                 mock.patch.object(S, "log") as log:
             S.main()
         self.assertEqual(subidos, [(("0.0.0.0", S.PORTA_WEBHOOK), S.Webhook), (("0.0.0.0", S.PORTA), S.Tela)])

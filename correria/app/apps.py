@@ -8,6 +8,7 @@ Authorization: Bearer <chave> e X-App: CorrerIA:
 1.86.0 (o Adicionar pelo CorrerIA): o arquivo também diz `tela` (o endereço da tela do app no navegador,
 /api/hassio_ingress/<token>) e `novos` ([{tipo, nome, ic}], o que dá para criar pela janela de cadastro do app)."""
 import glob
+import http.client
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import urllib.request
 
 ARQUIVO = "correria.json"
 APP_RE = re.compile(r"^[a-z0-9]{1,20}$")
+RESERVADOS = {"casa", "correria", "internet"}  # os apps daqui (a casa, as ferramentas próprias e a pesquisa)
 NOME_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 MAX_FERRAMENTAS = 40   # de cada app
 MAX_TEXTO = 60000      # o resultado de uma ferramenta
@@ -151,6 +153,11 @@ class Apps:
             if not APP_RE.match(app):
                 self.log("App com nome inválido em", arq)
                 continue
+            if app != pasta.lower() or app in RESERVADOS:
+                # a revisão: o id é o da pasta (share/<app>/correria.json); antes, share/x/correria.json com «casa» punha as
+                # ferramentas dele no lugar das da casa (e o casa_comando, que faz na hora), e outra pasta tomava as fotos do GerencIA
+                self.log("App com o nome de outro em", arq)
+                continue
             rota = str(a.get("rota") or "")
             out.append({"app": app, "nome": str(a.get("nome") or pasta), "assunto": str(a.get("assunto") or ""),
                         "rota": rota if rota.startswith("/") else "", "url": str(a["url"]).rstrip("/"),
@@ -216,7 +223,9 @@ class Apps:
 
     def _pedir(self, app, rota, corpo=None, timeout=60, ferramenta=False):
         """GET (sem corpo) ou POST no app, com a chave. Tenta o nome do app na rede interna e depois o IP. Com
-        ferramenta, um 400 vira ErroFerramenta (a IA vê o erro e pode tentar de novo)."""
+        ferramenta, um 400 vira ErroFerramenta (a IA vê o erro e pode tentar de novo). A revisão: o POST só vai ao IP
+        quando não chegou ao app (o nome não existe, a conexão recusada); o que chegou e demorou ou voltou quebrado não
+        vai de novo (seria uma gravação dobrada: o lançamento, o item da foto)."""
         dados = json.dumps(corpo).encode() if corpo is not None else None
         ultimo_erro = None
         for base in [app["url"]] + ([app["ip_url"]] if app.get("ip_url") else []):
@@ -238,8 +247,11 @@ class Apps:
                 if ferramenta and e.code in (400, 404) and msg:
                     raise ErroFerramenta(str(msg)[:2000]) from None
                 raise ErroApp(msg or f"O {app['nome']} respondeu {e.code}.") from None
-            except (urllib.error.URLError, OSError, ValueError) as e:
+            except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
                 ultimo_erro = e
+                if dados is not None and not isinstance(e, urllib.error.URLError):
+                    raise ErroApp(f"O {app['nome']} não respondeu a tempo ({getattr(e, 'reason', e) or type(e).__name__}). "
+                                  "Confira no app se foi feito antes de pedir de novo.") from None
         raise ErroApp(f"Não consegui falar com o {app['nome']} ({getattr(ultimo_erro, 'reason', ultimo_erro)}).")
 
     def perguntar(self, app, texto, historico, pessoa, timeout=150, anexo=None, canal="whatsapp", anexos=None):

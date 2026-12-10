@@ -97,7 +97,8 @@ MAX_REGISTRO = 60             # as últimas mensagens que a tela mostra
 PESSOA_RE = re.compile(r"^person\.[a-z0-9_]+$")
 
 TRAVA = threading.Lock()
-_travas_numero = defaultdict(threading.Lock)  # uma pergunta de cada vez por pessoa (a conversa fica na ordem)
+# uma pergunta de cada vez por pessoa (a conversa fica na ordem); RLock: o álbum fecha dentro do tratar quando ALBUM_SEG é 0
+_travas_numero = defaultdict(threading.RLock)
 ESTADO = {"ultimo_webhook": None, "verificado_em": None, "conta": None, "conta_em": None, "conta_erro": "", "ia": None}
 
 
@@ -256,9 +257,16 @@ def ler_config():
            "quadro": quadro.limpar(c.get("quadro")),
            "pessoas": {k: whatsapp.so_digitos(v) for k, v in (c.get("pessoas") or {}).items() if PESSOA_RE.match(str(k)) and whatsapp.so_digitos(v)}}
     if len(out["verificacao"]) < 16:  # o token de verificação que a Meta manda de volta ao cadastrar o webhook
-        out["verificacao"] = secrets.token_urlsafe(18)
-        gravar_config(out)
+        with _VERIF_TRAVA:  # a revisão: dois pedidos na primeira vez não gravam dois tokens (um deles não valeria)
+            v = str(ler_json(CONFIG_ARQ).get("verificacao") or "")
+            if len(v) < 16:
+                v = secrets.token_urlsafe(18)
+                gravar_config(dict(out, verificacao=v))
+            out["verificacao"] = v
     return out
+
+
+_VERIF_TRAVA = threading.Lock()
 
 
 IA_RE = re.compile(r"^(ai_task\.[a-z0-9_]+)?$")
@@ -1124,6 +1132,7 @@ def guardar_pendente(chave, acoes):
 # que chegam juntas (a mensagem da tela com várias, o álbum do WhatsApp). A mensagem seguinte com foto é outro assunto e
 # troca as de antes (1.39.1: a foto de outro item não é a mesma coisa).
 FOTOS = {}
+FOTOS_TRAVA = threading.RLock()  # a revisão: o webhook e a tela mexem no FOTOS ao mesmo tempo (o laço dava RuntimeError)
 FOTO_SEG = 30 * 60
 MAX_FOTOS = 6
 MINI_RE = re.compile(r"^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$")
@@ -1133,17 +1142,18 @@ def guardar_foto(chave, anexo, juntar=False):
     """anexo: uma foto ({tipo, nome, b64}), uma lista delas ou None (tira as fotos da conversa). juntar: junta às de antes
     (a próxima foto do mesmo álbum); sem ele, troca."""
     agora = time.time()
-    for k in [k for k, v in FOTOS.items() if agora - v["em"] > FOTO_SEG]:
-        FOTOS.pop(k, None)
-    novas = [a for a in (anexo if isinstance(anexo, list) else [anexo]) if isinstance(a, dict)]
-    if not novas:
-        FOTOS.pop(chave, None)
-        return
-    while len(FOTOS) >= 20 and chave not in FOTOS:
-        FOTOS.pop(min(FOTOS, key=lambda k: FOTOS[k]["em"]))
-    antes = FOTOS.get(chave)
-    lista = (antes["anexos"] if antes and juntar else []) + novas
-    FOTOS[chave] = {"em": agora, "anexos": lista[-MAX_FOTOS:], "lido": {}}
+    with FOTOS_TRAVA:
+        for k in [k for k, v in list(FOTOS.items()) if agora - v["em"] > FOTO_SEG]:
+            FOTOS.pop(k, None)
+        novas = [a for a in (anexo if isinstance(anexo, list) else [anexo]) if isinstance(a, dict)]
+        if not novas:
+            FOTOS.pop(chave, None)
+            return
+        while len(FOTOS) >= 20 and chave not in FOTOS:
+            FOTOS.pop(min(FOTOS, key=lambda k: FOTOS[k]["em"]))
+        antes = FOTOS.get(chave)
+        lista = (antes["anexos"] if antes and juntar else []) + novas
+        FOTOS[chave] = {"em": agora, "anexos": lista[-MAX_FOTOS:], "lido": {}}
 
 
 def lido_de(chave):
@@ -1587,19 +1597,22 @@ def album_juntar(wa, de, pessoa, foto, legenda):
 
 
 def album_fechar(k, de):
-    with ALBUM_TRAVA:
-        a = ALBUM.pop(k, None)
-    if not a:
-        return None
-    guardar_foto(k, a["fotos"])
-    n = min(len(a["fotos"]), MAX_FOTOS)
-    texto = "\n".join(a["legendas"])[:2000] or ("Mandei uma foto." if n == 1 else f"Mandei {n} fotos.")
-    try:
-        return responder_texto(a["wa"], de, a["pessoa"], texto, ja_registrada=True)
-    except Exception as e:  # noqa: BLE001  (fora da linha do webhook: o erro vai para o registro)
-        log("WhatsApp: erro ao responder às fotos:", e)
-        registrar("erro", "CorrerIA", str(e))
-        return None
+    # a revisão: na vez da pessoa, como o tratar; antes, o álbum que fechava enquanto o «sim» de outra mensagem era tratado
+    # guardava o pendente dele por cima (e a resposta saía fora de ordem)
+    with _travas_numero[whatsapp.canonico(de)]:
+        with ALBUM_TRAVA:
+            a = ALBUM.pop(k, None)
+        if not a:
+            return None
+        guardar_foto(k, a["fotos"])
+        n = min(len(a["fotos"]), MAX_FOTOS)
+        texto = "\n".join(a["legendas"])[:2000] or ("Mandei uma foto." if n == 1 else f"Mandei {n} fotos.")
+        try:
+            return responder_texto(a["wa"], de, a["pessoa"], texto, ja_registrada=True)
+        except Exception as e:  # noqa: BLE001  (fora da linha do webhook: o erro vai para o registro)
+            log("WhatsApp: erro ao responder às fotos:", e)
+            registrar("erro", "CorrerIA", str(e))
+            return None
 
 
 def tratar_anexo(wa, m, de, pessoa):
@@ -1905,8 +1918,10 @@ def avisar_pedido(p):
     """Um aviso no Home Assistant (o sino), para quem está no celular saber onde aprovar."""
     if not TOKEN:
         return
+    # a revisão: o nome vem de quem se registrou, sem login (/registrar): sem as marcas do markdown do sino (um link, uma imagem)
+    nome = re.sub(r"[\[\]()!*_`~#|\\<>]", "", str(p["nome"])).strip() or "Uma IA"
     corpo = {"notification_id": "correria_conectar", "title": "CorrerIA",
-             "message": f"{p['nome']} quer se conectar aos apps. Código {p['codigo']}. Abra o CorrerIA para aprovar ou recusar."}
+             "message": f"{nome} quer se conectar aos apps. Código {p['codigo']}. Abra o CorrerIA para aprovar ou recusar."}
     threading.Thread(target=lambda: _tentar(ha_post, "/services/persistent_notification/create", corpo), daemon=True).start()
 
 
@@ -1960,6 +1975,10 @@ class Webhook(BaseHTTPRequestHandler):
 
     def caminho(self):
         return urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
+
+    def quem(self):
+        """O IP de quem chamou (pelo túnel, o que a Cloudflare diz)."""
+        return self.client_address[0] if self.client_address else ""
 
     def base(self):
         """O endereço como quem chamou escreveu (o Claude confere que o recurso é igual ao que a pessoa colou)."""
@@ -2021,7 +2040,7 @@ class Webhook(BaseHTTPRequestHandler):
         if p == "/autorizar":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try:
-                return self.html(200, pagina_pedido(AUT.pedir(q, self.base())))
+                return self.html(200, pagina_pedido(AUT.pedir(q, self.base(), ip=self.quem())))
             except oauth.ErroOAuth as e:
                 if e.ir:
                     return self.responder(302, "", extra={"Location": e.ir, "Cache-Control": "no-store"})
@@ -2037,7 +2056,7 @@ class Webhook(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         modo, tok, desafio = (q.get(k, [""])[0] for k in ("hub.mode", "hub.verify_token", "hub.challenge"))
         c = ler_config()
-        if modo == "subscribe" and tok and secrets.compare_digest(tok, c["verificacao"]):
+        if modo == "subscribe" and tok and secrets.compare_digest(tok.encode(), str(c["verificacao"]).encode()):  # bytes: o token fora do ASCII não dá erro
             ESTADO["verificado_em"] = agora_iso()
             log("Webhook: a Meta confirmou o endereço")
             return self.responder(200, desafio)
@@ -2419,6 +2438,31 @@ def _gravar_tela(chave, lista):
     _mudar_tela(chave, mudar)
 
 
+_ABERTA = object()  # _acrescentar_tela: a conversa aberta na hora de gravar
+
+
+def _acrescentar_tela(chave, cid, novas):
+    """A revisão: as mensagens novas vão para o fim da conversa `cid` (a que estava aberta quando a pessoa mandou; `_ABERTA`,
+    a aberta agora), lida de novo sob a TRAVA. Antes, a conversa lida no começo ia inteira para a aberta no fim: trocar de
+    conversa, ou a Nova conversa, enquanto a IA pensava (até 150 s) punha a conversa A, com a resposta, por cima da B. Sem
+    `cid` (era uma conversa nova), cria uma, que vira a aberta só se a pessoa não abriu outra; a conversa apagada no meio
+    fica apagada. Devolve (o id, as mensagens); (None, novas) quando ela foi apagada."""
+    def mudar(t):
+        alvo = t["atual"] if cid is _ABERTA else cid
+        conv = next((x for x in t["lista"] if x["id"] == alvo), None) if alvo else None
+        if alvo and not conv:
+            return None, list(novas)
+        if not conv:
+            conv = {"id": secrets.token_hex(4), "criada": agora_iso(), "mensagens": []}
+            t["lista"].append(conv)
+            if not t["atual"]:
+                t["atual"] = conv["id"]
+        lista = [m for m in conv.get("mensagens") or [] if isinstance(m, dict)] + list(novas)
+        conv.update(mensagens=lista[-MAX_TELA:], titulo=conv.get("titulo") or _titulo(lista), atualizada=datetime.now().isoformat(timespec="microseconds"))
+        return conv["id"], lista
+    return _mudar_tela(chave, mudar)
+
+
 def nova_conversa(chave):
     """Nova conversa: a aberta fica na lista; a próxima mensagem começa outra. A mudança esperando o "sim" sai."""
     _mudar_tela(chave, lambda t: t.update(atual=None))
@@ -2485,6 +2529,7 @@ def _conversar(corpo, pessoa, chave):
     anexo = brutos[0] if brutos else None
     if not texto and not anexo:
         raise ValueError("Escreva uma mensagem.")
+    cid = conversa_aberta(chave)  # a revisão: a resposta vai para esta conversa, mesmo que a pessoa abra outra no meio
     lista = conversa_tela(chave)
     hist = [{"papel": m.get("papel"), "texto": m.get("texto") or (f"[{m['anexo']}]" if m.get("anexo") else ""),
              **({"anexo": m["anexo"]} if m.get("anexo") and m.get("texto") else {}),
@@ -2613,9 +2658,8 @@ def _conversar(corpo, pessoa, chave):
         if outros:
             guardar_foto("tela:" + chave, leu)
             resp["outros"] = outros
-    lista += [eu, resp]
-    _gravar_tela(chave, lista)
-    return {"mensagens": lista[-MAX_TELA:], "conversa": conversa_aberta(chave)}
+    cid, lista = _acrescentar_tela(chave, cid, [eu, resp])
+    return {"mensagens": lista[-MAX_TELA:], "conversa": cid}
 
 
 # ---------- Rondas (1.18.0): um roteiro fixo pelos apps, uma etapa de cada vez, dentro da Conversa da tela ----------
@@ -3450,9 +3494,10 @@ def quadro_mudar(args):
     if not ler_config()["quadros_on"]:
         raise ValueError(QUADROS_DESLIGADOS)
     est = quadro_estados()[0]
-    c = ler_config()
-    c["quadro"], txt = quadro.mudar(c["quadro"], args if isinstance(args, dict) else {}, est)
-    gravar_config(c)
+    with TRAVA:  # a revisão: na vez, como o salvar_config (antes, a tela e a IA mudando juntas perdiam uma das mudanças)
+        c = ler_config()
+        c["quadro"], txt = quadro.mudar(c["quadro"], args if isinstance(args, dict) else {}, est)
+        gravar_config(c)
     return txt
 
 
@@ -3812,8 +3857,8 @@ def entregar_resumo(tipo, texto, gente):
     n = 0
     for p in gente:
         if p.get("usuario"):
-            _gravar_tela(p["usuario"], conversa_tela(p["usuario"]) + [{"papel": "ia", "texto": f"*{TITULOS_RESUMO[tipo].split(' ', 1)[1]}*\n{texto}", "em": agora_iso(),
-                                                                        "app": "CorrerIA", "app_id": "_ia", "resumo": tipo}])
+            _acrescentar_tela(p["usuario"], _ABERTA, [{"papel": "ia", "texto": f"*{TITULOS_RESUMO[tipo].split(' ', 1)[1]}*\n{texto}", "em": agora_iso(),
+                                                       "app": "CorrerIA", "app_id": "_ia", "resumo": tipo}])
         n += mandar_aviso(p["celulares"], TITULOS_RESUMO[tipo], texto.replace("*", ""), "correria-resumo-" + tipo, grupo="correria-resumo", canal="Resumo")
     return n
 
@@ -4004,24 +4049,24 @@ def ronda_passo(corpo, pessoa, chave):
     elif acao == "proxima":
         if r["i"] + 1 >= len(r["etapas"]):  # a última etapa: o cômodo fica feito e a ronda espera o próximo
             RONDAS_ATIVAS.pop(chave, None)
-            lista = conversa_tela(chave)
             nome = rondas.RONDAS[r["id"]]["nome"]
-            lista += [{"papel": "eu", "texto": f"{r['onde'] or nome} · concluída", "em": agora_iso(), "ronda": True},
-                      {"papel": "ia", "texto": "Ronda concluída. Quando quiser, escolha o próximo cômodo." if r["onde"] else f"{nome} concluída.",
-                       "em": agora_iso(), "app": "CorrerIA", "app_id": "_ia"}]
-            _gravar_tela(chave, lista)
+            cid, lista = _acrescentar_tela(chave, _ABERTA, [
+                {"papel": "eu", "texto": f"{r['onde'] or nome} · concluída", "em": agora_iso(), "ronda": True},
+                {"papel": "ia", "texto": "Ronda concluída. Quando quiser, escolha o próximo cômodo." if r["onde"] else f"{nome} concluída.",
+                 "em": agora_iso(), "app": "CorrerIA", "app_id": "_ia"}])
             anotar_ronda(r["id"], r["onde"], pessoa, len(r["etapas"]))
             threading.Thread(target=lambda: _tentar(conferir_rondas), daemon=True).start()
             est = rondas_estado(chave, pessoa, listar=True)
             if r["onde"]:
                 est["proximo"] = r["id"]  # a tela abre a escolha do próximo cômodo
-            return {"mensagens": lista[-MAX_TELA:], "conversa": conversa_aberta(chave), "ronda": est}
+            return {"mensagens": lista[-MAX_TELA:], "conversa": cid, "ronda": est}
         r["i"] += 1
     elif acao == "voltar":
         r["i"] = max(0, r["i"] - 1)
     else:
         raise ValueError("acao vale iniciar, proxima, voltar ou sair.")
     guardar_pendente("tela:" + chave, None)  # mudou de etapa: o que esperava o sim da anterior não vale mais
+    cid = conversa_aberta(chave)  # a revisão: a etapa vai para esta conversa, mesmo que a pessoa abra outra no meio
     lista = conversa_tela(chave)
     hist = [{"papel": m.get("papel"), "texto": m.get("texto") or ""} for m in lista][-MAX_HISTORICO:]
     rot, texto, nomes, confirmar, link = _ronda_etapa(r, "tela:" + chave, hist, pessoa, "correria", "CorrerIA")
@@ -4031,9 +4076,8 @@ def ronda_passo(corpo, pessoa, chave):
         ia_msg["confirmar"] = True
     if link:
         ia_msg["abrir"] = link
-    lista += [eu, ia_msg]
-    _gravar_tela(chave, lista)
-    return {"mensagens": lista[-MAX_TELA:], "conversa": conversa_aberta(chave), "ronda": rondas_estado(chave)}
+    cid, lista = _acrescentar_tela(chave, cid, [eu, ia_msg])
+    return {"mensagens": lista[-MAX_TELA:], "conversa": cid, "ronda": rondas_estado(chave)}
 
 
 def _ronda_etapa(r, chave_ia, hist, pessoa, canal, cliente):
@@ -4349,6 +4393,9 @@ class WebhookTunel(Webhook):
         if ok:
             anotar_fora((self.headers.get("CF-Connecting-IP") or "").strip(), True, via="tunel")
         return ok
+
+    def quem(self):
+        return (self.headers.get("CF-Connecting-IP") or "").strip() or Webhook.quem(self)
 
     def base(self):
         """Pelo túnel é sempre https (o da Cloudflare); sem um nome de verdade no Host, o endereço público."""
