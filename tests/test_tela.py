@@ -2668,9 +2668,11 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.publicar_app()
         self.abrir()
         self.pg.wait_for_selector('.ch-sug .chip')
-        self.pg.click("#ch-pri")  # o Chromium de teste não tem microfone (ou não deixa): explica e volta ao microfone
+        # sem microfone, o mesmo no Linux e no Windows (lá o Chromium de teste dava «Not supported»): explica e volta ao microfone
+        self.pg.evaluate("() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('sem microfone', 'NotFoundError')); }")
+        self.pg.click("#ch-pri")
         self.pg.wait_for_function("() => document.querySelector('#toast').classList.contains('on')")
-        self.assertRegex(self.texto("#toast"), r"^(O microfone|Não achei um microfone|Este navegador)")
+        self.assertEqual(self.texto("#toast"), "Não achei um microfone neste aparelho.")
         self.pg.wait_for_selector('#ch-pri[data-a="ch-falar"]:not(.gravando)')
         self.assertFalse(self.pg.is_disabled("#ch-txt"))
         # sem fala para texto no Home Assistant: o botão é só o Enviar, e as Opções dizem por quê

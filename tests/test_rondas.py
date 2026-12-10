@@ -367,7 +367,8 @@ class TestEditor(Base):
         self.assertEqual(minha["etapas"][1]["pergunta"], "E na prateleira de {cima}?", "as chaves da pessoa não são campos")
         self.assertEqual(rondas.pergunta(minha["id"], "item_novo_2", ""), "E na prateleira de {cima}?")
         self.assertEqual(S.RONDAS_ATIVAS, {})
-        self.assertEqual(oct(os.stat(S.MINHAS_ARQ).st_mode & 0o777), "0o600")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(S.MINHAS_ARQ).st_mode & 0o777), "0o600")
         # o que não vale
         for ronda, erro in (({"nome": "A", "etapas": [{"de": "casa.feita"}]}, "Dê um nome à ronda."),
                             ({"nome": "Vazia", "etapas": []}, "A ronda precisa de pelo menos uma etapa."),
@@ -1047,7 +1048,8 @@ class TestHistoricoEAviso(Base):
         self.assertEqual((r["ronda"]["feitos"], r["ronda"]["ultimas"]), (["Varanda"], {"Varanda": 0}))
         h = S.historico_rondas()
         self.assertEqual([(x["ronda"], x["onde"], x["pessoa"], x["perguntas"]) for x in h], [("casa", "Varanda", "Ana", 3)])
-        self.assertEqual(oct(os.stat(S.RONDAS_ARQ).st_mode & 0o777), "0o600")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(S.RONDAS_ARQ).st_mode & 0o777), "0o600")
         e = self.j("/api/estado")[1]["rondas"]
         self.assertEqual((e["avisar_dias"], [(x["onde"], x["pessoa"]) for x in e["historico"]]), (30, [("Varanda", "Ana")]))
 

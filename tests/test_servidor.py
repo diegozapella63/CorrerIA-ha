@@ -1127,7 +1127,8 @@ class TestComFerramentas(Base):
         S.lembrar("creme é sempre higiene")
         L = S.lembrancas()
         self.assertEqual([(x["texto"], x["quem"], x["app"]) for x in L], [("Creme é sempre Higiene", "Ana", "CorrerIA")])
-        self.assertEqual(oct(os.stat(S.MEMORIA_ARQ).st_mode & 0o777), "0o600")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(S.MEMORIA_ARQ).st_mode & 0o777), "0o600")
         with self.assertRaisesRegex(ValueError, "Escreva o que é para lembrar"):
             S.lembrar(" a ")
         # 1.41.0: correria_lembrancas e correria_esquecer (ver e apagar pela IA; guardar é o correria_lembrar)

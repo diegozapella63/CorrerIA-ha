@@ -81,7 +81,8 @@ class TestZip(unittest.TestCase):
         self.assertEqual([x["nome"] for x in lista], nomes[:0:-1], "ficam os 3 automáticos mais novos e a de antes, o mais novo primeiro")
         self.assertEqual((lista[0]["motivo"], lista[1]["motivo"], lista[0]["tamanho"]), ("antes de começar do zero", "", 4))
         self.assertRegex(lista[0]["em"], r"^2026-\d\d-\d\dT\d\d:\d\d:\d\d$")
-        self.assertEqual(oct(os.stat(os.path.join(pasta, nomes[-1])).st_mode & 0o777), "0o600", "só do dono: leva o token e a chave")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(os.path.join(pasta, nomes[-1])).st_mode & 0o777), "0o600", "só do dono: leva o token e a chave")
         self.assertEqual(D.abrir(pasta, nomes[-1]), b"zip4")
         # a revisão: cada um grava no seu .tmp (dois ao mesmo tempo, no mesmo segundo, não se misturam)
         with mock.patch.object(D.os, "replace", wraps=os.replace) as troca:
