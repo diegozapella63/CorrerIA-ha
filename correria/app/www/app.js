@@ -423,7 +423,9 @@
     // 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"): a chave
     // Usar IA; desligada, some o resto deste cartão, a Memória da IA, o Falar, o Uso da IA, o Resumo, as Rondas e a Conversa
     const on = e.ia_on !== false;
-    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>A Conversa daqui, as respostas no WhatsApp, o Resumo e as Rondas. O conector MCP e a Tela cheia não dependem dela.</span></div>
+    // 1.108.0 (o dono: "não seria melhor explicar os benefícios de ativar as opções?… parece que elas se justificam"): cada
+    // frase embaixo de uma chave diz o que a pessoa ganha ao ligar, como no ResolvIA
+    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas. O conector MCP e a Tela cheia funcionam sem ela.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
     return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${st}
@@ -463,8 +465,10 @@
     const m = e.mcp || {};
     const sw = `<div class="linha-sw"><div>${tituloLinha('plug', 'Ligar o conector')}<span>As IAs conectadas leem e mudam os apps, com a sua aprovação.</span></div>
         <button class="sw${m.ligado ? ' on' : ''}" data-a="mcp" role="switch" aria-checked="${!!m.ligado}" aria-label="Ligar o conector"></button></div>`;
+    // 1.108.0: o lead diz para que serve (antes: «Os apps dentro de outras IAs, como um conector.»)
+    const lead = 'Pergunte e peça aos apps de dentro de qualquer IA que aceite um conector MCP.';
     if (!m.ligado) return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
-      <p class="lead">Os apps dentro de outras IAs, como um conector.</p>${sw}</section>`;
+      <p class="lead">${lead}</p>${sw}</section>`;
     const pedidos = (m.pedidos || []).map(p => `<div class="pedido"><div class="pedido-t"><b>${esc(p.nome)} quer se conectar</b><span>Código <b class="cod">${esc(p.codigo)}</b> · ${esc(p.host)}</span></div>
         <div class="btns"><button class="btn out" data-a="mcp-recusar" data-v="${esc(p.id)}">${ic('x', 'ic-s')}Recusar</button><button class="btn pri" data-a="mcp-aprovar" data-v="${esc(p.id)}">${ic('check', 'ic-s')}Aprovar</button></div></div>`).join('');
     const conexoes = (m.conexoes || []).map(c => `<div class="conexao"><span class="av">${esc((c.nome || '?').slice(0, 1).toUpperCase())}</span>
@@ -487,7 +491,8 @@
     let hostPub = '';
     try { hostPub = m.endereco ? new URL(m.endereco).hostname : ''; } catch (_) { hostPub = ''; }
     const yaml = `- hostname: ${hostPub || 'correria.seu-dominio.com.br'}\n  service: http://${ipHa}:${t.porta || 8444}`;
-    const tunel = `<div class="linha-sw"><div>${tituloLinha('cloud', 'Pelo túnel da Cloudflare')}<span>${t.ligado ? 'Sem abrir porta no roteador.' : 'Para quando a operadora bloqueia a porta 443.'}</span></div>
+    // 1.108.0: uma frase só, a mesma ligado ou não (o PADROES.md: embaixo de uma chave, o que o recurso faz)
+    const tunel = `<div class="linha-sw"><div>${tituloLinha('cloud', 'Pelo túnel da Cloudflare')}<span>Para quando a operadora bloqueia a porta 443: entra pela Cloudflare, sem abrir porta no roteador.</span></div>
         <button class="sw${t.ligado ? ' on' : ''}" data-a="tunel" role="switch" aria-checked="${!!t.ligado}" aria-label="Pelo túnel da Cloudflare"></button></div>
       ${t.ligado ? `<div class="sub-op"><div class="sub-box"><div class="campo">${rotulo('f-tunel', 'code', 'No app Cloudflared, em Additional Hosts')}
         <textarea id="f-tunel" class="inp mono" rows="2" readonly data-size="off">${esc(yaml)}</textarea>
@@ -496,7 +501,7 @@
     const mudancas = `<details class="uso-ult mudancas" id="mudancas"${S.mudAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas mudanças (${R.length})</summary>
       ${listaMsgs(R, 'Nenhuma mudança ainda.')}${R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="mcp">${ic('trash', 'ic-s')}Limpar</button>` : ''}</details>`;
     return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
-      <p class="lead">Os apps dentro de outras IAs, como um conector. O endereço, como o do ${DUCK()}, tem que abrir de fora na porta 443: no roteador, a 443 vai para a ${w.porta}, ou pelo túnel da ${NUVEM()}.</p>${sw}
+      <p class="lead">${lead} O endereço, como o do ${DUCK()}, tem que abrir de fora na porta 443: no roteador, a 443 vai para a ${w.porta}, ou pelo túnel da ${NUVEM()}.</p>${sw}
       <div class="sub-op"><div class="sub-box">${pedidos}${publico}${tunel}${endereco}
         ${conexoes ? `<div class="lbl">${ic('users', 'ic-s')}Conectados</div>${conexoes}` : ''}
         ${mudancas}</div></div>
@@ -556,7 +561,7 @@
     // linha da barra lateral é a escolha da ronda (Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
     const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
     return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
-      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório de rondas', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, no chat ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
@@ -598,23 +603,29 @@
           <div class="rel-bar-top"><b>${esc(x.nome)}</b><span>${x.vezes}x${x.ultima ? ` · ${esc(x.ultima.slice(0, 10))}` : ''}</span></div>
           <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round((x.vezes / mx) * 100))}%"></i></div></div>`).join('')}</div></section>`;
       };
-      corpo = `<section class="card rel-hero">
-        <p class="rel-eyebrow">CorrerIA · Relatório de rondas</p>
-        <h2>${esc(d.ronda_nome)} · ${esc(d.periodo.label)}</h2>
-        <p class="rel-sub">${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)}</p>
+      /* 1.108.0 (o dono: "e o relatório do correria que parece estar mais fora do padrão"; o PADROES.md, «Relatórios»):
+         o cabeçalho dos relatórios dos apps, como o do InventarIA: o cartão com a faixa na cor do app, o ícone, Correr**IA**
+         · o que é o app, o título, a contagem e quando; os números; e, no fim, a marca da CorrerIA Code como no Sobre */
+      const agora = new Date(), dd = n => String(n).padStart(2, '0');
+      const quando = `${dd(agora.getDate())}/${dd(agora.getMonth() + 1)}/${agora.getFullYear()} às ${dd(agora.getHours())}:${dd(agora.getMinutes())}`;
+      const contagem = `${r.feitas} ${r.feitas === 1 ? 'ronda feita' : 'rondas feitas'}`;
+      corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps no WhatsApp e em qualquer IA com MCP</p>
+        <h2 class="rel-tit">Relatório de rondas</h2>
+        <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)} · ${quando}</p></div></header>
         <div class="rel-kpis">
           <div class="rel-kpi"><b>${r.feitas}</b><span>Rondas feitas</span><small>${r.perguntas} etapas</small></div>
           <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><b>${r.atrasadas}</b><span>Atrasadas</span><small>${r.atrasadas ? 'precisam de atenção' : 'tudo em dia'}</small></div>
           <div class="rel-kpi"><b>${r.em_dia}</b><span>Em dia</span><small>rondas configuradas</small></div>
           <div class="rel-kpi"><b>${r.comodos}</b><span>Cômodos</span><small>checados no período</small></div>
-        </div></section>
+        </div>
         ${d.atrasadas.length ? `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} dias</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>` : ''}
         ${barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda)}
         ${barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)}
         ${d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : ''}
-        ${d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}`;
+        ${d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
+        <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
     }
-    return `${topoTela('Relatório', lateral() ? '' : 'Mais')}${filtros}${corpo}`;
+    return `${topoTela('Relatório de rondas', lateral() ? '' : 'Mais')}${filtros}${corpo}`;
   }
 
   /* ---------- 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os
@@ -1161,10 +1172,12 @@
   function cardCasa(e) {
     const c = e.casa || {}, on = !!c.ligado;
     // 1.50.0 (o dono: "não precisa dessa info do preço kWh"): o preço é o da Conta de luz do GerencIA e não aparece aqui
-    return `<section class="card" id="casa">${cab('casa', 'Casa')}<p class="lead">Luzes, tomadas, cortinas, ar e cenas, pelo Assist do Home Assistant.</p>
-      <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : 'Pedidos para a casa, como "liga a luz da entrada".'}</span></div>
+    // 1.108.0 (o dono: "parece que elas se justificam"): o lead e a frase dizem o que a pessoa ganha; o «Cada mudança espera o
+    // seu sim» estava errado desde a 1.69.0 (a casa faz na hora; só trancas, alarme e portões esperam, 1.74.0)
+    return `<section class="card" id="casa">${cab('casa', 'Casa')}<p class="lead">A IA mexe nas luzes, tomadas, cortinas, ar e cenas pelo Assist do Home Assistant.</p>
+      <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : 'Você pede pela Conversa ou pelo WhatsApp, como "liga a luz da entrada", e a IA faz na hora.'}</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="casa" role="switch" aria-checked="${on}" aria-label="Mexer na casa"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box"><p class="lead">Só o que está exposto ao Assist (no Home Assistant, <b>Configurações › Assistentes de voz › Expor</b>). Cada mudança espera o seu <b>sim</b>.</p></div></div>` : ''}</section>`;
+      ${on ? `<div class="sub-op"><div class="sub-box"><p class="lead">Só o que está exposto ao Assist (no Home Assistant, <b>Configurações › Assistentes de voz › Expor</b>). Trancas, alarme e portões esperam o seu <b>sim</b>.</p></div></div>` : ''}</section>`;
   }
 
   /* ---------- 1.5.0: Configurações › Opções › Tela cheia: em quanto tempo sem uso a Conversa recolhe sozinha */
@@ -1173,10 +1186,12 @@
   const APAGAR_DIAS = [7, 30, 90, 0];
   function cardConversas(e) {
     const d = APAGAR_DIAS.includes(e.apagar_dias) ? e.apagar_dias : 30;
+    // 1.108.0 (o dono: "não entendi esse comentário lá embaixo, não é melhor dizer acima qual a função da opção?"): o que a
+    // opção faz vai no lead, em cima do campo; embaixo, nada
     return `<section class="card" id="conversas-velhas">${cab('conversas', 'Conversas')}
+      <p class="lead">Apaga sozinho as conversas paradas, as da tela e as do WhatsApp, para não guardar tudo para sempre.</p>
       <div class="campo">${tituloLinha('clock', 'Guardar as conversas por')}
-        <div class="chips-tempo" role="radiogroup" aria-label="Guardar as conversas por">${APAGAR_DIAS.map(n => `<button role="radio" aria-checked="${d === n}" class="chip${d === n ? ' on' : ''}" data-a="apagar-dias" data-v="${n}">${ic(n ? 'calendar' : 'check', 'ic-s')}${n ? n + ' dias' : 'Sempre'}</button>`).join('')}</div>
-        <span class="dica">Sem uso por esse tempo, saem sozinhas: as da tela e as mensagens do WhatsApp.</span></div></section>`;
+        <div class="chips-tempo" role="radiogroup" aria-label="Guardar as conversas por">${APAGAR_DIAS.map(n => `<button role="radio" aria-checked="${d === n}" class="chip${d === n ? ' on' : ''}" data-a="apagar-dias" data-v="${n}">${ic(n ? 'calendar' : 'check', 'ic-s')}${n ? n + ' dias' : 'Sempre'}</button>`).join('')}</div></div></section>`;
   }
   /* ---------- Mais › Rondas (1.20.0; o dono: "como teremos várias rondas, cria uma aba chamada rondas que deve ficar junto de
      configurações e sobre"): um cartão por ronda (o Começar leva à Conversa), o aviso de cômodo sem ronda (uma chave, como
@@ -1299,7 +1314,7 @@
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
         <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" aria-required="true"${ed.falta ? ' aria-invalid="true"' : ''} placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
         <div class="campo">${rotulo('rd-objetivo', 'info', 'Objetivo')}<textarea id="rd-objetivo" class="inp umalinha" rows="1" maxlength="200" placeholder="Para que serve esta ronda">${esc(ed.resumo || '')}</textarea></div>
-        <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>Escolhe o cômodo ao começar.</span></div>
+        <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>A ronda passa cômodo por cômodo: você escolhe qual ao começar.</span></div>
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
       <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`)}
         ${n > 1 ? campoBusca('etapas', 'Procurar etapa', 'Nenhuma etapa com esse nome.') : ''}
@@ -1370,7 +1385,7 @@
     const nome = id => ((S.rondas || []).find(r => r.id === id) || {}).nome || id;
     const ult = H.map(x => `<li><b>${esc(x.onde || nome(x.ronda))}</b><span>${esc(dataCurta(x.em))}${x.pessoa ? ' · ' + esc(x.pessoa) : ''}</span></li>`).join('');
     // 1.50.0 (o dono: "Rondas também deve virar opções liga desliga"; desligadas de início): desligadas, só a chave
-    const chave = `<div class="linha-sw" id="rondas-chave"><div>${tituloLinha('ronda', 'Usar as Rondas')}<span>Os roteiros pelos apps, na Conversa e no WhatsApp.</span></div>
+    const chave = `<div class="linha-sw" id="rondas-chave"><div>${tituloLinha('ronda', 'Usar as Rondas')}<span>Um roteiro de perguntas pelos apps, para não esquecer nada da casa, na Conversa e no WhatsApp.</span></div>
         <button class="sw${R.escolha ? ' on' : ''}" data-a="rondas-ligar" role="switch" aria-checked="${!!R.escolha}" aria-label="Usar as Rondas"></button></div>`;
     if (!R.ligado) return `<section class="card" id="rondas">${cab('ronda', 'Rondas')}${chave}</section>`;
     return `<section class="card" id="rondas">${cab('ronda', 'Rondas')}${chave}
@@ -1391,12 +1406,12 @@
     if (!e.painel) return '';
     const m = RECOLHER.includes(e.recolher) ? e.recolher : 3, on = !!e.cheia;
     return `<section class="card" id="tela-cheia">${cab('maximize', 'Tela cheia')}
-      <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>O painel da CronologIA ao lado da Conversa, num monitor.</span></div>
+      <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>Num monitor, o painel da CronologIA fica sempre à vista, com a Conversa ao lado.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="cheia-ligar" role="switch" aria-checked="${on}" aria-label="Usar a Tela cheia"></button></div>
+      ${/* 1.108.0 (o dono: "pode tirar esse comentário inutil"): sem a dica embaixo do Recolher */ ''}
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo" id="recolher">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
-        <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div>
-        <span class="dica">Depois desse tempo sem uso. Fixada (o alfinete), nunca.</span></div>
-        ${quadrosOn(e) ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>Os quadros nos blocos da esquerda, do meio e da direita.</span></div>
+        <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div></div>
+        ${quadrosOn(e) ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>Os seus quadros aparecem nos blocos do painel e se revezam sozinhos, para ver tudo de longe.</span></div>
           <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}</div></div>` : ''}</section>`;
   }
   // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
@@ -1408,7 +1423,7 @@
     if (!e.quadro || !e.quadro.disponivel) return '';
     const on = !!e.quadro.usar;
     return `<section class="card" id="quadro">${cab('gauge', 'Quadros')}
-      <div class="linha-sw" id="quadros-chave"><div>${tituloLinha('gauge', 'Usar os Quadros')}<span>Os sensores, o tempo e o placar nos Gráficos${e.painel ? ' e na Tela cheia' : ''}.</span></div>
+      <div class="linha-sw" id="quadros-chave"><div>${tituloLinha('gauge', 'Usar os Quadros')}<span>Você monta quadros com os sensores, o tempo e o placar e acompanha nos Gráficos${e.painel ? ' e na Tela cheia' : ''}.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="quadros-ligar" role="switch" aria-checked="${on}" aria-label="Usar os Quadros"></button></div></section>`;
   }
   function telaQuadros(e) {
@@ -1725,7 +1740,7 @@
     if (!ids.length) return '';
     const lista = ids.filter(id => SENSOR_DIZ[id]).map(id => [id, SENSOR_DIZ[id]]);
     return `<section class="card" id="sensores">${cab('gauge', 'Sensores no Home Assistant')}<p class="lead">Para usar em painéis e automações do Home Assistant.</p>
-      <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>Os números do CorrerIA viram sensores no Home Assistant.</span></div>
+      <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>Os números do CorrerIA viram sensores no Home Assistant, para usar em painéis e automações.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div></div>` : ''}</section>`;
   }
@@ -1744,7 +1759,7 @@
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
   const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
-  const ICONE_TELA = { Quadros: 'gauge', Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', 'Gráficos': 'chart', 'Minhas rondas': 'ronda' };
+  const ICONE_TELA = { Quadros: 'gauge', Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', 'Gráficos': 'chart', 'Minhas rondas': 'ronda', 'Relatório de rondas': 'relatorio' };
   // 1.57.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o raio no quadrado inclinado), na cor do app
   const ICONE_APP = '<svg class="app-ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="13" transform="rotate(-8 32 32)" fill="var(--accent)"/><path d="M35 14 19 35h12l-2 15 16-21H33l2-15z" fill="#1a1206" stroke="#1a1206" stroke-width="2" stroke-linejoin="round"/></svg>';
   const tituloTela = titulo => `${ICONE_TELA[titulo] ? `<span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}`;
@@ -1897,8 +1912,8 @@
           ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}</button>` : ''}
           ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
       ${pendentes(e)}
-      <div class="ch-lista" id="ch-lista">${corpo}</div>
-      ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('spark', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe">
+      <div class="ch-lista" id="ch-lista" data-rolagem="fim">${corpo}</div>
+      ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('spark', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe" data-rolagem-pe>
         ${faixaRonda()}
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
         ${c.anexos.length ? `<div class="ch-prevs">${c.anexos.map((x, i) => `<div class="ch-prev">${/^data:image\//.test(x.b64 || '') ? `<img src="${x.b64}" alt="" width="40" height="40" decoding="async">` : ic('clip', 'ic-s')}<span>${esc(x.nome)}</span><button data-a="ch-anexo-rm" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">${ic('x', 'ic-s')}</button></div>`).join('')}${c.anexos.length < MAX_ANEXOS && !f ? `<button class="ch-mais" data-a="ch-mais">${ic('plus', 'ic-s')}<span>Adicionar mais</span></button>` : ''}</div>` : ''}
@@ -3875,7 +3890,9 @@
   }
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa, #nv-menu .nv-caixa, #nv-janela .nv-quadro', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]',
     // F2: a Nova <coisa> da tela (a Nova ronda, o Novo quadro) ou, na Conversa, a Nova conversa
-    adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); } });
+    adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); },
+    // 1.108.0 (o dono: "em todos os apps o F3 deve abrir a conversa"): aqui a Conversa é uma tela; na Tela cheia, a coluna
+    conversar: () => { if (!iaOn(S.e)) return; if (S.cheia) { if (!S.aberta) abrirConversa(); } else abrirTela(''); const t = $('#ch-txt'); if (t && !t.disabled) t.focus(); } });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas

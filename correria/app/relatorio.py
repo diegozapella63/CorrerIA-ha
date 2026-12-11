@@ -1,7 +1,16 @@
-"""1.107.0: Relatório das rondas do CorrerIA (dados JSON para a tela + geração de PDF A4)."""
+"""1.107.0: Relatório das rondas do CorrerIA (dados JSON para a tela + geração de PDF A4).
+
+1.108.0: o cabeçalho e o pé no padrão da família (o PADROES.md, «Relatórios»): o cartão com a faixa na cor do app,
+o ícone (o raio no quadrado inclinado), Correr**IA** · o que é o app, o título, a ronda e quando; no pé de cada página,
+a marca da CorrerIA Code como no Sobre, com o número da página."""
+import math
 from datetime import date, datetime, timedelta
 
 import pdf
+
+O_QUE_E = "os apps no WhatsApp e em qualquer IA com MCP"
+# O raio da marca (o mesmo do Sobre e dos relatórios dos outros apps), num quadrado de 24.
+RAIO = [(13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)]
 
 _MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
@@ -153,10 +162,12 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
     bar_bg = pdf.cor_rgb("#EEF1F6")
     danger = pdf.cor_rgb("#C62828")
 
-    doc = pdf.Documento(titulo="Relatório de Rondas · CorrerIA", autor="CorrerIA")
+    T = tuple(c * 0.62 for c in cor_rgb)  # o IA do nome, um tom mais escuro da cor do app
+
+    doc = pdf.Documento(titulo="Relatório de rondas · CorrerIA", autor="CorrerIA")
     M = 42.0
     W = doc.largura_pagina - 2 * M
-    BOTTOM = 795.0
+    BOTTOM = doc.altura_pagina - 64
     y = M
 
     def cabe(h):
@@ -165,14 +176,39 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
             doc.nova_pagina()
             y = M
 
-    # Cabeçalho
-    doc.retangulo(M, y, W, 68, borda=line, fundo=bg, esp=0.8, raio=10)
-    doc.retangulo(M, y, 6, 68, fundo=cor_rgb, raio=3)
-    doc.texto(M + 18, y + 18, "CORRERIA  ·  RELATÓRIO DE RONDAS", tam=9, negrito=True, cor=cor_rgb)
+    def marca(cx, cy, esc):
+        """O raio no quadrado inclinado (a marca do Sobre), com o centro em (cx, cy); esc=1 tem 16 de lado."""
+        ang = math.radians(-8)
+
+        def gira(px, py):
+            return (cx + px * math.cos(ang) - py * math.sin(ang), cy + px * math.sin(ang) + py * math.cos(ang))
+
+        quad = []
+        for ox, oy, ini in ((4, 4, 0), (-4, 4, 90), (-4, -4, 180), (4, -4, 270)):
+            for j in range(7):
+                t = math.radians(ini + j * 15)
+                quad.append(gira((ox + 4 * math.cos(t)) * esc, (oy + 4 * math.sin(t)) * esc))
+        doc.poligono(quad, cor_rgb)
+        doc.poligono([gira((px - 12) * 0.46 * esc, (py - 12) * 0.46 * esc) for px, py in RAIO], pdf.cor_rgb("#1a1210"))
+
+    # O cabeçalho dos relatórios dos apps: a faixa na cor do app, o ícone, o app, o título, a contagem e quando.
     per = dados["periodo"]
-    doc.texto(M + 18, y + 36, f"{dados['ronda_nome']} · {per['label']}", tam=14.5, negrito=True, cor=ink)
-    doc.texto(M + 18, y + 54, f"Gerado em {agora.strftime('%d/%m/%Y às %H:%M')} · {per['inicio']} a {per['fim']}", tam=9.2, cor=muted)
-    y += 84
+    feitas = dados["resumo"]["feitas"]
+    h = 88
+    doc.retangulo(M, y, W, h, borda=line, fundo=bg, esp=0.8, raio=10)
+    doc.retangulo(M, y, 5, h, fundo=cor_rgb)
+    marca(M + 44, y + 44, 2.8)
+    tx = M + 84
+    w1 = pdf.largura("Correr", 15, True)
+    doc.texto(tx, y + 24, "Correr", 15, True, ink)
+    doc.texto(tx + w1, y + 24, "IA", 15, True, T)
+    doc.texto(tx + w1 + pdf.largura("IA", 15, True) + 6, y + 24, f"· {O_QUE_E}", 10, False, muted)
+    doc.texto(tx, y + 52, "Relatório de rondas", 22, True, ink)
+    contagem = f"{feitas} {'ronda feita' if feitas == 1 else 'rondas feitas'}"
+    quando = f"{per['inicio']} a {per['fim']} · {agora.strftime('%d/%m/%Y às %H:%M')}"
+    sub = (f"{dados['ronda_nome']} · " if dados.get("ronda") else "") + f"{contagem} · {quando}"
+    doc.texto(tx, y + 72, pdf.cortar(sub, M + W - 14 - tx, 10), 10, False, muted)
+    y += h + 14
 
     # KPIs
     r = dados["resumo"]
@@ -243,11 +279,23 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
                 y += 13
             y += 2
 
-    total_pags = len(doc.paginas)
-    for k in range(total_pags):
+    # No pé de cada página, a marca da CorrerIA Code como no Sobre (no meio) e o número da página.
+    n = len(doc.paginas)
+    oque = "DESENVOLVIMENTO DE SOFTWARES"
+    nome_w = pdf.largura("CorrerIA Code", 10.5, True)
+    bloco = 16 + 8 + max(nome_w, pdf.largura(oque, 6, True) + 0.9 * (len(oque) - 1))
+    for k in range(n):
         doc.ir_para(k)
-        doc.linha(M, 812, M + W, 812, cor=line, esp=0.6)
-        doc.texto(M, 825, "CorrerIA Code · CorrerIA", tam=8.5, cor=muted)
-        doc.texto(M + W, 825, f"Página {k + 1} de {total_pags}", tam=8.5, cor=muted, alinhar="direita")
+        fy = doc.altura_pagina - 34
+        doc.linha(M, fy - 16, M + W, fy - 16, cor=line, esp=0.8)
+        bx = doc.largura_pagina / 2 - bloco / 2
+        marca(bx + 8, fy + 1, 1)
+        tx = bx + 24
+        doc.texto(tx, fy, "Correr", 10.5, True, ink)
+        doc.texto(tx + pdf.largura("Correr", 10.5, True), fy, "IA", 10.5, True, T)
+        doc.texto(tx + pdf.largura("CorrerIA", 10.5, True), fy, " Code", 10.5, True, ink)
+        doc.texto(tx, fy + 9, oque, 6, True, muted, espaco=0.9)
+        if n > 1:
+            doc.texto(M + W, fy + 4, f"página {k + 1} de {n}", 8, False, muted, "direita")
 
     return doc.bytes()

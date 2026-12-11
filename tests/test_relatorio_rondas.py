@@ -43,6 +43,62 @@ class TestRelatorioRondas(unittest.TestCase):
         self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
         self.assertGreater(len(pdf_bytes), 500)
 
+    def test_1_108_cabecalho_e_pe_da_familia(self):
+        """1.108.0: o cabeçalho dos relatórios dos apps e, no pé de cada página, a marca da CorrerIA Code com o número."""
+        agora = datetime(2026, 12, 8, 20, 0)
+        hist = [
+            {"ronda": "casa", "onde": f"Cômodo {i % 9}", "em": f"2026-12-0{1 + i % 8}T10:00:00", "pessoa": "Ana" if i % 2 else "Beto", "perguntas": 2}
+            for i in range(90)
+        ]
+        disps = [{"id": "casa", "nome": "Ronda da casa"}]
+        d = relatorio.dados_relatorio(hist, disps, [], periodo="30d", agora=agora)
+        textos, poligonos = [], []
+        orig_texto, orig_pol = relatorio.pdf.Documento.texto, relatorio.pdf.Documento.poligono
+
+        def texto(doc, x, y, s, *a, **k):
+            textos.append((len(doc.paginas), s))
+            return orig_texto(doc, x, y, s, *a, **k)
+
+        def poligono(doc, pontos, *a, **k):
+            poligonos.append(len(pontos))
+            return orig_pol(doc, pontos, *a, **k)
+
+        relatorio.pdf.Documento.texto, relatorio.pdf.Documento.poligono = texto, poligono
+        try:
+            relatorio.gerar_pdf(d, cor="#2F6FED", agora=agora)
+        finally:
+            relatorio.pdf.Documento.texto, relatorio.pdf.Documento.poligono = orig_texto, orig_pol
+        so = [s for _, s in textos]
+        self.assertIn("Relatório de rondas", so)
+        self.assertIn("Correr", so)
+        self.assertIn("IA", so)
+        self.assertIn("· os apps no WhatsApp e em qualquer IA com MCP", so)
+        self.assertIn("90 rondas feitas · 09/11/2026 a 08/12/2026 · 08/12/2026 às 20:00", so)
+        self.assertFalse(any("RELATÓRIO DE RONDAS" in s or s == "CorrerIA Code · CorrerIA" for s in so))
+        n = so.count("DESENVOLVIMENTO DE SOFTWARES")
+        self.assertGreater(n, 1)  # 90 rondas no histórico: mais de uma página, a marca em cada uma
+        self.assertEqual(so.count(" Code"), n)
+        self.assertIn(f"página 1 de {n}", so)
+        self.assertIn(f"página {n} de {n}", so)
+        # a marca: o quadrado de cantos redondos (28 pontos) e o raio (6), no cabeçalho e em cada pé
+        self.assertEqual(poligonos.count(28), n + 1)
+        self.assertEqual(poligonos.count(len(relatorio.RAIO)), n + 1)
+
+    def test_1_108_uma_pagina_sem_o_numero(self):
+        agora = datetime(2026, 12, 8, 20, 0)
+        d = relatorio.dados_relatorio([{"ronda": "casa", "onde": "Sala", "em": "2026-12-07T18:30:00", "pessoa": "Ana", "perguntas": 1}],
+                                      [{"id": "casa", "nome": "Ronda da casa"}], [], periodo="30d", ronda_id="casa", agora=agora)
+        textos = []
+        orig = relatorio.pdf.Documento.texto
+        relatorio.pdf.Documento.texto = lambda doc, x, y, s, *a, **k: (textos.append(s), orig(doc, x, y, s, *a, **k))[1]
+        try:
+            relatorio.gerar_pdf(d, agora=agora)
+        finally:
+            relatorio.pdf.Documento.texto = orig
+        self.assertIn("DESENVOLVIMENTO DE SOFTWARES", textos)
+        self.assertTrue(any(s.startswith("Ronda da casa · 1 ronda feita · ") for s in textos))
+        self.assertFalse(any(s.startswith("página ") for s in textos))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.108.0
+
+- Na **Conversa**, quando você sobe, aparece a seta para baixo, **Ir para o fim**, que leva à última mensagem (antes era a seta para cima).
+- **Configurações**: o texto em cima de cada cartão e de cada opção diz o que você ganha ao ligar. Embaixo das escolhas, saíram as dicas que repetiam o campo (as do Apagar conversas e do Recolher).
+- Nos cartões com o Horário e o Quem recebe, os títulos ficam à mesma distância do que vem embaixo, e o **Testar no meu celular** a um vão só.
+- **Relatório das rondas**: o cabeçalho e o rodapé iguais aos dos outros apps.
+- No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.
+
 ## 1.107.14
 
 - **Desligado**, ao lado dos apps, lê melhor; a caixa da pergunta da Conversa tem nome para o leitor de tela.

@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import urllib.parse
 import shutil
@@ -753,6 +754,47 @@ class Tela(unittest.TestCase):
         self.assertFalse(S.ler_config()["cheia"])
         self.assertEqual(self.pg.locator("#recolher, #quadro-cheia").count(), 0, "desligada, o Recolher e o Quadro no painel somem")
         self.assertEqual(self.pg.get_attribute("#quadros-chave .sw", "aria-checked"), "true", "1.60.0: o cartão Quadros fica, só com a chave")
+
+    def test_1_108_as_opcoes_dizem_para_que_servem(self):
+        """1.108.0 (o dono: "não seria melhor explicar os benefícios de ativar as opções?… parece que elas se justificam";
+        "não é melhor dizer acima qual a função da opção?"; "pode tirar esse comentário inutil"): em todas as abas, a frase
+        de cada chave diz o que ela faz (nunca «Ligado» nem «Desligado»; cada frase com até 20 palavras); nas Conversas, o
+        que a opção faz vem no alto do cartão, e nem ali nem no Recolher há a dica embaixo."""
+        self.publicar_app()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.124.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.abrir()
+        self.opcoes()
+        frases = {}
+        for aba in self.pg.locator(".abas [data-v]").evaluate_all("(l) => l.map((b) => b.dataset.v)"):
+            self.pg.click(f'.abas [data-v="{aba}"]')
+            self.pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
+            for t, f in self.pg.evaluate("""[...document.querySelectorAll('.linha-sw')].map((l) =>
+                [l.querySelector('b, .tit')?.textContent.trim() || l.textContent.trim().slice(0, 20), l.querySelector(':scope > div > span')?.textContent.trim() || ''])"""):
+                frases[f"{aba}: {t}"] = f
+        self.assertIn("opcoes: Usar a Tela cheia", frases)
+        for onde, f in frases.items():
+            self.assertNotRegex(f, r"^(Ligad|Desligad)", onde)
+            self.assertGreaterEqual(len(f.split()), 5, f"{onde}: diz o que faz ({f!r})")
+            for frase in re.split(r"(?<=[.!?])\s+", f):
+                self.assertLessEqual(len(frase.split()), 20, f"{onde}: uma ideia por frase ({frase!r})")
+        self.assertIn("se revezam", frases.get("opcoes: Quadro no painel", ""), "o Quadro no painel diz o que se ganha")
+        # as Conversas: a função em cima, sem a dica embaixo; o Recolher sem a dica
+        self.pg.click('.abas [data-v="opcoes"]')
+        self.pg.wait_for_selector("#conversas-velhas")
+        self.assertIn("Apaga sozinho as conversas paradas", self.texto("#conversas-velhas > .lead"))
+        acima = self.pg.evaluate("""(() => { const l = document.querySelector('#conversas-velhas > .lead'), c = document.querySelector('#conversas-velhas .campo');
+          return l.getBoundingClientRect().bottom <= c.getBoundingClientRect().top; })()""")
+        self.assertTrue(acima, "o que a opção faz vem antes do campo")
+        self.assertEqual(self.pg.locator("#conversas-velhas .dica, #recolher .dica").count(), 0)
+        self.assertNotIn("Fixada (o alfinete)", self.texto("#tela-cheia"))
+        # a Casa não diz mais que toda mudança espera o sim (desde a 1.69.0, a casa faz na hora)
+        self.pg.click('.abas [data-v="apps"]')
+        self.pg.wait_for_selector("#casa")
+        if self.pg.get_attribute("#casa .sw", "aria-checked") == "true":
+            self.assertIn("Trancas, alarme e portões esperam", self.texto("#casa"))
+        self.assertNotIn("Cada mudança espera", self.texto("#casa"))
 
     def test_1_50_de_inicio_o_basico_e_a_ia_desligada(self):
         """1.50.0 (o dono: "por padrão o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado"): a Tela cheia
@@ -2396,6 +2438,18 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertTrue(S.ler_config()["resumo"])
         self.assertEqual(self.pg.input_value("#resumo-hora"), "07:30")
         self.assertEqual(self.pg.locator("#resumo-aviso .quem-p b").all_inner_texts(), ["Ana", "Beto"])
+        # 1.108.0 (o dono: "cade os padroes de espaçamento?"): do título de cada campo ao que vem embaixo, o mesmo vão (o
+        # Horário e o Quem recebe), e um vão só antes do Testar no meu celular
+        v = self.pg.evaluate("""() => { const cs = [...document.querySelectorAll('#resumo-aviso .campo')];
+            const vao = (c) => { const t = c.firstElementChild, d = t.nextElementSibling; return Math.round(d.getBoundingClientRect().top - t.getBoundingClientRect().bottom); };
+            const t = document.querySelector('#resumo-aviso .op-testar'), q = t.previousElementSibling;
+            const f = (el) => { const s = getComputedStyle(el); return s.fontSize + ' ' + s.fontWeight; };
+            return {vaos: cs.map(vao), testar: Math.round(t.getBoundingClientRect().top - q.getBoundingClientRect().bottom),
+                    fontes: cs.map(c => f(c.firstElementChild))}; }""")
+        self.assertEqual(len(set(v["vaos"])), 1, f"o mesmo vão do título ao campo: {v}")
+        self.assertEqual(v["vaos"][0], 7)
+        self.assertEqual(len(set(v["fontes"])), 1, f"os títulos com a mesma letra: {v}")
+        self.assertEqual(v["testar"], 16, f"um vão só antes do Testar: {v}")
         self.pg.click('#resumo-aviso [data-a="resumo-pessoa"][data-v="person.ana"]')
         self.pg.wait_for_selector("#resumo-aviso .quem-p.on")
         self.assertEqual(S.ler_config()["resumo_para"], ["person.ana"])
@@ -2413,6 +2467,46 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         caixa = self.pg.locator("#resumo-aviso .op-testar").bounding_box()
         self.assertEqual(round(caixa["height"]), 50)
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+
+    def test_1_108_relatorio_no_padrao_da_familia(self):
+        """1.108.0 (o dono: "e o relatório do correria que parece estar mais fora do padrão"; o PADROES.md, «Relatórios»):
+        o cabeçalho dos relatórios dos apps (a faixa, o ícone, Correr**IA** · o que é, o título, a contagem e quando), os
+        números e, no fim, a marca da CorrerIA Code como no Sobre."""
+        from datetime import datetime, timedelta
+        from tests.test_rondas import AppDaRonda, ferr, COM_COMODO
+        a = AppDaRonda("InventarIA", [ferr("resumo"), ferr("buscar_itens", COM_COMODO)],
+                       {"resumo": {"comodos": [{"nome": "Sala"}, {"nome": "Cozinha"}], "opcoes": {"consumiveis": False}}, "buscar_itens": "2 itens."})
+        self.addCleanup(a.fechar)
+        a.publicar(S.SHARE_DIR, "inventario")
+        self.addCleanup(lambda: os.path.exists(S.RONDAS_ARQ) and os.remove(S.RONDAS_ARQ))
+        for onde, d in (("Sala", 2), ("Cozinha", 1)):
+            with mock.patch.object(S, "agora_iso", lambda d=d: (datetime.now() - timedelta(days=d)).isoformat(timespec="seconds")):
+                S.anotar_ronda("casa", onde, {"nome": "Ana"}, 3)
+        self.abrir()
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.assertIn("Relatório de rondas", self.pg.locator(".mais-menu .linha b").all_inner_texts())
+        self.pg.click('.mais-menu [data-a="tela-relatorio"]')
+        self.pg.wait_for_selector(".rel-cab")
+        self.assertEqual(self.texto(".cab-tela h1"), "Relatório de rondas")
+        self.assertEqual(self.pg.locator(".rel-cab .app-ic").count(), 1, "o ícone do app")
+        self.assertEqual(self.texto(".rel-app"), "CorrerIA · os apps no WhatsApp e em qualquer IA com MCP")
+        self.assertEqual(self.texto(".rel-tit"), "Relatório de rondas")
+        self.assertRegex(self.texto(".rel-meta"), r"^2 rondas feitas · \d\d/\d\d/\d{4} a \d\d/\d\d/\d{4} · \d\d/\d\d/\d{4} às \d\d:\d\d$")
+        faixa = self.pg.evaluate("getComputedStyle(document.querySelector('.rel-cab')).borderLeftWidth")
+        self.assertEqual(faixa, "6px", "a faixa na cor do app")
+        self.assertEqual(self.pg.locator(".rel-eyebrow, .rel-hero").count(), 0, "o cabeçalho de antes saiu")
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.rel-tools a.btn')).textDecorationLine"), "none", "o Baixar PDF sem sublinhado")
+        self.assertEqual(self.pg.locator(".rel-kpi").count(), 4)
+        # no fim, a marca da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code, desenvolvimento de softwares)
+        marca = self.pg.locator("#app > .rel-marca")
+        self.assertEqual(marca.count(), 1)
+        self.assertEqual(self.pg.evaluate("document.querySelector('#app').lastElementChild.className"), "rel-marca", "por último")
+        self.assertEqual(self.texto(".rel-marca .sb-wm"), "CorrerIA Code")
+        self.assertEqual(self.texto(".rel-marca small").upper(), "DESENVOLVIMENTO DE SOFTWARES")
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        # uma ronda escolhida: o nome dela antes da contagem
+        self.pg.select_option("#rel-ronda", "casa")
+        self.pg.wait_for_function("() => (document.querySelector('.rel-meta') || {}).textContent?.startsWith('Ronda da casa · 2 rondas feitas')")
 
     def test_rondas_historico_e_aviso(self):
         """1.20.0: Mais › Rondas: o aviso de cômodo sem ronda (uma chave e o prazo: 15, 30, 45 ou Outro) e as últimas
@@ -2449,7 +2543,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="voltar"]')
         self.pg.wait_for_selector("#ch-txt")
         self.pg.click('[data-a="mais"]')
-        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Relatório", "Quadros", "Configurações", "Sobre"])
+        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Relatório de rondas", "Quadros", "Configurações", "Sobre"])
         self.pg.click('[data-a="tela-rondas"]')
         self.pg.wait_for_selector("#ronda-casa")
         self.assertEqual(self.texto("h1"), "Rondas")
@@ -3540,7 +3634,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.opcoes("apps")
         ids = self.pg.evaluate("[...document.querySelectorAll('.card')].map(c => c.id)")
         self.assertEqual(ids[-1], "sensores", ids)
-        self.assertIn("Os números do CorrerIA viram sensores no Home Assistant.", self.texto("#sensores"))
+        self.assertIn("Os números do CorrerIA viram sensores no Home Assistant, para usar em painéis e automações.", self.texto("#sensores"))
         self.pg.click('#sensores [data-a="sensores"]')
         self.pg.wait_for_selector('#sensores .sw.on')
         self.assertTrue(S.ler_config()["sensores"])
@@ -3580,6 +3674,8 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             .map(e => [e.offsetHeight, e.className + ' ' + (e.textContent || e.placeholder || '').trim().slice(0, 24)])"""
         for largura in (390, 320):
             self.pg.set_viewport_size({"width": largura, "height": 760})
+            self.pg.wait_for_timeout(200)  # a largura nova desenha a Conversa de novo
+            self.pg.evaluate("document.querySelector('#ch-lista').insertAdjacentHTML('beforeend', '<p style=\"height:3000px\">mensagem</p>')")
             self.recarregar()
             self.pg.wait_for_selector("#ch-txt")
             self.opcoes()
@@ -3594,9 +3690,10 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         """1.13.1: na Conversa, o cabeçalho (CorrerIA › Conversa e os botões) fica no alto quando as mensagens rolam,
         no celular e no computador com a barra lateral; na Tela cheia ele já fica preso dentro do painel."""
         self.abrir()
-        self.pg.evaluate("document.querySelector('#ch-lista').insertAdjacentHTML('beforeend', '<p style=\"height:3000px\">mensagem</p>')")
         for largura in (390, 1280):
             self.pg.set_viewport_size({"width": largura, "height": 760})
+            self.pg.wait_for_timeout(200)  # a largura nova desenha a Conversa de novo
+            self.pg.evaluate("document.querySelector('#ch-lista').insertAdjacentHTML('beforeend', '<p style=\"height:3000px\">mensagem</p>')")
             self.pg.evaluate("window.scrollTo(0, 900)")
             self.pg.wait_for_timeout(100)
             topo = self.pg.evaluate("() => { const r = document.querySelector('.cab').getBoundingClientRect(); return [r.top, r.bottom]; }")
@@ -3604,6 +3701,45 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.assertGreater(topo[1], 40, f"{largura} px: o cabeçalho continua aparecendo")
             self.assertTrue(self.pg.is_visible('.cab [data-a="mais"], .cab h1'), f"{largura} px: os botões e o título continuam visíveis")
             self.pg.evaluate("window.scrollTo(0, 0)")
+
+    def test_1_108_na_conversa_a_seta_vai_para_o_fim(self):
+        """1.108.0 (o dono: "não faz sentido a seta de subir em conversas com a IA… o certo é ao contrário, sempre vale
+        para baixo se eu subi"): na Conversa, o botão do teclas.js é o Ir para o fim, com a seta para baixo; aparece só
+        quando a pessoa sobe, fica acima da caixa de escrever e leva à última mensagem. Nas outras telas, o de sempre."""
+        self.abrir()
+        btn = ".mwg-topo"
+        # no celular rola a página; no computador, a lista da Conversa rola dentro dela
+        ROLA = "(() => { const l = document.querySelector('#ch-lista'); return l.scrollHeight > l.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(l).overflowY) ? l : document.scrollingElement; })()"
+        for largura in (390, 1280):
+            self.pg.set_viewport_size({"width": largura, "height": 760})
+            self.pg.wait_for_timeout(200)  # a largura nova desenha a Conversa de novo
+            self.pg.evaluate("document.querySelector('#ch-lista').insertAdjacentHTML('beforeend', '<p style=\"height:3000px\">mensagem</p>')")
+            self.pg.evaluate(f"{ROLA}.scrollTop = 1e6")
+            self.pg.wait_for_function("document.documentElement.dataset.longe === '0'")
+            self.pg.wait_for_timeout(300)  # o visibility muda no fim da transição (0,22 s)
+            self.assertEqual(self.pg.get_attribute(btn, "aria-label"), "Ir para o fim")
+            self.assertFalse(self.pg.is_visible(btn), f"{largura} px: no fim, escondido")
+            self.pg.evaluate(f"{ROLA}.scrollTop = 400")
+            self.pg.wait_for_function("document.documentElement.dataset.longe === '1'")
+            self.pg.wait_for_timeout(300)
+            self.assertTrue(self.pg.is_visible(btn), f"{largura} px: subiu, aparece")
+            r = self.pg.evaluate("""() => { const b = document.querySelector('.mwg-topo').getBoundingClientRect(),
+                pe = document.querySelector('.ch-pe').getBoundingClientRect(), l = document.querySelector('#ch-lista').getBoundingClientRect();
+                return {fundo: b.bottom, pe: pe.top, meio: b.left + b.width / 2, lista: l.left + l.width / 2,
+                        seta: document.querySelector('.mwg-topo path').getAttribute('d')}; }""")
+            self.assertLessEqual(r["fundo"], r["pe"] - 8, f"{largura} px: acima da caixa de escrever")
+            self.assertLess(abs(r["meio"] - r["lista"]), 2, f"{largura} px: no meio da lista")
+            self.assertEqual(r["seta"], "M12 5v14M19 12l-7 7-7-7", "a seta para baixo")
+            self.pg.click(btn)
+            self.pg.wait_for_function(f"(e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2)({ROLA})")
+            self.pg.wait_for_function("document.documentElement.dataset.longe === '0'")
+        self.pg.click('#lado [data-a="lado-ir"][data-v="mais"]')  # no computador, o Mais fica na barra lateral
+        self.pg.wait_for_function("document.querySelector('.mwg-topo').getAttribute('aria-label') === 'Ir para o começo'")
+        self.assertIsNone(self.pg.evaluate("document.documentElement.getAttribute('data-rolagem-modo')"))
+        # o F3 (o dono: "em todos os apps o F3 deve abrir a conversa"): aqui a Conversa é uma tela, com o foco na caixa
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_selector("#ch-txt")
+        self.assertEqual(self.pg.evaluate("document.activeElement && document.activeElement.id"), "ch-txt")
 
     # ------------------------------------------------------------------------------------------------
     # 1.86.0 (o dono, com o print do Tela cheia: "do lado do tela cheia quero um adicionar (ele deve abrir um popup para mostrar
