@@ -144,7 +144,7 @@
   const guardada = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
   const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto',
-    rel: { periodo: '30d', ronda: '', dados: null, lendo: false, erro: '' },
+    rel: { periodo: '30d', ronda: '', dados: null, lendo: false, erro: '' },  // o Mostrar histórico: relHist()
     ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '' } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
      CronologIA e no ResolvIA), em todas as telas: o app, Conversa e Mais, as conversas e a versão (pintarLado) */
@@ -239,8 +239,10 @@
   const rotulo = (para, icone, titulo) => `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>`;
   // 1.83.0: na Prévia do quadro (semDobra), o cartão como nos Gráficos, mas o título não fecha (é só para ver)
   let semDobra = false;
-  const cab = (icone, titulo, extra = '') => (semDobra ? `<div class="rot"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}</div>`
-    : `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(titulo)}" aria-expanded="${!fechadas().has(titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`);
+  // 1.110.0: a chave do que fica fechado é o título; a chave própria (chave) separa dois cartões com o mesmo título (o
+  // Resumo do Agora e o do Relatório de rondas)
+  const cab = (icone, titulo, extra = '', chave = titulo) => (semDobra ? `<div class="rot"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}</div>`
+    : `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave)}" aria-expanded="${!fechadas().has(chave)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`);
   // 1.64.0 (o dono: "algum atalho para expandir e retrair TUDO"; "também vale para o correria… quadros, rondas, gráficos,
   // editar rondas, editar quadros"): o botão do dobrartudo.js (o mesmo em todos os apps), à direita
   /* 1.79.0 (o dono, na janela do quadro: "conforme vou clicando nos botões o scroll vai se alterando loucamente"): o botão
@@ -568,10 +570,15 @@
 
   /* ---------- 1.107.0: Relatório das rondas (tela + Baixar PDF) */
   const REL_PERIODOS = [['7d', 'Últimos 7 dias'], ['30d', 'Últimos 30 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90d', 'Últimos 3 meses'], ['tudo', 'Todo o histórico']];
+  /* 1.110.0 (o dono, com o print do Relatório de rondas: "opção de mostrar histórico, desmarcado por padrão"): a chave
+     Mostrar histórico (o Mostrar itens dos outros apps), guardada no aparelho; desligada, a tela e o PDF sem o Histórico */
+  const REL_HIST = 'correria.relHistorico';
+  const relHist = () => guardada(REL_HIST) === '1';
   function relatorioQuery() {
     const q = new URLSearchParams();
     q.set('periodo', S.rel.periodo || '30d');
     if (S.rel.ronda) q.set('ronda', S.rel.ronda);
+    q.set('historico', relHist() ? '1' : '0');
     const hex = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     if (/^#[0-9a-f]{6}$/i.test(hex)) q.set('cor', hex);
     return q.toString();
@@ -589,6 +596,7 @@
     const filtros = `<section class="card"><div class="rel-tools">
       <select id="rel-periodo" aria-label="Período">${REL_PERIODOS.map(([k, l]) => `<option value="${k}"${S.rel.periodo === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <select id="rel-ronda" aria-label="Ronda"><option value=""${!S.rel.ronda ? ' selected' : ''}>Todas as rondas</option>${opcoes.map(o => `<option value="${esc(o.id)}"${S.rel.ronda === o.id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>
+      <button type="button" class="btn out rel-sw" data-a="rel-hist" role="switch" aria-checked="${relHist()}"><span class="rel-sw-l">${ic('clock', 'ic-s')}<span>Mostrar histórico</span></span><span class="sw${relHist() ? ' on' : ''}" aria-hidden="true"></span></button>
       <a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a>
     </div></section>`;
     let corpo = '';
@@ -612,17 +620,17 @@
       corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps no WhatsApp e em qualquer IA com MCP</p>
         <h2 class="rel-tit">Relatório de rondas</h2>
         <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)} · ${quando}</p></div></header>
-        <div class="rel-kpis">
+        <section class="card" id="rel-resumo">${cab('gauge', 'Resumo', '', 'Resumo do relatório')}<div class="rel-kpis">
           <div class="rel-kpi"><b>${r.feitas}</b><span>Rondas feitas</span><small>${r.perguntas} etapas</small></div>
           <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><b>${r.atrasadas}</b><span>Atrasadas</span><small>${r.atrasadas ? 'precisam de atenção' : 'tudo em dia'}</small></div>
           <div class="rel-kpi"><b>${r.em_dia}</b><span>Em dia</span><small>rondas configuradas</small></div>
           <div class="rel-kpi"><b>${r.comodos}</b><span>Cômodos</span><small>checados no período</small></div>
-        </div>
+        </div></section>
         ${d.atrasadas.length ? `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} dias</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>` : ''}
         ${barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda)}
         ${barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)}
         ${d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : ''}
-        ${d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
+        ${!relHist() ? '' : d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
         <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
     }
     return `${topoTela('Relatório de rondas', lateral() ? '' : 'Mais')}${filtros}${corpo}`;
@@ -2561,7 +2569,7 @@
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
     el.innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></button>
-      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rondas}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}</nav>
+      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + rondas + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>
       <div class="side-lista" id="lado-corpo">${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
@@ -3630,6 +3638,10 @@
       S.ladoTodas = true; render();
     } else if (a === 'lado-todas-nao') {
       S.ladoTodas = false; render();
+    } else if (a === 'rel-hist') {  // 1.110.0: o Mostrar histórico do Relatório de rondas
+      guardar(REL_HIST, relHist() ? '0' : '1');
+      carregarRelatorio(true);
+      render();
     } else if (a === 'rondas-lado') {  // 1.62.0: as Rondas da barra lateral, a escolha da ronda
       if (S.tela !== 'ronda-escolha') abrirRondas('lado');
     } else if (a === 'conv-apagar') {

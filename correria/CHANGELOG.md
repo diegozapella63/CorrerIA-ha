@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.110.0
+
+- No **Relatório de rondas**, a chave **Mostrar histórico**, ao lado do **Baixar PDF**, desligada de início: ligada, a tela e o PDF mostram o **Histórico**. O aparelho guarda a escolha.
+- No Relatório de rondas, os números ficam no cartão **Resumo**, que fecha como os outros.
+- No computador, na barra lateral, **Minhas rondas** fica acima dos **Gráficos**.
+
 ## 1.109.1
 
 - No computador, depois de tocar numa aba das **Configurações**, o pedido de conexão de uma IA no **MCP** voltou a aparecer sozinho, sem precisar sair da tela.

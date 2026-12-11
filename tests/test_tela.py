@@ -2518,6 +2518,34 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator(".rel-eyebrow, .rel-hero").count(), 0, "o cabeçalho de antes saiu")
         self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.rel-tools a.btn')).textDecorationLine"), "none", "o Baixar PDF sem sublinhado")
         self.assertEqual(self.pg.locator(".rel-kpi").count(), 4)
+        # 1.110.0 (o dono: "adicionar num grupo 'resumo' igual nos outros apps e deixar ser retraivel"): os números no cartão
+        # Resumo, que fecha, com a chave dele (o Resumo do Agora fica como está)
+        self.assertEqual(self.pg.locator("#rel-resumo > .rot h2").inner_text(), "Resumo")
+        self.assertEqual(self.pg.locator("#rel-resumo .rel-kpi").count(), 4)
+        self.pg.click("#rel-resumo > .rot")
+        self.pg.wait_for_selector("#rel-resumo.fechada")
+        self.assertFalse(self.pg.locator("#rel-resumo .rel-kpis").is_visible(), "fechado, só o título")
+        self.assertIn("Resumo do relatório", self.pg.evaluate("localStorage.getItem('correria-fechadas') || ''"))
+        self.pg.click("#rel-resumo > .rot")
+        self.pg.wait_for_selector("#rel-resumo:not(.fechada)")
+        # 1.110.0 (o dono: "opção de mostrar histórico, desmarcado por padrão"): a chave em botão ao lado do Baixar PDF;
+        # desligada, a tela e o PDF sem o Histórico
+        sw = self.pg.locator('.rel-tools [data-a="rel-hist"]')
+        self.assertEqual(sw.get_attribute("aria-checked"), "false", "desligado de início")
+        self.assertEqual(self.pg.locator("#rel-hist").count(), 0, "sem o Histórico")
+        self.assertIn("historico=0", self.pg.get_attribute(".rel-tools a.btn.pri", "href"))
+        alt = self.pg.evaluate("[...document.querySelectorAll('.rel-tools > *')].map(e => Math.round(e.getBoundingClientRect().height))")
+        self.assertLessEqual(max(alt) - min(alt), 6, f"os botões e as caixas da mesma altura ({alt})")
+        sw.click()
+        self.pg.wait_for_selector("#rel-hist")
+        self.assertEqual(self.pg.locator('.rel-tools [data-a="rel-hist"]').get_attribute("aria-checked"), "true")
+        self.assertIn("historico=1", self.pg.get_attribute(".rel-tools a.btn.pri", "href"))
+        self.assertEqual(self.pg.evaluate("localStorage.getItem('correria.relHistorico')"), "1", "o aparelho guarda")
+        self.pg.click('.rel-tools [data-a="rel-hist"]')
+        self.pg.wait_for_function("() => !document.querySelector('#rel-hist')")
+        # o servidor: historico=0 sem o Histórico (o PDF também); sem o parâmetro, como antes
+        n = lambda q: self.pg.evaluate(f"fetch('api/relatorio{q}').then(r => r.json()).then(j => j.historico.length)")
+        self.assertEqual([n("?historico=0"), n("?historico=1"), n("")], [0, 2, 2])
         # no fim, a marca da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code, desenvolvimento de softwares)
         marca = self.pg.locator("#app > .rel-marca")
         self.assertEqual(marca.count(), 1)
@@ -3461,7 +3489,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.pg.wait_for_selector("#lado .side-nav")
         self.assertEqual(self.texto("#lado .side-brand"), "CorrerIA")
-        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Gráficos", "Minhas rondas", "Relatório", "Mais"])
+        self.assertEqual([t.strip() for t in self.pg.locator("#lado .side-link").all_inner_texts()], ["Conversa", "Minhas rondas", "Gráficos", "Relatório", "Mais"])  # 1.110.0: as rondas acima dos Gráficos
         # 1.70.0 (o dono: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps"): a barra da
         # Conversa larga, com o nome em cada botão; no celular, só o ícone
         self.pg.wait_for_selector("#ch-pri")

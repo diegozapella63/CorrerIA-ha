@@ -4229,6 +4229,10 @@ class Tela(BaseHTTPRequestHandler):
             ronda_id = (qs.get("ronda") or [""])[0]
             pessoa = pessoa_da_tela(self.headers)[0]
             dados_r = relatorio_rondas_dados(pessoa, periodo=periodo, ronda_id=ronda_id)
+            # 1.110.0 (o dono: "opção de mostrar histórico, desmarcado por padrão"): com historico=0 (a chave Mostrar
+            # histórico desligada na tela), sem o Histórico; sem o parâmetro, como antes
+            if (qs.get("historico") or ["1"])[0] == "0":
+                dados_r = dict(dados_r, historico=[])
             if p == "/api/relatorio":
                 return self.enviar(200, dados_r)
             cor = (qs.get("cor") or ["#FF5A4F"])[0]

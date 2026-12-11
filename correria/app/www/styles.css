@@ -1363,6 +1363,12 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 /* 1.107.0: Relatório de rondas */
 .rel-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: center; }
 .rel-tools a.btn { text-decoration: none; }  /* 1.108.0: o Baixar PDF é um botão, sem o sublinhado do link */
+/* 1.110.0: o Mostrar histórico, como o Mostrar itens dos outros apps: um botão com contorno, o nome à esquerda e a chave à direita */
+.rel-tools .btn.rel-sw { justify-content: space-between; gap: 10px; padding: 0 12px 0 14px; text-align: left; }
+.rel-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.rel-sw .sw { pointer-events: none; }
+/* 1.110.0 (o dono: "adicionar num grupo 'resumo' igual nos outros apps e deixar ser retraivel"): os números no cartão Resumo */
+#rel-resumo > .rel-kpis { margin: 4px 0 8px; }
 .rel-tools select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 15px; }
 /* 1.108.0: o cabeçalho dos relatórios dos apps (o PADROES.md, «Relatórios»; o modelo é o .rcab do InventarIA) */
 .rel-cab { display: flex; align-items: center; gap: 14px; background: var(--card-2); border-left: 6px solid var(--accent); padding: 16px 18px; }

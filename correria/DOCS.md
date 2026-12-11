@@ -200,6 +200,8 @@ Pela conversa dá para ver e mudar as opções: ligar o resumo, o horário e que
 
 ## Rondas
 
+**Relatório de rondas** (em **Mais**; no computador, na barra lateral, logo abaixo de **Minhas rondas** e dos **Gráficos**): em cima, o período, a ronda, a chave **Mostrar histórico** (desligada de início; o aparelho guarda) e o **Baixar PDF**, que sai igual à tela. Embaixo, o cabeçalho, o cartão **Resumo** com os números (fecha num toque no título), as rondas atrasadas, as barras por ronda, por cômodo e por pessoa e, com o Mostrar histórico ligado, o **Histórico** das rondas feitas.
+
 ### Criar e mudar rondas
 
 Em **Mais › Rondas**, cada ronda tem o **Editar**, e o **Adicionar** do alto cria a **Nova ronda** (sem nenhuma ronda, o botão **Nova ronda** fica no fim da lista). O editor abre numa janela, por cima da lista (o X e o Voltar do celular fecham):
