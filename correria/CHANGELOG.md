@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.109.1
+
+- No computador, depois de tocar numa aba das **Configurações**, o pedido de conexão de uma IA no **MCP** voltou a aparecer sozinho, sem precisar sair da tela.
+
 ## 1.109.0
 
 - O **Adicionar** do alto volta ao laranja, o mesmo do **Nova** e do **Adicionar** de todos os apps.

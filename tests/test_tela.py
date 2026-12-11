@@ -591,6 +591,26 @@ class Tela(unittest.TestCase):
         self.aviso("Desconectado")
         self.assertEqual(S.AUT.conexoes(), [])
 
+    def test_1_109_1_o_pedido_aparece_com_o_foco_no_procurar(self):
+        """1.109.1: no computador, o clique numa aba das Configurações põe o foco no Procurar (1.108.0); a tela, que se
+        atualiza sozinha a cada 4 s, não esperava por ele vazio, e o pedido de conexão do MCP não aparecia. Com algo
+        escrito no Procurar, ela continua esperando."""
+        S.salvar_config({"mcp": True})
+        self.abrir()
+        self.opcoes("apps")
+        self.pg.click('.abas [data-v="mcp"]')
+        self.pg.wait_for_function("document.activeElement && document.activeElement.id === 'busca-config'")
+        _, _, p = self.pedido()
+        self.pg.wait_for_selector(".pedido", timeout=8000)
+        self.assertIn(p["codigo"], self.texto(".pedido .pedido-t"))
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "busca-config", "o foco continua no Procurar")
+        self.pg.fill("#busca-config", "conector")
+        n = self.pg.evaluate("window.CORRERIA_TESTE.S.e.mcp.pedidos.length")
+        self.pedido()
+        self.pg.wait_for_timeout(5000)
+        self.assertEqual(self.pg.evaluate("window.CORRERIA_TESTE.S.e.mcp.pedidos.length"), n, "escrevendo, a tela espera")
+        self.assertEqual(self.pg.input_value("#busca-config"), "conector")
+
     def test_recusar_pelo_aviso_no_alto_da_conversa(self):
         S.salvar_config({"mcp": True})
         _, _, p = self.pedido()
@@ -3675,8 +3695,6 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             .map(e => [e.offsetHeight, e.className + ' ' + (e.textContent || e.placeholder || '').trim().slice(0, 24)])"""
         for largura in (390, 320):
             self.pg.set_viewport_size({"width": largura, "height": 760})
-            self.pg.wait_for_timeout(200)  # a largura nova desenha a Conversa de novo
-            self.pg.evaluate("document.querySelector('#ch-lista').insertAdjacentHTML('beforeend', '<p style=\"height:3000px\">mensagem</p>')")
             self.recarregar()
             self.pg.wait_for_selector("#ch-txt")
             self.opcoes()

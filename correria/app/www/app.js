@@ -3866,7 +3866,9 @@
   setInterval(() => {
     if (document.hidden || S.tela === 'sobre') return;
     const a = document.activeElement;
-    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.readOnly) return;
+    // 1.109.1: o Procurar vazio não segura (o clique numa aba põe o foco nele no computador, 1.108.0, e o pedido de conexão
+    // não aparecia); o render devolve o foco a ele (voltarFoco, pelo id)
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.readOnly && !(a.matches('[data-busca]') && !a.value)) return;
     if (!(S.e && S.e.mcp && S.e.mcp.ligado) && Date.now() - ultimaCarga < 9500) return;
     ultimaCarga = Date.now();
     carregar();
