@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.109.0
+
+- O **Adicionar** do alto volta ao laranja, o mesmo do **Nova** e do **Adicionar** de todos os apps.
+- Em **Mais › Rondas**, o **Adicionar** do alto (e o **F2**) abre a **Nova ronda**; o botão **Nova ronda** do fim da lista só aparece sem nenhuma ronda.
+- Em **Mais › Quadros**, o **Adicionar** do alto (e o **F2**) abre o **Novo quadro**; o botão **Novo quadro** do fim só aparece sem nenhum quadro.
+
 ## 1.108.0
 
 - Na **Conversa**, quando você sobe, aparece a seta para baixo, **Ir para o fim**, que leva à última mensagem (antes era a seta para cima).

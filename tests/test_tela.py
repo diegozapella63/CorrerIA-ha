@@ -1044,7 +1044,7 @@ class Tela(unittest.TestCase):
         self.recarregar()
         self.pg.on("request", lambda r: pedidos.append(1) if r.url.endswith("/api/quadro/previa") else None)
         self.quadros()
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-previa .qp-exemplo")
         self.pg.wait_for_timeout(1500)
         self.assertGreaterEqual(len(pedidos), 3, f"a Prévia pediu de novo, sem mudança ({len(pedidos)})")
@@ -1071,7 +1071,7 @@ class Tela(unittest.TestCase):
         self.abrir(tema="light")
         self.pg.on("request", lambda r: pedidos.append(json.loads(r.post_data)["lista"]) if r.url.endswith("/api/quadro/previa") else None)
         self.quadros()
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-previa .qp-exemplo")
         # 1.98.1: o Novo quadro grava com o Adicionar; um quadro que já existe, com o Salvar (abaixo)
         self.assertEqual(self.pg.locator('#janela [data-a="qd-salvar"]').inner_text().strip(), "Adicionar")
@@ -1138,7 +1138,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("!document.getElementById('janela')")
         # no computador: a janela mais larga e a Prévia na coluna da direita, sempre aberta, parada enquanto a janela rola
         self.pg.set_viewport_size({"width": 1280, "height": 800})
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.click('#qd-pronto [data-v="saldo"]')
         self.pg.click('#qd-estilo [data-v="cartoes"]')
         self.pg.wait_for_selector("#qd-previa .qd-c-resumo")
@@ -1197,7 +1197,7 @@ class Tela(unittest.TestCase):
         self.pg.click('#janela [data-a="janela-fechar"]')
         self.pg.wait_for_function("!document.getElementById('janela')")
         self.pg.route("**/api/quadro/previa", lambda r: r.fulfill(status=400, content_type="application/json", body=json.dumps({"erro": "Colunas: 1, 2 ou 3."})))
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-previa .qp-erro")
         self.assertEqual(self.texto("#qd-previa .qp-erro"), "Colunas: 1, 2 ou 3.")
 
@@ -1276,7 +1276,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector('.qd-lista[data-qd="agora"] .sw[aria-checked="true"]')
         self.assertTrue(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "agora")["ligada"])
         # uma lista nova: o nome, a busca e os sensores escolhidos
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
         # 1.54.0 (o dono: "abrir em nova janela, ficou feio abrindo na mesma"): o editor numa janela; o Voltar fecha
         self.assertEqual((self.pg.locator("#janela #qd-editor").count(), self.texto("#janela .jn-cab h2")), (1, "Novo quadro"))
@@ -1299,7 +1299,7 @@ class Tela(unittest.TestCase):
         # 1.60.0 (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar sem salvar
         # ou salvar as alterações"): com um nome escrito, o Voltar pergunta; 1.66.0 (o PADROES.md; o dono: "O voltar deve fechar
         # a tela"): o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
         self.pg.fill("#qd-nome", "Cozinha")
         self.pg.go_back()
@@ -1310,7 +1310,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("!document.getElementById('sair') && !document.getElementById('janela')")
         self.assertNotIn("Cozinha", [l["nome"] for l in S.ler_config()["quadro"]["listas"]], "sem salvar")
         # o X com mudança também pergunta; o Descartar fecha sem salvar
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
         self.pg.fill("#qd-nome", "Cozinha")
         self.pg.click('#janela [data-a="janela-fechar"]')
@@ -1319,7 +1319,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("!document.getElementById('janela')")
         self.assertNotIn("Cozinha", [l["nome"] for l in S.ler_config()["quadro"]["listas"]])
         self.pg.wait_for_selector("#quadro-listas")
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-achados .btn")
         self.pg.click('[data-a="qd-salvar"]')
         self.aviso("Dê um nome ao quadro.")
@@ -1375,7 +1375,7 @@ class Tela(unittest.TestCase):
         self.assertIn("2 sensores.", self.texto(f'.qd-lista[data-qd="{q["listas"][-1]["id"]}"]'))
         # 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): no Novo quadro, os
         # quadros prontos; um toque escolhe (sem nome nem sensores), o Salvar põe no quadro, e ele sai da escolha
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector('#qd-pronto [data-a="qd-modelo"][data-v="luzes"]')
         # 1.82.3 (o dono, com o print de «O que mostrar · Meus sensoresOs sensores que você escolher.»): ao lado do título,
         # só o nome do escolhido, sem a linha de explicação colada
@@ -1390,7 +1390,7 @@ class Tela(unittest.TestCase):
         self.assertEqual([(l["id"], l["nome"]) for l in S.ler_config()["quadro"]["listas"] if l.get("pronta") == "luzes"], [("luzes", "Luzes acesas")])
         self.pg.wait_for_selector('.qd-lista[data-qd="luzes"]')
         self.assertIn("As luzes acesas agora", self.texto('.qd-lista[data-qd="luzes"]'))
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-pronto")
         self.assertEqual(self.pg.locator('#qd-pronto [data-v="luzes"]').count(), 0, "o que já está no quadro sai da escolha")
         self.pg.go_back()
@@ -1723,11 +1723,12 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector("#ronda-casa [data-a='rd-editar']")
         caixas = self.pg.evaluate("[...document.querySelectorAll('#ronda-casa .dados-acoes .btn')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })")
         self.assertEqual(([c[0] for c in caixas], caixas[0][1:]), (["Editar", "Começar"], caixas[1][1:]), "lado a lado, do mesmo tamanho")
-        nova = self.pg.locator("#ronda-suas [data-a='rd-editar']")
-        # 1.64.0 (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja"): a Nova
-        # ronda no fim da lista, cheia em laranja (o PADROES.md, «Nova e Adicionar em laranja»)
-        self.assertEqual((nova.inner_text().strip(), nova.get_attribute("class")), ("Nova ronda", "btn nova"), "a Nova ronda no fim da lista, em laranja")
-        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#ronda-suas [data-a=\"rd-editar\"]')).backgroundColor"), "rgb(200, 60, 10)", "o laranja da família (#c83c0a)")
+        # 1.109.0 (o dono: "se eu estar em rondas, o botão novo ronda deve sumir e o adicionar deve abrir para criar nova ronda"):
+        # a Nova ronda é o Adicionar do alto, em laranja (o PADROES.md, «Nova e Adicionar em laranja»), sem o botão do fim
+        nova = self.pg.locator("#app .cab-bts [data-a='adicionar']")
+        self.assertEqual((nova.get_attribute("data-aqui"), nova.get_attribute("aria-label")), ("rd-editar", "Adicionar: nova ronda"))
+        self.em_laranja()
+        self.assertEqual(self.pg.locator("#ronda-suas").count(), 0, "a Nova ronda do fim sumiu")
         self.assertEqual(self.pg.locator("[data-a='rd-avancado']").count(), 0, "1.36.0: o Modo avançado fica em Configurações › Opções")
 
         def avancado(ligado):  # Mais › Configurações › Opções › Rondas › Modo avançado, e de volta às Rondas
@@ -1741,7 +1742,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             self.pg.wait_for_function(f"document.querySelector(\"[data-a='rd-avancado']\").getAttribute('aria-checked') === '{'true' if ligado else 'false'}'")
             self.pg.go_back()
             self.pg.locator("[data-a='tela-rondas']").click()
-            self.pg.wait_for_selector("#ronda-suas")
+            self.pg.wait_for_selector("#ronda-casa")
         # editar a Ronda da casa
         self.pg.locator("#ronda-casa [data-a='rd-editar']").click()
         self.pg.wait_for_selector("#rd-etapas .rd-etapa")
@@ -1849,13 +1850,13 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator("#rd-acoes .btn").all_inner_texts(), ["Salvar"])
         self.assertEqual(self.pg.evaluate("Math.round(document.querySelector('#rd-acoes .btn').getBoundingClientRect().height)"), 50)
         self.pg.locator("[data-a='rd-salvar']").click()
-        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")  # a tela das Rondas fica embaixo da janela
+        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-casa')")  # a tela das Rondas fica embaixo da janela
         self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "casa", "nome": "Ronda da minha casa", "resumo": "", "onde": True, "etapas": [
             {"id": "item_novo", "de": "casa.item_novo", "titulo": "Novo", "pergunta": "Tem coisa nova aqui?", "pedido": "", "quando": "Não perguntar no Quarto de hóspedes"},
             {"de": "casa.feita", "titulo": "Concluir", "pergunta": "Alguma dessas tarefas já foi feita?", "pedido": ""}]}})
         # o modo avançado (o modo simples é o de início): o que a IA lê e a etapa livre; uma ronda nova
         avancado(True)
-        self.pg.locator("#ronda-suas [data-a='rd-editar']").click()
+        self.pg.locator("#app [data-aqui='rd-editar']").click()
         self.pg.wait_for_selector("#rd-catalogo")
         self.assertEqual(self.pg.locator("#janela .jn-cab h2").inner_text().strip(), "Nova ronda")
         # 1.98.1 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando"): na nova, Adicionar
@@ -1868,7 +1869,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.fill("[data-rd-l='0']", "Diga só os 3 primeiros.")
         self.pg.locator("[data-a='rd-onde']").click()
         self.pg.locator("[data-a='rd-salvar']").click()
-        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")  # a tela das Rondas fica embaixo da janela
+        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-casa')")  # a tela das Rondas fica embaixo da janela
         self.assertEqual(posts[-1], {"acao": "salvar", "ronda": {"id": "", "nome": "Garagem", "resumo": "", "onde": True, "etapas": [
             {"ferramenta": "economia_lista", "titulo": "Lista de compras", "pergunta": "Falta alguma coisa?", "pedido": "Diga só os 3 primeiros."}]}})
         # uma ronda mudada tem o Voltar ao original, com a confirmação no lugar
@@ -1878,7 +1879,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector(".rd-fim .btn")
         # 1.60.0: sem mudança, o Voltar fecha direto; com mudança, pergunta, e o Salvar da pergunta salva
         self.pg.go_back()
-        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")
+        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-casa')")
         self.pg.locator("#ronda-casa [data-a='rd-editar']").click()
         self.pg.wait_for_selector("#rd-objetivo")
         self.pg.fill("#rd-objetivo", "Um cômodo de cada vez, com calma.")
@@ -1886,7 +1887,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector("#sair .sair-caixa")
         n = len(posts)
         self.pg.click('[data-a="sair-salvar"]')
-        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")
+        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-casa')")
         self.assertEqual((len(posts), posts[-1]["ronda"]["resumo"]), (n + 1, "Um cômodo de cada vez, com calma."))
         self.pg.locator("#ronda-casa [data-a='rd-editar']").click()
         self.pg.wait_for_selector(".rd-fim .btn")
@@ -1894,7 +1895,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.locator(".rd-fim .btn").click()
         self.assertEqual(self.pg.locator("#rd-acoes .dados-conf p").inner_text().strip(), "Voltar esta ronda ao que era?")
         self.pg.locator("[data-a='rd-apagar']").click()
-        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-suas')")  # a tela das Rondas fica embaixo da janela
+        self.pg.wait_for_function("!document.getElementById('janela') && !!document.getElementById('ronda-casa')")  # a tela das Rondas fica embaixo da janela
         self.assertEqual(posts[-1], {"acao": "restaurar", "id": "casa"})
 
     def test_1_60_busca_rapida(self):
@@ -3834,17 +3835,16 @@ if (tipo !== 'consumivel') {
         self.pg.wait_for_selector("#nv-menu", state="detached")
         self.pg.wait_for_function("!(history.state && history.state.painel)")
 
-    def na_cor_do_app(self):
-        """1.104.1 (o dono: "O mais lá no correria pode deixar na mesma cor do tema"): o Adicionar do alto na cor do app, como
-        o botão do lado (a tela pode se desenhar de novo no meio: espera o botão de agora)."""
+    def em_laranja(self):
+        """1.109.0 (o dono: "padroniza o adicionar igual nos outros apps, cor em vermelho"): o Adicionar do alto em laranja, o
+        #c83c0a do Nova e do Adicionar de todos os apps, com o texto branco (a tela pode se desenhar de novo no meio: espera o
+        botão de agora)."""
         self.pg.wait_for_function("""() => { const b = document.querySelector('#app [data-a="adicionar"]');
-            const o = b && [...b.parentElement.querySelectorAll('.bt-icone')].find(x => x !== b && !x.classList.contains('on'));
             const cs = b && getComputedStyle(b);
-            return !!o && cs.backgroundColor === getComputedStyle(o).backgroundColor && cs.color === getComputedStyle(o).color
-              && cs.backgroundColor !== 'rgb(200, 60, 10)'; }""")
+            return !!cs && cs.backgroundColor === 'rgb(200, 60, 10)' && cs.color === 'rgb(255, 255, 255)'; }""")
 
     def test_1_86_o_menu_do_adicionar(self):
-        """O Adicionar ao lado do Tela cheia, na cor do app e com o nome no computador; o menu com os apps da família (os que podem
+        """O Adicionar ao lado do Tela cheia, em laranja e com o nome no computador; o menu com os apps da família (os que podem
         criar, habilitados; os outros apagados, com o porquê); passar o mouse num app mostra ao lado o que dá para criar nele; o
         teclado anda pelas setas; o Esc, o Voltar e o toque fora fecham."""
         self.apps_do_adicionar()
@@ -3854,7 +3854,7 @@ if (tipo !== 'consumivel') {
         self.abrir_adicionar(1280, 800)
         bt, cheia = self.pg.locator('#app .cab-bts [data-a="adicionar"]'), self.pg.locator('#app .cab-bts [data-a="cheia"]')
         self.assertEqual((self.texto('#app [data-a="adicionar"]'), bt.get_attribute("aria-expanded")), ("Adicionar", "false"))
-        self.na_cor_do_app()
+        self.em_laranja()
         b, c = bt.bounding_box(), cheia.bounding_box()
         self.assertGreater(b["x"], c["x"] + c["width"], "logo depois do Tela cheia, à direita")
         self.assertAlmostEqual(b["y"], c["y"], delta=1)
@@ -4131,7 +4131,7 @@ if (tipo !== 'consumivel') {
         bt = self.pg.locator('#app [data-a="adicionar"]')
         bt.wait_for()
         self.assertEqual((self.texto('#app [data-a="adicionar"]'), self.pg.locator('[data-a="cheia"]').count()), ("", 0), "só o ícone, sem a Tela cheia")
-        self.na_cor_do_app()
+        self.em_laranja()
         bt.click()
         caixa = self.pg.locator("#nv-menu .nv-caixa").bounding_box()
         self.assertEqual((caixa["x"], caixa["x"] + caixa["width"]), (12, 378), "na largura da tela")

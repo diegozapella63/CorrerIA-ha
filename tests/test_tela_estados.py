@@ -509,7 +509,7 @@ class EditorDoQuadro(Base):
         sensores, tirar um, Cartões e 3 colunas; salvo, aparece na lista; aberto de novo, Apagar quadro."""
         self.abrir(antes=self.sensores)
         self.quadros()
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-editor #qd-pronto")
         self.pg.click('[data-a="qd-modelo"][data-v="clima"]')
         self.assertEqual(self.pg.locator("#qd-nome").count(), 0, "um quadro pronto não tem o nome")
@@ -553,7 +553,7 @@ class EditorDoQuadro(Base):
         Espaço; mudou e o Esc pergunta; o Esc de novo fecha só a pergunta e continua editando; o Descartar fecha."""
         self.abrir(antes=self.sensores)
         self.quadros()
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-editor #qd-pronto")
         self.pg.click('[data-a="qd-modelo"][data-v=""]')
         self.pg.click('[data-a="qd-estilo"][data-v="cartoes"]')
@@ -961,7 +961,7 @@ class EditorDaRonda(Base):
         self.assertEqual(self.pg.get_attribute("#rd-q-0", "maxlength"), "160")
         self.pg.keyboard.press("Escape")
         self.pg.wait_for_selector("#janela", state="detached")
-        self.pg.click('[data-a="rd-editar"][data-v=""]')
+        self.pg.click('[data-aqui="rd-editar"]')  # 1.109.0: o Adicionar do alto
         self.pg.wait_for_selector("#janela #rd-nome")
         self.assertIn("Nova ronda", self.pg.inner_text("#janela .jn-cab"))
         if self.pg.locator('#janela [data-a="rd-abrir-add"]').count():  # a ronda nova já abre com o Adicionar etapa
@@ -1689,13 +1689,79 @@ class EditorSemSalvar(Base):
         self.pg.click('[data-a="sair-descartar"]')
         self.pg.wait_for_selector("#janela", state="detached")
         self.assertEqual(salvos, [])
-        self.pg.click('[data-a="rd-editar"][data-v=""]')
+        self.pg.click('[data-aqui="rd-editar"]')
         self.pg.fill("#rd-nome", "Ronda do quintal")
         self.pg.click('#janela [data-a="rd-add"][data-v="mais.luzes"]')
         self.pg.keyboard.press("Escape")
         self.pg.click('[data-a="sair-salvar"]')
         self.viu("Ronda salva")
         self.assertEqual(salvos[-1]["ronda"]["nome"], "Ronda do quintal")
+
+
+class AdicionarDaTela(Base):
+    """1.109.0 (o dono: "no correria padroniza o adicionar igual nos outros apps, cor em vermelho, e o adicionar deve ser o
+    principal, então se eu estar em rondas, o botão novo ronda deve sumir e o adicionar deve abrir para criar nova ronda";
+    "mesma coisa o botão novo quadro, deve sumir lá de baixo e o adicionar deve abrir ela")."""
+    SENSORES = EditorDoQuadro.SENSORES
+    sensores = EditorDoQuadro.sensores
+
+    def botao(self):
+        """O Adicionar do alto (de uma vez só: a tela pode se desenhar de novo no meio)."""
+        return self.pg.evaluate("""() => { const b = document.querySelector('#app .cab-bts [data-a="adicionar"]'); const c = getComputedStyle(b);
+            return [b.getAttribute('data-aqui'), b.getAttribute('aria-label'), b.getAttribute('aria-haspopup'), c.backgroundColor, c.color]; }""")
+
+    def test_1_109_nas_rondas_o_adicionar_e_a_nova_ronda(self):
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        self.abrir(antes=lambda pg: (self.api("**/api/rondas", get=RONDAS, pg=pg), self.api("**/api/rondas/editor", get=editor(), pg=pg)))
+        b = self.botao()
+        self.assertEqual(b[:3], [None, "Adicionar", "true"], "na Conversa, o menu dos apps")
+        self.assertEqual(b[3:], ["rgb(200, 60, 10)", "rgb(255, 255, 255)"], "em laranja, como o Nova e o Adicionar dos outros apps")
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.wait_for_selector("#ronda-casa")
+        self.assertEqual(self.botao(), ["rd-editar", "Adicionar: nova ronda", None, "rgb(200, 60, 10)", "rgb(255, 255, 255)"])
+        self.assertEqual(self.pg.locator("#ronda-suas, #app .nova-fim").count(), 0, "a Nova ronda do fim sumiu")
+        self.pg.click('#app [data-a="adicionar"]')
+        self.pg.wait_for_selector("#janela #rd-nome")
+        self.assertEqual(self.texto("#janela .jn-cab h2"), "Nova ronda")
+        self.assertEqual(self.pg.locator("#nv-menu").count(), 0, "não abre o menu dos apps")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#janela", state="detached")
+        self.pg.keyboard.press("F2")  # o F2 é o mesmo Adicionar
+        self.pg.wait_for_selector("#janela #rd-nome")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#janela", state="detached")
+        # fora das Rondas, o menu dos apps de novo
+        self.pg.click('[data-a="voltar"]')
+        self.pg.wait_for_selector(".mais-menu")
+        self.assertEqual(self.botao()[:3], [None, "Adicionar", "true"])
+
+    def test_1_109_sem_nenhuma_ronda_o_botao_do_fim_fica(self):
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        self.abrir(antes=lambda pg: self.api("**/api/rondas", get={**RONDAS, "rondas": []}, pg=pg))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.wait_for_selector("#ronda-suas")
+        self.assertEqual(self.texto("#ronda-suas .btn"), "Nova ronda", "com a lista vazia, a Nova ronda do fim continua")
+        self.assertEqual(self.pg.locator('#app .cab-bts [data-aqui="rd-editar"]').count(), 1)
+
+    def test_1_109_nos_quadros_o_adicionar_e_o_novo_quadro(self):
+        self.abrir(antes=self.sensores)  # nenhum app ligado: o Adicionar aparece pelos Quadros
+        self.assertEqual(self.pg.locator('#app [data-a="adicionar"]').count(), 0, "na Conversa, sem app ligado, sem o Adicionar")
+        self.quadros()
+        self.assertEqual(self.botao(), ["qd-nova", "Adicionar: novo quadro", None, "rgb(200, 60, 10)", "rgb(255, 255, 255)"])
+        self.pg.set_viewport_size({"width": 1280, "height": 800})
+        self.pg.wait_for_function("""() => (document.querySelector('#app .cab-bts [data-a="adicionar"]') || {}).textContent === 'Adicionar'""")  # no computador, com o nome
+        self.assertEqual(self.pg.locator("#quadro-listas .nova-fim").count(), 0, "o Novo quadro do fim sumiu")
+        self.pg.click('#app [data-a="adicionar"]')
+        self.pg.wait_for_selector("#janela #qd-editor")
+        self.assertEqual((self.texto("#janela .jn-cab h2"), self.pg.locator("#nv-menu").count()), ("Novo quadro", 0))
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#janela", state="detached")
+        self.pg.keyboard.press("F2")
+        self.pg.wait_for_selector("#janela #qd-editor")
 
 
 class Varios(Base):
@@ -1979,7 +2045,7 @@ class EditorDoQuadroComPouco(Base):
             pg.route("**/api/quadro/sensores*", sensores)
         self.abrir(antes=antes)
         self.quadros()
-        self.pg.click('[data-a="qd-nova"]')
+        self.pg.click('[data-aqui="qd-nova"]')
         self.pg.wait_for_selector("#qd-editor #qd-pronto")
         self.assertTrue(self.pg.is_disabled('[data-a="qd-modelo"][data-v="luzes"]'), "o que não está disponível fica apagado")
         self.pg.fill("#qd-busca", "sala")

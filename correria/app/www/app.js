@@ -1350,7 +1350,9 @@
           ${r.livre ? '' : aviso(r)}</section>`).join('');
     // 1.30.0: criar uma ronda (o modo avançado foi para Configurações › Opções, 1.36.0)
     // 1.61.1 (o dono: "gostei do padrão do ResolvIA, considera ele como o padrão"): a Nova ronda no fim da lista, com contorno
-    const suas = `<div class="dados-acoes nova-fim" id="ronda-suas"><button class="btn nova" data-a="rd-editar" data-v="">${ic('plus', 'ic-s')}Nova ronda</button></div>`;
+    // 1.109.0 (o dono: "se eu estar em rondas, o botão novo ronda deve sumir"): com o Adicionar do alto à vista, só com a
+    // lista vazia (carregando, nada)
+    const suas = (!L || L.length) && comAddAqui(e) ? '' : `<div class="dados-acoes nova-fim" id="ronda-suas"><button class="btn nova" data-a="rd-editar" data-v="">${ic('plus', 'ic-s')}Nova ronda</button></div>`;
     // 1.60.0 (o dono: "busca rápida de uma ronda"): o campo no alto filtra os cartões pelo nome, o objetivo e as etapas
     return `${topoTela('Rondas', 'Mais')}
       ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.', dobrarTudoB('.card > .rot')) : dobrarTudoBt('.card > .rot')}
@@ -1533,7 +1535,8 @@
     };
     return `<div id="quadro-listas">
         ${blocos ? BLOCOS_Q.map(bloco).join('') : `<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div>`}
-          ${Q.listas.length < Q.max_listas ? `<div class="dados-acoes nova-fim"><button class="btn nova" data-a="qd-nova">${ic('plus', 'ic-s')}Novo quadro</button></div>` : ''}</div>`;
+          ${/* 1.109.0 (o dono: "o botão novo quadro, deve sumir lá de baixo e o adicionar deve abrir ela"): com o Adicionar do
+              alto à vista, só sem nenhum quadro */ ''}${Q.listas.length < Q.max_listas && (!Q.listas.length || !comAddAqui(e)) ? `<div class="dados-acoes nova-fim"><button class="btn nova" data-a="qd-nova">${ic('plus', 'ic-s')}Novo quadro</button></div>` : ''}</div>`;
   }
   /* 1.83.0 (o dono: "como podemos criar um modo de prévisualização dos itens dos quadros? pq hoje para cada alteração que faço
      nos quadros, preciso fechar tudo e ir para tela cheia, só para ver o que é aquele item adicionado do quadro, deveria ter no
@@ -1955,12 +1958,28 @@
   const temAdicionar = e => adApps(e).some(a => a.ligado);
   const adPode = a => !!(a.ligado && a.novos.length && (a.tela || a.painel));
   const adPorque = a => (!a.ligado ? 'Integração desligada' : !a.novos.length ? 'Atualize o app' : 'Abra pelo Home Assistant');
+  /* 1.109.0 (o dono: "o adicionar deve ser o principal, então se eu estar em rondas, o botão novo ronda deve sumir e o
+     adicionar deve abrir para criar nova ronda"; "mesma coisa o botão novo quadro, deve sumir lá de baixo e o adicionar deve
+     abrir ela"; o PADROES.md, «O Adicionar sabe onde está»): nas Rondas, o Adicionar é a Nova ronda; nos Quadros, o Novo
+     quadro (enquanto cabe mais um); nas outras telas, o menu dos apps. O `data-aqui` leva a ação (o clique e o F2). */
+  function addAqui(e) {
+    if (S.tela === 'rondas') return { a: 'rd-editar', nome: 'Nova ronda' };
+    const Q = e && e.quadro;
+    if (S.tela === 'quadros' && Q && Q.disponivel && Q.listas.length < Q.max_listas) return { a: 'qd-nova', nome: 'Novo quadro' };
+    return null;
+  }
+  // o Adicionar da tela à vista (fora da Tela cheia com o alto do painel): a Nova <coisa> do fim só com a lista vazia
+  const comAddAqui = e => !cabPainel() && !!addAqui(e);
   function botaoAdicionar(e) {
     // 1.89.1 (o dono: "no conversa do modo full screen… mostra o + para adicionar de outros apps, o que não faz sentido"): na
     // Tela cheia com o alto do painel (cabPainel), o Adicionar é o dele (1.87.0), não o da Conversa
-    if (!temAdicionar(e) || cabPainel()) return '';
+    if (cabPainel()) return '';
+    const aq = addAqui(e);
+    if (!aq && !temAdicionar(e)) return '';
     const nome = lateral();  // no computador, o + e o nome; no celular, só o +
-    return `<button class="bt-icone bt-add${nome ? ' bt-nome' : ''}" data-a="adicionar" aria-haspopup="true" aria-expanded="${S.add ? 'true' : 'false'}" aria-label="Adicionar" title="Adicionar">${ic('plus')}${nome ? '<span>Adicionar</span>' : ''}</button>`;
+    const faz = aq ? `data-aqui="${aq.a}" data-v="" aria-label="Adicionar: ${aq.nome.toLowerCase()}" title="${aq.nome}"`
+      : `aria-haspopup="true" aria-expanded="${S.add ? 'true' : 'false'}" aria-label="Adicionar" title="Adicionar"`;
+    return `<button class="bt-icone bt-add${nome ? ' bt-nome' : ''}" data-a="adicionar" ${faz}>${ic('plus')}${nome ? '<span>Adicionar</span>' : ''}</button>`;
   }
   function menuAdicionar(e) {
     const L = adApps(e);
@@ -3157,7 +3176,8 @@
     if (campo && !ev.target.closest('a')) { ev.preventDefault(); return dobrarCampo(campo); }
     const el = ev.target.closest('[data-a]');
     if (!el || el.disabled) return;
-    const a = el.dataset.a;
+    // 1.109.0: o Adicionar das Rondas e dos Quadros faz a Nova ronda e o Novo quadro (o data-aqui, com o data-v vazio)
+    const a = el.dataset.a === 'adicionar' && el.dataset.aqui ? el.dataset.aqui : el.dataset.a;
     if (a === 'conferir') {
       const r = await acao('conferir', {}, null);
       if (r && r.conta) toast('Conferido com a Meta');
@@ -3889,8 +3909,8 @@
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
   }
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa, #nv-menu .nv-caixa, #nv-janela .nv-quadro', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]',
-    // F2: a Nova <coisa> da tela (a Nova ronda, o Novo quadro) ou, na Conversa, a Nova conversa
-    adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); },
+    // F2: o Adicionar da tela (1.109.0: a Nova ronda, o Novo quadro), a Nova <coisa> do fim ou, na Conversa, a Nova conversa
+    adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app [data-a="adicionar"][data-aqui]') || v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); },
     // 1.108.0 (o dono: "em todos os apps o F3 deve abrir a conversa"): aqui a Conversa é uma tela; na Tela cheia, a coluna
     conversar: () => { if (!iaOn(S.e)) return; if (S.cheia) { if (!S.aberta) abrirConversa(); } else abrirTela(''); const t = $('#ch-txt'); if (t && !t.disabled) t.focus(); } });
 })();

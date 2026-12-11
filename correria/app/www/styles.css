@@ -61,6 +61,10 @@ svg { display: block; }
 .cab-bts .bt-icone { background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); border: 0; }
 .cab-bts .bt-icone:active { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 .cab-bts .bt-icone.on { background: var(--accent); color: var(--on-accent); }
+/* 1.109.0 (o dono: "padroniza o adicionar igual nos outros apps, cor em vermelho"): o Adicionar do alto em laranja, o #c83c0a
+   do Nova e do Adicionar de todos os apps (o PADROES.md), com o texto branco; a 1.104.1 o tinha posto na cor do app */
+.cab-bts .bt-icone.bt-add { background: var(--nova, #c83c0a); color: #fff; }
+.cab-bts .bt-icone.bt-add:active { background: color-mix(in srgb, var(--nova, #c83c0a) 85%, #000); }
 /* 1.69.1: o botão com o nome ao lado do ícone (a Tela cheia, no computador), como o Conversar e o Falar dos outros apps */
 .cab-bts .bt-icone.bt-nome { width: auto; padding: 0 16px 0 12px; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px;
   font: 600 14px/1 var(--font); white-space: nowrap; }
