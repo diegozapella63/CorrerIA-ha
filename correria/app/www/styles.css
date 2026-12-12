@@ -1133,40 +1133,25 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
   .en-dist { grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 24px; }
   .en-rosca { width: 180px; }
 }
-/* 1.56.0: os blocos do Quadro como os grupos da família: o ícone num quadrado de 36 px, o nome em 20 px condensado, quantos
-   (14 px, cinza) e a seta; fecham pelo título */
-.qd-bloco { border-top: 1px solid var(--linha, color-mix(in srgb, currentColor 14%, transparent)); padding-top: 4px; }
-.qd-bloco + .qd-bloco { margin-top: 6px; }
-.qd-bloco-h { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.qd-bloco-h:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 10px; }
-.qd-bloco-ic { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
-.qd-bloco-ic svg { width: 20px; height: 20px; }
-.qd-bloco-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.qd-bloco-t b { font: 600 20px/1.15 var(--font-d); }
-.qd-bloco-t small { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.qd-bloco-h .seta { flex: none; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
-.qd-bloco.fechado .qd-bloco-h .seta { transform: none; }
-.qd-bloco > .sub-op { padding-bottom: 10px; }
-/* 1.93.0: o Procurar dos Quadros: o bloco fechado só abre enquanto se procura, e procurando só ficam os quadros */
-.qd-bloco.fechado:not(.buscando) > .sub-op { display: none; }
-.qd-bloco.buscando .qd-bloco-corpo > .campo, .qd-bloco.buscando .qd-bloco-corpo > .dica, .qd-bloco.buscando .qd-bloco-corpo > .vazio { display: none; }
-/* 1.57.0 (o dono: "não combinamos que ele fica num sub menu? igual o tela cheia?"): o que é de cada bloco fica no quadro
-   recuado, com a linha fina entre um quadro e outro (o «Itens dentro de um campo» do PADROES.md) */
+/* 1.113.0 (o dono, com o print do cartão Listas dos Quadros: "tirar o card 'listas' e jogar os itens abaixo direto dentro da
+   parte de quadros, criando cards para cada uma delas, para deixar mais organizado, bem no padrão rondas"): cada bloco é um
+   cartão (o .card com o cab), com quantos aparecem e o tempo embaixo do título, o Trocar a cada e os quadros dele, com a
+   linha fina entre um quadro e outro (e entre o Trocar a cada e o primeiro) */
 .qd-bloco-corpo .qd-lista { padding-top: 10px; padding-bottom: 10px; margin: 0; }
-.qd-bloco-corpo .qd-lista + .qd-lista { border-top: 1px solid var(--line); }
-@media (prefers-reduced-motion: reduce) { .qd-bloco-h .seta { transition: none; } }
-/* 1.111.0 (o dono, com o print de Mais › Quadros no computador: "separar em 2 colunas em telas grandes"): os blocos em duas
-   colunas, da esquerda para a direita, com a linha fina em pé entre elas; os dois de uma linha com a altura do maior; o
-   Novo quadro na largura toda. Sem os blocos, os quadros também em duas colunas.
-   1.111.1 (o dono, com o print: "nos quadros veja que a linha nao esta fechando"; "aqui a linha deveria ir até no final..."):
-   a linha fica no bloco da esquerda e as linhas da grade sem vão (o vão vai para dentro do bloco), então ela passa
-   contínua de um par ao outro e acompanha também o último bloco, sozinho na esquerda. */
+.qd-bloco-corpo .qd-lista + .qd-lista, .qd-bloco-corpo > :not(.qd-lista) + .qd-lista { border-top: 1px solid var(--line); }
+.qd-bloco-corpo > .vazio { margin: 12px 0 2px; }
+/* 1.93.0: o Procurar dos Quadros: o cartão fechado só abre enquanto se procura, e procurando só ficam os quadros */
+.card.qd-bloco.fechada.buscando > .qd-bloco-corpo { display: block !important; }
+.qd-bloco.buscando > .qd-vis, .qd-bloco.buscando .qd-bloco-corpo > .campo, .qd-bloco.buscando .qd-bloco-corpo > .dica, .qd-bloco.buscando .qd-bloco-corpo > .vazio { display: none; }
+.qd-bloco.buscando .qd-bloco-corpo > :not(.qd-lista) + .qd-lista { border-top: 0; }
+/* 1.111.0 (o dono, com o print de Mais › Quadros no computador: "separar em 2 colunas em telas grandes"); 1.113.0: os cartões
+   dos blocos em duas colunas, da esquerda para a direita, como as Rondas (os dois de uma linha com a altura do maior; o
+   fechado só com o título); o Novo quadro na largura toda. Sem os blocos, os quadros do cartão também em duas colunas. */
 @media (min-width: 1000px) {
-  body.lado #quadro-listas:has(> .qd-bloco) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; row-gap: 0; }
-  body.lado #quadro-listas > .qd-bloco { margin-top: 0; padding-bottom: 6px; }
-  body.lado #quadro-listas > .qd-bloco:nth-of-type(odd) { padding-right: 18px; box-shadow: inset -1px 0 0 var(--line); }
-  body.lado #quadro-listas > .qd-bloco:nth-of-type(even) { padding-left: 18px; }
-  body.lado #quadro-listas > :not(.qd-bloco) { grid-column: 1 / -1; }
+  body.lado #quadro-listas.qd-blocos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+  body.lado #quadro-listas.qd-blocos > .card { margin: 0; }
+  body.lado #quadro-listas.qd-blocos > .card.fechada { align-self: start; }
+  body.lado #quadro-listas.qd-blocos > :not(.card) { grid-column: 1 / -1; }
   body.lado .qd-sem-blocos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
 }
 .qd-outro { margin-top: 8px; }

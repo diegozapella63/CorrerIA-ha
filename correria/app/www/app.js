@@ -1445,14 +1445,14 @@
     // ao lado direito do título 'listas'"): só os blocos, no título do cartão
     // 1.93.0 (o dono, com o print dos Quadros: "criar campo de busca aqui"): o Procurar no alto, como nas Rondas; filtra
     // pelo nome e pelo que o quadro mostra, e um bloco fechado com o que casa abre enquanto se procura
+    // 1.113.0 (o dono, com o print do cartão Listas: "tirar o card 'listas' e jogar os itens abaixo direto dentro da parte de
+    // quadros, criando cards para cada uma delas, para deixar mais organizado, bem no padrão rondas"): um cartão por bloco, em
+    // duas colunas no computador, como as Rondas; o Abrir tudo e o Fechar tudo dos cartões ao lado do Procurar ou, sem ele, na
+    // linha fina do alto
     const nQd = (e.quadro && e.quadro.disponivel && e.quadro.listas.length) || 0;
     return `${topoTela('Quadros', 'Mais')}
-      ${/* 1.94.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): com
-          o Procurar, o Abrir tudo e o Fechar tudo dos blocos vão para a linha dele; sem, ficam no título do cartão */ ''}
-      ${nQd > 1 ? campoBusca('quadros', 'Procurar quadro', 'Nenhum quadro com esse nome.', dobrarTudoB('.qd-bloco-h', '#quadro')) : ''}
-      <section class="card" id="quadro">${cab('layers', 'Listas', nQd > 1 ? '' : dobrarTudoB('.qd-bloco-h', '#quadro'))}
-        <p class="lead qd-lead">Os ligados aparecem nos Gráficos${comBlocos(e) ? ' e na Tela cheia' : ''}.</p>
-        ${blocoQuadro(e)}</section>`;
+      ${nQd > 1 ? campoBusca('quadros', 'Procurar quadro', 'Nenhum quadro com esse nome.', dobrarTudoB('.card > .rot', '#quadro-listas')) : dobrarTudoBt('.card > .rot', '#quadro-listas')}
+      ${blocoQuadro(e)}`;
   }
   /* 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a
      cada x tempo"): o Quadro da Tela cheia. Listas de sensores do Home Assistant que se alternam num cartão do painel: as
@@ -1533,20 +1533,22 @@
       // 1.56.0 (o dono: "3 de 3 colado ali com o texto, uma linha inteira só com um ícone"; "e claro as opções de retrair"): cada
       // bloco como os grupos da família, o ícone num quadrado, o nome, quantos aparecem e de quanto em quanto troca; fecha pelo
       // título, e o aparelho lembra
-      const k = 'qd-bloco-' + b, fechado = fechadas().has(k), vis = ls.filter(l => l.ligada).length;
+      // 1.113.0: o bloco é um cartão (o cab, a chave de sempre no aparelho), com quantos aparecem e o tempo embaixo do título
+      const k = 'qd-bloco-' + b, vis = ls.filter(l => l.ligada).length;
       // 1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): o Outro, aberto quando o tempo não é um dos botões
       const outro = !!(S.qdOutro || {})[b] || !Q.tempos.includes(seg);
-      return `<div class="qd-bloco${fechado ? ' fechado' : ''}" id="qd-${b}" data-bq-grupo="quadros">
-        <button type="button" class="qd-bloco-h" data-a="qd-bloco-dobra" tabindex="-1" data-v="${k}" aria-expanded="${!fechado}"><span class="qd-bloco-ic">${ic('colunas')}</span><span class="qd-bloco-t"><b>${nome}</b><small>${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</small></span>${ic('chev', 'ic-s seta')}</button>
-        ${`<div class="sub-op"><div class="sub-box qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
+      return `<section class="card qd-bloco" id="qd-${b}" data-bq-grupo="quadros">${cab('colunas', nome, '', k)}
+        <p class="lead qd-vis">${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</p>
+        ${`<div class="qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${!outro && seg === t}" class="chip${!outro && seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}
             <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
           ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="number" inputmode="numeric" min="5" max="3600" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
             <button class="btn pri" data-a="qd-tempo-salvar" data-b="${b}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">Em segundos, de 5 a 3600.</span>` : ''}</div>
-        ${ls.map(l => linhaQuadro(l, n, Q.listas.indexOf(l), true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div></div>`}</div>`;
+        ${ls.map(l => linhaQuadro(l, n, Q.listas.indexOf(l), true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div>`}</section>`;
     };
-    return `<div id="quadro-listas">
-        ${blocos ? BLOCOS_Q.map(bloco).join('') : `<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div>`}
+    // sem os blocos (a Tela cheia ou o Quadro no painel desligados), um cartão só: os quadros dos Gráficos
+    return `<div id="quadro-listas" class="${blocos ? 'qd-blocos' : 'qd-um'}">
+        ${blocos ? BLOCOS_Q.map(bloco).join('') : `<section class="card" id="quadro">${cab('chart', 'Nos Gráficos', '', 'qd-graficos')}<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div></section>`}
           ${/* 1.109.0 (o dono: "o botão novo quadro, deve sumir lá de baixo e o adicionar deve abrir ela"): com o Adicionar do
               alto à vista, só sem nenhum quadro */ ''}${Q.listas.length < Q.max_listas && (!Q.listas.length || !comAddAqui(e)) ? `<div class="dados-acoes nova-fim"><button class="btn nova" data-a="qd-nova">${ic('plus', 'ic-s')}Novo quadro</button></div>` : ''}</div>`;
   }
@@ -3274,11 +3276,6 @@
       if (!Number.isInteger(n) || n < 5 || n > 3600) { toast('Escolha de 5 a 3600 segundos.'); return; }
       const q = quadroDe(); q.trocas[el.dataset.b] = n;
       await acao('config', { quadro: q }, `Troca a cada ${tempoTxt(n)}`);
-    } else if (a === 'qd-bloco-dobra') {  // 1.56.0: o bloco do Quadro fecha pelo título
-      const F = fechadas(), k = el.dataset.v;
-      if (F.has(k)) F.delete(k); else F.add(k);
-      guardar('correria-fechadas', JSON.stringify([...F]));
-      render();
     } else if (a === 'qd-bloco') {
       if (S.qd) { S.qd.bloco = el.dataset.v; render(); }
     } else if (a === 'qd-estilo') {  // 1.73.0: Linhas ou Cartões; as colunas voltam às de início do estilo

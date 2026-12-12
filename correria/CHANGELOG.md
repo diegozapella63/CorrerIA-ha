@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.113.0
+
+- **Quadros**: saiu o cartão Listas. Cada bloco da Tela cheia é agora um cartão, como as Rondas, com quantos quadros aparecem, o tempo de troca e os quadros dele; no computador, os cartões ficam em duas colunas. O **Abrir tudo** e o **Fechar tudo** valem para os cartões.
+- No **Hoje nos apps**, a EconomIA (1.97.0) mostra os itens da lista de compras.
+
 ## 1.112.1
 
 - **Adicionar**: no computador, a janela do app abre com a largura das janelas de adicionar (até 1280 px) e com a altura do que tem dentro, sem o espaço vazio embaixo; cresce quando algo abre lá dentro, até a altura da tela.

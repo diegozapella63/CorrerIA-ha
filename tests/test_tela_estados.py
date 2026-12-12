@@ -606,8 +606,8 @@ class EditorDoQuadro(Base):
         self.quadros()
         self.pg.wait_for_selector("#busca-quadros")
         bloco = self.pg.evaluate("document.querySelector('[data-qd=\"placar\"]').closest('.qd-bloco').id")
-        self.pg.click(f'#{bloco} [data-a="qd-bloco-dobra"]')
-        self.pg.wait_for_selector(f"#{bloco}.fechado")
+        self.pg.click(f'#{bloco} > .rot')
+        self.pg.wait_for_selector(f"#{bloco}.fechada")
         self.assertFalse(self.pg.is_visible('[data-qd="placar"]'), "fechado")
         self.pg.fill("#busca-quadros", "PLACAR")
         vis = self.pg.evaluate("[...document.querySelectorAll('.qd-lista')].filter(x => x.offsetParent).map(x => x.dataset.qd)")
@@ -619,8 +619,8 @@ class EditorDoQuadro(Base):
         self.ve('[data-bq-vazio="quadros"]', "Nenhum quadro com esse nome.")
         self.pg.click('[data-a="busca-limpar"][data-v="quadros"]')
         self.assertFalse(self.pg.is_visible('[data-qd="placar"]'), "sem a busca, o bloco volta fechado")
-        self.pg.click(f'#{bloco} [data-a="qd-bloco-dobra"]')
-        self.pg.wait_for_selector(f"#{bloco}:not(.fechado)")
+        self.pg.click(f'#{bloco} > .rot')
+        self.pg.wait_for_selector(f"#{bloco}:not(.fechada)")
 
     def test_blocos_da_tela_cheia(self):
         """Com a Tela cheia e o Quadro no painel, os nove blocos: fechar um pelo título, o tempo de troca (um dos botões ou o
@@ -633,8 +633,8 @@ class EditorDoQuadro(Base):
         self.quadros()
         self.pg.wait_for_selector("#qd-esq_cima")
         self.ve("#qd-dir_baixo", "Nenhum quadro neste bloco.")  # 1.84.0: o Acontecendo agora começa no do meio
-        self.pg.click('#qd-dir_meio [data-a="qd-bloco-dobra"]')
-        self.pg.wait_for_selector("#qd-dir_meio.fechado")
+        self.pg.click('#qd-dir_meio > .rot')
+        self.pg.wait_for_selector("#qd-dir_meio.fechada")
         self.pg.click('#qd-esq_baixo [data-a="qd-tempo"][data-v="30"]')
         self.aviso("Salvo")
         self.pg.click('#qd-esq_baixo [data-a="qd-tempo-outro"]')

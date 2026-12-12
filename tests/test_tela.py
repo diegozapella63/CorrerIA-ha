@@ -1014,7 +1014,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector(".ag-vazio")
         self.assertIn("Escolha os quadros em Mais › Quadros.", self.texto(".ag-vazio"))
         self.pg.click('.ag-vazio [data-a="ir-quadro"]')
-        self.pg.wait_for_selector("#quadro .qd-lista")
+        self.pg.wait_for_selector("#quadro-listas .qd-lista")
         self.assertEqual(self.texto(".cab-tela h1"), "Quadros", "1.60.0: a tela dos Quadros")
         self.assertEqual(self.erros, [])
 
@@ -1249,7 +1249,9 @@ class Tela(unittest.TestCase):
         self.pg.click('.mais-menu [data-a="tela-quadros"]')
         self.pg.wait_for_selector("#quadro-listas")
         self.assertEqual(self.texto(".cab-tela h1"), "Quadros")
-        self.assertEqual(self.texto("#quadro .qd-lead"), "Os ligados aparecem nos Gráficos e na Tela cheia.")
+        # 1.113.0 (o dono: "tirar o card 'listas'… criando cards para cada uma delas… bem no padrão rondas"): um cartão por bloco
+        self.assertEqual(self.pg.locator("#quadro-listas > section.card.qd-bloco").count(), 9)
+        self.assertEqual(self.pg.locator("#quadro, .qd-lead").count(), 0, "sem o cartão Listas")
         # 1.52.0: o Tempo (aqui, desligado para o resto do teste)
         self.assertEqual(self.texto('.qd-lista[data-qd="tempo"] .qd-abre span'), "A previsão do Home Assistant.")
         self.pg.click('.qd-lista[data-qd="tempo"] .sw')
@@ -1258,13 +1260,12 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator("#qd-esq_baixo .chips-tempo .chip").all_inner_texts(), ["15 s", "30 s", "1 min", "2 min", "5 min", "Outro"])
         self.assertEqual(self.pg.locator('#qd-esq_baixo .chip[aria-checked="true"]').inner_text(), "1 min")
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-esq_baixo .qd-lista").all_inner_texts()], ["Tempo", "Energia agora", "Energia por cômodo"])
-        # 1.57.1 (o dono: "não combinamos que ele fica num sub menu? igual o tela cheia?"): o do bloco no quadro recuado
-        self.assertEqual(self.pg.locator("#qd-esq_baixo > .sub-op > .sub-box .qd-lista").count(), 3)
+        self.assertEqual(self.pg.locator("#qd-esq_baixo > .qd-bloco-corpo > .qd-lista").count(), 3, "1.113.0: os quadros direto no cartão")
         # 1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): o Outro abre o campo dos segundos
         self.pg.click('#qd-esq_baixo [data-a="qd-tempo-outro"]')
         self.pg.fill("#qd-outro-esq_baixo", "90")
         self.pg.click('#qd-esq_baixo [data-a="qd-tempo-salvar"]')
-        self.pg.wait_for_function("document.querySelector('#qd-esq_baixo .qd-bloco-t small').textContent.endsWith('1 min 30 s')")
+        self.pg.wait_for_function("document.querySelector('#qd-esq_baixo .qd-vis').textContent.endsWith('1 min 30 s')")
         self.assertEqual(S.ler_config()["quadro"]["trocas"]["esq_baixo"], 90)
         self.assertEqual(self.pg.locator('#qd-esq_baixo .chip[aria-checked="true"]').inner_text(), "Outro")
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-meio_baixo .qd-lista").all_inner_texts()], ["Placar"])
@@ -1276,21 +1277,20 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-esq_baixo .chip[data-v="15"]')
         self.pg.wait_for_selector('#qd-esq_baixo .chip[data-v="15"][aria-checked="true"]')
         self.assertEqual(S.ler_config()["quadro"]["trocas"]["esq_baixo"], 15)
-        # 1.56.0 (o dono: "3 de 3 colado ali com o texto, uma linha inteira só com um ícone"; "e claro as opções de retrair"):
-        # o bloco como um grupo da família, numa linha, e fecha pelo título
-        h = self.pg.locator("#qd-esq_baixo .qd-bloco-h")
+        # 1.113.0: o bloco é um cartão com o cabeçalho da família (o ícone num quadrado de 38 px e o título), quantos aparecem e
+        # o tempo embaixo; fecha pelo título, e o aparelho lembra
+        h = self.pg.locator("#qd-esq_baixo > .rot")
         # 1.76.0: nove blocos, com o nome do lugar na tela («Inferior esquerdo» é o de baixo da esquerda, o de antes)
-        self.assertEqual(h.locator(".qd-bloco-t b").inner_text(), "Inferior esquerdo")
-        self.assertRegex(h.locator(".qd-bloco-t small").inner_text(), r"^\d+ de \d+ à vista · 15 s$")
-        caixa = self.pg.evaluate("(() => { const i = document.querySelector('#qd-esq_baixo .qd-bloco-ic').getBoundingClientRect(), t = document.querySelector('#qd-esq_baixo .qd-bloco-t b').getBoundingClientRect(); return [Math.round(i.width), Math.abs(i.top + i.height / 2 - (t.top + t.height)) < 30, t.left > i.right]; })()")
-        self.assertEqual(caixa, [36, True, True], "o ícone ao lado do nome, não numa linha só dele")
+        self.assertEqual(h.locator("h2").inner_text(), "Inferior esquerdo")
+        self.assertRegex(self.texto("#qd-esq_baixo > .qd-vis"), r"^\d+ de \d+ à vista · 15 s$")
+        self.assertEqual(round(self.pg.evaluate("document.querySelector('#qd-esq_baixo > .rot .rot-ic').getBoundingClientRect().width")), 38)
         h.click()
-        self.pg.wait_for_selector("#qd-esq_baixo.fechado")
+        self.pg.wait_for_selector("#qd-esq_baixo.fechada")
         # 1.93.0: fechado, o corpo continua no lugar (a busca procura nele), só escondido
-        self.assertEqual((self.pg.locator("#qd-esq_baixo .chip:visible").count(), h.get_attribute("aria-expanded")), (0, "false"))
+        self.assertEqual((self.pg.locator("#qd-esq_baixo .chip:visible").count(), self.pg.get_attribute("#qd-esq_baixo > .rot", "aria-expanded")), (0, "false"))
         self.assertIn("qd-bloco-esq_baixo", self.pg.evaluate("localStorage.getItem('correria-fechadas')"))
-        self.pg.locator("#qd-esq_baixo .qd-bloco-h").click()
-        self.pg.wait_for_selector("#qd-esq_baixo:not(.fechado) .chip")
+        self.pg.locator("#qd-esq_baixo > .rot").click()
+        self.pg.wait_for_selector("#qd-esq_baixo:not(.fechada) .chip")
         self.pg.click('.qd-lista[data-qd="comodos"] .sw')
         self.pg.wait_for_selector('.qd-lista[data-qd="comodos"] .sw[aria-checked="false"]')
         self.assertFalse(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "comodos")["ligada"])
@@ -1370,7 +1370,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("document.querySelector('.qd-esc li').innerText.includes('Uso do CPU')")
         self.assertEqual(self.pg.input_value("#qd-nome"), "Rede", "o nome fica enquanto a tela é refeita")
         self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), self.pg.viewport_size["width"])
-        self.pg.locator("#quadro").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro-editor.png"))
+        self.pg.locator("#quadro-listas").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro-editor.png"))
         self.pg.click('[data-a="qd-salvar"]')
         self.aviso("Quadro salvo")
         q = S.ler_config()["quadro"]
@@ -1424,7 +1424,7 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator('#qd-pronto [data-v="luzes"]').count(), 0, "o que já está no quadro sai da escolha")
         self.pg.go_back()
         self.pg.wait_for_function("!document.getElementById('janela')")
-        self.pg.locator("#quadro").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro.png"))
+        self.pg.locator("#quadro-listas").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-quadro.png"))
         # na Tela cheia, a lista da vez vai para o painel
         self.pg.set_viewport_size({"width": 1440, "height": 900})
         self.pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=self.PAINEL_FALSO, content_type="text/html"))
@@ -1495,7 +1495,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("#quadro-listas")
         self.assertEqual((self.pg.locator("#quadro-listas").count(), self.pg.locator("#qd-esq_baixo, #qd-meio_baixo").count()), (1, 0),
                          "fora do painel, as listas ficam (são as do Agora), sem os blocos")
-        self.assertEqual(self.texto("#quadro .qd-lead"), "Os ligados aparecem nos Gráficos.")
+        self.assertEqual(self.texto("#quadro > .rot h2"), "Nos Gráficos", "1.113.0: sem os blocos, um cartão só")
         self.assertEqual(self.pg.locator('.qd-lista[data-qd="placar"]').count(), 0,
                          "1.55.0: sem os blocos e sem a CronologIA ligada aqui, o Placar não aparece (o Agora não tem de onde ler)")
         self.assertEqual(sorted(l["id"] for l in S.ler_config()["quadro"]["listas"]), FICAM, "a lista fica guardada")

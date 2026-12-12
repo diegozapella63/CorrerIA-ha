@@ -1,5 +1,7 @@
-"""CorrerIA 1.111.0 (o dono, com o print de Mais › Quadros no computador: "separar em 2 colunas em telas grandes"): os
-blocos dos Quadros em duas colunas a partir de 1000 px, com a linha fina em pé entre elas e o Novo quadro na largura toda.
+"""CorrerIA 1.111.0 (o dono, com o print de Mais › Quadros no computador: "separar em 2 colunas em telas grandes") e 1.113.0
+(o dono, com o print do cartão Listas: "tirar o card 'listas' e jogar os itens abaixo direto dentro da parte de quadros,
+criando cards para cada uma delas, para deixar mais organizado, bem no padrão rondas"): cada bloco é um cartão, e os cartões
+ficam em duas colunas a partir de 1000 px, como as Rondas, com o Novo quadro na largura toda.
 """
 import re
 import unittest
@@ -7,32 +9,34 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 CSS = re.sub(r"\s+", " ", (RAIZ / "correria/app/www/styles.css").read_text(encoding="utf-8"))
+APP = (RAIZ / "correria/app/www/app.js").read_text(encoding="utf-8")
 
 
 class TestQuadrosColunas(unittest.TestCase):
     def bloco(self):
-        i = CSS.index("body.lado #quadro-listas:has(> .qd-bloco)")
+        i = CSS.index("body.lado #quadro-listas.qd-blocos {")
         ini = CSS.rindex("@media (min-width: 1000px) {", 0, i)
         return CSS[ini:CSS.index(" } }", i) + 4]
 
     def test_duas_colunas_no_computador(self):
         b = self.bloco()
-        self.assertIn("body.lado #quadro-listas:has(> .qd-bloco) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));", b)
+        self.assertIn("body.lado #quadro-listas.qd-blocos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }", b)
+        self.assertIn("body.lado #quadro-listas.qd-blocos > .card.fechada { align-self: start; }", b)
         self.assertIn("body.lado .qd-sem-blocos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));", b)
 
-    def test_a_linha_entre_as_colunas_e_o_novo_na_largura_toda(self):
-        b = self.bloco()
-        self.assertIn(".qd-bloco:nth-of-type(odd) { padding-right: 18px; box-shadow: inset -1px 0 0 var(--line); }", b)
-        self.assertIn("body.lado #quadro-listas > :not(.qd-bloco) { grid-column: 1 / -1; }", b)
+    def test_o_novo_na_largura_toda(self):
+        self.assertIn("body.lado #quadro-listas.qd-blocos > :not(.card) { grid-column: 1 / -1; }", self.bloco())
 
-    def test_1_111_1_a_linha_vai_ate_o_fim_sem_cortes(self):
-        # o dono: "nos quadros veja que a linha nao esta fechando"; "aqui a linha deveria ir até no final...": a linha fica no
-        # bloco da esquerda (que acompanha também o último, sozinho) e a grade não tem vão entre as linhas (o vão cortava a linha)
-        b = self.bloco()
-        self.assertIn("column-gap: 0; row-gap: 0; }", b)
-        self.assertIn("body.lado #quadro-listas > .qd-bloco { margin-top: 0; padding-bottom: 6px; }", b)
-        self.assertIn(".qd-bloco:nth-of-type(even) { padding-left: 18px; }", b)
-        self.assertNotIn("inset 1px 0 0", b)
+    def test_1_113_um_cartao_por_bloco_sem_o_cartao_listas(self):
+        self.assertIn("""<section class="card qd-bloco" id="qd-${b}" data-bq-grupo="quadros">${cab('colunas', nome, '', k)}""", APP)
+        self.assertNotIn("cab('layers', 'Listas'", APP)
+        self.assertNotIn("qd-bloco-dobra", APP, "o cartão fecha pelo cab, como os outros")
+        self.assertNotIn(".qd-bloco-h", CSS)
+        # o Abrir tudo e o Fechar tudo valem para os cartões dos blocos
+        self.assertIn("dobrarTudoB('.card > .rot', '#quadro-listas')", APP)
+        self.assertIn("dobrarTudoBt('.card > .rot', '#quadro-listas')", APP)
+        # procurando, o cartão fechado com o que casa abre, só com os quadros
+        self.assertIn(".card.qd-bloco.fechada.buscando > .qd-bloco-corpo { display: block !important; }", CSS)
 
 
 if __name__ == "__main__":

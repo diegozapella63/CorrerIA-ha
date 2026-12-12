@@ -3412,7 +3412,7 @@ def previa_exemplo():
         "memoria": {"linhas": [{"texto": "Ideias para o fim de semana", "detalhe": "agora", "tipo": "bloco"}, {"texto": "Receitas", "detalhe": "às 18:00", "tipo": "bloco"}], "total": 2},
         "inventario": {"linhas": [{"texto": "Filtro de água", "detalhe": "acaba em 3 dias", "tipo": "consumivel"},
                                   {"texto": "Geladeira", "detalhe": f"garantia até {(hoje + timedelta(days=20)):%d/%m}", "tipo": "garantia"}], "total": 2},
-        "economia": {"linhas": [{"texto": "Café em pó", "detalhe": "hora de repor", "tipo": "repor"}, {"texto": "Lista de compras", "detalhe": "6 itens", "tipo": "compras"}], "total": 2},
+        "economia": {"linhas": [{"texto": "Café em pó", "detalhe": "hora de repor", "tipo": "repor"}, {"texto": "Leite integral", "detalhe": "2 unidades", "tipo": "compras"}, {"texto": "Pão de forma", "detalhe": "R$ 8,90 · Mercado do bairro", "tipo": "compras"}], "total": 7},
         "odisseia": {"linhas": [{"texto": "Série Exemplo", "detalhe": "episódio novo hoje", "tipo": "serie"}, {"texto": "Filme Exemplo", "detalhe": "estreia sexta", "tipo": "filme"}], "total": 2},
         **QUADRO_EXTRAS_EXEMPLO,
         "gerencia:beneficios": QUADRO_EXTRAS_EXEMPLO["gerencia:beneficios"] + "\n\nMilhas (programa | de quem | saldo | nível | vencem | trocas que já dão):\n"
