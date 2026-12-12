@@ -1170,8 +1170,16 @@ class Tela(unittest.TestCase):
         self.assertAlmostEqual(jn["width"], min(1280, 1280 - 272 - 48), delta=1, msg="a janela larga da família")
         self.assertGreater(pv["x"], campos["x"] + campos["width"], "a Prévia à direita dos campos")
         self.assertLess(abs(pv["y"] - caixa("#qd-pronto")["y"]), 2, "no alto, ao lado do primeiro campo")
-        self.assertEqual(self.pg.locator("#qd-previa > .dobra-campo").count(), 0, "no computador, a Prévia não fecha")
         self.assertEqual(self.texto("#qd-previa > b"), "Prévia")
+        # 1.112.0 (o dono, com o print da Prévia no computador: "ter opção de retrair a prévia"): fecha pelo título; fechada, os
+        # campos ficam com a largura toda e ela vira uma linha em cima deles
+        self.pg.click("#qd-previa > .dobra-campo")
+        self.pg.wait_for_selector("#qd-previa.fechado")
+        self.assertGreater(caixa("#qd-editor .qd-campos")["width"], campos["width"] + 300, "fechada, os campos com a largura toda")
+        self.assertLess(caixa("#qd-previa")["y"], caixa("#qd-pronto")["y"], "e a Prévia numa linha em cima deles")
+        self.pg.click("#qd-previa > .dobra-campo")
+        self.pg.wait_for_selector("#qd-previa:not(.fechado) .qd-c-resumo")
+        self.pg.evaluate("document.querySelector('#janela .janela').scrollTop = 0")
         self.assertGreater(caixa("#janela .dados-acoes")["width"], jn["width"] - 60, "o Salvar embaixo, na largura da janela")
         self.pg.wait_for_timeout(300)
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-previa-computador.png"))

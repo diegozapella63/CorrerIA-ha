@@ -1077,7 +1077,6 @@
     raiz.querySelectorAll('.janela .campo').forEach(c => {
       const r = c.firstElementChild;
       if (!r || !r.matches('label, b') || !c.children[1] || c.closest('li') || c.querySelector('#qd-nome, #rd-nome')) return;
-      if (c.id === 'qd-previa' && DESK && DESK.matches) return;  // 1.83.0: no computador, a Prévia é a coluna da direita, sempre aberta
       const k = c.id ? '#' + c.id : r.textContent.replace(/\s*\(.*\)\s*$/, '').trim();  // com id, o do campo (dois «Sensores» na pronta)
       r.classList.add('dobra-campo');
       r.dataset.campo = k;

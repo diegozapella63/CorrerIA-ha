@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.112.0
+
+- No editor da ronda, no computador, o **Adicionar etapa** mostra as etapas prontas de cada app em duas colunas.
+- Na janela do quadro, no computador, a **Prévia** fecha e abre pelo título. Fechada, os campos ficam com a largura toda.
+- No computador, o Tab para uma vez só em cada campo de escolhas e vai para o que vem depois; as setas andam entre as opções. O Tab também não para mais no ‹ Voltar de uma janela nem no **Ver mais**.
+
 ## 1.111.1
 
 - Em **Mais › Quadros**, no computador, a linha entre as duas colunas vai de cima até o último bloco, sem cortes.

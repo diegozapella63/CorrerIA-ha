@@ -1091,6 +1091,11 @@ body.com-novo { overflow: hidden; }
   .qd-editor.com-previa > .qd-campos { grid-column: 1; grid-row: 1; min-width: 0; }
   .qd-editor.com-previa > .qd-previa { grid-column: 2; grid-row: 1; position: sticky; top: 4px; margin: 0; max-height: calc(86vh - 56px); overflow: auto; }
   .qd-editor.com-previa > :not(.qd-campos):not(.qd-previa) { grid-column: 1 / -1; }
+  /* 1.112.0 (o dono, com o print da Prévia no computador: "ter opção de retrair a prévia"): fechada, ela vira uma linha em
+     cima dos campos, e os campos ficam com a largura toda */
+  .qd-editor.com-previa:has(> .qd-previa.fechado) { grid-template-columns: minmax(0, 1fr); }
+  .qd-editor.com-previa:has(> .qd-previa.fechado) > * { grid-column: 1 / -1; grid-row: auto; }
+  .qd-editor.com-previa > .qd-previa.fechado { position: static; max-height: none; overflow: visible; }
 }
 /* Exportar: uma linha por formato, como nos outros apps */
 .exp-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -1194,6 +1199,15 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .sub-box.rd-lista .btn.rd-pronta:not([hidden]) ~ .btn.rd-pronta:not([hidden]) { border-top: 1px solid var(--line); }  /* a linha entre as que aparecem */
 .sub-box.rd-lista .btn.rd-pronta .ic-s { color: var(--accent-text); }
 .sub-box.rd-lista .btn.rd-pronta.na-ronda .ic-s { color: #2e9e5b; }  /* 1.61.3: a que já está na ronda, com o ✓ */
+/* 1.112.0 (o dono, com o print do Adicionar etapa: "essas opções no adicionar etapa em telas grandes podem ficar em 2
+   colunas"): na janela larga, as etapas prontas de cada app em duas colunas, da esquerda para a direita; a linha fina em pé
+   no meio, de cima até o fim (o fundo do quadro), e a deitada entre uma linha e outra (a de cima de cada etapa; a da
+   primeira linha fica fora do quadro, pelo -1px, e o quadro a corta) */
+@media (min-width: 1000px) {
+  #janela .janela.larga .sub-box.rd-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; padding: 0 14px; overflow: hidden;
+    background-image: linear-gradient(var(--line), var(--line)); background-size: 1px 100%; background-position: center; background-repeat: no-repeat; }
+  #janela .janela.larga .sub-box.rd-lista .btn.rd-pronta { border-top: 1px solid var(--line); margin-top: -1px; }
+}
 /* 1.60.0: «Salvar as mudanças?» por cima da janela */
 .sair-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sair-caixa { width: 100%; max-width: 420px; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
