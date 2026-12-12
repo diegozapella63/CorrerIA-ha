@@ -2064,8 +2064,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
 
     def test_1_115_configuracoes_em_duas_colunas(self):
         """1.115.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): no computador, os
-        cartões de cada aba das Configurações em duas colunas, no mosaico (o dos Gráficos): o primeiro de cada coluna no alto
-        e as bordas de baixo alinhadas no fim; no celular, um embaixo do outro."""
+        cartões de cada aba das Configurações em duas colunas; 1.115.1 (o dono: "deixar os cards sempre alinhados igual fizemos
+        no ronda… eles sempre 'encerram' junto"): em linhas de dois, como as Rondas, os dois de cada linha com o mesmo alto e o
+        mesmo fim; no celular, um embaixo do outro."""
         import json as _json
         self.publicar_app()
         self.pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
@@ -2079,19 +2080,25 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.locator("#lado [data-v='mais']").click()
         self.pg.locator("[data-a='opcoes']").click()
         self.pg.wait_for_selector("#zerar")
-        mede = """() => { const g = document.querySelector('#app .cfg-grade'), cs = [...g.children].filter(c => !c.hidden).map(c => c.getBoundingClientRect());
-          const xs = [...new Set(cs.map(r => Math.round(r.left)))], fim = xs.map(x => Math.max(...cs.filter(r => Math.round(r.left) === x).map(r => Math.round(r.bottom))));
-          return [xs.length, cs.length > 1 && Math.round(cs[0].top) === Math.round(cs[1].top), xs.length < 2 || Math.abs(fim[0] - fim[1]) <= 2, g.classList.contains('mosaico')]; }"""
+        # as colunas, se toda linha tem no máximo dois, se os dois de cada linha (abertos) terminam juntos e se há uma linha de dois
+        mede = """() => { const g = document.querySelector('#app .cfg-grade'), cs = [...g.children].filter(c => !c.hidden && c.getClientRects().length)
+            .map(c => ({r: c.getBoundingClientRect(), f: c.classList.contains('fechada')}));
+          const xs = new Set(cs.map(c => Math.round(c.r.left))).size, ls = {};
+          cs.forEach(c => (ls[Math.round(c.r.top)] = ls[Math.round(c.r.top)] || []).push(c));
+          const pares = Object.values(ls).filter(l => l.length === 2);
+          return [xs, Object.values(ls).every(l => l.length <= 2), pares.filter(l => !l[0].f && !l[1].f).every(l => Math.abs(l[0].r.bottom - l[1].r.bottom) <= 1), pares.length > 0]; }"""
         # nenhum botão sai do cartão dele (o cartão tem meia largura)
         fora = """() => { const f = []; for (const p of document.querySelectorAll('#app .cfg-grade > section.card')) { const r = p.getBoundingClientRect(); if (!r.width) continue;
           for (const b of p.querySelectorAll('.btn, button.pri, button.sec')) { const q = b.getBoundingClientRect(); if (q.width && (q.left < r.left - 1 || q.right > r.right + 1)) f.push((b.textContent || '').trim()); } } return f; }"""
-        self.pg.wait_for_function("document.querySelector('#app .cfg-grade.mosaico')")
-        self.assertEqual(self.pg.evaluate(mede), [2, True, True, True], "Dados: duas colunas, em mosaico")
+        self.pg.wait_for_timeout(500)
+        self.assertEqual(self.pg.evaluate(mede), [2, True, True, True], "Dados: em linhas de dois, cada par terminando junto")
         self.assertEqual(self.pg.evaluate(fora), [], "Dados: os botões dentro dos cartões")
         for aba in ("apps", "whatsapp", "mcp", "aparencia", "opcoes"):
             self.pg.click(f'[data-a="aba"][data-v="{aba}"]')
             self.pg.wait_for_timeout(500)
             self.assertEqual(self.pg.evaluate(fora), [], f"{aba}: os botões dentro dos cartões")
+            if aba in ("apps", "opcoes"):
+                self.assertEqual(self.pg.evaluate(mede)[1:3], [True, True], f"{aba}: cada par terminando junto")
             if os.environ.get("CORRERIA_SHOTS"):
                 self.pg.screenshot(path=os.path.join(os.environ["CORRERIA_SHOTS"], f"cfg-{aba}.png"), full_page=True)
         self.pg.click('[data-a="aba"][data-v="dados"]')
@@ -2106,7 +2113,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="busca-limpar"][data-v="config"]')
         # no celular, uma coluna
         self.pg.set_viewport_size({"width": 390, "height": 844})
-        self.pg.wait_for_function("!document.querySelector('#app .cfg-grade.mosaico')")
+        self.pg.wait_for_timeout(500)
         self.assertEqual(self.pg.evaluate(mede)[0], 1, "no celular, uma coluna")
 
     def test_1_63_5_setas_sobem_e_descem_a_linha(self):

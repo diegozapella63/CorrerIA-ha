@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.115.1
+
+- **Configurações** no computador: os cartões ficam em linhas de dois, como as Rondas. Os dois de cada linha têm a altura do maior e terminam juntos, sem cartões desencontrados.
+
 ## 1.115.0
 
 - **Configurações em duas colunas** no computador: os cartões de cada aba ficam lado a lado, como nos Gráficos. Cada um entra na coluna mais curta, e no fim as duas colunas terminam juntas. Procurando, um cartão sozinho usa a largura toda. No celular, nada muda.

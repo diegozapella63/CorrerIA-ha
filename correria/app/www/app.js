@@ -288,7 +288,7 @@
       });
       document.querySelectorAll(`[data-bq-vazio="${k}"]`).forEach(v => { v.hidden = !q || algum; });
     });
-    if (document.querySelector('#app .cfg-grade')) mosaicoDepois();  // 1.115.0: os cartões que a busca deixou, de novo em mosaico
+    if (document.querySelector('#app .cfg-grade')) mosaicoDepois();  // 1.115.0: o cartão que a busca deixou sozinho, na largura toda
   }
   function dobrar(rot) {
     const t = rot.dataset.dobra, F = fechadas(), fechar = !F.has(t);
@@ -852,11 +852,15 @@
      ocupa as linhas da altura dele (com o vão), então o seguinte entra na coluna mais curta, logo embaixo do que acabou. No fim
      de cada trecho (até um cartão na largura toda, como o Hoje nos apps), o último de cada coluna estica até o fim do mais
      comprido: a borda de baixo continua alinhada (1.63.5); o fechado não estica. 1.115.0 (o dono: "amei a ideia de duas
-     colunas nas config. faz em TODOS os apps na config."): também as Configurações (a .cfg-grade de cada aba); o cartão que a
-     busca escondeu fica de fora, e um cartão só usa a largura toda (.mos-um). */
+     colunas nas config. faz em TODOS os apps na config."): as Configurações (a .cfg-grade de cada aba) em duas colunas; 1.115.1
+     (o dono: "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): sem o mosaico, em linhas
+     de dois (o CSS), e aqui só o .mos-um: o cartão que a busca deixou sozinho usa a largura toda. */
   const MOSAICO_LINHA = 2, MOSAICO_VAO = 18;
   function mosaico() {
-    document.querySelectorAll('#app .ag-grade, #app .cfg-grade').forEach(mosaicoGrade);
+    document.querySelectorAll('#app .ag-grade').forEach(mosaicoGrade);
+    document.querySelectorAll('#app .cfg-grade').forEach(g => {
+      g.classList.toggle('mos-um', [...g.children].filter(c => !c.hidden).length < 2);
+    });
   }
   function mosaicoGrade(g) {
     const cards = [...g.children].filter(c => !c.hidden);
