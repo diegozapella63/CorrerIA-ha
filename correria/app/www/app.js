@@ -1644,7 +1644,7 @@
           <div class="sub-op"><div class="sub-box"><div class="qd-grade" role="radiogroup" aria-label="Bloco na Tela cheia">${[['cima', 'Em cima'], ['meio', 'No meio'], ['baixo', 'Embaixo']].map(([r, rn]) => `<span class="qd-grade-l">${rn}</span>
             <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('colunas', 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div></div></div>` : ''}
         ${SEM_ESTILO.includes(pronta) ? '' : `<div class="campo" id="qd-estilo">${tituloLinha('layers', 'Como mostrar')}
-          <div class="chips-tempo${proprios().includes(pronta) ? ' tres' : ''}" role="radiogroup" aria-label="Como mostrar">${[...(proprios().includes(pronta) ? [['proprio', 'Próprio', 'sparkles']] : []), ['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>${qd.estilo === 'proprio' ? '<span class="dica">O desenho feito para este quadro.</span>' : ''}</div>
+          <div class="chips-tempo${proprios().includes(pronta) ? ' tres' : ''}" role="radiogroup" aria-label="Como mostrar">${[...(proprios().includes(pronta) ? [['proprio', 'Próprio', 'sparkles']] : []), ['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div></div>
         ${qd.estilo === 'proprio' && pronta !== 'ar' ? '' : `<div class="campo" id="qd-colunas">${tituloLinha('colunas', 'Colunas')}
           <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}`}
         ${pronta === 'placar' ? `<div class="campo" id="qd-tamanho">${tituloLinha('layers', 'Tamanho')}
@@ -2101,6 +2101,31 @@
       render();
     } else { render(); ir(); }
   }
+  // 1.112.1 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"): a altura do que a janela do app tem dentro
+  // (a .sheet dos apps em Lit, que ocupa a página toda): rolando, a altura toda; senão, até o fim do último filho. 0 quando
+  // não dá para medir (outra página, outro desenho): o quadro fica como o CSS diz
+  function alturaDentro(q) {
+    let doc = null;
+    try { doc = q.contentDocument; } catch (e) { /* outra origem */ }
+    if (!doc || !doc.body) return 0;
+    const host = [...doc.body.children].find(x => x.shadowRoot);
+    const folhas = [...(host ? host.shadowRoot : doc).querySelectorAll('.sheet, .janela-vazia')].filter(x => x.getClientRects().length);
+    const s = folhas[folhas.length - 1];
+    if (!s) return 0;
+    if (s.scrollHeight > s.clientHeight + 1) return s.scrollHeight;
+    const r = s.getBoundingClientRect(), cs = getComputedStyle(s);
+    let fundo = r.top;
+    for (const k of s.children) { const b = k.getBoundingClientRect(); if (b.height) fundo = Math.max(fundo, b.bottom); }
+    return Math.ceil(fundo - r.top + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0));
+  }
+  // no computador, o quadro na altura do que há dentro, a cada 250 ms depois do pronto (um campo que abre lá muda a altura
+  // daqui); no celular, a tela toda
+  function medirNovo() {
+    const el = document.getElementById('nv-janela'), q = el && el.querySelector('iframe'), box = el && el.querySelector('.nv-quadro');
+    if (!q || !box) return;
+    const h = matchMedia('(min-width: 1000px)').matches ? alturaDentro(q) : 0;
+    box.style.height = h > 0 ? `${h}px` : '';
+  }
   function pintarNovo() {
     const N = S.novo;
     let el = document.getElementById('nv-janela');
@@ -2126,6 +2151,7 @@
     const N = S.novo;
     if (!N) return;
     clearTimeout(N.espera);
+    clearInterval(N.mede);
     S.novo = null;
     pintarNovo();
     if (!fim && N.volta && temAdicionar(S.e)) S.add = { app: N.volta.app, de: N.volta.de };
@@ -2148,6 +2174,9 @@
       N.pronto = true;
       clearTimeout(N.espera); N.espera = null;
       pintarNovo();
+      medirNovo();
+      clearInterval(N.mede);
+      N.mede = setInterval(medirNovo, 250);
       if (teclado()) q.focus();
     } else if (d.novo === 'salvo') {
       fecharNovo(true);

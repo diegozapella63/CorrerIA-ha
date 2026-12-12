@@ -26,6 +26,15 @@ class TestEtapasColunas(unittest.TestCase):
         self.assertIn(".btn.rd-pronta { border-top: 1px solid var(--line); margin-top: -1px; }", b)
         self.assertIn("padding: 0 14px; overflow: hidden;", b)
 
+    def test_1_112_1_as_linhas_se_juntam_no_meio(self):
+        """1.112.1 (o dono: "as linhas ali devem se juntar para nao ficar esse espaço em branco estranho entre as linhas"): sem
+        o vão entre as colunas, a deitada de cada etapa chega até a em pé; o respiro do meio fica dentro da etapa."""
+        b = self.bloco()
+        self.assertIn("column-gap: 0; padding: 0 14px;", b)
+        self.assertNotIn("column-gap: 28px", b)
+        self.assertIn(".btn.rd-pronta:nth-child(odd of .btn.rd-pronta:not([hidden])) { padding-right: 14px; }", b)
+        self.assertIn(".btn.rd-pronta:nth-child(even of .btn.rd-pronta:not([hidden])) { padding-left: 14px; }", b)
+
 
 if __name__ == "__main__":
     unittest.main()

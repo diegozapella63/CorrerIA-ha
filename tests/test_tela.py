@@ -4044,7 +4044,7 @@ if (tipo !== 'consumivel') {
         self.pg.wait_for_selector("#nv-janela.pronto")
         self.assertTrue(self.pg.locator("#nv-janela .nv-abrindo").is_hidden(), "o pronto tira o «Abrindo…»")
         q = self.pg.locator("#nv-janela .nv-quadro").bounding_box()
-        self.assertEqual((q["width"], q["height"]), (760, 736), "um quadro grande")
+        self.assertEqual((q["width"], q["height"]), (1216, 736), "um quadro grande (1.112.1: a largura das janelas largas)")
         self.assertAlmostEqual(q["x"] + q["width"] / 2, 640, delta=1, msg="no meio")
         self.assertTrue(self.pg.evaluate("document.body.classList.contains('com-novo') && history.state.painel === 1"), "uma entrada só (a do menu)")
         fr = self.janela_do_app()
@@ -4099,6 +4099,25 @@ if (tipo !== 'consumivel') {
         self.abrir_novo("inventario", "inventario:bem", espera=False)  # o app responde na hora: a janela nem chega a aparecer
         self.pg.wait_for_selector("#nv-janela", state="detached")
         self.aviso("O InventarIA não tem esse cadastro. Atualize o app.")
+
+    def test_1_112_1_o_quadro_na_altura_do_que_ha_dentro(self):
+        """1.112.1 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"; "percebi que isso ocorre no correria
+        também ao clicar nos botoes do ADICIONAR"): no computador, o quadro fica com a altura da .sheet do app (a dos apps em
+        Lit, que ocupa a página toda) e cresce quando lá dentro cresce; uma página sem .sheet fica como o CSS diz."""
+        self.apps_do_adicionar()
+        self.abrir_adicionar(1280, 800)
+        self.abrir_novo("inventario", "inventario:item")
+        self.pg.wait_for_selector("#nv-janela.pronto")
+        alt = "() => Math.round(document.querySelector('#nv-janela .nv-quadro').getBoundingClientRect().height)"
+        self.assertEqual(self.pg.evaluate(alt), 736, "sem .sheet, a altura do CSS")
+        fr = self.janela_do_app()
+        fr.evaluate("""() => { document.body.innerHTML = '<div class="sheet" style="position:fixed;inset:0;margin:0;overflow-y:auto;padding:18px 20px 22px;box-sizing:border-box">'
+          + '<h2 style="margin:0;height:40px">Novo item</h2><div id="corpo" style="height:160px"></div></div>'; }""")
+        self.pg.wait_for_function(f"() => Math.abs(({alt})() - 240) <= 3", timeout=4000)
+        fr.evaluate("document.getElementById('corpo').style.height = '360px'")
+        self.pg.wait_for_function(f"() => Math.abs(({alt})() - 440) <= 3", timeout=4000)
+        fr.evaluate("document.getElementById('corpo').style.height = '2000px'")
+        self.pg.wait_for_function(f"() => ({alt})() === 736", timeout=4000)
 
     def test_1_86_na_tela_cheia(self):
         """A janela do app abre por cima da Tela cheia, que continua aberta embaixo; o Esc fecha a janela, não a Tela cheia."""

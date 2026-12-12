@@ -1069,7 +1069,10 @@ body.com-novo { overflow: hidden; }
 .nv-abrindo .ic { width: 22px; height: 22px; color: var(--accent-text); }
 .nv-jn.pronto .nv-abrindo { display: none; }
 @media (min-width: 1000px) {
-  .nv-quadro { width: min(760px, calc(100% - 64px)); height: min(900px, calc(100% - 64px)); border-radius: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+  /* 1.112.1 (o dono, no InventarIA: "quando clico em nova tarefa ou nova folha… ele ainda abre em tela pequena"; "percebi que
+     isso ocorre no correria também ao clicar nos botoes do ADICIONAR"): a largura das janelas largas e a altura do que há
+     dentro (o medirNovo), até a da tela */
+  .nv-quadro { width: min(1280px, calc(100% - 64px)); height: min(900px, calc(100% - 64px)); max-height: calc(100% - 64px); border-radius: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 }
 /* 1.83.0 (o dono: "deveria ter no lado direito uma pré-visualização, não do quadro inteiro, mas do item ali"): a Prévia da
    janela do quadro, o cartão como nos Gráficos. No celular, o primeiro campo da janela; no computador, a janela mais larga e a
@@ -1202,11 +1205,16 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 /* 1.112.0 (o dono, com o print do Adicionar etapa: "essas opções no adicionar etapa em telas grandes podem ficar em 2
    colunas"): na janela larga, as etapas prontas de cada app em duas colunas, da esquerda para a direita; a linha fina em pé
    no meio, de cima até o fim (o fundo do quadro), e a deitada entre uma linha e outra (a de cima de cada etapa; a da
-   primeira linha fica fora do quadro, pelo -1px, e o quadro a corta) */
+   primeira linha fica fora do quadro, pelo -1px, e o quadro a corta). 1.112.1 (o dono, com o print das duas colunas: "as
+   linhas ali devem se juntar para nao ficar esse espaço em branco estranho entre as linhas"): sem o vão entre as colunas; o
+   respiro do meio vai para dentro de cada etapa (a da esquerda à direita, a da direita à esquerda, contando só as que
+   aparecem na busca), e a deitada chega até a em pé */
 @media (min-width: 1000px) {
-  #janela .janela.larga .sub-box.rd-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; padding: 0 14px; overflow: hidden;
+  #janela .janela.larga .sub-box.rd-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; padding: 0 14px; overflow: hidden;
     background-image: linear-gradient(var(--line), var(--line)); background-size: 1px 100%; background-position: center; background-repeat: no-repeat; }
   #janela .janela.larga .sub-box.rd-lista .btn.rd-pronta { border-top: 1px solid var(--line); margin-top: -1px; }
+  #janela .janela.larga .sub-box.rd-lista .btn.rd-pronta:nth-child(odd of .btn.rd-pronta:not([hidden])) { padding-right: 14px; }
+  #janela .janela.larga .sub-box.rd-lista .btn.rd-pronta:nth-child(even of .btn.rd-pronta:not([hidden])) { padding-left: 14px; }
 }
 /* 1.60.0: «Salvar as mudanças?» por cima da janela */
 .sair-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }

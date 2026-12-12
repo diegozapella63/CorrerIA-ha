@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.112.1
+
+- **Adicionar**: no computador, a janela do app abre com a largura das janelas de adicionar (até 1280 px) e com a altura do que tem dentro, sem o espaço vazio embaixo; cresce quando algo abre lá dentro, até a altura da tela.
+- Na janela do quadro, o **Próprio** do Como mostrar não tem mais a frase embaixo.
+- No editor da ronda, no computador, as linhas entre as etapas prontas das duas colunas se juntam no meio, sem o vão em branco.
+
 ## 1.112.0
 
 - No editor da ronda, no computador, o **Adicionar etapa** mostra as etapas prontas de cada app em duas colunas.
