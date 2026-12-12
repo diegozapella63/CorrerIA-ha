@@ -11,6 +11,28 @@ import pdf
 O_QUE_E = "os apps no WhatsApp e em qualquer IA com MCP"
 # O raio da marca (o mesmo do Sobre e dos relatórios dos outros apps), num quadrado de 24.
 RAIO = [(13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)]
+# os ícones da tela do relatório (os mesmos do app.js), para o PDF ficar igual à tela (o dono: "nos relatórios pdf não tem
+# os icones, igual da tela mesmo, pq? isso vale para todos os apps")
+ICONES = {
+    "ronda": '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    "alert": '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+    "check": '<path d="M20 6 9 17l-5-5"/>',
+    "casa": '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "gauge": '<path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
+}
+
+
+def anel_svg(feitos, total):
+    """O anel do «Quantos de quantos» (o PADROES.md) em 24 x 24: o fundo e o feito, a partir do alto, no sentido do relógio."""
+    p = 0 if total <= 0 else max(0.0, min(1.0, feitos / total))
+    if p >= 0.9999:
+        return '<circle cx="12" cy="12" r="10"/>'
+    if p <= 0:
+        return ""
+    a = math.radians(-90 + 360 * p)
+    return f'<path d="M12 2A10 10 0 {1 if p > 0.5 else 0} 1 {12 + 10 * math.cos(a):.3f} {12 + 10 * math.sin(a):.3f}"/>'
 
 _MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
@@ -218,25 +240,42 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         ("Em dia", str(r["em_dia"]), "rondas configuradas"),
         ("Cômodos", str(r["comodos"]), "checados no período"),
     ]
+    # cada número no cartão dele, como na tela: o ícone num quadrado na cor do app (o atrasado em vermelho) e o nome em cima,
+    # o número embaixo e a linha pequena; o Em dia com o anel das rondas em dia
+    claro = tuple(1 - 0.14 * (1 - c) for c in cor_rgb)
+    claro_p = tuple(1 - 0.12 * (1 - c) for c in danger)
     kw = (W - 24) / 4
+    icones = ("ronda", "alert", "check", "casa")
     for i, (lbl, val, sub) in enumerate(kpis):
         x = M + i * (kw + 8)
-        doc.retangulo(x, y, kw, 54, borda=line, fundo=(1, 1, 1), esp=0.7, raio=8)
-        doc.texto(x + 10, y + 15, lbl, tam=8.5, cor=muted)
-        doc.texto(x + 10, y + 34, val, tam=16, negrito=True, cor=danger if lbl == "Atrasadas" and r["atrasadas"] else ink)
-        doc.texto(x + 10, y + 46, pdf.cortar(sub, kw - 20, 8), tam=8, cor=muted)
-    y += 70
+        ruim = lbl == "Atrasadas" and r["atrasadas"]
+        doc.retangulo(x, y, kw, 66, borda=line, fundo=(1, 1, 1), esp=0.7, raio=8)
+        doc.icone_quadro(x + 10, y + 9, 17, ICONES[icones[i]], danger if ruim else T, claro_p if ruim else claro)
+        doc.texto(x + 33, y + 21, pdf.cortar(lbl, kw - 43, 8.5), tam=8.5, cor=muted)
+        doc.texto(x + 10, y + 45, val, tam=16, negrito=True, cor=danger if ruim else ink)
+        doc.texto(x + 10, y + 58, pdf.cortar(sub, kw - 20, 8), tam=8, cor=muted)
+        if lbl == "Em dia":
+            tot = r["em_dia"] + r["atrasadas"]
+            ax, ay, lado = x + kw - 10 - 30, y + 27, 30
+            doc.icone(ax, ay, lado, '<circle cx="12" cy="12" r="10"/>', line, 3)
+            feito = anel_svg(r["em_dia"], tot)
+            if feito:
+                doc.icone(ax, ay, lado, feito, danger if r["atrasadas"] else pdf.cor_rgb("#1a7f37") if tot and r["em_dia"] == tot else cor_rgb, 3)
+            t = f"{r['em_dia']}/{tot}"
+            doc.texto(ax + lado / 2, ay + lado / 2 + 2.6, t, 7 if len(t) > 5 else 7.6, True, ink, "centro")
+    y += 82
 
-    def secao(titulo):
+    def secao(titulo, icone="ronda"):
         nonlocal y
-        cabe(36)
+        cabe(38)
         y += 4
-        doc.texto(M, y + 12, titulo, tam=12.5, negrito=True, cor=ink)
-        doc.linha(M, y + 18, M + W, y + 18, cor=line, esp=0.7)
-        y += 28
+        doc.icone_quadro(M, y, 19, ICONES[icone], T, claro)
+        doc.texto(M + 26, y + 14, titulo, tam=12.5, negrito=True, cor=ink)
+        doc.linha(M, y + 24, M + W, y + 24, cor=line, esp=0.7)
+        y += 34
 
     if dados["atrasadas"]:
-        secao("Rondas atrasadas")
+        secao("Rondas atrasadas", "alert")
         for a in dados["atrasadas"]:
             cabe(22)
             nome = f"{a['nome']} — {a['onde']}" if a["onde"] else a["nome"]
@@ -246,11 +285,11 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
             y += 18
         y += 6
 
-    def barras(titulo, lista):
+    def barras(titulo, lista, icone):
         nonlocal y
         if not lista:
             return
-        secao(titulo)
+        secao(titulo, icone)
         mx = max(1, *(i["vezes"] for i in lista))
         for i in lista:
             cabe(24)
@@ -263,13 +302,13 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
             y += 24
         y += 6
 
-    barras("Por ronda", dados["por_ronda"])
-    barras("Por cômodo", dados["por_comodo"])
+    barras("Por ronda", dados["por_ronda"], "ronda")
+    barras("Por cômodo", dados["por_comodo"], "casa")
     if len(dados["por_pessoa"]) > 1:
-        barras("Por pessoa", dados["por_pessoa"])
+        barras("Por pessoa", dados["por_pessoa"], "users")
 
     if dados["historico"]:
-        secao(f"Histórico ({dados['historico_total']})")
+        secao(f"Histórico ({dados['historico_total']})", "clock")
         for h in dados["historico"]:
             linha = f"{h['quando']} — {h['nome']}" + (f" ({h['onde']})" if h["onde"] else "") + f" · {h['pessoa']}"
             linhas = pdf.quebrar(linha, W, 9.2)

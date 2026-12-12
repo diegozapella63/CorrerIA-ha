@@ -100,5 +100,36 @@ class TestRelatorioRondas(unittest.TestCase):
         self.assertFalse(any(s.startswith("página ") for s in textos))
 
 
+
+class TestIconesNoPdf(unittest.TestCase):
+    """O dono: "nos relatórios pdf não tem os icones, igual da tela mesmo, pq? isso vale para todos os apps": os números
+    com o ícone num quadrado e o anel do Em dia, e cada seção com o ícone dela, os mesmos da tela."""
+
+    def test_os_icones_e_o_anel(self):
+        agora = datetime(2026, 12, 8, 20, 0)
+        hist = [{"ronda": "casa", "onde": "Sala", "em": "2026-12-07T18:30:00", "pessoa": "Ana", "perguntas": 3},
+                {"ronda": "noite", "onde": "", "em": "2026-12-08T19:00:00", "pessoa": "Beto", "perguntas": 2}]
+        disps = [{"id": "casa", "nome": "Ronda da casa"}, {"id": "noite", "nome": "Ronda da noite"}]
+        atras = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Quarto", "dias": 40, "prazo": 30}]
+        d = relatorio.dados_relatorio(hist, disps, atras, prazos={"casa": 30, "noite": 1}, periodo="30d", agora=agora)
+        self.assertEqual((d["resumo"]["em_dia"], d["resumo"]["atrasadas"]), (1, 1))
+        desenhos, orig = [], relatorio.pdf.Documento.icone
+        relatorio.pdf.Documento.icone = lambda doc, x, y, tam, svg, *a, **k: (desenhos.append(svg), orig(doc, x, y, tam, svg, *a, **k))[1]
+        try:
+            relatorio.gerar_pdf(d, agora=agora)
+        finally:
+            relatorio.pdf.Documento.icone = orig
+        I = relatorio.ICONES
+        for nome in ("ronda", "alert", "check", "casa", "users", "clock"):
+            self.assertIn(I[nome], desenhos, nome)
+        self.assertIn(relatorio.anel_svg(1, 2), desenhos, "o anel das rondas em dia")
+
+    def test_o_anel(self):
+        self.assertEqual(relatorio.anel_svg(0, 3), "")
+        self.assertEqual(relatorio.anel_svg(0, 0), "")
+        self.assertEqual(relatorio.anel_svg(3, 3), '<circle cx="12" cy="12" r="10"/>')
+        self.assertIn("A10 10 0 0 1 22.000 12.000", relatorio.anel_svg(1, 4), "um quarto: o arco pequeno até as 3 horas")
+        self.assertIn(" 1 1 ", relatorio.anel_svg(3, 4), "três quartos: o arco grande")
+
 if __name__ == "__main__":
     unittest.main()

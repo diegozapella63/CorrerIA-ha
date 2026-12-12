@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.116.0
+
+- **Relatório de rondas em PDF**: os ícones da tela também no PDF. Cada número do resumo tem o ícone num quadrado na cor do app (o das atrasadas em vermelho) e o **Em dia** tem o anel das rondas em dia; cada parte (Rondas atrasadas, Por ronda, Por cômodo, Por pessoa e Histórico) começa com o ícone dela.
+
 ## 1.115.1
 
 - **Configurações** no computador: os cartões ficam em linhas de dois, como as Rondas. Os dois de cada linha têm a altura do maior e terminam juntos, sem cartões desencontrados.
