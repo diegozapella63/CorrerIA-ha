@@ -2235,7 +2235,8 @@
     // 1.51.0: pedir, a linha de pedido rápido no alto do painel (só com a IA ligada); 1.85.0: recolher_ms, o Recolher daqui, que
     // as Anotações do painel usam (a CronologIA 1.150.0)
     // 1.87.0: adicionar, o Adicionar no alto do painel (algum app da família ligado aqui; a CronologIA 1.152.0 desenha)
-    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e) } }, location.origin); } catch (err) { /* fechou */ }
+    // 1.114.0: fixa, a Conversa fixada (o alfinete): as Anotações do painel abrem embaixo dela, sem fechá-la (a CronologIA 1.184.0)
+    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e), fixa: fixa() } }, location.origin); } catch (err) { /* fechou */ }
   }
   /* 1.51.0 (o dono: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações rápidas
      possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): o painel manda {painel: "pedir", texto};

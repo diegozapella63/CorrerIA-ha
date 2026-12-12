@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.114.0
+
+- O **Abrir tudo** e o **Fechar tudo** aparecem sempre que a tela ou a janela tem algo que fecha, também com um cartão, grupo ou campo só. Antes, com um só, o botão ficava escondido.
+- **Tela cheia**: com a Conversa fixada (o alfinete), as **Anotações** da CronologIA (1.184.0) abrem embaixo dela, sem fechar a Conversa. Com a folha fixada, abrir a Conversa também não a fecha: as duas ficam uma embaixo da outra.
+
 ## 1.113.1
 
 - No **Editar ronda** e no **Novo quadro**, o **Abrir tudo** e o **Fechar tudo** ficam no alto, ao lado do título e antes do X, sem a linha a mais embaixo do título. No celular, só o ícone.

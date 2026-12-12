@@ -1537,7 +1537,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         quadro = self.pg.frame_locator("#painel")
         fr = self.frame_do_painel()
         fr.wait_for_function("() => window.__c.length >= 1")
-        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True, "recolher_ms": 180000, "adicionar": True},
+        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True, "recolher_ms": 180000, "adicionar": True,
+                                                                "fixa": False},
                          "conta ao painel: recolhida; 1.51.0: a linha de pedido vale; 1.85.0: o Recolher (3 minutos de início), para as Anotações")
         caixa = lambda sel: self.pg.locator(sel).bounding_box()
         self.assertEqual(self.pg.locator(".trilho").count(), 0, "sem a faixa")
@@ -1551,6 +1552,11 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             self.assertAlmostEqual(app[k], v, delta=1, msg=f"no lugar da folha ({k})")
         self.assertTrue(pe["x"] >= 900 and pe["y"] + pe["height"] <= 70 + 780 + 1, "a caixa de escrever dentro do quadro")
         self.assertEqual(fr.evaluate("window.__c.at(-1).aberta"), True)
+        # 1.114.0: o Fixar conta ao painel (fixa), para as Anotações abrirem embaixo dela, sem fechá-la (a CronologIA 1.184.0)
+        self.pg.click('[data-a="conversa-fixar"]')
+        fr.wait_for_function("() => window.__c.at(-1).fixa === true")
+        self.pg.click('[data-a="conversa-fixar"]')
+        fr.wait_for_function("() => window.__c.at(-1).fixa === false")
         self.assertEqual(self.pg.locator('.cab-bts [data-a="cheia"]').count(), 0, "o Sair fica no painel")
         self.assertEqual(self.pg.locator('.cab-bts [data-a="mais"]').count(), 0, "1.63.6: na Tela cheia, sem o Mais")
         self.pg.fill("#ch-txt", "Quanto gastei?")
