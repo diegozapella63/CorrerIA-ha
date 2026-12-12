@@ -1973,10 +1973,10 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_function("!document.querySelector('.abas')")
         self.assertEqual(self.pg.evaluate("document.activeElement.id"), "busca-config", "o cursor fica no campo quando a tela troca para todas as abas")
         self.pg.keyboard.type("ema")
-        self.pg.wait_for_function("[...document.querySelectorAll('#app > section.card')].filter(c => !c.hidden).length >= 1")
+        self.pg.wait_for_function("[...document.querySelectorAll('#app > .cfg-grade > section.card')].filter(c => !c.hidden).length >= 1")
         self.assertEqual(self.pg.locator("#busca-config").input_value(), "tema")
-        self.assertIn("Tema", [t.strip() for t in self.pg.locator("#app > section.card:not([hidden]) > .rot h2").all_inner_texts()])
-        self.assertNotIn("Memória da IA", [t.strip() for t in self.pg.locator("#app > section.card:not([hidden]) > .rot h2").all_inner_texts()])
+        self.assertIn("Tema", [t.strip() for t in self.pg.locator("#app > .cfg-grade > section.card:not([hidden]) > .rot h2").all_inner_texts()])
+        self.assertNotIn("Memória da IA", [t.strip() for t in self.pg.locator("#app > .cfg-grade > section.card:not([hidden]) > .rot h2").all_inner_texts()])
         self.pg.fill("#busca-config", "xyzw")
         self.pg.wait_for_selector('[data-bq-vazio="config"]:not([hidden])')
         self.pg.click('[data-a="busca-limpar"][data-v="config"]')
@@ -2061,6 +2061,53 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(dentro, [True] * 8, "o Tab não sai da janela")
         self.pg.keyboard.press("Shift+Tab")
         self.assertTrue(self.pg.evaluate("!!document.activeElement.closest('#janela')"))
+
+    def test_1_115_configuracoes_em_duas_colunas(self):
+        """1.115.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): no computador, os
+        cartões de cada aba das Configurações em duas colunas, no mosaico (o dos Gráficos): o primeiro de cada coluna no alto
+        e as bordas de baixo alinhadas no fim; no celular, um embaixo do outro."""
+        import json as _json
+        self.publicar_app()
+        self.pg = self.nav.new_page(viewport={"width": 1280, "height": 900})
+        self.pg.set_default_timeout(8000)
+        self.addCleanup(self.pg.close)
+        est = {"backups": [], "versoes": []}
+        self.pg.route("**/api/dados", lambda r: r.fulfill(status=200, content_type="application/json", body=_json.dumps(est)))
+        self.pg.goto(self.url)
+        self.pg.evaluate("localStorage.setItem('correria-aba', 'dados')")
+        self.recarregar()
+        self.pg.locator("#lado [data-v='mais']").click()
+        self.pg.locator("[data-a='opcoes']").click()
+        self.pg.wait_for_selector("#zerar")
+        mede = """() => { const g = document.querySelector('#app .cfg-grade'), cs = [...g.children].filter(c => !c.hidden).map(c => c.getBoundingClientRect());
+          const xs = [...new Set(cs.map(r => Math.round(r.left)))], fim = xs.map(x => Math.max(...cs.filter(r => Math.round(r.left) === x).map(r => Math.round(r.bottom))));
+          return [xs.length, cs.length > 1 && Math.round(cs[0].top) === Math.round(cs[1].top), xs.length < 2 || Math.abs(fim[0] - fim[1]) <= 2, g.classList.contains('mosaico')]; }"""
+        # nenhum botão sai do cartão dele (o cartão tem meia largura)
+        fora = """() => { const f = []; for (const p of document.querySelectorAll('#app .cfg-grade > section.card')) { const r = p.getBoundingClientRect(); if (!r.width) continue;
+          for (const b of p.querySelectorAll('.btn, button.pri, button.sec')) { const q = b.getBoundingClientRect(); if (q.width && (q.left < r.left - 1 || q.right > r.right + 1)) f.push((b.textContent || '').trim()); } } return f; }"""
+        self.pg.wait_for_function("document.querySelector('#app .cfg-grade.mosaico')")
+        self.assertEqual(self.pg.evaluate(mede), [2, True, True, True], "Dados: duas colunas, em mosaico")
+        self.assertEqual(self.pg.evaluate(fora), [], "Dados: os botões dentro dos cartões")
+        for aba in ("apps", "whatsapp", "mcp", "aparencia", "opcoes"):
+            self.pg.click(f'[data-a="aba"][data-v="{aba}"]')
+            self.pg.wait_for_timeout(500)
+            self.assertEqual(self.pg.evaluate(fora), [], f"{aba}: os botões dentro dos cartões")
+            if os.environ.get("CORRERIA_SHOTS"):
+                self.pg.screenshot(path=os.path.join(os.environ["CORRERIA_SHOTS"], f"cfg-{aba}.png"), full_page=True)
+        self.pg.click('[data-a="aba"][data-v="dados"]')
+        self.pg.wait_for_timeout(500)
+        if os.environ.get("CORRERIA_SHOTS"):
+            self.pg.screenshot(path=os.path.join(os.environ["CORRERIA_SHOTS"], "cfg-dados.png"), full_page=True)
+        # a busca deixa um cartão só: ele usa a largura toda
+        self.pg.fill("#busca-config", "tema")
+        self.pg.wait_for_function("document.querySelector('#app .cfg-grade.mos-um')")
+        larg = self.pg.evaluate("[document.querySelector('#app .cfg-grade > section.card:not([hidden])').getBoundingClientRect().width, document.querySelector('#app .cfg-grade').getBoundingClientRect().width]")
+        self.assertAlmostEqual(larg[0], larg[1], delta=1, msg="um cartão só, na largura toda")
+        self.pg.click('[data-a="busca-limpar"][data-v="config"]')
+        # no celular, uma coluna
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        self.pg.wait_for_function("!document.querySelector('#app .cfg-grade.mosaico')")
+        self.assertEqual(self.pg.evaluate(mede)[0], 1, "no celular, uma coluna")
 
     def test_1_63_5_setas_sobem_e_descem_a_linha(self):
         """1.63.5 (o dono: "No teclado tecla para cima e para baixo deveria de fato subir e descer a linha, vale para todos os

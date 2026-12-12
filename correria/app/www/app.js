@@ -275,7 +275,7 @@
       const x = inp.parentNode.querySelector('.busca-x');
       if (x) x.hidden = !buscaTxt(k);
       if (k === 'conv') return;  // 1.61.0: as conversas são procuradas no servidor (também dentro das mensagens)
-      if (k === 'config') document.querySelectorAll('#app > section.card').forEach(c => { c.dataset.bq = 'config'; });
+      if (k === 'config') document.querySelectorAll('#app > .cfg-grade > section.card').forEach(c => { c.dataset.bq = 'config'; });
       let algum = false;
       document.querySelectorAll(`[data-bq="${k}"]`).forEach(x => {
         const v = !q || (x.dataset.bt != null ? x.dataset.bt : semAcento(x.textContent)).includes(q);
@@ -288,6 +288,7 @@
       });
       document.querySelectorAll(`[data-bq-vazio="${k}"]`).forEach(v => { v.hidden = !q || algum; });
     });
+    if (document.querySelector('#app .cfg-grade')) mosaicoDepois();  // 1.115.0: os cartões que a busca deixou, de novo em mosaico
   }
   function dobrar(rot) {
     const t = rot.dataset.dobra, F = fechadas(), fechar = !F.has(t);
@@ -550,7 +551,7 @@
       ${campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', dobrarTudoB('.card > .rot').replace('<button ', '<button data-todas '))}
       ${busca ? '' : `<div class="abas-wrap"><nav class="abas" role="tablist" aria-label="Configurações">${abasDe(e).map(([k, n, i]) => `<button role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</nav>
         <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`}
-      ${corpo}`;
+      <div class="cfg-grade">${corpo}</div>`;
   }
   // Mais, um menu como nos outros apps: Configurações e, por último, Sobre (cada um na sua tela)
   function telaMais() {
@@ -850,15 +851,19 @@
      inteligente para saber como montar"): no computador, a .ag-grade é um mosaico. As linhas da grade têm 2 px e cada cartão
      ocupa as linhas da altura dele (com o vão), então o seguinte entra na coluna mais curta, logo embaixo do que acabou. No fim
      de cada trecho (até um cartão na largura toda, como o Hoje nos apps), o último de cada coluna estica até o fim do mais
-     comprido: a borda de baixo continua alinhada (1.63.5); o fechado não estica. */
+     comprido: a borda de baixo continua alinhada (1.63.5); o fechado não estica. 1.115.0 (o dono: "amei a ideia de duas
+     colunas nas config. faz em TODOS os apps na config."): também as Configurações (a .cfg-grade de cada aba); o cartão que a
+     busca escondeu fica de fora, e um cartão só usa a largura toda (.mos-um). */
   const MOSAICO_LINHA = 2, MOSAICO_VAO = 18;
   function mosaico() {
-    const g = document.querySelector('#app .ag-grade');
-    if (!g) return;
-    const cards = [...g.children];
-    cards.forEach(c => { c.style.removeProperty('--mos'); });  // as linhas de cada um (o CSS só usa no computador)
+    document.querySelectorAll('#app .ag-grade, #app .cfg-grade').forEach(mosaicoGrade);
+  }
+  function mosaicoGrade(g) {
+    const cards = [...g.children].filter(c => !c.hidden);
+    [...g.children].forEach(c => { c.style.removeProperty('--mos'); });  // as linhas de cada um (o CSS só usa no computador)
     g.classList.remove('mosaico');
-    if (!(DESK && DESK.matches) || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
+    g.classList.toggle('mos-um', cards.length < 2);
+    if (cards.length < 2 || !(DESK && DESK.matches) || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
     g.classList.add('mosaico', 'medindo');  // as alturas sem esticar
     const alt = cards.map(c => c.getBoundingClientRect().height);
     g.classList.remove('medindo');
