@@ -1149,12 +1149,15 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 @media (prefers-reduced-motion: reduce) { .qd-bloco-h .seta { transition: none; } }
 /* 1.111.0 (o dono, com o print de Mais › Quadros no computador: "separar em 2 colunas em telas grandes"): os blocos em duas
    colunas, da esquerda para a direita, com a linha fina em pé entre elas; os dois de uma linha com a altura do maior; o
-   Novo quadro na largura toda. Sem os blocos, os quadros também em duas colunas. */
+   Novo quadro na largura toda. Sem os blocos, os quadros também em duas colunas.
+   1.111.1 (o dono, com o print: "nos quadros veja que a linha nao esta fechando"; "aqui a linha deveria ir até no final..."):
+   a linha fica no bloco da esquerda e as linhas da grade sem vão (o vão vai para dentro do bloco), então ela passa
+   contínua de um par ao outro e acompanha também o último bloco, sozinho na esquerda. */
 @media (min-width: 1000px) {
-  body.lado #quadro-listas:has(> .qd-bloco) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; row-gap: 6px; }
-  body.lado #quadro-listas > .qd-bloco { margin-top: 0; }
-  body.lado #quadro-listas > .qd-bloco:nth-of-type(odd) { padding-right: 18px; }
-  body.lado #quadro-listas > .qd-bloco:nth-of-type(even) { padding-left: 18px; box-shadow: inset 1px 0 0 var(--line); }
+  body.lado #quadro-listas:has(> .qd-bloco) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; row-gap: 0; }
+  body.lado #quadro-listas > .qd-bloco { margin-top: 0; padding-bottom: 6px; }
+  body.lado #quadro-listas > .qd-bloco:nth-of-type(odd) { padding-right: 18px; box-shadow: inset -1px 0 0 var(--line); }
+  body.lado #quadro-listas > .qd-bloco:nth-of-type(even) { padding-left: 18px; }
   body.lado #quadro-listas > :not(.qd-bloco) { grid-column: 1 / -1; }
   body.lado .qd-sem-blocos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
 }

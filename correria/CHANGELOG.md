@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.111.1
+
+- Em **Mais › Quadros**, no computador, a linha entre as duas colunas vai de cima até o último bloco, sem cortes.
+
 ## 1.111.0
 
 - Em **Mais › Quadros**, no computador, os blocos ficam em duas colunas, da esquerda para a direita, com a linha fina entre elas. Sem os blocos, os quadros também.
