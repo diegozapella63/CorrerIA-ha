@@ -955,9 +955,11 @@
      anteriores, uma lista do Quadro e o editor de uma ronda. O Voltar do celular, o X e o fundo fecham. */
   function janelaConteudo(e) {
     const d = S.dados || { backups: [], versoes: [] };
-    const cabJ = (icone, titulo) => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2><button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
-    if (S.tela === 'ronda-editor' && S.ed) return { larga: true, titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda') + dobrarTudoBt('.rot, .rd-app-h, .dobra-campo', '#janela .janela') + telaEditor(true) };
-    if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro') + dobrarTudoBt('.rot, .dobra-campo', '#janela .janela') + editorQuadro(e) };
+    // o Abrir tudo e o Fechar tudo da janela (o Editar ronda, o Novo quadro) no cabeçalho, antes do X, sem a linha fina
+    // (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir")
+    const cabJ = (icone, titulo, dobrar = '') => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2>${dobrar.replace('class="dobrar-tudo"', 'class="dobrar-tudo dt-cab"')}<button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
+    if (S.tela === 'ronda-editor' && S.ed) return { larga: true, titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda', dobrarTudoB('.rot, .rd-app-h, .dobra-campo', '#janela .janela')) + telaEditor(true) };
+    if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', dobrarTudoB('.rot, .dobra-campo', '#janela .janela')) + editorQuadro(e) };
     if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Ainda não há backups.</p>') };
     if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Ainda não há versões anteriores.</p>') };
     return null;

@@ -595,6 +595,28 @@ class EditorDoQuadro(Base):
         self.pg.wait_for_selector("#janela", state="detached")
         self.assertEqual(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "energia")["sensores"], [], "descartado: continua no Automático")
 
+    def test_1_113_1_abrir_tudo_no_cabecalho_da_janela(self):
+        """1.113.1 (o dono, com as duas linhas no alto de uma janela: "gostei da ideia 1, pode seguir"): no Novo quadro, o
+        Fechar tudo e o Abrir tudo ficam no cabeçalho, logo antes do X, sem a linha fina embaixo do título."""
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        self.pg.click('[data-aqui="qd-nova"]')
+        self.pg.wait_for_selector("#qd-editor #qd-pronto")
+        b = "#janela .jn-cab > .dobrar-tudo.dt-cab"
+        self.pg.wait_for_selector(b + ":not([hidden])")
+        self.assertEqual(self.pg.evaluate(f"document.querySelector({b!r}).nextElementSibling.dataset.a"), "janela-fechar", "antes do X")
+        self.assertEqual(self.pg.locator("#janela .dobrar-linha").count(), 0, "sem a linha fina embaixo do cabeçalho")
+        self.assertEqual(self.pg.get_attribute(b, "tabindex"), "-1")
+        dl = f"getComputedStyle(document.querySelector({(b + ' .dt-l')!r})).display"
+        self.assertEqual(self.pg.evaluate(dl), "none", "no celular, só o ícone")
+        self.assertEqual(self.pg.get_attribute(b, "aria-label"), "Fechar tudo")
+        self.pg.click(b)
+        self.pg.wait_for_function(f"() => document.querySelector({b!r}).getAttribute('aria-label') === 'Abrir tudo'")
+        self.pg.click(b)
+        self.pg.wait_for_function(f"() => document.querySelector({b!r}).getAttribute('aria-label') === 'Fechar tudo'")
+        self.pg.set_viewport_size({"width": 1280, "height": 844})
+        self.pg.wait_for_function(f"() => {dl} !== 'none'")
+
     def test_1_93_procurar_nos_quadros(self):
         """1.93.0 (o dono, com o print dos Quadros: "criar campo de busca aqui"): o Procurar filtra os quadros pelo nome, e o
         bloco fechado com o que casa abre enquanto se procura."""

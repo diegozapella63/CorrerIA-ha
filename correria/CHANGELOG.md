@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.113.1
+
+- No **Editar ronda** e no **Novo quadro**, o **Abrir tudo** e o **Fechar tudo** ficam no alto, ao lado do título e antes do X, sem a linha a mais embaixo do título. No celular, só o ícone.
+
 ## 1.113.0
 
 - **Quadros**: saiu o cartão Listas. Cada bloco da Tela cheia é agora um cartão, como as Rondas, com quantos quadros aparecem, o tempo de troca e os quadros dele; no computador, os cartões ficam em duas colunas. O **Abrir tudo** e o **Fechar tudo** valem para os cartões.

@@ -1013,6 +1013,9 @@ body.com-janela { overflow: hidden; }
 .jn-cab { display: flex; align-items: center; gap: 12px; margin: 2px 0 16px; }
 .jn-cab h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jn-cab .rot-ic { width: 38px; height: 38px; border-radius: 12px; }
+/* o Abrir tudo e o Fechar tudo no cabeçalho da janela, antes do X, sem a linha fina (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir"); no celular, só o ícone */
+.jn-cab > .dobrar-tudo { flex: none; }
+@media (max-width: 420px) { .jn-cab > .dobrar-tudo .dt-l { display: none; } }
 .janela .zips { margin: 0; }
 .janela .vazio { margin: 6px 0 4px; }
 @media (min-width: 1000px) {
