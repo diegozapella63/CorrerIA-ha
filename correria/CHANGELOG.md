@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.111.0
+
+- Em **Mais › Quadros**, no computador, os blocos ficam em duas colunas, da esquerda para a direita, com a linha fina entre elas. Sem os blocos, os quadros também.
+- Na faixa da ronda, em cima da Conversa, a etapa fica num anel («2/5»), como o dos **Remédios de hoje** da CronologIA.
+- No **Relatório de rondas**, cada número do Resumo tem o seu ícone, com o nome em cima, e o **Em dia** mostra o anel de quantas rondas estão em dia.
+- No Relatório de rondas, trocar o período ou a ronda não pisca mais a tela: o relatório de antes fica à vista, um pouco apagado, até o novo chegar. O esqueleto de carregando aparece só na primeira vez.
+- No computador, as janelas de editar uma ronda e um quadro ficam bem mais largas (até 1280 px), com mais espaço para os campos e os botões.
+- No computador, os botões de uma escolha ficam numa linha só quando cabem, todos do mesmo tamanho.
+
 ## 1.110.0
 
 - No **Relatório de rondas**, a chave **Mostrar histórico**, ao lado do **Baixar PDF**, desligada de início: ligada, a tela e o PDF mostram o **Histórico**. O aparelho guarda a escolha.

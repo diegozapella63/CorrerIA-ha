@@ -709,7 +709,7 @@ class Conversa(Base):
         self.assertEqual(self.pg.get_attribute(".ch-abrir", "href"), "/app/abc_inventario/comodo/Sala")
         self.ve(".ch-outros", "Era para outro app?", "InventarIA")
         self.assertEqual(self.pg.get_attribute('.cab-bts [data-a="rondas"]', "aria-label"), "Rondas: 2 cômodos atrasados")
-        self.ve(".ch-ronda", "casa", "Tarefas: Arrumar · 1 de 3")
+        self.ve(".ch-ronda", "casa", "Tarefas: Arrumar")
         self.assertTrue(self.pg.is_disabled('[data-a="ronda-voltar"]'), "na primeira etapa, sem o Voltar")
         self.pg.click('[data-a="ch-desfazer"]')
         self.viu("Não deu para desfazer agora.")

@@ -780,6 +780,16 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .ch-ronda-t { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; min-width: 0; }
 .ch-ronda-t b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-ronda-t span { flex: 1; min-width: 0; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.111.0: o anel dos Remédios de hoje (o da CronologIA): quantos de quantos, com «n/total» no meio */
+.anel { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; }
+.anel svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.anel circle { fill: none; stroke-width: 3.6; }
+.anel .a-bg { stroke: var(--line-2); }
+.anel .a-fg { stroke: var(--accent); stroke-linecap: round; }
+.anel.ok .a-fg { stroke: var(--good); }
+.anel.bad .a-fg { stroke: var(--danger); }
+.anel b { font: 700 13px/1 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.anel.longo b { font-size: 10px; }
 .ch-ronda-bts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ch-msg.eu.ronda .ch-bolha { background: none; border: 1px dashed var(--line); color: var(--muted); font-size: 13.5px; }
 @media (min-width: 1000px) { .ch-ronda-onde { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -1008,6 +1018,10 @@ body.com-janela { overflow: hidden; }
 @media (min-width: 1000px) {
   .jn-fundo { align-items: center; }
   .janela { border-radius: 22px; max-height: 86vh; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+  /* 1.111.0 (o dono: "essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro maior"; o PADROES.md,
+     «Janelas largas»): as de editar a ronda e o quadro (o .larga do pintarJanela) até 1280 px, sem passar da tela ao lado
+     da barra lateral; os Backups e as Versões ficam com os 640 */
+  .janela.larga { max-width: min(1280px, calc(100vw - var(--side-w, 0px) - 48px)); }
 }
 /* 1.86.0 (o dono: "do lado do tela cheia quero um adicionar"): o Adicionar pelo CorrerIA (no computador, o + e o nome; no
    celular e na coluna da Tela cheia, só o +); o menu (#nv-menu) com os apps, e ao lado de cada um (no celular, embaixo) o que
@@ -1072,7 +1086,7 @@ body.com-novo { overflow: hidden; }
 .qd-previa .qp-exemplo .ic-s { color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { .qd-previa .qp-corpo { transition: none; } }
 @media (min-width: 1000px) {
-  .janela:has(> .qd-editor.com-previa) { max-width: min(1120px, calc(100vw - 48px)); padding: 20px 24px 24px; }
+  .janela:has(> .qd-editor.com-previa) { max-width: min(1280px, calc(100vw - var(--side-w, 0px) - 48px)); padding: 20px 24px 24px; }
   .qd-editor.com-previa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); column-gap: 28px; align-items: start; }
   .qd-editor.com-previa > .qd-campos { grid-column: 1; grid-row: 1; min-width: 0; }
   .qd-editor.com-previa > .qd-previa { grid-column: 2; grid-row: 1; position: sticky; top: 4px; margin: 0; max-height: calc(86vh - 56px); overflow: auto; }
@@ -1133,6 +1147,17 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .qd-bloco-corpo .qd-lista { padding-top: 10px; padding-bottom: 10px; margin: 0; }
 .qd-bloco-corpo .qd-lista + .qd-lista { border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .qd-bloco-h .seta { transition: none; } }
+/* 1.111.0 (o dono, com o print de Mais › Quadros no computador: "separar em 2 colunas em telas grandes"): os blocos em duas
+   colunas, da esquerda para a direita, com a linha fina em pé entre elas; os dois de uma linha com a altura do maior; o
+   Novo quadro na largura toda. Sem os blocos, os quadros também em duas colunas. */
+@media (min-width: 1000px) {
+  body.lado #quadro-listas:has(> .qd-bloco) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; row-gap: 6px; }
+  body.lado #quadro-listas > .qd-bloco { margin-top: 0; }
+  body.lado #quadro-listas > .qd-bloco:nth-of-type(odd) { padding-right: 18px; }
+  body.lado #quadro-listas > .qd-bloco:nth-of-type(even) { padding-left: 18px; box-shadow: inset 1px 0 0 var(--line); }
+  body.lado #quadro-listas > :not(.qd-bloco) { grid-column: 1 / -1; }
+  body.lado .qd-sem-blocos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+}
 .qd-outro { margin-top: 8px; }
 
 /* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
@@ -1371,6 +1396,9 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 #rel-resumo > .rel-kpis { margin: 4px 0 8px; }
 .rel-tools select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 15px; }
 /* 1.108.0: o cabeçalho dos relatórios dos apps (o PADROES.md, «Relatórios»; o modelo é o .rcab do InventarIA) */
+/* 1.111.0: ao filtrar, o relatório de antes fica à vista, apagado só se a resposta passa de 150 ms */
+#app > .lendo { opacity: .55; transition: opacity .2s ease .15s; }
+@media (prefers-reduced-motion: reduce) { #app > .lendo { transition: opacity 0s linear .15s; } }
 .rel-cab { display: flex; align-items: center; gap: 14px; background: var(--card-2); border-left: 6px solid var(--accent); padding: 16px 18px; }
 .rel-cab .app-ic { width: 52px; height: 52px; flex: none; }
 .rel-cab-t { min-width: 0; }
@@ -1386,11 +1414,19 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .rel-marca .sb-wm { display: block; font: 700 20px/1 var(--font-d); color: var(--text); }
 .rel-marca small { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 @media (min-width: 640px) { .rel-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.rel-kpi { padding: 12px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); display: grid; gap: 3px; }
-.rel-kpi b { font: 700 26px/1.05 var(--font-d); font-variant-numeric: tabular-nums; }
-.rel-kpi.perigo b { color: var(--danger); }
-.rel-kpi span { font-size: 13px; color: var(--text-2); }
-.rel-kpi small { font-size: 12px; color: var(--muted); }
+.rel-kpi { padding: 12px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px 10px; }
+.rel-kpi > b { grid-column: 1 / -1; margin-top: 4px; font: 700 26px/1.05 var(--font-d); font-variant-numeric: tabular-nums; }
+.rel-kpi.perigo > b { color: var(--danger); }
+.rel-kpi > span:not(.rel-kpi-ic, .anel) { min-width: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.rel-kpi small { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+/* 1.111.0: cada número do resumo com o seu ícone (o quadrado de 30px, como nos Gráficos da família) e o «Em dia» com o anel de quantos de quantos */
+.rel-kpi-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
+.rel-kpi-ic .ic { width: 17px; height: 17px; }
+.rel-kpi.perigo .rel-kpi-ic { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.rel-kpi.com-anel { grid-template-columns: 30px minmax(0, 1fr) auto; }
+.rel-kpi.com-anel > b { grid-column: 1 / 3; }
+.rel-kpi.com-anel > span:not(.rel-kpi-ic, .anel) { grid-column: 2 / -1; }
+.rel-kpi.com-anel > .anel { grid-column: 3; grid-row: 2; align-self: center; }
 .rel-bars { display: grid; gap: 10px; margin-top: 8px; }
 .rel-bar { display: grid; gap: 5px; }
 .rel-bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14.5px; }

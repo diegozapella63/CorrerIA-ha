@@ -601,7 +601,9 @@
     </div></section>`;
     let corpo = '';
     if (S.rel.erro) corpo = `<section class="card"><p class="vazio">${esc(S.rel.erro)}</p></section>`;
-    else if (!d || S.rel.lendo) corpo = '<section class="card"><p class="sr-only">Montando relatório das rondas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div></section>';
+    // 1.111.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): o esqueleto só na primeira vez; ao
+    // filtrar, o relatório de antes fica, apagado (.lendo), até o novo chegar
+    else if (!d) corpo = '<section class="card"><p class="sr-only">Montando relatório das rondas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div></section>';
     else {
       const r = d.resumo;
       const barras = (id, icone, titulo, lista) => {
@@ -621,10 +623,10 @@
         <h2 class="rel-tit">Relatório de rondas</h2>
         <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)} · ${quando}</p></div></header>
         <section class="card" id="rel-resumo">${cab('gauge', 'Resumo', '', 'Resumo do relatório')}<div class="rel-kpis">
-          <div class="rel-kpi"><b>${r.feitas}</b><span>Rondas feitas</span><small>${r.perguntas} etapas</small></div>
-          <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><b>${r.atrasadas}</b><span>Atrasadas</span><small>${r.atrasadas ? 'precisam de atenção' : 'tudo em dia'}</small></div>
-          <div class="rel-kpi"><b>${r.em_dia}</b><span>Em dia</span><small>rondas configuradas</small></div>
-          <div class="rel-kpi"><b>${r.comodos}</b><span>Cômodos</span><small>checados no período</small></div>
+          <div class="rel-kpi"><span class="rel-kpi-ic">${ic('ronda', 'ic-s')}</span><span>Rondas feitas</span><b>${r.feitas}</b><small>${r.perguntas} etapas</small></div>
+          <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><span class="rel-kpi-ic">${ic('alert', 'ic-s')}</span><span>Atrasadas</span><b>${r.atrasadas}</b><small>${r.atrasadas ? 'precisam de atenção' : 'tudo em dia'}</small></div>
+          <div class="rel-kpi com-anel"><span class="rel-kpi-ic">${ic('check', 'ic-s')}</span><span>Em dia</span><b>${r.em_dia}</b>${anel(r.em_dia, r.em_dia + r.atrasadas, r.atrasadas ? 'bad' : '')}<small>rondas configuradas</small></div>
+          <div class="rel-kpi"><span class="rel-kpi-ic">${ic('casa', 'ic-s')}</span><span>Cômodos</span><b>${r.comodos}</b><small>checados no período</small></div>
         </div></section>
         ${d.atrasadas.length ? `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} dias</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>` : ''}
         ${barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda)}
@@ -632,6 +634,8 @@
         ${d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : ''}
         ${!relHist() ? '' : d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
         <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
+      // cada bloco do relatório de antes (o cabeçalho, os cartões e a marca, filhos do #app) com o .lendo e o aria-busy
+      if (S.rel.lendo) corpo = corpo.replace(/<(header|section|footer) class="/g, '<$1 aria-busy="true" class="lendo ');
     }
     return `${topoTela('Relatório de rondas', lateral() ? '' : 'Mais')}${filtros}${corpo}`;
   }
@@ -952,8 +956,8 @@
   function janelaConteudo(e) {
     const d = S.dados || { backups: [], versoes: [] };
     const cabJ = (icone, titulo) => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2><button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
-    if (S.tela === 'ronda-editor' && S.ed) return { titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda') + dobrarTudoBt('.rot, .rd-app-h, .dobra-campo', '#janela .janela') + telaEditor(true) };
-    if (S.qd && S.tela === 'quadros') return { titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro') + dobrarTudoBt('.rot, .dobra-campo', '#janela .janela') + editorQuadro(e) };
+    if (S.tela === 'ronda-editor' && S.ed) return { larga: true, titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda') + dobrarTudoBt('.rot, .rd-app-h, .dobra-campo', '#janela .janela') + telaEditor(true) };
+    if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro') + dobrarTudoBt('.rot, .dobra-campo', '#janela .janela') + editorQuadro(e) };
     if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Ainda não há backups.</p>') };
     if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Ainda não há versões anteriores.</p>') };
     return null;
@@ -1006,7 +1010,8 @@
     if (novo) { el = document.createElement('div'); el.id = 'janela'; el.className = 'jn-fundo'; document.body.appendChild(el); }
     const corpo = el.querySelector('.janela'), topo = corpo ? corpo.scrollTop : 0;
     const foco = focoDe(el);  // 1.63.0: desenhada de novo, a janela devolve o foco do teclado para o mesmo lugar
-    el.innerHTML = `<div class="janela" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">${j.html}</div>`;
+    // 1.111.0 (o PADROES.md, «Janelas largas»): as de editar (a ronda, o quadro) vão até 1280 px no computador
+    el.innerHTML = `<div class="janela${j.larga ? ' larga' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">${j.html}</div>`;
     // 1.59.3 (o dono: "quando clico em retrair ali nas etapas, ele não retrai"): os cartões da janela também fecham pelo
     // cabeçalho (antes, só os da tela: o toque gravava e nada mudava)
     const F = fechadas();
@@ -2967,12 +2972,18 @@
           : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}"${bqAttr('escolha', r.nome, n)}>${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}
       </section>`).join('')}</div>`;
   }
+  // 1.111.0 (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para
+  // todos esses cards que tem quantidade X de X"): o anel dos Remédios de hoje, com «n/total» no meio
+  function anel(feitos, total, tom = '') {
+    const c = 2 * Math.PI * 15, v = total ? Math.min(1, feitos / total) : 1, rot = `${feitos}/${total}`;
+    return `<span class="anel${tom ? ' ' + tom : v >= 1 ? ' ok' : ''}${rot.length > 5 ? ' longo' : ''}" role="img" aria-label="${feitos} de ${total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="a-bg" cx="18" cy="18" r="15"/>${v > 0 ? `<circle class="a-fg" cx="18" cy="18" r="15" stroke-dasharray="${(v * c).toFixed(2)} ${c.toFixed(2)}"/>` : ''}</svg><b>${rot}</b></span>`;
+  }
   function faixaRonda() {
     const r = S.ch.ronda;
     if (!r) return '';
     const ult = r.n >= r.total;
     return `<div class="ch-ronda" role="group" aria-label="${esc(r.nome)}">
-        <p class="ch-ronda-t">${ic('ronda', 'ic-s')}<b>${esc(r.onde || r.nome.replace(/^Ronda d[aeo] /, ''))}</b><span>${esc(r.grupo)}: ${esc(r.etapa)} · ${r.n} de ${r.total}</span>
+        <p class="ch-ronda-t">${anel(r.n, r.total)}<b>${esc(r.onde || r.nome.replace(/^Ronda d[aeo] /, ''))}</b><span>${esc(r.grupo)}: ${esc(r.etapa)}</span>
           <button class="bt-icone" data-a="ronda-sair" aria-label="Sair da ronda" title="Sair da ronda">${ic('x', 'ic-s')}</button></p>
         <div class="ch-ronda-bts"><button class="btn out" data-a="ronda-voltar"${r.n <= 1 || S.ch.enviando ? ' disabled' : ''}>${ic('back', 'ic-s')}Voltar</button>
           <button class="btn pri" data-a="ronda-proxima"${S.ch.enviando ? ' disabled' : ''}>${ic(ult ? 'check' : 'chev', 'ic-s')}${ult ? 'Concluir' : 'Próxima'}</button></div></div>`;

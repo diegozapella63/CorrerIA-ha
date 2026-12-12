@@ -1166,7 +1166,8 @@ class Tela(unittest.TestCase):
         caixa = lambda s: self.pg.locator(s).bounding_box()  # noqa: E731
         self.pg.evaluate("document.querySelector('#janela .janela').scrollTop = 0")
         jn, pv, campos = caixa("#janela .janela"), caixa("#qd-previa"), caixa("#qd-editor .qd-campos")
-        self.assertGreater(jn["width"], 1000, "a janela mais larga")
+        # 1.111.0 (o PADROES.md, «Janelas largas»): até 1280 px, sem passar da tela ao lado da barra lateral (272 + 48)
+        self.assertAlmostEqual(jn["width"], min(1280, 1280 - 272 - 48), delta=1, msg="a janela larga da família")
         self.assertGreater(pv["x"], campos["x"] + campos["width"], "a Prévia à direita dos campos")
         self.assertLess(abs(pv["y"] - caixa("#qd-pronto")["y"]), 2, "no alto, ao lado do primeiro campo")
         self.assertEqual(self.pg.locator("#qd-previa > .dobra-campo").count(), 0, "no computador, a Prévia não fecha")
@@ -2397,8 +2398,10 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(link.get_attribute("href"), "/app/x_resolvia/buscar/comodo/Sala%20de%20jantar?aba=buscar&comodo=Sala%20de%20jantar")
         self.assertEqual(link.get_attribute("target"), "_top")
         self.assertEqual(link.locator("svg").count(), 1)
-        self.assertEqual(self.texto(".ch-ronda-t b"), "Sala de jantar")
-        self.assertEqual(self.texto(".ch-ronda-t span"), "Tarefas: Concluir · 1 de 6")
+        self.assertEqual(self.texto(".ch-ronda-t > b"), "Sala de jantar")  # o > deixa de fora o «1/6» do anel (1.111.0)
+        self.assertEqual(self.texto(".ch-ronda-t > span:not(.anel)"), "Tarefas: Concluir")
+        self.assertEqual(self.pg.get_attribute(".ch-ronda-t .anel", "aria-label"), "1 de 6", "o anel diz a etapa")
+        self.assertEqual(self.texto(".ch-ronda-t .anel b"), "1/6")
         self.assertEqual(self.pg.locator(".ch-ronda-bts .btn").all_inner_texts(), ["Voltar", "Próxima"])
         self.assertTrue(self.pg.locator('[data-a="ronda-voltar"]').is_disabled(), "na primeira etapa, sem voltar")
         caixas = self.pg.evaluate("[...document.querySelectorAll('.ch-ronda-bts .btn')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.top)]; })")
@@ -2425,7 +2428,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(cores[0], "rgb(46, 158, 91)", "o feito em verde")
         self.assertNotEqual(cores[0], cores[1], "numa cor diferente dos outros")
         self.pg.click(".ch-ronda-onde .btn >> text=Cozinha")
-        self.pg.wait_for_selector(".ch-ronda-t b >> text=Cozinha")
+        self.pg.wait_for_selector(".ch-ronda-t > b >> text=Cozinha")
         self.pg.click('[data-a="ronda-sair"]')
         self.pg.wait_for_selector(".ch-ronda", state="detached")
         self.recarregar()
@@ -2518,6 +2521,19 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator(".rel-eyebrow, .rel-hero").count(), 0, "o cabeçalho de antes saiu")
         self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.rel-tools a.btn')).textDecorationLine"), "none", "o Baixar PDF sem sublinhado")
         self.assertEqual(self.pg.locator(".rel-kpi").count(), 4)
+        # 1.111.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps"): cada número com o seu ícone, o
+        # nome em cima e o número embaixo; o «Em dia» com o anel de quantos de quantos (as rondas configuradas todas em dia, nenhuma atrasada)
+        self.assertEqual(self.pg.locator(".rel-kpi > .rel-kpi-ic svg").count(), 4, "um ícone em cada número")
+        self.assertEqual(self.pg.locator(".rel-kpi > span:not(.rel-kpi-ic, .anel)").all_inner_texts(), ["Rondas feitas", "Atrasadas", "Em dia", "Cômodos"])
+        anel = self.pg.locator(".rel-kpi.com-anel > .anel")
+        self.assertEqual(anel.count(), 1, "o anel só no Em dia")
+        em_dia = self.texto(".rel-kpi.com-anel > b")
+        self.assertEqual(anel.get_attribute("aria-label"), f"{em_dia} de {em_dia}")
+        self.assertIn("ok", anel.get_attribute("class"), "todas em dia: o anel verde")
+        cx = self.pg.evaluate("""() => { const k = document.querySelector('.rel-kpi.com-anel'), b = k.querySelector(':scope > b').getBoundingClientRect(),
+            a = k.querySelector(':scope > .anel').getBoundingClientRect(), t = k.querySelector(':scope > span:not(.rel-kpi-ic, .anel)').getBoundingClientRect();
+            return [a.left > b.left, a.top >= t.bottom - 1, getComputedStyle(k.querySelector('.anel b')).fontSize]; }""")
+        self.assertEqual(cx, [True, True, "13px"], "o anel ao lado do número, abaixo do nome, com a letra dele")
         # 1.110.0 (o dono: "adicionar num grupo 'resumo' igual nos outros apps e deixar ser retraivel"): os números no cartão
         # Resumo, que fecha, com a chave dele (o Resumo do Agora fica como está)
         self.assertEqual(self.pg.locator("#rel-resumo > .rot h2").inner_text(), "Resumo")
@@ -2556,6 +2572,23 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # uma ronda escolhida: o nome dela antes da contagem
         self.pg.select_option("#rel-ronda", "casa")
         self.pg.wait_for_function("() => (document.querySelector('.rel-meta') || {}).textContent?.startsWith('Ronda da casa · 2 rondas feitas')")
+        # 1.111.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): ao filtrar, o relatório de antes
+        # fica à vista, apagado (.lendo, aria-busy), até o novo chegar; o esqueleto, só na primeira vez
+        presos = []
+        rota = re.compile(r"/api/relatorio\?")
+        self.pg.route(rota, lambda r: presos.append(r))
+        self.pg.select_option("#rel-periodo", "7d")
+        self.pg.wait_for_selector(".rel-cab.lendo")
+        self.assertEqual(self.pg.locator(".skeleton").count(), 0, "sem o esqueleto ao filtrar")
+        for sel in ("header.rel-cab", "#rel-resumo", "footer.rel-marca"):
+            self.assertEqual(self.pg.get_attribute(f"#app > {sel}", "aria-busy"), "true", sel)
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.rel-tools').closest('section')).opacity"), "1", "os filtros não apagam")
+        self.pg.wait_for_function("() => getComputedStyle(document.querySelector('#rel-resumo')).opacity < 0.9", timeout=3000)
+        for r in presos:
+            r.continue_()
+        self.pg.unroute(rota)
+        self.pg.wait_for_function("() => !document.querySelector('#app > .lendo') && document.querySelector('#rel-resumo')")
+        self.assertEqual(self.pg.evaluate("document.querySelector('#app').lastElementChild.className"), "rel-marca")
 
     def test_rondas_historico_e_aviso(self):
         """1.20.0: Mais › Rondas: o aviso de cômodo sem ronda (uma chave e o prazo: 15, 30, 45 ou Outro) e as últimas
@@ -2713,8 +2746,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.texto("#ronda-compras .btn.pri"), "Começar")
         self.pg.click('#ronda-compras [data-a="ronda-comecar"]')
         self.pg.wait_for_selector(".ch-msg.ia >> text=Falta algo na lista de compras?")
-        self.assertEqual(self.texto(".ch-ronda-t b"), "compras", "sem cômodo, a faixa diz a ronda")
-        self.assertEqual(self.texto(".ch-ronda-t span"), "Lista: O que falta · 1 de 2")
+        self.assertEqual(self.texto(".ch-ronda-t > b"), "compras", "sem cômodo, a faixa diz a ronda")
+        self.assertEqual(self.texto(".ch-ronda-t > span:not(.anel)"), "Lista: O que falta")
+        self.assertEqual(self.texto(".ch-ronda-t .anel b"), "1/2")
         self.pg.click('[data-a="ronda-proxima"]:not([disabled])')
         self.pg.wait_for_selector(".ch-msg.ia >> text=Vai comprar nessa loja?")
         self.pg.click('[data-a="ronda-proxima"]:not([disabled])')
