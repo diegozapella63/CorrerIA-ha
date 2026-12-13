@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.116.1
+
+- O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.
+
 ## 1.116.0
 
 - **Relatório de rondas em PDF**: os ícones da tela também no PDF. Cada número do resumo tem o ícone num quadrado na cor do app (o das atrasadas em vermelho) e o **Em dia** tem o anel das rondas em dia; cada parte (Rondas atrasadas, Por ronda, Por cômodo, Por pessoa e Histórico) começa com o ícone dela.

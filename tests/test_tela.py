@@ -3890,6 +3890,35 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.wait_for_selector("#ch-txt")
         self.assertEqual(self.pg.evaluate("document.activeElement && document.activeElement.id"), "ch-txt")
 
+    def test_1_116_1_o_ir_para_o_comeco_fica_no_fim_da_tela(self):
+        """1.116.1 (o dono, com o print dos Quadros rolados até o fim: "O voltar proctop sempre deve ficar bem no finalzinho"):
+        sem uma barra embaixo, o Ir para o começo fica a 16 px do fim da tela (era 78 px, o lugar da barra de baixo dos
+        outros apps); com uma barra fixa que encosta no fim, 12 px acima dela; no computador, 24 px do fim."""
+        ALTO = "document.body.insertAdjacentHTML('beforeend', '<p class=\"alto\" style=\"height:3000px;margin:0\"></p>')"
+        FUNDO = "() => innerHeight - document.querySelector('.mwg-topo').getBoundingClientRect().bottom"
+        self.abrir()
+        self.opcoes()
+        self.pg.evaluate(ALTO)
+        self.pg.evaluate("document.scrollingElement.style.scrollBehavior = 'auto'; document.scrollingElement.scrollTop = 1e6")
+        self.pg.wait_for_timeout(400)  # o visibility muda no fim da transição
+        self.assertTrue(self.pg.is_visible(".mwg-topo"))
+        self.assertAlmostEqual(self.pg.evaluate(FUNDO), 16, delta=1, msg="sem barra, no fim da tela")
+        # uma barra fixa embaixo (a dos outros apps): o botão logo acima dela
+        self.pg.evaluate("document.body.insertAdjacentHTML('beforeend', '<div id=\"barra\" style=\"position:fixed;left:0;right:0;bottom:0;height:64px;z-index:20;background:#333\"></div>')")
+        self.pg.evaluate("window.dispatchEvent(new Event('resize'))")
+        self.pg.wait_for_function(f"({FUNDO})() > 70")
+        self.assertAlmostEqual(self.pg.evaluate(FUNDO), 64 + 12, delta=1, msg="com a barra, 12 px acima dela")
+        self.pg.evaluate("document.getElementById('barra').remove(); window.dispatchEvent(new Event('resize'))")
+        self.pg.wait_for_function(f"({FUNDO})() < 20")
+        # no computador, 24 px do fim
+        self.pg.set_viewport_size({"width": 1280, "height": 760})
+        self.pg.wait_for_timeout(300)  # a largura nova desenha a tela de novo
+        self.pg.evaluate(ALTO)
+        self.pg.evaluate("document.scrollingElement.scrollTop = 1e6")
+        self.pg.wait_for_timeout(400)
+        self.assertTrue(self.pg.is_visible(".mwg-topo"))
+        self.assertAlmostEqual(self.pg.evaluate(FUNDO), 24, delta=1, msg="no computador, 24 px do fim")
+
     # ------------------------------------------------------------------------------------------------
     # 1.86.0 (o dono, com o print do Tela cheia: "do lado do tela cheia quero um adicionar (ele deve abrir um popup para mostrar
     # todos os apps ativos, o app que estiver ativo ele mostra habilitado, eu passo com o mouse nesse popup e abre do lado o que
