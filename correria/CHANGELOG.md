@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.118.0
+
+- No **Novo quadro** e na **Nova ronda**, o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo (o quadro no mesmo bloco; a ronda com ou sem cômodo, como a de antes).
+
 ## 1.117.0
 
 - Dois quadros prontos novos em **Mais › Quadros › Novo quadro**, do GerencIA: **Horas do mês** (as horas lançadas, os dias úteis, a média por dia e a previsão do salário, com o Salário por hora ligado lá) e **Contas de hoje e amanhã** (as atrasadas primeiro, depois as que vencem hoje e amanhã).

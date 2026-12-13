@@ -334,6 +334,9 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .dados-acoes.dois .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 @media (max-width: 359px) { .dados-acoes.dois .btn svg { display: none; } }
 @media (min-width: 1000px) { .dados-acoes { grid-template-columns: 280px; justify-content: end; } .dados-acoes.dois { grid-template-columns: 280px 280px; } }
+/* 1.118.0: o Adicionar e abrir outro e o Adicionar, do mesmo tamanho, na largura da janela; o nome longo quebra a linha */
+.dados-acoes.outro-pe, .janela .dados-acoes.outro-pe { grid-template-columns: 1fr 1fr; }
+.dados-acoes.outro-pe .btn { white-space: normal; }
 /* 1.64.0 (o dono: "Deixa aquele botão de salvar assim preenchendo a largura da tela que já fica top"): numa janela, os botões
    na largura dela, também no computador (os 280 px à direita são dos cartões da tela) */
 @media (min-width: 1000px) { .janela .dados-acoes { grid-template-columns: 1fr; justify-content: stretch; } .janela .dados-acoes.dois { grid-template-columns: 1fr 1fr; } }

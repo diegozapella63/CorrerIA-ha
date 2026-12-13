@@ -1331,7 +1331,7 @@
       ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'refresh' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
       // 1.97.4 (o dono: "apagar quadro fora do padrão lá na esquerda sem lable"): o Apagar é só a lixeira, à esquerda do
       // Salvar (o apagarPe); o Voltar ao original, que não apaga, continua embaixo, com o nome
-      : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes${ed.id && ed.minha && !ed.mudada ? ' pe-apagar' : ''}">${ed.id && ed.minha && !ed.mudada ? apagarPe('rd-fim', 'Apagar ronda') : ''}<button class="btn pri" data-a="rd-salvar">${ed.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>
+      : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes${ed.id && ed.minha && !ed.mudada ? ' pe-apagar' : ed.id ? '' : ' dois outro-pe'}">${ed.id && ed.minha && !ed.mudada ? apagarPe('rd-fim', 'Apagar ronda') : ''}${ed.id ? '' : `<button class="btn out outro" data-a="rd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="rd-salvar">${ed.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>
         ${ed.id && ed.mudada ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim">${ic('refresh', 'ic-s')}Voltar ao original</button></div>` : ''}`;
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
@@ -1674,7 +1674,7 @@
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
         </div>
         ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
-    : `<div class="dados-acoes${qd.id && (!pronta || modelo) ? ' pe-apagar' : ''}">${qd.id && (!pronta || modelo) ? apagarPe('qd-fim', 'Apagar quadro') : ''}<button class="btn pri" data-a="qd-salvar">${qd.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>`}</div>`;
+    : `<div class="dados-acoes${qd.id && (!pronta || modelo) ? ' pe-apagar' : qd.id ? '' : ' dois outro-pe'}">${qd.id && (!pronta || modelo) ? apagarPe('qd-fim', 'Apagar quadro') : ''}${qd.id ? '' : `<button class="btn out outro" data-a="qd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="qd-salvar">${qd.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>`}</div>`;
   }
 
   const quadroDe = () => {
@@ -3327,11 +3327,11 @@
       if (s && S.qd && S.qd.sensores.length < (S.qd.pronta ? S.e.quadro.max_pronta : S.e.quadro.max_sensores)) { S.qd.sensores.push({ id: s.id, rotulo: s.nome, valor: s.valor, area: s.area }); render(); }
     } else if (a === 'qd-tirar') {
       if (S.qd) { S.qd.sensores.splice(Number(el.dataset.v), 1); render(); }
-    } else if (a === 'qd-salvar' || a === 'qd-apagar') {
+    } else if (a === 'qd-salvar' || a === 'qd-outro' || a === 'qd-apagar') {
       const q = quadroDe(), qd = S.qd;
       if (!qd) return;
       // 1.80.0 (o PADROES.md, «Campo obrigatório»): o nome que o servidor recusaria, recusado aqui, com o campo à vista
-      if (a === 'qd-salvar' && !qd.pronta && !String(qd.nome || '').trim()) { qd.falta = true; toast('Dê um nome ao quadro.'); render(); recusar($('#qd-nome')); return; }
+      if (a !== 'qd-apagar' && !qd.pronta && !String(qd.nome || '').trim()) { qd.falta = true; toast('Dê um nome ao quadro.'); render(); recusar($('#qd-nome')); return; }
       if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
       else {
         // 1.83.0: a mesma lista que a Prévia mostra (listaDoEditor), com o código, o bloco e a chave
@@ -3339,8 +3339,20 @@
         const i = q.listas.findIndex(l => l.id === qd.id);
         if (i >= 0) q.listas[i] = nova; else q.listas.push(nova);
       }
-      const r = await acao('config', { quadro: q }, a === 'qd-apagar' ? 'Quadro apagado' : 'Quadro salvo');
-      if (r) { S.qd = null; S.confirma = null; render(); }
+      // 1.118.0 (o dono, com o do GerencIA: "Esse adicionar e abrir outro é muito legal, faz para todos os apps"): o Adicionar e
+      // abrir outro deixa a janela aberta, com um quadro novo, limpo, no mesmo bloco
+      const outro = a === 'qd-outro' && !qd.id;
+      const r = await acao('config', { quadro: q }, a === 'qd-apagar' ? 'Quadro apagado' : outro ? 'Adicionado. Pode adicionar o próximo.' : 'Quadro salvo');
+      if (r && outro) {
+        S.qd = { id: '', nome: '', pronta: '', bloco: blocoDe(qd.bloco), ligada: true, sensores: [] };
+        [S.qd.estilo, S.qd.colunas] = estiloDe({});
+        S.qd.tamanho = '';
+        S.qd.orig = sigQd(S.qd);
+        S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
+        render();
+        const jn = document.querySelector('#janela .janela'); if (jn) jn.scrollTop = 0;
+        buscarSensores('');
+      } else if (r) { S.qd = null; S.confirma = null; render(); }
     } else if (a === 'ronda-aviso') {  // 1.20.0: a chave liga (com 30 dias, ou o prazo de antes) e desliga; 1.32.0: a de cada ronda
       const rid = el.dataset.r || 'casa', d = (S.e.rondas.prazos || {})[rid] || 0, on = d > 0;
       const chave = rid === 'casa' ? 'correria-ronda-dias' : 'correria-ronda-dias-' + rid;
@@ -3494,15 +3506,26 @@
         if (jn && jn.contains(depois)) jn.scrollTop += d; else window.scrollBy(0, d);
       }
       toast(ja >= 0 ? 'Etapa tirada' : 'Etapa adicionada');
-    } else if (a === 'rd-salvar' || a === 'rd-apagar') {
-      const ed = S.ed;
-      if (a === 'rd-salvar' && ed && !String(ed.nome || '').trim()) { ed.falta = true; toast('Dê um nome à ronda.'); render(); recusar($('#rd-nome')); return; }  // 1.80.0
+    } else if (a === 'rd-salvar' || a === 'rd-outro' || a === 'rd-apagar') {
+      const ed = S.ed, salvar = a !== 'rd-apagar';
+      if (salvar && ed && !String(ed.nome || '').trim()) { ed.falta = true; toast('Dê um nome à ronda.'); render(); recusar($('#rd-nome')); return; }  // 1.80.0
       el.disabled = true;
       try {
-        S.editor = await api.post('rondas/editor', a === 'rd-salvar'
+        S.editor = await api.post('rondas/editor', salvar
           ? { acao: 'salvar', ronda: { id: ed.id, nome: ed.nome, resumo: ed.resumo || '', onde: ed.onde, etapas: ed.etapas.map(e => ({ id: e.id, de: e.de, ferramenta: e.ferramenta, titulo: e.titulo, pergunta: e.pergunta, pedido: e.pedido, quando: ed.onde ? e.quando : '' })) } }
           : { acao: ed.mudada ? 'restaurar' : 'apagar', id: ed.id });
-        S.confirma = ''; S.ed = null; S.rondas = null; S.ch.rondas = null; S.ch.ronda = null;
+        S.confirma = ''; S.rondas = null; S.ch.rondas = null; S.ch.ronda = null;
+        // 1.118.0: o Adicionar e abrir outro: a janela fica, com uma ronda nova, limpa (com ou sem cômodo, como esta)
+        if (a === 'rd-outro' && !ed.id) {
+          S.ed = { id: '', nome: '', resumo: '', onde: ed.onde, minha: true, mudada: false, etapas: [], add: true };
+          S.ed.orig = sigEd(S.ed);
+          toast('Adicionado. Pode adicionar o próximo.');
+          render();
+          const jn = document.querySelector('#janela .janela'); if (jn) jn.scrollTop = 0;
+          carregarRondas();
+          return;
+        }
+        S.ed = null;
         toast(a === 'rd-salvar' ? 'Ronda salva' : ed.mudada ? 'Ronda como era' : 'Ronda apagada');
         voltar();
         carregarRondas();

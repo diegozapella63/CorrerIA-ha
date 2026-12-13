@@ -1230,6 +1230,37 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("#qd-previa .qp-erro")
         self.assertEqual(self.texto("#qd-previa .qp-erro"), "Colunas: 1, 2 ou 3.")
 
+    def test_1_118_adicionar_e_abrir_outro(self):
+        """1.118.0 (o dono, com o Novo investimento do GerencIA: "Esse adicionar e abrir outro é muito legal, faz para todos os
+        apps"): no Novo quadro, o Adicionar e abrir outro (com contorno, ao lado do Adicionar) adiciona e deixa a janela aberta,
+        com um quadro novo, limpo; editando, não aparece."""
+        self.publicar_app()
+        self.abrir()
+        self.opcoes("opcoes")
+        self.pg.wait_for_selector("#quadro")
+        self.pg.go_back()
+        self.pg.click('.mais-menu [data-a="tela-quadros"]')
+        self.pg.wait_for_selector("#quadro-listas")
+        self.pg.click('[data-aqui="qd-nova"]')
+        self.pg.wait_for_selector("#qd-achados .btn")
+        self.assertEqual([x.strip() for x in self.pg.locator("#janela .dados-acoes .btn").all_inner_texts()], ["Adicionar e abrir outro", "Adicionar"])
+        larg = self.pg.evaluate("[...document.querySelectorAll('#janela .dados-acoes .btn')].map(b => Math.round(b.getBoundingClientRect().width))")
+        self.assertLessEqual(abs(larg[0] - larg[1]), 1, f"do mesmo tamanho ({larg})")
+        self.pg.fill("#qd-nome", "Rede de casa")
+        self.pg.fill("#qd-busca", "roteador")
+        self.pg.wait_for_function("document.querySelectorAll('#qd-achados .btn').length === 2")
+        self.pg.click('#qd-achados [data-v="sensor.roteador_cpu"]')
+        self.pg.click('#janela [data-a="qd-outro"]')
+        self.aviso("Adicionado. Pode adicionar o próximo.")
+        self.assertIn("Rede de casa", [l["nome"] for l in S.ler_config()["quadro"]["listas"]])
+        self.assertEqual((self.pg.locator("#janela").count(), self.pg.input_value("#qd-nome"), self.pg.locator(".qd-esc li").count()), (1, "", 0),
+                         "a janela fica, com um quadro novo, limpo")
+        self.pg.click('#janela [data-a="janela-fechar"]')
+        self.pg.wait_for_function("!document.getElementById('janela')")
+        self.pg.click('.qd-lista:has-text("Rede de casa") .qd-abre')
+        self.pg.wait_for_selector("#janela [data-a='qd-salvar']")
+        self.assertEqual(self.pg.locator("#janela [data-a='qd-outro']").count(), 0, "editando: sem o Adicionar e abrir outro")
+
     def test_1_47_quadro_de_sensores_da_tela_cheia(self):
         """1.47.0: Configurações › Opções › Tela cheia › Quadro de sensores: as duas listas prontas, o tempo de troca e uma lista
         da pessoa, com os sensores do Home Assistant que ela escolhe (aqui, os de exemplo). Na Tela cheia, a lista da vez vai para
@@ -1896,6 +1927,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator("#janela .jn-cab h2").inner_text().strip(), "Nova ronda")
         # 1.98.1 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando"): na nova, Adicionar
         self.assertEqual(self.pg.locator("[data-a='rd-salvar']").inner_text().strip(), "Adicionar")
+        # 1.118.0 (o dono: "Esse adicionar e abrir outro é muito legal, faz para todos os apps"): e, ao lado, o Adicionar e abrir outro
+        self.assertEqual(self.pg.locator("[data-a='rd-outro']").inner_text().strip(), "Adicionar e abrir outro")
         self.pg.locator("[data-a='rd-add-livre']").click()
         self.pg.wait_for_selector("[data-rd-l='0']")
         self.assertEqual(self.pg.locator(".rd-cab b").inner_text().strip(), "EconomIA · Lista de compras")
