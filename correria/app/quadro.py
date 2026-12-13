@@ -134,6 +134,9 @@ MODELOS = (
     ("semana", "Próximos 7 dias", "Os compromissos dos próximos dias.", "cronologia"),
     ("quero_jogar", "Quero jogar", "Os jogos da lista da casa.", "odisseia"),
     ("quero_ler", "Quero ler", "Os livros da lista da casa.", "odisseia"),
+    # 1.117.0 (o dono, aos quadros com o que entrou nos apps nesta semana: "Sim, faz"): o Salário por hora e as contas da hora
+    ("horas", "Horas do mês", "As horas lançadas, a média por dia útil e a previsão do salário.", "gerencia"),
+    ("contas_hoje", "Contas de hoje e amanhã", "As contas atrasadas e as que vencem hoje ou amanhã.", "gerencia"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
@@ -175,6 +178,9 @@ EXTRAS = {
     "semana": (("cronologia", "agenda", {"limite": 100}, "cronologia:agenda_semana"),),
     "quero_jogar": (("odisseia", "buscar", {"situacao": "quero", "tipo": "jogo", "limite": 20}, "odisseia:buscar_jogos"),),
     "quero_ler": (("odisseia", "buscar", {"situacao": "quero", "tipo": "livro", "limite": 20}, "odisseia:buscar_livros"),),
+    # 1.117.0 (as Contas de hoje e amanhã usam a mesma leitura das Faturas do cartão, gerencia:contas_a_pagar)
+    "horas": (("gerencia", "horas", {}),),
+    "contas_hoje": (("gerencia", "contas_a_pagar", {}),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -198,7 +204,7 @@ ESTILO_PADRAO = {}  # 1.97.0: os prontos começam no desenho próprio (VIS); o A
 # tela daqui e a CronologIA; uma lista da pessoa (os sensores) não tem desenho próprio.
 VIS = {
     "clima": "numeros", "internet": "numeros", "cambio": "numeros", "combustivel": "numeros", "saldo": "numeros", "solar": "numeros",
-    "sol": "numeros", "ar_casa": "numeros",
+    "sol": "numeros", "ar_casa": "numeros", "horas": "numeros",
     "energia_hoje": "barras", "agua_hoje": "barras", "gas_hoje": "barras", "energia_mes": "barras", "gastos_mes": "barras",
     "assinaturas": "barras", "investimentos": "barras", "por_pessoa": "barras", "metas": "barras", "celulares": "barras",
     "baterias": "barras", "plantas": "barras", "comodos": "barras",
@@ -210,6 +216,7 @@ VIS = {
     "tarefas": "lista", "atrasadas": "lista", "comece": "lista", "manutencoes": "lista", "contas": "lista", "faturas": "lista",
     "estoque": "lista", "garantias": "lista", "compras": "lista", "lista_compras": "lista", "promocoes": "lista", "cupons": "lista",
     "a_venda": "lista", "fora_padrao": "lista", "beneficios": "lista", "milhas": "lista", "rondas": "lista",
+    "contas_hoje": "lista",
     "estreias": "capas", "episodios": "capas", "continuar": "capas", "quero_ver": "capas", "quero_jogar": "capas", "quero_ler": "capas",
     "ar": "cartoes",
 }
@@ -237,7 +244,9 @@ IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "bate
              "promocoes": "compras", "por_pessoa": "tarefa", "lembretes": "bloco",
              # 1.81.0
              "rondas": "tarefa", "gas_hoje": "combustivel", "solar": "calor", "beneficios": "beneficio", "fora_padrao": "aviso",
-             "cupons": "beneficio", "comece": "tarefa", "semana": "evento", "quero_jogar": "jogo", "quero_ler": "livro"}
+             "cupons": "beneficio", "comece": "tarefa", "semana": "evento", "quero_jogar": "jogo", "quero_ler": "livro",
+             # 1.117.0
+             "horas": "horas", "contas_hoje": "conta"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
@@ -914,6 +923,64 @@ def _faturas(texto, hoje=None):
              **({"tom": "atrasado"} if c.get("situacao") == "atrasada" else {}), "cartao": {"ic": "fatura"}} for c in fs][:MAX_SENSORES]
 
 
+def _contas_hoje(texto, hoje=None):
+    """1.117.0: Contas de hoje e amanhã: as contas a pagar do GerencIA (o gerencia_contas_a_pagar, em JSON, a mesma leitura das
+    Faturas do cartão) atrasadas ou que vencem até amanhã, sem as pagas: as atrasadas primeiro, depois pelo vencimento."""
+    d = _json_de(texto)
+    if d is None or not isinstance(d.get("contas"), list):
+        return []
+    if hoje is None:
+        try:
+            hoje = datetime.date.fromisoformat(str(d.get("hoje"))[:10])
+        except ValueError:
+            hoje = datetime.date.today()
+
+    def venc(c):
+        try:
+            return datetime.date.fromisoformat(str(c.get("vencimento"))[:10])
+        except ValueError:
+            return None
+    cs = [c for c in d["contas"] if isinstance(c, dict) and c.get("situacao") != "paga"
+          and (c.get("situacao") == "atrasada" or (venc(c) is not None and venc(c) <= hoje + datetime.timedelta(days=1)))]
+    if not cs:
+        return [{"nome": "Nenhuma conta para hoje ou amanhã", "valor": ""}]
+    cs.sort(key=lambda c: (c.get("situacao") != "atrasada", venc(c) or hoje))
+
+    def linha(c):
+        atrasada = c.get("situacao") == "atrasada" or (venc(c) or hoje) < hoje
+        quando = "atrasada" if atrasada else "vence hoje" if venc(c) == hoje else "vence amanhã"
+        tom = {"tom": "atrasado"} if atrasada else {"tom": "hoje"} if venc(c) == hoje else {}
+        return {"nome": str(c.get("descricao") or "Conta"), "valor": f"{_reais(c.get('valor'))} · {quando}", **tom,
+                "cartao": {"ic": "fatura" if c.get("tipo") == "fatura" else "conta"}}
+    out = [linha(c) for c in cs]
+    falta = len(out) - MAX_SENSORES
+    return out[:MAX_SENSORES - 1] + [{"nome": f"E mais {falta + 1}", "valor": ""}] if falta > 0 else out
+
+
+HORAS_RE = re.compile(r"^Horas de [^:]+: ([\d.,]+) h em (\d+) de (\d+) dias úteis(?:, ([\d.,]+) h por dia útil)?\.$")
+PREVISAO_RE = re.compile(r"^Previsão do mês: ([\d.,]+) h \([^)]*\), (R\$ [\d.,]+) no salário [^(]+?(?: \(entra em (\d{2}/\d{2})/\d{4}\))?\.$")
+
+
+def _horas(texto):
+    """1.117.0: Horas do mês: o Salário por hora do GerencIA 1.150.0 (o gerencia_horas, em texto): as horas lançadas no mês, os
+    dias úteis, a média por dia útil, a previsão do mês e o que vai no salário. Com o Salário por hora desligado lá, sem página."""
+    if not isinstance(texto, str) or "está desligado" in texto:
+        return []
+    out = []
+    for linha in texto.splitlines():
+        m = HORAS_RE.match(linha.strip())
+        if m:
+            out += [{"nome": "Horas lançadas", "valor": f"{m.group(1)} h", "destaque": True},
+                    {"nome": "Dias úteis", "valor": f"{m.group(2)} de {m.group(3)}"}]
+            out += [{"nome": "Por dia útil", "valor": f"{m.group(4)} h"}] if m.group(4) else []
+            continue
+        m = PREVISAO_RE.match(linha.strip())
+        if m:
+            out += [{"nome": "Previsão do mês", "valor": f"{m.group(1)} h"},
+                    {"nome": "No salário", "valor": m.group(2) + (f" · entra {m.group(3)}" if m.group(3) else "")}]
+    return out
+
+
 def _investimentos(texto):
     """Investimentos: o patrimônio e o valor de hoje de cada investimento seu (o gerencia_investimentos, em JSON), do maior."""
     d = _json_de(texto)
@@ -1491,7 +1558,9 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
                   "beneficios": ("gerencia:beneficios", _beneficios), "fora_padrao": ("gerencia:fora_do_padrao", _fora_padrao),
                   "cupons": ("economia:cupons", _cupons), "comece": ("resolvia:comece_por_aqui", _comece),
                   "semana": ("cronologia:agenda_semana", _semana), "quero_jogar": ("odisseia:buscar_jogos", _quero("jogo", "Nada em Quero jogar")),
-                  "quero_ler": ("odisseia:buscar_livros", _quero("livro", "Nada em Quero ler"))}
+                  "quero_ler": ("odisseia:buscar_livros", _quero("livro", "Nada em Quero ler")),
+                  # 1.117.0
+                  "horas": ("gerencia:horas", _horas), "contas_hoje": ("gerencia:contas_a_pagar", _contas_hoje)}
     if tipo in pelo_texto:
         chave, fn = pelo_texto[tipo]
         return fn(apps.get(chave))

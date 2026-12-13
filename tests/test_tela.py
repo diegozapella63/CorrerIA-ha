@@ -2769,7 +2769,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator("#ronda-aviso .campo > b, #ronda-aviso .campo > label").all_inner_texts(), ["Horário", "Quem recebe"])
         self.assertEqual(self.pg.evaluate("[document.querySelector('#ronda-hora').value, document.querySelector('#ronda-hora').options.length, document.querySelector('#ronda-hora').options[19].value]"), ["09:00", 48, "09:30"])
         self.assertEqual([t.replace("\n", " ") for t in self.pg.locator("#ronda-aviso .quem-p").all_inner_texts()], ["Ana", "Beto sem celular"])
-        self.assertEqual(self.texto("#ronda-aviso .quem + .dica"), "Escolha quem recebe.")
+        self.assertEqual(self.pg.locator("#ronda-aviso .quem + .dica").count(), 0, "ninguém escolhido: sem a frase óbvia")
         self.assertTrue(self.pg.evaluate("[...document.querySelectorAll('#ronda-aviso .quem-p b')].every(b => b.scrollWidth <= b.clientWidth + 1 && b.clientWidth > 20)"), "o nome inteiro, com o sem celular embaixo")
         self.pg.select_option("#ronda-hora", "07:30")
         self.aviso("Aviso às 07:30")

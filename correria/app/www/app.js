@@ -1239,7 +1239,6 @@
       h += `<div class="quem">${P.pessoas.map(p => `<button class="quem-p${para.has(p.id) ? ' on' : ''}" data-a="${aPessoa}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic('user', 'ic-s')}<b>${esc(p.nome)}</b>${p.celular ? '' : '<span>sem celular</span>'}</button>`).join('')}</div>`;
       const sem = P.pessoas.filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
       if (sem.length) h += `<span class="dica">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant.</span>`;
-      else if (!para.size) h += '<span class="dica">Escolha quem recebe.</span>';
     }
     return h + `</div><button class="btn out op-testar" data-a="${aTestar}"${eu && eu.celular ? '' : ' disabled'}${porque ? ` title="${esc(porque)}"` : ''}>${ic('send', 'ic-s')}Testar no meu celular</button>`;
   }
@@ -1499,7 +1498,9 @@
     gastos_mes: 'chart', assinaturas: 'tv', promocoes: 'cart', por_pessoa: 'list-checks', lembretes: 'book',
     // 1.81.0
     rondas: 'ronda', gas_hoje: 'fuel', solar: 'sun', beneficios: 'gift', fora_padrao: 'alert', cupons: 'receipt', comece: 'sparkles',
-    semana: 'calendar-days', quero_jogar: 'gamepad', quero_ler: 'book-open' };
+    semana: 'calendar-days', quero_jogar: 'gamepad', quero_ler: 'book-open',
+    // 1.117.0
+    horas: 'clock', contas_hoje: 'receipt' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.',

@@ -237,11 +237,11 @@ Os cômodos vêm do InventarIA. Se ele não responder na hora, a escolha usa os 
 
 Depois da última pergunta, escolha o próximo cômodo: o que está em dia (feito hoje ou dentro do prazo do aviso) fica verde e cada um mostra há quantos dias foi a última ronda.
 
-**Ronda de compras** (antes de sair): a lista (e o que pode sair dela), o que está na hora de repor, os consumíveis acabando (e os que ainda não estão na Reposição do EconomIA), as ofertas, os cupons e em qual loja a lista sai mais em conta.
+**Ronda de compras** (antes de sair): a lista (e o que pode sair dela), o que está na hora de repor, os consumíveis acabando (e os que ainda não estão na Reposição do EconomIA), as ofertas, os cupons e em qual loja a lista sai mais em conta, com o carrinho simulado no site dela (*Quer simular o carrinho no site da loja?*).
 
 **Ronda da chegada das compras**: o que da lista foi comprado (e por quanto tempo vai durar, para a reposição e para o InventarIA), o que veio fora da lista, o que já foi reposto, os consumíveis e os itens novos para cadastrar e o gasto para lançar no GerencIA.
 
-**Ronda do mês**: os gastos, as contas a pagar, os recebimentos, os fixos, o saldo do caixa e as faturas do e-mail (GerencIA), os compromissos e as rotinas (CronologIA), as tarefas atrasadas e as que se repetem (ResolvIA), os itens que saíram (InventarIA), a reposição (EconomIA) e os blocos parados (MemorIA).
+**Ronda do mês**: os gastos, as contas a pagar, os recebimentos, os fixos, o saldo do caixa e as faturas do e-mail (GerencIA), os compromissos e as rotinas (CronologIA), as tarefas atrasadas, as que se repetem e as paradas há mais de três meses, para apagar de uma vez (ResolvIA), os itens que saíram (InventarIA), a reposição (EconomIA) e os blocos parados (MemorIA).
 
 **Ronda do patrimônio**: os investimentos (conferir, os que vencem, um novo), as oportunidades de investimento e as milhas (GerencIA), os bens, os itens mais valiosos, os sem valor, os sem foto, as novidades (e conferir de novo quando a última conferência é velha) e os recursos dos equipamentos (InventarIA; com a pergunta *Quer que eu busque os recursos dos que ainda não têm?*).
 
@@ -255,7 +255,7 @@ Depois da última pergunta, escolha o próximo cômodo: o que está em dia (feit
 
 A IA também responde sobre as rondas («tem ronda atrasada?») e sobre o **histórico da casa**: o que aconteceu num dia com uma luz, uma porta, um sensor ou o consumo de energia (hoje, ontem ou uma data, até 30 dias atrás). Só lê. Com o **Preço do kWh** na **Conta de luz** do GerencIA (lá, Configurações › Integrações; o CorrerIA precisa estar ligado nele), o consumo de energia vem também em reais, como estimativa. O cartão **Casa** daqui mostra o preço que está valendo.
 
-**Ronda das finanças**: as faturas do e-mail para conferir, as contas atrasadas, os lançamentos e os recebimentos do mês, as horas do mês do Salário por hora (*Falta lançar as horas de algum dia?*), o saldo do caixa, os benefícios, as milhas, as dicas de economia, as assinaturas em promoção e as **assinaturas em uso**: cada assinatura de vídeo paga com quantos títulos a casa quer ver nela no OdisseIA (*Alguma assinatura pode ser cancelada?*).
+**Ronda das finanças**: as faturas do e-mail para conferir, as contas atrasadas, os lançamentos e os recebimentos do mês, as horas do mês do Salário por hora (*Falta lançar as horas de algum dia?*), o saldo do caixa, os benefícios (e a procura pela IA dos benefícios dos cartões que ainda não têm), quando o mês do caixa fecha, as milhas, as dicas de economia, as assinaturas em promoção e as **assinaturas em uso**: cada assinatura de vídeo paga com quantos títulos a casa quer ver nela no OdisseIA (*Alguma assinatura pode ser cancelada?*).
 
 **Ronda das anotações** (MemorIA): os blocos, as últimas folhas, os horários (quando cada bloco abre sozinho) e os blocos sem horário, os sem categoria, os parados há mais de 60 dias e os arquivados.
 

@@ -3420,7 +3420,13 @@ def previa_exemplo():
         "cronologia:agenda": j({"eventos": [{"titulo": "Aniversário da Ana", "data": dia(2), "dia_todo": True}, {"titulo": "Aniversário do Beto", "data": dia(5), "dia_todo": True}]}),
         "cronologia:agenda_amanha": j({"eventos": [{"titulo": "Feira", "data": dia(1), "dia_todo": True}, {"titulo": "Reunião da escola", "data": dia(1), "inicio": "08:30"}]}),
         "gerencia:contas_a_pagar": j({"contas": [{"tipo": "fatura", "descricao": "Cartão Exemplo", "valor": 1234.5, "vencimento": dia(6), "situacao": "aberta"},
-                                                 {"tipo": "fatura", "descricao": "Cartão da Ana", "valor": 389.9, "vencimento": dia(12), "situacao": "aberta"}]}),
+                                                 {"tipo": "fatura", "descricao": "Cartão da Ana", "valor": 389.9, "vencimento": dia(12), "situacao": "aberta"},
+                                                 # 1.117.0: as Contas de hoje e amanhã
+                                                 {"tipo": "conta", "descricao": "Luz Exemplo", "valor": 187.4, "vencimento": dia(0), "situacao": "a pagar"},
+                                                 {"tipo": "fixo", "descricao": "Internet Exemplo", "valor": 99.9, "vencimento": dia(1), "situacao": "a pagar"}]}),
+        "gerencia:horas": "Salário por hora: R$ 50,00 a hora, estimativa de 160 h por mês, no fixo Salário Exemplo (f1).\n"
+                          "Horas deste mês: 52,5 h em 9 de 22 dias úteis, 5,8 h por dia útil.\n"
+                          "Previsão do mês: 128 h (pela média), R$ 6.400,00 no salário deste mês.",
         "gerencia:investimentos": j({"patrimonio": {"patrimonio": 85400}, "investimentos": [{"nome": "Tesouro Exemplo", "valor_hoje": 52000}, {"nome": "CDB Exemplo", "valor_hoje": 33400}]}),
         "economia:lista": "- 2 × Arroz 5 kg: mais barato no Mercado Exemplo, R$ 24,90\n- Café em pó: mais barato no Mercado Bom, R$ 18,49\n- Detergente: sem preço ainda",
         "odisseia:resumo": "Séries em andamento:\n- s1 | Série Exemplo (2024) · série · parou em T2E4 · faltam 6\n- s2 | Outra Série (2022) · série · parou em T1E8 · faltam 2",

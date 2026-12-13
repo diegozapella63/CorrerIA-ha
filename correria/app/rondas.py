@@ -442,6 +442,24 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "Use gerencia_horas e conte as horas lançadas neste mês, a média por dia útil, a previsão do mês e quanto vai no salário, que entra "
        "no mês seguinte (os últimos dias lançados, até 6). O TOTAL é o número de dias com horas lançadas no mês.", so_com="horas",
        tambem=("gerencia_horas",), depois="Para lançar, use gerencia_lancar_horas uma vez para cada dia, com a data (AAAA-MM-DD) e as horas."),
+    # 1.117.0 (o dono, às etapas com o que entrou nos apps nesta semana: "Sim, faz"): o Procurar dos benefícios e o O mês fecha do
+    # GerencIA (1.161.0 e 1.150.0), o Simular o carrinho do EconomIA e o Apagar várias do ResolvIA
+    _e("beneficios_cartoes", "Benefícios", "Benefícios dos cartões", "gerencia", "GerencIA", "gerencia_procurar_beneficios",
+       "Quer que a IA procure os benefícios dos seus cartões?",
+       depois="Para procurar, use gerencia_procurar_beneficios com grupo cartoes (sem quais, só os cartões que ainda não têm benefício). A "
+              "procura roda em segundo plano: o que a IA achar fica em Mais › Benefícios do GerencIA, para conferir."),
+    _e("mes_fecha", "O mês fecha", "O mês fecha", "gerencia", "GerencIA", "gerencia_mes_fecha", "O mês do caixa fecha no dia certo?",
+       "Use gerencia_previsao_mes e diga de que dia a que dia vai o mês do caixa agora (sem o «de … a …» na resposta, o mês vai do dia 1 "
+       "ao último dia).", tambem=("gerencia_previsao_mes",),
+       depois="Para mudar, use gerencia_mes_fecha com o modo: ultimo (o último dia do mês), dia (com o dia, de 1 a 28) ou salario (com o "
+              "fixo do salário)."),
+    _e("carrinho", "Onde comprar", "Simular carrinho", "economia", "EconomIA", "economia_carrinho", "Quer simular o carrinho no site da loja?",
+       se_tem=True, depois="Para simular, use economia_carrinho com a loja (a do roteiro, se eu disser sim) e conte o total, o que está fora "
+                           "do estoque, o frete e as promoções do carrinho."),
+    _e("apagar_tarefas", "Para apagar", "Tarefas para apagar", "resolvia", "ResolvIA", "resolvia_apagar_tarefas", "Quer apagar alguma dessas de uma vez?",
+       "Use resolvia_tarefas com na_lista_ha_dias 90 e conte as tarefas que estão na lista há mais de três meses (a tarefa, a lista e há "
+       "quantos dias; até 8). O TOTAL é só o dessas.", se_tem=True, tambem=("resolvia_tarefas",),
+       depois="Para apagar várias, use resolvia_apagar_tarefas uma vez só, com os ids de todas."),
 ]}}
 for _x in MAIS["mais"]["etapas"]:
     _x["orig"], _x["da"] = _x["id"], "mais"
@@ -468,8 +486,8 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber qu
                  ("noite", _ronda_de_mais("Ronda da noite", "Fechar a casa antes de dormir e deixar o dia de amanhã pronto.",
                                           ["ligado", "luzes", "seguranca", "remedio_hoje", "horas_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])),
                  ("financas", _ronda_de_mais("Ronda das finanças", "Deixar as contas em dia: as faturas, os lançamentos, o saldo e os benefícios.",
-                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "horas_mes", "vendidos_lancar", "saldo", "beneficios", "beneficio_novo", "metas",
-                                              "gastos_mes", "fora_do_padrao", "subiu", "previsao", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
+                                             ["faturas_email", "atrasadas", "lancados", "recebidos", "horas_mes", "vendidos_lancar", "saldo", "beneficios", "beneficios_cartoes",
+                                              "beneficio_novo", "metas", "gastos_mes", "fora_do_padrao", "subiu", "previsao", "mes_fecha", "conta_luz", "projecao", "milhas", "assinaturas", "assinaturas_uso", "dicas"])),
                  ("anotacoes", _ronda_de_mais("Ronda das anotações", "Arrumar as anotações: o que está parado, sem horário ou sem categoria.",
                                               ["blocos", "folhas", "horarios", "lembretes_hoje", "sem_horario", "sem_categoria", "parados", "arquivados"])),
                  # 1.38.0: a casa no Home Assistant, sem cômodo
@@ -491,7 +509,9 @@ for _rid, _depois, _ids in (("casa", "rotina_sai", ["manut"]), ("casa", "manut",
                             # Assistant, que está sempre lá, também no mês (o dia, a noite e a viagem ganharam as delas acima)
                             ("mes", "memoria_ia", ["casa_em_dia", "baterias"]),
                             # 1.79.0: quem faz o quê e o dia fixo, depois das repetições
-                            ("mes", "repete", ["por_pessoa", "dia_fixo"])):
+                            ("mes", "repete", ["por_pessoa", "dia_fixo"]),
+                            # 1.117.0: o carrinho depois do roteiro, e as tarefas para apagar depois do dia fixo
+                            ("compras", "roteiro", ["carrinho"]), ("mes", "dia_fixo", ["apagar_tarefas"])):
     _por_id = {e["id"]: e for e in MAIS["mais"]["etapas"]}
     for _r in (RONDAS[_rid], PADRAO[_rid]):
         _k = next(i for i, e in enumerate(_r["etapas"]) if e["id"] == _depois) + 1
@@ -973,6 +993,9 @@ VAZIO = {"Tarefas": ("Nenhuma tarefa encontrada.", "tarefa", "tarefas"), "Rotina
          "Dicas": ("Nenhuma dica de economia agora.", "dica de economia", "dicas de economia"),
          "Fora do padrão": ("Nenhum gasto fora do padrão neste mês.", "gasto fora do padrão", "gastos fora do padrão"),
          "Conferência": ("As novidades foram conferidas há pouco.", "conferência atrasada", "conferências atrasadas"),
+         # 1.117.0
+         "O mês fecha": ("Não consegui ver quando o mês do caixa fecha.", "mês do caixa", "meses do caixa"),
+         "Para apagar": ("Nenhuma tarefa parada há mais de três meses.", "tarefa parada há mais de três meses", "tarefas paradas há mais de três meses"),
          # 1.41.0
          "Tempo": ("O tempo de hoje não atrapalha.", "aviso do tempo", "avisos do tempo"),
          "Casa em dia": ("O Home Assistant está em dia.", "coisa para cuidar", "coisas para cuidar"),

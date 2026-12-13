@@ -1265,7 +1265,8 @@ class TestQuadros181(unittest.TestCase):
 
     def test_no_catalogo_com_icone_e_leitura(self):
         novos = ["rondas", "gas_hoje", "solar", "beneficios", "fora_padrao", "cupons", "comece", "semana", "quero_jogar", "quero_ler"]
-        self.assertEqual([m[0] for m in Q.MODELOS][-10:], novos)
+        i = [m[0] for m in Q.MODELOS].index("rondas")
+        self.assertEqual([m[0] for m in Q.MODELOS][i:i + 10], novos)
         self.assertLessEqual(len(Q.MODELOS), Q.MAX_LISTAS)
         for t in novos:
             self.assertIn(t, Q.IC_PAGINA, t)
@@ -1481,3 +1482,58 @@ class TestPrevia183(Base):
             self.assertEqual(self.previa({"nome": "Rede", "sensores": []}), (200, {"vazio": "Nada para mostrar agora."}), "sem o exemplo: o de antes")
         st, r = self.previa({"pronta": "clima"})
         self.assertNotIn("exemplo", r, "com o que mostrar, a casa de verdade")
+
+
+class TestQuadros1117(unittest.TestCase):
+    """1.117.0 (o dono, aos quadros com o que entrou nos apps nesta semana: "Sim, faz"): Horas do mês (o gerencia_horas) e Contas
+    de hoje e amanhã (a mesma leitura das Faturas do cartão). Tudo inventado."""
+    HORAS = ("Salário por hora: R$ 50,00 a hora, estimativa de 160 h por mês, no fixo Salário Exemplo (f1).\n"
+             "Horas de dezembro: 52,5 h em 9 de 22 dias úteis, 5,8 h por dia útil.\n"
+             "Previsão do mês: 128 h (pela média), R$ 6.400,00 no salário de dezembro (entra em 05/01/2027).\n"
+             "Lançadas:\n- seg 01/12: 8 h · id: h1")
+
+    def test_no_catalogo(self):
+        self.assertEqual([m[0] for m in Q.MODELOS][-2:], ["horas", "contas_hoje"])
+        self.assertEqual([m[3] for m in Q.MODELOS][-2:], ["gerencia", "gerencia"])
+        self.assertLessEqual(len(Q.MODELOS) + len(Q.PRONTAS), Q.MAX_LISTAS)
+        self.assertEqual((Q.IC_PAGINA["horas"], Q.IC_PAGINA["contas_hoje"]), ("horas", "conta"))
+        self.assertEqual((Q.VIS["horas"], Q.VIS["contas_hoje"]), ("numeros", "lista"))
+        self.assertEqual(Q.EXTRAS["horas"], (("gerencia", "horas", {}),))
+        self.assertEqual(Q.EXTRAS["contas_hoje"], Q.EXTRAS["faturas"], "a mesma leitura das Faturas do cartão")
+        with open(os.path.join(os.path.dirname(Q.__file__), "www", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn("horas: 'clock', contas_hoje: 'receipt'", js, "o ícone de cada um no Novo quadro")
+
+    def test_horas(self):
+        self.assertEqual(Q.linhas_modelo("horas", [], {}, {"gerencia:horas": self.HORAS}),
+                         [{"nome": "Horas lançadas", "valor": "52,5 h", "destaque": True}, {"nome": "Dias úteis", "valor": "9 de 22"},
+                          {"nome": "Por dia útil", "valor": "5,8 h"}, {"nome": "Previsão do mês", "valor": "128 h"},
+                          {"nome": "No salário", "valor": "R$ 6.400,00 · entra 05/01"}])
+        sem = "Horas de dezembro: 0 h em 1 de 22 dias úteis.\nPrevisão do mês: 160 h (pela estimativa), R$ 8.000,00 no salário de dezembro."
+        self.assertEqual(Q._horas(sem), [{"nome": "Horas lançadas", "valor": "0 h", "destaque": True}, {"nome": "Dias úteis", "valor": "1 de 22"},
+                                         {"nome": "Previsão do mês", "valor": "160 h"}, {"nome": "No salário", "valor": "R$ 8.000,00"}],
+                         "sem média e sem o dia em que entra")
+        desligado = "O Salário por hora está desligado (Mais › Configurações › Integrações). Com ele, um fixo de recebimento vem das horas lançadas."
+        self.assertEqual((Q._horas(desligado), Q._horas(None), Q._horas("")), ([], [], []), "desligado no GerencIA ou sem a ferramenta: sem página")
+
+    def test_contas_de_hoje_e_amanha(self):
+        contas = {"hoje": "2026-12-13", "contas": [
+            {"tipo": "conta", "descricao": "Luz Exemplo", "valor": 187.4, "vencimento": "2026-12-13", "situacao": "a pagar"},
+            {"tipo": "fatura", "descricao": "Cartão Exemplo", "valor": 900, "vencimento": "2026-12-14", "situacao": "a pagar"},
+            {"tipo": "fixo", "descricao": "Água Exemplo", "valor": 80, "vencimento": "2026-12-02", "situacao": "atrasada"},
+            {"tipo": "conta", "descricao": "Já paga", "valor": 10, "vencimento": "2026-12-13", "situacao": "paga"},
+            {"tipo": "conta", "descricao": "Depois", "valor": 10, "vencimento": "2026-12-20", "situacao": "a pagar"},
+            {"tipo": "conta", "descricao": "Sem data", "valor": 10, "vencimento": "", "situacao": "a pagar"}, "lixo"]}
+        self.assertEqual(Q.linhas_modelo("contas_hoje", [], {}, {"gerencia:contas_a_pagar": json.dumps(contas)}),
+                         [{"nome": "Água Exemplo", "valor": "R$ 80,00 · atrasada", "tom": "atrasado", "cartao": {"ic": "conta"}},
+                          {"nome": "Luz Exemplo", "valor": "R$ 187,40 · vence hoje", "tom": "hoje", "cartao": {"ic": "conta"}},
+                          {"nome": "Cartão Exemplo", "valor": "R$ 900,00 · vence amanhã", "cartao": {"ic": "fatura"}}])
+        ontem = {"contas": [{"tipo": "conta", "descricao": "Gás Exemplo", "valor": 50, "vencimento": "2026-12-12", "situacao": "a pagar"}]}
+        self.assertEqual(Q._contas_hoje(json.dumps(ontem), hoje=Q.datetime.date(2026, 12, 13)),
+                         [{"nome": "Gás Exemplo", "valor": "R$ 50,00 · atrasada", "tom": "atrasado", "cartao": {"ic": "conta"}}], "venceu ontem: atrasada")
+        self.assertEqual(Q._contas_hoje(json.dumps({"hoje": "x", "contas": []})), [{"nome": "Nenhuma conta para hoje ou amanhã", "valor": ""}])
+        muitas = {"hoje": "2026-12-13", "contas": [{"tipo": "conta", "descricao": f"Conta {i}", "valor": i, "vencimento": "2026-12-13",
+                                                    "situacao": "a pagar"} for i in range(1, Q.MAX_SENSORES + 3)]}
+        ls = Q._contas_hoje(json.dumps(muitas))
+        self.assertEqual((len(ls), ls[-1]), (Q.MAX_SENSORES, {"nome": "E mais 3", "valor": ""}))
+        self.assertEqual((Q._contas_hoje(None), Q._contas_hoje("{}"), Q._contas_hoje("não é json")), ([], [], []))

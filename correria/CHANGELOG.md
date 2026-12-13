@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.117.0
+
+- Dois quadros prontos novos em **Mais › Quadros › Novo quadro**, do GerencIA: **Horas do mês** (as horas lançadas, os dias úteis, a média por dia e a previsão do salário, com o Salário por hora ligado lá) e **Contas de hoje e amanhã** (as atrasadas primeiro, depois as que vencem hoje e amanhã).
+- Etapas novas nas rondas: na **Ronda das finanças**, *Quer que a IA procure os benefícios dos seus cartões?* e *O mês do caixa fecha no dia certo?*; na **Ronda de compras**, depois do roteiro, *Quer simular o carrinho no site da loja?*; na **Ronda do mês**, as tarefas paradas há mais de três meses, com *Quer apagar alguma dessas de uma vez?*. Todas também no **Adicionar etapa**.
+- No aviso das rondas e no do resumo, saiu o «Escolha quem recebe» embaixo das pessoas: os botões já dizem.
+
 ## 1.116.2
 
 - No **Adicionar**, o **App do computador** do InventarIA aparece com o ícone do monitor.

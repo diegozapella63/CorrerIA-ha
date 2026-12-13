@@ -851,7 +851,7 @@ class Rondas(Base):
         self.assertEqual(self.pg.get_attribute("#ronda-aviso .op-testar", "title"), "Sem celular ligado a você no Home Assistant.")
         self.assertTrue(self.pg.is_disabled("#ronda-aviso .op-testar"))
         self.assertIn("sumiu", self.pg.text_content(".ronda-ult"), "uma ronda que saiu: o id")
-        self.ve("#resumo-aviso", "Escolha quem recebe.")
+        self.assertNotIn("Escolha quem recebe", self.pg.text_content("#resumo-aviso"))
         self.pg.click('#resumo-aviso [data-a="resumo-pessoa"][data-v="person.ana"]')
         for _ in range(30):  # o servidor grava
             if S.ler_config().get("resumo_para"):
