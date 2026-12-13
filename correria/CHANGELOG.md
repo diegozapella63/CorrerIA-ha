@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.116.2
+
+- No **Adicionar**, o **App do computador** do InventarIA aparece com o ícone do monitor.
+
 ## 1.116.1
 
 - O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.

@@ -5,11 +5,11 @@ import re
 import unittest
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# os ícones que os apps mandam hoje (InventarIA 1.141.0, com o Item à venda («tag»), GerencIA 1.121.0, ResolvIA 2.128.0 (a Lista), CronologIA 1.151.0, MemorIA
+# os ícones que os apps mandam hoje (InventarIA 1.141.0, com o Item à venda («tag»); 1.176.0, o App do computador («monitor»), GerencIA 1.121.0, ResolvIA 2.128.0 (a Lista), CronologIA 1.151.0, MemorIA
 # 1.74.0, EconomIA 1.79.0, OdisseIA)
 DOS_APPS = ("package", "car", "droplet", "door-open", "receipt", "banknote", "piggy-bank", "trending-up", "repeat", "landmark",
             "gift", "target", "list-checks", "list-plus", "notebook-text", "notebook", "tag", "shopping-cart", "calendar-plus", "pill", "spray-can",
-            "wrench", "film", "tv", "gamepad", "book-open")
+            "wrench", "film", "tv", "gamepad", "book-open", "monitor")
 
 
 class IconesDosNovos(unittest.TestCase):
