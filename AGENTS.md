@@ -40,7 +40,7 @@ correria/app/apps.py        os apps da família: acha share/*/correria.json, esc
 correria/app/fala.py        áudio para texto pela fala para texto do Home Assistant (POST /api/stt/<motor>): o do WhatsApp (OGG/Opus)
                             e o do microfone da Conversa (PCM de 16 kHz, como o Assist; POST /api/fala da tela)
 correria/app/www/           a tela: index.html, app.js (JavaScript puro, sem build; abre na conversa com a IA (com a IA desligada, `ia_on`, abre nos Gráficos, sem Conversa); os três pontos
-                            levam ao Mais, um menu com Configurações e Sobre; Configurações em abas Integrações, WhatsApp, MCP, Dados, Aparência e
+                            levam ao Mais (Minhas rondas, Quadros, Relatório, Configurações, Sobre…); Configurações em abas Integrações, WhatsApp, MCP, Dados, Aparência e
                             Opções, guardada em localStorage; Mais, Configurações e Sobre ocupam uma entrada no histórico
                             cada, para o Voltar do celular), styles.css, fontes, icon.svg
 correria/app/rondas.py      1.18.0: as Rondas (um roteiro fixo pelos apps: a escolha numa tela própria, `ronda-escolha`, e a ronda na Conversa da tela ou pelo WhatsApp): RONDAS (a Ronda da casa e as etapas),
@@ -48,6 +48,14 @@ correria/app/rondas.py      1.18.0: as Rondas (um roteiro fixo pelos apps: a esc
 correria/app/avisos.py      1.21.0: os celulares de cada pessoa (notify.mobile_app_*) e o corpo do aviso, para o aviso das Rondas
 correria/app/dados.py       1.29.0: o .zip dos Dados (exportar, backup na pasta share, importar, versões anteriores, começar do zero)
 correria/app/uso.py         Uso da IA: as chamadas da IA do WhatsApp e da tela, por dia e tipo, em /data/uso_ia.json
+correria/app/quadro.py      1.47.0: o Quadro da Tela cheia: listas de sensores do Home Assistant que se alternam (Energia agora,
+                            Por cômodo e as que a pessoa cria); só lê; a escolha no config.json (`quadro`)
+correria/app/haws.py        1.50.0: uma pergunta à API WebSocket do Home Assistant (a Energia: energy/get_prefs), feita à mão
+correria/app/relatorio.py   1.107.0: o Relatório das rondas (os dados da tela e o PDF A4, no padrão da família)
+correria/app/pdf.py         o PDF feito à mão do Baixar PDF; o mesmo do GerencIA e do InventarIA (o `tools/iguais.py` confere)
+correria/app/memoria_ia.py  a Memória da IA da casa (share/familia/memoria_ia.json), igual em todos os apps
+correria/app/www/*.js       os componentes da família (abanova, dobrartudo, hatema, semcorte, teclas, textareas), iguais
+                            em todos os apps (PADROES.md, «Arquivos iguais»; o `tools/iguais.py` confere)
 tests/                      testes (ver tests/README.md)
 tools/prints_readme.py      refaz as capturas do README (docs/*.png) com uma casa inventada
 tools/cobertura.py          a cobertura de linhas dos testes (tests/run.sh --cobertura), só biblioteca padrão
