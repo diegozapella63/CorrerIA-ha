@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.119.0
+
+- No **Adicionar**, a janela de cadastro de um app que tem o **Adicionar e abrir outro** agora fica aberta depois dele: aparece «Adicionado no <app>» e você já cadastra o próximo.
+- Na **Ronda de compras**, a etapa **Amados**: os consumíveis que a casa ama, para pôr na lista, e as marcas e os produtos odiados, que nunca entram nela (com o InventarIA 1.178.0 e os consumíveis ligados).
+- Na prévia do **Novo quadro**, sai o aviso «Exemplo: ainda não há nada para mostrar».
+- Os botões não perdem mais o ícone primeiro quando falta lugar: o nome quebra a linha e a letra diminui antes. Numa fileira em que um botão quebra a linha, os outros não perdem mais o ícone e a palavra à toa.
+
 ## 1.118.0
 
 - No **Novo quadro** e na **Nova ronda**, o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo (o quadro no mesmo bloco; a ronda com ou sem cômodo, como a de antes).

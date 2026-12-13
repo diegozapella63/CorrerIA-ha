@@ -207,6 +207,7 @@ class TestEditor(Base):
         tem["gerencia"] += " procurar_beneficios mes_fecha"
         tem["economia"] += " carrinho"
         tem["resolvia"] += " apagar_tarefas"
+        tem["inventario"] += " amados_e_odiados"  # 1.119.0: os amados e os odiados (InventarIA 1.178.0)
         for c in rondas.catalogo():
             for f in (c["precisa"], *c["tambem"]):
                 app, _, nome = f.partition("_")
@@ -1001,6 +1002,29 @@ class TestMaisRondas(Base):
         self.assertEqual(S.ultimas_rondas(), {}, "não conta como ronda de um cômodo")
         h = self.j("/api/estado")[1]["rondas"]["historico"]
         self.assertEqual([(x["ronda"], x["onde"]) for x in h], [("Ronda de compras", "")])
+
+    def test_1_119_os_amados_na_ronda_de_compras(self):
+        """1.119.0 (o dono: "Amados e odiados… eu poder odiar uma marca um produto para nunca sugerir"): com o InventarIA que tem
+        os amados (1.178.0) e os consumíveis ligados, a Ronda de compras pergunta dos amados depois do Acabando; sem a ferramenta
+        ou sem os consumíveis, a etapa não entra."""
+        self.casa()
+        self.inventario.fechar()
+        inv = self.ligar("inventario", "InventarIA", [ferr("resumo"), ferr("buscar_itens", COM_COMODO), ferr("amados_e_odiados")],
+                         {"resumo": {"comodos": [{"nome": "Sala"}], "opcoes": {"consumiveis": True}}, "buscar_itens": "Sabonete Aurora acaba dia 20.",
+                          "amados_e_odiados": "TOTAL: 1. Amado: Sabonete Aurora (não resseca). Odiada: a marca Rex."})
+        L = {x["id"]: x for x in self.j("/api/rondas")[1]["rondas"]}
+        ids = [e["id"] for e in L["compras"]["etapas"]]
+        self.assertEqual(ids[ids.index("acabando"):ids.index("acabando") + 2], ["acabando", "amados"], "logo depois do Acabando")
+        e = next(e for e in L["compras"]["etapas"] if e["id"] == "amados")
+        self.assertEqual((e["titulo"], e["app"]), ("Amados", "InventarIA"))
+        self.assertIn("inventario_amados_e_odiados", rondas.pedido("compras", "amados", "", S.FERR.todas(), 4, 6, ["consumiveis"]))
+        self.assertIn("odiados, que não entram na lista", rondas.pedido("compras", "amados", "", S.FERR.todas(), 4, 6, ["consumiveis"]))
+        # sem os consumíveis, não entra
+        inv.fechar()
+        self.ligar("inventario", "InventarIA", [ferr("resumo"), ferr("buscar_itens", COM_COMODO), ferr("amados_e_odiados")],
+                   {"resumo": {"comodos": [{"nome": "Sala"}], "opcoes": {"consumiveis": False}}, "buscar_itens": "Nada.", "amados_e_odiados": "TOTAL: 0."})
+        L = {x["id"]: x for x in self.j("/api/rondas")[1]["rondas"]}
+        self.assertNotIn("amados", [e["id"] for e in L["compras"]["etapas"]], "sem os consumíveis, sem os amados")
 
     def test_chegada_e_mes(self):
         self.casa()

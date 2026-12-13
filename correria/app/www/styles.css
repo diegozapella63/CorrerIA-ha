@@ -332,7 +332,7 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .dados-acoes .btn { width: 100%; min-width: 0; text-decoration: none; }
 /* 1.54.0: Criar backup e Ver backups numa linha também em 320 px (o texto não quebra: o ícone sai antes) */
 .dados-acoes.dois .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
-@media (max-width: 359px) { .dados-acoes.dois .btn svg { display: none; } }
+/* 1.119.0 (o dono: "Botões devem ter ícone"): o Criar backup e o Ver backups ficam com o ícone; o semcorte.js quebra o nome antes */
 @media (min-width: 1000px) { .dados-acoes { grid-template-columns: 280px; justify-content: end; } .dados-acoes.dois { grid-template-columns: 280px 280px; } }
 /* 1.118.0: o Adicionar e abrir outro e o Adicionar, do mesmo tamanho, na largura da janela; o nome longo quebra a linha */
 .dados-acoes.outro-pe, .janela .dados-acoes.outro-pe { grid-template-columns: 1fr 1fr; }
@@ -1106,7 +1106,7 @@ body.com-novo { overflow: hidden; }
 .qd-previa .qp-erro { color: var(--danger); }
 .qp-frase { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 15px; }
 .qp-frase b { color: var(--text-2); font-weight: 600; }
-.qd-previa .qp-exemplo { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }  /* 1.89.0 */
+.qd-previa .qp-exemplo { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }  /* 1.89.0: o «Exemplo.» dos quadros que só a Tela cheia desenha */
 .qd-previa .qp-exemplo .ic-s { color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { .qd-previa .qp-corpo { transition: none; } }
 @media (min-width: 1000px) {

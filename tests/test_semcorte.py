@@ -1,7 +1,7 @@
 """CorrerIA 1.104.0 (o dono, com os prints do Lançamentos e do Recebimento cortados no celular: "os textos nunca devem cortar
 nos botões, em todos os apps, coloca no padrão"): o semcorte.js (igual em todos os apps) confere os botões quando a tela
-muda. Uma fileira que não cabe (a letra maior do celular) perde o ícone, leva o nome para a linha de baixo e, se preciso,
-diminui a letra: nenhum botão corta o texto; com a largura de volta, os botões voltam ao de sempre."""
+muda. Uma fileira que não cabe (a letra maior do celular) leva o nome para a linha de baixo, diminui a letra e só então
+perde o ícone (1.119.0, o dono: "Botões devem ter ícone"): nenhum botão corta o texto; com a largura de volta, os botões voltam ao de sempre."""
 import unittest
 
 from tests import test_tela_estados as E
@@ -21,8 +21,10 @@ class SemCorte(E.Base):
         self.assertEqual(self.pg.evaluate("() => typeof window.semCorte"), "object")
         self.assertEqual(self.pg.evaluate(CORTADOS, SEL), [], "a Conversa: nenhum botão corta")
         self.pg.evaluate(FILEIRA)
-        self.pg.wait_for_function("() => [...document.querySelectorAll('#sc-teste > button')].every(b => b.classList.contains('sc-sem-ic'))")
+        self.pg.wait_for_function("() => [...document.querySelectorAll('#sc-teste > button')].every(b => b.classList.contains('sc-quebra'))")
         self.assertEqual(self.pg.evaluate(CORTADOS, "#sc-teste > button"), [], "a fileira estreita: nenhum botão corta")
+        self.assertTrue(self.pg.evaluate("() => [...document.querySelectorAll('#sc-teste > button')].every(b => parseFloat(b.style.fontSize) < 15 && (!b.classList.contains('sc-sem-ic') || parseFloat(b.style.fontSize) <= 12.01))"),
+                        "a letra diminui primeiro; o ícone sai só com ela em 80%")
         # mais largura: confere do começo, e os botões voltam com o ícone
         self.pg.evaluate("() => { document.getElementById('sc-teste').style.width = '600px'; window.semCorte.conferir(document); }")
         self.assertEqual(self.pg.evaluate("() => document.querySelectorAll('#sc-teste .sc-sem-ic').length"), 0, "com lugar, o ícone volta")

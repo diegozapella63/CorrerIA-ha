@@ -1065,7 +1065,7 @@ class Tela(unittest.TestCase):
         self.pg.on("request", lambda r: pedidos.append(1) if r.url.endswith("/api/quadro/previa") else None)
         self.quadros()
         self.pg.click('[data-aqui="qd-nova"]')
-        self.pg.wait_for_selector("#qd-previa .qp-exemplo")
+        self.pg.wait_for_selector("#qd-previa-corpo.exemplo")
         self.pg.wait_for_timeout(1500)
         self.assertGreaterEqual(len(pedidos), 3, f"a Prévia pediu de novo, sem mudança ({len(pedidos)})")
         self.pg.keyboard.press("Escape")
@@ -1092,15 +1092,16 @@ class Tela(unittest.TestCase):
         self.pg.on("request", lambda r: pedidos.append(json.loads(r.post_data)["lista"]) if r.url.endswith("/api/quadro/previa") else None)
         self.quadros()
         self.pg.click('[data-aqui="qd-nova"]')
-        self.pg.wait_for_selector("#qd-previa .qp-exemplo")
+        self.pg.wait_for_selector("#qd-previa-corpo.exemplo")
         # 1.98.1: o Novo quadro grava com o Adicionar; um quadro que já existe, com o Salvar (abaixo)
         self.assertEqual(self.pg.locator('#janela [data-a="qd-salvar"]').inner_text().strip(), "Adicionar")
         # no celular, o primeiro campo da janela, logo depois do título; fecha pelo título como os outros
         self.assertEqual(self.pg.evaluate("document.querySelector('#janela .campo').id"), "qd-previa")
         self.assertEqual(self.pg.locator("#qd-editor .dobra-campo").first.inner_text(), "Prévia")
         # 1.89.0 (o dono: "você pode montar dados ficticios, para a prévia é o melhor do que só dizer que não tem nada")
-        self.assertEqual((self.texto("#qd-previa .qp-exemplo"), self.texto("#qd-previa .rot h2")), ("Exemplo: ainda não há nada para mostrar.", "Novo quadro"),
-                         "o Novo quadro, ainda sem sensores: o exemplo, com o aviso")
+        # 1.119.0 (o dono: "Tira aquele texto: exemplo ainda não há nada"): o exemplo, sem o aviso em cima
+        self.assertEqual((self.pg.locator("#qd-previa .qp-exemplo").count(), self.texto("#qd-previa .rot h2")), (0, "Novo quadro"),
+                         "o Novo quadro, ainda sem sensores: o exemplo, sem o aviso")
         self.assertGreater(self.pg.locator("#qd-previa dl.ag-qd dt").count(), 0, "com os sensores da casa inventada")
         # um quadro pronto: o cartão dos Gráficos, no desenho próprio dele (1.97.0)
         self.pg.click('#qd-pronto [data-v="clima"]')
@@ -1136,14 +1137,14 @@ class Tela(unittest.TestCase):
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-previa-celular.png"))
         # Meus sensores: o nome que se escreve vai para a Prévia, um pedido só (não um a cada letra)
         self.pg.click('#qd-pronto [data-v=""]')
-        self.pg.wait_for_selector("#qd-previa .qp-exemplo")
+        self.pg.wait_for_selector("#qd-previa-corpo.exemplo")
         self.pg.wait_for_selector("#qd-previa-corpo:not(.lendo)")
         n = len(pedidos)
         self.pg.type("#qd-nome", "Cozinha", delay=20)
         self.pg.fill("#qd-busca", "roteador")
         self.pg.wait_for_function("document.querySelectorAll('#qd-achados .btn').length === 2")
         self.pg.click('#qd-achados [data-v="sensor.roteador_cpu"]')
-        self.pg.wait_for_function("(document.querySelector('#qd-previa .rot h2') || {}).textContent === 'Cozinha' && !!document.querySelector('#qd-previa dl.ag-qd') && !document.querySelector('#qd-previa .qp-exemplo')")
+        self.pg.wait_for_function("(document.querySelector('#qd-previa .rot h2') || {}).textContent === 'Cozinha' && !!document.querySelector('#qd-previa dl.ag-qd') && !document.querySelector('#qd-previa-corpo.exemplo')")
         self.assertEqual(self.texto("#qd-previa dl.ag-qd"), "Roteador Uso do CPU\n20%")
         self.assertLessEqual(len(pedidos) - n, 2, f"o nome não pede a cada letra ({pedidos[n:]})")
         self.pg.click("#qd-previa > .dobra-campo")
@@ -3973,7 +3974,7 @@ border:1px solid #cfd4dc;border-radius:12px;font-weight:500}.chips b.on{backgrou
 <label for="nome">Nome</label><input id="nome" placeholder="O que é">
 <label>Cômodo</label><div class="chips"><b class="on">Garagem</b><b>Cozinha</b><b>Sala</b><b>Escritório</b></div>
 <label for="valor">Valor</label><input id="valor" placeholder="R$ 0,00">
-<button id="salvar">Salvar</button><p id="pergunta">Salvar as mudanças?</p></div>
+<button id="outro">Adicionar e abrir outro</button><button id="salvar">Salvar</button><p id="pergunta">Salvar as mudanças?</p></div>
 <script>
 const tipo = new URLSearchParams(location.search).get('novo');
 const diz = (m) => parent.postMessage(Object.assign({tipo}, m), location.origin);
@@ -3987,6 +3988,8 @@ if (tipo !== 'consumivel') {
     else { perguntando = true; pergunta.style.display = 'block'; }
   });
   salvar.onclick = () => diz({novo: 'salvo', nome: nome.value});
+  // 1.119.0: o Adicionar e abrir outro do app (o botão #outro): grava, limpa e fica aberta
+  outro.onclick = () => { diz({novo: 'adicionado', nome: nome.value}); nome.value = ''; };
   x.onclick = () => diz({novo: 'fechou'});
   if (tipo === 'bem') diz({novo: 'fechou', erro: 'tipo'});
   else diz({novo: 'pronto'});
@@ -4177,6 +4180,12 @@ if (tipo !== 'consumivel') {
         self.pg.evaluate("postMessage({novo: 'salvo', tipo: 'item'}, location.origin)")
         self.pg.wait_for_timeout(200)
         self.assertEqual(self.pg.locator("#nv-janela").count(), 1)
+        # 1.119.0 (o dono: "Cadê os adicionar e abrir outra?"): o adicionado avisa e a janela fica, para o próximo
+        fr.click("#outro")
+        self.aviso("Adicionado no InventarIA")
+        self.assertEqual(self.pg.locator("#nv-janela.pronto").count(), 1, "o adicionado não fecha a janela")
+        self.assertTrue(self.pg.evaluate("history.state.painel === 1"), "nenhuma entrada nova")
+        fr.fill("#nome", "Furadeira")
         fr.click("#salvar")
         self.pg.wait_for_selector("#nv-janela", state="detached")
         self.aviso("Salvo no InventarIA")

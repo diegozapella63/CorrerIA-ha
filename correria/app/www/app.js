@@ -1612,10 +1612,12 @@
     if (!P || (!P.pagina && !P.vazio && !P.erro)) return '<p class="vazio">Abrindo…</p>';
     if (P.erro) return `<p class="vazio qp-erro">${esc(P.erro)}</p>`;
     if (!P.pagina) return nada(P.vazio, qd.pronta ? subLista(qd) : 'Os sensores que você escolher.');
-    // 1.89.0 (o dono: "você pode montar dados ficticios, para a prévia é o melhor do que só dizer que não tem nada")
-    const aviso = P.exemplo ? `<p class="qp-exemplo">${ic('info', 'ic-s')}<span>Exemplo: ainda não há nada para mostrar.</span></p>` : '';
-    return aviso + cartaoPrevia(P.pagina);
+    // 1.89.0 (o dono: "você pode montar dados ficticios, para a prévia é o melhor do que só dizer que não tem nada"); 1.119.0
+    // (o dono, com o print do Novo quadro: "Tira aquele texto: exemplo ainda não há nada"): o exemplo sem o aviso em cima; o
+    // corpo leva a classe .exemplo (previaExemplo)
+    return cartaoPrevia(P.pagina);
   }
+  const previaExemplo = () => !!(S.qd && !FIXOS_CR.includes(S.qd.pronta) && S.qdPrev && S.qdPrev.de === S.qd && S.qdPrev.exemplo && S.qdPrev.pagina && !S.qdPrev.erro);
   const previaLendo = () => !!(S.qdPrev && S.qdPrev.de === S.qd && S.qdPrev.lendo && (S.qdPrev.pagina || S.qdPrev.vazio));
   function pintarPrevia() {
     const box = document.getElementById('qd-previa-corpo');
@@ -1626,11 +1628,12 @@
     const jn = box.closest('.janela'), antes = box.offsetHeight, acima = !!jn && box.getBoundingClientRect().top < jn.getBoundingClientRect().top;
     box.innerHTML = previaCorpo();
     box.classList.toggle('lendo', previaLendo());
+    box.classList.toggle('exemplo', previaExemplo());
     if (acima && box.offsetHeight !== antes) jn.scrollTop += box.offsetHeight - antes;
   }
   // o campo Prévia (o corpo é inert: só para ver; o Tab e o toque passam por ele)
   const campoPrevia = () => `<div class="campo qd-previa" id="qd-previa" data-sem-valor>${tituloLinha('eye', 'Prévia')}
-      <div class="qp-corpo${previaLendo() ? ' lendo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div>`;
+      <div class="qp-corpo${previaLendo() ? ' lendo' : ''}${previaExemplo() ? ' exemplo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div>`;
   // 1.54.0: o editor de uma lista do Quadro, na janela
   function editorQuadro(e) {
     const Q = e.quadro, qd = S.qd, blocos = comBlocos(e);
@@ -2197,6 +2200,11 @@
       fecharNovo(true);
       toast(`Salvo no ${N.nome}`);
       if (naAgora()) carregarAgora(true);  // 1.105.0: o Hoje nos apps já com o que acabou de entrar
+    } else if (d.novo === 'adicionado') {
+      // 1.119.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): o Adicionar e abrir outro do
+      // app gravou um e a janela dele ficou aberta, limpa, para o próximo: o aviso e o Hoje de novo, sem fechar o quadro
+      toast(`Adicionado no ${N.nome}`);
+      if (naAgora()) carregarAgora(true);
     } else if (d.novo === 'fechou') {
       fecharNovo(d.erro === 'tipo');
       if (d.erro === 'tipo') toast(`O ${N.nome} não tem esse cadastro. Atualize o app.`);

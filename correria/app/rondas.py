@@ -76,6 +76,12 @@ RONDAS = {
             _e("acabando", "Consumíveis", "Acabando", "inventario", "InventarIA", "inventario_buscar_itens", "Quer pôr na lista algum consumível que está acabando?",
                "Use inventario_buscar_itens com acaba_em_dias 15 e conte os consumíveis que acabam até lá (o nome e o dia; os que já acabaram também; se nenhum, diga que não há).",
                so_com="consumiveis", se_tem=True),
+            # 1.119.0 (o dono: "Gostei das sugestões pode iniciar o trabalho do amei ali"; "Amados e odiados… eu poder odiar uma
+            # marca um produto para nunca sugerir"): os amados do InventarIA 1.178.0, para repor o que a casa gosta, e os odiados, que
+            # nunca entram na lista
+            _e("amados", "Consumíveis", "Amados", "inventario", "InventarIA", "inventario_amados_e_odiados", "Quer pôr na lista algum dos amados?",
+               "Use inventario_amados_e_odiados e conte os consumíveis amados (o nome e o porquê), sem os arquivados; diga também as marcas e os produtos odiados, que não entram na lista (se nenhum amado, diga que não há).",
+               so_com="consumiveis", se_tem=True),
             _e("ofertas", "Ofertas", "Ofertas", "economia", "EconomIA", "economia_ofertas", "Quer aproveitar alguma dessas ofertas?",
                "Use economia_ofertas e conte as 5 de maior desconto (o produto, a loja e o preço).", se_tem=True),
             _e("roteiro", "Onde comprar", "Roteiro", "economia", "EconomIA", "economia_roteiro", "Vai comprar nessa loja?",
