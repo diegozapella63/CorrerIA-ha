@@ -1,0 +1,14 @@
+#!/bin/bash
+# NavegIA: prepara (as opções, as senhas, a codificação, o endereço da casa, o Chrome) e liga tudo pelo supervisord do
+# neko: a tela virtual (X), o som (PulseAudio), o Chrome, o neko e o porteiro (o ingress).
+set -euo pipefail
+mkdir -p /data/chrome
+eval "$(python3 /opt/navegia/porteiro.py preparar)"
+# a placa da Intel: o usuário do neko entra no grupo dela (o número do /dev/dri/renderD* do servidor)
+if [[ -n "${NAVEGIA_VAAPI:-}" ]]; then
+  RENDER_GID="$(stat -c %g "$NAVEGIA_VAAPI")" /usr/bin/add-render-group.sh || echo "NavegIA: não consegui pôr o neko no grupo da placa" >&2
+fi
+# o perfil do Chrome (o login do Google fica): do usuário do neko, sem a trava de outro contêiner
+rm -f /data/chrome/SingletonLock /data/chrome/SingletonSocket /data/chrome/SingletonCookie
+chown -R neko:neko /data/chrome
+exec /usr/bin/supervisord -c /etc/neko/supervisord.conf
