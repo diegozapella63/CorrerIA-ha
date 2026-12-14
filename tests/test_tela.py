@@ -4601,6 +4601,8 @@ def _yt_embutido(self):
     # o Saiba mais da chave e o do Chrome virtual
     self.pg.click('#yt [data-a="yt-saiba"][data-v="chave"]')
     self.assertIn("YouTube Data API v3", self.texto("#yt .yt-saiba"))
+    self.assertIn("Restrições de API", self.texto("#yt .yt-saiba"), "1.130.0: os mesmos passos do cartão")
+    self.assertIn("fora da Tela cheia, e toque em Salvar e testar.", self.texto("#yt .yt-saiba"))
     self.pg.click('#yt [data-a="yt-saiba"][data-v="nv"]')
     self.assertIn("Configurações › Opções › Tela cheia", self.texto("#yt .yt-saiba"))
     self.assertIn("Netflix, Prime Video e Disney+ não tocam nele", self.texto("#yt .yt-saiba"))
@@ -4889,6 +4891,8 @@ def _yt_opcoes_e_chave(self):
     self.opcoes("apps")
     self.pg.wait_for_selector("#youtube #f-yt-chave")
     self.assertEqual(self.pg.locator("#youtube .status").count(), 0)
+    self.assertEqual(self.pg.locator("#youtube .yt-como").count(), 0, "sem a chave, os passos abertos, sem a dobra")
+    self.assertIn("Cole aqui e toque em Salvar e testar.", self.texto("#youtube .yt-saiba"))
     self.pg.fill("#f-yt-chave", "errada" + "x" * 20)
     self.pg.click('[data-a="yt-chave-salvar"]')
     self.aviso("A chave do YouTube não vale. Confira em Configurações › Integrações › YouTube.")
@@ -4898,6 +4902,23 @@ def _yt_opcoes_e_chave(self):
     self.aviso("Chave do YouTube funcionando")
     self.pg.wait_for_selector("#youtube .status")
     self.assertEqual(self.texto("#youtube .status"), f"Chave ••••{YT_CHAVE[-4:]} · funcionando")
+    # 1.130.0 (o dono: «colocar aqui igual os outros, orientações e links para criação da chave»): com a chave, os passos
+    # numa dobra fechada, com os mesmos links; aberta, continua aberta quando a tela se redesenha
+    self.assertEqual(self.texto("#youtube .yt-como summary"), "Como criar outra chave")
+    self.assertFalse(self.pg.eval_on_selector("#youtube .yt-como", "d => d.open"), "fechada com a chave")
+    self.pg.click("#youtube .yt-como summary")
+    passos = self.texto("#youtube .yt-como .yt-saiba")
+    for t in ("10.000 unidades por dia", "cada busca gasta 100", "o mesmo do Gemini Notebook", "Criar credenciais › Chave de API",
+              "Editar chave de API › Restrições de API", "A restrição de aplicativo não precisa.", "Cole aqui e toque em Salvar e testar."):
+        self.assertIn(t, passos)
+    links = self.pg.eval_on_selector_all("#youtube .yt-como a", "els => els.map(a => [a.textContent, a.href, a.target])")
+    self.assertEqual(links, [["Google Cloud", "https://console.cloud.google.com/projectcreate", "_blank"],
+                             ["YouTube Data API v3", "https://console.cloud.google.com/apis/library/youtube.googleapis.com", "_blank"],
+                             ["Credenciais", "https://console.cloud.google.com/apis/credentials", "_blank"]])
+    self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+    self.pg.wait_for_timeout(200)
+    self.assertTrue(self.pg.eval_on_selector("#youtube .yt-como", "d => d.open"), "aberta, continua aberta")
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
     self.assertEqual(self.pg.input_value("#f-yt-chave"), "")
     self.assertNotIn(YT_CHAVE, self.pg.content(), "a chave nunca volta para a tela")
     self.assertEqual(S.ler_config()["youtube_chave"], YT_CHAVE)
@@ -4986,7 +5007,7 @@ def _nb_cartao(self):
     """1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA, sei que ele ainda não lê as coisas de lá, mas uma hora
     vai"): Integrações › Gemini Notebook, a 390 e a 1280 px, contra um Google de mentira. Desligado de início; ligado, os
     passos (o «Em produção» e o notebook.google.com), o cliente (só o fim volta), o Entrar com o Google, o endereço do fim
-    colado, o notebook, o plano, as chaves, o cheio com o Criar notebook novo, os Últimos envios, a novidade e o Desconectar."""
+    colado, o notebook, as chaves (1.130.0: sem o plano), o cheio com o Criar notebook novo, os Últimos envios, a novidade e o Desconectar."""
     from tests.test_notebook import GoogleFalso, CID, SEGREDO
     from tests.base import pasta_temp
     import notebook as N
@@ -5009,8 +5030,9 @@ def _nb_cartao(self):
     self.aviso("Gemini Notebook ligado")
     self.pg.wait_for_selector("#f-nb-id")
     passos = self.texto("#notebook .yt-saiba")
-    for t in ("notebook.google.com", "Em produção", "7 dias", "App para computador"):
-        self.assertIn(t, passos)
+    for t in ("notebook.google.com", "Em produção", "7 dias", "App para computador", "não Aplicativo da Web", "não o do Home Assistant",
+              "Se aparecer redirect_uri_mismatch: crie outro ID do cliente, do tipo App para computador, e cole o ID e a chave novos."):
+        self.assertIn(t, passos)  # 1.127.0: o cliente da Web dá «Erro 400: redirect_uri_mismatch»
     self.pg.click('[data-a="nb-cliente"]')
     self.aviso("Cole o ID e a chave secreta do cliente.")
     self.pg.fill("#f-nb-id", CID)
@@ -5019,6 +5041,8 @@ def _nb_cartao(self):
     self.aviso("Cliente salvo")
     self.pg.wait_for_selector("#f-nb-end")
     self.assertEqual(self.texto("#notebook .status"), "Cliente ••••.com · falta entrar com o Google")
+    self.assertIn("Se aparecer redirect_uri_mismatch: o cliente não é do tipo App para computador. Toque em Apagar o cliente",
+                  self.texto("#notebook .yt-saiba"), "1.127.0: na hora de entrar, o que fazer com o erro do cliente da Web")
     for larg in (390, 320):
         self.pg.set_viewport_size({"width": larg, "height": 900})
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{larg} px: nada sai da tela")
@@ -5039,25 +5063,25 @@ def _nb_cartao(self):
     self.pg.click('[data-a="nb-concluir"]')
     self.aviso("Gemini Notebook conectado")
     self.pg.wait_for_selector('#notebook [data-a="nb-desconectar"]')
-    self.assertEqual(self.texto("#notebook .status"), "Conectado · Casa · 0 de 50 fontes")
+    self.assertEqual(self.texto("#notebook .status"), "Conectado · Casa · 0 fontes")
     for segredo in (SEGREDO, "rt-inventado-1", "at-1", CID):
         self.assertNotIn(segredo, self.pg.content(), "nenhum segredo na tela")
-    # o plano e as chaves
-    self.pg.click('[data-a="nb-plano"][data-v="plus"]')
-    self.pg.wait_for_selector('[data-a="nb-plano"][data-v="plus"][aria-checked="true"]')
-    self.assertEqual(self.texto("#notebook .status"), "Conectado · Casa · 0 de 100 fontes")
+    # as chaves (1.130.0: o Plano do Google saiu, nada de botões que parecem comprar)
+    self.assertEqual(self.pg.locator('#nb-plano, [data-a="nb-plano"]').count(), 0)
+    self.assertNotIn("Plano do Google", self.texto("#notebook"))
     self.pg.click('[data-a="nb-enviar"][data-v="resumo"]')
     self.pg.wait_for_selector('[data-a="nb-enviar"][data-v="resumo"][aria-checked="false"]')
     self.assertFalse(nb.enviar_on("resumo"))
     # um envio, a novidade do Google e o cheio
     nb.mandar("Ideias para o fim de semana", "Parque com o Rex.", origem="memoria/b-7f3a-20261213")
-    nb.plano("gratuito")
-    nb.mudar(fontes=50, novidades=["notebooks.query"])
+    nb.mudar(fontes=50, cheio_em=50, novidades=["notebooks.query"])
     self.recarregar()
     self.pg.wait_for_selector("#ch-txt")
     self.opcoes()
     self.pg.wait_for_selector("#notebook .status.erro")
-    self.assertEqual(self.texto("#notebook .status.erro"), N.CHEIO)
+    self.assertEqual(self.texto("#notebook .status.erro"),
+                     "O notebook está cheio com 50 fontes: apague fontes antigas em notebook.google.com ou crie um notebook novo.")
+    self.assertEqual(self.texto("#notebook .status"), "Conectado · Casa · 50 fontes")
     self.assertEqual(self.texto("#nb-novidade"), N.NOVIDADE)
     self.pg.click("#notebook .nb-ult summary")
     self.assertIn("Ideias para o fim de semana", self.texto("#notebook .nb-ult li"))
@@ -5075,7 +5099,7 @@ def _nb_cartao(self):
     self.pg.set_viewport_size({"width": 390, "height": 900})
     self.pg.click('[data-a="nb-criar"][data-v="Casa 2"]')
     self.aviso("Notebook «Casa 2» criado")
-    self.pg.wait_for_function("() => document.querySelector('#notebook .status').textContent === 'Conectado · Casa 2 · 0 de 50 fontes'")
+    self.pg.wait_for_function("() => document.querySelector('#notebook .status').textContent === 'Conectado · Casa 2 · 0 fontes'")
     self.assertTrue(self.pg.evaluate("document.querySelector('#notebook .nb-ult').open"), "os Últimos envios lembram que estavam abertos")
     self.pg.locator("#notebook").screenshot(path=_yt_print("correria-notebook-390.png"))
     # trocar de notebook

@@ -1528,7 +1528,7 @@
       ${y.chave ? `<div class="status">Chave ${esc(y.chave)} · funcionando</div>` : ''}
       <div class="campo">${rotulo('f-yt-chave', 'key', 'Chave da API do YouTube')}
         <input id="f-yt-chave" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${y.chave ? esc(y.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
-      ${y.chave ? '' : SAIBA.chave().replace('<li>Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia.</li>', '<li>Cole a chave aqui.</li>')}
+      ${y.chave ? `<details class="uso-ult yt-como"${S.ytComoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('key', 'ic-s')}Como criar outra chave</summary>${SAIBA.chave(true)}</details>` : SAIBA.chave(true)}
       <div class="dados-acoes${y.chave ? ' dois' : ''}">${y.chave ? `<button class="btn perigo" data-a="yt-chave-apagar">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="yt-chave-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
   /* 1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA, sei que ele ainda não lê as coisas de lá, mas uma hora
@@ -1541,7 +1541,8 @@
       <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>
       <li>No ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')}, crie um projeto e ative a <b>API do Gemini Notebook</b> nele.</li>
       <li>Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b> (sem verificar, para uso próprio). Em <b>Teste</b>, o Google desliga o acesso em 7 dias.</li>
-      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> do tipo <b>App para computador</b> e cole aqui o ID e a chave secreta.</li></ol></div>`;
+      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> do tipo <b>App para computador</b> (não <b>Aplicativo da Web</b>: com ele o Google responde redirect_uri_mismatch); um cliente novo, não o do Home Assistant. Cole aqui o ID e a chave secreta.</li></ol>
+      <p>Se aparecer <b>redirect_uri_mismatch</b>: crie outro ID do cliente, do tipo <b>App para computador</b>, e cole o ID e a chave novos.</p></div>`;
   function cardNotebook(e) {
     const n = e.notebook || {}, on = !!n.ligado;
     // 1.124.0: o aberto de agora, na hora de redesenhar (o toggle chega depois: redesenhar antes dele fechava os Últimos envios)
@@ -1561,7 +1562,8 @@
     if (!n.conectado) {
       return `<div class="status manual">Cliente ${esc(n.cliente)} · falta entrar com o Google</div>
         <div class="yt-saiba"><ol><li>Toque em <b>Entrar com o Google</b>, escolha a conta e toque em <b>Continuar</b>.</li>
-          <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol></div>
+          <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol>
+          <p>Se aparecer <b>redirect_uri_mismatch</b>: o cliente não é do tipo App para computador. Toque em <b>Apagar o cliente</b>, crie outro ID do cliente, do tipo <b>App para computador</b>, e cole o ID e a chave novos.</p></div>
         <div class="campo">${rotulo('f-nb-end', 'link', 'Endereço do fim')}<input id="f-nb-end" class="inp" type="text" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1…"></div>
         ${n.erro ? `<div class="status erro">${esc(n.erro)}</div>` : ''}
         <div class="dados-acoes dois"><button class="btn out" data-a="nb-login">${ic('external-link', 'ic-s')}Entrar com o Google</button><button class="btn pri" data-a="nb-concluir">${ic('check', 'ic-s')}Concluir</button></div>
@@ -1575,20 +1577,19 @@
       return `<div class="status">Conectado · escolha o notebook</div>${lista}
         <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('refresh', 'ic-s')}Ver os meus</button><button class="btn nova" data-a="nb-criar" data-v="Casa">${ic('plus', 'ic-s')}Criar notebook</button></div>`;
     }
-    const plano = `<div class="campo" id="nb-plano">${tituloLinha('layers', 'Plano do Google')}
-        <div class="chips-tempo" role="radiogroup" aria-label="Plano do Google">${(n.planos || []).map(p => `<button role="radio" aria-checked="${p.id === n.plano}" class="chip${p.id === n.plano ? ' on' : ''}" data-a="nb-plano" data-v="${esc(p.id)}">${esc(p.nome)} · ${p.limite}</button>`).join('')}</div></div>`;
     const sw = (k, icone, t, sub) => `<div class="linha-sw" id="nb-${k}"><div>${tituloLinha(icone, t)}<span>${sub}</span></div>
         <button class="sw${n.enviar && n.enviar[k] ? ' on' : ''}" data-a="nb-enviar" data-v="${k}" role="switch" aria-checked="${!!(n.enviar && n.enviar[k])}" aria-label="${t}"></button></div>`;
     const ult = (n.ultimos || []).map(u => `<li><b>${esc(u.titulo)}</b>${u.estado === 'erro' ? `<span class="r-erro">${NB_ESTADO.erro}</span>` : `<span>${NB_ESTADO[u.estado] || ''}</span>`}
         <span class="t">${esc(NB_ORIGEM(u.origem))} · ${esc(quandoCurto(u.em))}</span>${u.estado === 'erro' && u.motivo ? `<span class="uso-motivo">${esc(u.motivo)}</span>` : ''}</li>`).join('');
     const novo = `Casa ${Math.max(2, (S.nbLista || []).length + 1)}`;
-    return `<div class="status">Conectado · ${esc(nb.nome)} · ${n.fontes} de ${n.limite} fontes</div>
-      ${n.cheio ? `<div class="status erro">O notebook está cheio: apague fontes antigas em notebook.google.com ou crie um notebook novo.</div>`
-        : n.aviso ? `<div class="status manual">Quase cheio: ${n.limite - n.fontes} fontes livres.</div>` : ''}
+    /* 1.130.0 (o dono: «não faz sentido deixar clicar, e não faz sentido ter em forma de botão que confunde»): sem o Plano do
+       Google; quem diz que está cheio é o Google, e o cartão diz com quantas fontes foi */
+    return `<div class="status">Conectado · ${esc(nb.nome)} · ${n.fontes} ${n.fontes === 1 ? 'fonte' : 'fontes'}</div>
+      ${n.cheio ? `<div class="status erro">O notebook está cheio com ${n.cheio_em} ${n.cheio_em === 1 ? 'fonte' : 'fontes'}: apague fontes antigas em notebook.google.com ou crie um notebook novo.</div>` : ''}
       ${n.aviso_novidade ? `<div class="status manual" id="nb-novidade">${esc(n.aviso_novidade)}</div>` : ''}
       ${n.erro ? `<div class="status erro">${esc(n.erro)}</div>` : ''}
       ${n.cheio ? `<div class="dados-acoes"><button class="btn nova" data-a="nb-criar" data-v="${esc(novo)}">${ic('plus', 'ic-s')}Criar notebook novo</button></div>` : ''}
-      ${lista}${plano}
+      ${lista}
       ${sw('resumo', 'calendar-days', 'Resumo do mês', 'No dia 1, às 6 h, uma fonte com o mês que passou nos apps ligados.')}
       ${sw('guardar', 'chat', 'Guardar pela Conversa', 'Quando você pede, como "guarda isso no notebook".')}
       ${sw('pasta', 'inbox', 'O que os apps mandam', 'O que você manda ao notebook dentro de cada app, como os blocos do MemorIA.')}
@@ -2584,11 +2585,14 @@
   }
   const YT_ERRO = { 100: 'Este vídeo não existe mais ou é privado.', 2: 'Este vídeo não abriu aqui.', 5: 'Este vídeo não abriu aqui.' };
   const SAIBA = {
-    chave: () => `<div class="yt-saiba"><p>A chave é grátis e dá umas 100 buscas por dia:</p><ol>
-      <li>Entre no ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')} com a sua conta do Google e crie um projeto (qualquer nome).</li>
+    /* 1.130.0 (o dono: «colocar aqui igual os outros, orientações e links para criação da chave»): os mesmos passos no cartão
+       (aqui) e no Saiba mais da Tela cheia */
+    chave: aqui => `<div class="yt-saiba"><p>A chave é grátis. A cota é de 10.000 unidades por dia e cada busca gasta 100: umas 100 buscas por dia.</p><ol>
+      <li>Entre no ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')} com a sua conta do Google e crie um projeto (qualquer nome; pode ser o mesmo do Gemini Notebook).</li>
       <li>Ative a ${site('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3')} nele.</li>
-      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie uma <b>chave de API</b> e restrinja à YouTube Data API v3.</li>
-      <li>Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia.</li></ol></div>`,
+      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, toque em <b>Criar credenciais › Chave de API</b>.</li>
+      <li>Em <b>Editar chave de API › Restrições de API</b>, escolha só a <b>YouTube Data API v3</b> e salve. A restrição de aplicativo não precisa.</li>
+      <li>${aqui ? 'Cole aqui e toque em <b>Salvar e testar</b>.' : 'Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia, e toque em <b>Salvar e testar</b>.'}</li></ol></div>`,
     nv: () => `<div class="yt-saiba"><p>O Chrome virtual é um Chrome inteiro no servidor do Home Assistant, dentro do CorrerIA,
       com o YouTube de verdade (a sua conta, as inscrições, o mouse e o teclado daqui).</p><ol>
       <li>Fora da Tela cheia, abra <b>Configurações › Opções › Tela cheia</b>.</li>
@@ -4006,8 +4010,6 @@
     } else if (a === 'nb-criar') {
       el.disabled = true;
       if (await acao('notebook/criar', { nome: el.dataset.v || 'Casa' }, `Notebook «${el.dataset.v || 'Casa'}» criado`)) { S.nbLista = null; render(); } else el.disabled = false;
-    } else if (a === 'nb-plano') {
-      await acao('notebook/plano', { plano: el.dataset.v });
     } else if (a === 'nb-enviar') {
       const k = el.dataset.v, on = !!(S.e.notebook && S.e.notebook.enviar && S.e.notebook.enviar[k]);
       await acao('notebook/enviar', { item: k, on: !on });
@@ -4294,6 +4296,7 @@
     if (ev.target.classList.contains('mudancas')) S.mudAberto = ev.target.open;
     else if (ev.target.classList.contains('ronda-ult')) S.rondaUltAberta = ev.target.open;
     else if (ev.target.classList.contains('nb-ult')) S.nbAberto = ev.target.open;  // 1.123.0: os Últimos envios do Gemini Notebook
+    else if (ev.target.classList.contains('yt-como')) S.ytComoAberto = ev.target.open;  // 1.130.0: o Como criar outra chave do YouTube
     else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
   }, true);
   document.addEventListener('input', ev => {

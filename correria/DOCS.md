@@ -56,6 +56,16 @@ O CorrerIA abre na **Conversa**. Numa tela grande (1100 px ou mais), com a Crono
 
 **YouTube na Tela cheia** (com a CronologIA 1.97.0 ou mais nova): ligue em **Configurações › Opções › Tela cheia › YouTube**. Na Tela cheia, o botão **YouTube** (no alto do painel, com a CronologIA que já tem o botão; antes disso, no alto da Conversa) abre o YouTube no lugar da Conversa. Cole o link no campo (de um vídeo, de um Shorts, de uma playlist ou do youtu.be; o tempo do link vale) e toque em **Abrir**, ou escolha um dos **Recentes** (o X tira da lista). Para procurar pelo nome, falta a chave grátis do YouTube: em **Configurações › Integrações › YouTube**, o passo a passo (um projeto no Google Cloud, a YouTube Data API v3 ativada e uma chave de API); **Salvar e testar** confere com o YouTube antes de guardar, e só o fim da chave aparece depois. A chave dá umas 100 buscas por dia; colar o link funciona sempre, sem ela. É o player normal do YouTube (com a conta do Google do navegador da TV, o Premium e o histórico); o botão de tela toda do próprio player funciona quando o navegador deixa, e o **Ampliar** do alto põe o vídeo na tela toda do CorrerIA (o **Voltar**, apagadinho no canto, o **Esc** e o Voltar do navegador voltam). Um vídeo que o dono não deixa tocar fora do YouTube mostra o **Assistir no YouTube**, que abre o vídeo numa aba nova. O **Fixar** (o alfinete) deixa o YouTube aberto, também quando a Tela cheia abre de novo; sem ele, abrir a Conversa fecha o YouTube e abrir o YouTube recolhe a Conversa (com um dos dois fixado, ficam os dois: o YouTube em cima e a Conversa embaixo). A IA também abre: «põe receita de pão no YouTube», «abre o YouTube», pela voz, pelo **Pedir algo** ou pela Conversa.
 
+**A chave do YouTube** (Configurações › Integrações › YouTube; sem ela, colar o link funciona do mesmo jeito): é grátis. A cota é de 10.000 unidades por dia e cada busca gasta 100, umas 100 buscas por dia.
+
+1. No [Google Cloud](https://console.cloud.google.com/projectcreate), crie um projeto (qualquer nome; pode ser o mesmo do Gemini Notebook).
+2. Ative a [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) nele.
+3. Em [Credenciais](https://console.cloud.google.com/apis/credentials), toque em **Criar credenciais › Chave de API**.
+4. Em **Editar chave de API › Restrições de API**, escolha só a **YouTube Data API v3** e salve. A restrição de aplicativo não precisa.
+5. Cole no cartão e toque em **Salvar e testar**.
+
+Com a chave salva, os passos ficam na dobra **Como criar outra chave**; o **Saiba mais** da Tela cheia mostra os mesmos.
+
 **Chrome virtual** (só nos computadores Intel/AMD): um Chrome inteiro rodando dentro do CorrerIA, no servidor do Home Assistant, mostrado na Tela cheia pelo mesmo lugar do YouTube, com o mouse, o teclado e o som daqui. Serve para o YouTube de verdade (as inscrições, os comentários, o login uma vez só e ele fica). Ligue em **Configurações › Opções › Tela cheia › Chrome virtual**, embaixo do YouTube: começa desligado e, desligado, nada dele roda. Ligado, o YouTube passa a mostrar a escolha **Embutido** ou **Chrome virtual**, e o aparelho lembra a escolha. Escolhido o Chrome virtual, o CorrerIA liga o Chrome (aparece **Ligando o Chrome virtual…**, uns segundos na primeira vez) e desliga sozinho depois de 20 minutos sem ninguém vendo. A senha do Google você digita lá dentro, no próprio Chrome: o CorrerIA não vê nem guarda (o perfil do Chrome fica em `/data/chrome`, só do CorrerIA, e vai no backup do Home Assistant, sem o cache). Com a placa de vídeo da Intel, ela codifica o vídeo (o log do CorrerIA diz **codificação: Intel**); sem ela, o processador. Netflix, Prime Video e Disney+ não tocam nele: o vídeo protegido (DRM) desses serviços não passa. O Chrome virtual usa o [neko](https://github.com/m1k1o/neko) (Apache-2.0).
 
 **A porta do Chrome virtual**: o vídeo vem do servidor direto para a TV pela porta **52000** (UDP; quando o UDP não passa, TCP), só na rede de casa. Não encaminhe essa porta no roteador e não mude o número dela em **Configurações › Aplicativos › CorrerIA › Configuração › Rede**: o CorrerIA avisa o Chrome desse número, e outro número deixa a tela preta. A tela, o teclado e o mouse vão pelo próprio CorrerIA (o painel do Home Assistant).
@@ -135,9 +145,11 @@ Google.
 1. Abra o [notebook.google.com](https://notebook.google.com) uma vez com a conta (sem isso, o Google responde «conta não encontrada»).
 2. No [Google Cloud](https://console.cloud.google.com/projectcreate), crie um projeto e ative a **API do Gemini Notebook** nele.
 3. Em **Público-alvo**, deixe o app **Em produção** (sem verificar, para uso próprio). Em **Teste**, o Google desliga o acesso em 7 dias.
-4. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo **App para computador** e cole o ID e a chave secreta no cartão.
+4. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo **App para computador** (não **Aplicativo da Web**: com ele o Google responde «redirect_uri_mismatch»); um cliente novo, não o do Home Assistant. Cole o ID e a chave secreta no cartão.
 5. Toque em **Entrar com o Google**, escolha a conta e toque em **Continuar**. No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com `http://127.0.0.1`), cole em **Endereço do fim** e toque em **Concluir**.
-6. Escolha o notebook (o único da conta já fica escolhido) ou toque em **Criar notebook** («Casa»), e o **Plano do Google** (Gratuito 50, Plus 100, Pro 300 ou Ultra 600 fontes por notebook).
+6. Escolha o notebook (o único da conta já fica escolhido) ou toque em **Criar notebook** («Casa»).
+
+Se aparecer **redirect_uri_mismatch**: crie outro ID do cliente, do tipo **App para computador**, e cole o ID e a chave novos (no cartão, **Apagar o cliente** e depois o novo; o login do cliente velho sai junto).
 
 **O que vai** (cada um com a chave no cartão):
 
@@ -145,9 +157,10 @@ Google.
 - **Guardar pela Conversa**: quando você pede («guarda isso no notebook»), a IA usa a ferramenta `notebook_guardar`. Ela só aparece com o notebook conectado.
 - **O que os apps mandam**: dentro de cada app, o «Mandar ao Gemini Notebook» (o MemorIA primeiro) deixa o arquivo na pasta dele, e o CorrerIA manda em até um minuto.
 
-O mesmo texto com o mesmo título nunca vai duas vezes. Com 80% das fontes, o cartão avisa; no limite, nada mais vai e
-aparece «O notebook está cheio: apague fontes antigas em notebook.google.com ou crie um notebook novo», com o **Criar
-notebook novo**. Nada de um app ou de uma opção desligada vai, e nunca o IMEI, o número de série nem um telefone. O
+O mesmo texto com o mesmo título nunca vai duas vezes. Quem diz que o notebook está cheio é o Google (cada plano dele tem um
+limite de fontes): aí o cartão mostra «O notebook está cheio com 50 fontes: apague fontes antigas em notebook.google.com ou
+crie um notebook novo», com o **Criar notebook novo**, e o que os apps mandam espera na pasta (tenta de novo a cada meia
+hora); depois de apagar fontes, o primeiro envio que der certo tira o aviso. Nada de um app ou de uma opção desligada vai, e nunca o IMEI, o número de série nem um telefone. O
 login (o ID e a chave do cliente e o acesso do Google) fica só em `/data/notebook.json`, fora do backup do CorrerIA: num
 backup restaurado, entre com o Google de novo.
 

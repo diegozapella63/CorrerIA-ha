@@ -11,8 +11,9 @@ no /data (600), e da tela só volta o fim (••••1234).
 O que vai: o Resumo do mês (dia 1, às 6 h), o `notebook_guardar` da Conversa e os arquivos que os apps deixam na pasta de
 entrada deles (`share/<app>/notebook/entrada/<slug>.md|.pdf|.jpg|.png`, com o `<slug>.json` opcional {titulo, app,
 pedido_em}); o estado vai para `share/correria/notebook/estado.json` (o contrato no CONTRATO.md). O mesmo conteúdo com o
-mesmo título nunca vai duas vezes (sha256), as criações respeitam 20 por minuto e o 429, e no limite de fontes do plano
-nada mais vai. Só biblioteca padrão."""
+mesmo título nunca vai duas vezes (sha256), as criações respeitam 20 por minuto e o 429, e quem diz que o notebook está
+cheio é o Google (1.130.0: o cartão guarda com quantas fontes foi, o cheio_em, e o próximo envio que der certo tira). Só
+biblioteca padrão."""
 import glob
 import hashlib
 import json
@@ -34,9 +35,12 @@ TOKEN = "https://oauth2.googleapis.com/token"
 ESCOPO = "https://www.googleapis.com/auth/notebook"
 RETORNO = "http://127.0.0.1:8765"  # o retorno no próprio aparelho (cliente «App para computador»): a página não abre, e tudo bem
 
-PLANOS = {"gratuito": 50, "plus": 100, "pro": 300, "ultra": 600}  # as fontes por notebook de cada plano
-NOME_PLANO = {"gratuito": "Gratuito", "plus": "Plus", "pro": "Pro", "ultra": "Ultra"}
-AVISO = 0.8  # aos 80% do limite, o cartão avisa
+# 1.130.0: o cheio, como o Google diz quando recusa uma fonte nova (um 400 de precondição ou de argumento, sobre as fontes e
+# o limite delas); o 429 continua sendo o espere e tente de novo. Cheio, a pasta tenta de novo a cada meia hora.
+CHEIO_STATUS = ("FAILED_PRECONDITION", "INVALID_ARGUMENT")
+CHEIO_RE = re.compile(r"\bsources?\b", re.I)
+LIMITE_RE = re.compile(r"\b(limit|maximum|max|too many|exceed\w*|full)\b", re.I)
+CHEIO_DE_NOVO = 1800
 # os métodos que a API tem hoje; um novo (ler, perguntar, apagar…) aparece no cartão
 CONHECIDOS = frozenset({"notebooks.create", "notebooks.get", "notebooks.list", "notebooks.patch",
                         "notebooks.sources.create", "notebooks.sources.get", "notebooks.sources.list", "notebooks.sources.upload"})
@@ -56,6 +60,13 @@ CHEIO = "O notebook está cheio: apague fontes antigas em notebook.google.com ou
 
 class ErroNotebook(ValueError):
     """Uma falha com a frase para a pessoa (um ValueError: o servidor responde 400 com ela, e a ferramenta devolve como erro)."""
+
+
+class ErroCheio(ErroNotebook):
+    """1.130.0: o Google recusou a fonte nova porque o notebook está cheio."""
+
+    def __init__(self):
+        super().__init__(CHEIO)
 
 
 class ErroDeNovo(ErroNotebook):
@@ -150,6 +161,7 @@ class Notebook:
             return {}
 
     def gravar(self, d):
+        d.pop("plano", None)  # 1.130.0: o Plano do Google saiu; o de antes some na próxima gravação
         _gravar(self.arquivo, json.dumps(d, ensure_ascii=False))
 
     def mudar(self, **k):
@@ -173,19 +185,14 @@ class Notebook:
         d = self.ler() if d is None else d
         return (d.get("enviar") or {}).get(item, True) is not False
 
-    def limite(self, d=None):
-        d = self.ler() if d is None else d
-        return PLANOS.get(d.get("plano") or "gratuito", 50)
-
     def publico(self):
         """O que a tela vê (sem os segredos, só o fim)."""
         d = self.ler()
-        lim, usadas = self.limite(d), int(d.get("fontes") or 0)
+        usadas, cheio_em = int(d.get("fontes") or 0), int(d.get("cheio_em") or 0)
         nb = d.get("notebook") or {}
         return {"cliente": fim(d.get("client_id")), "tem_segredo": bool(d.get("client_secret")), "conectado": self.conectado(d),
-                "notebook": {"id": nb.get("id") or "", "nome": nb.get("nome") or ""}, "plano": d.get("plano") or "gratuito",
-                "planos": [{"id": k, "nome": NOME_PLANO[k], "limite": v} for k, v in PLANOS.items()],
-                "limite": lim, "fontes": usadas, "aviso": usadas >= lim * AVISO and usadas < lim, "cheio": usadas >= lim,
+                "notebook": {"id": nb.get("id") or "", "nome": nb.get("nome") or ""},
+                "fontes": usadas, "cheio": bool(cheio_em), "cheio_em": cheio_em,
                 "enviar": {k: self.enviar_on(k, d) for k in ("resumo", "guardar", "pasta")},
                 "ultimos": (d.get("ultimos") or [])[:10], "erro": d.get("erro") or "",
                 "novidades": sorted(d.get("novidades") or []), "aviso_novidade": NOVIDADE if d.get("novidades") else ""}
@@ -325,6 +332,9 @@ class Notebook:
                     raise ErroNotebook("O notebook não foi achado: ele foi apagado? Escolha outro ou crie um.") from e
                 if e.code >= 500:
                     raise ErroDeNovo(f"O Google não respondeu direito agora ({e.code}).") from e
+                msg = str(err.get("message") or "")
+                if e.code == 400 and err.get("status") in CHEIO_STATUS and CHEIO_RE.search(msg) and LIMITE_RE.search(msg):
+                    raise ErroCheio() from e
                 raise ErroNotebook(f"O Google recusou ({e.code}): {(err.get('message') or '')[:200]}".rstrip(": ")) from e
             except (urllib.error.URLError, OSError, ValueError) as e:
                 raise ErroDeNovo("Não consegui falar com o Google agora.") from e
@@ -349,7 +359,7 @@ class Notebook:
         nb = {"id": _id(r.get("name")), "nome": str(r.get("displayName") or r.get("display_name") or nome)}
         if not nb["id"]:
             raise ErroNotebook("O Google não devolveu o notebook criado.")
-        self.mudar(notebook=nb, fontes=0, erro="")
+        self.mudar(notebook=nb, fontes=0, erro="", cheio_em=0)
         self.escrever_estado()
         return nb
 
@@ -357,7 +367,7 @@ class Notebook:
         nb = next((n for n in self.notebooks() if n["id"] == nid), None)
         if not nb:
             raise ErroNotebook("Esse notebook não está mais na sua conta.")
-        self.mudar(notebook=nb, erro="")
+        self.mudar(notebook=nb, erro="", cheio_em=0)
         self.contar_fontes()
         return nb
 
@@ -377,12 +387,6 @@ class Notebook:
         self.mudar(fontes=n)
         self.escrever_estado()
         return n
-
-    def plano(self, plano):
-        if plano not in PLANOS:
-            raise ErroNotebook("Plano desconhecido.")
-        self.mudar(plano=plano)
-        self.escrever_estado()
 
     def ligar(self, item, on):
         if item not in ("resumo", "guardar", "pasta"):
@@ -436,19 +440,23 @@ class Notebook:
             d = self.ler()
             if not self.pronto(d):
                 raise ErroNotebook("O Gemini Notebook não está conectado, ou falta escolher o notebook.")
-            if int(d.get("fontes") or 0) >= self.limite(d):
-                raise ErroNotebook(CHEIO)
+            usadas = int(d.get("fontes") or 0)
             h = hashlib.sha256(bruto).hexdigest()
             if h in (d.get("hashes") or {}).get(titulo, []):
                 return self.anotar(titulo, origem, "repetido", "", "O mesmo conteúdo com o mesmo título já foi.")
             nid = d["notebook"]["id"]
         self._vez()
-        if texto:
-            r = self._pedir("POST", f"{self.api}/notebooks/{nid}/sources",
-                            {"display_name": titulo, "mime_type": "text/markdown", "text_content": {"content": conteudo}})
-        else:
-            q = urllib.parse.urlencode({"uploadType": "media", "source.displayName": titulo})
-            r = self._pedir("POST", f"{self.upload}/notebooks/{nid}/sources:upload?{q}", bruto=bruto, tipo=tipo)
+        try:
+            if texto:
+                r = self._pedir("POST", f"{self.api}/notebooks/{nid}/sources",
+                                {"display_name": titulo, "mime_type": "text/markdown", "text_content": {"content": conteudo}})
+            else:
+                q = urllib.parse.urlencode({"uploadType": "media", "source.displayName": titulo})
+                r = self._pedir("POST", f"{self.upload}/notebooks/{nid}/sources:upload?{q}", bruto=bruto, tipo=tipo)
+        except ErroCheio:  # 1.130.0: o Google disse que está cheio: com quantas fontes foi
+            self.mudar(cheio_em=max(1, usadas), cheio_tentou=self.agora())
+            self.escrever_estado()
+            raise
         sid = _id(r.get("name")) or _id((r.get("source") or {}).get("name"))
         estado = self._esperar(nid, sid) if sid else "ACTIVE"
         with self.trava:
@@ -457,6 +465,7 @@ class Notebook:
             hs[titulo] = (hs.get(titulo) or [])[-19:] + [h]
             d["hashes"] = dict(list(hs.items())[-2000:])
             d["fontes"] = int(d.get("fontes") or 0) + 1
+            d.pop("cheio_em", None)  # 1.130.0: deu certo (apagaram fontes, ou o plano cresceu): não está mais cheio
             self.gravar(d)
         if estado == "FAILED":
             return self.anotar(titulo, origem, "erro", sid, "O Google não conseguiu ler essa fonte.")
@@ -486,6 +495,9 @@ class Notebook:
         repetido, ou o que nunca vai dar) é apagado, o app guarda a cópia dele. Devolve quantos foram."""
         if not (self.pronto() and self.enviar_on("pasta")):
             return 0
+        d = self.ler()
+        if d.get("cheio_em") and self.agora() - float(d.get("cheio_tentou") or 0) < CHEIO_DE_NOVO:
+            return 0  # 1.130.0: cheio, a pasta espera meia hora para tentar de novo
         n = 0
         for app in sorted(set(apps_ligados)):
             if not APP_RE.fullmatch(app):
@@ -510,7 +522,7 @@ class Notebook:
                     return n
                 except ErroNotebook as e:
                     self._ultimo(chave, "erro", "", str(e))
-                    if str(e) == CHEIO:
+                    if isinstance(e, ErroCheio):
                         return n  # cheio: fica na pasta até haver lugar
                 except OSError as e:
                     self._ultimo(chave, "erro", "", f"Não consegui ler o arquivo ({e.__class__.__name__}).")
@@ -531,10 +543,10 @@ class Notebook:
         self.escrever_estado()
 
     def escrever_estado(self):
-        """share/correria/notebook/estado.json, que os apps leem: {conectado, notebook, fontes_usadas, limite, ultimo}."""
+        """share/correria/notebook/estado.json, que os apps leem: {conectado, notebook, fontes_usadas, cheio, ultimo}."""
         d = self.ler()
         v = {"conectado": self.pronto(d) and bool(self.ligado()), "notebook": (d.get("notebook") or {}).get("nome") or "", "fontes_usadas": int(d.get("fontes") or 0),
-             "limite": self.limite(d), "ultimo": d.get("ultimo_por") if isinstance(d.get("ultimo_por"), dict) else {}}
+             "cheio": bool(d.get("cheio_em")), "ultimo": d.get("ultimo_por") if isinstance(d.get("ultimo_por"), dict) else {}}
         try:
             _gravar(os.path.join(self.share_dir, "correria", "notebook", "estado.json"), json.dumps(v, ensure_ascii=False))
         except OSError as e:

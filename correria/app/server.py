@@ -2433,8 +2433,6 @@ def notebook_post(p, c):
         NB.escolher(str(c.get("id") or ""))
     elif p == "/api/notebook/criar":
         NB.criar_notebook(c.get("nome") or "Casa")
-    elif p == "/api/notebook/plano":
-        NB.plano(c.get("plano"))
     elif p == "/api/notebook/enviar":
         if not isinstance(c.get("on"), bool):
             raise ValueError("Ligado ou desligado.")

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.130.0
+
+- **YouTube** (Configurações › Integrações): os passos para criar a chave, com os links, sempre à mão. Sem a chave, abertos; com a chave, na dobra **Como criar outra chave**. Agora dizem também a restrição da chave à YouTube Data API v3 e a cota (10.000 unidades por dia; cada busca gasta 100). O **Saiba mais** da Tela cheia mostra os mesmos.
+- **Gemini Notebook**: saiu a escolha do **Plano do Google**, que parecia um botão de comprar. Quem diz que o notebook está cheio é o Google: aí o cartão mostra «cheio com 50 fontes» e o **Criar notebook novo**, e depois de apagar fontes o próximo envio tira o aviso. O status fica «Conectado · Casa · 3 fontes».
+- **Gemini Notebook**: os passos dizem que o ID do cliente é do tipo **App para computador**, e não **Aplicativo da Web** (com ele o Google responde «redirect_uri_mismatch»), e que é um cliente novo, não o do Home Assistant. Se o erro aparecer: **Apagar o cliente** e cole um novo, do tipo certo.
+
 ## 1.129.0
 
 - Para quem faz os apps da família: o contrato do CorrerIA diz os nomes dos argumentos de período e de pessoa que as ferramentas novas usam (`de`, `ate`, `mes` e `pessoa`), para a IA acertar de primeira quando a pergunta muda só o mês ou a pessoa. As ferramentas de hoje não mudam.

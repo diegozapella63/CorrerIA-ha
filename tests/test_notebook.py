@@ -225,19 +225,34 @@ class TestMandar(Base):
         self.g.erros = [(401, {})]
         with self.assertRaises(N.ErroNotebook):
             self.nb.notebooks()
-        # o limite do plano: aviso aos 80%, e cheio não manda
-        self.nb.mudar(fontes=40)
-        self.assertTrue(self.nb.publico()["aviso"])
-        self.nb.mudar(fontes=50)
+
+    def test_cheio_quem_diz_e_o_google(self):
+        # 1.130.0: sem o plano; quem diz que está cheio é o Google, e o cartão guarda com quantas fontes foi
+        self.conectar()
+        antes = dict(self.nb.ler(), plano="plus")  # o arquivo de antes, com o plano
+        with open(self.nb.arquivo, "w", encoding="utf-8") as f:
+            json.dump(antes, f)
         p = self.nb.publico()
-        self.assertEqual((p["aviso"], p["cheio"], p["limite"]), (False, True, 50))
-        with self.assertRaises(N.ErroNotebook) as e:
+        for k in ("plano", "planos", "limite", "aviso"):
+            self.assertNotIn(k, p)
+        self.nb.mudar(fontes=50)
+        self.assertNotIn("plano", self.nb.ler(), "o plano de antes some na próxima gravação")
+        p = self.nb.publico()
+        self.assertEqual((p["cheio"], p["cheio_em"], p["fontes"]), (False, 0, 50))
+        self.g.erros = [(400, {"error": {"code": 400, "status": "FAILED_PRECONDITION", "message": "The notebook has reached the maximum number of sources."}})]
+        with self.assertRaises(N.ErroCheio) as e:
             self.nb.mandar("C", "c")
         self.assertEqual(str(e.exception), N.CHEIO)
-        self.nb.plano("plus")
-        self.assertEqual(self.nb.publico()["limite"], 100)
-        with self.assertRaises(N.ErroNotebook):
-            self.nb.plano("diamante")
+        self.assertEqual((self.nb.publico()["cheio"], self.nb.publico()["cheio_em"]), (True, 50))
+        self.g.erros = [(400, {"error": {"status": "INVALID_ARGUMENT", "message": "Invalid source display name."}})]
+        with self.assertRaises(N.ErroNotebook) as e:
+            self.nb.mandar("D", "d")
+        self.assertNotIsInstance(e.exception, N.ErroCheio, "outro 400 sobre a fonte não é o cheio")
+        self.g.erros = [(429, {"error": {"status": "RESOURCE_EXHAUSTED", "message": "Too many sources created per minute."}})] * 3
+        with self.assertRaises(N.ErroDeNovo):
+            self.nb.mandar("E", "e")
+        self.assertEqual(self.nb.mandar("F", "f")["estado"], "enviado", "o Google aceitou (apagaram fontes)")
+        self.assertEqual((self.nb.publico()["cheio"], self.nb.publico()["fontes"]), (False, 51), "deu certo: não está mais cheio")
 
     def test_20_por_minuto(self):
         self.conectar()
@@ -281,7 +296,8 @@ class TestPastaDeEntrada(Base):
         self.assertEqual(self.g.fontes["s2"]["tipo"], "image/png")
         with open(os.path.join(self.share, "correria", "notebook", "estado.json"), encoding="utf-8") as f:
             est = json.load(f)
-        self.assertEqual((est["conectado"], est["notebook"], est["fontes_usadas"], est["limite"]), (True, "Casa", 2, 50))
+        self.assertEqual((est["conectado"], est["notebook"], est["fontes_usadas"], est["cheio"]), (True, "Casa", 2, False))
+        self.assertNotIn("limite", est)
         u = est["ultimo"]["memoria/b-7f3a-20261213"]
         self.assertEqual((u["estado"], u["fonte_id"], u["motivo"]), ("enviado", "s1", ""))
         self.assertTrue(ISO_RE.match(u["em"]), u["em"])
@@ -316,10 +332,19 @@ class TestPastaDeEntrada(Base):
         with open(os.path.join(p, "a.md"), "w", encoding="utf-8") as f:
             f.write("A.")
         self.nb.mudar(fontes=50)
+        self.g.erros = [(400, {"error": {"code": 400, "status": "FAILED_PRECONDITION", "message": "The notebook has reached the maximum number of sources."}})]
         self.assertEqual(self.nb.varrer(["memoria"]), 0)
         self.assertTrue(os.path.exists(os.path.join(p, "a.md")))
         with open(os.path.join(self.share, "correria", "notebook", "estado.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["ultimo"]["memoria/a"]["motivo"], N.CHEIO)
+            est = json.load(f)
+        self.assertEqual((est["ultimo"]["memoria/a"]["motivo"], est["cheio"]), (N.CHEIO, True))
+        # 1.130.0: cheio, a pasta espera meia hora; depois tenta, e o que deu certo tira o cheio
+        self.t[0] += 60
+        self.assertEqual((self.nb.varrer(["memoria"]), len(self.g.fontes)), (0, 0), "dentro da meia hora, nem pergunta")
+        self.t[0] += N.CHEIO_DE_NOVO
+        self.assertEqual(self.nb.varrer(["memoria"]), 1)
+        self.assertFalse(os.path.exists(os.path.join(p, "a.md")))
+        self.assertEqual((self.nb.publico()["cheio"], self.nb.publico()["cheio_em"]), (False, 0))
 
 
 class TestResumoEDescoberta(Base):
@@ -408,15 +433,16 @@ class TestNoServidor(RBase):
         self.assertIn(".apps.googleusercontent.com", r["erro"])
         e = self.conectar()
         n = e["notebook"]
-        self.assertEqual((n["conectado"], n["notebook"]["nome"], n["fontes"], n["limite"], n["cliente"]), (True, "Casa", 0, 50, "••••.com"),
+        self.assertEqual((n["conectado"], n["notebook"]["nome"], n["fontes"], n["cheio"], n["cliente"]), (True, "Casa", 0, False, "••••.com"),
                          "o único notebook da conta já fica escolhido")
+        self.assertFalse({"plano", "planos", "limite", "aviso"} & set(n), "1.130.0: sem o Plano do Google")
         for segredo in (SEGREDO, "rt-inventado-1", "at-1", CID):
             self.assertNotIn(segredo, json.dumps(e), "nenhum segredo volta para a tela")
         self.assertEqual(self.j("/api/notebook/notebooks")[1], {"notebooks": [{"id": "nb1", "nome": "Casa"}]})
         n = self.j("/api/notebook/criar", {"nome": "Casa 2"})[1]["notebook"]
         self.assertEqual(n["notebook"], {"id": "nb2", "nome": "Casa 2"})
         self.assertEqual(self.j("/api/notebook/escolher", {"id": "nb1"})[1]["notebook"]["notebook"]["nome"], "Casa")
-        self.assertEqual(self.j("/api/notebook/plano", {"plano": "pro"})[1]["notebook"]["limite"], 300)
+        self.assertEqual(self.j("/api/notebook/plano", {"plano": "pro"})[0], 400, "1.130.0: a rota do plano saiu")
         self.assertEqual(self.j("/api/notebook/enviar", {"item": "resumo", "on": "sim"})[0], 400)
         self.assertFalse(self.j("/api/notebook/enviar", {"item": "resumo", "on": False})[1]["notebook"]["enviar"]["resumo"])
         self.assertEqual(self.j("/api/notebook/contar", {})[1]["notebook"]["fontes"], 0)
@@ -479,8 +505,9 @@ class TestNoServidor(RBase):
         self.assertIn("Apps ligados: GerencIA, MemorIA, OdisseIA", md)
         S.rodada_notebook(datetime(2026, 12, 1, 9, 0))
         self.assertEqual(len(self.g.fontes), 1, "uma vez por mês")
-        # cheio no dia 1 de janeiro: fica dito no cartão e não tenta de novo
+        # cheio no dia 1 de janeiro (o Google recusa): fica dito no cartão e não tenta de novo
         self.nb.mudar(fontes=50)
+        self.g.erros = [(400, {"error": {"code": 400, "status": "FAILED_PRECONDITION", "message": "The notebook has reached the maximum number of sources."}})]
         S.rodada_notebook(datetime(2027, 1, 1, 6, 0))
         u = self.j("/api/estado")[1]["notebook"]["ultimos"][0]
         self.assertEqual((u["titulo"], u["estado"], u["motivo"], u["origem"]), ("Casa — dezembro de 2026", "erro", N.CHEIO, "resumo"))
