@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.125.2
+
+- **A atualização volta a funcionar.** Desde a 1.122.0, nos computadores Intel e AMD, o Home Assistant parava a atualização com «An unknown error occurred while trying to build the image». O Supervisor recusava o arquivo que dizia a imagem de cada computador e trocava a imagem do Chrome virtual pela base dele, onde a instalação do Python não funciona. Agora cada imagem está escrita no próprio Dockerfile, e esse arquivo saiu.
+- Testes: um teste confere a imagem do jeito que o Supervisor escolhe; o da tela de Falhas espera o texto chegar antes de conferir.
+
 ## 1.125.1
 
 - **Garantias vencendo** diz também se a nota fiscal ou a garantia está anexada no InventarIA (os Anexos), segue o **Controlar garantia** do InventarIA e entrou na **Ronda do mês**.

@@ -90,6 +90,13 @@ class Base(unittest.TestCase):
         self.pg.wait_for_function("t => (window.__avisos || []).includes(t)", arg=texto)
 
     def ve(self, sel, *textos):
+        """Os textos na parte da tela. A lista e a janela se desenham depois do aviso: espera até 5 s eles chegarem (sem
+        esperar, o Falhas às vezes lia a lista ainda sem o «Nenhuma conversa ainda.»)."""
+        try:
+            self.pg.wait_for_function("([s, ts]) => { const e = document.querySelector(s); return !!e && ts.every(t => e.innerText.includes(t)); }",
+                                      arg=[sel, list(textos)], timeout=5000)
+        except Exception:  # noqa: BLE001 - não chegaram: o assert de baixo mostra o que está na tela
+            pass
         t = self.pg.inner_text(sel)
         for x in textos:
             self.assertIn(x, t)

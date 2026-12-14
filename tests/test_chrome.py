@@ -440,9 +440,8 @@ class TestImagem(unittest.TestCase):
 
     def test_dockerfile_amd64(self):
         d = ler("correria", "Dockerfile.amd64")
-        self.assertIn("ARG BUILD_FROM=ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0", d)
-        self.assertRegex(d, r"\nFROM \$\{BUILD_FROM\}\n")
-        self.assertEqual(d.count("FROM "), 1, "o Python do próprio Debian da imagem (o trixie: o 3.13)")
+        self.assertRegex(d, r"\nFROM ghcr\.io/m1k1o/neko/intel-google-chrome:3\.2\.0\n")
+        self.assertEqual(len(re.findall(r"^FROM ", d, re.M)), 1, "o Python do próprio Debian da imagem (o trixie: o 3.13)")
         self.assertIn("apt-get install -y --no-install-recommends python3 tzdata ca-certificates", d)
         self.assertIn("assert sys.version_info >= (3, 12)", d)
         self.assertIn("HEALTHCHECK NONE", d, "o teste de saúde do neko sozinho (a porta 8080) não vale aqui")
@@ -452,9 +451,6 @@ class TestImagem(unittest.TestCase):
         self.assertIn("COPY config.yaml /app/config.yaml", d)
         self.assertTrue(d.rstrip().endswith('CMD ["python3", "/app/server.py"]'), "o CorrerIA é o processo principal, não o neko")
         self.assertIn("FROM python:3.12-alpine", ler("correria", "Dockerfile"), "nos outros computadores, como antes")
-        b = ler("correria", "build.yaml")
-        self.assertIn("amd64: ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0", b)
-        self.assertIn("aarch64: python:3.12-alpine", b)
         for n in ("supervisord.conf", "neko.sh", "policies.json"):
             self.assertTrue(os.path.exists(os.path.join(RAIZ, "correria", "chrome", n)), n)
         conf = ler("correria", "chrome", "supervisord.conf")
@@ -464,6 +460,24 @@ class TestImagem(unittest.TestCase):
         pol = json.loads(ler("correria", "chrome", "policies.json"))
         self.assertFalse(pol["PasswordManagerEnabled"])
         self.assertFalse(os.path.exists(os.path.join(RAIZ, "navegia")), "o NavegIA saiu do repositório")
+
+    def test_como_o_supervisor_escolhe_a_imagem(self):
+        """1.125.2 (o dono: «The update could not be started: Error updating CorrerIA: An unknown error occurred while trying to
+        build the image»): o Supervisor (supervisor/apps/build.py) recusa um build.yaml com uma imagem sem o «dono/»
+        (RE_DOCKER_IMAGE_BUILD), passa a base dele (ghcr.io/home-assistant/base, o Alpine) no BUILD_FROM e o apt-get do
+        Dockerfile.amd64 não existe lá. Sem o build.yaml ele não passa o BUILD_FROM: vale o FROM escrito em cada Dockerfile,
+        o Dockerfile.<arq> antes do Dockerfile."""
+        for n in ("build.yaml", "build.yml", "build.json"):
+            self.assertFalse(os.path.exists(os.path.join(RAIZ, "correria", n)), f"sem o {n}: o Supervisor o chama de obsoleto")
+        esperado = {"amd64": "ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0", "aarch64": "python:3.12-alpine"}
+        arqs = re.findall(r"^  - (\w+)$", ler("correria", "config.yaml").split("\narch:", 1)[1].split("\n\S", 1)[0], re.M)
+        self.assertEqual(sorted(arqs), sorted(esperado), "as arquiteturas do config.yaml")
+        for arq in arqs:
+            nome = f"Dockerfile.{arq}" if os.path.exists(os.path.join(RAIZ, "correria", f"Dockerfile.{arq}")) else "Dockerfile"
+            froms = re.findall(r"^FROM\s+(\S+)", ler("correria", nome), re.M)
+            self.assertEqual(froms, [esperado[arq]], f"{arq}: {nome} com a imagem escrita, sem variável")
+            codigo = "\n".join(x for x in ler("correria", nome).splitlines() if not x.lstrip().startswith("#"))
+            self.assertNotIn("BUILD_FROM", codigo, f"{arq}: {nome} sem o BUILD_FROM")
 
     def test_o_github_monta_as_imagens(self):
         """1.123.0: o GitHub monta as duas imagens e roda o Python da do amd64 (aqui não há o Docker)."""

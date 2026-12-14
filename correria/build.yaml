@@ -1,5 +1,0 @@
-# 1.122.0: a imagem de cada computador. No amd64, a do neko (o Chrome virtual; o Dockerfile.amd64); nos outros, a do
-# Python (o Dockerfile, sem o Chrome virtual).
-build_from:
-  amd64: ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0
-  aarch64: python:3.12-alpine

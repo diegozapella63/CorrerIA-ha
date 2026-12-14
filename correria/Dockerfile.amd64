@@ -4,8 +4,11 @@
 # opção «Chrome virtual» ligada, quando a Tela cheia abre o Chrome virtual; sem ninguém por 20 minutos, desliga.
 # O Python é o do próprio Debian da imagem (o 13, trixie: o Python 3.13, o mesmo que o supervisord do neko já usa); o
 # CorrerIA só usa a biblioteca padrão. Nos outros computadores, o Dockerfile (python:3.12-alpine, sem o Chrome virtual).
-ARG BUILD_FROM=ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0
-FROM ${BUILD_FROM}
+# 1.125.2: a imagem escrita aqui, sem o ARG BUILD_FROM nem o build.yaml. O Supervisor recusava o build.yaml inteiro (o
+# «python:3.12-alpine» do aarch64 não tem o «dono/» que ele exige), trocava a imagem pela base dele (o Alpine, sem o apt-get)
+# e a atualização parava em «An unknown error occurred while trying to build the image». Sem o build.yaml (que o Supervisor
+# já chama de obsoleto), ele não passa o BUILD_FROM e vale o FROM de cada Dockerfile.
+FROM ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0
 
 USER root
 # o python3 (já vem com o supervisor), o fuso horário e os certificados; o Python precisa ser o 3.12 ou mais novo

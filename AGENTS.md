@@ -60,7 +60,7 @@ correria/app/chrome.py      1.122.0: o Chrome virtual (o neko): liga o superviso
                             Tela cheia pede (api/chrome/ligar); desliga depois de 20 min sem ninguém; o encaminhar do /chrome/
                             (também o WebSocket) para o neko em 127.0.0.1:48080; as senhas do neko em /data (600)
 correria/chrome/            o supervisord do neko (não roda sozinho), o neko.sh e as políticas do Chrome (policies.json)
-correria/Dockerfile.amd64   a imagem no amd64: a do neko (Intel + Chrome; Debian 13, o python3 3.13 dele) (o build.yaml);
+correria/Dockerfile.amd64   a imagem no amd64: a do neko (Intel + Chrome; Debian 13, o python3 3.13 dele), escrita no FROM (1.125.2: sem o build.yaml);
                             nos outros computadores, o Dockerfile (python:3.12-alpine, sem o Chrome virtual)
 correria/app/notebook.py    1.123.0: o Gemini Notebook (só mandar): o login OAuth do cliente do dono, os notebooks, as fontes
                             (texto e upload), o sha256, os 20 por minuto, a pasta de entrada dos apps, o estado.json e a descoberta
