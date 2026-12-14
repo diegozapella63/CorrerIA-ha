@@ -1043,7 +1043,7 @@ class TestMaisRondas(Base):
         self.ligar("gerencia", "GerencIA", [ferr("resumo"), ferr("contas_a_pagar"), ferr("lancar", grava=True)], {"resumo": "Entrou 100, saiu 80.", "contas_a_pagar": "Luz dia 10."})
         L = {x["id"]: [e["id"] for e in x["etapas"]] for x in self.j("/api/rondas")[1]["rondas"]}
         self.assertEqual(L["chegada"], ["comprei", "fora", "consumivel", "item", "gasto"][:2] + ["gasto"], "sem o cadastrar do InventarIA, sem as etapas de guardar")
-        self.assertEqual(L["mes"], ["gastos", "contas", "tarefas", "itens", "repor", "memoria_ia"])
+        self.assertEqual(L["mes"], ["gastos", "contas", "tarefas", "itens", "garantias", "repor", "memoria_ia"])  # 1.125.1: as garantias
         r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "chegada"})[1]
         self.assertTrue(r["mensagens"][-1]["texto"].endswith("*O que da lista você comprou?*"))
         self.assertIn("dura_dias", rondas.pedido("chegada", "comprei", "", S.FERR.todas(), 1, 3))
@@ -1066,7 +1066,7 @@ class TestMaisRondas(Base):
         self.assertNotIn("consumiveis: true", rondas.contexto_anexo(outro, "image/jpeg"))
         self.assertNotIn("nunca peça valor", rondas.contexto("casa", outro["id"], "Banheiro"))
         r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "mes"})[1]
-        self.assertEqual((r["ronda"]["ativa"]["nome"], r["mensagens"][-2]["texto"]), ("Ronda do mês", "Ronda do mês · Finanças: Gastos do mês (1 de 6)"))
+        self.assertEqual((r["ronda"]["ativa"]["nome"], r["mensagens"][-2]["texto"]), ("Ronda do mês", "Ronda do mês · Finanças: Gastos do mês (1 de 7)"))  # 1.125.1: + as garantias
         self.assertIn("Entrou 100", r["mensagens"][-1]["texto"])
 
 
@@ -1373,6 +1373,9 @@ class TestEtapas1125(unittest.TestCase):
         def todas(self):
             return [{"id": i} for i in self._ids]
 
+        def usar(self, f, args, pessoa, cliente):  # o inventario_resumo sem as opções (o InventarIA de antes)
+            return "{}", None
+
     @staticmethod
     def _ids_de(*rids):
         out = set()
@@ -1423,6 +1426,31 @@ class TestEtapas1125(unittest.TestCase):
         self.assertFalse({"puladas", "esquecidas", "saude_casa", "piorou_casa"} & set(d3["revisao"]))
         # só a etapa daqui (os números da casa), a Revisão não aparece
         self.assertNotIn("revisao", self._disp({"correria_indicadores_da_casa"}, lista))
+
+    def test_1_125_1_os_argumentos_de_verdade_e_as_garantias(self):
+        """1.125.1 (conferido nos apps publicados): o odisseia_buscar só tem quero e visto (os parados vêm do indicadores e do
+        resumo); o cronologia_anexos lê um item de cada vez (sem o item, a lista dos que têm anexos); e a Garantias vencendo
+        diz a nota fiscal ou a garantia anexada (InventarIA 1.180.0), segue o recursos garantia e está também na Ronda do mês."""
+        pa = rondas.etapa_de("lazer", "parados_od")
+        self.assertEqual(rondas.precisa_todas(pa), ("odisseia_marcar", "odisseia_indicadores", "odisseia_resumo"))
+        self.assertNotIn("odisseia_buscar", pa["pedido"])
+        self.assertNotIn("em andamento:", pa["pedido"])
+        bo = rondas.etapa_de("financas", "boleto")["pedido"]
+        self.assertIn("cronologia_anexos sem o item", bo)
+        self.assertIn("no máximo 6, use cronologia_anexos com o item", bo)
+        ga = rondas.etapa_de("mes", "garantias")
+        self.assertIn("inventario_anexos, use-a com o id de cada um (no máximo 6)", ga["pedido"])
+        et = [e["id"] for e in rondas.PADRAO["mes"]["etapas"]]
+        self.assertEqual(et[et.index("itens") + 1], "garantias")
+        self.assertTrue(all(len(e["pedido"] or "") <= rondas.MAX_PEDIDO for r in rondas.PADRAO.values() for e in r["etapas"]))
+        # o recursos garantia do InventarIA manda: false tira a etapa, true põe (mesmo sem o resumo do InventarIA dizer)
+        self.assertEqual(rondas.com_recursos({"garantia"}, [{"app": "inventario", "recursos": {"garantia": False}}]), set())
+        self.assertEqual(rondas.com_recursos(set(), [{"app": "inventario", "recursos": {"garantia": True}}]), {"garantia"})
+        ids = self._ids_de("mes")
+        lista = [{"app": a, "ferramentas": [1]} for a in ("cronologia", "resolvia", "memoria", "gerencia", "economia", "inventario", "odisseia")]
+        self.assertIn("garantias", self._disp(ids, lista)["mes"])
+        sem = [dict(a, recursos={"garantia": False}) if a["app"] == "inventario" else a for a in lista]
+        self.assertNotIn("garantias", self._disp(ids, sem)["mes"])
 
 if __name__ == "__main__":
     unittest.main()

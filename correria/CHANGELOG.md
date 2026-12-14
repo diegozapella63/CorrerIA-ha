@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.125.1
+
+- **Garantias vencendo** diz também se a nota fiscal ou a garantia está anexada no InventarIA (os Anexos), segue o **Controlar garantia** do InventarIA e entrou na **Ronda do mês**.
+- **Parado há muito tempo** (OdisseIA) lê as séries e os livros parados do jeito que o OdisseIA diz, e **Conta com boleto** (CronologIA) confere o boleto de cada conta, até 6.
+
 ## 1.125.0
 
 - **Revisão do mês**, uma ronda nova para o começo do mês: a saúde da casa, o que piorou, o caixa dos próximos 14 dias, a renda comprometida, o cartão, o que mais subiu, as tarefas atrasadas e as velhas, as rotinas puladas e esquecidas, os remédios atrasados, o diário parado, os checklists abertos e o que acaba em 14 dias. Cada etapa só pergunta o que dá para fazer (mudar, tirar, pagar, pôr na lista).

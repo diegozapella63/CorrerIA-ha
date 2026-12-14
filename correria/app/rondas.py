@@ -386,7 +386,9 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     _e("pendencias", "Pendências", "Pendências por lista", "resolvia", "ResolvIA", "resolvia_relatorio", "Quer ver as tarefas de alguma dessas listas?",
        "Use resolvia_relatorio e conte as pendentes e as atrasadas de cada lista (o TOTAL é o das pendentes).", se_tem=True),
     _e("garantias", "Garantias", "Garantias vencendo", "inventario", "InventarIA", "inventario_buscar_itens", "Quer acionar alguma dessas garantias?",
-       "Use inventario_buscar_itens com garantia_em_dias 60 e conte os itens com a garantia que acaba nos próximos dois meses (o item e até quando; até 8).",
+       "Use inventario_buscar_itens com garantia_em_dias 60 e conte os itens com a garantia que acaba nos próximos dois meses (o item e até quando; até 8). "
+       # 1.125.1: com os Anexos do InventarIA 1.180.0, a nota fiscal ou a garantia de cada um (a ferramenta lê um item de cada vez)
+       "Se houver a ferramenta inventario_anexos, use-a com o id de cada um (no máximo 6) e diga se a nota fiscal ou a garantia está anexada.",
        so_com="garantia", se_tem=True),
     _e("ver_hoje", "Sugestões de hoje", "O que ver hoje", "odisseia", "OdisseIA", "odisseia_sugerir", "Quer começar algum desses?",
        "Use odisseia_sugerir com quantos 5 e conte as sugestões, cada uma com o porquê.", se_tem=True),
@@ -489,8 +491,11 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "com doses_); depois, com cronologia_cadastros, diga o horário de cada remédio (até 6). O TOTAL é a soma das esquecidas e das atrasadas.",
        se_tem=True, tambem=("cronologia_indicadores", "cronologia_cadastros"), so_com="cronologia.remedios"),
     _e("boleto", "Boletos", "Conta com boleto", "cronologia", "CronologIA", "cronologia_marcar_feito", "Alguma dessas contas já foi paga?",
-       "Use cronologia_agenda de hoje a 14 dias e cronologia_anexos: conte as contas que vencem até lá e têm boleto anexado (o nome, o dia, o "
-       "valor e o nome do anexo; até 6). O TOTAL é só o dessas.", se_tem=True, tambem=("cronologia_agenda", "cronologia_anexos"), so_com="cronologia.contas"),
+       # 1.125.1: a agenda não diz os anexos e o cronologia_anexos lê um item de cada vez (sem o item, a lista dos que têm anexos)
+       "Use cronologia_agenda de hoje a 14 dias e veja as contas que vencem até lá. Depois use cronologia_anexos sem o item, que lista os "
+       "itens com anexos (o nome, o tipo, o id e quantos). Para cada conta que está nas duas, no máximo 6, use cronologia_anexos com o item "
+       "(o id) e veja se um anexo é o boleto. Conte as contas com boleto (o nome, o dia, o valor e o nome do anexo). O TOTAL é só o dessas.",
+       se_tem=True, tambem=("cronologia_agenda", "cronologia_anexos"), so_com="cronologia.contas"),
     _e("atrasadas_sobem", "Atrasadas crescendo", "Atrasadas crescendo", "resolvia", "ResolvIA", "resolvia_editar_tarefa", "Alguma dessas precisa de outro prazo?",
        "Use resolvia_indicadores: se há mais tarefas atrasadas agora do que há 7 dias, use resolvia_tarefas e conte as atrasadas (a tarefa e "
        "desde quando; até 8); se não cresceram, diga só quantas são. O TOTAL é o de atrasadas quando cresceram e 0 quando não.",
@@ -531,8 +536,11 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "Use odisseia_novidades e conte as novidades novas desde a última olhada (o jogo, o que é e a data; até 6). O TOTAL é só o das novas.",
        se_tem=True, tambem=("odisseia_novidades",), so_com="odisseia.jogos"),
     _e("parados_od", "Parados", "Parado há muito tempo", "odisseia", "OdisseIA", "odisseia_marcar", "Algum desses você largou de vez?",
-       "Use odisseia_indicadores (parados) e odisseia_buscar com a situação em andamento: conte os filmes, as séries, os jogos e os livros "
-       "parados há muito tempo (o nome, o tipo e desde quando; até 6). O TOTAL é o parados.", se_tem=True, tambem=("odisseia_indicadores", "odisseia_buscar")),
+       # 1.125.1: o odisseia_buscar não tem a situação em andamento (só quero e visto); o parados do odisseia_indicadores são as
+       # séries e os livros em andamento sem andar há mais de um mês (o detalhe diz os mais parados) e o odisseia_resumo, as séries em andamento
+       "Use odisseia_indicadores e veja o parados (as séries e os livros em andamento sem andar há mais de um mês; o detalhe diz os mais "
+       "parados e há quanto tempo). Depois use odisseia_resumo e conte as séries e os livros em andamento que estão parados (o nome, onde "
+       "parou e há quanto tempo; até 6). O TOTAL é o parados.", se_tem=True, tambem=("odisseia_indicadores", "odisseia_resumo")),
     _e("quero_velho", "Quero antigo", "Na lista há muito tempo", "odisseia", "OdisseIA", "odisseia_apagar", "Algum desses pode sair da lista?",
        "Use odisseia_indicadores (quero_velhos) e odisseia_buscar com a situação quero: conte os que estão na lista há muito tempo (o nome, o "
        "tipo e desde quando; até 6). O TOTAL é o quero_velhos.", se_tem=True, tambem=("odisseia_indicadores", "odisseia_buscar")),
@@ -590,7 +598,7 @@ for _rid, _depois, _ids in (("casa", "rotina_sai", ["manut"]), ("casa", "manut",
                             ("compras", "acabando", ["repor_sozinho"]), ("compras", "ofertas", ["promocao", "cupons", "precos_hoje"]),
                             ("chegada", "fora", ["reposto"]),
                             ("mes", "contas", ["recebidos", "fixos", "saldo", "faturas_email"]), ("mes", "tarefas", ["repete"]),
-                            ("mes", "repor", ["parados", "memoria_ia"]), ("mes", "saldo", ["subiu"]), ("mes", "subiu", ["previsao"]),
+                            ("mes", "repor", ["parados", "memoria_ia"]), ("mes", "itens", ["garantias"]), ("mes", "saldo", ["subiu"]), ("mes", "subiu", ["previsao"]),
                             # 1.57.3 (o dono: "rondas com uma pergunta só é sacanagem… coloca pelo menos umas 3"): a casa no Home
                             # Assistant, que está sempre lá, também no mês (o dia, a noite e a viagem ganharam as delas acima)
                             ("mes", "memoria_ia", ["casa_em_dia", "baterias"]),
@@ -871,7 +879,7 @@ def opcoes_apps(ferr):
 # 1.121.0: as opções de antes (o resumo do InventarIA e os novos do GerencIA) e o recurso de cada app que diz a mesma coisa;
 # o app que manda o recursos manda; o de antes, sem o mapa, fica como era
 RECURSO_DE = {"consumiveis": "inventario.consumiveis", "consumiveis_por_comodo": "inventario.consumiveis", "bens": "inventario.bens",
-              "novidades": "inventario.novidades", "horas": "gerencia.horas"}
+              "novidades": "inventario.novidades", "horas": "gerencia.horas", "garantia": "inventario.garantia"}  # 1.125.1: a garantia
 
 
 def com_recursos(ligado, lista):
