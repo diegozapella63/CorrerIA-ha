@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.129.0
+
+- Para quem faz os apps da família: o contrato do CorrerIA diz os nomes dos argumentos de período e de pessoa que as ferramentas novas usam (`de`, `ate`, `mes` e `pessoa`), para a IA acertar de primeira quando a pergunta muda só o mês ou a pessoa. As ferramentas de hoje não mudam.
+
 ## 1.128.0
 
 - **Quadros prontos novos** (**Quadros › Novo quadro**): **Gastos que subiram** (GerencIA: as categorias que gastaram mais neste mês do que no anterior, até hoje, em vermelho), **Preço subiu ou caiu** (EconomIA: os itens da lista com o preço de hoje abaixo da média, em verde, ou acima, em vermelho), **Compras da semana** (EconomIA: o que está na hora de repor, o que volta nos próximos 7 dias e a loja onde a lista sai mais barata, com quanto economiza) e **Feriados e pontes** (CronologIA: os próximos feriados nacionais; os que dão fim de semana de 3 dias ou ponte em verde).
