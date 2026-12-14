@@ -1,0 +1,475 @@
+"""1.122.0 (o dono: «2 tudo dentro do correria»): o Chrome virtual dentro do CorrerIA (chrome.py): desligado, nada liga;
+ligado, liga quando a Tela cheia pede e desliga sozinho; a tela do neko pelo ingress daqui (também o WebSocket); fora do
+amd64, não existe; a imagem (o Dockerfile.amd64 e o build.yaml) e o config.yaml. O neko, o supervisord e o Supervisor são de
+mentira (não há Docker aqui); os nomes e os endereços, inventados."""
+import http.client
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import threading
+import time
+import unittest
+from http.server import ThreadingHTTPServer
+from unittest import mock
+
+from tests.base import importar_servidor, ServidorFalso
+from tests.test_servidor import esperar
+S = importar_servidor()
+import chrome  # noqa: E402
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def ler(*p):
+    with open(os.path.join(RAIZ, *p), encoding="utf-8") as f:
+        return f.read()
+
+
+class ProcFalso:
+    """O supervisord de mentira: roda até terminate (ou kill)."""
+
+    def __init__(self, preso=False):
+        self.vivo, self.preso, self.parou = True, preso, []
+
+    def poll(self):
+        return None if self.vivo else 0
+
+    def terminate(self):
+        self.parou.append("terminate")
+        if not self.preso:
+            self.vivo = False
+
+    def wait(self, timeout=None):
+        if self.vivo:
+            raise subprocess.TimeoutExpired("supervisord", timeout)
+        return 0
+
+    def kill(self):
+        self.parou.append("kill")
+        self.vivo = False
+
+
+class NekoFalso:
+    """O neko de mentira (só socket): /health, o login, a página, um POST e o WebSocket (devolve o que chega)."""
+
+    def __init__(self, login=200):
+        self.login, self.pedidos, self.saude = login, [], 200
+        self.pagina = b"<!doctype html><title>neko</title><p>Chrome de mentira</p>"
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(16)
+        self.end = self.srv.getsockname()
+        threading.Thread(target=self._aceitar, daemon=True).start()
+
+    def fechar(self):
+        self.srv.close()
+
+    def _aceitar(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._atender, args=(c,), daemon=True).start()
+
+    def _atender(self, c):
+        with c:
+            dados = b""
+            while b"\r\n\r\n" not in dados:
+                d = c.recv(4096)
+                if not d:
+                    return
+                dados += d
+            cab, _, resto = dados.partition(b"\r\n\r\n")
+            linhas = cab.decode("latin-1").split("\r\n")
+            metodo, caminho, _ = linhas[0].split(" ", 2)
+            h = {k.strip().lower(): v.strip() for k, _, v in (x.partition(":") for x in linhas[1:])}
+            n = int(h.get("content-length") or 0)
+            while len(resto) < n:
+                resto += c.recv(4096)
+            self.pedidos.append((metodo, caminho, h, resto))
+            if caminho.startswith("/api/ws"):
+                c.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+                while True:
+                    d = c.recv(4096)
+                    if not d:
+                        return
+                    c.sendall(d)
+            if caminho == "/health":
+                st, corpo = self.saude, b"true"
+            elif caminho == "/api/login":
+                st, corpo = self.login, json.dumps({"id": "x1", "token": "tok-de-mentira"}).encode() if self.login == 200 else b"{}"
+            elif caminho.startswith("/?token="):
+                st, corpo = 200, self.pagina
+            else:
+                st, corpo = 200, json.dumps({"caminho": caminho, "corpo": resto.decode()}).encode()
+            c.sendall(f"HTTP/1.1 {st} OK\r\nContent-Type: text/html\r\nContent-Length: {len(corpo)}\r\nConnection: close\r\n\r\n".encode() + corpo)
+
+
+class Relogio:
+    def __init__(self):
+        self.t = 1_000_000.0
+
+    def __call__(self):
+        return self.t
+
+
+def supervisor_falso(test, ip="192.168.10.20/24"):
+    sup = ServidorFalso()
+    test.addCleanup(sup.fechar)
+    sup.rotas["/network/info"] = (200, {"result": "ok", "data": {"interfaces": [
+        {"interface": "eth1", "primary": False, "ipv4": {"address": ["10.9.9.9/8"]}},
+        {"interface": "eth0", "primary": True, "ipv4": {"address": [ip]}}]}})
+    return sup
+
+
+class TestChrome(unittest.TestCase):
+    def setUp(self):
+        self.d = os.path.join(S.DATA_DIR, "chrome-teste")
+        shutil.rmtree(self.d, ignore_errors=True)
+        os.makedirs(self.d)
+        self.logs = []
+        self.neko = NekoFalso()
+        self.addCleanup(self.neko.fechar)
+        self.sup = supervisor_falso(self)
+        self.abertos = []
+        self.ligado = True
+        self.relogio = Relogio()
+        self.perfis = []
+
+    def criar(self, **k):
+        def abrir(cmd, env):
+            self.abertos.append((cmd, env))
+            self.proc = ProcFalso()
+            return self.proc
+        base = dict(supervisor=self.sup.url, token="tok", ligado=lambda: self.ligado, disponivel=True, abrir=abrir,
+                    vaapi=lambda: "/dev/dri/renderD128", agora=self.relogio, neko=self.neko.end,
+                    chrome_conf=os.path.join(self.d, "google-chrome.conf"), verificar=0.02,
+                    preparar_perfil=lambda p, v: self.perfis.append((p, v)))
+        base.update(k)
+        c = chrome.Chrome(self.d, lambda *a: self.logs.append(" ".join(str(x) for x in a)), **base)
+        self.addCleanup(c.fim.set)
+        self.addCleanup(c.parar)
+        return c
+
+    def test_desligado_nada_liga(self):
+        c = self.criar()
+        self.ligado = False
+        with self.assertRaisesRegex(ValueError, "Configurações › Opções › Tela cheia"):
+            c.ligar()
+        self.assertEqual(self.abertos, [], "a opção desligada não liga nada")
+        self.assertEqual(c.estado(), {"disponivel": True, "ligado": False, "rodando": False, "pronto": False, "ligando": False,
+                                      "erro": "", "motivo": ""})
+        self.assertFalse(c.conferir(), "nada rodando, nada a desligar")
+        self.assertFalse(c.parar())
+
+    def test_fora_do_amd64(self):
+        c = self.criar(disponivel=lambda: False)
+        self.assertEqual(c.estado()["motivo"], "O Chrome virtual só existe em computadores Intel/AMD.")
+        self.assertFalse(c.estado()["ligado"], "a opção ligada não vale sem o neko")
+        with self.assertRaisesRegex(ValueError, "Intel/AMD"):
+            c.ligar()
+        self.assertEqual(self.abertos, [])
+        # sem o disponivel: o neko e o supervisord na imagem (aqui, não há)
+        with mock.patch.object(chrome.os.path, "exists", lambda p: p in (chrome.NEKO_BIN, chrome.SUPERVISORD)):
+            self.assertTrue(chrome.Chrome(self.d, print).disponivel())
+        self.assertFalse(chrome.Chrome(self.d, print).disponivel())
+
+    def test_liga_quando_pede_e_desliga_parado(self):
+        c = self.criar()
+        e = c.ligar()
+        self.assertTrue(e["ligando"])
+        self.assertTrue(esperar(lambda: c.estado()["pronto"]), self.logs)
+        self.assertEqual(c.ligar()["pronto"], True, "ligado: não liga de novo")
+        self.assertEqual(len(self.abertos), 1)
+        cmd, env = self.abertos[0]
+        self.assertEqual(cmd, [chrome.SUPERVISORD, "-c", chrome.CONF])
+        self.assertEqual((env["NEKO_SERVER_BIND"], env["NEKO_WEBRTC_UDPMUX"], env["NEKO_WEBRTC_TCPMUX"], env["NEKO_WEBRTC_NAT1TO1"],
+                          env["NEKO_HWENC"], env["CORRERIA_VAAPI"]),
+                         (f"127.0.0.1:{self.neko.end[1]}", "52000", "52000", "192.168.10.20", "vaapi", "/dev/dri/renderD128"))
+        self.assertEqual(self.perfis, [(os.path.join(self.d, "chrome"), "/dev/dri/renderD128")])
+        with open(os.path.join(self.d, "google-chrome.conf"), encoding="utf-8") as f:
+            conf = f.read()
+        self.assertIn(f"--user-data-dir={os.path.join(self.d, 'chrome')}", conf)
+        self.assertIn("[program:openbox]", conf)
+        log = "\n".join(self.logs)
+        self.assertIn("codificação: Intel (VAAPI, /dev/dri/renderD128)", log)
+        self.assertIn("WebRTC na porta 52000 (192.168.10.20)", log)
+        for nome in ("admin", "usuario"):
+            self.assertNotIn(c.senha(nome), log + json.dumps(c.estado()), "a senha do neko nunca aparece")
+        # alguém vendo (um WebSocket aberto): não desliga
+        self.relogio.t += 25 * 60
+        c.ativos = 1
+        self.assertFalse(c.conferir())
+        c.tocar()
+        c.ativos = 0
+        self.relogio.t += 19 * 60
+        self.assertFalse(c.conferir(), "19 minutos: ainda não")
+        self.relogio.t += 60
+        self.assertTrue(esperar(lambda: not c.rodando()), "20 minutos sem ninguém: a vigia desliga")
+        self.assertEqual(self.proc.parou, ["terminate"])
+        self.assertIn("20 minutos sem ninguém: desligando", "\n".join(self.logs))
+        self.assertEqual(c.estado()["pronto"], False)
+        # pede de novo: liga de novo
+        c.ligar()
+        self.assertTrue(esperar(lambda: c.estado()["pronto"]))
+        self.assertEqual(len(self.abertos), 2)
+        # a opção desligada: a vigia desliga
+        self.ligado = False
+        self.assertTrue(esperar(lambda: not c.rodando()))
+        self.assertIn("a opção foi desligada: desligando", "\n".join(self.logs))
+
+    def test_sem_a_placa_e_sem_o_endereco(self):
+        self.sup.rotas["/network/info"] = (500, {})
+        c = self.criar(vaapi=lambda: "")
+        c.ligar()
+        self.assertTrue(esperar(lambda: c.estado()["pronto"]))
+        env = self.abertos[0][1]
+        self.assertEqual(env["NEKO_HWENC"], "none")
+        self.assertNotIn("NEKO_WEBRTC_NAT1TO1", env)
+        log = "\n".join(self.logs)
+        self.assertIn("codificação: processador", log)
+        self.assertIn("(sem o endereço da casa)", log)
+        self.assertIn("não consegui o endereço da casa no Supervisor", log)
+
+    def test_o_neko_que_nao_responde(self):
+        self.neko.saude = 503
+        c = self.criar(dormir=lambda s: setattr(self.relogio, "t", self.relogio.t + s))
+        c.ligar()
+        self.assertTrue(esperar(lambda: not c.estado()["ligando"]))
+        self.assertGreaterEqual(len([p for p in self.neko.pedidos if p[1] == "/health"]), 100, "perguntou por 2 minutos")
+        self.assertEqual(c.estado()["erro"], "O Chrome virtual não respondeu.")
+        self.assertEqual(self.proc.parou, ["terminate"])
+        # o supervisord que não para no terminate: kill
+        c2 = self.criar()
+        c2.proc = ProcFalso(preso=True)
+        self.assertTrue(c2.parar("teste"))
+        self.assertEqual(c2.proc, None)
+
+    def test_o_supervisord_que_nao_liga(self):
+        def abrir(cmd, env):
+            raise OSError("sem o supervisord")
+        c = self.criar(abrir=abrir)
+        c.ligar()
+        self.assertTrue(esperar(lambda: not c.estado()["ligando"]))
+        self.assertEqual(c.estado()["erro"], "O Chrome virtual não ligou.")
+        self.assertIn("não ligou: sem o supervisord", "\n".join(self.logs))
+        # o supervisord que cai logo: não ligou
+        c2 = self.criar(abrir=lambda cmd, env: mock.Mock(poll=lambda: 1))
+        c2.ligar()
+        self.assertTrue(esperar(lambda: not c2.estado()["ligando"]))
+        self.assertEqual(c2.estado()["erro"], "O Chrome virtual não ligou.")
+
+    def test_senhas(self):
+        c = self.criar()
+        a = c.senha("admin")
+        self.assertGreaterEqual(len(a), 24)
+        self.assertEqual(c.senha("admin"), a, "criada uma vez")
+        self.assertNotEqual(c.senha("usuario"), a)
+        if os.name != "nt":
+            self.assertEqual(os.stat(os.path.join(self.d, "neko-admin")).st_mode & 0o777, 0o600)
+        with open(os.path.join(self.d, "neko-admin"), "w") as f:
+            f.write("curta")
+        self.assertNotEqual(c.senha("admin"), "curta", "a curta demais é trocada")
+
+    def test_vaapi_e_ip(self):
+        class R:
+            def __init__(self, out):
+                self.stdout, self.stderr = out, ""
+
+        def rodar(cmd, **k):
+            if cmd[-1].endswith("128"):
+                raise OSError("sem acesso")
+            return R("VAProfileH264Main            :\tVAEntrypointEncSlice" if cmd[-1].endswith("130") else "VAProfileH264Main : VAEntrypointVLD")
+        achar = lambda p: ["/dev/dri/renderD130", "/dev/dri/renderD129", "/dev/dri/renderD128"]  # noqa: E731
+        self.assertEqual(chrome.tem_vaapi(rodar, achar), "/dev/dri/renderD130")
+        self.assertEqual(chrome.tem_vaapi(rodar, lambda p: ["/dev/dri/renderD129"]), "")
+        self.assertTrue(chrome.ip_valido("192.168.10.20"))
+        self.assertFalse(chrome.ip_valido("192.168.10.300"))
+        self.assertFalse(chrome.ip_valido("casa"))
+        self.assertEqual(self.criar().ip_da_casa(), "192.168.10.20")
+        self.sup.rotas["/network/info"] = (200, {"data": {"interfaces": [{"primary": True, "ipv4": {"address": ["fe80::1/64"]}}]}})
+        self.assertEqual(self.criar().ip_da_casa(), "")
+
+    def test_preparar_o_perfil(self):
+        c = chrome.Chrome(self.d, print)
+        perfil = os.path.join(self.d, "chrome")
+        os.makedirs(perfil)
+        open(os.path.join(perfil, "SingletonLock"), "w").close()
+        rodou = []
+        placa = os.path.join(self.d, "renderD128")  # a placa de mentira: o grupo dela vai para o neko
+        open(placa, "w").close()
+        with mock.patch.object(chrome.subprocess, "run", lambda cmd, **k: rodou.append((cmd, k.get("env", {}).get("RENDER_GID")))):
+            c._perfil(perfil, placa)
+            c._perfil(perfil, "")
+        self.assertFalse(os.path.exists(os.path.join(perfil, "SingletonLock")), "a trava de outro contêiner sai")
+        self.assertEqual(rodou, [(["chown", "-R", "neko:neko", perfil], None), (["/usr/bin/add-render-group.sh"], str(os.stat(placa).st_gid)),
+                                 (["chown", "-R", "neko:neko", perfil], None)])
+
+
+class TestNaTela(unittest.TestCase):
+    """O CorrerIA no meio: /chrome/ vai para o neko (com o login), o WebSocket fica aberto; as rotas e a opção."""
+
+    def setUp(self):
+        if os.path.exists(S.CONFIG_ARQ):
+            os.remove(S.CONFIG_ARQ)
+        self.neko = NekoFalso()
+        self.addCleanup(self.neko.fechar)
+        self.d = os.path.join(S.DATA_DIR, "chrome-tela")
+        shutil.rmtree(self.d, ignore_errors=True)
+        os.makedirs(self.d)
+        self.disp = True
+        self.c = chrome.Chrome(self.d, S.log, "http://127.0.0.1:9", "", ligado=lambda: S.ler_config()["chrome_on"],
+                               disponivel=lambda: self.disp, neko=self.neko.end, abrir=lambda cmd, env: ProcFalso(),
+                               vaapi=lambda: "", chrome_conf=os.path.join(self.d, "g.conf"), preparar_perfil=lambda p, v: None)
+        self.addCleanup(self.c.fim.set)
+        p = mock.patch.object(S, "CHROME", self.c)
+        p.start()
+        self.addCleanup(p.stop)
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Tela)
+        self.srv.daemon_threads = True
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.porta = self.srv.server_address[1]
+
+    def pedir(self, metodo, caminho, corpo=None, cab=None):
+        h = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=10)
+        h.request(metodo, caminho, body=corpo, headers=cab or {})
+        r = h.getresponse()
+        out = (r.status, dict(r.getheaders()), r.read())
+        h.close()
+        return out
+
+    def j(self, metodo, caminho, corpo=None):
+        st, _, r = self.pedir(metodo, caminho, json.dumps(corpo).encode() if corpo is not None else None,
+                              {"Content-Type": "application/json"})
+        return st, json.loads(r)
+
+    def test_desligado_nao_existe(self):
+        self.assertEqual(self.pedir("GET", "/chrome/")[0], 404, "a opção desligada: a tela do neko não existe")
+        st, e = self.j("GET", "/api/estado")
+        self.assertEqual((e["chrome"]["disponivel"], e["chrome"]["ligado"]), (True, False))
+        self.assertEqual(self.j("POST", "/api/chrome/ligar", {}),
+                         (400, {"erro": "O Chrome virtual está desligado em Configurações › Opções › Tela cheia."}))
+        self.assertFalse(self.j("GET", "/api/chrome")[1]["rodando"])
+        self.assertEqual(self.neko.pedidos, [], "nada chegou no neko")
+        # fora do amd64: a opção ligada também não existe
+        S.salvar_config({"chrome_on": True})
+        self.disp = False
+        self.assertEqual(self.pedir("GET", "/chrome/")[0], 404)
+        e = self.j("GET", "/api/estado")[1]["chrome"]
+        self.assertEqual((e["ligado"], e["motivo"]), (False, "O Chrome virtual só existe em computadores Intel/AMD."))
+        with self.assertRaisesRegex(ValueError, "Ligado ou desligado"):
+            S.salvar_config({"chrome_on": "sim"})
+
+    def test_a_tela_do_neko_pelo_correria(self):
+        S.salvar_config({"chrome_on": True})
+        self.assertEqual(self.pedir("GET", "/chrome/")[0], 503, "sem o neko rodando: a espera")
+        self.assertIn("está abrindo", self.pedir("GET", "/chrome/")[2].decode())
+        st, r = self.j("POST", "/api/chrome/ligar", {})
+        self.assertEqual(st, 200)
+        self.assertTrue(esperar(lambda: self.j("GET", "/api/chrome")[1]["pronto"]))
+        st, cab, _ = self.pedir("GET", "/chrome")
+        self.assertEqual((st, cab["Location"]), (302, "chrome/"))
+        st, cab, _ = self.pedir("GET", "/chrome/")
+        self.assertEqual((st, cab["Location"]), (302, "./?token=tok-de-mentira"), "o login no neko")
+        login = [p for p in self.neko.pedidos if p[1] == "/api/login"][-1]
+        dados = json.loads(login[3])
+        self.assertEqual(dados["password"], self.c.senha("usuario"))
+        self.assertTrue(dados["username"].startswith("casa-"))
+        st, cab, corpo = self.pedir("GET", "/chrome/?token=tok-de-mentira")
+        self.assertEqual((st, corpo), (200, b"<!doctype html><title>neko</title><p>Chrome de mentira</p>"))
+        st, _, corpo = self.pedir("POST", "/chrome/api/room/clipboard", b'{"text":"Ana"}', {"Content-Type": "application/json", "Connection": "keep-alive"})
+        self.assertEqual(json.loads(corpo), {"caminho": "/api/room/clipboard", "corpo": '{"text":"Ana"}'})
+        metodo, caminho, h, _ = self.neko.pedidos[-1]
+        self.assertEqual((metodo, h["connection"]), ("POST", "close"))
+        # o WebSocket: fica aberto nos dois sentidos e conta quem está vendo
+        s = socket.create_connection(("127.0.0.1", self.porta), timeout=10)
+        s.sendall(b"GET /chrome/api/ws?token=tok-de-mentira HTTP/1.1\r\nHost: casa\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                  b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            resp += s.recv(4096)
+        self.assertTrue(resp.startswith(b"HTTP/1.1 101"), resp)
+        self.assertTrue(esperar(lambda: self.c.ativos == 1))
+        time.sleep(0.2)
+        s.sendall(b"ola do Beto")
+        eco = b""
+        while len(eco) < 11:
+            eco += s.recv(4096)
+        self.assertEqual(eco, b"ola do Beto")
+        h = self.neko.pedidos[-1][2]
+        self.assertEqual((h["upgrade"], h["connection"]), ("websocket", "Upgrade"))
+        s.close()
+        self.assertTrue(esperar(lambda: self.c.ativos == 0), "fechou: ninguém vendo")
+        # desligar a opção desliga o Chrome virtual na hora
+        S.salvar_config({"chrome_on": False})
+        self.assertFalse(self.c.rodando())
+        self.assertEqual(self.pedir("GET", "/chrome/")[0], 404)
+
+    def test_o_neko_que_recusa(self):
+        S.salvar_config({"chrome_on": True})
+        self.c.proc = ProcFalso()
+        self.neko.login = 500
+        logs = []
+        self.c.log = lambda *a: logs.append(" ".join(str(x) for x in a))
+        self.assertEqual(self.pedir("GET", "/chrome/")[0], 503, "o login recusado: a espera (a página tenta de novo)")
+        self.assertIn("o neko ainda não aceitou o login: o neko respondeu 500", "\n".join(logs))
+        self.neko.fechar()
+        self.c.neko = ("127.0.0.1", 9)
+        self.assertEqual(self.pedir("GET", "/chrome/assets/x.js")[0], 503, "sem o neko: a espera")
+
+    def test_youtube_e_o_chrome(self):
+        """O /api/youtube diz o Chrome virtual; o embutido continua igual (as rotas do NavegIA saíram)."""
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "versao": "1.190.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        S.salvar_config({"cheia": True, "youtube_on": True, "chrome_on": True})
+        st, r = self.j("GET", "/api/youtube")
+        self.assertEqual((st, r["chrome"]["ligado"], "navegia" in r), (200, True, False))
+        self.assertEqual(self.j("GET", "/api/navegia")[0], 404)
+        self.assertEqual(self.j("POST", "/api/navegia/ligar", {})[0], 404)
+
+
+class TestImagem(unittest.TestCase):
+    """Sem o Docker aqui: o que dá para conferir da imagem, lendo."""
+
+    def test_dockerfile_amd64(self):
+        d = ler("correria", "Dockerfile.amd64")
+        self.assertIn("ARG BUILD_FROM=ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0", d)
+        self.assertRegex(d, r"\nFROM \$\{BUILD_FROM\}\n")
+        self.assertEqual(d.count("FROM "), 1, "o Python do próprio Debian da imagem (o trixie: o 3.13)")
+        self.assertIn("apt-get install -y --no-install-recommends python3 tzdata ca-certificates", d)
+        self.assertIn("assert sys.version_info >= (3, 12)", d)
+        self.assertIn("HEALTHCHECK NONE", d, "o teste de saúde do neko sozinho (a porta 8080) não vale aqui")
+        self.assertIn("rm -f /etc/neko/supervisord/supervisord.rendergroup.conf", d)
+        self.assertIn("COPY chrome/ /etc/correria/chrome/", d)
+        self.assertIn("COPY chrome/policies.json /etc/opt/chrome/policies/managed/policies.json", d)
+        self.assertIn("COPY config.yaml /app/config.yaml", d)
+        self.assertTrue(d.rstrip().endswith('CMD ["python3", "/app/server.py"]'), "o CorrerIA é o processo principal, não o neko")
+        self.assertIn("FROM python:3.12-alpine", ler("correria", "Dockerfile"), "nos outros computadores, como antes")
+        b = ler("correria", "build.yaml")
+        self.assertIn("amd64: ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0", b)
+        self.assertIn("aarch64: python:3.12-alpine", b)
+        for n in ("supervisord.conf", "neko.sh", "policies.json"):
+            self.assertTrue(os.path.exists(os.path.join(RAIZ, "correria", "chrome", n)), n)
+        conf = ler("correria", "chrome", "supervisord.conf")
+        self.assertIn("command=/etc/correria/chrome/neko.sh", conf)
+        self.assertIn("files=/etc/neko/supervisord/*.conf", conf)
+        self.assertIn("exec /usr/bin/neko serve --server.static /var/www", ler("correria", "chrome", "neko.sh"))
+        pol = json.loads(ler("correria", "chrome", "policies.json"))
+        self.assertFalse(pol["PasswordManagerEnabled"])
+        self.assertFalse(os.path.exists(os.path.join(RAIZ, "navegia")), "o NavegIA saiu do repositório")
+
+    def test_config_yaml(self):
+        c = ler("correria", "config.yaml")
+        self.assertNotIn("hassio_role", c, "sem o NavegIA, o papel padrão basta (o /network/info e o /addons/<app>/info)")
+        self.assertRegex(c, r"\nvideo: true\n")
+        self.assertIn("  52000/udp: 52000\n  52000/tcp: 52000\n", c)
+        self.assertEqual(re.findall(r"^  52000/(udp|tcp): O vídeo do Chrome virtual", c, re.M), ["udp", "tcp"])
+        self.assertIn('  - "**/chrome/**/Cache/**"', c)
+        self.assertEqual(str(chrome.PORTA_WEBRTC), "52000")

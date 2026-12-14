@@ -1,5 +1,5 @@
-"""1.120.0: o YouTube da Tela cheia (youtube.py) e o Chrome virtual (navegia.py, o app NavegIA ligado pelo Supervisor),
-com a API do YouTube, o oEmbed e o Supervisor de mentira; e as rotas, a CSP, a opção e o youtube_tocar no server.py.
+"""1.120.0: o YouTube da Tela cheia (youtube.py), com a API do YouTube e o oEmbed de mentira; e as rotas, a CSP, a opção
+e o youtube_tocar no server.py. O Chrome virtual (1.122.0: dentro do CorrerIA) está no test_chrome.py.
 Vídeos e títulos inventados."""
 import json
 import os
@@ -12,10 +12,9 @@ from http.server import ThreadingHTTPServer
 from unittest import mock
 
 from tests.base import importar_servidor, ServidorFalso
-from tests.test_servidor import pedir, esperar
+from tests.test_servidor import pedir
 S = importar_servidor()
 import ferramentas  # noqa: E402
-import navegia  # noqa: E402
 import youtube as Y  # noqa: E402
 
 CHAVE = "AIzaChaveDeTeste_" + "x" * 22
@@ -175,68 +174,6 @@ class TestApi(unittest.TestCase):
                 yt.usar(args, chave, "2026-12-03T10:00:00")
 
 
-class TestNavegIA(unittest.TestCase):
-    def supervisor(self, estado="stopped", instalado=True, start=None, meu="a1b2c3d4_correria"):
-        self.sup = ServidorFalso()
-        self.addCleanup(self.sup.fechar)
-        self.sup.rotas["/addons/self/info"] = (200, {"result": "ok", "data": {"slug": meu}})
-        info = {"version": "0.1.0", "state": estado, "ingress_url": "/api/hassio_ingress/NaVeG123abc/"}
-        self.sup.rotas["/addons/a1b2c3d4_navegia/info"] = (200, {"result": "ok", "data": info}) if instalado else (400, {"result": "error", "message": "App is not installed"})
-
-        def ligar(h, c):
-            info["state"] = "started"
-            return start or (200, {"result": "ok", "data": {}})
-        self.sup.rotas["/addons/a1b2c3d4_navegia/start"] = ligar
-        return info
-
-    def test_slug_estado_e_ligar(self):
-        self.supervisor()
-        n = navegia.NavegIA(self.sup.url, "tok", S.log)
-        self.assertEqual(n.slug(), "a1b2c3d4_navegia", "o mesmo começo do CorrerIA (o mesmo repositório)")
-        e = n.estado()
-        self.assertEqual((e["instalado"], e["estado"], e["tela"]), (True, "stopped", "/api/hassio_ingress/NaVeG123abc/"))
-        self.assertEqual(self.sup.pedidos[-1][2]["Authorization"], "Bearer tok")
-        antes = len(self.sup.pedidos)
-        n.estado()
-        self.assertEqual(len(self.sup.pedidos), antes, "guardado uns segundos")
-        r = n.ligar()
-        self.assertTrue(r["ligando"])
-        self.assertTrue(esperar(lambda: not n.ligando))
-        self.assertTrue(any(m == "POST" and p.endswith("/start") for m, p, *_ in self.sup.pedidos))
-        self.assertEqual(n.estado()["estado"], "started")
-        self.assertEqual(n.ligar()["estado"], "started", "já ligado: nada")
-
-    def test_nao_instalado_e_erros(self):
-        self.supervisor(instalado=False)
-        n = navegia.NavegIA(self.sup.url, "tok", S.log)
-        self.assertFalse(n.estado()["instalado"])
-        with self.assertRaisesRegex(ValueError, "não está instalado"):
-            n.ligar()
-        self.assertEqual(navegia.NavegIA(self.sup.url, None, S.log).estado()["instalado"], False, "fora do Home Assistant")
-        self.assertEqual(navegia.NavegIA("http://127.0.0.1:9", "tok", S.log).slug(), "", "o Supervisor fora do ar")
-        self.assertFalse(navegia.NavegIA("http://127.0.0.1:9", "tok", S.log, slug="a1b2c3d4_navegia").estado()["instalado"])
-        self.supervisor(meu="outro")
-        self.assertEqual(navegia.NavegIA(self.sup.url, "tok", S.log).slug(), "")
-        self.supervisor()
-        self.sup.rotas["/addons/a1b2c3d4_navegia/info"] = (500, {"result": "error"})
-        self.assertFalse(navegia.NavegIA(self.sup.url, "tok", S.log).estado()["instalado"])
-
-    def test_ligar_sem_permissao(self):
-        for status, motivo in ((403, "não deixou"), (500, "erro 500")):
-            self.supervisor(start=(status, {"result": "error"}))
-            n = navegia.NavegIA(self.sup.url, "tok", S.log)
-            n.ligar()
-            self.assertTrue(esperar(lambda: not n.ligando))
-            self.assertIn(motivo, n.estado(forcar=True)["erro"])
-        n = navegia.NavegIA(self.sup.url, "tok", S.log)
-        self.sup.rotas["/addons/a1b2c3d4_navegia/info"] = (200, {"data": {"version": "0.1.0", "state": "stopped", "ingress_url": "/x"}})
-        with mock.patch.object(n, "_pedir", side_effect=[{"slug": "a1b2c3d4_correria"}, {"version": "0.1.0", "state": "stopped", "ingress_url": "/x"}, OSError("caiu")]):
-            n.ligar()
-            self.assertTrue(esperar(lambda: not n.ligando))
-        self.assertEqual(n.erro, "Não consegui ligar o NavegIA.")
-        self.assertEqual(n._cache, (0.0, None))
-
-
 class TestServidor(unittest.TestCase):
     def setUp(self):
         for arq in (S.CONFIG_ARQ, S.YT.arquivo):
@@ -291,7 +228,7 @@ class TestServidor(unittest.TestCase):
     def test_rotas_e_a_chave(self):
         S.gravar_config({"cheia": True, "youtube_on": True})
         st, r = self.get("/api/youtube")
-        self.assertEqual((st, r["recentes"], r["chave"], r["navegia"]["instalado"]), (200, [], False, False))
+        self.assertEqual((st, r["recentes"], r["chave"], r["chrome"]["ligado"]), (200, [], False, False))
         st, r = self.get("/api/youtube/buscar?q=p%C3%A3o")
         self.assertEqual(st, 400)
         self.assertIn("Integrações › YouTube", r["erro"])
@@ -317,8 +254,7 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(self.post("/api/youtube/nada", {})[0], 400)
         self.assertEqual(self.get("/api/youtube/nada")[0], 400)
         self.assertEqual(self.get("/api/youtube/pedido")[1], {"n": 0, "abrir": False, "video": None})
-        self.assertFalse(self.get("/api/navegia")[1]["instalado"])
-        self.assertEqual(self.post("/api/navegia/ligar", {})[1]["erro"], "O NavegIA não está instalado.")
+        self.assertEqual(self.get("/api/chrome")[1]["ligado"], False, "1.122.0: o Chrome virtual começa desligado")
         st, e = self.post("/api/youtube/chave", {"chave": ""})
         self.assertEqual((e["youtube"]["chave"], S.ler_config()["youtube_chave"]), ("", ""), "vazio apaga")
         self.assertIn("youtube.json", S.copias.ARQUIVOS, "os Recentes vão no backup")
@@ -350,19 +286,6 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(S.mudar_opcoes({"youtube": False}), "Opções mudadas: o YouTube da Tela cheia desligado.")
         self.assertFalse(S.ler_config()["youtube_on"])
         self.assertIn("youtube", S.MUDAR_OPCOES_F["entrada"]["properties"])
-
-    def test_navegia_pelo_servidor(self):
-        S.gravar_config({"cheia": True, "youtube_on": True})
-        sup = ServidorFalso()
-        self.addCleanup(sup.fechar)
-        info = {"version": "0.1.0", "state": "stopped", "ingress_url": "/api/hassio_ingress/NaVeG123abc/"}
-        sup.rotas["/addons/a1b2c3d4_navegia/info"] = (200, {"data": info})
-        sup.rotas["/addons/a1b2c3d4_navegia/start"] = lambda h, c: (info.update(state="started"), (200, {"data": {}}))[1]
-        with mock.patch.object(S, "NAVEG", navegia.NavegIA(sup.url, "tok", S.log, slug="a1b2c3d4_navegia")):
-            self.assertTrue(self.get("/api/youtube")[1]["navegia"]["instalado"])
-            st, r = self.post("/api/navegia/ligar", {})
-            self.assertEqual((st, r["ligando"]), (200, True))
-            self.assertTrue(esperar(lambda: self.get("/api/navegia")[1]["estado"] == "started"))
 
 
 class TestFerramentasSemServidor(unittest.TestCase):

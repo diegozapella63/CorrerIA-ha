@@ -1,4 +1,4 @@
-# CorrerIA: imagem do app do Home Assistant.
+# CorrerIA: imagem do app do Home Assistant (fora do amd64; no amd64, o Dockerfile.amd64, com o Chrome virtual).
 # Só Python e a biblioteca padrão; nenhum pacote extra. As fontes vêm junto, em app/www/fonts.
 FROM python:3.12-alpine
 

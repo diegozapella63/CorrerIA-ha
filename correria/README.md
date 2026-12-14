@@ -10,4 +10,4 @@ O contato da CorrerIA Code no WhatsApp, pela API oficial da Meta: as pessoas da 
 - Conversar com a IA pela tela também (texto, foto ou PDF), com a conversa guardada
 - As últimas mensagens na tela e o Sobre da família
 - Tema claro e escuro
-- O YouTube na Tela cheia: o player do YouTube ou um Chrome virtual (o app NavegIA, do mesmo repositório)
+- O YouTube na Tela cheia: o player do YouTube ou um Chrome virtual (dentro do CorrerIA, nos computadores Intel/AMD)

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.122.0
+
+- O **Chrome virtual** agora vem dentro do próprio CorrerIA: ligue em **Configurações › Opções › Tela cheia › Chrome virtual**, embaixo do YouTube. O app **NavegIA** não existe mais (se você chegou a instalar, pode desinstalar).
+- Começa desligado e, desligado, nada dele roda. Ligado, ele liga quando você abre o Chrome virtual na Tela cheia e desliga sozinho depois de 20 minutos sem ninguém.
+- Só nos computadores Intel/AMD; nos outros, a opção diz por quê.
+- **Esta atualização é grande** nos computadores Intel/AMD: baixa perto de 1 GB e ocupa uns 2 GB (o Chrome vem junto), mesmo com a opção desligada.
+- O vídeo do Chrome virtual vem pela porta **52000** (UDP e TCP), só na rede de casa. O CorrerIA não pede mais a permissão de gerenciar os outros apps.
+
 ## 1.121.1
 
 - Com o **Valor de hoje** desligado no InventarIA, a IA não perde mais o **Avaliar** dos consumíveis: o que cada opção do InventarIA tira agora é o mesmo que o InventarIA diz (os Consumíveis, as Novidades, os Bens, os Itens da casa e a IA dele).

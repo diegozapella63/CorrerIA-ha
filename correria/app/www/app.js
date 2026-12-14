@@ -1442,7 +1442,17 @@
         ${quadrosOn(e) ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>Os seus quadros aparecem nos blocos do painel e se revezam sozinhos, para ver tudo de longe.</span></div>
           <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}
         ${e.painel_cabecalho ? `<div class="linha-sw" id="yt-op"><div>${tituloLinha('youtube', 'YouTube')}<span>Um botão abre o YouTube no lugar da Conversa, para assistir sem sair da Tela cheia.</span></div>
-          <button class="sw${yt ? ' on' : ''}" data-a="yt-ligar" role="switch" aria-checked="${yt}" aria-label="YouTube"></button></div>` : ''}</div></div>` : ''}</section>`;
+          <button class="sw${yt ? ' on' : ''}" data-a="yt-ligar" role="switch" aria-checked="${yt}" aria-label="YouTube"></button></div>` : ''}
+        ${e.painel_cabecalho && yt ? opChrome(e.chrome || {}) : ''}</div></div>` : ''}</section>`;
+  }
+  /* 1.122.0 (o dono: «2 tudo dentro do correria»): o Chrome virtual, embaixo do YouTube. Desligado (o padrão), nada dele
+     roda; fora do amd64 não existe (a imagem do neko é só Intel/AMD): a linha diz o porquê, sem a chave. */
+  function opChrome(c) {
+    const on = !!c.ligado;
+    return `<div class="linha-sw" id="chrome-op"><div>${tituloLinha('chrome', 'Chrome virtual')}<span>${c.disponivel
+      ? 'Um Chrome inteiro no servidor, com a sua conta do Google: o YouTube de verdade e qualquer site.'
+      : esc(c.motivo || 'O Chrome virtual só existe em computadores Intel/AMD.')}</span></div>
+      ${c.disponivel ? `<button class="sw${on ? ' on' : ''}" data-a="chrome-ligar" role="switch" aria-checked="${on}" aria-label="Chrome virtual"></button>` : ''}</div>`;
   }
   /* 1.120.0: Configurações › Integrações › YouTube (com o YouTube da Tela cheia ligado): a chave grátis da YouTube Data API v3,
      para procurar pelo nome. Só o fim dela volta para a tela; Salvar e testar confere com o YouTube antes de guardar. */
@@ -2413,7 +2423,8 @@
      não recarrega a cada render). Embutido: o player normal do YouTube (www.youtube.com/embed: vale a conta do Google do
      navegador da TV, com o Premium e o histórico), pelo link colado, pela busca (a chave grátis de Integrações › YouTube) ou
      pelos Recentes; o vídeo que não deixa tocar fora do YouTube (erro 101 ou 150) mostra o Assistir no YouTube. Chrome
-     virtual: o app NavegIA (o Chrome inteiro num contêiner, pelo neko), que o CorrerIA liga pelo Supervisor. Fixar (como a
+     virtual (1.122.0: dentro do CorrerIA, com a opção ligada, no amd64): o Chrome inteiro do neko, pela tela chrome/ daqui
+     (o api/chrome/ligar liga; a tela pergunta o api/chrome até ficar pronto). Fixar (como a
      Conversa), Ampliar (a tela toda, com o Voltar discreto; o Esc e o Voltar do navegador também) e Fechar. Com a Conversa:
      abrir um fecha o outro, menos o fixado (os dois ficam, o YouTube em cima). A CronologIA que tem o botão no alto diz no
      pronto (youtube: true) e manda {painel: 'youtube'}; com a de antes, o botão fica no alto da Conversa, e a IA abre
@@ -2425,7 +2436,7 @@
   // o botão de tela toda do próprio player só funciona se o quadro do Home Assistant deixar (allow="fullscreen" em toda a
   // volta); sem isso, ele sai (fs=0) e o Ampliar daqui faz o papel
   const ytFs = () => !!document.fullscreenEnabled;
-  const ytNv = () => !!(YT.dados && YT.dados.navegia && YT.dados.navegia.instalado);
+  const ytNv = () => !!(S.e && S.e.chrome && S.e.chrome.ligado);
   const ytChrome = () => YT.modo === 'chrome' && ytNv();
   const ytEhLink = t => /youtu\.?be|^[A-Za-z0-9_-]{11}$/i.test(String(t || '').trim());
   const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -2442,10 +2453,10 @@
       <li>Ative a ${site('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3')} nele.</li>
       <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie uma <b>chave de API</b> e restrinja à YouTube Data API v3.</li>
       <li>Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia.</li></ol></div>`,
-    nv: () => `<div class="yt-saiba"><p>O Chrome virtual é o app <b>NavegIA</b>, do mesmo repositório do CorrerIA: um Chrome inteiro no
-      servidor do Home Assistant, com o YouTube de verdade (a sua conta, as inscrições, o mouse e o teclado daqui).</p><ol>
-      <li>No Home Assistant, abra <b>Configurações › Aplicativos › Loja de aplicativos</b>.</li>
-      <li>Procure <b>NavegIA</b> (no repositório do CorrerIA) e instale. Não precisa ligar: o CorrerIA liga quando você escolhe.</li>
+    nv: () => `<div class="yt-saiba"><p>O Chrome virtual é um Chrome inteiro no servidor do Home Assistant, dentro do CorrerIA,
+      com o YouTube de verdade (a sua conta, as inscrições, o mouse e o teclado daqui).</p><ol>
+      <li>Fora da Tela cheia, abra <b>Configurações › Opções › Tela cheia</b>.</li>
+      <li>Ligue <b>Chrome virtual</b>, embaixo do YouTube. Ele só roda quando você abre e desliga sozinho depois de 20 minutos sem ninguém.</li>
       <li>Volte aqui: aparece a escolha <b>Embutido</b> ou <b>Chrome virtual</b>.</li></ol>
       <p>Só na rede de casa. Netflix, Prime Video e Disney+ não tocam nele.</p></div>`,
   };
@@ -2483,7 +2494,7 @@
       ${YT.res && YT.res.length ? `<h3 class="yt-sub">${ic('busca', 'ic-s')}Resultados</h3><div class="yt-lista">${YT.res.map(v => ytItem(v, false)).join('')}</div>` : ''}
       ${rec.length ? `<h3 class="yt-sub">${ic('clock', 'ic-s')}Recentes</h3><div class="yt-lista">${rec.map(v => ytItem(v, true)).join('')}</div>`
         : YT.dados && !YT.res ? '<p class="vazio">Os vídeos que você abrir aqui ficam em Recentes.</p>' : ''}
-      ${YT.dados && !ytNv() ? `<p class="dica yt-nv-dica">${ic('chrome', 'ic-s')}Também dá para assistir num Chrome virtual. <button type="button" class="yt-link" data-a="yt-saiba" data-v="nv" aria-expanded="${YT.saiba === 'nv'}">Saiba mais</button></p>${YT.saiba === 'nv' ? SAIBA.nv() : ''}` : ''}`;
+      ${YT.dados && !ytNv() && S.e && S.e.chrome && S.e.chrome.disponivel ? `<p class="dica yt-nv-dica">${ic('chrome', 'ic-s')}Também dá para assistir num Chrome virtual. <button type="button" class="yt-link" data-a="yt-saiba" data-v="nv" aria-expanded="${YT.saiba === 'nv'}">Saiba mais</button></p>${YT.saiba === 'nv' ? SAIBA.nv() : ''}` : ''}`;
   }
   function ytDesenhar() {
     const on = !!(S.cheia && YT.aberto);
@@ -2631,22 +2642,16 @@
     const vale = () => YT.nv === nv && YT.aberto && ytChrome();
     ytDesenhar();
     try {
-      let r = await api.post('navegia/ligar');
-      while (vale() && !(r.estado === 'started' && r.tela)) {
+      // 1.122.0: o CorrerIA liga o neko (a tela virtual, o som, o Chrome) e diz pronto quando a tela dele responde
+      let r = await api.post('chrome/ligar');
+      while (vale() && !r.pronto) {
         if (r.erro) throw new Error(r.erro);
-        if (Date.now() - nv.desde > 120000) throw new Error('O NavegIA demorou demais para ligar.');
-        await espera(1500);
-        r = await fetch('api/navegia', { cache: 'no-store' }).then(ok);
-      }
-      const tela = String(r.tela || '').replace(/\/?$/, '/');
-      // depois de ligado, o Chrome e o neko levam uns segundos: espera a tela dele responder
-      while (vale() && !(await fetch(tela + 'saude', { cache: 'no-store' }).then(x => x.ok, () => false))) {
         if (Date.now() - nv.desde > 150000) throw new Error('O Chrome virtual não respondeu.');
         await espera(1500);
+        r = await fetch('api/chrome', { cache: 'no-store' }).then(ok);
       }
-      if (vale()) YT.nv = { fase: 'pronto', tela };
+      if (vale()) YT.nv = { fase: 'pronto', tela: 'chrome/' };
     } catch (err) { if (vale()) YT.nv = { fase: 'erro', msg: err.message }; }
-    if (YT.dados) YT.dados.navegia = Object.assign({}, YT.dados.navegia, { estado: 'started' });
     ytDesenhar();
   }
   // o youtube_tocar da IA (pelo Pedir algo, pela voz, pelo WhatsApp ou por um conector MCP): a Tela cheia pergunta a cada 3 s
@@ -3822,6 +3827,10 @@
       const on = !!(S.e.youtube && S.e.youtube.ligado);
       await acao('config', { youtube_on: !on }, on ? 'YouTube desligado' : 'YouTube ligado');
       if (S.cheia) { if (on) ytFechar(); ytVigiar(ytPode(S.e)); }
+    } else if (a === 'chrome-ligar') {  // 1.122.0
+      const on = !!(S.e.chrome && S.e.chrome.ligado);
+      await acao('config', { chrome_on: !on }, on ? 'Chrome virtual desligado' : 'Chrome virtual ligado');
+      if (on) { YT.nv = null; if (YT.aberto) ytDesenhar(); }
     } else if (a === 'yt-chave-salvar') {
       const v = ($('#f-yt-chave') || {}).value || '';
       if (!v.trim()) { toast('Cole a chave do YouTube.'); return; }

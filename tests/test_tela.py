@@ -4456,13 +4456,15 @@ Tela.test_o_foco_num_campo_poe_a_pagina_de_fora_no_comeco = _teclado
 
 # ---------------------------------------------------------------------------------------------------------------------
 # 1.120.0 (o dono: "Deixa as duas opções funcionais, o embutido e com o Chrome virtual"): o YouTube da Tela cheia. O player
-# do YouTube, as capas, a API do YouTube, o Supervisor e o neko (o NavegIA) são de mentira; vídeos e títulos inventados.
+# do YouTube, as capas, a API do YouTube e o neko (o Chrome virtual, 1.122.0: dentro do CorrerIA) são de mentira; vídeos e
+# títulos inventados.
 import time  # noqa: E402
 
-import navegia  # noqa: E402
+import chrome  # noqa: E402
 import youtube as Y  # noqa: E402
 from tests.test_servidor import esperar  # noqa: E402
 from tests.test_youtube import youtube_falso, CHAVE as YT_CHAVE, V1 as YT_V1, V2 as YT_V2  # noqa: E402
+from tests.test_chrome import NekoFalso, ProcFalso  # noqa: E402
 
 YT_ERRO = "ErroErro150"  # o player de mentira manda o erro 150 (não deixa tocar fora do YouTube) para este
 YT_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
@@ -4498,33 +4500,46 @@ addEventListener('message', (e) => {
   if (location.pathname.includes('ErroErro150')) parent.postMessage(JSON.stringify({event: 'onError', id: 1, info: 150}), '*');
 });
 </script></body>"""
-# o neko do NavegIA de mentira (o Chrome virtual): conta as teclas e os cliques que chegam nele
+# a página do neko de mentira (o Chrome virtual): conta as teclas e os cliques que chegam nela
 NEKO_FALSO = """<!doctype html><meta charset="utf-8"><body style="margin:0;background:#202124;color:#fff;font:16px sans-serif">
 <div style="position:absolute;inset:0;display:grid;place-items:center">Chrome virtual de mentira</div>
 <script>window.__teclas = []; window.__cliques = 0;
 addEventListener('keydown', (e) => __teclas.push(e.key)); addEventListener('mousedown', () => __cliques++);</script></body>"""
-NEKO_TELA = "/api/hassio_ingress/NaVeG123abc/"
 
 
 def _yt_print(nome):
     return os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), nome)
 
 
-def _yt_preparar(self, versao="1.190.0", painel=YT_PAINEL, chave="", navegia_sup=None, ligado=True, pagina=True):
+def _yt_preparar(self, versao="1.190.0", painel=YT_PAINEL, chave="", chrome_on=False, chrome_abrir=None, ligado=True, pagina=True):
     """A CronologIA (a versão diz se tem os botões no alto do painel), o YouTube ligado, a API e o oEmbed de mentira e o
-    NavegIA (instalado com navegia_sup, o Supervisor de mentira). Abre a tela num computador (1440 x 900), com as rotas."""
+    Chrome virtual (1.122.0: chrome_on liga a opção; o supervisord e o neko de mentira, pelo encaminhar de verdade). Abre a
+    tela num computador (1440 x 900), com as rotas."""
     self.publicar_app()
     os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
     with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
         json.dump({"app": "cronologia", "nome": "CronologIA", "versao": versao, "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
-    S.gravar_config({"cheia": True, "rondas_on": True, "quadros_on": True, "youtube_on": ligado, **({"youtube_chave": chave} if chave else {})})
+    S.gravar_config({"cheia": True, "rondas_on": True, "quadros_on": True, "youtube_on": ligado, "chrome_on": chrome_on,
+                     **({"youtube_chave": chave} if chave else {})})
     if os.path.exists(S.YT.arquivo):
         os.remove(S.YT.arquivo)
     S.YT.pedido = {"n": 0, "video": None, "em": 0.0}
     self.ytf = youtube_falso()
     self.addCleanup(self.ytf.fechar)
-    nv = navegia.NavegIA(navegia_sup.url, "tok", S.log, slug="a1b2c3d4_navegia") if navegia_sup else navegia.NavegIA("http://127.0.0.1:9", None, S.log)
-    for alvo, k, v in ((Y, "API", self.ytf.url), (Y, "OEMBED", self.ytf.url + "/oembed"), (S, "NAVEG", nv)):
+    self.neko = NekoFalso()
+    self.neko.pagina = NEKO_FALSO.encode()
+    self.addCleanup(self.neko.fechar)
+    self.chrome_abertos = []
+
+    def abrir(cmd, env):
+        self.chrome_abertos.append(cmd)
+        return chrome_abrir(cmd, env) if chrome_abrir else ProcFalso()
+    ch = chrome.Chrome(S.DATA_DIR, S.log, "http://127.0.0.1:9", "", ligado=lambda: S.ler_config()["chrome_on"], disponivel=True,
+                       abrir=abrir, vaapi=lambda: "", neko=self.neko.end, chrome_conf=os.path.join(S.DATA_DIR, "google-chrome.conf"),
+                       preparar_perfil=lambda p, v: None)
+    self.addCleanup(ch.fim.set)
+    self.addCleanup(ch.parar)
+    for alvo, k, v in ((Y, "API", self.ytf.url), (Y, "OEMBED", self.ytf.url + "/oembed"), (S, "CHROME", ch)):
         p = mock.patch.object(alvo, k, v)
         p.start()
         self.addCleanup(p.stop)
@@ -4579,13 +4594,13 @@ def _yt_embutido(self):
                      "a CronologIA nova abre o lugar com o youtube_aberto (a Conversa continua fechada)")
     self.assertEqual(self.pg.get_attribute("#yt-q", "placeholder"), "Cole o link do vídeo")
     self.assertEqual(self.texto("#yt-ir-n"), "Abrir")
-    self.assertEqual(self.pg.locator("#yt .yt-modos > *").count(), 0, "sem o NavegIA, sem a escolha")
+    self.assertEqual(self.pg.locator("#yt .yt-modos > *").count(), 0, "com o Chrome virtual desligado, sem a escolha")
     self.assertEqual(self.texto("#yt .yt-escolha > .vazio"), "Os vídeos que você abrir aqui ficam em Recentes.")
     # o Saiba mais da chave e o do Chrome virtual
     self.pg.click('#yt [data-a="yt-saiba"][data-v="chave"]')
     self.assertIn("YouTube Data API v3", self.texto("#yt .yt-saiba"))
     self.pg.click('#yt [data-a="yt-saiba"][data-v="nv"]')
-    self.assertIn("NavegIA", self.texto("#yt .yt-saiba"))
+    self.assertIn("Configurações › Opções › Tela cheia", self.texto("#yt .yt-saiba"))
     self.assertIn("Netflix, Prime Video e Disney+ não tocam nele", self.texto("#yt .yt-saiba"))
     self.pg.click('#yt [data-a="yt-saiba"][data-v="nv"]')
     self.assertEqual(self.pg.locator("#yt .yt-saiba").count(), 0)
@@ -4688,8 +4703,8 @@ def _yt_busca(self):
     _yt_preparar(self, chave=YT_CHAVE)
     _yt_cheia(self)
     self.pg.frame_locator("#painel").locator("#yt").click()
-    self.pg.wait_for_selector("#yt-q")
-    self.assertEqual(self.pg.get_attribute("#yt-q", "placeholder"), "Cole o link ou procure")
+    # o campo aparece na hora; o "procure" vem com o api/youtube (que diz se há a chave)
+    self.pg.wait_for_selector('#yt-q[placeholder="Cole o link ou procure"]')
     self.assertEqual(self.pg.locator("#yt .dica:not(.yt-nv-dica)").count(), 0, "com a chave, sem o aviso dela")
     self.pg.fill("#yt-q", "pão caseiro")
     self.assertEqual(self.texto("#yt-ir-n"), "Procurar")
@@ -4756,44 +4771,30 @@ def _yt_cronologia_de_antes_e_a_ia(self):
 
 
 def _yt_chrome_virtual(self):
-    """Com o NavegIA instalado: a escolha Embutido ou Chrome virtual; o Chrome virtual liga o NavegIA pelo Supervisor
-    (com o Ligando enquanto isso), espera a tela dele responder e abre no mesmo lugar, com o teclado e o mouse chegando
-    nele; a escolha fica guardada no aparelho."""
-    sup = ServidorFalso()
-    self.addCleanup(sup.fechar)
-    info = {"version": "0.1.0", "state": "stopped", "ingress_url": NEKO_TELA}
-
-    def ligar(h, c):
+    """Com a opção Chrome virtual ligada (1.122.0: dentro do CorrerIA): a escolha Embutido ou Chrome virtual; o Chrome
+    virtual liga o neko (com o Ligando enquanto isso), espera ficar pronto e abre a tela dele (chrome/, pelo CorrerIA, com o
+    login) no mesmo lugar, com o teclado e o mouse chegando nela; a escolha fica guardada no aparelho; numa TV (1920 x 1080)
+    cabe no lugar da Conversa."""
+    def abrir(cmd, env):
         time.sleep(1)
-        info["state"] = "started"
-        return 200, {"result": "ok", "data": {}}
-    sup.rotas["/addons/a1b2c3d4_navegia/info"] = lambda h, c: (200, {"result": "ok", "data": info})
-    sup.rotas["/addons/a1b2c3d4_navegia/start"] = ligar
-    _yt_preparar(self, navegia_sup=sup)
-    saude = []
-
-    def neko(r):
-        if r.request.url.endswith("/saude"):
-            saude.append(1)
-            return r.fulfill(status=200 if len(saude) > 1 else 503, body="ok")
-        r.fulfill(body=NEKO_FALSO, content_type="text/html")
-    self.pg.route(re.compile(r".*/api/hassio_ingress/NaVeG123abc/.*"), neko)
+        return ProcFalso()
+    _yt_preparar(self, chrome_on=True, chrome_abrir=abrir)
     _yt_cheia(self)
     self.pg.frame_locator("#painel").locator("#yt").click()
     self.pg.wait_for_selector('#yt .yt-modos [data-v="chrome"]')
     self.assertEqual(self.pg.locator("#yt .yt-modos .chip").all_inner_texts(), ["Embutido", "Chrome virtual"])
     self.assertEqual(self.pg.locator("#yt .yt-modos .chip.on").inner_text(), "Embutido")
-    self.assertEqual(self.pg.locator("#yt .yt-nv-dica").count(), 0, "instalado: sem o Saiba mais dele")
+    self.assertEqual(self.pg.locator("#yt .yt-nv-dica").count(), 0, "ligado: sem o Saiba mais dele")
     self.pg.click('#yt [data-v="chrome"]')
     self.pg.wait_for_selector("#yt .yt-carrega")
     self.assertEqual(self.texto("#yt .yt-carrega p"), "Ligando o Chrome virtual…")
     self.pg.screenshot(path=_yt_print("correria-youtube-ligando.png"))
     self.pg.wait_for_selector('#yt .yt-tela iframe[title="Chrome virtual"]', timeout=12000)
-    self.assertEqual(self.pg.get_attribute("#yt .yt-tela iframe", "src"), NEKO_TELA)
-    self.assertTrue(any(m == "POST" and p == "/addons/a1b2c3d4_navegia/start" for m, p, *_ in sup.pedidos), "ligou pelo Supervisor")
-    self.assertGreaterEqual(len(saude), 2, "esperou a tela do NavegIA responder")
+    self.assertEqual(self.pg.get_attribute("#yt .yt-tela iframe", "src"), "chrome/")
+    self.assertEqual(self.chrome_abertos, [[chrome.SUPERVISORD, "-c", chrome.CONF]], "ligou o neko")
+    self.assertTrue(any(p[1] == "/api/login" for p in self.neko.pedidos), "o login no neko, pelo CorrerIA")
     self.assertEqual(self.texto("#yt .yt-tit"), "Chrome virtual")
-    neko_fr = self.pg.frame(url=lambda x: "NaVeG123abc" in x)
+    neko_fr = self.pg.frame(url=lambda x: "/chrome/?token=tok-de-mentira" in x)
     neko_fr.wait_for_function("() => document.hasFocus()")
     self.pg.keyboard.type("Ana")
     self.pg.keyboard.press("Enter")
@@ -4802,6 +4803,14 @@ def _yt_chrome_virtual(self):
     neko_fr.wait_for_function("() => window.__cliques === 1")
     self.assertEqual(neko_fr.evaluate("window.__teclas"), ["A", "n", "a", "Enter"], "o teclado chega no Chrome virtual")
     self.pg.screenshot(path=_yt_print("correria-youtube-chrome-virtual.png"))
+    # numa TV: o Chrome virtual cabe no lugar da Conversa
+    self.pg.set_viewport_size({"width": 1920, "height": 1080})
+    self.pg.wait_for_timeout(200)
+    x, y, w, h = _yt_caixa(self, "#yt")
+    self.assertTrue(x >= 0 and y >= 0 and x + w <= 1920 and y + h <= 1080, (x, y, w, h))
+    self.assertEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 1920)
+    self.pg.screenshot(path=_yt_print("correria-youtube-chrome-virtual-tv.png"))
+    self.pg.set_viewport_size({"width": 1440, "height": 900})
     # o Ampliar (o Voltar discreto: o teclado está no Chrome virtual)
     self.pg.click('#yt [data-a="yt-amplo"]')
     self.pg.wait_for_selector("body.yt-amplo", state="attached")
@@ -4813,28 +4822,27 @@ def _yt_chrome_virtual(self):
     self.pg.click('#yt [data-a="yt-fechar"]')
     self.pg.frame_locator("#painel").locator("#yt").click()
     self.pg.wait_for_selector('#yt .yt-tela iframe[title="Chrome virtual"]', timeout=8000)
-    self.assertEqual(sum(1 for m, p, *_ in sup.pedidos if p.endswith("/start")), 1, "não liga de novo")
+    self.assertEqual(len(self.chrome_abertos), 1, "não liga de novo")
     self.pg.click('#yt [data-v="embutido"]')
     self.pg.wait_for_selector("#yt-q")
     self.assertEqual(self.pg.locator("#yt .yt-tela iframe").count(), 0)
 
 
 def _yt_chrome_virtual_que_nao_liga(self):
-    """O Supervisor não deixa ligar (o hassio_role): o erro dito na tela e o Tentar de novo."""
-    sup = ServidorFalso()
-    self.addCleanup(sup.fechar)
-    sup.rotas["/addons/a1b2c3d4_navegia/info"] = (200, {"result": "ok", "data": {"version": "0.1.0", "state": "stopped", "ingress_url": NEKO_TELA}})
-    sup.rotas["/addons/a1b2c3d4_navegia/start"] = (403, {"result": "error", "message": "forbidden"})
-    _yt_preparar(self, navegia_sup=sup)
+    """O neko não liga: o erro dito na tela e o Tentar de novo."""
+    def abrir(cmd, env):
+        raise OSError("sem o supervisord")
+    _yt_preparar(self, chrome_on=True, chrome_abrir=abrir)
     self.pg.evaluate("localStorage.setItem('correria-youtube-modo', 'chrome')")
     self.recarregar()
     _yt_cheia(self)
     self.pg.frame_locator("#painel").locator("#yt").click()
     self.pg.wait_for_selector('#yt [data-a="yt-nv-tentar"]', timeout=8000)
-    self.assertEqual(self.texto("#yt .yt-carrega p"), "O Home Assistant não deixou ligar o NavegIA.")
+    self.assertEqual(self.texto("#yt .yt-carrega p"), "O Chrome virtual não ligou.")
     self.pg.click('#yt [data-a="yt-nv-tentar"]')
+    self.pg.wait_for_selector('#yt .yt-carrega p >> text="Ligando o Chrome virtual…"')
     self.pg.wait_for_selector('#yt [data-a="yt-nv-tentar"]', timeout=8000)
-    self.assertEqual(sum(1 for m, p, *_ in sup.pedidos if p.endswith("/start")), 2)
+    self.assertEqual(len(self.chrome_abertos), 2)
 
 
 def _yt_opcoes_e_chave(self):
@@ -4847,11 +4855,36 @@ def _yt_opcoes_e_chave(self):
     self.pg.click('.abas [data-v="opcoes"]')
     self.pg.wait_for_selector('#yt-op [data-a="yt-ligar"][aria-checked="false"]')
     self.assertEqual(self.texto("#yt-op b"), "YouTube")
+    self.assertEqual(self.pg.locator("#chrome-op").count(), 0, "o YouTube desligado: sem o Chrome virtual")
     self.pg.click('[data-a="yt-ligar"]')
     self.aviso("YouTube ligado")
     self.assertTrue(S.ler_config()["youtube_on"])
+    # 1.122.0: o Chrome virtual, embaixo do YouTube, desligado de início
+    self.pg.wait_for_selector('#chrome-op [data-a="chrome-ligar"][aria-checked="false"]')
+    self.assertEqual(self.texto("#chrome-op b"), "Chrome virtual")
+    self.assertIn("Um Chrome inteiro no servidor", self.texto("#chrome-op span"))
+    self.pg.click('[data-a="chrome-ligar"]')
+    self.aviso("Chrome virtual ligado")
+    self.assertTrue(S.ler_config()["chrome_on"])
+    self.pg.wait_for_selector('#chrome-op [data-a="chrome-ligar"][aria-checked="true"]')
     self.pg.locator("#tela-cheia").screenshot(path=_yt_print("correria-opcoes-youtube.png"))
-    self.pg.click('.abas [data-v="apps"]')
+    self.pg.click('[data-a="chrome-ligar"]')
+    self.aviso("Chrome virtual desligado")
+    self.assertFalse(S.ler_config()["chrome_on"])
+    # fora do amd64: a linha diz o porquê, sem a chave (no celular, 390 px)
+    S.CHROME._disp = False
+    self.recarregar()
+    self.pg.wait_for_selector("#ch-txt")
+    self.opcoes("opcoes")
+    self.pg.wait_for_selector("#chrome-op")
+    self.assertEqual(self.texto("#chrome-op span"), "O Chrome virtual só existe em computadores Intel/AMD.")
+    self.assertEqual(self.pg.locator("#chrome-op .sw").count(), 0)
+    self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 390)
+    self.pg.locator("#tela-cheia").screenshot(path=_yt_print("correria-opcoes-chrome-390.png"))
+    S.CHROME._disp = True
+    self.recarregar()
+    self.pg.wait_for_selector("#ch-txt")
+    self.opcoes("apps")
     self.pg.wait_for_selector("#youtube #f-yt-chave")
     self.assertEqual(self.pg.locator("#youtube .status").count(), 0)
     self.pg.fill("#f-yt-chave", "errada" + "x" * 20)
@@ -4941,7 +4974,7 @@ def _yt_tela_toda_do_player(self):
 
 for _n, _f in (("test_1_120_youtube_embutido", _yt_embutido), ("test_1_120_youtube_busca", _yt_busca),
                ("test_1_120_youtube_cronologia_de_antes_e_a_ia", _yt_cronologia_de_antes_e_a_ia),
-               ("test_1_120_youtube_chrome_virtual", _yt_chrome_virtual), ("test_1_120_youtube_chrome_virtual_que_nao_liga", _yt_chrome_virtual_que_nao_liga),
+               ("test_1_122_youtube_chrome_virtual", _yt_chrome_virtual), ("test_1_122_youtube_chrome_virtual_que_nao_liga", _yt_chrome_virtual_que_nao_liga),
                ("test_1_120_youtube_opcoes_e_chave", _yt_opcoes_e_chave), ("test_1_120_youtube_com_a_csp", _yt_csp),
                ("test_1_120_youtube_tela_toda_do_player", _yt_tela_toda_do_player)):
     setattr(Tela, _n, _f)

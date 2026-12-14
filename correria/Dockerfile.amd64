@@ -1,0 +1,37 @@
+# CorrerIA no amd64 (1.122.0, o dono: «2 tudo dentro do correria»): o mesmo app, na imagem do neko
+# (github.com/m1k1o/neko, Apache-2.0) com o Chrome e a codificação de vídeo da Intel (VAAPI), para o Chrome virtual da
+# Tela cheia. O neko não roda sozinho: o CorrerIA é o processo principal e liga o supervisord do neko (chrome/) só com a
+# opção «Chrome virtual» ligada, quando a Tela cheia abre o Chrome virtual; sem ninguém por 20 minutos, desliga.
+# O Python é o do próprio Debian da imagem (o 13, trixie: o Python 3.13, o mesmo que o supervisord do neko já usa); o
+# CorrerIA só usa a biblioteca padrão. Nos outros computadores, o Dockerfile (python:3.12-alpine, sem o Chrome virtual).
+ARG BUILD_FROM=ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0
+FROM ${BUILD_FROM}
+
+USER root
+# o python3 (já vem com o supervisor), o fuso horário e os certificados; o Python precisa ser o 3.12 ou mais novo
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends python3 tzdata ca-certificates; \
+    rm -rf /var/lib/apt/lists/*; \
+    python3 -c "import sys, ssl, zlib, json, sqlite3, zoneinfo, http.server, urllib.request; assert sys.version_info >= (3, 12), sys.version"; \
+    rm -f /etc/neko/supervisord/supervisord.rendergroup.conf
+
+# o teste de saúde da imagem do neko pergunta na porta 8080 (o neko sozinho); aqui quem responde é o CorrerIA (o watchdog
+# do config.yaml)
+HEALTHCHECK NONE
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    LIBVA_DRIVER_NAME=iHD
+
+COPY chrome/ /etc/correria/chrome/
+COPY chrome/policies.json /etc/opt/chrome/policies/managed/policies.json
+RUN chmod 755 /etc/correria/chrome/neko.sh
+
+WORKDIR /app
+COPY app/ /app/
+# a versão fica só no config.yaml: o servidor lê daqui (e a tela recebe pelo /api/estado)
+COPY config.yaml /app/config.yaml
+
+ENTRYPOINT []
+CMD ["python3", "/app/server.py"]

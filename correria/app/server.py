@@ -40,7 +40,7 @@ import relatorio
 import haws
 import ia
 import memoria_ia
-import navegia
+import chrome
 import seguranca
 import mcp
 import oauth
@@ -232,6 +232,8 @@ def ler_config():
            # desligado de início; a chave grátis da YouTube Data API v3 (a busca pelo nome) só aqui, nunca na tela
            "youtube_on": c.get("youtube_on") is True,
            "youtube_chave": str(c.get("youtube_chave") or "") if youtube.CHAVE_RE.match(str(c.get("youtube_chave") or "")) else "",
+           # 1.122.0 (o dono: «2 tudo dentro do correria»): o Chrome virtual dentro do CorrerIA (no amd64), desligado de início
+           "chrome_on": c.get("chrome_on") is True,
            # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
@@ -346,7 +348,7 @@ def salvar_config(corpo):
             c["fala"] = corpo["fala"]
         if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro (a tela manda as listas todas)
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
-        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube
+        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError("Ligado ou desligado.")
@@ -432,6 +434,8 @@ def salvar_config(corpo):
         _tentar(conferir_rondas)
     if "tunel" in corpo:  # 1.13.0: abre ou fecha a porta do túnel na hora
         ligar_tunel(c["tunel"])
+    if "chrome_on" in corpo and not c["chrome_on"]:  # 1.122.0: desligado, o Chrome virtual desliga na hora
+        CHROME.parar("a opção foi desligada: desligando")
     return c
 
 
@@ -655,9 +659,10 @@ def mascarar(numero):
 # ---------------------------------------------------------------- mensagens
 
 APPS = apps.Apps(SHARE_DIR, log)
-# 1.120.0: o YouTube da Tela cheia (os Recentes e o pedido da IA) e o NavegIA, o Chrome virtual (ligado pelo Supervisor)
+# 1.120.0: o YouTube da Tela cheia (os Recentes e o pedido da IA)
 YT = youtube.YouTube(os.path.join(DATA_DIR, "youtube.json"), lambda arq, txt: gravar_arquivo(arq, txt), log)
-NAVEG = navegia.NavegIA(SUPERVISOR, TOKEN, log, slug=os.environ.get("CORRERIA_NAVEGIA_SLUG"))
+# 1.122.0: o Chrome virtual (o neko na imagem do amd64), ligado só quando a Tela cheia pede, com a opção ligada
+CHROME = chrome.Chrome(DATA_DIR, log, SUPERVISOR, TOKEN or "", ligado=lambda: ler_config()["chrome_on"])
 FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
@@ -2238,6 +2243,8 @@ def estado():
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
         # 1.120.0: o YouTube da Tela cheia (ligado) e a chave da busca (só o fim, ••••1234)
         "youtube": {"ligado": c["youtube_on"], "chave": _fim(c["youtube_chave"])},
+        # 1.122.0: o Chrome virtual (disponivel: só no amd64; motivo: o porquê, fora dele)
+        "chrome": CHROME.estado(),
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos(),
@@ -2293,14 +2300,12 @@ def youtube_get(p, qs):
     c = ler_config()
     if not youtube_ligado(c):
         raise ValueError("O YouTube da Tela cheia está desligado.")
-    if p == "/api/youtube":  # os Recentes, se há a chave da busca e o NavegIA (o Chrome virtual)
-        return {"recentes": YT.recentes(), "chave": bool(c["youtube_chave"]), "navegia": NAVEG.estado()}
+    if p == "/api/youtube":  # os Recentes, se há a chave da busca e o Chrome virtual (1.122.0: dentro do CorrerIA)
+        return {"recentes": YT.recentes(), "chave": bool(c["youtube_chave"]), "chrome": CHROME.estado()}
     if p == "/api/youtube/buscar":
         return {"resultados": youtube.buscar(c["youtube_chave"], (qs.get("q") or [""])[0])}
     if p == "/api/youtube/pedido":  # o que a IA pôs para tocar (o youtube_tocar); a Tela cheia pergunta a cada 3 segundos
         return YT.pedido_de()
-    if p == "/api/navegia":
-        return NAVEG.estado(forcar=True)
     raise LookupError("Não achei.")
 
 
@@ -2315,8 +2320,6 @@ def youtube_post(p, c):
         return {"video": YT.abrir(c, agora_iso()), "recentes": YT.recentes()}
     if p == "/api/youtube/esquecer":  # tira dos Recentes
         return {"recentes": YT.esquecer(c.get("id"), c.get("lista"))}
-    if p == "/api/navegia/ligar":  # o Chrome virtual: liga o NavegIA pelo Supervisor
-        return NAVEG.ligar()
     raise LookupError("Não achei.")
 
 
@@ -4240,6 +4243,15 @@ class Tela(BaseHTTPRequestHandler):
     def caminho(self):
         return urllib.parse.urlparse(self.path).path
 
+    def chrome(self):
+        """1.122.0: a tela do Chrome virtual (o neko, na própria máquina) pelo ingress do CorrerIA: só com a opção ligada e
+        no amd64; o resto, o chrome.Chrome.encaminhar (também o WebSocket)."""
+        if not (ler_config()["chrome_on"] and CHROME.disponivel()):
+            return self.enviar(404, {"erro": "não encontrado"})
+        if self.caminho() == "/chrome":  # com a barra no fim, os arquivos do neko (relativos) ficam embaixo de /chrome/
+            return self.enviar(302, b"", "text/plain", {"Location": "chrome/"})
+        return CHROME.encaminhar(self)
+
     def enviar(self, status, corpo, tipo="application/json; charset=utf-8", extra=None):
         if isinstance(corpo, (dict, list)):
             corpo = json.dumps(corpo, ensure_ascii=False).encode()
@@ -4340,7 +4352,11 @@ class Tela(BaseHTTPRequestHandler):
             hoje = datetime.now().strftime("%Y-%m-%d")
             return self.enviar(200, corpo, "application/pdf",
                                {"Content-Disposition": f'attachment; filename="correria-rondas-{hoje}.pdf"'})
-        if p.startswith(("/api/youtube", "/api/navegia")):  # 1.120.0: o YouTube da Tela cheia
+        if p == "/chrome" or p.startswith("/chrome/"):  # 1.122.0: a tela do Chrome virtual (o neko), pelo ingress daqui
+            return self.chrome()
+        if p == "/api/chrome":  # 1.122.0: o Chrome virtual (a Tela cheia pergunta até ficar pronto)
+            return self.enviar(200, CHROME.estado())
+        if p.startswith("/api/youtube"):  # 1.120.0: o YouTube da Tela cheia
             try:
                 return self.enviar(200, youtube_get(p, urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)))
             except (ValueError, LookupError, youtube.ErroYouTube) as e:
@@ -4396,13 +4412,17 @@ class Tela(BaseHTTPRequestHandler):
         p = self.caminho()
         if p == "/api/fala":
             return self.fala()
+        if p == "/chrome" or p.startswith("/chrome/"):  # 1.122.0: o login e a API do neko
+            return self.chrome()
         try:
             c = self.corpo_json()
             if p == "/api/config":
                 salvar_config(c)
                 return self.enviar(200, estado())
-            if p.startswith(("/api/youtube/", "/api/navegia/")):  # 1.120.0
+            if p.startswith("/api/youtube/"):  # 1.120.0
                 return self.enviar(200, youtube_post(p, c))
+            if p == "/api/chrome/ligar":  # 1.122.0: liga o Chrome virtual (só com a opção ligada, no amd64)
+                return self.enviar(200, CHROME.ligar())
             if p == "/api/pessoa":
                 salvar_pessoa(c.get("id"), c.get("numero"))
                 return self.enviar(200, estado())
