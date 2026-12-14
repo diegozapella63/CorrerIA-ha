@@ -37,7 +37,7 @@ class Relogio:
 
 class TestOAuth(unittest.TestCase):
     def setUp(self):
-        self.arq = os.path.join(pasta_temp(), "mcp.json")
+        self.arq = os.path.join(pasta_temp(self), "mcp.json")
         self.avisos = []
         self.rel = Relogio()
         self.a = O.Autorizacao(self.arq, gravar, lambda *x: None, ao_pedir=self.avisos.append, relogio=self.rel)
@@ -252,7 +252,7 @@ class TestOAuth(unittest.TestCase):
             self.assertEqual((e.exception.erro, e.exception.status), ("invalid_client", 401), basic)
         # o aviso no Home Assistant que falha não impede o pedido
         log = []
-        a = O.Autorizacao(os.path.join(pasta_temp(), "mcp.json"), gravar, lambda *x: log.append(x), ao_pedir=lambda p: 1 / 0, relogio=self.rel)
+        a = O.Autorizacao(os.path.join(pasta_temp(self), "mcp.json"), gravar, lambda *x: log.append(x), ao_pedir=lambda p: 1 / 0, relogio=self.rel)
         cli = a.registrar({"redirect_uris": [VOLTA]})
         p = a.pedir({"response_type": ["code"], "client_id": [cli["client_id"]], "redirect_uri": [VOLTA], "code_challenge": [d],
                      "code_challenge_method": ["S256"]}, BASE)
@@ -306,7 +306,7 @@ class TestCIMD(unittest.TestCase):
     registro; o resto (o código, a aprovação, o token) é igual."""
 
     def setUp(self):
-        self.arq = os.path.join(pasta_temp(), "mcp.json")
+        self.arq = os.path.join(pasta_temp(self), "mcp.json")
         self.rel = Relogio()
         self.lidos, self.log = [], []
         self.doc = {"client_id": DOC, "client_name": "IA de exemplo", "redirect_uris": [VOLTA], "token_endpoint_auth_method": "none"}

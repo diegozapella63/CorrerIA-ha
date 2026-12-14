@@ -24,7 +24,7 @@ class IAFalsa:
 
 class TestAgente(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.app = AppFalso("GerencIA")
         self.addCleanup(self.app.fechar)
         self.app.publicar(self.share, "gerencia")
@@ -399,7 +399,7 @@ class TestCriarNaHora175(unittest.TestCase):
     explicito, já adicionar sem perguntar… da parte da IA não havia nenhuma duvida"): a coisa nova pedida com todas as letras
     é criada na hora, com o Desfazer; o resto continua com o sim."""
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.rv = AppFalso("ResolvIA", ferramentas=TAREFAS)
         self.addCleanup(self.rv.fechar)
         self.rv.publicar(self.share, "resolvia")

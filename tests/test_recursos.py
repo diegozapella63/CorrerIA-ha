@@ -37,7 +37,7 @@ class TestRecursosDoApp(unittest.TestCase):
             self.assertTrue(A.recurso_ligado(lista, chave), chave)
 
     def test_a_lista_dos_apps_le_o_mapa(self):
-        share = pasta_temp()
+        share = pasta_temp(self)
         a = AppFalso("OdisseIA")
         self.addCleanup(a.fechar)
         a.publicar(share, "odisseia", recursos={"jogos": False, "livros": True, "Errado": 1})
@@ -51,7 +51,7 @@ class TestRecursosDoApp(unittest.TestCase):
 
 class TestFerramentasDosRecursos(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.f = F.Ferramentas(A.Apps(self.share, print, cache=0), print)
 
     def publicar(self, app, nome, nomes, recursos=None, rota=None, extra=None):

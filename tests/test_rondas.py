@@ -10,7 +10,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from tests.base import importar_servidor, AppFalso
+from tests.base import importar_servidor, AppFalso, apagar_pasta, remover
 from tests.test_servidor import pedir
 S = importar_servidor()
 import apps  # noqa: E402
@@ -44,14 +44,12 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         for arq in (S.CONFIG_ARQ, S.CONVERSAS_ARQ):
-            if os.path.exists(arq):
-                os.remove(arq)
-        shutil.rmtree(S.SHARE_DIR, ignore_errors=True)
+            remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
+        apagar_pasta(S.SHARE_DIR)
         os.makedirs(S.SHARE_DIR)
         S.RONDAS_ATIVAS.clear()
         for arq in (S.RONDAS_ARQ,):
-            if os.path.exists(arq):
-                os.remove(arq)
+            remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         S.ESTADO["rondas_atrasadas"] = None
         rondas._COMODOS = []
         S.gravar_config({"rondas_on": True, "quadros_on": True})  # 1.50.0: as Rondas começam desligadas; aqui, ligadas (1.60.0: e os Quadros)
@@ -1465,8 +1463,7 @@ class TestResumo(TestAvisoNoCelular):
         self.casa()
         self.pedidos = []
         for arq in (S.RESUMOS_ARQ,):
-            if os.path.exists(arq):
-                os.remove(arq)
+            remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         self.addCleanup(lambda: os.path.exists(S.RESUMOS_ARQ) and os.remove(S.RESUMOS_ARQ))
         S.ESTADO["resumo_dia"] = None
         self.addCleanup(S._gravar_tela, "u-beto", [])

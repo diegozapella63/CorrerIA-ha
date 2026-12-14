@@ -180,7 +180,7 @@ class TestCasa(unittest.TestCase):
 
 class TestCasaNasFerramentas(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.ligada = True
         self.casa = C.Casa(lambda c: ESTADOS, lambda c, corpo: assist("Luz da entrada ligada"), print)
         self.f = F.Ferramentas(A.Apps(self.share, print, cache=0), print, casa=lambda: self.casa if self.ligada else None)
@@ -212,7 +212,7 @@ class TestCasaNaHora(unittest.TestCase):
     def setUp(self):
         import ia as I
         self.I = I
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.pedidos, self.resposta = [], assist("Luz do escritório ligada")
         self.casa = C.Casa(lambda c: ESTADOS, self.post, print)
         self.f = F.Ferramentas(A.Apps(self.share, print, cache=0), print, casa=lambda: self.casa)
@@ -488,7 +488,7 @@ class TestCasa174(unittest.TestCase):
         import ia as I
         pedidos = []
         casa = C.Casa(lambda c: ESTADOS, lambda c, corpo: pedidos.append(corpo) or assist("Portão aberto"), print)
-        f = F.Ferramentas(A.Apps(pasta_temp(), print, cache=0), print, casa=lambda: casa)
+        f = F.Ferramentas(A.Apps(pasta_temp(self), print, cache=0), print, casa=lambda: casa)
         fila = [{"chamar": [{"ferramenta": "casa_comando", "argumentos": {"pedido": "abre o portão"}, "resumo": "Abrir o portão"}], "resposta": ""}]
         r = I.Agente(f, lambda instr: fila.pop(0), print).responder([{"papel": "eu", "texto": "abre o portão"}], {"id": "person.ana", "nome": "Ana"}, "whatsapp", "WhatsApp")
         self.assertEqual([p["ferramenta"] for p in r["pendente"]], ["casa_comando"])

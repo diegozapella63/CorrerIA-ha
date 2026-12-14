@@ -22,7 +22,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, certificado, pasta_temp, ANA, ANA_WA, BETO
+from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, certificado, pasta_temp, ANA, ANA_WA, BETO, apagar_pasta, remover
 S = importar_servidor()
 import apps  # noqa: E402
 import whatsapp as W  # noqa: E402
@@ -55,12 +55,11 @@ class Base(unittest.TestCase):
     def setUp(self):
         S.SEM_ESTRUTURA.clear()  # cada teste começa com a resposta estruturada ligada
         for arq in (S.CONFIG_ARQ, S.CONVERSAS_ARQ, S.MCP_ARQ):
-            if os.path.exists(arq):
-                os.remove(arq)
+            remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         S.AUT.pedidos.clear()
         S.AUT.codigos.clear()
         S.ESTADO["ia"] = None
-        shutil.rmtree(S.SHARE_DIR, ignore_errors=True)
+        apagar_pasta(S.SHARE_DIR)
         os.makedirs(S.SHARE_DIR)
         S.ESTADO.update(ultimo_webhook=None, verificado_em=None, conta=None, conta_em=None)
         self.meta = MetaFalsa()
@@ -1729,7 +1728,7 @@ class TestWebhook(Base):
 
 class TestHttps(Base):
     def test_com_o_certificado_do_duck_dns(self):
-        ssl_dir = pasta_temp()
+        ssl_dir = pasta_temp(self)
         certificado(ssl_dir)
         with mock.patch.object(S, "SSL_DIR", ssl_dir):
             hook = S.ServidorWebhook(("127.0.0.1", 0), S.Webhook)
@@ -1757,7 +1756,7 @@ class TestHttps(Base):
     def test_anota_a_ultima_conexao_de_fora(self):
         """1.11.0: a última conexão que chegou de fora (de um endereço da internet) e se o https fechou; as do próprio
         computador e da rede da casa não contam."""
-        ssl_dir = pasta_temp()
+        ssl_dir = pasta_temp(self)
         certificado(ssl_dir)
         S.FORA.update(em=None, ok=None, erro="")
         self.addCleanup(S.FORA.update, em=None, ok=None, erro="")
@@ -1787,7 +1786,7 @@ class TestHttps(Base):
             self.assertEqual(S.estado()["webhook"]["fora"]["ok"], True)
 
     def test_sem_certificado_fica_em_http(self):
-        with mock.patch.object(S, "SSL_DIR", pasta_temp()):
+        with mock.patch.object(S, "SSL_DIR", pasta_temp(self)):
             self.assertIsNone(S.certificado())
             self.assertFalse(S.estado()["webhook"]["https"])
 
@@ -2086,7 +2085,7 @@ class TestCasosRaros(Base):
         self.assertEqual(self.meta.pedidos, [])
 
     def test_certificado_estragado_fica_em_http(self):
-        ssl_dir = pasta_temp()
+        ssl_dir = pasta_temp(self)
         for arq in ("fullchain.pem", "privkey.pem"):
             with open(os.path.join(ssl_dir, arq), "w") as f:
                 f.write("isto não é um certificado")
@@ -2336,7 +2335,7 @@ class TestSensores(Base):
             self.addCleanup(p.stop)
         S._sensores.update(sig=None, em=0.0, erro=False, conferido=0.0)
         S.ESTADO["conta_erro"] = ""
-        self.ssl = pasta_temp()
+        self.ssl = pasta_temp(self)
         p = mock.patch.object(S, "SSL_DIR", self.ssl)
         p.start()
         self.addCleanup(p.stop)

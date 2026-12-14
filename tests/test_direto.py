@@ -50,7 +50,7 @@ class Anthropic(ServidorFalso):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.app = AppFalso("GerencIA", ferramentas=FERRAMENTAS_FALSAS + [PROCURAR])
         self.addCleanup(self.app.fechar)
         self.app.publicar(self.share, "gerencia")

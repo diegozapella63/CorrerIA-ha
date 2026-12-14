@@ -269,7 +269,7 @@ class TestGraficosDaCasa(unittest.TestCase):
 
 class TestIndicadores(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.apps = A.Apps(self.share, print, cache=0)
         self.t = [1000.0]
         self.ind = I.Indicadores(self.apps, lambda *a: None, agora=lambda: self.t[0])

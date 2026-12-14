@@ -9,7 +9,7 @@ import ferramentas as F
 
 class TestFerramentas(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.f = F.Ferramentas(A.Apps(self.share, print, cache=0), print)
         self.cron = AppFalso("CronologIA")
         self.addCleanup(self.cron.fechar)

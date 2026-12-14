@@ -1,13 +1,16 @@
 """Ajuda dos testes do CorrerIA: o caminho do app, pastas temporárias, um servidor HTTP de mentira (a Meta e os apps
 da família) e o servidor do CorrerIA com tudo em pastas temporárias. Pessoas e números inventados (Ana, Beto)."""
+import atexit
 import importlib
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,8 +23,52 @@ ANA_WA = "551187650001"   # como o WhatsApp manda (sem o 9)
 BETO = "5521912340002"
 
 
-def pasta_temp():
-    return tempfile.mkdtemp(prefix="correria-teste-")
+_PASTAS = []  # as pastas sem um teste dono: saem no fim dos testes
+
+
+def apagar_pasta(pasta, prazo=5.0):
+    """Apaga a pasta. No Windows, um arquivo que um servidor do teste acabou de fechar pode ficar ocupado um instante
+    (WinError 32): tenta de novo até ela sumir, no máximo `prazo` segundos."""
+    fim = time.monotonic() + prazo
+    while True:
+        shutil.rmtree(pasta, ignore_errors=True)
+        if not os.path.exists(pasta) or time.monotonic() > fim:
+            return
+        time.sleep(0.05)
+
+
+def remover(arquivo, prazo=5.0):
+    """Apaga o arquivo, se existe. No Windows, um arquivo que uma linha de fundo do servidor ainda tem aberto (a resposta
+    de um teste anterior gravando a conversa, os sensores lendo a configuração) não sai na hora (WinError 32): tenta de
+    novo até sair, no máximo `prazo` segundos."""
+    fim = time.monotonic() + prazo
+    while True:
+        try:
+            os.remove(arquivo)
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:
+            if time.monotonic() > fim:
+                raise
+            time.sleep(0.02)
+
+
+def pasta_temp(teste=None):
+    """Uma pasta temporária nova. Com o teste, sai no fim dele (addCleanup), também quando ele falha; sem, no fim dos
+    testes. Nada fica na pasta Temp."""
+    pasta = tempfile.mkdtemp(prefix="correria-teste-")
+    if teste is not None:
+        teste.addCleanup(apagar_pasta, pasta)
+    else:
+        _PASTAS.append(pasta)
+    return pasta
+
+
+@atexit.register
+def _apagar_pastas():
+    for pasta in _PASTAS:
+        apagar_pasta(pasta, prazo=2.0)
 
 
 def porta_livre():

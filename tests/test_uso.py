@@ -1,6 +1,7 @@
 """Uso da IA (correria/app/uso.py): as chamadas da IA do WhatsApp e da tela, contadas aqui (o Home Assistant não
 devolve tokens nem custo), por dia, tipo e resultado; os tokens estimados pelo tamanho do texto."""
 import os
+import shutil
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta
@@ -13,6 +14,7 @@ import uso  # noqa: E402
 class Uso(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.mkdtemp(prefix="correria-uso-")
+        self.addCleanup(shutil.rmtree, self.pasta, True)
         self.u = uso.Uso(os.path.join(self.pasta, "uso_ia.json"))
 
     def test_resultado(self):

@@ -10,7 +10,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from tests.base import importar_servidor, ServidorFalso
+from tests.base import importar_servidor, ServidorFalso, apagar_pasta, remover
 from tests.test_servidor import pedir
 
 S = importar_servidor()
@@ -104,10 +104,9 @@ class Falsos:
 class Base(unittest.TestCase):
     def setUp(self):
         for arq in (S.CONFIG_ARQ, S.CENTRAL.arq, S.CUSTOS.arq, S.USO.arquivo):
-            if os.path.exists(arq):
-                os.remove(arq)
+            remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         S.CENTRAL.minuto.clear()
-        shutil.rmtree(S.SHARE_DIR, ignore_errors=True)
+        apagar_pasta(S.SHARE_DIR)
         os.makedirs(os.path.join(S.SHARE_DIR, "economia"))
         with open(os.path.join(S.SHARE_DIR, "economia", "correria.json"), "w") as f:
             json.dump({"app": "economia", "nome": "EconomIA", "url": "http://127.0.0.1:9", "chave": CHAVE_APP}, f)

@@ -86,7 +86,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.g = GoogleFalso()
         self.addCleanup(self.g.fechar)
-        self.dir, self.share = pasta_temp(), pasta_temp()
+        self.dir, self.share = pasta_temp(self), pasta_temp(self)
         self.t = [1_800_000_000.0]
         self.dormidas = []
         self.nb = N.Notebook(os.path.join(self.dir, "notebook.json"), self.share, log=lambda *a: None, agora=lambda: self.t[0],
@@ -398,7 +398,7 @@ class TestNoServidor(RBase):
         super().setUp()
         self.g = GoogleFalso()
         self.addCleanup(self.g.fechar)
-        self.dir = pasta_temp()
+        self.dir = pasta_temp(self)
         self.nb = N.Notebook(os.path.join(self.dir, "notebook.json"), S.SHARE_DIR, log=lambda *a: None, dormir=lambda s: None,
                              api=self.g.url + "/v1", upload=self.g.url + "/upload/v1", token=self.g.url + "/token", descoberta=self.g.url + "/discovery",
                              ligado=lambda: S.ler_config()["notebook_on"])

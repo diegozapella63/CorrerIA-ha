@@ -16,8 +16,7 @@ AGORA = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")  #
 
 class Base(unittest.TestCase):
     """O servidor, a Meta e o GerencIA de mentira do tests/test_tela.py (as mesmas funções, sem repetir os testes de lá)."""
-    setUpClass = classmethod(T.Tela.setUpClass.__func__)
-    tearDownClass = classmethod(T.Tela.tearDownClass.__func__)
+    setUpClass = classmethod(T.Tela.setUpClass.__func__)  # fecha tudo sozinho no fim (addClassCleanup)
     setUp = T.Tela.setUp
     opcoes = T.Tela.opcoes
     texto = T.Tela.texto

@@ -20,7 +20,7 @@ def rpc(metodo, params=None, mid=1):
 
 class TestMcp(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.app = AppFalso("GerencIA")
         self.addCleanup(self.app.fechar)
         self.app.publicar(self.share, "gerencia")

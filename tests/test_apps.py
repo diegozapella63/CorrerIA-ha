@@ -16,7 +16,7 @@ def publicar(share, app, url, nome=None, assunto="", ip_url=None, chave="chave-d
 
 class TestLista(unittest.TestCase):
     def setUp(self):
-        self.share, self.reg = pasta_temp(), []
+        self.share, self.reg = pasta_temp(self), []
         self.a = A.Apps(self.share, lambda *x: self.reg.append(x), cache=0)
 
     def test_acha_os_arquivos(self):
@@ -77,7 +77,7 @@ class TestAdicionar(unittest.TestCase):
     `novos` que cada app publica no correria.json, limpos, e o menu do Adicionar com os 7 apps da família."""
 
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.a = A.Apps(self.share, print, cache=0)
 
     def gravar(self, app, **campos):
@@ -179,7 +179,7 @@ class TestPontos(unittest.TestCase):
 
 class TestAnexos(unittest.TestCase):
     def test_so_os_apps_que_leem_o_tipo(self):
-        share = pasta_temp()
+        share = pasta_temp(self)
         a = A.Apps(share, print, cache=0)
         publicar(share, "gerencia", "http://g", "GerencIA", "finanças", anexos=["image/jpeg", "application/pdf", 3])
         publicar(share, "cronologia", "http://c", "CronologIA", "agenda")
@@ -192,7 +192,7 @@ class TestAnexos(unittest.TestCase):
 
 class TestPerguntar(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.a = A.Apps(self.share, print, cache=0)
         self.app = ServidorFalso({"/api/integracao/conversa": (200, {"resposta": "Você gastou R$ 123,45."})})
         self.addCleanup(self.app.fechar)
@@ -285,7 +285,7 @@ class TestPerguntar(unittest.TestCase):
 
 class TestFerramentas(unittest.TestCase):
     def setUp(self):
-        self.share = pasta_temp()
+        self.share = pasta_temp(self)
         self.a = A.Apps(self.share, print, cache=0)
         self.app = AppFalso("CronologIA")
         self.addCleanup(self.app.fechar)

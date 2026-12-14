@@ -16,7 +16,7 @@ from unittest import mock
 
 from playwright.sync_api import sync_playwright
 
-from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, ANA
+from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, ANA, apagar_pasta, remover
 S = importar_servidor()
 import rondas  # noqa: E402
 import apps  # noqa: E402
@@ -42,37 +42,34 @@ G6 = ["Quanto gastei este mês?", "O que vence esta semana?", "Qual é o meu pat
 class Tela(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # cada coisa aberta sai no fim, na ordem contrária, também quando uma das seguintes falha ao abrir (addClassCleanup):
+        # o navegador fechado leva a pasta temporária do perfil dele
         cls.meta = MetaFalsa()
+        cls.addClassCleanup(cls.meta.fechar)
         cls.app = ServidorFalso({"/api/integracao/conversa": lambda h, c: (200, {"resposta": f"Você gastou **R$ 123,45**, {c['pessoa']['nome']}.\n\n- Mercado: R$ 100,00\n- Farmácia: R$ 23,45"})})
+        cls.addClassCleanup(cls.app.fechar)
         cls.patches = [mock.patch.object(S, "GRAPH", cls.meta.url), mock.patch.object(S, "APPS", apps.Apps(S.SHARE_DIR, S.log, cache=0))]
         for p in cls.patches:
             p.start()
+            cls.addClassCleanup(p.stop)
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Tela)
         cls.srv.daemon_threads = True
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.srv.server_close)
+        cls.addClassCleanup(cls.srv.shutdown)
         cls.url = f"http://127.0.0.1:{cls.srv.server_address[1]}/"
         cls.pw = sync_playwright().start()
+        cls.addClassCleanup(cls.pw.stop)
         cls.nav = sem_csp(cls.pw.chromium.launch())
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.nav.close()
-        cls.pw.stop()
-        cls.srv.shutdown()
-        cls.srv.server_close()
-        for p in cls.patches:
-            p.stop()
-        cls.meta.fechar()
-        cls.app.fechar()
+        cls.addClassCleanup(cls.nav.close)
 
     def setUp(self):
         for arq in (S.CONFIG_ARQ, S.CONVERSAS_ARQ, S.MCP_ARQ, S.USO.arquivo, S.CENTRAL.arq, S.CUSTOS.arq):  # 1.131.0: a central e o custo
-            if os.path.exists(arq):
-                os.remove(arq)
+            remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         S.AUT.pedidos.clear()
         S.AUT.codigos.clear()
         S.PEDIDOS_IA.clear()  # 1.126.0: o Tamanho do pedido do Uso da IA, como o arquivo do uso
-        shutil.rmtree(S.SHARE_DIR, ignore_errors=True)
+        apagar_pasta(S.SHARE_DIR)
         os.makedirs(S.SHARE_DIR)
         S.ESTADO.update(ultimo_webhook=None, verificado_em=None, conta=None, conta_em=None)
         S.FORA.update(em=None, ok=None, erro="", via="")
@@ -5013,7 +5010,7 @@ def _nb_cartao(self):
     import notebook as N
     g = GoogleFalso()
     self.addCleanup(g.fechar)
-    nb = N.Notebook(os.path.join(pasta_temp(), "notebook.json"), S.SHARE_DIR, log=lambda *a: None, dormir=lambda s: None,
+    nb = N.Notebook(os.path.join(pasta_temp(self), "notebook.json"), S.SHARE_DIR, log=lambda *a: None, dormir=lambda s: None,
                     api=g.url + "/v1", upload=g.url + "/upload/v1", token=g.url + "/token", descoberta=g.url + "/discovery",
                     ligado=lambda: S.ler_config()["notebook_on"])
     p = mock.patch.object(S, "NB", nb)
@@ -5128,7 +5125,7 @@ def _nb_sem_notebook(self):
     g = GoogleFalso()
     g.notebooks = {}
     self.addCleanup(g.fechar)
-    nb = N.Notebook(os.path.join(pasta_temp(), "notebook.json"), S.SHARE_DIR, log=lambda *a: None, dormir=lambda s: None,
+    nb = N.Notebook(os.path.join(pasta_temp(self), "notebook.json"), S.SHARE_DIR, log=lambda *a: None, dormir=lambda s: None,
                     api=g.url + "/v1", upload=g.url + "/upload/v1", token=g.url + "/token", descoberta=g.url + "/discovery")
     nb.salvar_cliente(CID, SEGREDO)
     nb.mudar(refresh_token="rt-inventado-1")

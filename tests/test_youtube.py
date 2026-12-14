@@ -11,7 +11,7 @@ import urllib.parse
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from tests.base import importar_servidor, ServidorFalso
+from tests.base import importar_servidor, ServidorFalso, apagar_pasta, remover
 from tests.test_servidor import pedir
 S = importar_servidor()
 import ferramentas  # noqa: E402
@@ -177,9 +177,8 @@ class TestApi(unittest.TestCase):
 class TestServidor(unittest.TestCase):
     def setUp(self):
         for arq in (S.CONFIG_ARQ, S.YT.arquivo):
-            if os.path.exists(arq):
-                os.remove(arq)
-        shutil.rmtree(S.SHARE_DIR, ignore_errors=True)
+            remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
+        apagar_pasta(S.SHARE_DIR)
         os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"))
         with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
             json.dump({"app": "cronologia", "versao": "1.190.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
