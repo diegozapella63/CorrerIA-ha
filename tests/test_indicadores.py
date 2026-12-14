@@ -232,6 +232,48 @@ class TestIndicadores(unittest.TestCase):
         self.ind.todos(forcar=True)
         self.assertEqual(len(g.feitos), n + 2)
 
+    def test_resolvia_memoria_e_economia_como_mandam(self):
+        """1.125.0: o formato de verdade do ResolvIA 2.159.0 (lib/tendencias.js: as pessoas por nome, a unidade itens, o
+        detalhe só quando há), do MemorIA 1.104.0 (lib/graficos.js: dias, blocos, folhas; os meses sem o parcial) e do EconomIA
+        1.112.0 (graficos.py: R$ e R$/L). Os números são inventados."""
+        rv = {"app": "resolvia", "em": "2026-12-14",
+              "itens": [{"id": "pendentes", "titulo": "Pendentes", "valor": 12, "unidade": "itens", "sinal": "neutro"},
+                        {"id": "atrasados", "titulo": "Atrasadas", "valor": 5, "unidade": "itens", "sinal": "ruim", "detalhe": "3 há 7 dias"},
+                        {"id": "vencem_hoje", "titulo": "Vencem hoje", "valor": 1, "unidade": "itens", "sinal": "neutro"},
+                        {"id": "paradas_30d", "titulo": "Paradas há mais de 30 dias", "valor": 2, "unidade": "itens", "sinal": "ruim", "detalhe": "desde 02/10"},
+                        {"id": "criadas_semana", "titulo": "Criadas na semana", "valor": 4, "unidade": "itens", "sinal": "neutro", "detalhe": "6 na semana anterior"},
+                        {"id": "concluidas_semana", "titulo": "Concluídas na semana", "valor": 3, "unidade": "itens", "sinal": "ruim", "detalhe": "5 na semana anterior"}],
+              "mensal": [{"mes": "2026-11", "atrasados": 3, "pendentes": 10, "criadas_semana": 5, "concluidas_semana": 4},
+                         {"mes": "2026-12", "atrasados": 5, "pendentes": 12, "criadas_semana": 4, "concluidas_semana": 3}],
+              "pessoas": {"Ana": {"concluidas_semana": 2, "pendentes": 4, "atrasados": 1}, "Beto": {"concluidas_semana": 1, "pendentes": 3, "atrasados": 0}}}
+        mem = {"app": "memoria", "em": "2026-12-14",
+               "itens": [{"id": "blocos_parados_60d", "titulo": "Blocos parados", "valor": 2, "unidade": "blocos", "sinal": "ruim", "detalhe": "Receitas, Viagens"},
+                         {"id": "dias_sem_escrever", "titulo": "Dias sem escrever", "valor": 16, "unidade": "dias", "sinal": "ruim", "detalhe": ""},
+                         {"id": "checklists_abertos_30d", "titulo": "Itens abertos há 30 dias", "valor": 0, "unidade": "itens", "sinal": "bom", "detalhe": ""},
+                         {"id": "abrem_sem_escrita", "titulo": "Abrem sem escrita", "valor": 1, "unidade": "blocos", "sinal": "ruim", "detalhe": ""},
+                         {"id": "edicoes_semana", "titulo": "Edições na semana", "valor": 3, "unidade": "folhas", "sinal": "bom", "detalhe": ""}],
+               "mensal": [{"mes": "2026-11", "edicoes": 9, "folhas_novas": 2, "checks_feitos": 4}, {"mes": "2026-12", "edicoes": 3, "folhas_novas": 1}],
+               "pessoas": {"Carla": {"edicoes_semana": 3, "edicoes_4_semanas": 11}}}
+        eco = {"app": "economia", "em": "2026-12-14",
+               "itens": [{"id": "gasto_mes", "titulo": "Gasto no mês", "valor": 812.4, "unidade": "R$", "sinal": "neutro", "detalhe": "R$ 812 até hoje"},
+                         {"id": "hora_de_repor", "titulo": "Hora de repor", "valor": 3, "unidade": "itens", "sinal": "neutro", "detalhe": ""},
+                         {"id": "gasolina", "titulo": "Gasolina", "valor": 6.19, "unidade": "R$/L", "sinal": "ruim", "detalhe": "subiu 4% no mês"}],
+               "mensal": [{"mes": "2026-11", "gasto": 950.0}, {"mes": "2026-12", "gasto": 812.4}]}
+        for app, nome, dados in (("resolvia", "ResolvIA", rv), ("memoria", "MemorIA", mem), ("economia", "EconomIA", eco)):
+            self.ligar(app, nome, [IND_F, ferr("resumo")], {"indicadores": dados})
+        t = self.ind.todos()
+        self.assertEqual(([a["app"] for a in t["apps"]], t["faltam"]), (["economia", "memoria", "resolvia"], []), "os três dão os números")
+        por = {a["app"]: a for a in t["apps"]}
+        self.assertEqual(por["resolvia"]["pessoas"]["Ana"], {"concluidas_semana": 2, "pendentes": 4, "atrasados": 1})
+        self.assertEqual([x["id"] for x in por["memoria"]["itens"]][:2], ["blocos_parados_60d", "dias_sem_escrever"])
+        self.assertEqual(I._fmt(por["economia"]["itens"][2]["valor"], por["economia"]["itens"][2]["unidade"]), "R$ 6,19/L")
+        tela = I.tela(t)
+        self.assertNotIn("atualize", json.dumps(tela, ensure_ascii=False))
+        saude = next(g for g in tela if g["id"] == "saude_da_casa")
+        self.assertEqual([(a["app"], a["ruins"], a["total"]) for a in saude["apps"]], [("economia", 1, 3), ("memoria", 3, 5), ("resolvia", 3, 6)])
+        self.assertEqual([(x["nome"], x["titulo"], x["valor"]) for x in saude["linhas"]][:2],
+                         [("MemorIA", "Blocos parados", "2"), ("MemorIA", "Dias sem escrever", "16")])
+
     def test_o_que_esta_desligado_fica_de_fora(self):
         self.ligar("gerencia", "GerencIA", [dict(IND_F, so_com="graficos")], {"indicadores": gerencia()}, recursos={"graficos": False})
         self.ligar("cronologia", "CronologIA", [IND_F], {"indicadores": cronologia()}, recursos={"ia": False})

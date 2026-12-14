@@ -13,6 +13,7 @@ import json
 import re
 import secrets
 
+import indicadores
 from casa import TEMPO, _br, _num, dobrar, estado_txt
 
 SEGUNDOS = (15, 30, 60, 120, 300)  # as escolhas da tela; 1.59.0: e o Outro, de MIN_SEG a MAX_SEG segundos
@@ -26,7 +27,7 @@ def seg_ok(v):
 def tempo_txt(v):
     """15 s, 2 min, 1 min 30 s."""
     return f"{v} s" if v < 60 else f"{v // 60} min" + (f" {v % 60} s" if v % 60 else "")
-MAX_LISTAS = 80  # 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos); 1.77.0: eram 30; 1.79.0: eram 50 (são 54, mais as 8 listas prontas)
+MAX_LISTAS = 100  # 1.125.0: eram 80 (são 74 prontos, mais as 9 listas prontas); 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos); 1.77.0: eram 30; 1.79.0: eram 50 (são 54, mais as 8 listas prontas)
 MAX_SENSORES = 8
 MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
 MAX_NOME = 40
@@ -139,6 +140,15 @@ MODELOS = (
     ("contas_hoje", "Contas de hoje e amanhã", "As contas atrasadas e as que vencem hoje ou amanhã.", "gerencia"),
     # 1.124.0 (o dono: «Gostei de todas as sugestões, faça todas»): o gráfico da casa que cabe num quadro (o indicadores de cada app)
     ("saude", "Saúde da casa", "A nota da casa (0 a 100) e os números que pedem atenção em todos os apps.", ""),
+    # 1.125.0 (o dono: «Já está na fila… de novos templates de quadros?»): mais cinco dos números de cada app (os Gráficos da
+    # casa) e os das Rotinas esquecidas da CronologIA 1.191.0 e das Novidades dos jogos do OdisseIA 0.52.0
+    ("piorou", "O que piorou no mês", "Os números que pioraram do penúltimo para o último mês, em todos os apps.", ""),
+    ("acaba", "O que acaba em 14 dias", "Os consumíveis, a reposição, as garantias e o caixa que acabam ou vencem logo.", ""),
+    ("orcamento", "Orçamento × realizado", "O gasto do mês em mercado, farmácia e combustível contra a média dos meses.", "gerencia"),
+    ("pendencias", "Pendências atrasadas", "As atrasadas, as que vencem hoje e as paradas há mais de 30 dias.", "resolvia"),
+    ("paradas_mem", "Diário e blocos parados", "Os dias sem escrever, os blocos parados e os checklists abertos.", "memoria"),
+    ("puladas", "Mais puladas e esquecidas", "As rotinas da casa que estão ficando para trás.", "cronologia"),
+    ("novidades_jogos", "Novidades dos jogos", "O que saiu dos jogos acompanhados; as novas primeiro.", "odisseia"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.121.0: o recurso do app de que cada quadro pronto depende (o recursos do correria.json): desligado no app, o quadro fica
@@ -147,7 +157,7 @@ SO_COM = {"promocoes": "economia.online", "cupons": "economia.online", "combusti
           "quero_jogar": "odisseia.jogos", "quero_ler": "odisseia.livros", "episodios": "odisseia.series", "continuar": "odisseia.series",
           "remedios": "cronologia.remedios", "manutencoes": "cronologia.manutencao", "placar": "cronologia.recompensas",
           "beneficios": "gerencia.beneficios", "milhas": "gerencia.beneficios", "metas": "gerencia.beneficios", "horas": "gerencia.horas",
-          "por_pessoa": "resolvia.responsaveis"}
+          "por_pessoa": "resolvia.responsaveis", "pendencias": "resolvia.prazos", "novidades_jogos": "odisseia.jogos"}  # 1.125.0
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
 FILTRO = {
     "remedios": (lambda l: l.get("tipo") == "remedio", "Nenhum remédio agora"),
@@ -190,6 +200,9 @@ EXTRAS = {
     # 1.117.0 (as Contas de hoje e amanhã usam a mesma leitura das Faturas do cartão, gerencia:contas_a_pagar)
     "horas": (("gerencia", "horas", {}),),
     "contas_hoje": (("gerencia", "contas_a_pagar", {}),),
+    # 1.125.0
+    "puladas": (("cronologia", "rotinas_esquecidas", {}),),
+    "novidades_jogos": (("odisseia", "novidades", {}),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -226,6 +239,8 @@ VIS = {
     "estoque": "lista", "garantias": "lista", "compras": "lista", "lista_compras": "lista", "promocoes": "lista", "cupons": "lista",
     "a_venda": "lista", "fora_padrao": "lista", "beneficios": "lista", "milhas": "lista", "rondas": "lista",
     "contas_hoje": "lista", "saude": "lista",
+    "piorou": "lista", "acaba": "lista", "pendencias": "lista", "paradas_mem": "lista", "puladas": "lista", "novidades_jogos": "lista",  # 1.125.0
+    "orcamento": "barras",
     "estreias": "capas", "episodios": "capas", "continuar": "capas", "quero_ver": "capas", "quero_jogar": "capas", "quero_ler": "capas",
     "ar": "cartoes",
 }
@@ -238,7 +253,9 @@ TAMANHOS = ("conforto", "compacto")
 
 # 1.73.0 (o dono: "revisa todos os modelos que fizemos de quadros para estar preparado para modo lista e modo cartão"): o
 # ícone de cada quadro nos cartões (quem desenha escolhe o desenho); uma linha pode trazer o dela (cartao.ic)
-IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "baterias": "bateria", "tarefas": "tarefa", "agenda": "evento",
+IC_PAGINA = {"piorou": "aviso", "acaba": "consumivel", "orcamento": "saldo", "pendencias": "tarefa", "paradas_mem": "bloco",  # 1.125.0
+             "puladas": "rotina", "novidades_jogos": "jogo",
+             "clima": "temperatura", "luzes": "luz", "aberturas": "porta", "baterias": "bateria", "tarefas": "tarefa", "agenda": "evento",
              "anotacoes": "bloco", "contas": "conta", "estoque": "consumivel", "compras": "compras", "estreias": "serie", "tocando": "tocando",
              "ar": "ligado", "seguranca": "trava", "sem_resposta": "sem_sinal", "casa_em_dia": "atualizar", "remedios": "remedio",
              "atrasadas": "tarefa", "episodios": "serie", "combustivel": "combustivel", "saldo": "dinheiro", "comodos": "energia",
@@ -1417,6 +1434,103 @@ def _saude(d):
     return out if len(out) > 1 else out + [{"nome": "Nada pede atenção agora", "valor": ""}]
 
 
+# ---------- 1.125.0 (o dono: «Já está na fila… de novos templates de quadros?»): os quadros dos números de cada app (o
+# indicadores, a mesma leitura guardada dos Gráficos da casa, em apps["correria:casa"]) e os de duas ferramentas novas
+def _casa_apps(t):
+    return [a for a in (t or {}).get("apps") or [] if isinstance(a, dict)] if isinstance(t, dict) else None
+
+
+def _piorou(t):
+    """O que piorou no mês: cada número que piorou do penúltimo para o último mês fechado, antes → agora."""
+    aps = _casa_apps(t)
+    if aps is None:
+        return []
+    g = indicadores.piorou(aps)
+    out = [{"nome": f"{x['titulo']} · {x['nome']}", "valor": f"{x['antes']} → {x['agora']}", "tom": "atrasado", "cartao": {"ic": "aviso"}}
+           for x in (g or {}).get("linhas") or []][:MAX_SENSORES]
+    return out or [{"nome": "Nada piorou no último mês", "valor": ""}]
+
+
+def _acaba(t):
+    """O que acaba em 14 dias: os consumíveis, a reposição, as garantias e o caixa negativo de todos os apps."""
+    aps = _casa_apps(t)
+    if aps is None:
+        return []
+    g = indicadores.acaba(aps)
+    out = [{"nome": f"{x['titulo']} · {x['nome']}", "valor": " · ".join(v for v in (x.get("valor"), x.get("detalhe")) if v)[:60],
+            **({"tom": "atrasado"} if x.get("sinal") == "ruim" else {}), "cartao": {"ic": "repor"}} for x in (g or {}).get("linhas") or []][:MAX_SENSORES]
+    return out or [{"nome": "Nada acaba nos próximos 14 dias", "valor": ""}]
+
+
+def _orcamento(t):
+    """Orçamento × realizado (GerencIA): o gasto do mês de cada categoria contra a média dos 3 meses fechados (as barras)."""
+    aps = _casa_apps(t)
+    if aps is None:
+        return []
+    g = indicadores.orcamento(aps)
+    if not g:
+        return [{"nome": "Sem os gastos dos meses no GerencIA", "valor": ""}]
+    return [{"nome": x["titulo"], "valor": f"{x['texto_realizado']} de {x['texto_orcamento']}", "n": x["realizado"],
+             **({"tom": "atrasado"} if x.get("acima") else {})} for x in g["linhas"]][:MAX_SENSORES]
+
+
+def _itens(t, app, ids, nada):
+    """As linhas dos números de um app (na ordem de ids); o ruim, em vermelho."""
+    aps = _casa_apps(t)
+    if aps is None:
+        return []
+    a = next((x for x in aps if x.get("app") == app), None)
+    if not a:
+        return []
+    por = {x["id"]: x for x in a.get("itens") or [] if isinstance(x, dict) and x.get("id")}
+    out = [{"nome": por[i]["titulo"], "valor": indicadores._fmt(por[i].get("valor"), por[i].get("unidade") or ""),
+            **({"tom": "atrasado"} if por[i].get("sinal") == "ruim" else {})} for i in ids if i in por]
+    return out if any(l.get("tom") for l in out) else out + [{"nome": nada, "valor": ""}] if out else []
+
+
+def _pendencias(t):
+    return _itens(t, "resolvia", ("atrasados", "vencem_hoje", "paradas_30d", "pendentes"), "Nada atrasado")
+
+
+def _paradas_mem(t):
+    return _itens(t, "memoria", ("dias_sem_escrever", "blocos_parados_60d", "checklists_abertos_30d", "abrem_sem_escrita"), "As anotações estão em dia")
+
+
+def _puladas(texto):
+    """Mais puladas e esquecidas: o cronologia_rotinas_esquecidas (JSON; sem nenhuma, a frase)."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    d = _json_de(texto)
+    if not isinstance(d, dict):
+        return [{"nome": "Nenhuma rotina esquecida", "valor": ""}]
+    out = [{"nome": str(x.get("nome") or ""), "valor": f"pulada {x.get('puladas')} de {x.get('vezes')}" if x.get("vezes") else str(x.get("taxa") or ""),
+            "tom": "atrasado", "cartao": {"ic": "rotina"}} for x in d.get("mais_puladas") or [] if isinstance(x, dict)]
+    out += [{"nome": str(x.get("nome") or ""), "valor": str(x.get("atraso") or x.get("ultima_vez") or "")[:40], "cartao": {"ic": "rotina"}}
+            for x in d.get("esquecidas") or [] if isinstance(x, dict)]
+    return out[:MAX_SENSORES] or [{"nome": "Nenhuma rotina esquecida", "valor": ""}]
+
+
+def _novidades_jogos(texto):
+    """Novidades dos jogos: o odisseia_novidades (em texto): o jogo e a novidade, as novas primeiro."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    jogo, novas, velhas = "", [], []
+    for linha in texto.splitlines():
+        if linha.startswith("- "):
+            jogo = linha[2:].split(" (")[0].strip()
+        elif linha.startswith("  · ") and jogo:
+            s = linha[4:]
+            nova = s.startswith("[nova] ")
+            cab, _, resto = s.removeprefix("[nova] ").partition(": ")
+            titulo = resto.split(" (fonte:")[0].split(". ")[0].strip()
+            (novas if nova else velhas).append({"nome": f"{jogo} · {titulo}"[:80], "valor": ("Nova · " if nova else "") + cab.strip()[:40],
+                                               "cartao": {"ic": "jogo"}})
+    return (novas + velhas)[:MAX_SENSORES] or [{"nome": "Nada novo dos jogos", "valor": ""}]
+
+
+CASA_Q = {"piorou": _piorou, "acaba": _acaba, "orcamento": _orcamento, "pendencias": _pendencias, "paradas_mem": _paradas_mem}
+
+
 def _beneficios(texto):
     """Benefícios: a parte «Benefícios (nome | de onde | o que é | situação):» do gerencia_beneficios (em texto): o que sobra
     de cada um e até quando; o vencido em vermelho."""
@@ -1563,7 +1677,13 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _rondas((apps or {}).get("correria:rondas"))
     if tipo == "saude":
         return _saude((apps or {}).get("correria:saude"))
+    if tipo in CASA_Q:  # 1.125.0
+        return CASA_Q[tipo]((apps or {}).get("correria:casa"))
     apps = apps or {}
+    if tipo == "puladas":
+        return _puladas(apps.get("cronologia:rotinas_esquecidas"))
+    if tipo == "novidades_jogos":
+        return _novidades_jogos(apps.get("odisseia:novidades"))
     if tipo == "combustivel":
         return _combustivel(apps.get("economia:combustivel"))
     if tipo == "saldo":

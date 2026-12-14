@@ -878,7 +878,9 @@
       ${(g.faltam || []).map(v => `<p class="cg-falta">${ic('info', 'ic-s')}${esc(v)}</p>`).join('')}
       ${g.link ? `<a class="ag-abrir cg-abrir" data-a="abrir-app" href="${esc(g.link.href)}" target="_top">${esc(g.link.texto)}${ic('chev', 'ic-s')}</a>` : ''}</section>`;
   }
-  const cardsCasa = A => (S.casaG || []).filter(g => !(g.id === 'saude_da_casa' && A.paginas.some(p => p.id === 'saude'))).map(cardCasaG).join('');
+  // 1.125.0: o gráfico da casa que também é um quadro ligado (Saúde, O que piorou, O que acaba, Orçamento) aparece uma vez só
+  const CASA_QUADRO = { saude_da_casa: 'saude', o_que_piorou: 'piorou', acaba_14_dias: 'acaba', orcamento_realizado: 'orcamento' };
+  const cardsCasa = A => (S.casaG || []).filter(g => !A.paginas.some(p => p.id === CASA_QUADRO[g.id])).map(cardCasaG).join('');
   function telaAgora(e, inicio) {
     if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
     if (S.casaG === undefined && e.apps.length) { S.casaG = null; carregarCasa(); }  // 1.124.0
@@ -1640,7 +1642,10 @@
     rondas: 'ronda', gas_hoje: 'fuel', solar: 'sun', beneficios: 'gift', fora_padrao: 'alert', cupons: 'receipt', comece: 'sparkles',
     semana: 'calendar-days', quero_jogar: 'gamepad', quero_ler: 'book-open',
     // 1.117.0
-    horas: 'clock', contas_hoje: 'receipt' };
+    horas: 'clock', contas_hoje: 'receipt',
+    // 1.124.0 e 1.125.0: os dos números dos apps
+    saude: 'activity', piorou: 'trending-up', acaba: 'hourglass', orcamento: 'wallet', pendencias: 'list-checks', paradas_mem: 'book',
+    puladas: 'refresh', novidades_jogos: 'gamepad' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.',

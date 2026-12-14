@@ -208,11 +208,20 @@ class TestEditor(Base):
         tem["economia"] += " carrinho"
         tem["resolvia"] += " apagar_tarefas"
         tem["inventario"] += " amados_e_odiados"  # 1.119.0: os amados e os odiados (InventarIA 1.178.0)
+        # 1.125.0: o indicadores de cada app, as Rotinas esquecidas e os Anexos (CronologIA 1.191.0 e 1.193.0), o Escolher a marca
+        # (EconomIA 1.110.0), as Novidades dos jogos (OdisseIA 0.52.0) e os números da casa daqui
+        tem["cronologia"] += " indicadores rotinas_esquecidas anexos marcar_feito"
+        tem["resolvia"] += " indicadores"
+        tem["memoria"] += " indicadores editar_folha"
+        tem["gerencia"] += " indicadores"
+        tem["economia"] += " escolher_marca"
+        tem["odisseia"] += " indicadores novidades apagar"
+        tem["correria"] += " indicadores_da_casa"
         for c in rondas.catalogo():
             for f in (c["precisa"], *c["tambem"]):
                 app, _, nome = f.partition("_")
                 self.assertIn(nome, tem[app].split(), c["de"])
-        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 127))
+        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 146))
         for e in rondas.MAIS["mais"]["etapas"]:  # o que a IA lê também é de uma ferramenta que o app tem
             for f in re.findall(r"Use ([a-z]+)_([a-z_]+)", e["pedido"] or ""):
                 self.assertIn(f[1], tem[f[0]].split(), e["id"])
@@ -240,8 +249,8 @@ class TestEditor(Base):
         self.assertEqual((L["patrimonio"]["nome"], L["patrimonio"]["sem_onde"], [e["id"] for e in L["patrimonio"]["etapas"]]),
                          ("Ronda do patrimônio", True, ["invest", "invest_vence", "invest_novo", "valiosos", "sem_valor", "sem_foto", "garantias"]), "sem os bens e as novidades, desligados na casa de teste")
         self.assertEqual((L["semana"]["nome"], [e["id"] for e in L["semana"]["etapas"]]), ("Ronda da semana", ["hoje", "externos", "atrasadas"]), "só as etapas dos apps ligados (aqui, o ResolvIA e o GerencIA)")
-        self.assertEqual([e["id"] for e in rondas.PADRAO["semana"]["etapas"]], ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "por_pessoa", "agenda_semana", "aniversarios", "manut", "equip_sem_manut",
-                                                                         "remedios", "consumiveis_semana", "atrasadas", "horas_mes", "placar", "premio", "premio_entregue", "combustivel"])
+        self.assertEqual([e["id"] for e in rondas.PADRAO["semana"]["etapas"]], ["hoje", "comece", "semana", "paradas", "velhas", "atrasadas_sobem", "pendencias", "externos", "por_pessoa", "agenda_semana", "aniversarios", "manut", "puladas", "esquecidas", "equip_sem_manut",
+                                                                         "remedios", "remedio_atraso", "consumiveis_semana", "atrasadas", "horas_mes", "placar", "premio", "premio_entregue", "combustivel"])
         ed = self.j("/api/rondas/editor")[1]
         pat = next(r for r in ed["rondas"] if r["id"] == "patrimonio")
         self.assertEqual((pat["minha"], pat["mudada"], [e["de"] for e in pat["etapas"]][:2]), (False, False, ["mais.invest", "mais.invest_vence"]))
@@ -255,7 +264,7 @@ class TestEditor(Base):
         sem = next(r for r in ed["rondas"] if r["id"] == "semana")
         self.assertEqual((st, sem["nome"], sem["mudada"]), (200, "Minha semana", True))
         ed = self.j("/api/rondas/editor", {"acao": "restaurar", "id": "semana"})[1]
-        self.assertEqual(len(next(r for r in ed["rondas"] if r["id"] == "semana")["etapas"]), 19)
+        self.assertEqual(len(next(r for r in ed["rondas"] if r["id"] == "semana")["etapas"]), 24)  # 1.125.0: + 5
 
     def test_ronda_do_lazer(self):
         """1.36.0 (o dono: "veja mais quais etapas e ferramentas podem ficar nas rondas como templates"): a Ronda do lazer, com
@@ -304,7 +313,7 @@ class TestEditor(Base):
         self.assertEqual(P["dia"], ["tempo_hoje", "temperatura", "agenda_hoje", "lembretes_hoje", "remedio_hoje", "rotinas_atrasadas", "hoje", "comece", "pular", "sai_hoje", "sem_resposta"])
         self.assertEqual(P["noite"], ["ligado", "luzes", "seguranca", "remedio_hoje", "horas_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])
         self.assertEqual(P["financas"][:2], ["faturas_email", "atrasadas"])
-        self.assertEqual(P["anotacoes"], ["blocos", "folhas", "horarios", "lembretes_hoje", "sem_horario", "sem_categoria", "parados", "arquivados"])  # 1.38.0
+        self.assertEqual(P["anotacoes"], ["blocos", "folhas", "horarios", "lembretes_hoje", "sem_horario", "sem_categoria", "parados", "diario", "abre_sem_escrita", "checklists", "arquivados"])  # 1.38.0; 1.125.0
         self.assertEqual(P["viagem"], ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])
         self.assertEqual((P["compras"][:2], "cupons" in P["compras"], "reposto" in P["chegada"]), (["lista", "limpar"], True, True))
         # 1.57.3 (o dono: "rondas com uma pergunta só é sacanagem… coloca pelo menos umas 3"): as que passam pela casa no Home
@@ -345,7 +354,7 @@ class TestEditor(Base):
         self.casa()
         st, ed = self.j("/api/rondas/editor")
         self.assertEqual((st, ed["avancado"], ed["leituras"]), (200, False, []))
-        self.assertEqual([r["id"] for r in ed["rondas"]], ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "lazer", "dia", "noite", "financas", "anotacoes", "aparelhos", "viagem"])
+        self.assertEqual([r["id"] for r in ed["rondas"]], ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "lazer", "dia", "noite", "financas", "anotacoes", "aparelhos", "viagem", "revisao"])
         casa = ed["rondas"][0]
         self.assertEqual((casa["minha"], casa["mudada"], casa["onde"], casa["etapas"][0]["de"], casa["etapas"][0]["ligada"]), (False, False, True, "casa.feita", True))
         cat = {c["de"]: c for c in ed["catalogo"]}
@@ -394,7 +403,7 @@ class TestEditor(Base):
         st, ed = self.j("/api/rondas/editor", {"acao": "restaurar", "id": "casa"})
         self.assertEqual((ed["rondas"][0]["nome"], ed["rondas"][0]["mudada"], len(ed["rondas"][0]["etapas"]) > 5), ("Ronda da casa", False, True))
         st, ed = self.j("/api/rondas/editor", {"acao": "apagar", "id": minha["id"]})
-        self.assertEqual([r["id"] for r in ed["rondas"]], ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "lazer", "dia", "noite", "financas", "anotacoes", "aparelhos", "viagem"])
+        self.assertEqual([r["id"] for r in ed["rondas"]], ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "lazer", "dia", "noite", "financas", "anotacoes", "aparelhos", "viagem", "revisao"])
         with mock.patch.object(rondas, "MAX_RONDAS", 0):
             self.assertEqual(self.j("/api/rondas/editor", {"acao": "salvar", "ronda": {"nome": "Mais uma", "etapas": [{"de": "casa.feita"}]}})[1]["erro"], "Já são 0 rondas suas. Apague alguma.")
 
@@ -440,7 +449,7 @@ class TestEditor(Base):
         self.assertEqual([len(x["etapas"]) for x in self.j("/api/rondas")[1]["rondas"] if x["id"] == rid], [1])
         # o arquivo estragado ou com uma etapa que sumiu não derruba nada
         rondas.montar({"rondas": {"casa": "x", "Ruim!": {}, "mzz": {"nome": "Sumiu", "etapas": [{"de": "casa.nao_existe"}, "x"]}}})
-        self.assertEqual(list(rondas.RONDAS), ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "lazer", "dia", "noite", "financas", "anotacoes", "aparelhos", "viagem"])
+        self.assertEqual(list(rondas.RONDAS), ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "lazer", "dia", "noite", "financas", "anotacoes", "aparelhos", "viagem", "revisao"])
 
 
 class TestLinksEMais(Base):
@@ -663,7 +672,8 @@ class TestRondas(Base):
         r = self.j("/api/rondas")[1]["rondas"]
         self.assertEqual([(x["id"], x["nome"], x["onde"], x["livre"], x["sem_onde"]) for x in r],
                          [("casa", "Ronda da casa", ["Sala", "Cozinha"], False, False), ("compras", "Ronda de compras", [], False, True), ("mes", "Ronda do mês", [], False, True),
-                          ("patrimonio", "Ronda do patrimônio", [], False, True), ("semana", "Ronda da semana", [], False, True), ("dia", "Ronda do dia", [], False, True)],
+                          ("patrimonio", "Ronda do patrimônio", [], False, True), ("semana", "Ronda da semana", [], False, True), ("dia", "Ronda do dia", [], False, True),
+                          ("revisao", "Revisão do mês", [], False, True)],
                          "a da chegada pede o Anotar compra do EconomIA, que esta casa de teste não tem")
         self.assertEqual([(e["id"], e["grupo"], e["app"]) for e in r[0]["etapas"]],
                          [("feita", "Tarefas", "ResolvIA"), ("arrumar", "Tarefas", "ResolvIA"),
@@ -981,7 +991,7 @@ class TestMaisRondas(Base):
         eco = self.ligar("economia", "EconomIA", [ferr("lista"), ferr("reposicao"), ferr("ofertas"), ferr("roteiro"), ferr("comprei", grava=True)],
                          {"lista": "Na lista: Café, Ração.", "reposicao": "Na hora: Sabão.", "ofertas": "Café 20% no Mercado Exemplo.", "roteiro": "Mercado Exemplo: 2 itens, R$ 30,00."})
         L = {x["id"]: x for x in self.j("/api/rondas")[1]["rondas"]}
-        self.assertEqual(list(L), ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "dia"], "a do lazer só com o OdisseIA ligado")
+        self.assertEqual(list(L), ["casa", "compras", "chegada", "mes", "patrimonio", "semana", "dia", "revisao"], "a do lazer só com o OdisseIA ligado")
         self.assertEqual(([e["id"] for e in L["compras"]["etapas"]], L["compras"]["sem_onde"], L["compras"]["onde"]), (["lista", "repor", "acabando", "ofertas", "roteiro"], True, []))
         st, r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "compras", "onde": "tanto faz"})
         self.assertEqual((st, r["ronda"]["ativa"]["onde"], r["ronda"]["ativa"]["total"], r["ronda"]["ativa"]["grupo"]), (200, "", 5, "Lista"))
@@ -1348,6 +1358,71 @@ class TestAvisoNoCelular(Base):
             S._celulares_cache.update(t=0, v=None)
             self.assertEqual(S.pessoas_do_aviso("u-ana"), {"erro": "Não consegui ver as pessoas da casa."})
 
+
+class TestEtapas1125(unittest.TestCase):
+    """1.125.0 (o dono: «Já está na fila a criação de novas rondas se necessário, de novas etapas e de novos templates de
+    quadros?»): as etapas dos números de cada app (a ferramenta indicadores), das Rotinas esquecidas, dos Anexos, do Escolher a
+    marca e das Novidades dos jogos, e a Revisão do mês. Cada uma some com o app, a ferramenta ou o recurso desligado."""
+    NOVAS = ("puladas", "esquecidas", "remedio_atraso", "boleto", "atrasadas_sobem", "velhas", "diario", "abre_sem_escrita", "checklists",
+             "renda", "cartao", "caixa", "sem_marca", "repor_14", "novidades_jogos", "parados_od", "quero_velho", "saude_casa", "piorou_casa")
+
+    class _Ferr:
+        def __init__(self, ids, lista):
+            self._ids, self.apps = ids, type("Apps", (), {"lista": lambda s: lista})()
+
+        def todas(self):
+            return [{"id": i} for i in self._ids]
+
+    @staticmethod
+    def _ids_de(*rids):
+        out = set()
+        for rid in rids:
+            for e in rondas.PADRAO[rid]["etapas"]:
+                out.update(rondas.precisa_todas(e))
+        return out
+
+    def _disp(self, ids, lista):
+        return {r["id"]: [e["id"] for e in r["etapas"]] for r in rondas.disponiveis(self._Ferr(ids, lista))}
+
+    def test_as_etapas_e_a_revisao_do_mes(self):
+        por_id = {e["id"]: e for e in rondas.MAIS["mais"]["etapas"]}
+        for eid in self.NOVAS:
+            e = por_id[eid]
+            self.assertTrue(e["pedido"] and e.get("se_tem"), eid)
+            self.assertIn(e["grupo"], rondas.VAZIO, "cada grupo novo diz o que não achou")
+        self.assertEqual(rondas.vazio("revisao", "diario", 0), "O diário está em dia.")
+        self.assertEqual(rondas.vazio("revisao", "puladas", 2), "2 rotinas puladas demais no CronologIA.")
+        self.assertEqual({k: por_id[k].get("so_com") for k in ("remedio_atraso", "boleto", "atrasadas_sobem", "sem_marca", "repor_14", "novidades_jogos")},
+                         {"remedio_atraso": "cronologia.remedios", "boleto": "cronologia.contas", "atrasadas_sobem": "resolvia.prazos",
+                          "sem_marca": "economia.online", "repor_14": "economia.repor", "novidades_jogos": "odisseia.jogos"})
+        rv = rondas.PADRAO["revisao"]
+        self.assertEqual((rv["nome"], rv["onde"], [e["id"] for e in rv["etapas"]][:3]), ("Revisão do mês", None, ["saude_casa", "piorou_casa", "caixa"]))
+        self.assertEqual(rondas.precisa_todas(rondas.etapa_de("revisao", "puladas")), ("cronologia_editar_compromisso", "cronologia_rotinas_esquecidas"))
+        # e nas rondas em que cabem
+        for rid, depois, ids in (("semana", "paradas", ["velhas", "atrasadas_sobem"]), ("financas", "mes_fecha", ["caixa", "renda", "cartao"]),
+                                 ("anotacoes", "parados", ["diario", "abre_sem_escrita", "checklists"]), ("lazer", "quero_ler", ["novidades_jogos", "parados_od", "quero_velho"])):
+            et = [e["id"] for e in rondas.PADRAO[rid]["etapas"]]
+            self.assertEqual(et[et.index(depois) + 1:et.index(depois) + 1 + len(ids)], ids, rid)
+
+    def test_some_com_o_que_esta_desligado(self):
+        ids = self._ids_de("revisao", "lazer", "compras", "financas")
+        apps_ = ("cronologia", "resolvia", "memoria", "gerencia", "economia", "inventario", "odisseia")
+        lista = [{"app": a, "ferramentas": [1]} for a in apps_]
+        d = self._disp(ids, lista)
+        self.assertEqual(d["revisao"], [e["id"] for e in rondas.PADRAO["revisao"]["etapas"] if e["id"] != "consumiveis_semana"],
+                         "sem o resumo do InventarIA, sem os consumíveis (a garantia de antes vale)")
+        desl = {"cronologia": {"remedios": False, "contas": False}, "resolvia": {"prazos": False}, "economia": {"online": False, "repor": False},
+                "odisseia": {"jogos": False}}
+        d2 = self._disp(ids, [dict(a, recursos=desl.get(a["app"], {})) for a in lista])
+        todas = [x for v in d2.values() for x in v]
+        for eid in ("remedio_atraso", "boleto", "atrasadas_sobem", "sem_marca", "repor_14", "novidades_jogos"):
+            self.assertNotIn(eid, todas, eid)
+        self.assertIn("puladas", d2["revisao"], "as outras ficam")
+        # sem a ferramenta, sem a etapa: sem as Rotinas esquecidas (uma CronologIA de antes), sem as puladas e as esquecidas
+        d3 = self._disp(ids - {"cronologia_rotinas_esquecidas", "correria_indicadores_da_casa"}, lista)
+        self.assertFalse({"puladas", "esquecidas", "saude_casa", "piorou_casa"} & set(d3["revisao"]))
+        # só a etapa daqui (os números da casa), a Revisão não aparece
+        self.assertNotIn("revisao", self._disp({"correria_indicadores_da_casa"}, lista))
 
 if __name__ == "__main__":
     unittest.main()

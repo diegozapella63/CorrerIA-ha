@@ -13,3 +13,4 @@ O contato da CorrerIA Code no WhatsApp, pela API oficial da Meta: as pessoas da 
 - O YouTube na Tela cheia: o player do YouTube ou um Chrome virtual (dentro do CorrerIA, nos computadores Intel/AMD)
 - O Gemini Notebook do Google: o resumo do mês e o que você pedir viram fontes num notebook seu
 - Os gráficos da casa e as análises na Conversa, com os números de todos os apps
+- A Revisão do mês nas rondas e os quadros dos números de cada app

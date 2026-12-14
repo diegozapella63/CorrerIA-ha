@@ -5225,5 +5225,38 @@ for _n, _f in (("test_1_124_graficos_da_casa", _casa_graficos), ("test_1_124_gra
     setattr(Tela, _n, _f)
 
 
+def _quadros_125(self):
+    """1.125.0 (o dono: «Já está na fila… de novos templates de quadros?»): os quadros novos nos Gráficos, a 390 px e numa TV
+    (1920 x 1080), cada um com as linhas da casa inventada (os exemplos do servidor: Regar as plantas, Jogo Exemplo…)."""
+    from unittest import mock
+    novos = ("saude", "piorou", "acaba", "orcamento", "pendencias", "paradas_mem", "puladas", "novidades_jogos")
+    for alvo, v in (("quadro_casa", S.QUADRO_CASA_EXEMPLO), ("quadro_extras", S.QUADRO_EXTRAS_EXEMPLO), ("quadro_saude", S.QUADRO_SAUDE_EXEMPLO)):
+        p = mock.patch.object(S, alvo, return_value=v)
+        p.start()
+        self.addCleanup(p.stop)
+    q = S.ler_config()["quadro"]
+    q["listas"] = [dict(l, ligada=False) for l in q["listas"]] + [{"nome": S.quadro.MODELO[t][1], "pronta": t, "ligada": True, "sensores": []} for t in novos]
+    S.salvar_config({"quadro": q, "ia_on": False})
+    S._agora_cache.update(t=0.0, v=None)
+    self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+    self.abrir(espera="#ag-novidades_jogos")
+    ids = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > section')].map(c => c.id)")
+    self.assertEqual([i for i in ids if i[3:] in novos], [f"ag-{t}" for t in novos])
+    for sel, txt in (("#ag-pendencias", "Atrasadas"), ("#ag-puladas", "Regar as plantas"), ("#ag-novidades_jogos", "Temporada 5 começa"),
+                     ("#ag-orcamento", "R$ 1.300 de R$ 950"), ("#ag-acaba", "Caixa negativo"), ("#ag-piorou", "2 → 5"), ("#ag-paradas_mem", "Dias sem escrever")):
+        self.assertIn(txt, self.texto(sel), sel)
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    self.pg.screenshot(path=_yt_print("correria-quadros-125.png"), full_page=True)
+    self.pg.set_viewport_size({"width": 1920, "height": 1080})
+    self.pg.wait_for_timeout(300)
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "TV: nada sai da tela")
+    caixas = [self.pg.locator(f"#ag-{t}").bounding_box() for t in novos]
+    self.assertTrue(all(b["x"] >= 0 and b["x"] + b["width"] <= 1920 for b in caixas))
+    self.assertGreaterEqual(len({round(b["x"]) for b in caixas}), 2, "na TV, o mosaico em colunas")
+    self.pg.screenshot(path=_yt_print("correria-quadros-125-tv.png"))
+
+
+Tela.test_1_125_quadros_novos = _quadros_125
+
 if __name__ == "__main__":
     unittest.main()

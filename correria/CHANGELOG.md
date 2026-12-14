@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.125.0
+
+- **Revisão do mês**, uma ronda nova para o começo do mês: a saúde da casa, o que piorou, o caixa dos próximos 14 dias, a renda comprometida, o cartão, o que mais subiu, as tarefas atrasadas e as velhas, as rotinas puladas e esquecidas, os remédios atrasados, o diário parado, os checklists abertos e o que acaba em 14 dias. Cada etapa só pergunta o que dá para fazer (mudar, tirar, pagar, pôr na lista).
+- **Etapas novas** para escolher em qualquer ronda e já nas rondas em que cabem: **Mais puladas** e **Esquecidas** (CronologIA), **Tomados com atraso** (remédios), **Conta com boleto**, **Atrasadas crescendo** e **Pendências velhas** (ResolvIA), **Diário parado**, **Abre e ninguém escreve** e **Checklists abertos** (MemorIA), **Renda comprometida**, **Cartão perto do limite** e **Saldo previsto negativo** (GerencIA), **Sem marca escolhida** e **Acaba em 14 dias** (EconomIA), **Novidades dos jogos**, **Parado há muito tempo** e **Quero antigo** (OdisseIA), e **Saúde da casa** e **O que piorou**, com os números de todos os apps.
+- **Quadros prontos novos** (**Quadros › Novo quadro**): **O que piorou no mês**, **O que acaba em 14 dias**, **Orçamento × realizado**, **Pendências atrasadas**, **Diário e blocos parados**, **Mais puladas e esquecidas** e **Novidades dos jogos**. Os dos números usam a mesma leitura dos Gráficos da casa, guardada por 10 minutos.
+- Um gráfico da casa que também está nos quadros aparece uma vez só nos Gráficos.
+- Cada etapa e cada quadro some com o app, a ferramenta ou o recurso desligado no app (os remédios, as contas e os prazos, a busca nas lojas, a reposição e os jogos).
+- O preço do combustível do EconomIA aparece como «R$ 6,19/L» nos gráficos da casa.
+
 ## 1.124.0
 
 - **Gráficos da casa**, no fim dos **Gráficos**, com os números que cada app manda: a **Saúde da casa** (uma nota de 0 a 100, quantos números pedem atenção em cada app e quais), a **Carga por pessoa** (quem fez o quê na CronologIA, no ResolvIA e no OdisseIA), **O que piorou no mês** (o mês que fechou contra o anterior), o **Orçamento × realizado** (mercado, farmácia e combustível do mês contra a média dos 3 meses, pelo GerencIA) e **O que acaba em 14 dias** (as contas, os consumíveis e o dia em que o caixa fica negativo).

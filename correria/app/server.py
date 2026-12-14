@@ -3210,7 +3210,7 @@ def _quadro_de(q, est, mapa, todas=False):
     q = dict(q, listas=[dict(l, ligada=False) if l["ligada"] and quadro_desligado(l.get("pronta"), lista_apps) else l for l in q["listas"]])
     ligadas = [l for l in q["listas"] if l["ligada"]]
     usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
-    dos_apps = usa(*[m[0] for m in quadro.MODELOS if m[3] and m[0] not in quadro.EXTRAS])
+    dos_apps = usa(*[m[0] for m in quadro.MODELOS if m[3] and m[0] not in quadro.EXTRAS and m[0] not in quadro.CASA_Q])
     apps_ = quadro_apps() if dos_apps else None
     extras = [t for t in quadro.EXTRAS if usa(t)]  # 1.72.0: o Combustível e o Saldo e mês leem outra ferramenta do app
     if extras:
@@ -3229,6 +3229,8 @@ def _quadro_de(q, est, mapa, todas=False):
         apps_ = {**(apps_ or {}), "correria:rondas": quadro_rondas()}
     if usa("saude"):  # 1.124.0
         apps_ = {**(apps_ or {}), "correria:saude": quadro_saude()}
+    if usa(*quadro.CASA_Q):  # 1.125.0: os quadros dos números dos apps, da mesma leitura guardada
+        apps_ = {**(apps_ or {}), "correria:casa": quadro_casa()}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
                           tempo_previsao(est) if usa("tempo") else None, apps_)
 
@@ -3278,6 +3280,15 @@ def quadro_apps():
 QUADRO_EXTRAS_SEG = 600
 _extras_cache = {}
 QUADRO_EXTRAS_EXEMPLO = {
+    # 1.125.0
+    "cronologia:rotinas_esquecidas": json.dumps({"janela_dias": 120, "mais_puladas": [{"nome": "Regar as plantas", "quem": "Ana", "frequencia": "a cada 3 dias",
+                                                                                       "puladas": 18, "vezes": 20, "taxa": "90%"}],
+                                                 "esquecidas": [{"nome": "Limpar o filtro do ar", "frequencia": "a cada 30 dias", "atraso": "4 vezes sem fazer"}]},
+                                                ensure_ascii=False),
+    "odisseia:novidades": ("Novidades dos jogos: conferir toda semana, às 09:00; sem aviso no celular.\n"
+                           "- Jogo Exemplo (t1; conferido em 10/12/2026): 2 novidade(s), 1 nova(s) desde a última olhada.\n"
+                           "  · [nova] Temporada, 12/12/2026: Temporada 5 começa. A nova temporada traz mapas. (fonte: https://example.com/a)\n"
+                           "  · Atualização, 01/12/2026: Ajustes de equilíbrio (fonte: https://example.com/b)"),
     "economia:combustivel": "Preços dos postos em Cidade Exemplo pela pesquisa semanal da ANP (nem todo posto entra toda semana):\n"
                             "Gasolina: média R$ 6,190 em 12 postos (coleta de 20/11). Os mais baratos:\n- R$ 5,990: Posto Exemplo (Rua A)\n"
                             "Etanol: média R$ 4,390 em 9 postos (coleta de 20/11). Os mais baratos:\n- R$ 4,190: Posto Exemplo (Rua A)",
@@ -3598,17 +3609,36 @@ QUADRO_SAUDE_EXEMPLO = {"nota": 67, "linhas": [{"titulo": "Contas atrasadas", "n
                                                {"titulo": "Rotinas atrasadas", "nome": "CronologIA", "valor": "3"}]}
 
 
-def quadro_saude(esperar=False):
+# 1.125.0: e a casa inventada dos outros quadros dos números (o Diário e blocos parados, as Pendências, o Orçamento…)
+QUADRO_CASA_EXEMPLO = {"apps": [
+    {"app": "gerencia", "nome": "GerencIA", "itens": [{"id": "renda_comprometida_pct", "titulo": "Renda comprometida", "valor": 74, "unidade": "%", "sinal": "ruim", "detalhe": ""}],
+     "mensal": [{"mes": m, "mercado": v, "farmacia": f} for m, v, f in (("2026-08", 900, 150), ("2026-09", 950, 140), ("2026-10", 1000, 160),
+                                                                        ("2026-11", 1300, 150))],
+     "saldo_previsto": [{"dia": "2026-12-20", "saldo": -320.0}]},
+    {"app": "resolvia", "nome": "ResolvIA", "itens": [{"id": "atrasados", "titulo": "Atrasadas", "valor": 5, "unidade": "", "sinal": "ruim", "detalhe": ""},
+                                                     {"id": "vencem_hoje", "titulo": "Vencem hoje", "valor": 2, "unidade": "", "sinal": "neutro", "detalhe": ""},
+                                                     {"id": "paradas_30d", "titulo": "Paradas há mais de 30 dias", "valor": 3, "unidade": "", "sinal": "ruim", "detalhe": ""}],
+     "mensal": [{"mes": "2026-10", "atrasados": 2}, {"mes": "2026-11", "atrasados": 5}]},
+    {"app": "memoria", "nome": "MemorIA", "itens": [{"id": "dias_sem_escrever", "titulo": "Dias sem escrever", "valor": 16, "unidade": "", "sinal": "ruim", "detalhe": ""},
+                                                   {"id": "blocos_parados_60d", "titulo": "Blocos parados", "valor": 2, "unidade": "", "sinal": "neutro", "detalhe": ""}],
+     "mensal": []},
+    {"app": "inventario", "nome": "InventarIA", "itens": [{"id": "acabam_14_dias", "titulo": "Acabam em 14 dias", "valor": 3, "unidade": "", "sinal": "ruim",
+                                                         "detalhe": "Café, Detergente e Sabão"}], "mensal": []}]}
+
+
+def quadro_casa(esperar=False):
+    """1.125.0: os números de todos os apps (IND.todos) para os quadros da casa, guardados 10 minutos; velhos, um fio busca de
+    novo e o quadro fica com o de antes (o painel não espera os apps)."""
     c = _casa_quadro
     if time.time() - c["t"] < indicadores.CACHE or (c["indo"] and not esperar):
         return c["v"]
 
     def buscar():
         try:
-            c["v"] = indicadores.saude(IND.todos()["apps"])
+            c["v"] = IND.todos()
             c["t"] = time.time()
         except Exception as e:  # noqa: BLE001 (o quadro fica com o de antes)
-            log(f"Saúde da casa: {e}")
+            log(f"Quadros da casa: {e}")
         finally:
             c["indo"] = False
     c["indo"], v = True, c["v"]
@@ -3617,6 +3647,12 @@ def quadro_saude(esperar=False):
         return c["v"]
     threading.Thread(target=buscar, daemon=True).start()
     return v
+
+
+def quadro_saude(esperar=False):
+    """1.124.0: a nota da casa (o indicadores.saude), da leitura guardada do quadro_casa."""
+    t = quadro_casa(esperar)
+    return indicadores.saude(t["apps"]) if t else None
 
 
 def agora_dados(pessoa, forcar=False):
@@ -3738,7 +3774,7 @@ def previa_exemplo():
         "memoria:lembretes_hoje": j({"hoje": [{"bloco": "Receitas", "titulo": "Bolo de cenoura", "hora": "17:00"}, {"bloco": "Casa", "hora": "09:00", "passou": True}]}),
         "casa:energia_hoje": QUADRO_ENERGIA_HOJE_EXEMPLO, "casa:agua_hoje": QUADRO_AGUA_HOJE_EXEMPLO, "casa:gas_hoje": QUADRO_GAS_HOJE_EXEMPLO,
         "casa:energia_mes": QUADRO_ENERGIA_MES_EXEMPLO, "casa:solar": QUADRO_SOLAR_EXEMPLO, "correria:rondas": QUADRO_RONDAS_EXEMPLO,
-        "correria:saude": QUADRO_SAUDE_EXEMPLO,
+        "correria:saude": QUADRO_SAUDE_EXEMPLO, "correria:casa": QUADRO_CASA_EXEMPLO,
     }
     placar = limpar_placar({"periodo": {"nome": "Esta semana"}, "pontos": {"Ana": 42, "Beto": 35}, "lider": "Ana", "premio": "Pizza no sábado"})
     return est, areas, apps_, placar

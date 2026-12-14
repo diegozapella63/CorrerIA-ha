@@ -1538,3 +1538,75 @@ class TestQuadros1117(unittest.TestCase):
         ls = Q._contas_hoje(json.dumps(muitas))
         self.assertEqual((len(ls), ls[-1]), (Q.MAX_SENSORES, {"nome": "E mais 3", "valor": ""}))
         self.assertEqual((Q._contas_hoje(None), Q._contas_hoje("{}"), Q._contas_hoje("não é json")), ([], [], []))
+
+class TestQuadros1125(unittest.TestCase):
+    """1.125.0 (o dono: «Já está na fila… de novos templates de quadros?»): os quadros dos números de cada app (a leitura
+    guardada dos Gráficos da casa) e os das Rotinas esquecidas e das Novidades dos jogos. Tudo inventado."""
+    NOVOS = ("piorou", "acaba", "orcamento", "pendencias", "paradas_mem", "puladas", "novidades_jogos")
+
+    def linhas(self, tipo, dados=None):
+        return Q.linhas_modelo(tipo, [], {}, {"correria:casa": S.QUADRO_CASA_EXEMPLO, **S.QUADRO_EXTRAS_EXEMPLO} if dados is None else dados)
+
+    def test_no_catalogo(self):
+        for t in self.NOVOS:
+            self.assertTrue(t in Q.MODELO and t in Q.VIS and t in Q.IC_PAGINA, t)
+        self.assertEqual((Q.SO_COM["pendencias"], Q.SO_COM["novidades_jogos"]), ("resolvia.prazos", "odisseia.jogos"))
+        self.assertEqual((Q.EXTRAS["puladas"], Q.EXTRAS["novidades_jogos"]), ((("cronologia", "rotinas_esquecidas", {}),), (("odisseia", "novidades", {}),)))
+        self.assertEqual(set(Q.CASA_Q), {"piorou", "acaba", "orcamento", "pendencias", "paradas_mem"})
+
+    def test_as_linhas(self):
+        self.assertIn({"nome": "Atrasadas · ResolvIA", "valor": "2 → 5", "tom": "atrasado", "cartao": {"ic": "aviso"}}, self.linhas("piorou"))
+        ac = self.linhas("acaba")
+        self.assertEqual([l["nome"] for l in ac], ["Caixa negativo · GerencIA", "Acabam em 14 dias · InventarIA"])
+        self.assertEqual(ac[0]["valor"], "−R$ 320 · no dia 20/12")
+        self.assertEqual(self.linhas("orcamento")[0], {"nome": "Mercado", "valor": "R$ 1.300 de R$ 950", "n": 1300, "tom": "atrasado"})
+        self.assertEqual(self.linhas("pendencias"), [{"nome": "Atrasadas", "valor": "5", "tom": "atrasado"}, {"nome": "Vencem hoje", "valor": "2"},
+                                                     {"nome": "Paradas há mais de 30 dias", "valor": "3", "tom": "atrasado"}])
+        self.assertEqual(self.linhas("paradas_mem")[0], {"nome": "Dias sem escrever", "valor": "16", "tom": "atrasado"})
+        self.assertEqual(self.linhas("puladas"), [{"nome": "Regar as plantas", "valor": "pulada 18 de 20", "tom": "atrasado", "cartao": {"ic": "rotina"}},
+                                                  {"nome": "Limpar o filtro do ar", "valor": "4 vezes sem fazer", "cartao": {"ic": "rotina"}}])
+        nj = self.linhas("novidades_jogos")
+        self.assertEqual(nj[0], {"nome": "Jogo Exemplo · Temporada 5 começa", "valor": "Nova · Temporada, 12/12/2026", "cartao": {"ic": "jogo"}})
+        self.assertEqual(nj[1]["valor"], "Atualização, 01/12/2026", "as velhas depois das novas")
+
+    def test_sem_nada(self):
+        for t in self.NOVOS:
+            self.assertEqual(self.linhas(t, {}), [], f"{t}: sem a leitura, nada")
+        vazio = {"correria:casa": {"apps": [{"app": "resolvia", "nome": "ResolvIA", "itens": [{"id": "atrasados", "titulo": "Atrasadas", "valor": 0, "sinal": "bom"}], "mensal": []}]},
+                 "cronologia:rotinas_esquecidas": "Nenhuma rotina esquecida, nem pulada em 80% ou mais das vezes nos últimos 120 dias.",
+                 "odisseia:novidades": "Novidades dos jogos: conferir só quando eu pedir; sem aviso no celular.\nNenhum jogo acompanhado."}
+        self.assertEqual(self.linhas("piorou", vazio), [{"nome": "Nada piorou no último mês", "valor": ""}])
+        self.assertEqual(self.linhas("acaba", vazio), [{"nome": "Nada acaba nos próximos 14 dias", "valor": ""}])
+        self.assertEqual(self.linhas("orcamento", vazio), [{"nome": "Sem os gastos dos meses no GerencIA", "valor": ""}])
+        self.assertEqual(self.linhas("pendencias", vazio), [{"nome": "Atrasadas", "valor": "0"}, {"nome": "Nada atrasado", "valor": ""}])
+        self.assertEqual(self.linhas("paradas_mem", vazio), [], "sem o MemorIA, nada")
+        self.assertEqual(self.linhas("puladas", vazio), [{"nome": "Nenhuma rotina esquecida", "valor": ""}])
+        self.assertEqual(self.linhas("novidades_jogos", vazio), [{"nome": "Nada novo dos jogos", "valor": ""}])
+
+    def test_desligado_some(self):
+        from unittest import mock
+        lista = [{"app": "resolvia", "nome": "ResolvIA", "recursos": {"prazos": False}}, {"app": "odisseia", "nome": "OdisseIA", "recursos": {"jogos": False}},
+                 {"app": "cronologia", "nome": "CronologIA"}, {"app": "gerencia", "nome": "GerencIA"}]
+        with mock.patch.object(S.APPS, "lista", return_value=lista):
+            m = {x["tipo"]: x for x in S.quadro_modelos()}
+        self.assertEqual({t: m[t]["disponivel"] for t in self.NOVOS},
+                         {"piorou": True, "acaba": True, "orcamento": True, "pendencias": False, "paradas_mem": S.DEV and not S.TOKEN,
+                          "puladas": True, "novidades_jogos": False})
+        self.assertEqual(m["pendencias"]["porque"], "Desligado no ResolvIA.")
+
+    def test_a_leitura_guardada(self):
+        """Os quadros dos números leem a mesma leitura guardada (quadro_casa, 10 minutos): um quadro sem eles não pergunta nada."""
+        from unittest import mock
+        import indicadores
+        S._casa_quadro.update(t=0.0, v=None, indo=False)
+        self.addCleanup(S._casa_quadro.update, t=0.0, v=None, indo=False)
+        with mock.patch.object(S.IND, "todos", return_value=S.QUADRO_CASA_EXEMPLO) as todos:
+            self.assertEqual(S.quadro_casa(esperar=True), S.QUADRO_CASA_EXEMPLO)
+            self.assertEqual(S.quadro_casa(), S.QUADRO_CASA_EXEMPLO, "guardada")
+            self.assertEqual(S.quadro_saude()["nota"], indicadores.saude(S.QUADRO_CASA_EXEMPLO["apps"])["nota"], "a Saúde lê a mesma")
+        self.assertEqual(todos.call_count, 1)
+        q = {"ligado": True, "trocas": {}, "listas": [{"id": "pendencias", "nome": "Pendências atrasadas", "pronta": "pendencias", "ligada": True, "sensores": []}]}
+        with mock.patch.object(S, "quadro_casa", return_value=S.QUADRO_CASA_EXEMPLO) as casa, mock.patch.object(S, "quadro_apps") as dos_apps:
+            pags = S._quadro_de(q, [], {})
+        self.assertEqual((casa.call_count, dos_apps.call_count), (1, 0), "não lê o agora dos apps")
+        self.assertEqual(pags[0]["linhas"][0]["nome"], "Atrasadas")

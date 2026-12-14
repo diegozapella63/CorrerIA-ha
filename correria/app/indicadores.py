@@ -235,6 +235,8 @@ def _mes_nome(m):
 def _fmt(v, unidade=""):
     if v is None:
         return "—"
+    if unidade == "R$/L":  # 1.125.0: o preço do litro (o combustível do EconomIA)
+        return f"R$ {v:.2f}/L".replace(".", ",")
     if unidade == "R$":
         s = f"{abs(v):,.0f}".replace(",", ".")
         return f"{'−' if v < 0 else ''}R$ {s}"

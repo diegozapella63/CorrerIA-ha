@@ -472,6 +472,76 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "Use resolvia_tarefas com na_lista_ha_dias 90 e conte as tarefas que estão na lista há mais de três meses (a tarefa, a lista e há "
        "quantos dias; até 8). O TOTAL é só o dessas.", se_tem=True, tambem=("resolvia_tarefas",),
        depois="Para apagar várias, use resolvia_apagar_tarefas uma vez só, com os ids de todas."),
+    # 1.125.0 (o dono: «Já está na fila a criação de novas rondas se necessário, de novas etapas e de novos templates de
+    # quadros?»): as etapas do que entrou nos apps (as Rotinas esquecidas da CronologIA 1.191.0, os Anexos 1.193.0, o Escolher a
+    # marca do EconomIA 1.110.0, as Novidades dos jogos do OdisseIA 0.52.0) e dos números de cada app (a ferramenta indicadores,
+    # a mesma dos Gráficos da casa): cada uma só pergunta o que dá para fazer (mudar, tirar, pagar, pôr na lista), no seu grupo
+    _e("puladas", "Mais puladas", "Mais puladas", "cronologia", "CronologIA", "cronologia_editar_compromisso", "Alguma dessas precisa mudar de horário?",
+       "Use cronologia_rotinas_esquecidas e conte as mais puladas (o nome, quem faz e quantas vezes foi pulada de quantas, com a taxa; até 6). "
+       "O TOTAL é só o das mais puladas.", se_tem=True, tambem=("cronologia_rotinas_esquecidas",),
+       depois="Para mudar o horário ou a repetição, use cronologia_editar_compromisso; para tirar, cronologia_apagar_compromisso."),
+    _e("esquecidas", "Esquecidas", "Esquecidas", "cronologia", "CronologIA", "cronologia_mudar_dia", "Alguma dessas fica para hoje?",
+       "Use cronologia_rotinas_esquecidas e conte as esquecidas (o nome, há quanto tempo e quantas foram feitas de quantas; até 6). "
+       "O TOTAL é só o das esquecidas.", se_tem=True, tambem=("cronologia_rotinas_esquecidas",),
+       depois="Para trazer para hoje, use cronologia_mudar_dia; para mudar a repetição, cronologia_editar_compromisso; para tirar, cronologia_apagar_compromisso."),
+    _e("remedio_atraso", "Remédios atrasados", "Tomados com atraso", "cronologia", "CronologIA", "cronologia_editar_compromisso", "Quer mudar o horário de algum desses remédios?",
+       "Use cronologia_indicadores e conte as doses de remédio esquecidas e as tomadas com atraso nos últimos 30 dias (os números que começam "
+       "com doses_); depois, com cronologia_cadastros, diga o horário de cada remédio (até 6). O TOTAL é a soma das esquecidas e das atrasadas.",
+       se_tem=True, tambem=("cronologia_indicadores", "cronologia_cadastros"), so_com="cronologia.remedios"),
+    _e("boleto", "Boletos", "Conta com boleto", "cronologia", "CronologIA", "cronologia_marcar_feito", "Alguma dessas contas já foi paga?",
+       "Use cronologia_agenda de hoje a 14 dias e cronologia_anexos: conte as contas que vencem até lá e têm boleto anexado (o nome, o dia, o "
+       "valor e o nome do anexo; até 6). O TOTAL é só o dessas.", se_tem=True, tambem=("cronologia_agenda", "cronologia_anexos"), so_com="cronologia.contas"),
+    _e("atrasadas_sobem", "Atrasadas crescendo", "Atrasadas crescendo", "resolvia", "ResolvIA", "resolvia_editar_tarefa", "Alguma dessas precisa de outro prazo?",
+       "Use resolvia_indicadores: se há mais tarefas atrasadas agora do que há 7 dias, use resolvia_tarefas e conte as atrasadas (a tarefa e "
+       "desde quando; até 8); se não cresceram, diga só quantas são. O TOTAL é o de atrasadas quando cresceram e 0 quando não.",
+       se_tem=True, tambem=("resolvia_indicadores", "resolvia_tarefas"), so_com="resolvia.prazos"),
+    _e("velhas", "Pendências velhas", "Há mais de 30 dias", "resolvia", "ResolvIA", "resolvia_editar_tarefa", "Alguma dessas pode sair da lista?",
+       "Use resolvia_tarefas com na_lista_ha_dias 30 e conte as pendentes que estão na lista há mais de um mês, com prazo ou sem (a tarefa, de "
+       "quem é e há quantos dias; até 8). O TOTAL é só o dessas.", se_tem=True, tambem=("resolvia_tarefas",),
+       depois="Para passar para outra pessoa ou dar um prazo, use resolvia_editar_tarefa; para tirar, resolvia_apagar_tarefa."),
+    _e("diario", "Diário", "Diário parado", "memoria", "MemorIA", "memoria_acrescentar", "Quer anotar algo agora?",
+       "Use memoria_indicadores e diga há quantos dias ninguém escreve (dias_sem_escrever) e qual foi o último bloco escrito, se ela disser. "
+       "O TOTAL é esse número de dias se for 14 ou mais e 0 se for menos.", se_tem=True, tambem=("memoria_indicadores",)),
+    _e("abre_sem_escrita", "Abre sozinho", "Abre e ninguém escreve", "memoria", "MemorIA", "memoria_editar_bloco", "Algum desses horários pode sair?",
+       "Use memoria_indicadores (abrem_sem_escrita) e memoria_resumo: conte os blocos que abrem sozinhos e em que ninguém escreveu nas últimas "
+       "7 vezes (o bloco e quando abre; até 6). O TOTAL é o abrem_sem_escrita.", se_tem=True, tambem=("memoria_indicadores", "memoria_resumo")),
+    _e("checklists", "Checklists", "Abertos há muito tempo", "memoria", "MemorIA", "memoria_editar_folha", "Algum desses itens já foi feito?",
+       "Use memoria_indicadores (checklists_abertos_30d) e memoria_buscar: conte as folhas com itens de checklist abertos há 30 dias ou mais "
+       "(a folha, o bloco e quantos itens; até 6). O TOTAL é o checklists_abertos_30d.", se_tem=True, tambem=("memoria_indicadores", "memoria_buscar")),
+    _e("renda", "Renda comprometida", "Acima do limite", "gerencia", "GerencIA", "gerencia_encerrar_fixo", "Algum desses fixos pode sair?",
+       "Use gerencia_indicadores: se a renda comprometida (renda_comprometida_pct) está com o sinal ruim, use gerencia_cadastros e conte os "
+       "maiores fixos, parcelas e assinaturas (o nome e o valor; até 6); se não, diga só a porcentagem. O TOTAL é 1 se o sinal é ruim e 0 se não.",
+       se_tem=True, tambem=("gerencia_indicadores", "gerencia_cadastros")),
+    _e("cartao", "Cartão", "Perto do limite", "gerencia", "GerencIA", "gerencia_lancamentos", "Algum desses lançamentos está errado?",
+       "Use gerencia_indicadores: se o uso do cartão (cartao_uso_pct) está com o sinal ruim, use gerencia_lancamentos e conte as maiores "
+       "compras no cartão neste mês (o nome, o valor e o dia; até 6); se não, diga só quanto do limite foi usado. O TOTAL é 1 se o sinal é ruim e 0 se não.",
+       se_tem=True, tambem=("gerencia_indicadores",)),
+    _e("caixa", "Saldo previsto", "Negativo em 14 dias", "gerencia", "GerencIA", "gerencia_contas_a_pagar", "Alguma dessas contas pode mudar de dia?",
+       "Use gerencia_indicadores (saldo_previsto): se o caixa fica negativo em algum dos próximos 14 dias, diga o primeiro dia e o valor e, com "
+       "gerencia_contas_a_pagar, as contas que vencem até lá (o nome, o valor e o dia; até 6). O TOTAL é 1 se fica negativo e 0 se não.",
+       se_tem=True, tambem=("gerencia_indicadores",)),
+    _e("sem_marca", "Marcas", "Sem marca escolhida", "economia", "EconomIA", "economia_escolher_marca", "Quer que eu veja a marca mais em conta de algum desses?",
+       "Use economia_lista e conte os itens da lista sem marca no nome (como «leite» ou «sabão em pó»; até 6). O TOTAL é só o desses.",
+       se_tem=True, tambem=("economia_lista",), so_com="economia.online",
+       depois="Para escolher, use economia_escolher_marca com o produto e diga a mais em conta; para trocar o nome na lista, economia_mudar_item."),
+    _e("repor_14", "Reposição 14 dias", "Acaba em 14 dias", "economia", "EconomIA", "economia_por_na_lista", "Ponho na lista algum desses?",
+       "Use economia_reposicao e conte o que está na hora de repor ou acaba nos próximos 14 dias e ainda não está na lista (o nome e o dia; até 8). "
+       "O TOTAL é só o desses.", se_tem=True, tambem=("economia_reposicao",), so_com="economia.repor"),
+    _e("novidades_jogos", "Novidades dos jogos", "Novidades dos jogos", "odisseia", "OdisseIA", "odisseia_marcar", "Quer voltar a jogar algum desses?",
+       "Use odisseia_novidades e conte as novidades novas desde a última olhada (o jogo, o que é e a data; até 6). O TOTAL é só o das novas.",
+       se_tem=True, tambem=("odisseia_novidades",), so_com="odisseia.jogos"),
+    _e("parados_od", "Parados", "Parado há muito tempo", "odisseia", "OdisseIA", "odisseia_marcar", "Algum desses você largou de vez?",
+       "Use odisseia_indicadores (parados) e odisseia_buscar com a situação em andamento: conte os filmes, as séries, os jogos e os livros "
+       "parados há muito tempo (o nome, o tipo e desde quando; até 6). O TOTAL é o parados.", se_tem=True, tambem=("odisseia_indicadores", "odisseia_buscar")),
+    _e("quero_velho", "Quero antigo", "Na lista há muito tempo", "odisseia", "OdisseIA", "odisseia_apagar", "Algum desses pode sair da lista?",
+       "Use odisseia_indicadores (quero_velhos) e odisseia_buscar com a situação quero: conte os que estão na lista há muito tempo (o nome, o "
+       "tipo e desde quando; até 6). O TOTAL é o quero_velhos.", se_tem=True, tambem=("odisseia_indicadores", "odisseia_buscar")),
+    # a casa toda, pelos números de todos os apps (a mesma leitura dos Gráficos da casa): a IA cuida pelas ferramentas de cada app
+    _e("saude_casa", "Saúde da casa", "O que pede atenção", "correria", "CorrerIA", "correria_indicadores_da_casa", "Quer cuidar de algum desses agora?",
+       "Use correria_indicadores_da_casa e conte os números com o sinal ruim (o app, o número e o valor; até 6). O TOTAL é o de números ruins.", se_tem=True),
+    _e("piorou_casa", "O que piorou", "O que piorou no mês", "correria", "CorrerIA", "correria_indicadores_da_casa", "Quer fazer algo sobre algum desses?",
+       "Use correria_indicadores_da_casa e compare os dois últimos meses fechados do mensal de cada app: conte o que piorou (o app, o número, "
+       "antes e agora; até 6). O TOTAL é só o que piorou.", se_tem=True),
 ]}}
 for _x in MAIS["mais"]["etapas"]:
     _x["orig"], _x["da"] = _x["id"], "mais"
@@ -506,7 +576,11 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber qu
                  ("aparelhos", _ronda_de_mais("Ronda dos aparelhos", "Ver no Home Assistant o que gasta, o que ficou aberto e o que precisa de cuidado.",
                                               ["ligado", "energia", "energia_ontem", "luzes", "temperatura", "seguranca", "baterias", "sem_resposta", "casa_em_dia", "aspirador", "equip_sem_manut", "recursos"])),
                  ("viagem", _ronda_de_mais("Ronda da viagem", "Viajar tranquilo: as contas pagas, os remédios na mala e a casa fechada.",
-                                           ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"]))):
+                                           ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])),
+                 # 1.125.0: a Revisão do mês, dos números de todos os apps (o que os Gráficos da casa mostram), cada etapa com o que dá para fazer
+                 ("revisao", _ronda_de_mais("Revisão do mês", "No começo do mês: a saúde da casa, o que piorou, o orçamento e o que acaba em 14 dias.",
+                                            ["saude_casa", "piorou_casa", "caixa", "renda", "cartao", "subiu", "atrasadas_sobem", "velhas", "puladas",
+                                             "esquecidas", "remedio_atraso", "diario", "checklists", "repor_14", "consumiveis_semana", "garantias", "quero_velho"]))):
     RONDAS[_rid] = _r
     PADRAO[_rid] = copy.deepcopy(_r)
 
@@ -523,7 +597,12 @@ for _rid, _depois, _ids in (("casa", "rotina_sai", ["manut"]), ("casa", "manut",
                             # 1.79.0: quem faz o quê e o dia fixo, depois das repetições
                             ("mes", "repete", ["por_pessoa", "dia_fixo"]),
                             # 1.117.0: o carrinho depois do roteiro, e as tarefas para apagar depois do dia fixo
-                            ("compras", "roteiro", ["carrinho"]), ("mes", "dia_fixo", ["apagar_tarefas"])):
+                            ("compras", "roteiro", ["carrinho"]), ("mes", "dia_fixo", ["apagar_tarefas"]),
+                            # 1.125.0: as etapas novas também nas rondas em que cabem
+                            ("semana", "paradas", ["velhas", "atrasadas_sobem"]), ("semana", "manut", ["puladas", "esquecidas"]),
+                            ("semana", "remedios", ["remedio_atraso"]), ("financas", "atrasadas", ["boleto"]),
+                            ("financas", "mes_fecha", ["caixa", "renda", "cartao"]), ("anotacoes", "parados", ["diario", "abre_sem_escrita", "checklists"]),
+                            ("compras", "limpar", ["sem_marca"]), ("lazer", "quero_ler", ["novidades_jogos", "parados_od", "quero_velho"])):
     _por_id = {e["id"]: e for e in MAIS["mais"]["etapas"]}
     for _r in (RONDAS[_rid], PADRAO[_rid]):
         _k = next(i for i, e in enumerate(_r["etapas"]) if e["id"] == _depois) + 1
@@ -1066,7 +1145,27 @@ VAZIO = {"Tarefas": ("Nenhuma tarefa encontrada.", "tarefa", "tarefas"), "Rotina
          "Lembretes": ("Nenhum bloco abre hoje.", "bloco hoje", "blocos hoje"),
          # 1.106.0
          "Horas": ("As horas de hoje já estão lançadas.", "dia sem horas", "dias sem horas"),
-         "Horas do mês": ("Nenhuma hora lançada neste mês.", "dia com horas", "dias com horas")}
+         "Horas do mês": ("Nenhuma hora lançada neste mês.", "dia com horas", "dias com horas"),
+         # 1.125.0
+         "Mais puladas": ("Nenhuma rotina pulada demais.", "rotina pulada demais", "rotinas puladas demais"),
+         "Esquecidas": ("Nenhuma rotina esquecida.", "rotina esquecida", "rotinas esquecidas"),
+         "Remédios atrasados": ("Nenhuma dose esquecida nem atrasada.", "dose esquecida ou atrasada", "doses esquecidas ou atrasadas"),
+         "Boletos": ("Nenhuma conta com boleto vence nos próximos 14 dias.", "conta com boleto", "contas com boleto"),
+         "Atrasadas crescendo": ("As atrasadas não cresceram.", "tarefa atrasada", "tarefas atrasadas"),
+         "Pendências velhas": ("Nenhuma pendência com mais de 30 dias.", "pendência velha", "pendências velhas"),
+         "Diário": ("O diário está em dia.", "dia sem escrever", "dias sem escrever"),
+         "Abre sozinho": ("Todo bloco que abre sozinho tem escrita.", "bloco sem escrita", "blocos sem escrita"),
+         "Checklists": ("Nenhum checklist aberto há muito tempo.", "checklist aberto", "checklists abertos"),
+         "Renda comprometida": ("A renda comprometida está no limite.", "aviso", "avisos"),
+         "Cartão": ("O cartão está longe do limite.", "aviso", "avisos"),
+         "Saldo previsto": ("O caixa não fica negativo nos próximos 14 dias.", "aviso", "avisos"),
+         "Marcas": ("Todo item da lista tem marca.", "item sem marca", "itens sem marca"),
+         "Reposição 14 dias": ("Nada para repor nos próximos 14 dias.", "item para repor", "itens para repor"),
+         "Novidades dos jogos": ("Nenhuma novidade nova dos jogos.", "novidade nova", "novidades novas"),
+         "Parados": ("Nada parado há muito tempo.", "título parado", "títulos parados"),
+         "Quero antigo": ("Nada na lista há muito tempo.", "título antigo", "títulos antigos"),
+         "Saúde da casa": ("Nada pede atenção agora.", "número pede atenção", "números pedem atenção"),
+         "O que piorou": ("Nada piorou no último mês.", "número piorou", "números pioraram")}
 
 
 def vazio(rid, eid, achou):
