@@ -104,6 +104,77 @@ class TestGraficosDaCasa(unittest.TestCase):
         so = I.saude([I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"})])
         self.assertEqual(so["frase"], "A casa está em 33 de 100: 2 números pedem atenção, todos no GerencIA.")
 
+    def test_1_127_os_de_7_dias_e_a_fila_de_cada_um(self):
+        """1.127.0: o O que acaba lê também os `*_7_dias` (os compromissos da CronologIA 1.195.0, os lembretes do MemorIA 1.107.0);
+        a Carga por pessoa diz os títulos do pessoas do ResolvIA 2.162.0 (feitas_30_dias, abertas, atrasadas) e quem tem atrasadas."""
+        c = cronologia()
+        c["itens"].append({"id": "compromissos_7_dias", "titulo": "Compromissos em 7 dias", "valor": 4, "unidade": "itens", "sinal": "neutro", "detalhe": "Dentista"})
+        m = {"app": "memoria", "em": "2026-12-14", "itens": [{"id": "lembretes_7_dias", "titulo": "Lembretes em 7 dias", "valor": 2, "unidade": "itens",
+                                                               "sinal": "neutro", "detalhe": ""}, {"id": "x_17_dias", "titulo": "Outro", "valor": 9, "unidade": "", "sinal": "ruim"}],
+             "mensal": []}
+        g = I.acaba([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"}), I.limpar(m, {"app": "memoria", "nome": "MemorIA"})])
+        self.assertEqual([x["titulo"] for x in g["linhas"]], ["Contas nos próximos 14 dias", "Compromissos em 7 dias", "Lembretes em 7 dias"])
+        self.assertIsNotNone(I.acaba([I.limpar(m, {"app": "memoria", "nome": "MemorIA"})]), "só os de 7 dias já são fonte")
+        self.assertIn("memoria", next(x for x in I.CASA if x[0] == "acaba_14_dias")[3])
+        r = {"app": "resolvia", "em": "2026-12-14", "itens": [], "mensal": [],
+             "pessoas": {"Ana": {"feitas_30_dias": 10, "abertas": 4, "atrasadas": 2}, "Beto": {"feitas_30_dias": 9, "abertas": 3, "atrasadas": 0},
+                         "Carla": {"pendentes": 1, "atrasados": 1}}}
+        g = I.carga([I.limpar(r, {"app": "resolvia", "nome": "ResolvIA"})])
+        ana = next(p for p in g["pessoas"] if p["nome"] == "Ana")
+        self.assertEqual([(x["titulo"], x["valor"]) for x in ana["numeros"]], [("Feitas em 30 dias", 10), ("Abertas", 4), ("Atrasadas", 2)])
+        self.assertEqual(ana["atrasadas"], 2)
+        self.assertNotIn("atrasadas", next(p for p in g["pessoas"] if p["nome"] == "Beto"), "sem atrasadas, sem a marca")
+        self.assertEqual(next(p for p in g["pessoas"] if p["nome"] == "Carla")["atrasadas"], 1, "o ResolvIA de antes (atrasados)")
+        self.assertEqual(g["frase"], "O que foi feito em 30 dias está dividido: quem mais fez, Ana, ficou com 53%. Atrasadas: Ana (2), Carla (1).")
+        self.assertEqual(g["sinal"], "neutro", "dividido, mas com atrasadas: nem bom nem ruim")
+        r["pessoas"] = {"Ana": {"feitas_30_dias": 10, "atrasadas": 1}, "Beto": {"feitas_30_dias": 1}}
+        self.assertEqual(I.carga([I.limpar(r, {"app": "resolvia", "nome": "ResolvIA"})])["sinal"], "ruim", "a carga ruim continua ruim")
+
+    def test_1_127_o_gasto_e_a_receita_do_gerencia(self):
+        """1.127.0: o GerencIA 1.168.0 manda no mensal o gasto_total e a receita_total: o gasto total entra no Orçamento ×
+        realizado; a receita que caiu piorou (mais é melhor), em reais; os títulos dos ids novos."""
+        g = gerencia()
+        for m, gt, rt in zip(g["mensal"], (3000, 3100, 3200, 4100), (5000, 5000, 4000, 1000)):
+            m.update(gasto_total=gt, receita_total=rt)
+        a = I.limpar(g, {"app": "gerencia", "nome": "GerencIA"})
+        o = {x["id"]: x for x in I.orcamento([a])["linhas"]}
+        self.assertEqual((o["gasto_total"]["titulo"], o["gasto_total"]["texto_realizado"], o["gasto_total"]["texto_orcamento"], o["gasto_total"]["acima"]),
+                         ("Gasto total", "R$ 4.100", "R$ 3.100", True))
+        p = {x["id"]: x for x in I.piorou([a])["linhas"]}
+        self.assertEqual((p["receita_total"]["titulo"], p["receita_total"]["antes"], p["receita_total"]["agora"]), ("Receita total", "R$ 5.000", "R$ 4.000"))
+        self.assertNotIn("gasto_total", p, "o gasto total fica no Orçamento × realizado")
+        for m in g["mensal"]:
+            m["receita_total"] = 6000 if m["mes"] == "2026-11" else 5000
+        self.assertNotIn("receita_total", {x["id"] for x in I.piorou([I.limpar(g, {"app": "gerencia", "nome": "GerencIA"})])["linhas"]}, "a receita que subiu não piorou")
+        self.assertEqual([I.titulo_de(i) for i in ("contas_14_dias", "assinaturas_mes", "gasto_total", "receita_total")],
+                         ["Contas nos próximos 14 dias", "Assinaturas no mês", "Gasto total", "Receita total"])
+
+    def test_1_127_as_garantias_e_o_consumo_do_inventaria(self):
+        """1.127.0: o InventarIA 1.182.0 manda as garantias que acabam em 30 dias (no O que acaba, e a frase diz 30 dias) e o
+        consumo_mes, uma contagem de consumíveis (nunca em reais); subir qualquer um é piorar."""
+        inv = {"app": "inventario", "em": "2026-12-14",
+               "itens": [{"id": "garantias_30_dias", "titulo": "Garantias que acabam em 30 dias", "valor": 1, "unidade": "garantias", "sinal": "ruim",
+                          "detalhe": "Geladeira Exemplo"},
+                         {"id": "garantias_90_dias", "titulo": "Garantias que acabam em 90 dias", "valor": 3, "unidade": "garantias", "sinal": "neutro"},
+                         {"id": "consumo_mes", "titulo": "Consumíveis comprados este mês", "valor": 14, "unidade": "consumíveis", "sinal": "ruim"},
+                         {"id": "feitas_30_dias", "titulo": "Feitas", "valor": 9, "unidade": "", "sinal": "bom"}],
+               "mensal": [{"mes": "2026-10", "consumo_mes": 8, "garantias_30_dias": 0}, {"mes": "2026-11", "consumo_mes": 12, "garantias_30_dias": 2},
+                          {"mes": "2026-12", "parcial": True, "consumo_mes": 14}]}
+        a = I.limpar(inv, {"app": "inventario", "nome": "InventarIA"})
+        g = I.acaba([a])
+        self.assertEqual([(x["titulo"], x["valor"]) for x in g["linhas"]], [("Garantias que acabam em 30 dias", "1")],
+                         "o de 90 dias e o feitas_30_dias (mais é melhor) ficam de fora")
+        self.assertEqual(g["frase"], "1 coisa acaba ou vence nos próximos 30 dias.")
+        a["itens"][0]["valor"] = 0
+        self.assertEqual(I.acaba([a])["frase"], "Nada acaba nem vence nos próximos 30 dias.")
+        c = I.limpar(cronologia(), {"app": "cronologia", "nome": "CronologIA"})
+        self.assertEqual(I.acaba([c, a])["frase"], "1 coisa acaba ou vence nos próximos 14 dias.", "a garantia em zero: só os 14 dias")
+        p = {x["id"]: x for x in I.piorou([a])["linhas"]}
+        self.assertEqual((p["consumo_mes"]["antes"], p["consumo_mes"]["agora"]), ("8", "12"), "uma contagem, sem R$")
+        self.assertEqual(p["garantias_30_dias"]["titulo"], "Garantias que acabam em 30 dias")
+        self.assertEqual((I.titulo_de("consumo_mes"), I.titulo_de("garantias_30_dias")), ("Consumíveis comprados no mês", "Garantias que acabam em 30 dias"))
+        self.assertNotIn("consumo_mes", {i for i, _ in I.GASTOS}, "não entra no Orçamento × realizado")
+
     def test_carga_por_pessoa(self):
         g = I.carga(self.apps())
         self.assertEqual(g["sinal"], "ruim")

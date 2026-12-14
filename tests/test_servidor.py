@@ -1844,6 +1844,25 @@ class TestTela(Base):
         self.assertEqual(self.json("/api/nada", {})[0], 404)
         self.assertEqual(self.json("/api/config", [1])[0], 200, "um corpo que não é objeto vale como vazio")
 
+    def test_1_127_o_pdf_do_relatorio_com_os_graficos_da_casa(self):
+        """1.127.0: o PDF do Relatório leva os gráficos da casa da mesma leitura dos Gráficos (o casa_graficos, guardado 10
+        minutos); sem nenhum app ligado, não pergunta nada."""
+        casa = [{"id": "saude_da_casa", "titulo": "Saúde da casa", "sinal": "bom", "frase": "Nada pede atenção.", "nota": 100, "apps": [], "linhas": []}]
+        visto, orig = [], S.relatorio.gerar_pdf
+        dados = S.relatorio.dados_relatorio([], [], [])
+        with mock.patch.object(S, "relatorio_rondas_dados", return_value=dados), mock.patch.object(S, "casa_graficos", return_value={"graficos": casa, "em": ""}) as cg, \
+                mock.patch.object(S.APPS, "lista", return_value=[{"app": "gerencia", "nome": "GerencIA"}]), \
+                mock.patch.object(S.relatorio, "gerar_pdf", side_effect=lambda d, cor: (visto.append(d), orig(d, cor=cor))[1]):
+            st, corpo = pedir(self.url + "/api/relatorio.pdf?periodo=30d")
+            self.assertEqual((st, corpo[:8]), (200, b"%PDF-1.4"))
+            self.assertEqual(visto[-1]["casa"], casa)
+            st, r = pedir(self.url + "/api/relatorio?periodo=30d")
+            self.assertNotIn("casa", json.loads(r), "a tela lê os gráficos pela api/casa/graficos, como os Gráficos")
+            self.assertEqual(cg.call_count, 1)
+            with mock.patch.object(S.APPS, "lista", return_value=[]):
+                pedir(self.url + "/api/relatorio.pdf")
+            self.assertEqual((cg.call_count, visto[-1]["casa"]), (1, []), "sem apps, sem perguntar")
+
     def test_fala_da_tela(self):
         """O microfone da conversa: o áudio (PCM de 16 kHz) vira texto pela fala para texto; a tela manda o texto depois."""
         st, r = pedir(self.url + "/api/estado")

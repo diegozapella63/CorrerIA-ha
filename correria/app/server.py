@@ -4650,7 +4650,8 @@ class Tela(BaseHTTPRequestHandler):
             if p == "/api/relatorio":
                 return self.enviar(200, dados_r)
             cor = (qs.get("cor") or ["#FF5A4F"])[0]
-            corpo = relatorio.gerar_pdf(dados_r, cor=cor)
+            # 1.127.0: os gráficos da casa, os mesmos da tela (o casa_graficos dos Gráficos, guardado 10 minutos)
+            corpo = relatorio.gerar_pdf(dict(dados_r, casa=casa_graficos()["graficos"] if APPS.lista() else []), cor=cor)
             hoje = datetime.now().strftime("%Y-%m-%d")
             return self.enviar(200, corpo, "application/pdf",
                                {"Content-Disposition": f'attachment; filename="correria-rondas-{hoje}.pdf"'})

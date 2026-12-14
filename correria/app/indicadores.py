@@ -25,19 +25,30 @@ MAX_PONTOS = 24
 SINAIS = ("ruim", "bom", "neutro")
 # os números em que mais é melhor (os outros, os problemas: atrasadas, vencidas, esquecidas, parados…, mais é pior)
 MELHOR_MAIOR = {"feito_esperado", "doses_no_horario", "poupanca_pct", "saldo_previsto_mes", "bens_valor_hoje", "bens_12_meses",
-                "amados", "feitas_30_dias", "pontos_30_dias", "concluidas_semana", "edicoes", "edicoes_semana", "checks_feitos"}
+                "amados", "feitas_30_dias", "pontos_30_dias", "concluidas_semana", "edicoes", "edicoes_semana", "checks_feitos",
+                "receita_total"}
 # os que não são bons nem ruins por si (o tamanho da fila, o valor dos bens, que cai com o tempo, quem fez mais): não entram
 # no O que piorou
 NEUTROS = {"fila", "em_andamento", "renda", "bens_valor_hoje", "bens_12_meses", "amados", "odiados", "garantias_90_dias",
            "feitas_30_dias", "pontos_30_dias", "criadas_semana", "folhas_novas"}
-GASTOS = (("mercado", "Mercado"), ("farmacia", "Farmácia"), ("combustivel", "Combustível"))
+# 1.127.0: e o gasto total do mês (o mensal do GerencIA 1.168.0)
+GASTOS = (("mercado", "Mercado"), ("farmacia", "Farmácia"), ("combustivel", "Combustível"), ("gasto_total", "Gasto total"))
+MOEDA = {"receita_total"} | {i for i, _ in GASTOS}  # 1.127.0: os do mensal em reais (sem o item do mesmo id, o O que piorou escreve R$)
 TITULOS = {"feitas_30_dias": "Feitas em 30 dias", "pontos_30_dias": "Pontos em 30 dias", "fila": "Na fila", "em_andamento": "Em andamento",
            "parados": "Parados", "doses_no_horario": "Doses no horário", "doses_esquecidas": "Doses esquecidas",
            "doses_atrasadas": "Doses atrasadas", "feito_esperado": "Feito × esperado", "mercado": "Mercado", "farmacia": "Farmácia",
            "combustivel": "Combustível", "poupanca_pct": "Quanto sobrou", "renda_comprometida_pct": "Renda comprometida",
            "cartao_uso_pct": "Uso do limite do cartão", "fila_mes": "A fila no mês", "consumiveis_acabaram": "Consumíveis que acabaram",
            "pendentes": "Pendentes", "atrasados": "Atrasadas", "concluidas_semana": "Concluídas na semana", "edicoes": "Edições",
-           "edicoes_semana": "Edições na semana", "edicoes_4_semanas": "Edições em 4 semanas", "checks_feitos": "Itens marcados"}
+           "edicoes_semana": "Edições na semana", "edicoes_4_semanas": "Edições em 4 semanas", "checks_feitos": "Itens marcados",
+           "abertas": "Abertas", "atrasadas": "Atrasadas",  # 1.127.0: o pessoas do ResolvIA 2.162.0 (o de antes: pendentes e atrasados)
+           "garantias_30_dias": "Garantias que acabam em 30 dias", "consumo_mes": "Consumíveis comprados no mês",  # 1.127.0: o InventarIA 1.182.0
+           "contas_14_dias": "Contas nos próximos 14 dias", "assinaturas_mes": "Assinaturas no mês", "gasto_total": "Gasto total",
+           "receita_total": "Receita total"}  # 1.127.0: o GerencIA 1.168.0
+# 1.127.0: o O que acaba lê também os de 7 dias (os compromissos da CronologIA, os lembretes do MemorIA) e os de 30 (as garantias
+# do InventarIA 1.182.0); nunca um número em que mais é melhor (o feitas_30_dias, se um app o mandar como item)
+ACABA_FIM = ("14_dias", "_7_dias", "_30_dias")
+ATRASADAS_P = ("atrasadas", "atrasados")  # 1.127.0: a fila atrasada de cada pessoa na Carga por pessoa (o ResolvIA de antes: atrasados)
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 
 
@@ -279,6 +290,7 @@ def carga(apps_):
     if not pessoas:
         return None
     feitas = {nome: sum(x["valor"] for x in xs if x["id"] == "feitas_30_dias") for nome, xs in pessoas.items()}
+    atrasadas = {nome: sum(x["valor"] for x in xs if x["id"] in ATRASADAS_P) for nome, xs in pessoas.items()}
     total = sum(feitas.values())
     frase, sinal = "Quem faz o quê nos apps da casa.", "neutro"
     if total > 0 and len(feitas) > 1:
@@ -288,8 +300,19 @@ def carga(apps_):
             frase, sinal = f"{quem} fez {pct}% do que foi feito em 30 dias: dá para dividir melhor.", "ruim"
         else:
             frase, sinal = f"O que foi feito em 30 dias está dividido: quem mais fez, {quem}, ficou com {pct}%.", "bom"
+    # 1.127.0: a fila atrasada de cada um (o ResolvIA 2.162.0): quem tem atrasadas vai na frase, e a pessoa fica em vermelho
+    atras = sorted(((n, nome) for nome, n in atrasadas.items() if n > 0), key=lambda t: (-t[0], t[1]))
+    if atras:
+        frase += " Atrasadas: " + ", ".join(f"{nome} ({n:g})" for n, nome in atras[:4]) + "."
+        sinal = "neutro" if sinal == "bom" else sinal
     return {"id": "carga_por_pessoa", "titulo": "Carga por pessoa", "sinal": sinal, "frase": frase,
-            "pessoas": [{"nome": n, "numeros": xs} for n, xs in sorted(pessoas.items(), key=lambda p: -sum(x["valor"] for x in p[1]))]}
+            "pessoas": [{"nome": n, "numeros": xs, **({"atrasadas": atrasadas[n]} if atrasadas[n] > 0 else {})}
+                        for n, xs in sorted(pessoas.items(), key=lambda p: -sum(x["valor"] for x in p[1]))]}
+
+
+def _vence(i):
+    """1.127.0: o número que entra no O que acaba (o id de uma janela de dias, e não um em que mais é melhor)."""
+    return i.endswith(ACABA_FIM) and i not in MELHOR_MAIOR
 
 
 def _meses_fechados(mensal):
@@ -309,7 +332,7 @@ def piorou(apps_):
         for i, v in agora.items():
             if i in ("mes", "parcial") or i in NEUTROS or i in dict(GASTOS) or _num(antes.get(i)) is None:
                 continue
-            ant, un = antes[i], next((x["unidade"] for x in a["itens"] if x["id"] == i), "")
+            ant, un = antes[i], next((x["unidade"] for x in a["itens"] if x["id"] == i), "R$" if i in MOEDA else "")
             mudou = v - ant
             pct = un == "%" or i.endswith("_pct") or i == "feito_esperado"
             if abs(mudou) < (5 if pct else max(1, 0.1 * abs(ant))):  # 5 pontos num %; senão, 10% e pelo menos 1
@@ -356,23 +379,27 @@ def orcamento(apps_):
 
 
 def acaba(apps_):
-    """O que acaba ou vence nos próximos 14 dias: os números `*_14_dias` dos apps (as contas da CronologIA, os consumíveis do
+    """O que acaba ou vence nos próximos 14 dias: os números `*_14_dias` e `*_7_dias` dos apps (as contas e os compromissos da
+    CronologIA, os lembretes do MemorIA, as garantias de 30 dias e os consumíveis do
     InventarIA, os prazos do ResolvIA…) e o dia em que o caixa do GerencIA fica negativo."""
     linhas = []
     for a in apps_:
         for x in a["itens"]:
-            if x["id"].endswith("14_dias") and x["valor"]:
+            if _vence(x["id"]) and x["valor"]:
                 linhas.append({"app": a["app"], "nome": a["nome"], "titulo": x["titulo"], "valor": _fmt(x["valor"], x["unidade"]),
                                "detalhe": x["detalhe"], "sinal": x["sinal"]})
         neg = next((d for d in a.get("saldo_previsto") or [] if d["saldo"] < 0), None)
         if neg:
             linhas.append({"app": a["app"], "nome": a["nome"], "titulo": "Caixa negativo", "valor": _fmt(neg["saldo"], "R$"),
                            "detalhe": f"no dia {neg['dia'][8:10]}/{neg['dia'][5:7]}" if len(neg["dia"]) == 10 else "", "sinal": "ruim"})
-    tem_fonte = any(x["id"].endswith("14_dias") for a in apps_ for x in a["itens"]) or any(a.get("saldo_previsto") for a in apps_)
+    tem_fonte = any(_vence(x["id"]) for a in apps_ for x in a["itens"]) or any(a.get("saldo_previsto") for a in apps_)
     if not tem_fonte:
         return None
-    frase = (f"{len(linhas)} {'coisa acaba ou vence' if len(linhas) == 1 else 'coisas acabam ou vencem'} nos próximos 14 dias."
-             if linhas else "Nada acaba nem vence nos próximos 14 dias.")
+    # 1.127.0: com um número de 30 dias (as garantias do InventarIA), a frase diz 30 dias
+    longos = [x for a in apps_ for x in a["itens"] if x["id"].endswith("_30_dias") and _vence(x["id"])]
+    janela = 30 if any(x["valor"] for x in longos) or (longos and not linhas) else 14
+    frase = (f"{len(linhas)} {'coisa acaba ou vence' if len(linhas) == 1 else 'coisas acabam ou vencem'} nos próximos {janela} dias."
+             if linhas else f"Nada acaba nem vence nos próximos {janela} dias.")
     return {"id": "acaba_14_dias", "titulo": "O que acaba em 14 dias", "sinal": "ruim" if any(x["sinal"] == "ruim" for x in linhas) else
             "neutro" if linhas else "bom", "frase": frase, "linhas": linhas[:10], **({"abrir": linhas[0]["app"]} if linhas else {})}
 
@@ -383,7 +410,7 @@ CASA = (("saude_da_casa", "Saúde da casa", saude, None, "Os apps ainda não man
         ("o_que_piorou", "O que piorou no mês", piorou, None, "Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico."),
         ("orcamento_realizado", "Orçamento × realizado", orcamento, ("gerencia",),
          "Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."),
-        ("acaba_14_dias", "O que acaba em 14 dias", acaba, ("inventario", "cronologia", "resolvia", "gerencia"),
+        ("acaba_14_dias", "O que acaba em 14 dias", acaba, ("inventario", "cronologia", "resolvia", "gerencia", "memoria"),
          "Os apps ainda não mandam o que acaba ou vence nos próximos dias."))
 
 

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.127.0
+
+- **Relatório de rondas com os gráficos da casa**: a Saúde da casa, a Carga por pessoa, O que piorou no mês, o Orçamento × realizado e O que acaba em 14 dias, os mesmos dos Gráficos, na tela e no PDF, depois do Por pessoa. São os números de agora de cada app: o período e a ronda não mudam eles.
+- **O que acaba em 14 dias** traz também os compromissos dos próximos 7 dias da CronologIA, os lembretes do MemorIA e as garantias que acabam em 30 dias do InventarIA (aí a frase diz 30 dias).
+- **O que piorou no mês** entende os consumíveis comprados no mês do InventarIA como uma contagem, não em reais.
+- **Orçamento × realizado** traz também o gasto total do mês, e **O que piorou no mês** avisa quando a receita do mês caiu (com o GerencIA novo).
+- **Carga por pessoa** mostra as tarefas abertas e atrasadas de cada um (com o ResolvIA novo); quem tem atrasadas fica em vermelho e aparece na frase.
+
 ## 1.126.0
 
 - **A IA lê menos e responde mais rápido.** Antes, cada pergunta levava para a IA as ferramentas de todos os apps (mais de 180 mil letras com os sete apps), em cada ida e volta. Agora vão só as dos apps da pergunta, da conversa de antes e do app que está na tela (a etapa da ronda), mais as do CorrerIA, os números da casa e a leitura da agenda e das tarefas: nas 25 perguntas de teste, uns 30% do que ia antes. Se faltar um app, a IA pede as ferramentas dele e continua.

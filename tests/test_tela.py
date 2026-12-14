@@ -5259,5 +5259,37 @@ def _quadros_125(self):
 
 Tela.test_1_125_quadros_novos = _quadros_125
 
+
+def _relatorio_casa(self):
+    """1.127.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): os gráficos da casa também no Relatório, os mesmos
+    dos Gráficos (a api/casa/graficos), depois do Por pessoa e antes da marca; o período não lê de novo, e nada sai da tela."""
+    _casa_preparar(self)
+    S.salvar_config({"ia_on": True, "rondas_on": True})
+    self.abrir()
+    self.pg.click('.cab-bts [data-a="mais"]')
+    self.pg.click('.mais-menu [data-a="tela-relatorio"]')
+    self.pg.wait_for_selector("#rel-casa")
+    self.pg.wait_for_selector("#cg-acaba_14_dias")
+    ids = self.pg.evaluate("[...document.querySelectorAll('.ag-casa')].map(c => c.id)")
+    self.assertEqual(ids, ["cg-saude_da_casa", "cg-carga_por_pessoa", "cg-o_que_piorou", "cg-orcamento_realizado", "cg-acaba_14_dias"], "os cinco")
+    self.assertEqual(self.texto("#rel-casa b"), "Gráficos da casa")
+    self.assertIn("o período e a ronda não mudam estes gráficos", self.texto("#rel-casa"))
+    self.assertEqual(self.texto("#cg-saude_da_casa .cg-nota b"), "62")
+    self.assertIn("62% → 70%", self.texto("#cg-o_que_piorou"))
+    self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$ 1.300 de R$ 950")
+    ordem = self.pg.evaluate("[...document.querySelectorAll('#rel-resumo, #rel-casa, .ag-casa, .rel-marca')].map(e => e.id || e.className)")
+    self.assertEqual((ordem[0], ordem[1], ordem[-1]), ("rel-resumo", "rel-casa", "rel-marca"))
+    lidos = []
+    self.pg.on("request", lambda r: lidos.append(r.url) if "casa/graficos" in r.url else None)
+    with self.pg.expect_response(lambda r: "/api/relatorio?" in r.url):
+        self.pg.select_option("#rel-periodo", "7d")
+    self.pg.wait_for_function("() => !document.querySelector('#app > .lendo') && document.querySelector('#rel-resumo')")
+    self.assertEqual((lidos, self.pg.locator(".ag-casa").count()), ([], 5), "trocar o período não lê de novo os gráficos da casa")
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    self.pg.screenshot(path=_yt_print("correria-relatorio-casa.png"), full_page=True)
+
+
+Tela.test_1_127_relatorio_com_os_graficos_da_casa = _relatorio_casa
+
 if __name__ == "__main__":
     unittest.main()

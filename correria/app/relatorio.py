@@ -2,7 +2,11 @@
 
 1.108.0: o cabeçalho e o pé no padrão da família (o PADROES.md, «Relatórios»): o cartão com a faixa na cor do app,
 o ícone (o raio no quadrado inclinado), Correr**IA** · o que é o app, o título, a ronda e quando; no pé de cada página,
-a marca da CorrerIA Code como no Sobre, com o número da página."""
+a marca da CorrerIA Code como no Sobre, com o número da página.
+
+1.127.0: os gráficos da casa (a Saúde da casa, a Carga por pessoa, O que piorou no mês, o Orçamento × realizado e O que
+acaba em 14 dias), os mesmos dos Gráficos: o servidor manda em dados["casa"] o que o indicadores.tela devolve para a tela
+(os de dados e, dos outros, o porquê), e o PDF desenha cada um como a tela, com a frase na cor do sinal."""
 import math
 from datetime import date, datetime, timedelta
 
@@ -21,7 +25,16 @@ ICONES = {
     "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     "gauge": '<path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+    "activity": '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+    "trending-up": '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+    "wallet": '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7Z"/><path d="M4 7V6a2 2 0 0 1 2-2h10"/><circle cx="16" cy="13.5" r="1.3"/>',
+    "hourglass": '<path d="M5 22h14M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>',
 }
+# 1.127.0: o ícone de cada gráfico da casa (o CASA_IC do app.js)
+CASA_IC = {"saude_da_casa": "activity", "carga_por_pessoa": "users", "o_que_piorou": "trending-up", "orcamento_realizado": "wallet",
+           "acaba_14_dias": "hourglass"}
+CASA_NOTA = "Os números de agora de cada app: o período e a ronda não mudam estes gráficos."
 
 
 def anel_svg(feitos, total):
@@ -302,10 +315,151 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
             y += 24
         y += 6
 
+    # 1.127.0: os gráficos da casa, como nos Gráficos (o CASA_CORPO do app.js): o título com o ícone, a frase com a bolinha na
+    # cor do sinal e as linhas de cada um; sem os números, o porquê
+    good = pdf.cor_rgb("#1a7f37")
+    sinal_cor = {"bom": good, "ruim": danger}
+
+    def porque(txt):
+        nonlocal y
+        linhas = pdf.quebrar(txt, W - 16, 8.8)
+        cabe(len(linhas) * 12 + 4)
+        doc.icone(M, y + 1.5, 10, ICONES["info"], muted, 2)
+        for ln in linhas:
+            doc.texto(M + 16, y + 9.5, ln, 8.8, cor=muted)
+            y += 12
+        y += 3
+
+    def frase(txt, sinal):
+        nonlocal y
+        linhas = pdf.quebrar(txt, W - 14, 9.6)
+        cabe(len(linhas) * 13 + 6)
+        doc.retangulo(M + 1, y + 3.5, 6, 6, fundo=sinal_cor.get(sinal, muted), raio=3)
+        for ln in linhas:
+            doc.texto(M + 14, y + 10, ln, 9.6, cor=ink)
+            y += 13
+        y += 6
+
+    def linha_valor(titulo, sub, valor, ruim=False):
+        nonlocal y
+        cabe(28 if sub else 19)
+        vw = pdf.largura(valor, 9.5, True)
+        doc.texto(M, y + 10, pdf.cortar(titulo, W - vw - 20, 9.5, True), 9.5, True, ink)
+        doc.texto(M + W, y + 10, valor, 9.5, True, danger if ruim else ink, "direita")
+        if sub:
+            doc.texto(M, y + 21.5, pdf.cortar(sub, W - vw - 20, 8.3), 8.3, cor=muted)
+        y += 28 if sub else 19
+
+    def trilho(x, w, n, mx, cor):
+        doc.retangulo(x, y, w, 5, fundo=bar_bg, raio=2.5)
+        if mx > 0 and n > 0:
+            doc.retangulo(x, y, max(3, round(n / mx * w)), 5, fundo=cor, raio=2.5)
+
+    def sub_de(x):
+        return " · ".join(s for s in (x.get("nome"), x.get("detalhe")) if s)
+
+    def corpo_saude(g):
+        nonlocal y
+        cabe(36)
+        nota = str(g["nota"])
+        doc.texto(M, y + 26, nota, 28, True, sinal_cor.get(g["sinal"], ink))
+        doc.texto(M + pdf.largura(nota, 28, True) + 6, y + 26, "de 100", 10, cor=muted)
+        y += 38
+        for a in g["apps"]:
+            cabe(20)
+            txt = f"{a['ruins']} de {a['total']} pedem atenção" if a["ruins"] else "tudo bem"
+            doc.texto(M, y + 9, pdf.cortar(a["nome"], 104, 9.5, True), 9.5, True, ink)
+            doc.texto(M + W, y + 9, txt, 8.5, False, muted, "direita")
+            yb, y = y, y + 4.5
+            trilho(M + 112, W - 112 - 140, a["total"] - a["ruins"], a["total"], cor_rgb if a["ruins"] else good)
+            y = yb + 20
+        if g["linhas"]:
+            cabe(10)
+            doc.linha(M, y + 2, M + W, y + 2, cor=line, esp=0.6)
+            y += 10
+            for x in g["linhas"]:
+                linha_valor(x["titulo"], sub_de(x), x["valor"], True)
+
+    def corpo_carga(g):
+        nonlocal y
+        feitas = [sum(x["valor"] for x in p["numeros"] if x["id"] == "feitas_30_dias") for p in g["pessoas"]]
+        mx = max([0, *feitas])
+        for p, f in zip(g["pessoas"], feitas):
+            nums = " · ".join(f"{x['valor']} {x['titulo'].lower()}" for x in p["numeros"])
+            linhas = pdf.quebrar(nums, W, 8.3)
+            cabe(16 + len(linhas) * 11)
+            doc.texto(M, y + 9, pdf.cortar(p["nome"], 104, 9.5, True), 9.5, True, ink)
+            if mx:
+                yb, y = y, y + 4.5
+                trilho(M + 112, W - 112, f, mx, cor_rgb)
+                y = yb
+            y += 15
+            for ln in linhas:
+                doc.texto(M, y + 8, ln, 8.3, cor=danger if p.get("atrasadas") else muted)
+                y += 11
+            y += 5
+
+    def corpo_orcamento(g):
+        nonlocal y
+        for x in g["linhas"]:
+            cabe(34)
+            mx = max(x["realizado"], x["orcamento"])
+            doc.texto(M, y + 9, pdf.cortar(x["titulo"], 104, 9.5, True), 9.5, True, ink)
+            yb, y = y, y + 4.5
+            trilho(M + 112, W - 112, x["realizado"], mx, danger if x["acima"] else cor_rgb)
+            if mx:
+                ox = M + 112 + round(x["orcamento"] / mx * (W - 112))
+                doc.retangulo(ox - 0.8, y - 2.5, 1.6, 10, fundo=ink)
+            y = yb + 15
+            txt = f"{x['texto_realizado']} de {x['texto_orcamento']}" + "".join(f" · {o['nome']}: {o['valor']}" for o in x.get("outros") or [])
+            doc.texto(M + 112, y + 8, pdf.cortar(txt, W - 112, 8.3), 8.3, cor=danger if x["acima"] else muted)
+            y += 19
+        cabe(16)
+        doc.retangulo(M + 2, y + 2, 1.6, 9, fundo=ink)
+        doc.texto(M + 10, y + 9.5, "o que a casa gasta num mês (a média dos 3 últimos)", 8.3, cor=muted)
+        y += 16
+
+    def graficos_casa(graficos):
+        nonlocal y
+        if not graficos:
+            return
+        secao("Gráficos da casa", "gauge")
+        cabe(16)
+        doc.texto(M, y + 6, CASA_NOTA, 8.8, cor=muted)
+        y += 18
+        for g in graficos:
+            cabe(64)
+            doc.icone_quadro(M, y, 17, ICONES[CASA_IC.get(g["id"], "gauge")], T, claro)
+            doc.texto(M + 24, y + 12.5, pdf.cortar(g["titulo"], W - 24, 11, True), 11, True, ink)
+            y += 26
+            if g.get("vazio"):
+                for v in g["vazio"]:
+                    porque(v)
+            else:
+                if g.get("frase"):
+                    frase(g["frase"], g.get("sinal"))
+                if g["id"] == "saude_da_casa":
+                    corpo_saude(g)
+                elif g["id"] == "carga_por_pessoa":
+                    corpo_carga(g)
+                elif g["id"] == "orcamento_realizado":
+                    corpo_orcamento(g)
+                elif g["id"] == "o_que_piorou":
+                    for x in g["linhas"]:
+                        linha_valor(x["titulo"], x["nome"], f"de {x['antes']} para {x['agora']}", True)
+                else:  # acaba_14_dias
+                    for x in g.get("linhas") or []:
+                        linha_valor(x["titulo"], sub_de(x), x["valor"], x.get("sinal") == "ruim")
+            for v in g.get("faltam") or []:
+                porque(v)
+            y += 12
+
     barras("Por ronda", dados["por_ronda"], "ronda")
     barras("Por cômodo", dados["por_comodo"], "casa")
     if len(dados["por_pessoa"]) > 1:
         barras("Por pessoa", dados["por_pessoa"], "users")
+
+    graficos_casa(dados.get("casa") or [])
 
     if dados["historico"]:
         secao(f"Histórico ({dados['historico_total']})", "clock")

@@ -1439,6 +1439,10 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .rel-meta { margin: 0; color: var(--text-2); font-size: 13.5px; }
 .rel-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
 /* no fim, a marca da CorrerIA Code como no Sobre */
+/* 1.127.0: os gráficos da casa no Relatório: o título do grupo, com o que eles são */
+.rel-casa-nota { display: flex; align-items: flex-start; gap: 8px; margin: 22px 4px 10px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.rel-casa-nota .ic-s { flex: none; margin-top: 2px; }
+.rel-casa-nota b { display: block; color: var(--text); font-size: 15px; margin-bottom: 2px; }
 .rel-marca { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
 .rel-raio { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 11px; background: var(--accent); color: var(--on-accent); transform: rotate(-8deg); }
 .rel-raio .ic { width: 19px; height: 19px; fill: currentColor; stroke-width: 1.4; }
@@ -1600,6 +1604,7 @@ ul.cg-apps small, ul.cg-pessoas small, ul.cg-orc small { grid-column: 2; color: 
 .cg-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .cg-bar.ok > i { background: var(--good); }
 ul.cg-lin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+ul.cg-pessoas > li.ruim small { color: var(--danger); }  /* 1.127.0: quem tem tarefas atrasadas */
 ul.cg-apps + ul.cg-lin { margin-top: 14px; }
 .cg-frase + ul.cg-lin, .cg-frase + ul.cg-pessoas, .cg-frase + ul.cg-orc { margin-top: 0; padding-top: 0; border-top: 0; }
 ul.cg-lin > li { display: flex; align-items: center; gap: 12px; }

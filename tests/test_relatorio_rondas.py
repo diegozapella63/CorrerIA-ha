@@ -101,6 +101,61 @@ class TestRelatorioRondas(unittest.TestCase):
 
 
 
+class TestGraficosDaCasaNoPdf(unittest.TestCase):
+    """1.127.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): os gráficos da casa no PDF do Relatório, os mesmos
+    dos Gráficos (o indicadores.tela; os números inventados do tests/test_indicadores.py: Ana, Beto, Carla, Davi, o Banco Sol)."""
+
+    def textos(self, casa):
+        import tests.test_indicadores as TI
+        import indicadores as I
+        agora = datetime(2026, 12, 14, 9, 0)
+        d = relatorio.dados_relatorio([], [{"id": "casa", "nome": "Ronda da casa"}], [], agora=agora)
+        if casa is not None:
+            d["casa"] = casa
+        textos, icones = [], []
+        orig_t, orig_q = relatorio.pdf.Documento.texto, relatorio.pdf.Documento.icone_quadro
+        relatorio.pdf.Documento.texto = lambda doc, x, y, s, *a, **k: (textos.append((s, a[2] if len(a) > 2 else k.get("cor"))), orig_t(doc, x, y, s, *a, **k))[1]
+        relatorio.pdf.Documento.icone_quadro = lambda doc, x, y, lado, svg, *a, **k: (icones.append(svg), orig_q(doc, x, y, lado, svg, *a, **k))[1]
+        try:
+            pdf_bytes = relatorio.gerar_pdf(d, agora=agora)
+        finally:
+            relatorio.pdf.Documento.texto, relatorio.pdf.Documento.icone_quadro = orig_t, orig_q
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
+        return textos, icones, TI, I
+
+    def test_os_cinco_como_na_tela(self):
+        import tests.test_indicadores as TI
+        import indicadores as I
+        apps = [I.limpar(TI.gerencia(), {"app": "gerencia", "nome": "GerencIA"}), I.limpar(TI.cronologia(), {"app": "cronologia", "nome": "CronologIA"}),
+                I.limpar(TI.odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]
+        faltam = [{"app": "inventario", "nome": "InventarIA", "porque": "O InventarIA ainda não manda os números (atualize-o).", "velho": True}]
+        casa = I.tela({"apps": apps, "faltam": faltam})
+        self.assertEqual([g["id"] for g in casa], ["saude_da_casa", "carga_por_pessoa", "o_que_piorou", "orcamento_realizado", "acaba_14_dias"])
+        textos, icones, _, _ = self.textos(casa)
+        so = [s for s, _ in textos]
+        cor = dict(textos)
+        for t in ("Gráficos da casa", relatorio.CASA_NOTA, "Saúde da casa", "Carga por pessoa", "O que piorou no mês", "Orçamento × realizado",
+                  "O que acaba em 14 dias", "62", "de 100", "Renda comprometida", "Ana", "Beto", "Carla", "Davi", "de 62% para 70%", "Mercado",
+                  "o que a casa gasta num mês (a média dos 3 últimos)", "Caixa negativo"):
+            self.assertIn(t, so, t)
+        self.assertIn("A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.", " ".join(so))
+        self.assertTrue(any(s.startswith("R$ 1.300 de R$ 950") for s in so), "o realizado contra a média")
+        self.assertEqual(so.count("O InventarIA ainda não manda os números (atualize-o)."), 3, "o porquê na Saúde, no O que piorou e no O que acaba")
+        self.assertEqual(cor["de 62% para 70%"], relatorio.pdf.cor_rgb("#C62828"), "o que piorou em vermelho")
+        for ic in ("activity", "users", "trending-up", "wallet", "hourglass"):
+            self.assertIn(relatorio.ICONES[ic], icones, ic)
+
+    def test_o_vazio_e_sem_os_apps(self):
+        import indicadores as I
+        casa = I.tela({"apps": [{"app": "memoria", "nome": "MemorIA", "itens": [{"id": "dias_sem_escrever", "titulo": "Dias sem escrever", "valor": 2,
+                                                                                    "unidade": "", "sinal": "bom", "detalhe": ""}], "mensal": []}], "faltam": []})
+        textos, _, _, _ = self.textos(casa)
+        so = [s for s, _ in textos]
+        self.assertIn("Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico.", " ".join(so), "o porquê, como na tela")
+        textos, _, _, _ = self.textos(None)
+        self.assertNotIn("Gráficos da casa", [s for s, _ in textos], "sem os apps, sem a seção")
+
+
 class TestIconesNoPdf(unittest.TestCase):
     """O dono: "nos relatórios pdf não tem os icones, igual da tela mesmo, pq? isso vale para todos os apps": os números
     com o ícone num quadrado e o anel do Em dia, e cada seção com o ícone dela, os mesmos da tela."""

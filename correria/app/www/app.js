@@ -596,7 +596,12 @@
     api.relatorio(qs).then(r => { if (S.rel.qs === qs) { S.rel.dados = r; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } })
       .catch(err => { if (S.rel.qs === qs) { S.rel.erro = err.message; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } });
   }
+  /* 1.127.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): os gráficos da casa também no Relatório (e no PDF),
+     os mesmos dos Gráficos (a mesma leitura, api/casa/graficos, guardada 10 minutos), os cinco, depois do Por pessoa; são os
+     números de agora, e o período e a ronda não mudam eles */
+  const casaRel = () => ((S.casaG || []).length ? `<p class="rel-casa-nota" id="rel-casa">${ic('gauge', 'ic-s')}<span><b>Gráficos da casa</b>Os números de agora de cada app: o período e a ronda não mudam estes gráficos.</span></p>${S.casaG.map(cardCasaG).join('')}` : '');
   function telaRelatorio() {
+    if (S.casaG === undefined && S.e && S.e.apps.length) { S.casaG = null; carregarCasa(); }
     const d = S.rel.dados, opcoes = (d && d.opcoes) || [], qs = relatorioQuery();
     const filtros = `<section class="card"><div class="rel-tools">
       <select id="rel-periodo" aria-label="Período">${REL_PERIODOS.map(([k, l]) => `<option value="${k}"${S.rel.periodo === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
@@ -637,6 +642,7 @@
         ${barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda)}
         ${barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)}
         ${d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : ''}
+        ${casaRel()}
         ${!relHist() ? '' : d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
         <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
       // cada bloco do relatório de antes (o cabeçalho, os cartões e a marca, filhos do #app) com o .lendo e o aria-busy
@@ -848,7 +854,7 @@
     fetch('api/casa/graficos' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' }).then(ok)
       .then(r => { S.casaG = r.graficos || []; S.casaEm = Date.now(); })
       .catch(() => { S.casaG = S.casaG || []; S.casaEm = Date.now(); })
-      .finally(() => { casaLendo = false; if (naAgora()) render(); });
+      .finally(() => { casaLendo = false; if (naAgora() || S.tela === 'relatorio') render(); });
   }
   const CASA_IC = { saude_da_casa: 'activity', carga_por_pessoa: 'users', o_que_piorou: 'trending-up', orcamento_realizado: 'wallet', acaba_14_dias: 'hourglass' };
   const cgFrase = g => (g.frase ? `<p class="cg-frase s-${esc(g.sinal || 'neutro')}"><i aria-hidden="true"></i><span>${esc(g.frase)}</span></p>` : '');
@@ -861,7 +867,7 @@
     carga_por_pessoa: g => {
       const feitas = p => p.numeros.filter(x => x.id === 'feitas_30_dias').reduce((s, x) => s + x.valor, 0);
       const max = Math.max(0, ...g.pessoas.map(feitas));
-      return `<ul class="cg-pessoas">${g.pessoas.map(p => `<li><span class="cg-pn">${esc(p.nome)}</span>${max ? cgBarra(feitas(p), max) : ''}<small>${esc(p.numeros.map(x => `${x.valor} ${x.titulo.toLowerCase()}`).join(' · '))}</small></li>`).join('')}</ul>`;
+      return `<ul class="cg-pessoas">${g.pessoas.map(p => `<li${p.atrasadas ? ' class="ruim"' : ''}><span class="cg-pn">${esc(p.nome)}</span>${max ? cgBarra(feitas(p), max) : ''}<small>${esc(p.numeros.map(x => `${x.valor} ${x.titulo.toLowerCase()}`).join(' · '))}</small></li>`).join('')}</ul>`;
     },
     o_que_piorou: g => (g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha({ titulo: x.titulo, nome: x.nome }, `${x.antes} → ${x.agora}`, 'ruim')).join('')}</ul>` : ''),
     orcamento_realizado: g => {
