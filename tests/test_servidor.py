@@ -2342,6 +2342,17 @@ class TestSensores(Base):
             time.sleep(0.05)
         self.assertEqual(set(self.enviados("DELETE")), set(S.SENSORES))
 
+    def test_todos_os_sensores_valendo_na_primeira_vez(self):
+        """1.125.3: com todos os sensores valendo logo na primeira volta, o «pub» não nascia e o log ficava com «Sensores:
+        'pub'» a cada minuto."""
+        S._sensores.pop("pub", None)
+        with mock.patch.object(S, "estados_sensores", return_value={e: {"state": "on", "attributes": {}} for e in S.SENSORES}), \
+                mock.patch.object(S, "ler_config", return_value={"sensores": True}), mock.patch.object(S, "log") as log:
+            S.publicar_sensores(forcar=True)
+        log.assert_not_called()
+        self.assertEqual(S._sensores["pub"], set(S.SENSORES))
+        self.assertEqual(set(self.enviados()), set(S.SENSORES))
+
     def test_home_assistant_fora_avisa_uma_vez(self):
         S.salvar_config({"sensores": True, "mcp": True})
         with mock.patch.object(S, "HA_API", "http://127.0.0.1:9/api"), mock.patch.object(S, "log") as log:

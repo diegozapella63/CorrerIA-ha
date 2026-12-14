@@ -444,7 +444,12 @@ class TestImagem(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^FROM ", d, re.M)), 1, "o Python do próprio Debian da imagem (o trixie: o 3.13)")
         self.assertIn("apt-get install -y --no-install-recommends python3 tzdata ca-certificates", d)
         self.assertIn("assert sys.version_info >= (3, 12)", d)
-        self.assertIn("HEALTHCHECK NONE", d, "o teste de saúde do neko sozinho (a porta 8080) não vale aqui")
+        # 1.125.3: com o HEALTHCHECK NONE, o Supervisor deixava o app em «The app is starting» para sempre
+        self.assertNotRegex(d, r"(?m)^HEALTHCHECK NONE")
+        self.assertIn("HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3", d)
+        self.assertIn("CMD python3 -c \"import socket; socket.create_connection(('127.0.0.1', 8099), 4).close()\"", d,
+                      "o teste pergunta ao CorrerIA, na porta da tela (não ao neko, na 8080)")
+        self.assertNotIn("HEALTHCHECK", ler("correria", "Dockerfile"), "nos outros computadores, sem teste: «started» na hora")
         self.assertIn("rm -f /etc/neko/supervisord/supervisord.rendergroup.conf", d)
         self.assertIn("COPY chrome/ /etc/correria/chrome/", d)
         self.assertIn("COPY chrome/policies.json /etc/opt/chrome/policies/managed/policies.json", d)

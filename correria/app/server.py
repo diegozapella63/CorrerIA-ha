@@ -1878,14 +1878,17 @@ def publicar_sensores(forcar=False):
         if not forcar and sig == _sensores["sig"] and time.time() - _sensores["em"] < 900:
             return
         try:
-            # o que deixou de valer (o WhatsApp ou o conector desligado) sai do Home Assistant
+            # o que deixou de valer (o WhatsApp ou o conector desligado) sai do Home Assistant. 1.125.3: o «pub» nasce antes
+            # (com todos os sensores valendo, o setdefault de dentro do if não rodava e o add dava KeyError: «Sensores: 'pub'»
+            # no log a cada minuto, e os sensores não ficavam em dia)
+            pub = _sensores.setdefault("pub", set(SENSORES))
             for ent in SENSORES:
-                if ent not in corpos and ent in _sensores.setdefault("pub", set(SENSORES)):
+                if ent not in corpos and ent in pub:
                     _tirar_sensor(ent)
-                    _sensores["pub"].discard(ent)
+                    pub.discard(ent)
             for ent, corpo in corpos.items():
                 ha_post("/states/" + ent, corpo)
-                _sensores["pub"].add(ent)
+                pub.add(ent)
             _sensores.update(sig=sig, em=time.time(), erro=False)
         except (urllib.error.URLError, OSError, ValueError) as e:
             if not _sensores["erro"]:

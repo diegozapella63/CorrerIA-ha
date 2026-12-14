@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.125.3
+
+- **A tela volta a abrir.** Nos computadores Intel e AMD, depois de atualizar, o painel ficava em «The app is starting, this can take some time…» para sempre, mesmo com o CorrerIA funcionando. A imagem desligava o teste de saúde de um jeito que o Home Assistant entende como «ainda iniciando». Agora o teste pergunta ao próprio CorrerIA e, poucos segundos depois de ligar, a tela abre.
+- **Sensores**: com todos ligados, a publicação parava no meio e o registro mostrava «Sensores: 'pub'» a cada minuto. Agora os sensores ficam em dia.
+
 ## 1.125.2
 
 - **A atualização volta a funcionar.** Desde a 1.122.0, nos computadores Intel e AMD, o Home Assistant parava a atualização com «An unknown error occurred while trying to build the image». O Supervisor recusava o arquivo que dizia a imagem de cada computador e trocava a imagem do Chrome virtual pela base dele, onde a instalação do Python não funciona. Agora cada imagem está escrita no próprio Dockerfile, e esse arquivo saiu.

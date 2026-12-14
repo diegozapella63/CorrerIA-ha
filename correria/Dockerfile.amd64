@@ -19,9 +19,11 @@ RUN set -eux; \
     python3 -c "import sys, ssl, zlib, json, sqlite3, zoneinfo, http.server, urllib.request; assert sys.version_info >= (3, 12), sys.version"; \
     rm -f /etc/neko/supervisord/supervisord.rendergroup.conf
 
-# o teste de saúde da imagem do neko pergunta na porta 8080 (o neko sozinho); aqui quem responde é o CorrerIA (o watchdog
-# do config.yaml)
-HEALTHCHECK NONE
+# o teste de saúde da imagem do neko pergunta na porta 8080 (o neko sozinho); aqui ele pergunta ao CorrerIA (a porta 8099).
+# 1.125.3: não pode ser HEALTHCHECK NONE. O Supervisor (supervisor/apps/app.py) vê um teste ({"Test": ["NONE"]}), deixa o app
+# em «startup» até o Docker dizer saudável ou não, e com o NONE o Docker nunca diz: a tela ficava em «The app is starting».
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
+    CMD python3 -c "import socket; socket.create_connection(('127.0.0.1', 8099), 4).close()"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
