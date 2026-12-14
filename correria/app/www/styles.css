@@ -551,6 +551,9 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 /* 1.14.0: onde ver o consumo e o saldo de cada IA em uso (uma linha por provedor) */
 .uso-nota { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .uso-nota + .uso-nota { margin-top: 4px; }
+/* 1.131.0: quem usou a central (Chaves para os apps) */
+.ch-usado { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+.ch-usado .t { display: block; font-size: 12.5px; color: var(--muted); }
 .uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
 .uso-ult summary::-webkit-details-marker { display: none; }
 .uso-ult summary .ic-s { transition: transform .15s; }

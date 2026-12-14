@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.131.0
+
+- **Claude e Gemini direto** (Configurações › Integrações, depois do Uso da IA): um cartão para a chave de cada um, com **Salvar e testar**, os passos com os links e a escolha do modelo (Gemini 3.8 Flash ou Gemini 4 Carbon; Claude Opus 5.5, Sonnet 5.5 ou Haiku 5.5, com o preço). Só o fim da chave aparece.
+- **Chaves para os apps**: o CorrerIA é a central. Com **Os apps podem usar estas chaves** (ligada de início), os outros apps comparam pelo sentido, buscam com fonte na internet e usam o Claude e o Gemini por aqui, sem receber as chaves. Os limites de cada app são seus (por dia e por minuto) e o cartão mostra quem usou e quando.
+- **Uso da IA**: cada uso dos apps com o nome deles («EconomIA: comparar pelo sentido», «InventarIA: busca com fonte») e o custo estimado de hoje, dos 7 dias e do mês.
+- IMEI, número de série e telefone nunca vão para o Google nem para a Anthropic.
+
 ## 1.130.0
 
 - **YouTube** (Configurações › Integrações): os passos para criar a chave, com os links, sempre à mão. Sem a chave, abertos; com a chave, na dobra **Como criar outra chave**. Agora dizem também a restrição da chave à YouTube Data API v3 e a cota (10.000 unidades por dia; cada busca gasta 100). O **Saiba mais** da Tela cheia mostra os mesmos.

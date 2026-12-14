@@ -56,10 +56,12 @@ class ServidorFalso:
                 r = dono.rotas.get(self.path.split("?")[0])
                 if callable(r):
                     r = r(self, j)
-                status, resp = r if r else (404, {"error": {"message": "não achei"}})
+                status, resp, *cab = r if r else (404, {"error": {"message": "não achei"}})  # 1.131.0: (status, corpo, {cabeçalhos})
                 dados = resp if isinstance(resp, (bytes, str)) else json.dumps(resp)
                 dados = dados.encode() if isinstance(dados, str) else dados
                 self.send_response(status)
+                for k, v in (cab[0] if cab else {}).items():
+                    self.send_header(k, v)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(dados)))
                 self.end_headers()

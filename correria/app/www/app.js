@@ -444,6 +444,54 @@
       <div class="dados-acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div></section>`;
   }
 
+  /* 1.131.0 (o dono: «Claude direto e Gemini direto»; «tem que ter como configurar os dois e em todos os apps… lá nas caixas de
+     seleção das IAs»; «o correria seja a central dessa configuração»): Configurações › Integrações › Gemini e Claude, depois
+     do Uso da IA: a chave de cada um (só o fim volta), o Salvar e testar, os passos com os links (abertos sem a chave,
+     recolhidos com ela), o modelo numa caixa de seleção e a nota do provedor. E Chaves para os apps: a chave «Os apps podem
+     usar estas chaves», os limites de cada app e quem usou. */
+  const CH = {
+    gemini: { nome: 'Gemini', ic: 'sparkles', lead: 'Os apps comparam pelo sentido, buscam com fonte e usam o Gemini por aqui, sem receber a chave.',
+      nota: 'No plano gratuito do Gemini, o Google pode usar os textos para melhorar os produtos; com o faturamento ligado, não. A busca com fonte do Google só funciona com o faturamento ligado.',
+      passos: () => `<div class="yt-saiba"><ol>
+        <li>Entre no ${site('https://aistudio.google.com/apikey', 'Google AI Studio')} com a sua conta do Google.</li>
+        <li>Toque em <b>Criar chave de API</b> e escolha um projeto (ou crie um).</li>
+        <li>Para o Google não usar os textos e ter a busca com fonte, ligue o faturamento do projeto em ${site('https://aistudio.google.com/billing', 'Billing')}.</li>
+        <li>Copie a chave (começa com AIza), cole aqui e toque em <b>Salvar e testar</b>.</li></ol></div>` },
+    claude: { nome: 'Claude', ic: 'spark', lead: 'Os apps usam o Claude por aqui, sem receber a chave. As mensagens vão para a Anthropic.',
+      nota: 'A API do Claude é cobrada à parte da assinatura do claude.ai. Ponha um limite de gasto no Console.',
+      passos: () => `<div class="yt-saiba"><ol>
+        <li>Entre no ${site('https://platform.claude.com/', 'Claude Console')} (a conta é separada da do claude.ai).</li>
+        <li>Em ${site('https://platform.claude.com/settings/billing', 'Billing')}, ponha créditos; em ${site('https://platform.claude.com/settings/limits', 'Limits')}, um limite de gasto por mês.</li>
+        <li>Em ${site('https://platform.claude.com/settings/keys', 'API Keys')}, toque em <b>Create Key</b>.</li>
+        <li>Copie a chave (começa com sk-ant-), cole aqui e toque em <b>Salvar e testar</b>.</li></ol></div>` },
+  };
+  function cardChave(e, prov) {
+    const C = (e.central || {})[prov] || {}, X = CH[prov], M = C.modelos || [];
+    const ops = M.map((m, i) => `<option value="${esc(m.id)}"${m.id === C.modelo ? ' selected' : ''}>${esc(m.nome)}${m.preco ? ` · ${esc(m.preco)} por milhão de tokens` : ''}${i ? '' : ' (padrão)'}</option>`).join('');
+    return `<section class="card" id="ch-${prov}">${cab(X.ic, X.nome)}<p class="lead">${X.lead}</p>
+      ${C.chave ? `<div class="status">Chave ${esc(C.chave)} · funcionando</div>` : ''}
+      <div class="campo">${rotulo('f-ch-' + prov, 'key', 'Chave da API')}
+        <input id="f-ch-${prov}" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${C.chave ? esc(C.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
+      ${C.chave ? `<details class="uso-ult ch-como" data-v="${prov}"${(S.chComo || {})[prov] ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('key', 'ic-s')}Como criar outra chave</summary>${X.passos()}</details>` : X.passos()}
+      ${C.chave && M.length ? `<div class="campo">${rotulo('f-ch-' + prov + '-modelo', X.ic, 'Modelo')}<select id="f-ch-${prov}-modelo" class="inp" data-ch-modelo="${prov}" aria-label="Modelo do ${X.nome}">${ops}</select></div>` : ''}
+      <p class="uso-nota">${X.nota}</p>
+      <div class="dados-acoes${C.chave ? ' dois' : ''}">${C.chave ? `<button class="btn perigo" data-a="ch-apagar" data-v="${prov}">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="ch-salvar" data-v="${prov}">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
+  }
+  const CH_SERV = { gerar: 'IA direta', buscar: 'busca com fonte', embeddings: 'comparar pelo sentido' };
+  function cardCentral(e) {
+    const C = e.central || {};
+    if (!(C.gemini || {}).chave && !(C.claude || {}).chave) return '';  // sem chave nenhuma, não há o que dar aos apps
+    const on = C.apps !== false, L = C.limites || {}, O = C.opcoes || {};
+    const sel = (k, titulo, icone, un) => `<div class="campo">${rotulo('f-lim-' + k, icone, titulo)}<select id="f-lim-${k}" class="inp" data-ch-limite="${k}" aria-label="${titulo}">${(O[k] || []).map(n => `<option value="${n}"${n === L[k] ? ' selected' : ''}>${n} ${un}</option>`).join('')}</select></div>`;
+    const usados = (C.usado || []).map(u => `<li><b>${esc(u.nome)}</b> · ${CH_SERV[u.servico] || esc(u.servico)}<span class="t">${esc(quando(u.quando))}${u.hoje ? ` · ${u.hoje} hoje` : ''}</span></li>`).join('');
+    return `<section class="card" id="central">${cab('plug', 'Chaves para os apps')}
+      <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Os apps podem usar estas chaves')}<span>Os outros apps comparam pelo sentido, buscam com fonte e usam o Claude ou o Gemini daqui, sem receber as chaves.</span></div>
+        <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Os apps podem usar estas chaves"></button></div>
+      ${on ? `<div class="sub-op"><div class="sub-box">${sel('gerar', 'IA direta, por dia, de cada app', 'spark', 'pedidos')}${sel('buscar', 'Busca com fonte, por dia, de cada app', 'globe', 'buscas')}${sel('embeddings', 'Comparar pelo sentido, por minuto, de cada app', 'gauge', 'textos')}
+        <div class="como">${tituloLinha('clock', 'Quem usou')}</div><ul class="ch-usado">${usados || '<li>Nenhum app usou ainda.</li>'}</ul></div></div>` : ''}
+    </section>`;
+  }
+
   /* 1.38.0 (o padrão da família): o Falar, com os textos dos outros apps: Pronto para ouvir · Transcreve com…, a Fala para
      texto (Automático: nome, ou um motor do Home Assistant), Verificar de novo e, sem fala para texto, Como configurar. A
      escolhida vale para o microfone da Conversa e para os áudios do WhatsApp. */
@@ -542,7 +590,7 @@
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
       : aba === 'dados' ? cardDados() : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
-        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
+        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardChave(e, 'gemini') + cardChave(e, 'claude') + cardCentral(e) + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
     const busca = !!semAcento(buscaTxt('config'));
@@ -1194,6 +1242,22 @@
   /* ---------- Configurações › Integrações › Uso da IA: as chamadas da IA do WhatsApp e da conversa da tela (tokens estimados), no
      padrão dos outros apps (0.15.0): Hoje, 7 dias e Este mês; uma barra por dia (tocar mostra o dia); os tipos; Últimas chamadas recolhidas */
   const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo' };
+  // 1.131.0: os apps que usam a central daqui: «EconomIA: comparar pelo sentido», «InventarIA: busca com fonte», «GerencIA: IA direta (Claude)»
+  const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
+  function nomeUso(k) {
+    if (TIPO_USO[k]) return TIPO_USO[k];
+    const m = /^(sentido|busca|direta):([a-z0-9]+)(?::(claude|gemini))?$/.exec(String(k || ''));
+    if (!m) return String(k || '');
+    const a = APP_NOME[m[2]] || m[2];
+    return m[1] === 'sentido' ? `${a}: comparar pelo sentido` : m[1] === 'busca' ? `${a}: busca com fonte` : `${a}: IA direta (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})`;
+  }
+  // o custo estimado das chamadas diretas (os tokens de verdade, pelos preços da tabela do app)
+  function custoUso(c, mil) {
+    if (!c || !(c.tipos || []).length) return '';
+    const usd = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+    return `<p class="uso-nota">Custo estimado das chamadas diretas ao Claude e ao Gemini: hoje <b>${usd(c.hoje)}</b> · 7 dias <b>${usd(c.semana)}</b> · este mês <b>${usd(c.mes)}</b> (preços de ${esc(c.precos_de || '')}).</p>
+      <ul class="uso-tipos" aria-label="Custo neste mês">${c.tipos.map(t => `<li>${esc(nomeUso(t.tipo))} <b>${usd(t.usd)}</b> · ${mil((t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0))} tokens${t.buscas ? ` · ${t.buscas} ${t.buscas === 1 ? 'busca' : 'buscas'}` : ''}</li>`).join('')}</ul>`;
+  }
   const RES_USO = { cota: 'sem cota', formato: 'resposta fora do formato', erro: 'erro' };
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const chamadas = n => `${n} ${n === 1 ? 'chamada' : 'chamadas'}`;
@@ -1232,15 +1296,15 @@
     }).join('');
     const sel = u.dias.find(d => d.dia === S.usoDia);
     const tipos = Object.entries(u.semana.tipos || {}).sort((a, b) => b[1] - a[1]);
-    const ult = (u.ultimas || []).map(c => `<li><b>${esc(TIPO_USO[c.tipo] || c.tipo)}</b>${RES_USO[c.resultado] ? `<span class="r-erro">${RES_USO[c.resultado]}</span>` : ''}
+    const ult = (u.ultimas || []).map(c => `<li><b>${esc(nomeUso(c.tipo))}</b>${RES_USO[c.resultado] ? `<span class="r-erro">${RES_USO[c.resultado]}</span>` : ''}
         <span class="t">${c.ia ? `${esc(c.ia)} · ` : ''}${String(c.segundos).replace('.', ',')} s · ≈ ${mil(c.tokens)} tokens · ${esc(quandoCurto(c.quando))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
     return `<section class="card" id="uso">${cab('chart', 'Uso da IA')}<p class="lead">As chamadas do app para a IA. Os tokens são estimados.</p>
       <div class="uso-ts">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
       <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.dias.map(d => `<span>${nomeDia(d.dia)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
-      ${tipos.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(TIPO_USO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
-      ${pedidoUso(e.uso_pedido, mil)}
+      ${tipos.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(nomeUso(k))} <b>${n}</b></li>`).join('')}</ul>` : ''}
+      ${custoUso(e.custo_ia, mil)}${pedidoUso(e.uso_pedido, mil)}
       <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas chamadas${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
       ${provedoresIA(e)}
     </section>`;
@@ -3979,6 +4043,17 @@
       if (!r) el.disabled = false;
     } else if (a === 'yt-chave-apagar') {
       await acao('youtube/chave', { chave: '' }, 'Chave do YouTube apagada');
+    } else if (a === 'ch-salvar') {  // 1.131.0: a chave do Gemini ou do Claude
+      const nome = CH[el.dataset.v].nome, v = ($('#f-ch-' + el.dataset.v) || {}).value || '';
+      if (!v.trim()) { toast(`Cole a chave do ${nome}.`); return; }
+      el.disabled = true;
+      const r = await acao('central/chave', { provedor: el.dataset.v, chave: v.trim() }, `Chave do ${nome} funcionando`);
+      if (!r) el.disabled = false;
+    } else if (a === 'ch-apagar') {
+      await acao('central/chave', { provedor: el.dataset.v, chave: '' }, `Chave do ${CH[el.dataset.v].nome} apagada`);
+    } else if (a === 'central-ligar') {
+      const on = !!(S.e.central && S.e.central.apps !== false);
+      await acao('config', { central_apps: !on }, on ? 'Os apps não usam mais estas chaves' : 'Os apps podem usar estas chaves');
     } else if (a === 'nb-ligar') {  // 1.123.0: o Gemini Notebook
       const on = !!(S.e.notebook && S.e.notebook.ligado);
       S.nbLista = null;
@@ -4297,6 +4372,7 @@
     else if (ev.target.classList.contains('ronda-ult')) S.rondaUltAberta = ev.target.open;
     else if (ev.target.classList.contains('nb-ult')) S.nbAberto = ev.target.open;  // 1.123.0: os Últimos envios do Gemini Notebook
     else if (ev.target.classList.contains('yt-como')) S.ytComoAberto = ev.target.open;  // 1.130.0: o Como criar outra chave do YouTube
+    else if (ev.target.classList.contains('ch-como')) (S.chComo = S.chComo || {})[ev.target.dataset.v] = ev.target.open;  // 1.131.0
     else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
   }, true);
   document.addEventListener('input', ev => {
@@ -4422,6 +4498,15 @@
     if (el.matches('[data-fala]')) {  // 1.38.0: a Fala para texto
       const x = (((S.e.fala_tela || {}).opcoes) || []).find(o => o.id === el.value);
       await acao('config', { fala: el.value }, 'Fala para texto: ' + (x ? x.nome : 'automático'));
+      return;
+    }
+    if (el.matches('[data-ch-modelo]')) {  // 1.131.0: o modelo do Gemini ou do Claude
+      const prov = el.dataset.chModelo, x = (((S.e.central || {})[prov] || {}).modelos || []).find(o => o.id === el.value);
+      await acao('config', { [prov + '_modelo']: el.value }, 'Modelo: ' + (x ? x.nome : el.value));
+      return;
+    }
+    if (el.matches('[data-ch-limite]')) {  // os limites de cada app na central
+      await acao('config', { central_limites: { [el.dataset.chLimite]: Number(el.value) } }, 'Limite salvo');
       return;
     }
     if (el.matches('[data-ia-ent]')) {  // 0.16.0: a IA para conversar

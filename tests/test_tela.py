@@ -66,7 +66,7 @@ class Tela(unittest.TestCase):
         cls.app.fechar()
 
     def setUp(self):
-        for arq in (S.CONFIG_ARQ, S.CONVERSAS_ARQ, S.MCP_ARQ, S.USO.arquivo):
+        for arq in (S.CONFIG_ARQ, S.CONVERSAS_ARQ, S.MCP_ARQ, S.USO.arquivo, S.CENTRAL.arq, S.CUSTOS.arq):  # 1.131.0: a central e o custo
             if os.path.exists(arq):
                 os.remove(arq)
         S.AUT.pedidos.clear()
@@ -5341,6 +5341,97 @@ def _quadros_128(self):
 
 
 Tela.test_1_128_quadros_novos = _quadros_128
+
+
+def _central_cartoes(self):
+    """1.131.0 (o dono: «Claude direto e Gemini direto»; «o correria seja a central dessa configuração»): Integrações ›
+    Gemini, Claude e Chaves para os apps, a 390 px, contra um Google e uma Anthropic de mentira: sem a chave, os passos
+    abertos e nada da central; Salvar e testar (a errada não fica), só o fim volta, o modelo numa caixa de seleção, os
+    limites, quem usou, o Uso da IA com o nome do app e o custo, a chave que desliga e o Apagar."""
+    from tests import test_central as TC
+    import provedores as P
+    import central as C
+    f = TC.Falsos()
+    self.addCleanup(f.fechar)
+    for k, v in (("GEMINI_API", f.google.url), ("CLAUDE_API", f.claude.url), ("dormir", lambda s: None)):
+        p = mock.patch.object(P, k, v)
+        p.start()
+        self.addCleanup(p.stop)
+    self.publicar_app()
+    self.abrir()
+    self.opcoes()
+    self.pg.wait_for_selector("#ch-gemini #f-ch-gemini")
+    ordem = self.pg.eval_on_selector_all("section.card", "els => els.map(e => e.id).filter(Boolean)")
+    self.assertEqual(ordem[:5], ["apps", "ia", "memoria-ia", "falar", "uso"], "a ordem da família: a IA, a Memória, o Falar e o Uso")
+    self.assertEqual(ordem[5], "ch-gemini", "as integrações daqui começam pelo Gemini")
+    self.assertEqual(ordem[ordem.index("ch-gemini") + 1], "ch-claude", "o Claude logo depois do Gemini")
+    self.assertEqual(self.pg.locator("#central").count(), 0, "sem chave nenhuma, sem as Chaves para os apps")
+    self.assertEqual(self.pg.locator("#ch-gemini .status, #ch-gemini .ch-como, #ch-gemini select").count(), 0, "sem a chave, os passos abertos")
+    self.assertIn("plano gratuito do Gemini, o Google pode usar os textos", self.texto("#ch-gemini .uso-nota"))
+    links = self.pg.eval_on_selector_all("#ch-gemini .yt-saiba a", "els => els.map(a => [a.textContent, a.href, a.target])")
+    self.assertEqual(links[0], ["Google AI Studio", "https://aistudio.google.com/apikey", "_blank"])
+    self.assertIn("cobrada à parte da assinatura do claude.ai", self.texto("#ch-claude .uso-nota"))
+    self.assertIn(["API Keys", "https://platform.claude.com/settings/keys", "_blank"],
+                  self.pg.eval_on_selector_all("#ch-claude .yt-saiba a", "els => els.map(a => [a.textContent, a.href, a.target])"))
+    # a errada não fica
+    self.pg.fill("#f-ch-gemini", "teste-outra-chave-que-nao-vale_" + "x" * 14)
+    self.pg.click('[data-a="ch-salvar"][data-v="gemini"]')
+    self.pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('recusou a chave do Gemini')")
+    self.assertEqual(S.ler_config()["gemini_chave"], "")
+    self.pg.fill("#f-ch-gemini", TC.GEMINI)
+    self.pg.click('[data-a="ch-salvar"][data-v="gemini"]')
+    self.aviso("Chave do Gemini funcionando")
+    self.pg.wait_for_selector("#ch-gemini .status")
+    self.assertEqual(self.texto("#ch-gemini .status"), f"Chave ••••{TC.GEMINI[-4:]} · funcionando")
+    self.assertFalse(self.pg.eval_on_selector("#ch-gemini .ch-como", "d => d.open"), "com a chave, os passos na dobra fechada")
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ch-gemini-modelo option", "os => os.map(o => o.textContent)"),
+                     ["Gemini 3.8 Flash (padrão)", "Gemini 4 Carbon (o mais capaz)"])
+    self.pg.select_option("#f-ch-gemini-modelo", "gemini-4-carbon")
+    self.aviso("Modelo: Gemini 4 Carbon (o mais capaz)")
+    self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-4-carbon")
+    self.pg.fill("#f-ch-claude", TC.CLAUDE)
+    self.pg.click('[data-a="ch-salvar"][data-v="claude"]')
+    self.aviso("Chave do Claude funcionando")
+    self.pg.wait_for_selector("#f-ch-claude-modelo")
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ch-claude-modelo option", "os => os.map(o => o.textContent)"),
+                     ["Claude Opus 5.5 · US$ 4 / 20 por milhão de tokens (padrão)", "Claude Sonnet 5.5 · US$ 2 / 10 por milhão de tokens",
+                      "Claude Haiku 5.5 · US$ 0,10 / 0,50 por milhão de tokens"])
+    # as Chaves para os apps: ligada de início, os limites e quem usou
+    self.pg.wait_for_selector('#central [data-a="central-ligar"][aria-checked="true"]')
+    self.pg.select_option("#f-lim-buscar", "10")
+    self.aviso("Limite salvo")
+    self.assertEqual(S.ler_config()["central_limites"]["buscar"], 10)
+    self.assertIn("Nenhum app usou ainda.", self.texto("#central .ch-usado"))
+    os.makedirs(os.path.join(S.SHARE_DIR, "economia"), exist_ok=True)
+    with open(os.path.join(S.SHARE_DIR, "economia", "correria.json"), "w") as arq:
+        json.dump({"app": "economia", "nome": "EconomIA", "url": "http://127.0.0.1:9", "chave": TC.CHAVE_APP}, arq)
+    cab = {"X-App": "economia", "Authorization": "Bearer " + TC.CHAVE_APP}
+    self.assertEqual(S.CENTRAL.atender("/api/central/buscar", cab, {"pergunta": "preço do café"}, S.ler_config())[0], 200)
+    self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+    self.pg.wait_for_function("() => document.querySelector('#central .ch-usado').textContent.includes('EconomIA')")
+    self.assertIn("EconomIA · busca com fonte", self.texto("#central .ch-usado"))
+    self.assertIn("1 hoje", self.texto("#central .ch-usado"))
+    self.assertIn("EconomIA: busca com fonte", self.texto("#uso"))
+    self.assertIn("Custo estimado das chamadas diretas", self.texto("#uso"))
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    conteudo = self.pg.content()
+    self.assertNotIn(TC.GEMINI, conteudo, "a chave nunca volta para a tela")
+    self.assertNotIn(TC.CLAUDE, conteudo)
+    self.pg.locator("#ch-gemini").screenshot(path=_yt_print("correria-integracoes-gemini.png"))
+    self.pg.locator("#central").screenshot(path=_yt_print("correria-integracoes-central.png"))
+    # desligada, os apps não usam; o Apagar tira a chave
+    self.pg.click('[data-a="central-ligar"]')
+    self.aviso("Os apps não usam mais estas chaves")
+    self.assertFalse(S.ler_config()["central_apps"])
+    self.assertEqual(self.pg.locator("#central .sub-op").count(), 0)
+    self.assertEqual(S.CENTRAL.atender("/api/central/buscar", cab, {"pergunta": "preço do café"}, S.ler_config())[0], 403)
+    self.pg.click('[data-a="ch-apagar"][data-v="claude"]')
+    self.aviso("Chave do Claude apagada")
+    self.assertEqual(S.ler_config()["claude_chave"], "")
+    self.assertEqual(C.Central.info(S.ler_config(), "u", None), {"versao": 1, "url": "u", "ip_url": None})
+
+
+Tela.test_1_131_claude_e_gemini_direto = _central_cartoes
 
 if __name__ == "__main__":
     unittest.main()

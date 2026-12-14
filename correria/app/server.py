@@ -52,6 +52,8 @@ import whatsapp
 import youtube
 import notebook
 import indicadores
+import central
+import provedores
 
 def ler_versao():
     """A versão fica num lugar só, o config.yaml do app: no contêiner, ao lado do server.py (o Dockerfile copia); no
@@ -239,6 +241,14 @@ def ler_config():
            # 1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA"): o Gemini Notebook, desligado de início; o login
            # e os tokens ficam no notebook.json (/data, 600), fora do config e do backup
            "notebook_on": c.get("notebook_on") is True,
+           # 1.131.0 (o dono: «Claude direto e Gemini direto»; «o correria seja a central dessa configuração»): as chaves do
+           # Gemini e do Claude só aqui (na tela, só o fim), o modelo de cada um e a central dos outros apps (ligada de início:
+           # «Os apps podem usar estas chaves»), com os limites de cada app
+           "gemini_chave": str(c.get("gemini_chave") or "") if GEMINI_CHAVE_RE.match(str(c.get("gemini_chave") or "")) else "",
+           "gemini_modelo": c["gemini_modelo"] if c.get("gemini_modelo") in dict(provedores.GEMINI_MODELOS) else provedores.GEMINI_PADRAO,
+           "claude_chave": str(c.get("claude_chave") or "") if CLAUDE_CHAVE_RE.match(str(c.get("claude_chave") or "")) else "",
+           "claude_modelo": c["claude_modelo"] if c.get("claude_modelo") in dict(provedores.CLAUDE_MODELOS) else provedores.CLAUDE_PADRAO,
+           "central_apps": c.get("central_apps") is not False, "central_limites": central.limites(c.get("central_limites")),
            # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
@@ -283,6 +293,8 @@ _VERIF_TRAVA = threading.Lock()
 
 
 IA_RE = re.compile(r"^(ai_task\.[a-z0-9_]+)?$")
+GEMINI_CHAVE_RE = re.compile(r"^[A-Za-z0-9._-]{30,200}$")  # 1.131.0: a do Google AI Studio (AIza…, 39 letras)
+CLAUDE_CHAVE_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,250}$")  # e a do Claude Console (sk-ant-api03-…)
 STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80})?$")
 RECOLHER = (1, 3, 5, 10)
 APAGAR_DIAS = (7, 30, 90, 0)  # 1.7.0: Apagar as conversas paradas há mais de (0: nunca)
@@ -428,11 +440,31 @@ def salvar_config(corpo):
             if v and not youtube.CHAVE_RE.match(v):
                 raise ValueError("Essa chave parece incompleta.")
             c["youtube_chave"] = v
+        # 1.131.0: as chaves do Gemini e do Claude (já testadas: central_chave), o modelo de cada um e a central dos apps
+        for prov, rx in (("gemini", GEMINI_CHAVE_RE), ("claude", CLAUDE_CHAVE_RE)):
+            if f"{prov}_chave" in corpo:
+                v = str(corpo.get(f"{prov}_chave") or "").strip()
+                if v and not rx.match(v):
+                    raise ValueError("Essa chave parece incompleta.")
+                c[f"{prov}_chave"] = v
+            if f"{prov}_modelo" in corpo:
+                if corpo.get(f"{prov}_modelo") not in dict(getattr(provedores, prov.upper() + "_MODELOS")):
+                    raise ValueError("Modelo desconhecido.")
+                c[f"{prov}_modelo"] = corpo[f"{prov}_modelo"]
+        if "central_apps" in corpo:
+            c["central_apps"] = corpo.get("central_apps") is not False
+        if "central_limites" in corpo:
+            novos = corpo.get("central_limites") if isinstance(corpo.get("central_limites"), dict) else {}
+            if any(k not in central.LIMITES_OPCOES or v not in central.LIMITES_OPCOES[k] for k, v in novos.items()):
+                raise ValueError("Limite desconhecido.")
+            c["central_limites"] = dict(c["central_limites"], **novos)
         gravar_config(c)
     if any(k in corpo for k in ("numero_id", "token")):
         ESTADO.update(conta=None, conta_em=None)
     if "sensores" in corpo:  # cria ou tira os sensores na hora
         threading.Thread(target=publicar_sensores if c["sensores"] else remover_sensores, daemon=True).start()
+    if any(k in corpo for k in CENTRAL_CHAVES):  # 1.131.0: o central.json dos outros apps muda junto
+        publicar_central(c)
     if "apagar_dias" in corpo:  # 1.7.0: as velhas saem na hora
         limpar_conversas_velhas()
     if "ronda_dias" in corpo or "ronda_prazo" in corpo:  # 1.19.0: confere na hora (a tela já recebe os atrasados do prazo novo)
@@ -676,6 +708,72 @@ CHROME = chrome.Chrome(DATA_DIR, log, SUPERVISOR, TOKEN or "", ligado=lambda: le
 NB = notebook.Notebook(os.path.join(DATA_DIR, "notebook.json"), SHARE_DIR, log, ligado=lambda: ler_config()["notebook_on"])  # 1.123.0: o Gemini Notebook (só mandar)
 IND = indicadores.Indicadores(lambda: APPS, log)  # 1.124.0: os números de todos os apps (a Conversa e os gráficos da casa)
 FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
+
+
+# ---------------------------------------------------------------- 1.131.0: o Claude e o Gemini direto, e a central dos apps
+def registrar_direta(tipo, modelo, uso_, segundos, erro):
+    """Uma chamada direta (Claude ou Gemini) no Uso da IA e no custo. O uso.py (igual no OdisseIA) conta letras e divide
+    por 4: aqui vão os tokens de verdade vezes 4."""
+    u = uso_ or {}
+    USO.registrar(tipo, (u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0)) * 4, u.get("saida", 0) * 4,
+                  segundos, erro, ia=modelo)
+    if not erro:
+        CUSTOS.registrar(tipo, modelo, u)
+
+
+CENTRAL = central.Central(os.path.join(DATA_DIR, "central.json"), SHARE_DIR, log, registrar=registrar_direta)
+CUSTOS = central.Custos(os.path.join(DATA_DIR, "custo_ia.json"))
+CENTRAL_CHAVES = ("gemini_chave", "gemini_modelo", "claude_chave", "claude_modelo", "central_apps")
+
+
+def endereco_interno():
+    """O endereço deste app na rede interna do Home Assistant (o mesmo jeito do url dos outros apps) e o do IP; fora do
+    Home Assistant, CORRERIA_URL_INTERNA troca."""
+    url = os.environ.get("CORRERIA_URL_INTERNA")
+    if url:
+        return url.rstrip("/"), None
+    host = socket.gethostname()
+    try:
+        ip = socket.gethostbyname(host)
+    except OSError:
+        ip = None
+    return f"http://{host}:{PORTA}", (f"http://{ip}:{PORTA}" if ip else None)
+
+
+def publicar_central(c=None):
+    """O share/correria/central.json, para os outros apps (sem segredo)."""
+    return CENTRAL.publicar(c or ler_config(), *endereco_interno())
+
+
+def central_chave(corpo):
+    """Configurações › Integrações › Gemini ou Claude: Salvar e testar (o Gemini faz um vetor; o Claude lê a lista de
+    modelos, que não gasta) e guarda; vazio apaga."""
+    prov = corpo.get("provedor")
+    if prov not in ("gemini", "claude"):
+        raise ValueError("Provedor desconhecido.")
+    v = str(corpo.get("chave") or "").strip()
+    if v:
+        if not (GEMINI_CHAVE_RE if prov == "gemini" else CLAUDE_CHAVE_RE).match(v):
+            raise ValueError("Essa chave parece incompleta." + (" Ela começa com AIza." if prov == "gemini" else " Ela começa com sk-ant-."))
+        try:
+            (provedores.testar_gemini if prov == "gemini" else provedores.testar_claude)(v)
+        except provedores.ErroProvedor as e:
+            raise ValueError(str(e)) from None
+    salvar_config({f"{prov}_chave": v})
+    return estado()
+
+
+def central_estado(c):
+    """O que a tela vê da central: só o fim das chaves, os modelos (com o preço do Claude), a chave dos apps, os limites e
+    quem usou."""
+    precos = {m: provedores.preco(m) for m, _ in provedores.CLAUDE_MODELOS}
+    real = lambda n: f"{n:.2f}".replace(".", ",").removesuffix(",00")
+    return {"gemini": {"chave": _fim(c["gemini_chave"]), "modelo": c["gemini_modelo"],
+                       "modelos": [{"id": m, "nome": n} for m, n in provedores.GEMINI_MODELOS]},
+            "claude": {"chave": _fim(c["claude_chave"]), "modelo": c["claude_modelo"],
+                       "modelos": [{"id": m, "nome": n, "preco": f"US$ {real(precos[m][0])} / {real(precos[m][1])}"} for m, n in provedores.CLAUDE_MODELOS]},
+            "apps": c["central_apps"], "limites": c["central_limites"], "opcoes": {k: list(v) for k, v in central.LIMITES_OPCOES.items()},
+            "usado": CENTRAL.usado(), "precos_de": provedores.PRECOS_DE}
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
 ROTULO = {"image": "foto", "document": "arquivo", "audio": "áudio"}
@@ -2331,6 +2429,8 @@ def estado():
         "chrome": CHROME.estado(),
         # 1.123.0: o Gemini Notebook (o cliente só pelo fim; nenhum token volta)
         "notebook": dict(NB.publico(), ligado=c["notebook_on"]),
+        # 1.131.0: as chaves do Gemini e do Claude (só o fim), a central dos apps e o custo das chamadas diretas
+        "central": central_estado(c), "custo_ia": CUSTOS.resumo(),
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos(),
@@ -4588,6 +4688,18 @@ class Tela(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(corpo)
 
+    def central(self):
+        """1.131.0: a central (embeddings, buscar, gerar) para os outros apps: a chave e o X-App de cada um no lugar do painel."""
+        try:
+            corpo = self.corpo_json()
+        except ValueError as e:
+            return self.enviar(400, {"erro": str(e)})
+        status, resp = CENTRAL.atender(self.caminho(), self.headers, corpo, ler_config())
+        extra = {"Retry-After": str(resp["espera"])} if status == 429 and resp.get("espera") else None
+        if status >= 500:
+            log("Central:", self.headers.get("X-App") or "?", self.caminho(), status, resp.get("erro"))
+        return self.enviar(status, resp, extra=extra)
+
     def corpo_json(self):
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -4596,7 +4708,8 @@ class Tela(BaseHTTPRequestHandler):
         if n < 0:
             raise ValueError("Pedido inválido.")
         if n > (42 * 1024 * 1024 if self.caminho() == "/api/dados/importar" else 22 * 1024 * 1024 if self.caminho() == "/api/conversa"
-                else 1024 * 1024):  # a conversa leva foto ou PDF; o Importar, o .zip do backup
+                else 30 * 1024 * 1024 if self.caminho() == "/api/central/gerar" else 1024 * 1024):  # a conversa leva foto ou PDF; o
+            # Importar, o .zip do backup; 1.131.0: o gerar da central, até 20 MB de anexos (em base64)
             resto = min(n, 64 * 1024 * 1024)
             while resto > 0:  # lê e joga fora, para a resposta chegar (sem cortar a conexão no meio do envio)
                 pedaco = self.rfile.read(min(resto, 1024 * 1024))
@@ -4730,9 +4843,11 @@ class Tela(BaseHTTPRequestHandler):
             return self.enviar(400, {"erro": str(e)})
 
     def do_POST(self):
+        p = self.caminho()
+        if p in central.ROTAS:  # 1.131.0: os outros apps, pela rede interna, com a chave de cada um (não é o painel)
+            return self.central()
         if not self.permitido():
             return
-        p = self.caminho()
         if p == "/api/fala":
             return self.fala()
         if p == "/chrome" or p.startswith("/chrome/"):  # 1.122.0: o login e a API do neko
@@ -4746,6 +4861,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, youtube_post(p, c))
             if p == "/api/chrome/ligar":  # 1.122.0: liga o Chrome virtual (só com a opção ligada, no amd64)
                 return self.enviar(200, CHROME.ligar())
+            if p == "/api/central/chave":  # 1.131.0: o Salvar e testar das chaves do Gemini e do Claude
+                return self.enviar(200, central_chave(c))
             if p.startswith("/api/notebook/"):  # 1.123.0
                 return self.enviar(200, notebook_post(p, c))
             if p == "/api/pessoa":
@@ -4911,6 +5028,7 @@ def main():
     ligar_tunel(c["tunel"])
     migrar_opcoes()  # 1.50.0: uma casa que já usava a Tela cheia ou as Rondas fica como estava
     migrar_lembrancas()  # 1.31.0: a memória é de todos os apps, na pasta share
+    publicar_central(c)  # 1.131.0: o central.json dos outros apps (o endereço pode ter mudado)
     threading.Thread(target=laco_sensores, daemon=True).start()
     threading.Thread(target=laco_notebook, daemon=True).start()  # 1.123.0
     cc = certificado()

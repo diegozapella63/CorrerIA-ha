@@ -133,6 +133,34 @@ actions:
 - Fotos e PDFs vão para o app que lê aquele tipo (hoje, o GerencIA); áudio vira texto antes.
 - **Últimas mensagens** (aba WhatsApp, no fim) mostra o que chegou, o que foi respondido, os números sem cadastro e os erros (como "Passaram mais de 24 horas": o WhatsApp só deixa responder até 24 horas depois da última mensagem da pessoa).
 
+## Claude e Gemini direto
+
+Em **Configurações › Integrações**, depois do **Uso da IA**, ficam os cartões **Gemini** e **Claude** (1.131.0): a chave de
+API de cada um fica só no CorrerIA e serve para os outros apps da família também, sem eles receberem a chave.
+
+- **Gemini**: crie a chave no [Google AI Studio](https://aistudio.google.com/apikey) (**Criar chave de API**), cole e
+  toque em **Salvar e testar** (faz uma chamada pequena antes de guardar). Escolha o modelo: **Gemini 3.8 Flash** (o
+  padrão) ou **Gemini 4 Carbon** (o mais capaz, mais caro). No plano gratuito do Gemini, o Google pode usar os textos para
+  melhorar os produtos; com o faturamento ligado, não. A busca com fonte do Google só funciona com o faturamento ligado.
+- **Claude**: crie a chave no [Claude Console](https://platform.claude.com/settings/keys) (**API Keys › Create Key**; a
+  conta é separada da do claude.ai), cole e toque em **Salvar e testar** (lê a lista de modelos, que não gasta). Escolha o
+  modelo: **Claude Opus 5.5** (o padrão, US$ 4 por milhão de tokens de entrada e 20 de saída), **Claude Sonnet 5.5** (2 e
+  10) ou **Claude Haiku 5.5** (0,10 e 0,50). A API do Claude é cobrada à parte da assinatura do claude.ai: ponha um limite
+  de gasto no Console (**Limits**). As mensagens vão para a Anthropic.
+- Só o fim da chave aparece depois (••••1234); **Apagar** tira a chave. Os passos com os links ficam abertos sem a chave e
+  na dobra **Como criar outra chave** com ela.
+- **Chaves para os apps** (aparece com uma das chaves): **Os apps podem usar estas chaves** (ligada de início) deixa os
+  outros apps usarem as duas: comparar pelo sentido (o EconomIA acha o mesmo produto com nomes diferentes), buscar com
+  fonte (o InventarIA acha o manual e a garantia na internet) e a IA direta, que aparece nas caixas de seleção das IAs de
+  cada app como **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**. Os limites de cada app: **IA direta** 200 pedidos
+  por dia, **Busca com fonte** 30 por dia e **Comparar pelo sentido** 600 textos por minuto; embaixo, quem usou e quando.
+  Desligada, os apps voltam às IAs do Home Assistant. A IA do próprio CorrerIA (**Usar IA**) não muda nada aqui.
+- No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: comparar pelo sentido», «InventarIA: busca com
+  fonte», «GerencIA: IA direta (Claude)»), com os tokens e o custo estimado (pela tabela de preços de 2026-11; o Gemini
+  3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da Anthropic e do Google AI Studio.
+- O IMEI, o número de série e o telefone saem de todo texto antes de ir para o Google ou para a Anthropic; uma busca com
+  um deles na pergunta não vai.
+
 ## Gemini Notebook
 
 Em **Configurações › Integrações › Gemini Notebook** (desligado de início), o CorrerIA manda para um notebook seu do
@@ -366,6 +394,7 @@ Em **Mais**, por último, **Sobre**: a CorrerIA Code, os apps da família (com o
 - A Meta não cobra as mensagens que as pessoas mandam. As respostas do CorrerIA são grátis até 1.000 por mês por número (regra da Meta desde outubro de 2026); depois disso, alguns centavos cada.
 - As perguntas e as respostas do WhatsApp passam pelos servidores da Meta. A IA é a do Home Assistant.
 - O login das IAs conectadas fica em `/data/mcp.json` (os tokens só como hash), também no backup.
+- As chaves do Gemini e do Claude ficam em `/data/config.json` (só para o app; a tela mostra só o fim); o custo estimado das chamadas diretas, em `/data/custo_ia.json`. O que os apps mandam pela central vai para o Google ou para a Anthropic, sem IMEI, número de série nem telefone.
 - A configuração e as conversas ficam em `/data` (config.json e conversas.json, só para o app) e entram no backup do Home Assistant.
 
 ## Busca rápida e mudanças sem salvar

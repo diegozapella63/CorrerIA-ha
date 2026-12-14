@@ -64,6 +64,11 @@ correria/Dockerfile.amd64   a imagem no amd64: a do neko (Intel + Chrome; Debian
                             nos outros computadores, o Dockerfile (python:3.12-alpine, sem o Chrome virtual)
 correria/app/notebook.py    1.123.0: o Gemini Notebook (só mandar): o login OAuth do cliente do dono, os notebooks, as fontes
                             (texto e upload), o sha256, os 20 por minuto, a pasta de entrada dos apps, o estado.json e a descoberta
+correria/app/provedores.py  1.131.0: o Gemini e o Claude direto (urllib): os vetores, a busca com fonte, o gerar com a
+                            estrutura do ai_task em JSON Schema e os anexos, os erros, os preços (PRECOS_DE) e o limpar
+                            (IMEI, série e telefone viram […])
+correria/app/central.py     1.131.0: a central dos apps (/api/central/embeddings, buscar e gerar): a chave de cada app, os
+                            limites, o share/correria/central.json (sem segredo) e o custo das chamadas diretas (Custos)
 correria/app/escopo.py      1.126.0: as ferramentas que vão para a IA em cada pergunta: os apps da pergunta (apps.Apps.pontos), os da
                             resposta anterior (o `usou` dela), o foco da tela (a etapa da ronda) e o núcleo; o resto pela
                             correria_mais_ferramentas (ia.py) ou pelo nome; o catálogo de até CABE_TUDO letras vai inteiro
@@ -72,7 +77,8 @@ correria/app/indicadores.py 1.124.0: os números de todos os apps (a ferramenta 
 correria/app/www/*.js       os componentes da família (abanova, dobrartudo, hatema, semcorte, teclas, textareas), iguais
                             em todos os apps (PADROES.md, «Arquivos iguais»; o `tools/iguais.py` confere)
 tests/                      testes (ver tests/README.md); tests/ia/: as 25 perguntas de teste da IA (perguntas.json), a família de
-                            mentira (familia.py) e o rodar.py (a IA de verdade, à mão, com CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN)
+                            mentira (familia.py) e o rodar.py (a IA de verdade, à mão, com CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN); o
+                            central_real.py (1.131.0: o Gemini e o Claude de verdade, só com GEMINI_API_KEY ou ANTHROPIC_API_KEY)
 tools/prints_readme.py      refaz as capturas do README (docs/*.png) com uma casa inventada
 tools/cobertura.py          a cobertura de linhas dos testes (tests/run.sh --cobertura), só biblioteca padrão
 tools/cobertura_tela.py     a cobertura da tela (www/app.js): linhas, caminhos e funções nos tests/test_tela*.py (a medida é a do
@@ -161,6 +167,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - **Rondas, escolha**: o cômodo fica verde (`emDia`) feito hoje ou, com aviso ligado, dentro do prazo; a ronda sem cômodo feita hoje diz **Fazer de novo** (1.31.5, 1.57.3)
 - O preço do **kWh** é escrito num lugar só, a Conta de luz do GerencIA (`kwh_do_gerencia`); o CorrerIA nunca guarda nem pede preço; a energia em reais é estimativa, e a tarifa homologada da ANEEL não vale (vem sem ICMS, PIS/COFINS e bandeira) (1.44.0, 1.46.0)
 - Conversas paradas saem sozinhas: `apagar_dias` (7, 30, 90 ou 0 = nunca; 30 de início, em **Configurações › Opções › Conversas**) apaga as da tela e as mensagens do WhatsApp mais velhas (`limpar_conversas_velhas`) (1.8.0)
+- **A central** (1.131.0): as chaves do Gemini e do Claude ficam só aqui (`gemini_chave`, `claude_chave`; a tela vê só o fim) e os outros apps usam pelas rotas `/api/central/*` (o contrato em **Central do CorrerIA (v1)** do CONTRATO.md), que ficam fora do `permitido()` e conferem a chave do `correria.json` de cada app. Ela não depende do `ia_on`. Mudar uma rota, um campo ou um erro exige mudar os apps que usam (EconomIA, InventarIA e os que puserem a IA direta). Os modelos e os preços ficam em `provedores.py` (os IDs exatos, sem data); o `uso.py` é igual no OdisseIA: os tokens de verdade vão vezes 4, e o custo fica no `Custos`
 - **O que vai para a IA** (1.126.0): só as ferramentas dos apps prováveis (`escopo.escolher`), nunca todas por padrão; ferramenta nova do CorrerIA que é de ler entra no núcleo sozinha, a de mudar só com uma palavra dela em `apps.PALAVRAS["correria"]`; um app novo precisa das palavras dele em `apps.PALAVRAS`; uma pergunta nova que a IA erra entra em `tests/ia/perguntas.json` (o `test_ia_perguntas` confere o filtro). A resposta guarda o `usou` (`ia.usou_curto`) na conversa da tela e do WhatsApp
 - `Ferramentas.cruzar()` (no fim do `instrucoes()`): com ferramentas de pelo menos dois apps da lista `CRUZAR`, a pergunta de decisão lê cada uma, responde a conclusão primeiro com o app de cada número, não inventa preço e não propõe mudança sem pedido; só cita as ligadas agora (1.43.0)
 - Nenhuma classe nem id do HTML começa por `ad-` (os bloqueadores de anúncio escondem): o menu e a janela do **Adicionar** usam `nv-` (a ação `data-a="ad-novo"` fica) (1.89.1)

@@ -1,0 +1,518 @@
+"""1.131.0: a central do CorrerIA (central.py e provedores.py): o central.json, a chave de cada app, a chave «Os apps podem
+usar estas chaves», os limites, os vetores na ordem, as fontes da busca, a estrutura do ai_task em JSON Schema, os anexos, os
+erros e o que nunca sai (IMEI, série, telefone). Sem rede: um Google e uma Anthropic de mentira. Dados inventados."""
+import json
+import os
+import shutil
+import threading
+import time
+import unittest
+from http.server import ThreadingHTTPServer
+from unittest import mock
+
+from tests.base import importar_servidor, ServidorFalso
+from tests.test_servidor import pedir
+
+S = importar_servidor()
+import central as C  # noqa: E402
+import provedores as P  # noqa: E402
+
+GEMINI = "teste-gemini-chave-de-mentira_" + "x" * 14
+CLAUDE = "sk-ant-api03-chave-de-teste-" + "y" * 30
+CHAVE_APP = "chave-da-economia-" + "z" * 24
+ROTA_VETOR = f"/models/{P.VETOR_MODELO}:batchEmbedContents"
+
+
+def vetor(t):
+    """O vetor de mentira: o 2 na posição do número do texto («texto 3» → posição 3)."""
+    v = [0.0] * P.DIM
+    v[int("".join(ch for ch in t if ch.isdigit()) or 0) % P.DIM] = 2.0
+    return v
+
+
+class Falsos:
+    """O Google e a Anthropic de mentira; .modo troca a resposta."""
+
+    def __init__(self):
+        self.modo = {}
+
+        def embed(h, c):
+            if h.headers.get("x-goog-api-key") != GEMINI:
+                return 400, {"error": {"code": 400, "status": "INVALID_ARGUMENT", "details": [{"reason": "API_KEY_INVALID"}]}}
+            if self.modo.get("gemini") == 429:
+                return 429, {"error": {"status": "RESOURCE_EXHAUSTED", "details": [{"retryDelay": "37s"}]}}
+            if self.modo.get("gemini") == 500:
+                return 500, {"error": {"message": "interno"}}
+            if self.modo.get("gemini") == "torto":
+                return 200, {"embeddings": [{"values": [1.0]}]}
+            return 200, {"embeddings": [{"values": vetor(r["content"]["parts"][0]["text"])} for r in c["requests"]]}
+
+        def gerar(h, c):
+            if self.modo.get("gemini") == 403:
+                return 403, {"error": {"status": "PERMISSION_DENIED"}}
+            if self.modo.get("gemini") == "vazio":
+                return 200, {"candidates": [{"finishReason": "SAFETY"}]}
+            if "tools" in c:  # a busca com fonte
+                texto = '{"preco": 10}' if "JSON" in json.dumps(c.get("systemInstruction") or {}) else "Achei: R$ 10,00 na Loja Exemplo."
+                return 200, {"candidates": [{"content": {"parts": [{"text": texto}]}, "groundingMetadata": {
+                    "webSearchQueries": ["preço"], "groundingChunks": [
+                        {"web": {"uri": "https://loja-exemplo.com.br/p", "title": "Loja Exemplo"}},
+                        {"web": {"uri": "https://loja-exemplo.com.br/p", "title": "repetida"}},
+                        {"web": {"uri": "javascript:alert(1)", "title": "ruim"}}, {"retrievedContext": {}}]}}],
+                    "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 20, "thoughtsTokenCount": 5}}
+            if "generationConfig" in c:
+                return 200, {"candidates": [{"content": {"parts": [{"text": "pensando", "thought": True},
+                                                                   {"text": json.dumps({"nome": "Furadeira", "extra": "{\"cor\": \"azul\"}"})}]}}],
+                             "usageMetadata": {"promptTokenCount": 50, "candidatesTokenCount": 10}}
+            return 200, {"candidates": [{"content": {"parts": [{"text": "Olá, Ana."}]}}]}
+
+        def mensagens(h, c):
+            if h.headers.get("x-api-key") != CLAUDE:
+                return 401, {"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}
+            m = self.modo.get("claude")
+            if m == 529 and self.modo.setdefault("vezes", 0) < 1:
+                self.modo["vezes"] += 1
+                return 529, {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+            if m == 429:
+                return 429, {"type": "error", "error": {"type": "rate_limit_error", "message": "limite"}}, {"retry-after": "7"}
+            if m == 400:
+                return 400, {"type": "error", "error": {"type": "invalid_request_error", "message": "estranho"}}
+            if m == "recusa":
+                return 200, {"model": c["model"], "stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber"}, "content": []}
+            if m == "corte":
+                return 200, {"model": c["model"], "stop_reason": "max_tokens", "content": [{"type": "text", "text": "{"}]}
+            uso = {"input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+            if (c.get("output_config") or {}).get("format"):
+                return 200, {"model": c["model"], "stop_reason": "end_turn", "usage": uso, "content": [
+                    {"type": "thinking", "thinking": "", "signature": "x"},
+                    {"type": "text", "text": json.dumps({"nome": "Furadeira", "itens": [{"qual": "{\"a\": 1}"}], "ok": True})}]}
+            return 200, {"model": c["model"], "stop_reason": "end_turn", "usage": uso, "content": [{"type": "text", "text": "Olá, Beto."}]}
+
+        self.google = ServidorFalso({ROTA_VETOR: embed, "/models/gemini-3.8-flash:generateContent": gerar,
+                                     "/models/gemini-4-carbon:generateContent": gerar})
+        self.claude = ServidorFalso({"/v1/messages": mensagens, "/v1/models": lambda h, c: (200, {"data": []}) if h.headers.get("x-api-key") == CLAUDE
+                                     else (401, {"error": {"message": "invalid"}})})
+
+    def fechar(self):
+        self.google.fechar()
+        self.claude.fechar()
+
+    def pedidos(self, qual, rota):
+        return [p for p in getattr(self, qual).pedidos if p[1].split("?")[0] == rota]
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        for arq in (S.CONFIG_ARQ, S.CENTRAL.arq, S.CUSTOS.arq, S.USO.arquivo):
+            if os.path.exists(arq):
+                os.remove(arq)
+        S.CENTRAL.minuto.clear()
+        shutil.rmtree(S.SHARE_DIR, ignore_errors=True)
+        os.makedirs(os.path.join(S.SHARE_DIR, "economia"))
+        with open(os.path.join(S.SHARE_DIR, "economia", "correria.json"), "w") as f:
+            json.dump({"app": "economia", "nome": "EconomIA", "url": "http://127.0.0.1:9", "chave": CHAVE_APP}, f)
+        self.f = Falsos()
+        self.addCleanup(self.f.fechar)
+        self.dormidas = []
+        for alvo, k, v in ((P, "GEMINI_API", self.f.google.url), (P, "CLAUDE_API", self.f.claude.url), (P, "dormir", self.dormidas.append)):
+            p = mock.patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.dict(os.environ, {"CORRERIA_URL_INTERNA": "http://a1b2c3d4-correria:8099"})
+        p.start()
+        self.addCleanup(p.stop)
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Tela)
+        self.srv.daemon_threads = True
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def chaves(self, gemini=True, claude=True):
+        S.salvar_config({"gemini_chave": GEMINI if gemini else "", "claude_chave": CLAUDE if claude else ""})
+
+    def central(self, rota, corpo, app="economia", chave=CHAVE_APP):
+        cab = {"X-App": app, "Authorization": "Bearer " + chave} if app else {}
+        st, r = pedir(self.url + "/api/central/" + rota, "POST", corpo, cab)
+        return st, json.loads(r or b"{}")
+
+    @property
+    def publico(self):
+        with open(os.path.join(S.SHARE_DIR, "correria", "central.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+
+class TestArquivo(Base):
+    def test_central_json_escrito_e_tirado(self):
+        arq = os.path.join(S.SHARE_DIR, "correria", "central.json")
+        self.assertIsNone(S.publicar_central())  # sem chave nenhuma, nada
+        self.assertFalse(os.path.exists(arq))
+        self.chaves(gemini=True, claude=False)
+        d = self.publico
+        self.assertEqual((d["versao"], d["url"], d["ip_url"]), (1, "http://a1b2c3d4-correria:8099", None))
+        self.assertEqual(d["embeddings"], {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"})
+        self.assertEqual(d["buscar"], {"modelo": "gemini-3.8-flash", "rota": "/api/central/buscar"})
+        self.assertEqual(d["ia"], [{"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-3.8-flash"}])
+        self.assertNotIn(GEMINI, json.dumps(d))  # nenhum segredo
+        S.salvar_config({"claude_chave": CLAUDE, "claude_modelo": "claude-sonnet-5-5", "gemini_modelo": "gemini-4-carbon"})
+        d = self.publico
+        self.assertEqual([(i["id"], i["modelo"]) for i in d["ia"]], [("correria.claude", "claude-sonnet-5-5"), ("correria.gemini", "gemini-4-carbon")])
+        self.assertEqual(d["gerar"], {"rota": "/api/central/gerar"})
+        S.salvar_config({"gemini_chave": ""})  # sem a do Gemini: sem embeddings nem buscar
+        self.assertEqual(sorted(k for k in self.publico if k != "gravado_em"), ["gerar", "ia", "ip_url", "url", "versao"])
+        S.salvar_config({"central_apps": False})  # desligada: só o endereço
+        self.assertEqual(sorted(k for k in self.publico if k != "gravado_em"), ["ip_url", "url", "versao"])
+        S.salvar_config({"claude_chave": ""})
+        self.assertFalse(os.path.exists(arq))
+
+    def test_endereco_interno(self):
+        with mock.patch.dict(os.environ, {"CORRERIA_URL_INTERNA": ""}), mock.patch.object(S.socket, "gethostname", return_value="a1b2c3d4-correria"), \
+                mock.patch.object(S.socket, "gethostbyname", return_value="172.30.33.5"):
+            self.assertEqual(S.endereco_interno(), ("http://a1b2c3d4-correria:8099", "http://172.30.33.5:8099"))
+        with mock.patch.dict(os.environ, {"CORRERIA_URL_INTERNA": ""}), mock.patch.object(S.socket, "gethostbyname", side_effect=OSError):
+            self.assertIsNone(S.endereco_interno()[1])
+
+    def test_gravar_falha_so_avisa(self):
+        self.chaves()
+        with mock.patch.object(C, "_gravar_json", side_effect=OSError("cheio")), mock.patch.object(S.CENTRAL, "log") as log:
+            self.assertIsNone(S.publicar_central())
+            log.assert_called()
+
+
+class TestChaves(Base):
+    def post(self, rota, corpo):
+        st, r = pedir(self.url + "/api/" + rota, "POST", corpo)
+        return st, json.loads(r or b"{}")
+
+    def test_salvar_e_testar(self):
+        st, r = self.post("central/chave", {"provedor": "gemini", "chave": "curta"})
+        self.assertEqual((st, r["erro"]), (400, "Essa chave parece incompleta. Ela começa com AIza."))
+        st, r = self.post("central/chave", {"provedor": "gemini", "chave": "teste-outra-chave-que-nao-vale_" + "x" * 14})
+        self.assertEqual(st, 400)
+        self.assertIn("recusou a chave do Gemini", r["erro"])
+        st, r = self.post("central/chave", {"provedor": "gemini", "chave": GEMINI})
+        self.assertEqual((st, r["central"]["gemini"]["chave"]), (200, "••••" + GEMINI[-4:]))
+        self.assertNotIn(GEMINI, json.dumps(r))
+        self.assertEqual(self.f.pedidos("google", ROTA_VETOR)[-1][2]["X-Goog-Api-Key"], GEMINI)  # a chave no cabeçalho
+        self.assertNotIn(GEMINI, self.f.pedidos("google", ROTA_VETOR)[-1][1])  # nunca no endereço
+        st, r = self.post("central/chave", {"provedor": "claude", "chave": "sk-ant-api03-errada-" + "e" * 30})
+        self.assertEqual(st, 400)
+        self.assertIn("recusou a chave do Claude", r["erro"])
+        st, r = self.post("central/chave", {"provedor": "claude", "chave": "sem-o-comeco-" + "e" * 30})
+        self.assertIn("sk-ant-", r["erro"])
+        st, r = self.post("central/chave", {"provedor": "claude", "chave": CLAUDE})
+        self.assertEqual(r["central"]["claude"]["chave"], "••••" + CLAUDE[-4:])
+        cab = self.f.pedidos("claude", "/v1/models")[-1][2]
+        self.assertEqual((cab["Anthropic-Version"], cab["X-Api-Key"]), ("2026-10-21", CLAUDE))
+        self.assertEqual(S.ler_config()["claude_chave"], CLAUDE)
+        st, r = self.post("central/chave", {"provedor": "claude", "chave": ""})  # vazio apaga
+        self.assertEqual((st, r["central"]["claude"]["chave"], S.ler_config()["claude_chave"]), (200, "", ""))
+        self.assertEqual(self.post("central/chave", {"provedor": "openai", "chave": "x"})[0], 400)
+
+    def test_modelos_e_limites(self):
+        self.chaves()
+        e = S.estado()["central"]
+        self.assertEqual([m["id"] for m in e["claude"]["modelos"]], ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
+        self.assertEqual([m["preco"] for m in e["claude"]["modelos"]], ["US$ 4 / 20", "US$ 2 / 10", "US$ 0,10 / 0,50"])
+        self.assertEqual((e["claude"]["modelo"], e["gemini"]["modelo"], e["apps"]), ("claude-opus-5-5", "gemini-3.8-flash", True))
+        self.assertEqual(e["limites"], {"gerar": 200, "buscar": 30, "embeddings": 600})
+        with self.assertRaisesRegex(ValueError, "Modelo"):
+            S.salvar_config({"claude_modelo": "claude-opus-5-5-20260101"})
+        with self.assertRaisesRegex(ValueError, "Limite"):
+            S.salvar_config({"central_limites": {"gerar": 7}})
+        with self.assertRaisesRegex(ValueError, "incompleta"):
+            S.salvar_config({"gemini_chave": "x"})
+        S.salvar_config({"central_limites": {"buscar": 10}})
+        self.assertEqual(S.ler_config()["central_limites"], {"gerar": 200, "buscar": 10, "embeddings": 600})
+        self.assertEqual(C.limites({"gerar": 3, "buscar": "x"}), C.LIMITES_PADRAO)
+
+
+class TestAcesso(Base):
+    def test_chave_do_app_e_x_app(self):
+        self.chaves()
+        corpo = {"textos": ["texto 1"]}
+        self.assertEqual(self.central("embeddings", corpo)[0], 200)
+        self.assertEqual(self.central("embeddings", corpo, chave="outra")[0], 401)
+        self.assertEqual(self.central("embeddings", corpo, chave="")[0], 401)
+        self.assertEqual(self.central("embeddings", corpo, app="desconhecido")[0], 401)
+        self.assertEqual(self.central("embeddings", corpo, app="gerencia")[0], 401)  # sem o correria.json dele
+        self.assertEqual(self.central("embeddings", corpo, app=None)[0], 401)
+        S.salvar_config({"central_apps": False})
+        st, r = self.central("embeddings", corpo)
+        self.assertEqual(st, 403)
+        self.assertIn("desligada", r["erro"])
+        self.assertEqual(S.CENTRAL.atender("/api/central/outra", {}, {}, {})[0], 404)
+
+    def test_pedido_ruim(self):
+        self.chaves()
+        for rota, corpo in (("embeddings", {"textos": []}), ("embeddings", {"textos": ["a"] * 101}), ("embeddings", {"textos": ["x" * 2001]}),
+                            ("embeddings", {"textos": ["a"], "tipo": "OUTRO"}), ("buscar", {"pergunta": ""}), ("buscar", {"pergunta": "a", "instrucoes": "x" * 4001}),
+                            ("buscar", {"pergunta": "a", "formato": "xml"}), ("gerar", {"ia": "outra", "instructions": "a"}),
+                            ("gerar", {"ia": "correria.claude", "instructions": ""}), ("gerar", {"ia": "correria.claude", "instructions": "a", "structure": {"x": 1}}),
+                            ("gerar", {"ia": "correria.claude", "instructions": "a", "anexos": [{"tipo": "text/html", "base64": "YQ=="}]})):
+            st, r = self.central(rota, corpo)
+            self.assertEqual(st, 400, (rota, corpo, r))
+            self.assertTrue(r["erro"])
+        st, r = pedir(self.url + "/api/central/embeddings", "POST", b"{nao json", {"X-App": "economia", "Authorization": "Bearer " + CHAVE_APP})
+        self.assertEqual(st, 400)
+        cab = {"X-App": "economia", "Authorization": "Bearer " + CHAVE_APP}
+        self.assertEqual(S.CENTRAL.atender("/api/central/buscar", cab, [1], {"central_apps": True})[0], 400)
+
+    def test_sem_a_chave_do_provedor(self):
+        self.chaves(gemini=False, claude=False)
+        for rota, corpo in (("embeddings", {"textos": ["a"]}), ("buscar", {"pergunta": "preço do café"}),
+                            ("gerar", {"ia": "correria.claude", "instructions": "Oi"}), ("gerar", {"ia": "correria.gemini", "instructions": "Oi"})):
+            st, r = self.central(rota, corpo)
+            self.assertEqual(st, 503, rota)
+            self.assertIn("sem a chave", r["erro"])
+
+
+class TestLimites(Base):
+    def test_buscar_por_dia(self):
+        self.chaves()
+        S.salvar_config({"central_limites": {"buscar": 10}})
+        for _ in range(10):
+            self.assertEqual(self.central("buscar", {"pergunta": "preço do café"})[0], 200)
+        st, r = self.central("buscar", {"pergunta": "preço do café"})
+        self.assertEqual(st, 429)
+        self.assertGreater(r["espera"], 0)
+        usado = S.estado()["central"]["usado"]
+        self.assertEqual([(u["app"], u["nome"], u["servico"], u["hoje"]) for u in usado], [("economia", "EconomIA", "buscar", 10)])
+
+    def test_embeddings_por_minuto(self):
+        self.chaves()
+        S.salvar_config({"central_limites": {"embeddings": 100}})
+        agora = [float(int(time.time()))]
+        with mock.patch.object(S.CENTRAL, "agora", lambda: agora[0]):
+            self.assertEqual(self.central("embeddings", {"textos": [f"texto {i}" for i in range(60)]})[0], 200)
+            st, r = self.central("embeddings", {"textos": [f"texto {i}" for i in range(41)]})
+            self.assertEqual((st, r["espera"]), (429, 60))
+            agora[0] += 30
+            self.assertEqual(self.central("embeddings", {"textos": [f"texto {i}" for i in range(40)]})[0], 200)
+            agora[0] += 31  # o primeiro lote saiu da janela
+            self.assertEqual(self.central("embeddings", {"textos": [f"texto {i}" for i in range(60)]})[0], 200)
+            st, r = self.central("embeddings", {"textos": ["texto 1"]})
+            self.assertEqual((st, r["espera"]), (429, 29))
+
+    def test_retry_after_no_429(self):
+        self.chaves()
+        S.salvar_config({"central_limites": {"gerar": 50}})
+        e = S.CENTRAL._estado()
+        e["dia"]["contas"]["economia"] = {"gerar": 50}
+        C._gravar_json(S.CENTRAL.arq, e)
+        req = S.urllib.request.Request(self.url + "/api/central/gerar", data=json.dumps({"ia": "correria.claude", "instructions": "Oi"}).encode(),
+                                       method="POST", headers={"X-App": "economia", "Authorization": "Bearer " + CHAVE_APP, "Content-Type": "application/json"})
+        with self.assertRaises(S.urllib.error.HTTPError) as x:
+            S.urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(x.exception.code, 429)
+        self.assertEqual(x.exception.headers["Retry-After"], str(json.loads(x.exception.read())["espera"]))
+
+
+class TestServicos(Base):
+    def test_vetores_na_ordem_e_limpos(self):
+        self.chaves()
+        textos = ["texto 5", "texto 2 com o (11) 98765-4321", "texto 9", "texto 1 IMEI: 012345678901234"]
+        st, r = self.central("embeddings", {"textos": textos, "tipo": "RETRIEVAL_DOCUMENT"})
+        self.assertEqual((st, r["modelo"], r["dim"]), (200, "gemini-embedding-001", 768))
+        self.assertEqual([v.index(1.0) for v in r["vetores"]], [5, 2, 9, 1])  # na ordem, e normalizados
+        pedido = self.f.pedidos("google", ROTA_VETOR)[-1][3]["requests"]
+        self.assertEqual([x["taskType"] for x in pedido], ["RETRIEVAL_DOCUMENT"] * 4)
+        self.assertEqual({x["outputDimensionality"] for x in pedido}, {768})
+        enviados = [x["content"]["parts"][0]["text"] for x in pedido]
+        self.assertEqual(enviados[1], "texto 2 com o […]")
+        self.assertEqual(enviados[3], "texto 1 IMEI […]")
+        self.assertEqual(S.USO.resumo()["hoje"]["tipos"], {"sentido:economia": 1})
+        self.assertEqual(S.CUSTOS.resumo()["tipos"][0]["tipo"], "sentido:economia")
+
+    def test_busca_com_fontes(self):
+        self.chaves()
+        st, r = self.central("buscar", {"pergunta": "preço do café 500 g", "instrucoes": "Só lojas do Brasil."})
+        self.assertEqual(st, 200)
+        self.assertEqual(r["texto"], "Achei: R$ 10,00 na Loja Exemplo.")
+        self.assertEqual(r["fontes"], [{"titulo": "Loja Exemplo", "url": "https://loja-exemplo.com.br/p"}])
+        self.assertEqual((r["modelo"], "dados" in r, "uso" in r), ("gemini-3.8-flash", False, False))
+        pedido = self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")[-1][3]
+        self.assertEqual(pedido["tools"], [{"google_search": {}}])
+        st, r = self.central("buscar", {"pergunta": "preço do café", "formato": "json"})
+        self.assertEqual(r["dados"], {"preco": 10})
+        c = S.CUSTOS.resumo()["tipos"][0]
+        self.assertEqual((c["tipo"], c["chamadas"], c["entrada"], c["saida"], c["buscas"]), ("busca:economia", 2, 200, 50, 2))
+
+    def test_busca_recusa_o_que_sobra(self):
+        self.chaves()
+        for perg in ("recall do celular IMEI 01-234567-890123-4", "garantia do número de série ABC12345", "ligar para 1199 9887 7665"):
+            st, r = self.central("buscar", {"pergunta": perg})
+            self.assertEqual(st, 400, perg)
+            self.assertIn("IMEI", r["erro"])
+        self.assertEqual(self.central("buscar", {"pergunta": "feriados de 2026-12-25 a 01/01/2027 às 10:30"})[0], 200)
+        self.assertEqual(len(self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")), 1)
+
+    def test_gerar_pelo_claude(self):
+        self.chaves()
+        estrutura = {"nome": {"description": "O nome.", "required": True, "selector": {"text": {}}},
+                     "itens": {"selector": {"object": {"multiple": True, "fields": {"qual": {"selector": {"object": {}}}}}}},
+                     "ok": {"selector": {"boolean": {}}}}
+        foto = {"nome": "foto.jpg", "tipo": "image/jpeg", "base64": "data:image/jpeg;base64,/9j/4AAQ"}
+        pdf = {"nome": "nota.pdf", "tipo": "application/pdf", "base64": "JVBERi0xLjQ="}
+        st, r = self.central("gerar", {"ia": "correria.claude", "task_name": "Inventário", "instructions": "Leia. Fone (11) 99999-1234.",
+                                       "structure": estrutura, "anexos": [foto, pdf]})
+        self.assertEqual(st, 200, r)
+        self.assertEqual(r["data"], {"nome": "Furadeira", "itens": [{"qual": {"a": 1}}], "ok": True})
+        self.assertEqual((r["ia"], r["modelo"], r["uso"]["entrada"], r["uso"]["saida"]), ("correria.claude", "claude-opus-5-5", 1000, 200))
+        self.assertAlmostEqual(r["uso"]["custo_usd"], (1000 * 4 + 200 * 20) / 1e6)
+        _, _, cab, corpo = self.f.pedidos("claude", "/v1/messages")[-1]
+        self.assertEqual((cab["Anthropic-Beta"], corpo["fallbacks"], corpo["max_tokens"]), ("server-side-fallback-2026-07-01", "default", 16000))
+        for proibido in ("temperature", "top_p", "top_k", "thinking", "tool_choice"):
+            self.assertNotIn(proibido, corpo)
+        self.assertEqual(corpo["output_config"]["effort"], "medium")
+        esquema = corpo["output_config"]["format"]
+        self.assertEqual(esquema["type"], "json_schema")
+        self.assertEqual(esquema["schema"]["required"], ["nome"])
+        self.assertEqual(esquema["schema"]["properties"]["itens"]["items"]["properties"]["qual"]["type"], "string")
+        blocos = corpo["messages"][0]["content"]
+        self.assertEqual([b["type"] for b in blocos], ["image", "document", "text"])
+        self.assertEqual(blocos[0]["source"], {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AAQ"})
+        self.assertEqual(blocos[2]["text"], "Leia. Fone […].")
+        S.salvar_config({"claude_modelo": "claude-haiku-5-5"})  # o Haiku não tem o fallback; sem estrutura, o texto
+        st, r = self.central("gerar", {"ia": "correria.claude", "instructions": "Diga oi."})
+        self.assertEqual(r["data"], "Olá, Beto.")
+        _, _, cab, corpo = self.f.pedidos("claude", "/v1/messages")[-1]
+        self.assertNotIn("fallbacks", corpo)
+        self.assertNotIn("Anthropic-Beta", cab)
+        self.assertEqual(S.USO.resumo()["hoje"]["tipos"], {"direta:economia:claude": 2})
+
+    def test_gerar_pelo_gemini(self):
+        self.chaves()
+        estrutura = {"nome": {"selector": {"text": {}}}, "extra": {"selector": {"object": {}}},
+                     "tipo": {"selector": {"select": {"options": ["a", {"value": "b", "label": "B"}], "multiple": True}}},
+                     "n": {"selector": {"number": {"min": 0}}}}
+        st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Leia.", "structure": estrutura,
+                                       "anexos": [{"tipo": "image/png", "base64": "iVBORw0KGgo="}]})
+        self.assertEqual(st, 200, r)
+        self.assertEqual(r["data"], {"nome": "Furadeira", "extra": {"cor": "azul"}})
+        self.assertEqual((r["modelo"], r["uso"]["entrada"], r["uso"]["saida"]), ("gemini-3.8-flash", 50, 10))
+        corpo = self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")[-1][3]
+        g = corpo["generationConfig"]
+        self.assertEqual(g["responseMimeType"], "application/json")
+        self.assertEqual(g["responseSchema"]["properties"]["tipo"], {"type": "ARRAY", "items": {"type": "STRING", "enum": ["a", "b"]}})
+        self.assertEqual(g["responseSchema"]["properties"]["n"], {"type": "NUMBER"})
+        self.assertNotIn("additionalProperties", json.dumps(g))
+        self.assertEqual(corpo["contents"][0]["parts"][0], {"inline_data": {"mime_type": "image/png", "data": "iVBORw0KGgo="}})
+        st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Diga oi."})
+        self.assertEqual(r["data"], "Olá, Ana.")
+
+
+class TestErros(Base):
+    def test_erros_do_google(self):
+        self.chaves()
+        self.f.modo["gemini"] = 429
+        st, r = self.central("embeddings", {"textos": ["a"]})
+        self.assertEqual((st, r["espera"]), (429, 37))
+        self.f.modo["gemini"] = 500
+        self.assertEqual(self.central("embeddings", {"textos": ["a"]})[0], 503)
+        self.f.modo["gemini"] = "torto"
+        self.assertEqual(self.central("embeddings", {"textos": ["a"]})[0], 502)
+        self.f.modo["gemini"] = 403
+        st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Oi"})
+        self.assertEqual(st, 503)
+        self.assertIn("recusou a chave", r["erro"])
+        self.f.modo["gemini"] = "vazio"
+        st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Oi"})
+        self.assertEqual(st, 502)
+        self.assertEqual(self.central("buscar", {"pergunta": "café"})[0], 502)
+        self.assertEqual((S.USO.resumo()["hoje"]["erros"], S.USO.resumo()["hoje"]["cota"]), (5, 1))
+        with mock.patch.object(P, "GEMINI_API", "http://127.0.0.1:9"):
+            self.assertEqual(self.central("embeddings", {"textos": ["a"]})[0], 503)
+        self.assertEqual(P.erro_google(400, b'{"error": {"message": "x"}}').status, 502)
+        self.assertEqual(P.erro_google(429, b"nada").espera, 60)
+
+    def test_erros_do_claude(self):
+        self.chaves()
+        gerar = {"ia": "correria.claude", "instructions": "Oi"}
+        self.f.modo["claude"] = 529  # sobrecarregado uma vez: tenta de novo
+        self.assertEqual(self.central("gerar", gerar)[0], 200)
+        self.assertEqual(len(self.dormidas), 1)
+        self.f.modo["claude"] = 429  # o retry-after, até 3 vezes; depois, 429 para o app
+        st, r = self.central("gerar", gerar)
+        self.assertEqual((st, r["espera"]), (429, 7))
+        self.assertEqual(self.dormidas[1:], [7, 7, 7])  # 3 vezes de novo; depois, o app
+        self.f.modo["claude"] = 400
+        st, r = self.central("gerar", gerar)
+        self.assertEqual(st, 502)
+        self.assertIn("estranho", r["erro"])
+        self.f.modo["claude"] = "recusa"
+        st, r = self.central("gerar", gerar)
+        self.assertEqual(st, 502)
+        self.assertIn("cyber", r["erro"])
+        self.f.modo["claude"] = "corte"
+        self.assertEqual(self.central("gerar", gerar)[0], 502)
+        self.f.modo["claude"] = None
+        S.salvar_config({"claude_chave": "sk-ant-api03-outra-chave-" + "w" * 30})
+        self.assertEqual(self.central("gerar", gerar)[0], 503)
+        with mock.patch.object(P, "CLAUDE_API", "http://127.0.0.1:9"):
+            self.assertEqual(self.central("gerar", gerar)[0], 503)
+
+    def test_sem_chave_nos_provedores(self):
+        for f in (lambda: P.claude_pedir("", "GET", "/v1/models"), lambda: P.gemini_post("", "x", {})):
+            with self.assertRaises(P.ErroProvedor) as x:
+                f()
+            self.assertEqual(x.exception.status, 503)
+
+
+class TestPartes(unittest.TestCase):
+    def test_limpar_e_sobra(self):
+        casos = {"Ligue (11) 99999-1234 amanhã": "Ligue […] amanhã", "+55 11 98765-4321": "[…]", "IMEI 012345678901234": "IMEI […]",
+                 "R$ 1.234,56 em 20/11": "R$ 1.234,56 em 20/11", "Série 2024 nova": "Série 2024 nova"}
+        for t, esperado in casos.items():
+            self.assertEqual(P.limpar(t), esperado, t)
+        self.assertTrue(P.sobra("123 456 789 012"))
+        self.assertFalse(P.sobra("de 2026-12-25 a 01/01/2027, às 10:30, R$ 1.299,90"))
+
+    def test_esquema_de_cada_seletor(self):
+        s, livres = P.esquema({"t": {"selector": {"text": {"multiline": True}}, "required": True},
+                               "n": {"selector": {"number": {}}, "description": "Quantos."},
+                               "b": {"selector": {"boolean": {}}},
+                               "s": {"selector": {"select": {"options": ["x", "y"]}}},
+                               "m": {"selector": {"select": {"options": [{"value": "a"}], "multiple": True}}},
+                               "o": {"selector": {"object": {"fields": {"k": {"selector": {"text": {}}, "required": True}}}}},
+                               "l": {"selector": {"object": {"multiple": True}}},
+                               "x": {"selector": {"outro": {}}}})
+        p = s["properties"]
+        self.assertEqual((s["required"], s["additionalProperties"]), (["t"], False))
+        self.assertEqual(p["t"]["type"], "string")
+        self.assertEqual((p["n"]["type"], p["n"]["description"]), ("number", "Quantos."))
+        self.assertEqual(p["b"]["type"], "boolean")
+        self.assertEqual(p["s"]["enum"], ["x", "y"])
+        self.assertEqual((p["m"]["type"], p["m"]["items"]["enum"]), ("array", ["a"]))
+        self.assertEqual((p["o"]["type"], p["o"]["required"], p["o"]["additionalProperties"]), ("object", ["k"], False))
+        self.assertEqual((p["l"]["type"], p["l"]["items"]["type"]), ("array", "string"))
+        self.assertEqual(p["x"]["type"], "string")
+        self.assertIn(["l", "[]"], livres)
+        self.assertEqual(P.restaurar({"l": ['{"a": 1}', "nada", "", 3]}, [["l", "[]"]]), {"l": [{"a": 1}, {}, {}, {}]})
+        self.assertEqual(P.restaurar({"z": 1}, [["l"]]), {"z": 1})
+        g = P.para_gemini(p["o"])
+        self.assertEqual((g["type"], g["propertyOrdering"], "additionalProperties" in g), ("OBJECT", ["k"], False))
+        for ruim in ({"a b": {}}, {"a": 1}):
+            with self.assertRaises(ValueError):
+                P.esquema(ruim)
+
+    def test_anexos(self):
+        self.assertEqual(P.conferir_anexos(None), [])
+        for ruim in ("x", [{"tipo": "image/png", "base64": "YQ=="}] * 6, [{"tipo": "image/png", "base64": "@@"}], [{"tipo": "image/png", "base64": ""}]):
+            with self.assertRaises(ValueError):
+                P.conferir_anexos(ruim)
+        with mock.patch.object(P, "MAX_ANEXOS_BYTES", 3), self.assertRaises(ValueError):
+            P.conferir_anexos([{"tipo": "image/gif", "base64": "YWJj"}, {"tipo": "image/gif", "base64": "YQ=="}])
+
+    def test_precos_e_json(self):
+        from datetime import date
+        self.assertEqual(P.preco("gemini-3.8-flash", date(2026, 12, 31))[:2], (0.75, 3.75))
+        self.assertEqual(P.preco("gemini-3.8-flash", date(2027, 1, 1))[:2], (1.50, 7.50))
+        self.assertAlmostEqual(P.custo("claude-opus-5-5", {"entrada": 1e6, "saida": 1e6, "cache_lida": 1e6, "cache_gravada": 1e6, "buscas": 100}),
+                               4 + 20 + 0.2 + 5 + 1)
+        self.assertEqual(P.json_do_texto('```json\n{"a": 1}\n```'), {"a": 1})
+        self.assertIsNone(P.json_do_texto("nada"))
+
+
+if __name__ == "__main__":
+    unittest.main()
