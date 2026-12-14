@@ -1542,11 +1542,17 @@
   const subLista = (l, n = nSens) => (modeloDe(l.pronta) ? modeloDe(l.pronta).sub : SUB_FIXO[l.pronta] || (l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
     : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
       : `${n(l.sensores.length)}.`));
+  // 1.121.0: a lista de um app desligado aqui, ou do que está desligado no app (as Recompensas da CronologIA, os Jogos do
+  // OdisseIA…), fica no quadro e diz por quê no lugar da linha de baixo; ela não aparece nos Gráficos nem na Tela cheia
+  const porqueLista = l => {
+    const m = modeloDe(l.pronta);
+    return m && !m.disponivel ? m.porque : l.pronta === 'placar' && S.e && S.e.quadro && S.e.quadro.placar_off ? 'Desligado na CronologIA.' : '';
+  };
   function linhaQuadro(l, n, ordem, blocos) {
-    const sub = subLista(l, n);
+    const porque = porqueLista(l), sub = porque ? esc(porque) : subLista(l, n);
     // 1.52.0: o Tempo só tem o que editar com os blocos (em qual fica): sem eles, a linha não abre; 1.76.0: o Placar tem o tamanho
     const abre = blocos || (l.pronta !== 'tempo' && !FIXOS_CR.includes(l.pronta));
-    const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span>${sub}</span>`;
+    const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span${porque ? ' class="qd-porque"' : ''}>${sub}</span>`;
     return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}"${bqAttr('quadros', l.nome, sub)}>${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
         ${alca('qd', l.nome)}
         <span class="abre-sep${abre ? '' : ' oculto'}" aria-hidden="true"></span>
@@ -1662,7 +1668,7 @@
       const escolha = !qd.id && livres.length ? `<div class="campo" id="qd-pronto">${tituloLinha('sparkles', 'O que mostrar')}
           <div class="qd-prontos" role="radiogroup" aria-label="O que mostrar">
             <button role="radio" aria-checked="${!modelo}" class="btn out rd-pronta${!modelo ? ' on' : ''}" data-a="qd-modelo" data-v="">${ic('gauge', 'ic-s')}<span>Meus sensores<small>Os sensores que você escolher.</small></span></button>
-            ${livres.map(m => `<button role="radio" aria-checked="${qd.pronta === m.tipo}" class="btn out rd-pronta${qd.pronta === m.tipo ? ' on' : ''}" data-a="qd-modelo" data-v="${m.tipo}"${m.disponivel ? '' : ' disabled'}>${ic(IC_MODELO[m.tipo] || 'gauge', 'ic-s')}<span>${esc(m.nome)}<small>${esc(m.disponivel ? m.sub : 'Ligue a opção CorrerIA no app.')}</small></span></button>`).join('')}
+            ${livres.map(m => `<button role="radio" aria-checked="${qd.pronta === m.tipo}" class="btn out rd-pronta${qd.pronta === m.tipo ? ' on' : ''}" data-a="qd-modelo" data-v="${m.tipo}"${m.disponivel ? '' : ' disabled'}>${ic(IC_MODELO[m.tipo] || 'gauge', 'ic-s')}<span>${esc(m.nome)}<small>${esc(m.disponivel ? m.sub : m.porque || 'Ligue a opção CorrerIA no app.')}</small></span></button>`).join('')}
           </div></div>` : '';
       const achados = (S.qdAchados || []).filter(s => !qd.sensores.some(x => x.id === s.id));
       const lista = xs => `<ul class="qd-esc">${xs.map((s, i) => `<li data-ordem="${i}"><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc([s.valor, s.area].filter(Boolean).join(' · ') || s.id)}</small></span>

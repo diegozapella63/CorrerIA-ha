@@ -22,6 +22,9 @@ APP_RE = re.compile(r"^[a-z0-9]{1,20}$")
 RESERVADOS = {"casa", "correria", "internet"}  # os apps daqui (a casa, as ferramentas próprias e a pesquisa)
 NOME_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 MAX_FERRAMENTAS = 40   # de cada app
+# 1.121.0: o que está ligado em cada app (o recursos do correria.json): {"<id>": true|false}; sem o mapa ou sem a chave, ligado
+RECURSO_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}$")
+MAX_RECURSOS = 40
 MAX_TEXTO = 60000      # o resultado de uma ferramenta
 
 # o que é de cada app (para escolher quando houver mais de um); o "assunto" do arquivo também conta
@@ -120,6 +123,29 @@ def novos_de(a):
     return out
 
 
+def recursos_de(a):
+    """1.121.0: o mapa `recursos` do correria.json ({id: true|false}), só as chaves [a-z0-9_] com true ou false (até 40)."""
+    r = a.get("recursos")
+    if not isinstance(r, dict):
+        return {}
+    return dict(list((k, v) for k, v in r.items() if isinstance(k, str) and RECURSO_RE.fullmatch(k) and isinstance(v, bool))[:MAX_RECURSOS])
+
+
+def recurso(lista, chave):
+    """1.121.0: o recurso «app.id» (cronologia.recompensas) num app da lista: True ou False quando o app diz no recursos; None
+    quando não diz (sem o mapa, sem a chave ou o app fora da lista). Quem chama decide o que vale sem resposta: o contrato
+    diz ligado; as opções de antes (o resumo do InventarIA, os novos do GerencIA) ficam como eram."""
+    app, _, rid = str(chave or "").partition(".")
+    a = next((x for x in lista or [] if x.get("app") == app), None)
+    v = (a.get("recursos") or {}).get(rid) if a else None
+    return v if isinstance(v, bool) else None
+
+
+def recurso_ligado(lista, chave):
+    """Sem chave, ou o app sem dizer: ligado. Só o false do app desliga."""
+    return not chave or recurso(lista, chave) is not False
+
+
 class ErroApp(Exception):
     pass
 
@@ -164,6 +190,7 @@ class Apps:
                         "ferramentas": str(a.get("ferramentas") or "") if str(a.get("ferramentas") or "").startswith("/") else "",
                         "ip_url": str(a.get("ip_url") or "").rstrip("/"), "chave": str(a["chave"]), "versao": str(a.get("versao") or ""),
                         "painel": painel_de(a), "tela": tela_de(a), "novos": novos_de(a),  # 1.86.0: o Adicionar pelo CorrerIA
+                        "recursos": recursos_de(a),  # 1.121.0: o que está ligado no app
                         # 1.46.0: o preço do kWh da Conta de luz do GerencIA (o único lugar onde ele é escrito)
                         "kwh_preco": a.get("kwh_preco") if isinstance(a.get("kwh_preco"), (int, float)) and not isinstance(a.get("kwh_preco"), bool) else 0,
                         "anexos": [str(t).lower() for t in a.get("anexos") or [] if isinstance(t, str)] if rota else [],
@@ -289,7 +316,9 @@ class Apps:
                           # 1.17.0: os tipos de arquivo que a ferramenta recebe junto (a foto que a pessoa mandou)
                           "anexo": [str(t).lower() for t in f["anexo"] if isinstance(t, str)][:8] if isinstance(f.get("anexo"), list) else [],
                           # 1.99.0: as fotos vão junto se houver, e a ferramenta também serve sem elas (criar uma tarefa)
-                          "anexo_opcional": f.get("anexo_opcional") is True and isinstance(f.get("anexo"), list) and bool(f["anexo"])})
+                          "anexo_opcional": f.get("anexo_opcional") is True and isinstance(f.get("anexo"), list) and bool(f["anexo"]),
+                          # 1.121.0: o recurso do app de que a ferramenta depende (o app pode dizer; senão, o SO_COM do ferramentas.py)
+                          "so_com": f["so_com"] if isinstance(f.get("so_com"), str) and RECURSO_RE.fullmatch(f["so_com"]) else ""})
         v = {"instrucoes": str(r.get("instrucoes") or "")[:1500], "ferramentas": lista[:MAX_FERRAMENTAS]}
         self._ferr[app["app"]] = (time.time(), app["chave"], v)
         return v

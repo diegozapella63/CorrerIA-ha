@@ -1672,7 +1672,7 @@ class TestFerramentas148(Base):
         S.montar_rondas()
         self.addCleanup(lambda: (os.path.exists(S.MINHAS_ARQ) and os.remove(S.MINHAS_ARQ), S.montar_rondas()))
         self.casa()
-        self.fn = dict((d["nome"], f) for d, f in S.FERR.proprias)
+        self.fn = dict((d["nome"], f) for d, f, *_ in S.FERR.proprias)
 
     def test_opcoes_e_mudar_opcoes(self):
         o = json.loads(self.fn["opcoes"]({}, None))
@@ -1760,7 +1760,7 @@ class TestOpcoes150(Base):
     def setUp(self):
         super().setUp()
         self.casa()
-        self.fn = dict((d["nome"], f) for d, f in S.FERR.proprias)
+        self.fn = dict((d["nome"], f) for d, f, *_ in S.FERR.proprias)
 
     def test_de_inicio_desligadas_e_a_casa_que_ja_usava(self):
         os.remove(S.CONFIG_ARQ)

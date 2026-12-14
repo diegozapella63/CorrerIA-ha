@@ -10,6 +10,36 @@ import youtube as Y
 PERGUNTAR = "__perguntar"
 
 
+# 1.121.0 (o dono: "Revisar se as configurações de cada app ativam e desativam tudo relacionado a ela em todos os apps"):
+# a rede de segurança do CorrerIA. Cada app já tira da lista as ferramentas do que está desligado lá; se um app de antes
+# ainda mandar, a ferramenta cujo recurso o app diz false (o recursos do correria.json) sai daqui também. O app pode dizer
+# o recurso na ferramenta (so_com); senão, vale esta tabela (o recurso -> os nomes). O «ia» (Usar IA do app) tira o
+# ler_arquivo e o <app>_perguntar, que usam a IA do app.
+_SO_COM = {
+    "cronologia": {"recompensas": "placar dar_pontos demeritos definir_premio premio_entregue recompensas", "feriados": "feriados ferias",
+                   "resolvia": "levar_para_resolvia trazer_tarefas"},
+    "resolvia": {"pontos": "pontos", "responsaveis": "por_pessoa"},
+    "memoria": {"categorias": "nova_categoria editar_categoria", "ia": "mandar_ao_notebook"},
+    "gerencia": {"horas": "horas lancar_horas apagar_horas",
+                 "beneficios": "beneficios beneficios_sozinho novo_beneficio editar_beneficio usar_beneficio identificar_beneficios "
+                               "procurar_beneficios novo_programa_milhas atualizar_milhas metas nova_meta editar_meta",
+                 "oportunidades": "oportunidades", "email": "faturas_do_email lancar_fatura_do_email ignorar_fatura_do_email regra_remetente",
+                 "dicas": "dicas dispensar_dica"},
+    "economia": {"online": "buscar_agora", "postos": "combustivel", "repor": "repor repor_dias reposicao reposto tirar_da_reposicao"},
+    "inventario": {"consumiveis": "arquivar_consumivel gosto_consumivel substituir_consumivel amados_e_odiados odiar_marca",
+                   "novidades": "novidades conferir_novidades apps_novidades", "valor_hoje": "avaliar avaliar_varios"},
+    "odisseia": {"livros": "buscar_livro lendo"},
+}
+SO_COM = {app: {nome: rid for rid, nomes in m.items() for nome in nomes.split()} for app, m in _SO_COM.items()}
+IA_DO_APP = ("ler_arquivo",)
+
+
+def so_com(app, f):
+    """O recurso «app.id» de que a ferramenta depende ("" quando de nenhum)."""
+    rid = f.get("so_com") or ("ia" if f.get("nome") in IA_DO_APP or f.get("nome") == PERGUNTAR else "") or SO_COM.get(app["app"], {}).get(f.get("nome"), "")
+    return f"{app['app']}.{rid}" if rid else ""
+
+
 # 1.40.0: as ferramentas do próprio CorrerIA (as rondas), que valem para a IA do WhatsApp e da tela e para o MCP
 PROPRIO = {"app": "correria", "nome": "CorrerIA", "assunto": "as rondas da casa", "ferramentas": "", "rota": "", "anexos": []}
 
@@ -19,7 +49,9 @@ class Ferramentas:
         self._apps, self.log = apps, log  # apps: um apps.Apps (ou uma função que o devolve)
         # 1.120.0: o YouTube da Tela cheia (uma função que devolve (youtube.YouTube, a chave) ou None: desligado)
         self._youtube = youtube
-        self.proprias = proprias or []  # [(a definição da ferramenta, função(args, pessoa) -> texto)], só com algum app ligado
+        # [(a definição da ferramenta, função(args, pessoa) -> texto[, vale() -> bool])], só com algum app ligado; 1.121.0: vale,
+        # quando há, diz se a ferramenta aparece agora (as Rondas, os Quadros e a Memória da IA só com a chave delas ligada)
+        self.proprias = proprias or []
         self._casa = casa  # 1.5.0: a casa do Home Assistant (casa.Casa), ou uma função que a devolve (None: desligada)
         self.erros = {}  # app -> a última falha ao listar (para a tela)
 
@@ -51,8 +83,9 @@ class Ferramentas:
                     self.erros[app["app"]] = str(e)
                     self.log("Ferramentas:", e)
                     continue
-                out += [dict(f, id=f"{app['app']}_{f['nome']}", app=app) for f in lista]
-            elif app["rota"]:
+                # 1.121.0: sem as do que está desligado no app (o recursos do correria.json dele)
+                out += [dict(f, id=f"{app['app']}_{f['nome']}", app=app) for f in lista if A.recurso_ligado([app], so_com(app, f))]
+            elif app["rota"] and A.recurso_ligado([app], f"{app['app']}.ia"):
                 out.append({"id": f"{app['app']}_perguntar", "app": app, "nome": PERGUNTAR, "titulo": f"Perguntar ao {app['nome']}",
                             "descricao": f"Faz uma pergunta ao {app['nome']} ({app['assunto'] or 'um app da CorrerIA Code'}); ele responde com a IA dele, com os dados dele.",
                             "entrada": {"type": "object", "properties": {"pergunta": {"type": "string"}}, "required": ["pergunta"], "additionalProperties": False},
@@ -62,7 +95,7 @@ class Ferramentas:
         if self.youtube:
             out += [dict(f, id=f"{Y.APP['app']}_{f['nome']}", app=Y.APP) for f in Y.FERRAMENTAS]
         if any(a["ferramentas"] for a in self.apps.lista()):
-            out += [dict(d, id=f"{PROPRIO['app']}_{d['nome']}", app=PROPRIO) for d, _ in self.proprias]
+            out += [dict(p[0], id=f"{PROPRIO['app']}_{p[0]['nome']}", app=PROPRIO) for p in self.proprias if len(p) < 3 or p[2]()]
         return out
 
     def instrucoes(self):
@@ -157,7 +190,7 @@ class Ferramentas:
         else:
             anexo = None
         if f["app"]["app"] == PROPRIO["app"]:
-            faz = next((fn for d, fn in self.proprias if d["nome"] == f["nome"]), None)
+            faz = next((p[1] for p in self.proprias if p[0]["nome"] == f["nome"]), None)
             try:
                 return (faz(args, pessoa), False) if faz else ("Ferramenta desconhecida.", True)
             except ValueError as e:

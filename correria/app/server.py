@@ -771,12 +771,17 @@ BACKUP_F = {"nome": "fazer_backup", "titulo": "Fazer backup do CorrerIA", "grava
                          "as conversas e as rondas). Restaurar, importar e começar do zero, só pela tela."}
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
                                youtube=lambda: (YT, ler_config()["youtube_chave"], agora_iso()) if youtube_ligado() else None,
-                               proprias=[(RONDAS_F, lambda args, pessoa: texto_rondas(pessoa)), (LEMBRANCAS_F, lambda args, pessoa: texto_lembrancas(args.get("busca"))),
-                                         (ESQUECER_F, lambda args, pessoa: esquecer_frase(args.get("frase"))),
-                                         (QUADRO_F, lambda args, pessoa: quadro_texto()), (MUDAR_QUADRO_F, lambda args, pessoa: quadro_mudar(args)),
+                               # 1.121.0: o terceiro item diz se a ferramenta aparece agora (a IA e o MCP só veem o que está ligado;
+                               # as Opções e o Backup sempre, para a pessoa poder ligar de novo)
+                               proprias=[(RONDAS_F, lambda args, pessoa: texto_rondas(pessoa), lambda: rondas_ligadas()),
+                                         (LEMBRANCAS_F, lambda args, pessoa: texto_lembrancas(args.get("busca")), lambda: ler_config()["ia_on"]),
+                                         (ESQUECER_F, lambda args, pessoa: esquecer_frase(args.get("frase")), lambda: ler_config()["ia_on"]),
+                                         (QUADRO_F, lambda args, pessoa: quadro_texto(), lambda: ler_config()["quadros_on"]),
+                                         (MUDAR_QUADRO_F, lambda args, pessoa: quadro_mudar(args), lambda: ler_config()["quadros_on"]),
                                          (OPCOES_F, lambda args, pessoa: texto_opcoes()), (MUDAR_OPCOES_F, lambda args, pessoa: mudar_opcoes(args)),
-                                         (ETAPAS_F, lambda args, pessoa: texto_etapas_prontas(args)), (VER_RONDA_F, lambda args, pessoa: texto_ver_ronda(args.get("ronda"))),
-                                         (EDITAR_RONDA_F, lambda args, pessoa: editar_ronda(args)),
+                                         (ETAPAS_F, lambda args, pessoa: texto_etapas_prontas(args), lambda: rondas_ligadas()),
+                                         (VER_RONDA_F, lambda args, pessoa: texto_ver_ronda(args.get("ronda")), lambda: rondas_ligadas()),
+                                         (EDITAR_RONDA_F, lambda args, pessoa: editar_ronda(args), lambda: rondas_ligadas()),
                                          (BACKUP_F, lambda args, pessoa: f"Backup salvo em share/correria/backups/{fazer_backup()}.")])  # o APPS de agora (os testes trocam)
 SIM_RE = re.compile(r"^\s*(sim|s|ss|pode|pode sim|pode fazer|ok|okay|confirmo|confirma|confirmado|isso|isso mesmo|manda|faz|faça|beleza|blz|certo|claro|bora|fechado)\s*[.!]*\s*$", re.I)
 NAO_RE = re.compile(r"^\s*(n|nao|não|cancela|cancelar|deixa|deixa pra l[aá]|esquece|nada)\b", re.I)
@@ -1428,6 +1433,9 @@ def tratar(m, nome_perfil, c):
         except whatsapp.ErroWhatsApp:
             pass  # sem os tracinhos azuis: a resposta vai do mesmo jeito
         tipo = m.get("type")
+        if not c["ia_on"]:  # 1.121.0: sem a IA, nem o áudio vai para a fala para texto, nem a foto e o PDF para a IA de um app
+            registrar("recebida", pessoa["nome"], texto if texto is not None else f"[{tipo}]")
+            return enviar(wa, de, pessoa, IA_DESLIGADA, {"app": "_ia", "nome": "CorrerIA"})
         if tipo in ("image", "document"):
             return tratar_anexo(wa, m, de, pessoa)
         if tipo == "audio":
@@ -2233,6 +2241,7 @@ def estado():
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos(),
+                       placar_off=quadro_desligado("placar"),  # 1.121.0: as Recompensas desligadas na CronologIA
                        proprios=sorted(quadro.VIS)),  # 1.97.0: os quadros com desenho próprio
         # 1.19.0: as rondas: o prazo do aviso, os cômodos atrasados (conferidos de hora em hora) e as últimas 30 do histórico
         "rondas": {"ligado": rondas_ligadas(c), "escolha": c["rondas_on"], "avisar_dias": c["ronda_dias"], "prazos": c["ronda_prazos"], "hora": c["ronda_hora"], "para": c["ronda_para"], "celular": c["ronda_aviso"],
@@ -3032,6 +3041,9 @@ def tempo_previsao(est):
 def _quadro_de(q, est, mapa, todas=False):
     """As páginas das listas ligadas (todas: também com o quadro da Tela cheia desligado, para os Gráficos). A Energia do
     Home Assistant, a previsão do tempo e o agora dos apps (1.68.0) só são lidos quando alguma lista ligada usa."""
+    # 1.121.0: a lista de um recurso desligado no app fica guardada, mas não vira página
+    lista_apps = APPS.lista()
+    q = dict(q, listas=[dict(l, ligada=False) if l["ligada"] and quadro_desligado(l.get("pronta"), lista_apps) else l for l in q["listas"]])
     ligadas = [l for l in q["listas"] if l["ligada"]]
     usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
     dos_apps = usa(*[m[0] for m in quadro.MODELOS if m[3] and m[0] not in quadro.EXTRAS])
@@ -3234,12 +3246,20 @@ def quadro_rondas():
     return list(ESTADO.get("rondas_atrasadas") or []) if rondas_ligadas() else None
 
 
+def quadro_desligado(tipo, lista=None):
+    """1.121.0: o quadro pronto cujo recurso está desligado no app (quadro.SO_COM e o recursos do correria.json)."""
+    return not apps.recurso_ligado(APPS.lista() if lista is None else lista, quadro.SO_COM.get(tipo, ""))
+
+
 def quadro_extras(tipos):
     """{"<app>:<ferramenta>": texto} das ferramentas dos quadros prontos de tipos (quadro.EXTRAS), dos apps ligados aqui."""
     if not TOKEN and DEV:
         return QUADRO_EXTRAS_EXEMPLO
-    por_app, out = {a["app"]: a for a in APPS.lista()}, {}
+    lista = APPS.lista()
+    por_app, out = {a["app"]: a for a in lista}, {}
     for t in tipos:
+        if quadro_desligado(t, lista):  # 1.121.0: nada pergunta ao app sobre o que está desligado lá
+            continue
         for e in quadro.EXTRAS.get(t, ()):
             # 1.79.0: o quarto item é o nome do guardado (a mesma ferramenta com outros argumentos, como a agenda de amanhã)
             app, nome, args = e[:3]
@@ -3259,10 +3279,18 @@ def quadro_extras(tipos):
 
 
 def quadro_modelos():
-    """1.68.0: o catálogo dos quadros prontos para a tela: [{tipo, nome, sub, app, disponivel}] (o do app, com ele ligado aqui)."""
-    ligados = {a["app"] for a in APPS.lista()}
-    return [{"tipo": t, "nome": n, "sub": sub, "app": app, "disponivel": not app or app in ligados or (DEV and not TOKEN)}
-            for t, n, sub, app in quadro.MODELOS]
+    """1.68.0: o catálogo dos quadros prontos para a tela: [{tipo, nome, sub, app, disponivel}] (o do app, com ele ligado aqui).
+    1.121.0: porque, quando não está disponível: «App desligado» (o app sem o CorrerIA ligado) ou «Desligado no <app>» (o
+    recurso do quadro desligado lá); a lista que já estava no quadro fica, com o porquê no lugar da linha de baixo."""
+    lista = APPS.lista()
+    ligados, nomes, out = {a["app"] for a in lista}, {k: n for k, n, _ in apps.FAMILIA}, []
+    for t, n, sub, app in quadro.MODELOS:
+        sem_app = bool(app) and app not in ligados and not (DEV and not TOKEN)
+        desligado = not sem_app and quadro_desligado(t, lista)
+        out.append({"tipo": t, "nome": n, "sub": sub, "app": app, "disponivel": not sem_app and not desligado,
+                    "porque": f"App desligado: o {nomes.get(app, app)} sem o CorrerIA ligado." if sem_app
+                    else f"Desligado no {nomes.get(app, app)}." if desligado else ""})
+    return out
 
 
 def quadro_paginas():
@@ -3290,7 +3318,7 @@ def quadro_texto():
     q = ler_config()["quadro"]
     dos_apps = any(l.get("pronta") in quadro.MODELO and quadro.MODELO[l["pronta"]][3] for l in q["listas"])
     return quadro.texto(q, est, mapa, quadro_energia(est), tempo_previsao(est), quadro_apps() if dos_apps else None,
-                        {a["app"] for a in APPS.lista()})
+                        {a["app"] for a in APPS.lista()}, {t for t in quadro.SO_COM if quadro_desligado(t)})
 
 
 # 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da tela
@@ -3385,6 +3413,8 @@ def agora_apps(pessoa, placar=False, so=None):
         if v is not None:
             apps_.append({"app": a["app"], "nome": a["nome"], **v, **({"abrir": apps.painel_de(a)} if apps.painel_de(a) else {})})
     do_agora = res.get(("cronologia", "agora"))
+    if quadro_desligado("placar"):  # 1.121.0: as Recompensas desligadas na CronologIA, sem placar
+        return apps_, None
     return apps_, limpar_placar(do_agora.get("placar") if isinstance(do_agora, dict) else res.get(("cronologia", "placar")))
 
 

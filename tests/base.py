@@ -167,8 +167,9 @@ class AppFalso(ServidorFalso):
             return 404, {"erro": f"Ferramenta desconhecida: {c['nome']}."}
         self.rotas["/api/integracao/ferramentas"] = rota
 
-    def publicar(self, share, app="gerencia", rota=None):
+    def publicar(self, share, app="gerencia", rota=None, recursos=None):
         os.makedirs(os.path.join(share, app), exist_ok=True)
         with open(os.path.join(share, app, "correria.json"), "w", encoding="utf-8") as f:
             json.dump({"app": app, "nome": self.nome, "assunto": "um assunto", "url": self.url, "chave": self.chave, "versao": "9.9.9",
-                       "ferramentas": "/api/integracao/ferramentas", **({"rota": rota} if rota else {})}, f)
+                       "ferramentas": "/api/integracao/ferramentas", **({"rota": rota} if rota else {}),
+                       **({"recursos": recursos} if recursos is not None else {})}, f)  # 1.121.0

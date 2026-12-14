@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.121.0
+
+- O que você desliga num app some do CorrerIA também: as ferramentas que a IA usa (aqui e no conector MCP), as etapas das rondas, os quadros prontos e o placar. Por exemplo, com as **Recompensas** desligadas na CronologIA, saem o placar, o prêmio e as etapas deles; com os **Jogos** desligados no OdisseIA, sai o **Quero jogar**. Vale com cada app na versão que avisa o que está ligado; numa versão de antes, tudo continua como era.
+- Um quadro que já estava em **Mais › Quadros** fica guardado e diz por quê: «App desligado» ou «Desligado no OdisseIA». Ligado de novo, ele volta.
+- Com a **IA** desligada, o áudio e as fotos e PDFs que chegam pelo WhatsApp não vão mais para a IA: a resposta diz que a IA está desligada.
+- A IA e o conector MCP só veem as **Rondas**, os **Quadros** e a **Memória da IA** com a chave de cada um ligada. As **Opções** continuam, para você pedir para ligar de novo.
+
 ## 1.120.0
 
 - **YouTube na Tela cheia**: o botão **YouTube** abre o YouTube no mesmo lugar da Conversa. Cole o link (de um vídeo, de um Shorts ou de uma playlist) ou, com a chave grátis do YouTube, procure pelo nome; os vídeos abertos ficam em **Recentes**. É o player normal do YouTube, com a conta do Google do navegador da TV. Liga em **Configurações › Opções › Tela cheia › YouTube**; a chave fica em **Configurações › Integrações › YouTube** (o **Saiba mais** ensina a pegar).

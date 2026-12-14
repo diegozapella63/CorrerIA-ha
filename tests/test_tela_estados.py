@@ -2085,6 +2085,37 @@ class EditorDoQuadroComPouco(Base):
         self.pg.click('[data-a="janela-fechar"]')
         self.pg.wait_for_selector("#janela", state="detached")
 
+    def test_1_121_o_quadro_do_que_esta_desligado_diz_por_que(self):
+        """1.121.0 (o dono: "Revisar se as configurações de cada app ativam e desativam tudo relacionado a ela em todos os
+        apps"): a lista de um quadro pronto cujo recurso está desligado no app (os Jogos do OdisseIA), ou cujo app está
+        desligado aqui, fica em Mais › Quadros e diz por quê no lugar da linha de baixo; o Placar, com as Recompensas
+        desligadas na CronologIA, também. No Novo quadro, o botão apagado diz o mesmo."""
+        def antes(pg):
+            def mudar(e):
+                q = e["quadro"]
+                q["modelos"] = [{"tipo": "quero_jogar", "nome": "Quero jogar", "sub": "Os jogos da lista da casa.", "app": "odisseia",
+                                 "disponivel": False, "porque": "Desligado no OdisseIA."},
+                                {"tipo": "saldo", "nome": "Saldo e mês", "sub": "O saldo de hoje.", "app": "gerencia",
+                                 "disponivel": False, "porque": "App desligado: o GerencIA sem o CorrerIA ligado."},
+                                {"tipo": "quero_ler", "nome": "Quero ler", "sub": "Os livros da lista da casa.", "app": "odisseia",
+                                 "disponivel": True, "porque": ""}]
+                q["placar_off"] = True
+                base = next(l for l in q["listas"] if l.get("pronta") == "tempo")
+                q["listas"] = q["listas"] + [dict(base, id="quero_jogar", nome="Quero jogar", pronta="quero_jogar", sensores=[]),
+                                             dict(base, id="quero_ler", nome="Quero ler", pronta="quero_ler", sensores=[])]
+                e["apps"] = (e.get("apps") or []) + [{"app": "cronologia", "nome": "CronologIA", "assunto": "agenda", "ferramentas": True}]
+            self.trocar("**/api/estado", mudar, pg)
+        self.abrir(antes=antes)
+        self.quadros()
+        self.ve('[data-qd="quero_jogar"] .qd-porque', "Desligado no OdisseIA.")
+        self.ve('[data-qd="placar"] .qd-porque', "Desligado na CronologIA.")
+        self.assertEqual(self.pg.locator('[data-qd="quero_ler"] .qd-porque').count(), 0, "o ligado fica com a linha de sempre")
+        self.ve('[data-qd="quero_ler"]', "Os livros da lista da casa.")
+        self.pg.click('[data-aqui="qd-nova"]')
+        self.pg.wait_for_selector("#qd-editor #qd-pronto")
+        self.assertTrue(self.pg.is_disabled('[data-a="qd-modelo"][data-v="saldo"]'))
+        self.ve('[data-a="qd-modelo"][data-v="saldo"]', "App desligado: o GerencIA sem o CorrerIA ligado.")
+
 
 
 class MicrofoneSemNome(Base):

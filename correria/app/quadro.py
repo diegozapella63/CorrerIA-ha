@@ -139,6 +139,13 @@ MODELOS = (
     ("contas_hoje", "Contas de hoje e amanhã", "As contas atrasadas e as que vencem hoje ou amanhã.", "gerencia"),
 )
 MODELO = {m[0]: m for m in MODELOS}
+# 1.121.0: o recurso do app de que cada quadro pronto depende (o recursos do correria.json): desligado no app, o quadro fica
+# indisponível no Novo quadro, sai dos Gráficos e da Tela cheia e não pergunta nada ao app; sem dizer, vale
+SO_COM = {"promocoes": "economia.online", "cupons": "economia.online", "combustivel": "economia.postos",
+          "quero_jogar": "odisseia.jogos", "quero_ler": "odisseia.livros", "episodios": "odisseia.series", "continuar": "odisseia.series",
+          "remedios": "cronologia.remedios", "manutencoes": "cronologia.manutencao", "placar": "cronologia.recompensas",
+          "beneficios": "gerencia.beneficios", "milhas": "gerencia.beneficios", "metas": "gerencia.beneficios", "horas": "gerencia.horas",
+          "por_pessoa": "resolvia.responsaveis"}
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
 FILTRO = {
     "remedios": (lambda l: l.get("tipo") == "remedio", "Nenhum remédio agora"),
@@ -1678,14 +1685,15 @@ def sensores(estados, busca="", mapa=None, limite=40, potencia=False):
     return out[:limite]
 
 
-def modelos_texto(q, apps_ligados=None):
-    """1.68.0: os quadros prontos que ainda dá para adicionar (para a IA): o nome e o que mostra; os dos apps, só com o app ligado."""
+def modelos_texto(q, apps_ligados=None, desligados=()):
+    """1.68.0: os quadros prontos que ainda dá para adicionar (para a IA): o nome e o que mostra; os dos apps, só com o app ligado.
+    1.121.0: desligados, os tipos cujo recurso está desligado no app (SO_COM), também ficam de fora."""
     tem = {l.get("pronta") for l in limpar(q)["listas"]}
-    livres = [m for m in MODELOS if m[0] not in tem and (not m[3] or apps_ligados is None or m[3] in apps_ligados)]
+    livres = [m for m in MODELOS if m[0] not in tem and m[0] not in desligados and (not m[3] or apps_ligados is None or m[3] in apps_ligados)]
     return "Quadros prontos para adicionar (correria_mudar_quadro com lista = o nome): " +"; ".join(f"{m[1]} ({m[2]})" for m in livres) if livres else ""
 
 
-def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_ligados=None):
+def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_ligados=None, desligados=()):
     """Para a IA (correria_quadro): as listas, ligadas ou não, com os sensores e os valores de agora."""
     q = limpar(q)
     pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia, previsao, apps)}
@@ -1710,7 +1718,7 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
                 "a CronologIA desenha, só na Tela cheia" if l.get("pronta") in FIXOS else \
                 "; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"
             out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")
-    livres = modelos_texto(q, apps_ligados)
+    livres = modelos_texto(q, apps_ligados, desligados)
     return "\n".join(out + ([livres] if livres else []))
 
 

@@ -16,6 +16,8 @@ import re
 import secrets
 import urllib.parse
 
+import apps as A
+
 FIM = ("Não mude nada agora: só leia e conte. Responda assim: primeiro uma linha só com «TOTAL: N» (N é o número do que você achou "
        "para esta etapa; 0 se não há nada); depois uma frase curta com o total; depois, se houver itens, um por linha, "
        "cada linha começando com «- » (no máximo 6); nada mais (não diga para seguir nem para tocar em nada, e não repita o nome do cômodo: a tela já mostra). NÃO faça pergunta nenhuma: o app escreve a pergunta «{pergunta}» logo abaixo.")
@@ -165,7 +167,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     _e("remedios", "Remédios", "Conferir", "cronologia", "CronologIA", "cronologia_cadastros", "Algum remédio mudou?",
        "Use cronologia_cadastros e conte só os remédios (o nome, a dose e a repetição de cada um).", se_tem=True),
     _e("placar", "Placar", "Pontos", "cronologia", "CronologIA", "cronologia_placar", "Quer dar pontos a alguém?",
-       "Use cronologia_placar e conte o placar do período (cada pessoa e os pontos)."),
+       "Use cronologia_placar e conte o placar do período (cada pessoa e os pontos).", so_com="cronologia.recompensas"),
     _e("cupons", "Ofertas", "Cupons", "economia", "EconomIA", "economia_cupons", "Quer usar algum desses cupons?",
        "Use economia_cupons e conte até 5 cupons válidos (a loja, o código e a validade).", se_tem=True),
     _e("blocos", "Anotações", "Blocos", "memoria", "MemorIA", "memoria_resumo", "Quer anotar algo em algum bloco?",
@@ -230,13 +232,17 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     _e("faturas_email", "Faturas", "Faturas do e-mail", "gerencia", "GerencIA", "gerencia_faturas_do_email", "Quer lançar alguma dessas faturas?",
        "Use gerencia_faturas_do_email e conte as faturas e as contas que esperam a conferência (de quem é, o total e quando chegou).", se_tem=True),
     _e("beneficios", "Benefícios", "Usados", "gerencia", "GerencIA", "gerencia_beneficios", "Usou algum desses benefícios?",
-       "Use gerencia_beneficios e conte os benefícios (sem as milhas) com o que sobra no período de cada um e quando renova (até 8).", se_tem=True),
+       "Use gerencia_beneficios e conte os benefícios (sem as milhas) com o que sobra no período de cada um e quando renova (até 8).", se_tem=True,
+       so_com="gerencia.beneficios"),
     _e("milhas", "Milhas", "Saldo", "gerencia", "GerencIA", "gerencia_beneficios", "O saldo das milhas está certo?",
-       "Use gerencia_beneficios e conte só as milhas: o programa, de quem é, o saldo de hoje e o que vence nos próximos 90 dias.", se_tem=True),
+       "Use gerencia_beneficios e conte só as milhas: o programa, de quem é, o saldo de hoje e o que vence nos próximos 90 dias.", se_tem=True,
+       so_com="gerencia.beneficios"),
     _e("oportunidades", "Investimentos", "Oportunidades", "gerencia", "GerencIA", "gerencia_oportunidades", "Quer aproveitar alguma dessas oportunidades?",
-       "Use gerencia_oportunidades e conte as oportunidades de investimento (o que é, a taxa e por que vale; até 5; sem as assinaturas).", se_tem=True),
+       "Use gerencia_oportunidades e conte as oportunidades de investimento (o que é, a taxa e por que vale; até 5; sem as assinaturas).", se_tem=True,
+       so_com="gerencia.oportunidades"),
     _e("assinaturas", "Assinaturas", "Em promoção", "gerencia", "GerencIA", "gerencia_oportunidades", "Quer mudar de plano em alguma dessas assinaturas?",
-       "Use gerencia_oportunidades e conte só as assinaturas em promoção (o serviço, o preço e até quando).", se_tem=True),
+       "Use gerencia_oportunidades e conte só as assinaturas em promoção (o serviço, o preço e até quando).", se_tem=True,
+       so_com="gerencia.promocoes"),
     _e("contas_viagem", "Contas", "Contas do período", "gerencia", "GerencIA", "gerencia_marcar_pago", "Quer pagar alguma dessas contas antes de viajar?",
        "Use gerencia_contas_a_pagar dos próximos 30 dias e conte as contas (o nome, o valor e o dia).", se_tem=True),
     _e("avaliar", "Consumíveis", "Avaliação", "inventario", "InventarIA", "inventario_avaliar", "Quer a avaliação de algum desses consumíveis?",
@@ -331,10 +337,10 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        pedido_sem_filtro=" do cômodo «{onde}» (o campo comodo)", se_tem=True, tambem=("cronologia_cadastros", "inventario_buscar_itens")),
     _e("premio", "Prêmio", "Do período", "cronologia", "CronologIA", "cronologia_definir_premio", "Qual vai ser o prêmio do placar?",
        "Use cronologia_placar e diga o prêmio deste período (quem vencer ganha o quê) e o do próximo, se já tiver. O TOTAL é 1 se este período ainda não tem prêmio e 0 se já tem.",
-       se_tem=True, tambem=("cronologia_placar",)),
+       se_tem=True, tambem=("cronologia_placar",), so_com="cronologia.recompensas"),
     _e("premio_entregue", "Entrega", "Prêmio entregue", "cronologia", "CronologIA", "cronologia_premio_entregue", "O prêmio já foi entregue?",
        "Use cronologia_placar e conte os períodos anteriores com vencedor e prêmio ainda não entregue (quem venceu, o prêmio e o período). O TOTAL é o desses.",
-       se_tem=True, tambem=("cronologia_placar",)),
+       se_tem=True, tambem=("cronologia_placar",), so_com="cronologia.recompensas"),
     # 1.40.0 (o dono, às etapas que faltavam: "pode seguir neles"): com o casa_historico daqui, o gerencia_dicas (GerencIA
     # 1.95.0) e o inventario_conferir_novidades (InventarIA 1.112.0); cada uma no seu grupo, para o TOTAL 0 de outra não a tirar
     _e("repor_sozinho", "Repor sozinho", "Fora da reposição", "economia", "EconomIA", "economia_repor", "Quer que o EconomIA lembre de repor algum desses?",
@@ -369,7 +375,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "Use gerencia_projecao com meses 12 e conte quanto há hoje e quanto os investimentos viram em um ano (o TOTAL é o dos investimentos).", se_tem=True),
     _e("promocao", "Preços bons", "Promoção de verdade", "economia", "EconomIA", "economia_historico_precos", "Quer aproveitar algum desses preços?",
        "Use economia_historico_precos sem produto e conte só os itens da lista que estão abaixo da média hoje (o preço, a loja e a média; até 8; "
-       "o TOTAL é só o dos que estão abaixo da média).", se_tem=True),
+       "o TOTAL é só o dos que estão abaixo da média).", se_tem=True, so_com="economia.online"),
     _e("precos_hoje", "Busca", "Preços de hoje", "economia", "EconomIA", "economia_buscar_agora", "Quer que eu busque os preços agora?",
        "Use economia_lista e diga quantos itens há na lista e quantos estão sem preço (o TOTAL é o dos itens da lista).", se_tem=True, tambem=("economia_lista",)),
     _e("memoria_ia", "Memória", "Memória da IA", "correria", "CorrerIA", "correria_esquecer", "Alguma dessas frases não vale mais?",
@@ -748,7 +754,8 @@ def disponiveis(ferr, pessoa=None, de_antes=()):
     todas = ferr.todas()
     ids = {f["id"] for f in todas}
     inv = _resumo_inventario(ferr, todas, pessoa)
-    ligado = opcoes(inv) | opcoes_apps(ferr)
+    lista = getattr(getattr(ferr, "apps", None), "lista", list)()
+    ligado = com_recursos(opcoes(inv) | opcoes_apps(ferr), lista)
     comodos = [str(c.get("nome")) for c in inv.get("comodos") or [] if isinstance(c, dict) and c.get("nome")][:60]
     if comodos:
         _COMODOS = comodos
@@ -756,7 +763,7 @@ def disponiveis(ferr, pessoa=None, de_antes=()):
         comodos = _COMODOS or list(dict.fromkeys(str(n) for n in de_antes if n))[:60]
     out = []
     for rid, r in RONDAS.items():
-        etapas = [e for e in r["etapas"] if all(f in ids for f in precisa_todas(e)) and (not e.get("so_com") or e["so_com"] in ligado)]
+        etapas = [e for e in r["etapas"] if all(f in ids for f in precisa_todas(e)) and vale(e.get("so_com"), ligado, lista)]
         if etapas and any(e["app"] != "correria" for e in etapas):  # 1.41.0: só com a etapa daqui (a Memória da IA), a ronda não aparece
             onde = comodos if r["onde"] else []
             out.append({"id": rid, "nome": r["nome"], "resumo": r["resumo"],
@@ -780,6 +787,32 @@ def opcoes_apps(ferr):
     lista = getattr(getattr(ferr, "apps", None), "lista", list)()
     return {"horas"} if any(a.get("app") == "gerencia" and a.get("ferramentas") and any(n.get("tipo") == "horas" for n in a.get("novos") or [])
                             for a in lista) else set()
+
+
+# 1.121.0: as opções de antes (o resumo do InventarIA e os novos do GerencIA) e o recurso de cada app que diz a mesma coisa;
+# o app que manda o recursos manda; o de antes, sem o mapa, fica como era
+RECURSO_DE = {"consumiveis": "inventario.consumiveis", "consumiveis_por_comodo": "inventario.consumiveis", "bens": "inventario.bens",
+              "novidades": "inventario.novidades", "horas": "gerencia.horas"}
+
+
+def com_recursos(ligado, lista):
+    """As opções de antes com o recursos dos apps por cima: true liga, false desliga, sem dizer fica como estava (o
+    consumiveis_por_comodo só sai com os consumíveis desligados; quem liga ele é o InventarIA)."""
+    out = set(ligado)
+    for k, chave in RECURSO_DE.items():
+        v = A.recurso(lista, chave)
+        if v is False:
+            out.discard(k)
+        elif v is True and k != "consumiveis_por_comodo":
+            out.add(k)
+    return out
+
+
+def vale(so_com, ligado, lista):
+    """A etapa vale agora? so_com «app.id» (1.121.0): só o false do app desliga; o nome curto de antes: o que está em ligado."""
+    if not so_com:
+        return True
+    return A.recurso_ligado(lista, so_com) if "." in so_com else so_com in ligado
 
 
 def etapa_de(rid, eid):

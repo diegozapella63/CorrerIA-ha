@@ -1148,7 +1148,7 @@ class TestComFerramentas(Base):
         self.assertEqual([x["texto"] for x in S.lembrancas()], ["Creme é sempre Higiene"])
         S.lembrar("Outra frase qualquer")
         self.assertEqual(S.esquecer_frase("2"), "Apagada da Memória da IA: «Outra frase qualquer».")
-        nomes = {d["nome"]: (d["grava"], d["apaga"]) for d, _ in S.FERR.proprias}
+        nomes = {d["nome"]: (d["grava"], d["apaga"]) for d, *_ in S.FERR.proprias}
         self.assertEqual((nomes["lembrancas"], nomes["esquecer"]), ((False, False), (True, True)))
         # outro app escreveu no mesmo arquivo: aparece aqui
         M.lembrar("O café é sempre o da marca azul", "EconomIA", arquivo=S.MEMORIA_ARQ)
@@ -1513,6 +1513,10 @@ class TestMcpHttp(Base):
         st, r = self.mcp(tok, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "claude"}})
         self.assertEqual((st, r["result"]["serverInfo"]["name"]), (200, "correria"))
         self.assertEqual(self.mcp(tok, "notifications/initialized", mid=None)[0], 202)
+        st, r = self.mcp(tok, "tools/list")
+        # 1.121.0: as Rondas e os Quadros começam desligados: as ferramentas deles só aparecem com a chave ligada
+        self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_lembrancas", "correria_esquecer", "correria_opcoes", "correria_mudar_opcoes", "correria_fazer_backup"])
+        S.salvar_config({"rondas_on": True, "quadros_on": True})
         st, r = self.mcp(tok, "tools/list")
         self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_rondas", "correria_lembrancas", "correria_esquecer", "correria_quadro", "correria_mudar_quadro", "correria_opcoes", "correria_mudar_opcoes", "correria_etapas_prontas", "correria_ver_ronda", "correria_editar_ronda", "correria_fazer_backup"])
         st, r = self.mcp(tok, "tools/call", {"name": "gerencia_lancar", "arguments": {"descricao": "Feira", "valor": 12}})
