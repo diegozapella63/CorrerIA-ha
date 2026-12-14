@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.134.0
+
+- **Escolher as ferramentas pelo sentido (a pergunta vai ao Google)** (Configurações › Integrações › IA, com a chave do Gemini e a IA do Home Assistant respondendo): junta às ferramentas da pergunta as 12 de sentido mais perto, pelo Gemini. De início, ligada só se a IA do Home Assistant que conversa já é do Google. Sem resposta em 3 segundos, a pergunta vai sem elas.
+
 ## 1.133.0
 
 - **Gemini direto** na Conversa (Configurações › Integrações › IA › **Quem responde na Conversa**), com a chave do Gemini. Vale para a Conversa e para o WhatsApp; se o Gemini falhar, aquela mensagem vai pela IA do Home Assistant.

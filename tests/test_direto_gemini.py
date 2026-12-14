@@ -286,5 +286,68 @@ class TestServidor(unittest.TestCase):
         self.assertTrue(m.sentido.esperar)
 
 
+class TestSentidoNaIADoHomeAssistant(Base):
+    """1.134.0: na IA do Home Assistant, com a chave do Gemini e a chave «Escolher as ferramentas pelo sentido» ligada, as
+    ferramentas do sentido se juntam às do escopo; sem os vetores, o escopo sozinho (e eles vêm em segundo plano)."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(E, "CABE_TUDO", 0)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def pedidos(self, sentido=None):
+        vistos = []
+        ag = I.Agente(self.ferr, lambda instr: vistos.append(instr) or {"chamar": [], "resposta": "Ok."}, print)
+        ag.responder([{"papel": "eu", "texto": "acha a padaria"}], ANA, canal="correria", cliente="CorrerIA", agora=AGORA, sentido=sentido)
+        return vistos
+
+    def test_a_ia_do_home_assistant_recebe_as_do_sentido(self):
+        srv = self.google()
+        self.sentido().documentos(self.ferr.todas())  # os vetores já guardados
+        s = self.sentido(timeout=3, esperar=False)
+        self.assertIn("gerencia_procurar", self.pedidos(s)[0])
+        self.assertNotIn("gerencia_procurar", self.pedidos()[0])
+        self.assertTrue(any("ferramentas pelo sentido: " in x and "letras" in x for x in self.logs))
+        self.assertEqual(srv.vetores[-1][0][0], "RETRIEVAL_QUERY")
+
+
+class TestServidorSentido(unittest.TestCase):
+    def setUp(self):
+        self.antes = S.ler_config()
+        self.addCleanup(lambda: S.gravar_config(self.antes))
+
+    def test_o_padrao_segue_o_google_da_conversa(self):
+        S.salvar_config({"gemini_chave": "", "conversa_ia": "ha"})
+        self.assertEqual(S.estado()["conversa_ia"]["sentido"], {"pode": False, "ligado": False})
+        self.assertIsNone(S.sentido_ha(S.ler_config()))
+        S.salvar_config({"gemini_chave": GEMINI})
+        self.assertIsNone(S.ler_config()["sentido"])
+        with mock.patch.object(S, "nome_da_ia", return_value="Google AI Task"):
+            self.assertTrue(S.sentido_ligado(S.ler_config()))
+            s = S.sentido_ha(S.ler_config())
+            self.assertEqual((type(s), s.timeout, s.esperar), (D.Sentido, 3, False))
+        with mock.patch.object(S, "nome_da_ia", return_value="Outra IA"):
+            self.assertFalse(S.sentido_ligado(S.ler_config()))
+            S.salvar_config({"sentido": True})
+            self.assertTrue(S.sentido_ligado(S.ler_config()))
+        S.salvar_config({"sentido": False})
+        with mock.patch.object(S, "nome_da_ia", return_value="Google AI Task"):
+            self.assertFalse(S.sentido_ligado(S.ler_config()))
+
+    def test_agente_responder_passa_o_sentido_para_a_ia_do_home_assistant(self):
+        S.salvar_config({"gemini_chave": GEMINI, "sentido": True, "conversa_ia": "ha"})
+        vistos = []
+
+        class Agente:
+            def responder(self, hist, pessoa, canal, cliente, info=None, motor=None, sentido=None, **kw):
+                vistos.append((motor, sentido))
+                return {"resposta": "ok", "pendente": [], "apps": []}
+        with mock.patch.object(S, "AGENTE", Agente()):
+            S.agente_responder([{"papel": "eu", "texto": "oi"}], ANA, "correria", "CorrerIA", {})
+        self.assertIsNone(vistos[0][0])
+        self.assertIsInstance(vistos[0][1], D.Sentido)
+
+
 if __name__ == "__main__":
     unittest.main()

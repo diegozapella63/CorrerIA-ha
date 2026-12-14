@@ -253,6 +253,7 @@ def ler_config():
            # 1.132.0 (o dono: «Claude direto e Gemini direto»): quem responde na Conversa (a da tela e a do WhatsApp): a IA do
            # Home Assistant (ha, de início) ou o Claude direto, com a chave daqui
            "conversa_ia": c["conversa_ia"] if c.get("conversa_ia") in QUEM_RESPONDE else "ha",
+           "sentido": c["sentido"] if isinstance(c.get("sentido"), bool) else None,  # 1.134.0: None = o padrão (usa_google)
            # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
@@ -465,6 +466,8 @@ def salvar_config(corpo):
             c["conversa_ia"] = q
         if "central_apps" in corpo:
             c["central_apps"] = corpo.get("central_apps") is not False
+        if "sentido" in corpo:  # 1.134.0: escolher as ferramentas pelo sentido (a pergunta vai ao Google)
+            c["sentido"] = corpo.get("sentido") is True
         if "central_limites" in corpo:
             novos = corpo.get("central_limites") if isinstance(corpo.get("central_limites"), dict) else {}
             if any(k not in central.LIMITES_OPCOES or v not in central.LIMITES_OPCOES[k] for k, v in novos.items()):
@@ -1509,6 +1512,23 @@ def motor_conversa(canal, c=None):
     return None
 
 
+def usa_google(c):
+    """1.134.0: a Conversa já usa o Google (a IA do Home Assistant que conversa é do Google ou do Gemini)."""
+    return bool(re.search(r"google|gemini", f"{c['ia_entidade']} {nome_da_ia(c)}", re.I))
+
+
+def sentido_ligado(c):
+    """1.134.0: as ferramentas pelo sentido na IA do Home Assistant: só com a chave do Gemini; de início, só se a Conversa
+    já usa o Google."""
+    return bool(c["gemini_chave"]) and (c["sentido"] if c["sentido"] is not None else usa_google(c))
+
+
+def sentido_ha(c):
+    """O Sentido do caminho da IA do Home Assistant (3 s; os vetores que faltam em segundo plano) ou None."""
+    return (direto.Sentido(c["gemini_chave"], VETORES_ARQ, log=log, registrar=registrar_direta, timeout=3, esperar=False)
+            if sentido_ligado(c) else None)
+
+
 def agente_responder(hist, pessoa, canal, cliente, info, **kw):
     """1.132.0: a pergunta pelo motor escolhido; se ele falhar (a rede, o provedor depois das tentativas, a chave), a mesma
     mensagem vai pela IA do Home Assistant, com uma linha no registro. Nada foi feito antes: o que muda espera o sim, e o
@@ -1522,7 +1542,7 @@ def agente_responder(hist, pessoa, canal, cliente, info, **kw):
         except provedores.ErroProvedor as e:
             log(f"IA: {motor.nome} não respondeu ({e}); esta mensagem vai pela IA do Home Assistant.")
             info.clear()
-    return AGENTE.responder(hist, pessoa, canal, cliente, info=info, **kw)
+    return AGENTE.responder(hist, pessoa, canal, cliente, info=info, sentido=sentido_ha(ler_config()), **kw)
 
 
 def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
@@ -2472,7 +2492,8 @@ def estado():
         "ias": {"lista": ias_ha(), "escolhida": c["ia_entidade"], "pesquisa": c["ia_pesquisa"]},
         # 1.132.0: «Quem responde na Conversa»: as opções (o Claude direto só com a chave dele) e o modelo de cada uma
         "conversa_ia": {"escolhida": quem_responde(c), "opcoes": [{"id": q, "nome": n, **({"modelo": MODELO_NOME[q](c)} if q in MODELO_NOME else {})}
-                                                                for q, n in QUEM_RESPONDE.items() if q == "ha" or c[f"{q}_chave"]]},
+                                                                for q, n in QUEM_RESPONDE.items() if q == "ha" or c[f"{q}_chave"]],
+                        "sentido": {"pode": bool(c["gemini_chave"]), "ligado": sentido_ligado(c)}},  # 1.134.0
         "sensores": {"ligado": c["sensores"], "lista": sensores_validos(c)},
         # 1.5.0: a casa do Home Assistant (o Assist); disponivel: só dentro do Home Assistant
         # 1.46.0: o preço do kWh é o da Conta de luz do GerencIA (kwh_gerencia: o GerencIA está ligado aqui)

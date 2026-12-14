@@ -488,7 +488,7 @@ class Agente:
         return "\n\n".join(partes)
 
     def responder(self, historico, pessoa, canal="whatsapp", cliente="WhatsApp", agora=None, foto="", anexo=None, lido=None, passo=None,
-                  foco=(), info=None, motor=None):
+                  foco=(), info=None, motor=None, sentido=None):
         """motor (1.132.0): o Claude direto (direto.Claude), no lugar da IA do Home Assistant; o erro dele (provedores.ErroProvedor)
         sobe para quem chamou, que manda a mesma mensagem pela IA do Home Assistant.
         passo (1.27.0): passo(texto) conta à tela o que está sendo feito agora («Consultando o InventarIA…»).
@@ -506,7 +506,9 @@ class Agente:
         if self.lembrancas is not None:
             todas = todas + [LEMBRAR]
         # 1.132.0: o motor escolhe (o Claude direto recebe todas: as escondidas ele acha pela busca de ferramentas)
-        esc = (motor.escolher(todas, historico, anexo, foco) if nativo else None) or E.escolher(todas, historico, anexo=anexo, foco=foco)
+        # 1.134.0: na IA do Home Assistant, o sentido (direto.Sentido) junta as ferramentas mais perto da pergunta; erro: o escopo
+        esc = ((motor.escolher(todas, historico, anexo, foco) if nativo else sentido.escolher(todas, historico, anexo, foco) if sentido else None)
+               or E.escolher(todas, historico, anexo=anexo, foco=foco))
         carregados, ids_esc = set(esc["apps"]), set(esc["ids"])
         nomes_app = {f["app"]["app"]: f["app"]["nome"] for f in todas}
         existem = {f["id"] for f in todas}

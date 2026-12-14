@@ -432,6 +432,10 @@
     const Q = e.conversa_ia || {}, QO = Q.opcoes || [], quem = QO.find(o => o.id === Q.escolhida && o.id !== 'ha');
     const selQuem = QO.length > 1 ? `<div class="campo">${rotulo('f-ia-quem', 'spark', 'Quem responde na Conversa')}<select id="f-ia-quem" class="inp" data-ia-quem aria-label="Quem responde na Conversa">
         ${QO.map(o => `<option value="${esc(o.id)}"${o.id === (Q.escolhida || 'ha') ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : '';
+    // 1.134.0: na IA do Home Assistant, com a chave do Gemini: escolher as ferramentas pelo sentido (a pergunta vai ao Google)
+    const SN = Q.sentido || {};
+    const swSentido = SN.pode && !quem ? `<div class="linha-sw" id="ia-sentido"><div>${tituloLinha('gauge', 'Escolher as ferramentas pelo sentido (a pergunta vai ao Google)')}<span>Junta às ferramentas da pergunta as de sentido mais perto, pelo Gemini. Sem resposta em 3 segundos, vai sem elas.</span></div>
+        <button class="sw${SN.ligado ? ' on' : ''}" data-a="ia-sentido" role="switch" aria-checked="${!!SN.ligado}" aria-label="Escolher as ferramentas pelo sentido"></button></div>` : '';
     const stQuem = quem ? `<div class="status"><span><b>Pronta para conversar</b> · ${esc(quem.nome)}${quem.modelo ? `, com o ${esc(quem.modelo)}` : ''}. Se falhar, a mensagem vai pela IA do Home Assistant.</span></div>` : '';
     const opts = (v) => L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
     // 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"): a chave
@@ -442,7 +446,7 @@
     const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas. O conector MCP e a Tela cheia funcionam sem ela.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
-    return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}${selQuem}
+    return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}${selQuem}${swSentido}
       ${L.length ? `<div class="campo">${rotulo('f-ia', 'chat', 'Para conversar')}<select id="f-ia" class="inp" data-ia-ent aria-label="IA para conversar">
         <option value=""${sel ? '' : ' selected'}>Padrão do Home Assistant</option>${opts(sel)}</select></div>
       <div class="campo">${rotulo('f-ia-pesquisa', 'globe', 'Para pesquisar na internet')}<select id="f-ia-pesquisa" class="inp" data-ia-pesq aria-label="IA para pesquisar na internet">
@@ -4066,6 +4070,9 @@
       if (!r) el.disabled = false;
     } else if (a === 'ch-apagar') {
       await acao('central/chave', { provedor: el.dataset.v, chave: '' }, `Chave do ${CH[el.dataset.v].nome} apagada`);
+    } else if (a === 'ia-sentido') {  // 1.134.0
+      const on = !!(((S.e.conversa_ia || {}).sentido || {}).ligado);
+      await acao('config', { sentido: !on }, on ? 'Ferramentas pelas palavras da pergunta' : 'Ferramentas pelo sentido');
     } else if (a === 'central-ligar') {
       const on = !!(S.e.central && S.e.central.apps !== false);
       await acao('config', { central_apps: !on }, on ? 'Os apps não usam mais estas chaves' : 'Os apps podem usar estas chaves');

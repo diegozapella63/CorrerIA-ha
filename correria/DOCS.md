@@ -169,6 +169,12 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   série e telefone saem antes). Na tela, a pesquisa na internet vai pela Busca do Google numa chamada à parte (US$ 14 por
   mil buscas, depois das 5.000 grátis do mês) e as fontes aparecem em links; no WhatsApp, não. Se o Gemini falhar, aquela
   mensagem vai pela IA do Home Assistant.
+- **Escolher as ferramentas pelo sentido (a pergunta vai ao Google)** (1.134.0, no cartão **IA**, com a chave do Gemini e a
+  **IA do Home Assistant** respondendo): o mesmo jeito do Gemini direto de escolher as ferramentas, para a IA do Home
+  Assistant. De início, ligada só se a IA que conversa já é do Google (o nome dela tem Google ou Gemini); desligada, nada
+  vai ao Google. Se o Google não responder em 3 segundos, ou os vetores das ferramentas ainda não estiverem prontos (eles
+  ficam prontos em segundo plano), a pergunta vai só com as ferramentas escolhidas pelas palavras. O registro mostra o
+  tamanho do pedido antes e depois.
 - No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: comparar pelo sentido», «InventarIA: busca com
   fonte», «GerencIA: IA direta (Claude)»), com os tokens e o custo estimado (pela tabela de preços de 2026-11; o Gemini
   3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da Anthropic e do Google AI Studio.

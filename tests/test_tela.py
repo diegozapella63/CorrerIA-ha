@@ -5500,3 +5500,30 @@ def _gemini_na_conversa(self):
 
 
 Tela.test_1_133_gemini_direto_na_conversa = _gemini_na_conversa
+
+
+def _sentido_na_ia_do_ha(self):
+    """1.134.0: com a chave do Gemini e a IA do Home Assistant respondendo, a chave «Escolher as ferramentas pelo sentido
+    (a pergunta vai ao Google)» no cartão IA; de início desligada (a Conversa não usa o Google); com o Gemini direto, some."""
+    from tests import test_central as TC
+    self.publicar_app()
+    self.abrir()
+    self.opcoes()
+    self.pg.wait_for_selector("#ia")
+    self.assertEqual(self.pg.locator("#ia-sentido").count(), 0, "sem a chave do Gemini, sem a chave do sentido")
+    S.salvar_config({"gemini_chave": TC.GEMINI})
+    self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+    self.pg.wait_for_selector('#ia-sentido [data-a="ia-sentido"][aria-checked="false"]')
+    self.assertIn("Escolher as ferramentas pelo sentido (a pergunta vai ao Google)", self.texto("#ia-sentido"))
+    self.pg.click('[data-a="ia-sentido"]')
+    self.aviso("Ferramentas pelo sentido")
+    self.assertTrue(S.ler_config()["sentido"])
+    self.pg.wait_for_selector('#ia-sentido [aria-checked="true"]')
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    self.pg.locator("#ia").screenshot(path=_yt_print("correria-ia-sentido.png"))
+    self.pg.select_option("#f-ia-quem", "gemini")
+    self.aviso("Quem responde na Conversa: Gemini direto")
+    self.pg.wait_for_selector("#ia-sentido", state="detached")
+
+
+Tela.test_1_134_ferramentas_pelo_sentido = _sentido_na_ia_do_ha
