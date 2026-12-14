@@ -26,8 +26,11 @@ _SO_COM = {
                  "oportunidades": "oportunidades", "email": "faturas_do_email lancar_fatura_do_email ignorar_fatura_do_email regra_remetente",
                  "dicas": "dicas dispensar_dica"},
     "economia": {"online": "buscar_agora", "postos": "combustivel", "repor": "repor repor_dias reposicao reposto tirar_da_reposicao"},
-    "inventario": {"consumiveis": "arquivar_consumivel gosto_consumivel substituir_consumivel amados_e_odiados odiar_marca",
-                   "novidades": "novidades conferir_novidades apps_novidades", "valor_hoje": "avaliar avaliar_varios"},
+    # 1.121.1: os nomes do SO_COM do próprio InventarIA (1.179.5); o valor_hoje (a depreciação do GerencIA) não tira ferramenta
+    "inventario": {"consumiveis": "avaliar pareceres avaliar_varios amados_e_odiados comprei substituir_consumivel substituir_por_foto "
+                                  "arquivar_consumivel gosto_consumivel odiar_marca",
+                   "novidades": "novidades conferir_novidades apps_novidades apps_computador",
+                   "ia": "apagar_pesquisa recursos buscar_recursos", "bens": "fipe", "areas": "novo_comodo editar_comodo ordenar_comodos"},
     "odisseia": {"livros": "buscar_livro lendo"},
 }
 SO_COM = {app: {nome: rid for rid, nomes in m.items() for nome in nomes.split()} for app, m in _SO_COM.items()}

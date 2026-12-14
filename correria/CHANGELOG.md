@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.121.1
+
+- Com o **Valor de hoje** desligado no InventarIA, a IA não perde mais o **Avaliar** dos consumíveis: o que cada opção do InventarIA tira agora é o mesmo que o InventarIA diz (os Consumíveis, as Novidades, os Bens, os Itens da casa e a IA dele).
+
 ## 1.121.0
 
 - O que você desliga num app some do CorrerIA também: as ferramentas que a IA usa (aqui e no conector MCP), as etapas das rondas, os quadros prontos e o placar. Por exemplo, com as **Recompensas** desligadas na CronologIA, saem o placar, o prêmio e as etapas deles; com os **Jogos** desligados no OdisseIA, sai o **Quero jogar**. Vale com cada app na versão que avisa o que está ligado; numa versão de antes, tudo continua como era.

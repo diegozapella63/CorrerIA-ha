@@ -74,6 +74,15 @@ class TestFerramentasDosRecursos(unittest.TestCase):
         self.assertEqual(self.ids(), ["cronologia_agenda", "cronologia_placar", "cronologia_dar_pontos", "cronologia_definir_premio",
                                       "cronologia_premio_entregue"], "o ia desligado tira o ler_arquivo (a IA do app)")
 
+    def test_1_121_1_o_inventaria_como_ele_diz(self):
+        """1.121.1 (o agente do InventarIA: o valor_hoje tirava o avaliar): a tabela com os nomes do SO_COM do InventarIA
+        1.179.5. O Valor de hoje desligado não tira nada; os Consumíveis desligados tiram o avaliar e os pareceres."""
+        nomes = ["buscar_itens", "avaliar", "pareceres", "avaliar_varios", "comprei", "fipe", "novo_comodo", "apps_computador", "buscar_recursos"]
+        self.publicar("inventario", "InventarIA", nomes, recursos={"valor_hoje": False})
+        self.assertEqual(self.ids(), [f"inventario_{n}" for n in nomes])
+        self.publicar("inventario", "InventarIA", nomes, recursos={"consumiveis": False, "bens": False, "areas": False, "novidades": False, "ia": False})
+        self.assertEqual(self.ids(), ["inventario_buscar_itens"])
+
     def test_o_app_diz_o_recurso_na_ferramenta(self):
         self.publicar("odisseia", "OdisseIA", ["buscar", "buscar_jogos", "buscar_livro"], recursos={"jogos": False, "livros": False},
                       extra={"buscar_jogos": {"so_com": "jogos"}, "buscar": {"so_com": "Inválido!"}})
