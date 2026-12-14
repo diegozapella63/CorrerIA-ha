@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.120.0
+
+- **YouTube na Tela cheia**: o botão **YouTube** abre o YouTube no mesmo lugar da Conversa. Cole o link (de um vídeo, de um Shorts ou de uma playlist) ou, com a chave grátis do YouTube, procure pelo nome; os vídeos abertos ficam em **Recentes**. É o player normal do YouTube, com a conta do Google do navegador da TV. Liga em **Configurações › Opções › Tela cheia › YouTube**; a chave fica em **Configurações › Integrações › YouTube** (o **Saiba mais** ensina a pegar).
+- O alfinete deixa o YouTube aberto: com a Conversa também aberta, ficam os dois, o YouTube em cima. **Ampliar** põe o vídeo na tela toda; o **Voltar**, o **Esc** e o Voltar do navegador voltam.
+- O vídeo que o dono não deixa tocar fora do YouTube mostra o **Assistir no YouTube**.
+- **Chrome virtual**: com o app **NavegIA** instalado (novo, no mesmo repositório), o YouTube tem a escolha **Embutido** ou **Chrome virtual**: um Chrome inteiro no servidor, com o YouTube de verdade, o mouse e o teclado daqui. O CorrerIA liga o NavegIA quando você escolhe, e ele desliga sozinho depois de 20 minutos sem ninguém.
+- Pela voz e pelo **Pedir algo**: «põe receita de pão no YouTube» abre o vídeo na Tela cheia.
+
 ## 1.119.0
 
 - No **Adicionar**, a janela de cadastro de um app que tem o **Adicionar e abrir outro** agora fica aberta depois dele: aparece «Adicionado no <app>» e você já cadastra o próximo.

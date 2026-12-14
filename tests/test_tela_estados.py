@@ -701,6 +701,8 @@ class Conversa(Base):
     def test_o_que_chega_na_conversa(self):
         """A conversa com o arquivo lido (sem a miniatura, o clipe), o link do app da etapa (só /app/<slug>), o Desfazer, o
         «Era para outro app?» e a faixa da ronda; o pedido que falha devolve o texto à caixa; a ronda anda, volta e sai."""
+        # o Desfazer vale por 10 minutos: o «Feito!» com a hora de agora, não a da importação (a suíte toda passa de 10 minutos)
+        CONVERSA["mensagens"][-1]["em"] = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
         self.publicar_app()
         respostas = []
 

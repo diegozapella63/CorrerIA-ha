@@ -33,6 +33,9 @@
     'seta-cima': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
     'seta-baixo': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
     tv: '<rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>',
+    // 1.120.0: o YouTube e o Chrome virtual da Tela cheia
+    youtube: '<path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/>',
+    chrome: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" x2="12" y1="8" y2="8"/><line x1="3.95" x2="8.54" y1="6.06" y2="14"/><line x1="10.88" x2="15.46" y1="21.94" y2="15.88"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
@@ -539,7 +542,7 @@
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
       : aba === 'dados' ? cardDados() : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
-        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardCasa(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela
+        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
     const busca = !!semAcento(buscaTxt('config'));
@@ -1429,7 +1432,7 @@
      do básico precisa ser ativado"): a chave, desligada de início; ligada, o Recolher no quadro embaixo e o Quadro de sensores */
   function cardTelaCheia(e) {
     if (!e.painel) return '';
-    const m = RECOLHER.includes(e.recolher) ? e.recolher : 3, on = !!e.cheia;
+    const m = RECOLHER.includes(e.recolher) ? e.recolher : 3, on = !!e.cheia, yt = !!(e.youtube && e.youtube.ligado);
     return `<section class="card" id="tela-cheia">${cab('maximize', 'Tela cheia')}
       <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>Num monitor, o painel da CronologIA fica sempre à vista, com a Conversa ao lado.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="cheia-ligar" role="switch" aria-checked="${on}" aria-label="Usar a Tela cheia"></button></div>
@@ -1437,7 +1440,20 @@
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo" id="recolher">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
         <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div></div>
         ${quadrosOn(e) ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>Os seus quadros aparecem nos blocos do painel e se revezam sozinhos, para ver tudo de longe.</span></div>
-          <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}</div></div>` : ''}</section>`;
+          <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}
+        ${e.painel_cabecalho ? `<div class="linha-sw" id="yt-op"><div>${tituloLinha('youtube', 'YouTube')}<span>Um botão abre o YouTube no lugar da Conversa, para assistir sem sair da Tela cheia.</span></div>
+          <button class="sw${yt ? ' on' : ''}" data-a="yt-ligar" role="switch" aria-checked="${yt}" aria-label="YouTube"></button></div>` : ''}</div></div>` : ''}</section>`;
+  }
+  /* 1.120.0: Configurações › Integrações › YouTube (com o YouTube da Tela cheia ligado): a chave grátis da YouTube Data API v3,
+     para procurar pelo nome. Só o fim dela volta para a tela; Salvar e testar confere com o YouTube antes de guardar. */
+  function cardYouTube(e) {
+    const y = e.youtube || {};
+    return `<section class="card" id="youtube">${cab('youtube', 'YouTube')}<p class="lead">Para procurar vídeos pelo nome na Tela cheia. Sem a chave, colar o link funciona do mesmo jeito.</p>
+      ${y.chave ? `<div class="status">Chave ${esc(y.chave)} · funcionando</div>` : ''}
+      <div class="campo">${rotulo('f-yt-chave', 'key', 'Chave da API do YouTube')}
+        <input id="f-yt-chave" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${y.chave ? esc(y.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
+      ${y.chave ? '' : SAIBA.chave().replace('<li>Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia.</li>', '<li>Cole a chave aqui.</li>')}
+      <div class="dados-acoes${y.chave ? ' dois' : ''}">${y.chave ? `<button class="btn perigo" data-a="yt-chave-apagar">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="yt-chave-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
   // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
   const comBlocos = e => !!(e && e.painel && e.cheia && e.quadro && e.quadro.ligado && e.quadro.usar);
@@ -1969,7 +1985,9 @@
     if (!S.cheia) return `<button class="bt-icone bt-nome" data-a="cheia" aria-label="Tela cheia" title="Tela cheia">${ic('maximize')}<span>Tela cheia</span></button>`;
     // 1.3.0: Fixar (a Conversa não recolhe mais) e Recolher (só solta)
     const f = fixa(), tf = f ? 'Soltar a Conversa' : 'Fixar a Conversa aberta';
-    return `<button class="bt-icone${f ? ' on' : ''}" data-a="conversa-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>`
+    // 1.120.0: o YouTube no alto da Conversa, enquanto a CronologIA não tem o botão dele no alto do painel
+    return (ytPode(e) && !YT.botaoPainel ? `<button class="bt-icone${YT.aberto ? ' on' : ''}" data-a="yt-abrir" aria-pressed="${YT.aberto}" aria-label="YouTube" title="YouTube">${ic('youtube')}</button>` : '')
+      + `<button class="bt-icone${f ? ' on' : ''}" data-a="conversa-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>`
       + (f ? '' : `<button class="bt-icone" data-a="conversa-recolher" aria-label="Recolher a Conversa" title="Recolher a Conversa">${ic('recolher')}</button>`)
       + (cabPainel() ? '' : `<button class="bt-icone on" data-a="cheia" aria-label="Sair da tela cheia" title="Sair da tela cheia">${ic('minimize')}</button>`);
   }
@@ -2255,7 +2273,11 @@
     // as Anotações do painel usam (a CronologIA 1.150.0)
     // 1.87.0: adicionar, o Adicionar no alto do painel (algum app da família ligado aqui; a CronologIA 1.152.0 desenha)
     // 1.114.0: fixa, a Conversa fixada (o alfinete): as Anotações do painel abrem embaixo dela, sem fechá-la (a CronologIA 1.184.0)
-    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e), fixa: fixa() } }, location.origin); } catch (err) { /* fechou */ }
+    // 1.120.0: youtube (o YouTube ligado aqui) e youtube_aberto. A CronologIA que desenha o botão do YouTube diz no pronto
+    // (youtube: true) e abre o lugar com qualquer um dos dois; para a de antes, o YouTube aberto conta como a Conversa aberta e
+    // fixada (o lugar abre e as Anotações abrem embaixo dele, sem mandar fechar)
+    const ytA = !!(S.cheia && YT.aberto), comoConversa = ytA && !YT.botaoPainel;
+    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta || comoConversa, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e), fixa: fixa() || comoConversa, youtube: ytPode(S.e), youtube_aberto: ytA } }, location.origin); } catch (err) { /* fechou */ }
   }
   /* 1.51.0 (o dono: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações rápidas
      possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): o painel manda {painel: "pedir", texto};
@@ -2294,6 +2316,7 @@
     c.enviando = false;
     render();
     contarPedido(pedido);
+    ytPedido();  // 1.120.0: «toca no YouTube…» abre na hora
   }
   function aplicarLugar(l) {
     const st = document.body.style, q = $('#painel'), r = q ? q.getBoundingClientRect() : { left: 0, top: 0 };
@@ -2302,6 +2325,12 @@
       st.setProperty('--lw', Math.round(l.w) + 'px'); st.setProperty('--lh', Math.round(l.h) + 'px');
     } else ['--lx', '--ly', '--lw', '--lh'].forEach(k => st.removeProperty(k));
     if (l && l.w > 0) { clearTimeout(esperaLugar); document.body.classList.remove('espera-lugar'); }
+    ytMedir();
+  }
+  // 1.120.0: com a Conversa e o YouTube abertos, o YouTube fica em cima (o vídeo inteiro na largura) e a Conversa embaixo
+  function ytMedir() {
+    const cs = getComputedStyle(document.body), lw = parseFloat(cs.getPropertyValue('--lw')) || 536, lh = parseFloat(cs.getPropertyValue('--lh')) || (innerHeight - 40);
+    document.body.style.setProperty('--yh', Math.round(Math.min(lw * 9 / 16 + (ytNv() ? 128 : 66), lh * 0.62)) + 'px');
   }
   function esperarLugar() {  // abrindo: a Conversa aparece já no lugar da folha (ou, sem resposta, à direita)
     if (!cabPainel()) return;
@@ -2317,11 +2346,13 @@
     const q = $('#painel'), d = ev.data;
     if (!S.cheia || !q || ev.source !== q.contentWindow || ev.origin !== location.origin || !d || typeof d !== 'object') return;
     if (d.painel === 'conversa') alternarConversa();
+    else if (d.painel === 'youtube') ytAlternar();  // 1.120.0: o botão do YouTube no alto do painel
     else if (d.painel === 'sair') cheia(false);
     else if (d.painel === 'adicionar') adicionarDoPainel(d, q);  // 1.87.0
     else if (d.painel === 'pronto') {
       if (d.blocos >= 2) { QD.blocos2 = true; QD.blocos9 = d.blocos >= 9; QD.placar = d.placar !== false; QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; }
       contarAoPainel(); mandarQuadro();
+      if (YT.botaoPainel !== (d.youtube === true)) { YT.botaoPainel = d.youtube === true; render(); }  // 1.120.0: a CronologIA desenha o botão do YouTube
     } else if (d.painel === 'placar') { QD.placar = !!d.tem; mandarQuadro(); }
     else if (d.painel === 'fixos') { QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; mandarQuadro(); }  // 1.76.0
     // 1.82.1: as setas ‹ › de um bloco do painel (na 1.76.0 esta linha tinha ido parar dentro do comentário de cima)
@@ -2347,9 +2378,11 @@
     }, recolheMs());
   }
   function abrirConversa() {
+    const tinhaLugar = !!(S.cheia && YT.aberto);  // 1.120.0: o YouTube já tem o lugar
+    if (tinhaLugar && !ytFixo()) ytFechar();
     S.aberta = true;
     S.ch.novidade = false;
-    esperarLugar();
+    if (!tinhaLugar) esperarLugar();
     document.body.classList.remove('recolhida');
     render();
     armarRecolher();
@@ -2369,6 +2402,265 @@
       <span class="tr-nome" aria-hidden="true">Conversa</span><span class="tr-esp"></span>
       <button class="tr-bt" data-a="cheia" aria-label="Sair da tela cheia" title="Sair da tela cheia">${ic('minimize')}</button></div>`;
   }
+  /* ---------- 1.120.0 (o dono: "Deixa as duas opções funcionais, o embutido e com o Chrome virtual"): o YouTube da Tela
+     cheia, no lugar da Conversa (o que o painel da CronologIA diz: --lx, --ly, --lw, --lh), num #yt fora do #app (o player
+     não recarrega a cada render). Embutido: o player normal do YouTube (www.youtube.com/embed: vale a conta do Google do
+     navegador da TV, com o Premium e o histórico), pelo link colado, pela busca (a chave grátis de Integrações › YouTube) ou
+     pelos Recentes; o vídeo que não deixa tocar fora do YouTube (erro 101 ou 150) mostra o Assistir no YouTube. Chrome
+     virtual: o app NavegIA (o Chrome inteiro num contêiner, pelo neko), que o CorrerIA liga pelo Supervisor. Fixar (como a
+     Conversa), Ampliar (a tela toda, com o Voltar discreto; o Esc e o Voltar do navegador também) e Fechar. Com a Conversa:
+     abrir um fecha o outro, menos o fixado (os dois ficam, o YouTube em cima). A CronologIA que tem o botão no alto diz no
+     pronto (youtube: true) e manda {painel: 'youtube'}; com a de antes, o botão fica no alto da Conversa, e a IA abre
+     (youtube_tocar) pelo Pedir algo e pela voz. */
+  const YT = { aberto: false, amplo: false, video: null, erro: 0, q: '', res: null, buscando: false, msg: '', dados: null,
+    nv: null, visto: null, botaoPainel: false, saiba: '', modo: guardada('correria-youtube-modo') === 'chrome' ? 'chrome' : 'embutido' };
+  const ytFixo = () => guardada('correria-youtube-fixo') === '1';
+  const ytPode = e => !!(e && e.youtube && e.youtube.ligado && e.painel_cabecalho);
+  // o botão de tela toda do próprio player só funciona se o quadro do Home Assistant deixar (allow="fullscreen" em toda a
+  // volta); sem isso, ele sai (fs=0) e o Ampliar daqui faz o papel
+  const ytFs = () => !!document.fullscreenEnabled;
+  const ytNv = () => !!(YT.dados && YT.dados.navegia && YT.dados.navegia.instalado);
+  const ytChrome = () => YT.modo === 'chrome' && ytNv();
+  const ytEhLink = t => /youtu\.?be|^[A-Za-z0-9_-]{11}$/i.test(String(t || '').trim());
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  function ytSrc(v) {
+    const p = new URLSearchParams({ autoplay: '1', playsinline: '1', rel: '0', enablejsapi: '1', origin: location.origin, fs: ytFs() ? '1' : '0' });
+    if (v.lista) p.set('list', v.lista);
+    if (v.inicio) p.set('start', String(v.inicio));
+    return `https://www.youtube.com/embed/${v.id ? encodeURIComponent(v.id) : 'videoseries'}?${p}`;
+  }
+  const YT_ERRO = { 100: 'Este vídeo não existe mais ou é privado.', 2: 'Este vídeo não abriu aqui.', 5: 'Este vídeo não abriu aqui.' };
+  const SAIBA = {
+    chave: () => `<div class="yt-saiba"><p>A chave é grátis e dá umas 100 buscas por dia:</p><ol>
+      <li>Entre no ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')} com a sua conta do Google e crie um projeto (qualquer nome).</li>
+      <li>Ative a ${site('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3')} nele.</li>
+      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie uma <b>chave de API</b> e restrinja à YouTube Data API v3.</li>
+      <li>Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia.</li></ol></div>`,
+    nv: () => `<div class="yt-saiba"><p>O Chrome virtual é o app <b>NavegIA</b>, do mesmo repositório do CorrerIA: um Chrome inteiro no
+      servidor do Home Assistant, com o YouTube de verdade (a sua conta, as inscrições, o mouse e o teclado daqui).</p><ol>
+      <li>No Home Assistant, abra <b>Configurações › Aplicativos › Loja de aplicativos</b>.</li>
+      <li>Procure <b>NavegIA</b> (no repositório do CorrerIA) e instale. Não precisa ligar: o CorrerIA liga quando você escolhe.</li>
+      <li>Volte aqui: aparece a escolha <b>Embutido</b> ou <b>Chrome virtual</b>.</li></ol>
+      <p>Só na rede de casa. Netflix, Prime Video e Disney+ não tocam nele.</p></div>`,
+  };
+  function ytEl() {
+    let el = $('#yt');
+    if (!el) {
+      el = document.createElement('section');
+      el.id = 'yt';
+      el.setAttribute('aria-label', 'YouTube');
+      el.innerHTML = `<div class="yt-cab"></div><div class="yt-modos"></div><div class="yt-tela" hidden><div class="yt-erro" hidden></div></div>
+        <div class="yt-escolha"></div><button type="button" class="yt-voltar" data-a="yt-amplo" aria-label="Voltar" title="Voltar">${ic('voltar', 'ic-s')}<span>Voltar</span></button>`;
+      el.addEventListener('mousemove', ytVoltarMostra, { passive: true });
+      document.body.insertBefore(el, $('#app'));
+    }
+    return el;
+  }
+  const ytItem = (v, rec) => `<div class="yt-item"><button type="button" class="yt-ir" data-a="yt-video" data-id="${esc(v.id)}" data-lista="${esc(v.lista || '')}" data-titulo="${esc(v.titulo || '')}" data-canal="${esc(v.canal || '')}">
+      ${v.id ? `<img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="" width="112" height="63" loading="lazy" decoding="async">` : `<span class="yt-sem">${ic('list-checks')}</span>`}
+      <span class="yt-txt"><b>${esc(v.titulo || 'Vídeo do YouTube')}</b>${v.canal ? `<small>${esc(v.canal)}</small>` : ''}</span></button>
+      ${rec ? `<button type="button" class="bt-icone peq" data-a="yt-esquecer" data-id="${esc(v.id)}" data-lista="${esc(v.lista || '')}" aria-label="Tirar dos Recentes" title="Tirar dos Recentes">${ic('x', 'ic-s')}</button>` : ''}</div>`;
+  function ytEscolha() {
+    if (ytChrome()) {
+      const n = YT.nv || {};
+      if (n.fase === 'erro') return `<div class="yt-carrega"><p>${esc(n.msg || 'O Chrome virtual não abriu.')}</p><button type="button" class="btn out" data-a="yt-nv-tentar">${ic('refresh', 'ic-s')}Tentar de novo</button></div>`;
+      return `<div class="yt-carrega" role="status"><div class="ch-pensando" aria-hidden="true"><span></span><span></span><span></span></div><p>Ligando o Chrome virtual…</p><small>Leva alguns segundos na primeira vez.</small></div>`;
+    }
+    const chave = !!(YT.dados && YT.dados.chave), rec = (YT.dados && YT.dados.recentes) || [];
+    return `<div class="yt-busca"><div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic(chave ? 'busca' : 'link', 'ic-s')}</span>
+        <input id="yt-q" class="inp" type="text" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="${chave ? 'Cole o link ou procure' : 'Cole o link do vídeo'}" aria-label="${chave ? 'Link do vídeo ou o que procurar' : 'Link do vídeo'}" value="${esc(YT.q)}">
+        <button type="button" class="busca-x" data-a="yt-limpar" aria-label="Limpar"${YT.q ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>
+        <button type="button" class="btn pri" data-a="yt-ir">${ic('chev', 'ic-s')}<span id="yt-ir-n">${!chave || ytEhLink(YT.q) ? 'Abrir' : 'Procurar'}</span></button></div>
+      ${chave ? '' : `<p class="dica">Para procurar pelo nome, falta a chave grátis do YouTube. <button type="button" class="yt-link" data-a="yt-saiba" data-v="chave" aria-expanded="${YT.saiba === 'chave'}">Saiba mais</button></p>${YT.saiba === 'chave' ? SAIBA.chave() : ''}`}
+      ${YT.msg ? `<p class="vazio yt-msg">${esc(YT.msg)}</p>` : ''}
+      ${YT.buscando ? '<p class="vazio yt-msg">Procurando…</p>' : ''}
+      ${YT.res && YT.res.length ? `<h3 class="yt-sub">${ic('busca', 'ic-s')}Resultados</h3><div class="yt-lista">${YT.res.map(v => ytItem(v, false)).join('')}</div>` : ''}
+      ${rec.length ? `<h3 class="yt-sub">${ic('clock', 'ic-s')}Recentes</h3><div class="yt-lista">${rec.map(v => ytItem(v, true)).join('')}</div>`
+        : YT.dados && !YT.res ? '<p class="vazio">Os vídeos que você abrir aqui ficam em Recentes.</p>' : ''}
+      ${YT.dados && !ytNv() ? `<p class="dica yt-nv-dica">${ic('chrome', 'ic-s')}Também dá para assistir num Chrome virtual. <button type="button" class="yt-link" data-a="yt-saiba" data-v="nv" aria-expanded="${YT.saiba === 'nv'}">Saiba mais</button></p>${YT.saiba === 'nv' ? SAIBA.nv() : ''}` : ''}`;
+  }
+  function ytDesenhar() {
+    const on = !!(S.cheia && YT.aberto);
+    document.body.classList.toggle('yt-on', on);
+    document.body.classList.toggle('yt-junto', on && !!S.aberta);
+    document.body.classList.toggle('yt-amplo', on && YT.amplo);
+    const el = $('#yt');
+    if (!el) return;
+    const chrome = ytChrome(), src = chrome ? (YT.nv && YT.nv.fase === 'pronto' ? YT.nv.tela : '') : YT.video ? ytSrc(YT.video) : '';
+    const tit = chrome ? 'Chrome virtual' : YT.video ? YT.video.titulo : 'YouTube', f = ytFixo(), tf = f ? 'Soltar o YouTube' : 'Fixar o YouTube aberto';
+    const cab0 = el.querySelector('.yt-cab');
+    const hCab = `<h2 class="yt-tit">${ic('youtube')}<span>${esc(tit || 'YouTube')}</span></h2>
+      ${!chrome && YT.video ? `<button type="button" class="bt-icone" data-a="yt-outro" aria-label="Outro vídeo" title="Outro vídeo">${ic('busca')}</button>` : ''}
+      <button type="button" class="bt-icone${f ? ' on' : ''}" data-a="yt-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>
+      ${src ? `<button type="button" class="bt-icone" data-a="yt-amplo" aria-label="Ampliar" title="Ampliar">${ic('maximize')}</button>` : ''}
+      <button type="button" class="bt-icone" data-a="yt-fechar" aria-label="Fechar o YouTube" title="Fechar o YouTube">${ic('x')}</button>`;
+    if (cab0._h !== hCab) { cab0.innerHTML = hCab; cab0._h = hCab; }
+    const modos = el.querySelector('.yt-modos');
+    const hModos = ytNv() ? `<div class="chips-tempo" role="radiogroup" aria-label="Como assistir">${[['embutido', 'Embutido', 'youtube'], ['chrome', 'Chrome virtual', 'chrome']]
+      .map(([k, n, i]) => `<button type="button" role="radio" aria-checked="${YT.modo === k}" class="chip${YT.modo === k ? ' on' : ''}" data-a="yt-modo" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>` : '';
+    if (modos._h !== hModos) { modos.innerHTML = hModos; modos._h = hModos; }
+    const tela = el.querySelector('.yt-tela');
+    let q = tela.querySelector('iframe');
+    if (q && q.dataset.src !== src) { q.remove(); q = null; }
+    if (src && !q) {
+      q = document.createElement('iframe');
+      q.dataset.src = src;
+      q.title = chrome ? 'Chrome virtual' : 'YouTube';
+      q.setAttribute('allow', chrome ? 'autoplay; fullscreen; clipboard-read; clipboard-write' : 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+      if (ytFs()) q.setAttribute('allowfullscreen', '');
+      if (!chrome) {
+        // sem o Referer, o player do YouTube recusa (erro 153); a página daqui manda só a origem (Referrer-Policy same-origin)
+        q.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        q.addEventListener('load', ytOuvir);
+      } else q.addEventListener('load', () => { try { q.focus(); } catch (err) { /* fechou */ } });
+      q.src = src;
+      tela.insertBefore(q, tela.firstChild);
+    }
+    tela.hidden = !src;
+    const erro = !chrome && YT.video && YT.erro ? YT.erro : 0, ce = tela.querySelector('.yt-erro');
+    ce.hidden = !erro;
+    ce.innerHTML = erro ? `<p>${YT_ERRO[erro] || 'Este vídeo não toca fora do YouTube.'}</p><a class="btn pri" href="${esc(YT.video.link || '')}" target="_blank" rel="noopener noreferrer">${ic('external-link', 'ic-s')}Assistir no YouTube</a>` : '';
+    const esc0 = el.querySelector('.yt-escolha'), foco = document.activeElement && document.activeElement.id === 'yt-q';
+    const ini = foco ? document.activeElement.selectionStart : null;
+    esc0.hidden = !!src;
+    const hEsc = src ? '' : ytEscolha();
+    if (esc0._h === hEsc) return;
+    const topo = esc0.scrollTop;
+    esc0.innerHTML = hEsc;
+    esc0._h = hEsc;
+    esc0.scrollTop = topo;
+    if (foco && $('#yt-q')) { const i = $('#yt-q'); i.focus(); try { i.setSelectionRange(ini, ini); } catch (err) { /* o navegador sem seleção */ } }
+  }
+  /* o player conta o erro pela API do iframe (postMessage, sem o script do YouTube, que a CSP não deixa): aqui se diz que
+     escuta ({event: 'listening'}) e ele manda {event: 'onError', info: 101 | 150 | …} */
+  function ytOuvir(ev) {
+    const q = ev && ev.target, w = q && q.contentWindow;
+    let n = 0;
+    const dizer = () => {
+      if (!q.isConnected || YT.ouviu === q || n++ > 10) return;
+      try { w.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), 'https://www.youtube.com'); } catch (err) { /* fechou */ }
+      setTimeout(dizer, 500);
+    };
+    YT.ouviu = null;
+    dizer();
+  }
+  window.addEventListener('message', ev => {
+    const q = $('#yt .yt-tela iframe');
+    if (ev.origin !== 'https://www.youtube.com' || !q || ev.source !== q.contentWindow) return;
+    let d = ev.data;
+    try { if (typeof d === 'string') d = JSON.parse(d); } catch (err) { return; }
+    if (!d || typeof d !== 'object') return;
+    YT.ouviu = q;
+    if (d.event === 'onError' && YT.video) { YT.erro = Number(d.info) || 150; ytDesenhar(); }
+  });
+  async function ytCarregar() {
+    try { YT.dados = await fetch('api/youtube', { cache: 'no-store' }).then(ok); } catch (err) { YT.msg = err.message; }
+    if (YT.aberto && ytChrome() && !YT.nv) nvAbrir();
+    ytDesenhar();
+  }
+  function ytAbrir() {
+    if (!S.cheia || !ytPode(S.e)) return;
+    if (!YT.aberto) {
+      if (S.aberta && !fixa()) recolher();
+      if (!S.aberta) esperarLugar();  // a folha do painel dá o lugar (a CronologIA abre o lugar com a conversa aberta)
+      YT.aberto = true;
+      YT.amplo = false;
+    }
+    ytEl();
+    ytDesenhar();
+    contarAoPainel();
+    ytCarregar();
+  }
+  function ytFechar() {
+    if (YT.amplo) ytAmplo(false);
+    Object.assign(YT, { aberto: false, video: null, erro: 0, nv: null, res: null, msg: '', saiba: '' });
+    ytDesenhar();
+    contarAoPainel();
+  }
+  function ytAlternar() { if (YT.aberto) ytFechar(); else ytAbrir(); }
+  async function ytTocar(corpo) {
+    YT.msg = '';
+    try {
+      const r = await api.post('youtube/abrir', corpo);
+      YT.video = r.video;
+      YT.erro = r.video.embutivel === false ? 150 : 0;
+      if (YT.dados) YT.dados.recentes = r.recentes;
+      if (YT.modo === 'chrome') { YT.modo = 'embutido'; guardar('correria-youtube-modo', 'embutido'); }
+      YT.q = ''; YT.res = null;
+    } catch (err) { YT.msg = err.message; }
+    ytDesenhar();
+  }
+  async function ytIr() {
+    const t = YT.q.trim();
+    if (!t) return;
+    if (ytEhLink(t) || !(YT.dados && YT.dados.chave)) return ytTocar({ link: t });
+    Object.assign(YT, { buscando: true, msg: '', res: null });
+    ytDesenhar();
+    try {
+      YT.res = (await fetch('api/youtube/buscar?q=' + encodeURIComponent(t), { cache: 'no-store' }).then(ok)).resultados || [];
+      if (!YT.res.length) YT.msg = 'Nada com esse nome no YouTube.';
+    } catch (err) { YT.msg = err.message; }
+    YT.buscando = false;
+    ytDesenhar();
+  }
+  function ytAmplo(on, voltou) {
+    if (!!YT.amplo === on || (on && !YT.aberto)) return;
+    YT.amplo = on;
+    if (on) history.pushState({ ...(history.state || {}), ytAmplo: 1 }, '');
+    else if (!voltou && history.state && history.state.ytAmplo) history.back();
+    ytDesenhar();
+    if (on) ytVoltarMostra();
+  }
+  let ytVoltarT = null;
+  function ytVoltarMostra() {  // o Voltar discreto do Ampliar: aparece com o mouse e some sozinho
+    const b = $('#yt .yt-voltar');
+    if (!b || !YT.amplo) return;
+    b.classList.add('mostra');
+    clearTimeout(ytVoltarT);
+    ytVoltarT = setTimeout(() => b.classList.remove('mostra'), 2500);
+  }
+  async function nvAbrir() {
+    if (YT.nv && YT.nv.fase !== 'erro') return;
+    const nv = YT.nv = { fase: 'ligando', desde: Date.now() };
+    const vale = () => YT.nv === nv && YT.aberto && ytChrome();
+    ytDesenhar();
+    try {
+      let r = await api.post('navegia/ligar');
+      while (vale() && !(r.estado === 'started' && r.tela)) {
+        if (r.erro) throw new Error(r.erro);
+        if (Date.now() - nv.desde > 120000) throw new Error('O NavegIA demorou demais para ligar.');
+        await espera(1500);
+        r = await fetch('api/navegia', { cache: 'no-store' }).then(ok);
+      }
+      const tela = String(r.tela || '').replace(/\/?$/, '/');
+      // depois de ligado, o Chrome e o neko levam uns segundos: espera a tela dele responder
+      while (vale() && !(await fetch(tela + 'saude', { cache: 'no-store' }).then(x => x.ok, () => false))) {
+        if (Date.now() - nv.desde > 150000) throw new Error('O Chrome virtual não respondeu.');
+        await espera(1500);
+      }
+      if (vale()) YT.nv = { fase: 'pronto', tela };
+    } catch (err) { if (vale()) YT.nv = { fase: 'erro', msg: err.message }; }
+    if (YT.dados) YT.dados.navegia = Object.assign({}, YT.dados.navegia, { estado: 'started' });
+    ytDesenhar();
+  }
+  // o youtube_tocar da IA (pelo Pedir algo, pela voz, pelo WhatsApp ou por um conector MCP): a Tela cheia pergunta a cada 3 s
+  let ytPede = null;
+  function ytVigiar(on) {
+    clearInterval(ytPede);
+    ytPede = null;
+    if (on) { ytPedido(); ytPede = setInterval(ytPedido, 3000); }
+  }
+  async function ytPedido() {
+    if (!S.cheia || !ytPode(S.e) || document.hidden) return;
+    let r;
+    try { r = await fetch('api/youtube/pedido', { cache: 'no-store' }).then(ok); } catch (err) { return; }
+    const novo = (YT.visto === null || r.n !== YT.visto) && !!(r.video || r.abrir);
+    YT.visto = r.n;
+    if (!novo || !S.cheia) return;
+    if (r.video) Object.assign(YT, { video: r.video, erro: r.video.embutivel === false ? 150 : 0, res: null, msg: '' });
+    if (r.video && YT.modo === 'chrome') YT.modo = 'embutido';
+    if (!YT.aberto) ytAbrir(); else { ytDesenhar(); ytCarregar(); }
+  }
   // usar a Conversa (tocar, escrever, rolar) conta o tempo de novo
   ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, ev => { if (S.cheia && S.aberta && ev.target && ev.target.closest && ev.target.closest('#app')) armarRecolher(); }, { passive: true }));
   window.addEventListener('scroll', () => { if (S.cheia && S.aberta) armarRecolher(); }, { passive: true });
@@ -2381,12 +2673,19 @@
     if (!!S.cheia === on || (on && !podeCheia(S.e))) return;
     S.cheia = on;
     S.aberta = on && fixa();
+    // 1.120.0: o YouTube fixado abre junto (sem vídeo); saindo, ele fecha (e o Ampliar sai do histórico junto)
+    const amplo = YT.amplo;
+    Object.assign(YT, { aberto: on && ytFixo() && ytPode(S.e), amplo: false, video: null, erro: 0, nv: null, res: null, msg: '' });
     clearTimeout(timerRecolhe);
     document.body.classList.toggle('cheia', on);
     document.body.classList.toggle('recolhida', on && !S.aberta);
     document.body.classList.toggle('cab-painel', cabPainel());
-    if (on && S.aberta) esperarLugar();
+    if (on && (S.aberta || YT.aberto)) esperarLugar();
     if (!on) { aplicarLugar(null); document.body.classList.remove('espera-lugar'); }
+    if (on && YT.aberto) { ytEl(); ytCarregar(); }
+    else if (!on && $('#yt')) $('#yt').remove();
+    ytVigiar(on && ytPode(S.e));
+    ytDesenhar();
     quadroNaCheia(on);  // 1.47.0: o Quadro de sensores do painel
     let quadro = $('#painel');
     if (on && !quadro) {
@@ -2398,7 +2697,7 @@
       document.body.insertBefore(quadro, $('#app'));
     } else if (!on && quadro) quadro.remove();
     if (on) history.pushState({ ...(history.state || {}), cheia: 1 }, '');
-    else if (!voltou && history.state && history.state.cheia) history.back();
+    else if (!voltou && history.state && history.state.cheia) history.go(amplo && history.state.ytAmplo ? -2 : -1);
     // o quadro do Home Assistant (a mesma origem) ocupa o monitor todo, quando o navegador deixa
     let el = document.documentElement;
     try { if (window.frameElement) el = window.frameElement; } catch (err) { /* outra origem: só esta página */ }
@@ -2786,6 +3085,7 @@
       }
     }
     contarAoPainel();
+    if (S.cheia) ytDesenhar();  // 1.120.0: a Conversa abriu ou recolheu: o YouTube divide o lugar ou fica com ele
     // as abas não cabem num celular estreito e rolam para o lado: a escolhida fica à vista (a tela é redesenhada)
     const aba = document.querySelector('.abas .on');
     if (aba && aba.parentElement) {
@@ -2906,6 +3206,7 @@
     }
     if (!meu && !(history.state && history.state.painel) && temPainel()) fecharPaineis();  // o Voltar do celular fecha o que estava aberto por cima
     if (CAM && !(history.state && history.state.cam)) { fecharCamera(true); return; }  // o Voltar do celular fecha a câmera
+    if (YT.amplo && !(history.state && history.state.ytAmplo)) { ytAmplo(false, true); return; }  // 1.120.0: e volta do Ampliar
     if (S.cheia && !(history.state && history.state.cheia)) { cheia(false, true); return; }  // e sai da Tela cheia
     const antes = S.tela;
     S.tela = (history.state && history.state.tela) || '';
@@ -3137,6 +3438,7 @@
     if (S.cheia && !S.aberta) c.novidade = true;  // chegou com a Conversa recolhida: o ponto no botão de abrir
     render();
     armarRecolher();
+    ytPedido();  // 1.120.0: «toca no YouTube…» abre na hora
   }
 
   // na conversa, só redesenha quando muda o que ela mostra (um pedido para conectar, os apps): assim a lista não pula
@@ -3475,6 +3777,53 @@
       abrirConversa();
     } else if (a === 'conversa-recolher') {
       recolher();
+    } else if (a === 'yt-abrir') {  // 1.120.0: o YouTube da Tela cheia
+      ytAlternar();
+    } else if (a === 'yt-fechar') {
+      ytFechar();
+    } else if (a === 'yt-fixar') {
+      guardar('correria-youtube-fixo', ytFixo() ? '' : '1');
+      ytDesenhar();
+      contarAoPainel();
+    } else if (a === 'yt-amplo') {
+      ytAmplo(!YT.amplo);
+    } else if (a === 'yt-modo') {
+      YT.modo = el.dataset.v === 'chrome' ? 'chrome' : 'embutido';
+      guardar('correria-youtube-modo', YT.modo);
+      if (YT.modo === 'chrome') nvAbrir(); else YT.nv = null;
+      ytMedir();
+      ytDesenhar();
+    } else if (a === 'yt-nv-tentar') {
+      nvAbrir();
+    } else if (a === 'yt-ir') {
+      ytIr();
+    } else if (a === 'yt-video') {
+      ytTocar({ id: el.dataset.id, lista: el.dataset.lista, titulo: el.dataset.titulo, canal: el.dataset.canal });
+    } else if (a === 'yt-outro') {
+      Object.assign(YT, { video: null, erro: 0 });
+      ytDesenhar();
+      const i = $('#yt-q'); if (i) i.focus();
+    } else if (a === 'yt-limpar') {
+      Object.assign(YT, { q: '', res: null, msg: '' });
+      ytDesenhar();
+    } else if (a === 'yt-saiba') {
+      YT.saiba = YT.saiba === el.dataset.v ? '' : el.dataset.v;
+      ytDesenhar();
+    } else if (a === 'yt-esquecer') {
+      try { YT.dados.recentes = (await api.post('youtube/esquecer', { id: el.dataset.id, lista: el.dataset.lista })).recentes; } catch (err) { toast(err.message); }
+      ytDesenhar();
+    } else if (a === 'yt-ligar') {
+      const on = !!(S.e.youtube && S.e.youtube.ligado);
+      await acao('config', { youtube_on: !on }, on ? 'YouTube desligado' : 'YouTube ligado');
+      if (S.cheia) { if (on) ytFechar(); ytVigiar(ytPode(S.e)); }
+    } else if (a === 'yt-chave-salvar') {
+      const v = ($('#f-yt-chave') || {}).value || '';
+      if (!v.trim()) { toast('Cole a chave do YouTube.'); return; }
+      el.disabled = true;
+      const r = await acao('youtube/chave', { chave: v.trim() }, 'Chave do YouTube funcionando');
+      if (!r) el.disabled = false;
+    } else if (a === 'yt-chave-apagar') {
+      await acao('youtube/chave', { chave: '' }, 'Chave do YouTube apagada');
     } else if (a === 'conversa-fixar') {
       guardar('correria-conversa-fixa', fixa() ? '' : '1');
       armarRecolher();
@@ -3759,6 +4108,13 @@
   document.addEventListener('input', ev => {
     const el = ev.target;
     if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
+    if (el.id === 'yt-q') {  // 1.120.0: o link ou a busca do YouTube
+      YT.q = el.value;
+      const x = $('#yt .busca-x'), n = $('#yt-ir-n');
+      if (x) x.hidden = !el.value;
+      if (n) n.textContent = !(YT.dados && YT.dados.chave) || ytEhLink(el.value) ? 'Abrir' : 'Procurar';
+      return;
+    }
     if (el.dataset.f) S.form[el.dataset.f] = el.value;
     if (el.id === 'ch-ed-txt' && S.ch.editando) S.ch.editando.rascunho = el.value;
     if (S.qd && el.id === 'qd-nome') { S.qd.nome = el.value; S.qd.falta = false; }  // 1.47.0: a lista do Quadro que se edita
@@ -3811,6 +4167,8 @@
       return;
     }
     // Tela cheia: o Esc sai (a câmera e o menu do anexo fecham antes, pelo Esc deles)
+    if (ev.key === 'Escape' && YT.amplo) { ytAmplo(false); return; }  // 1.120.0: o Esc volta do Ampliar
+    if (ev.key === 'Enter' && !ev.isComposing && ev.target.id === 'yt-q') { ev.preventDefault(); ytIr(); return; }
     if (ev.key === 'Escape' && S.cheia && !CAM && !S.ch.menu) { cheia(false); return; }
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.rot[data-dobra]')) { ev.preventDefault(); return dobrar(ev.target); }
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.dobra-campo[data-campo]')) { ev.preventDefault(); return dobrarCampo(ev.target); }

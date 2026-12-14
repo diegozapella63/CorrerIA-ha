@@ -5,6 +5,7 @@ import re
 
 import apps as A
 import casa as C
+import youtube as Y
 
 PERGUNTAR = "__perguntar"
 
@@ -14,8 +15,10 @@ PROPRIO = {"app": "correria", "nome": "CorrerIA", "assunto": "as rondas da casa"
 
 
 class Ferramentas:
-    def __init__(self, apps, log, casa=None, proprias=None):
+    def __init__(self, apps, log, casa=None, proprias=None, youtube=None):
         self._apps, self.log = apps, log  # apps: um apps.Apps (ou uma função que o devolve)
+        # 1.120.0: o YouTube da Tela cheia (uma função que devolve (youtube.YouTube, a chave) ou None: desligado)
+        self._youtube = youtube
         self.proprias = proprias or []  # [(a definição da ferramenta, função(args, pessoa) -> texto)], só com algum app ligado
         self._casa = casa  # 1.5.0: a casa do Home Assistant (casa.Casa), ou uma função que a devolve (None: desligada)
         self.erros = {}  # app -> a última falha ao listar (para a tela)
@@ -28,9 +31,13 @@ class Ferramentas:
     def casa(self):
         return self._casa() if callable(self._casa) else self._casa
 
+    @property
+    def youtube(self):
+        return self._youtube() if callable(self._youtube) else self._youtube
+
     def tem(self):
         """Alguma ferramenta: um app com ferramentas ou a casa ligada."""
-        return bool(self.casa) or any(a["ferramentas"] for a in self.apps.lista())
+        return bool(self.casa) or bool(self.youtube) or any(a["ferramentas"] for a in self.apps.lista())
 
     def todas(self):
         """[{id: "gerencia_lancar", app: {...}, nome, titulo, descricao, entrada, grava, apaga}] de todos os apps ligados."""
@@ -52,6 +59,8 @@ class Ferramentas:
                             "grava": False, "apaga": False})
         if self.casa:
             out += [dict(f, id=f"{C.ID}_{f['nome']}", app=C.APP) for f in C.FERRAMENTAS]
+        if self.youtube:
+            out += [dict(f, id=f"{Y.APP['app']}_{f['nome']}", app=Y.APP) for f in Y.FERRAMENTAS]
         if any(a["ferramentas"] for a in self.apps.lista()):
             out += [dict(d, id=f"{PROPRIO['app']}_{d['nome']}", app=PROPRIO) for d, _ in self.proprias]
         return out
@@ -74,6 +83,8 @@ class Ferramentas:
             linhas.append(f"- {app['nome']}" + (f" ({app['assunto']})" if app["assunto"] else "") + (f": {dica}" if dica else ""))
         if self.casa:
             linhas.append(f"- {C.APP['nome']} ({C.APP['assunto']}): {C.INSTRUCOES}")
+        if self.youtube:
+            linhas.append(f"- {Y.APP['nome']} ({Y.APP['assunto']}): {Y.INSTRUCOES}")
         desligados = getattr(self.apps, "desligados", lambda: [])()
         if mudos:
             linhas.append("Ligados, mas sem responder agora (se perguntarem por eles, diga isso): " + ", ".join(mudos) + ".")
@@ -150,6 +161,14 @@ class Ferramentas:
             try:
                 return (faz(args, pessoa), False) if faz else ("Ferramenta desconhecida.", True)
             except ValueError as e:
+                return str(e), True
+        if f["app"]["app"] == Y.APP["app"]:
+            yt = self.youtube
+            if not yt:
+                return "O YouTube da Tela cheia está desligado no CorrerIA.", True
+            try:
+                return yt[0].usar(args, yt[1], yt[2]), False
+            except Y.ErroYouTube as e:
                 return str(e), True
         if f["app"]["app"] == C.ID:
             casa = self.casa

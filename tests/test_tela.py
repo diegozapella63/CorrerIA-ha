@@ -1570,8 +1570,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         fr = self.frame_do_painel()
         fr.wait_for_function("() => window.__c.length >= 1")
         self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True, "recolher_ms": 180000, "adicionar": True,
-                                                                "fixa": False},
-                         "conta ao painel: recolhida; 1.51.0: a linha de pedido vale; 1.85.0: o Recolher (3 minutos de início), para as Anotações")
+                                                                "fixa": False, "youtube": False, "youtube_aberto": False},
+                         "conta ao painel: recolhida; 1.51.0: a linha de pedido vale; 1.85.0: o Recolher (3 minutos de início), para as Anotações; "
+                         "1.120.0: o YouTube (desligado de início)")
         caixa = lambda sel: self.pg.locator(sel).bounding_box()
         self.assertEqual(self.pg.locator(".trilho").count(), 0, "sem a faixa")
         self.assertEqual(caixa("#painel")["width"], 1440, "o painel com a tela toda")
@@ -4450,6 +4451,500 @@ def _teclado(self):
 
 
 Tela.test_o_foco_num_campo_poe_a_pagina_de_fora_no_comeco = _teclado
+
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 1.120.0 (o dono: "Deixa as duas opções funcionais, o embutido e com o Chrome virtual"): o YouTube da Tela cheia. O player
+# do YouTube, as capas, a API do YouTube, o Supervisor e o neko (o NavegIA) são de mentira; vídeos e títulos inventados.
+import time  # noqa: E402
+
+import navegia  # noqa: E402
+import youtube as Y  # noqa: E402
+from tests.test_servidor import esperar  # noqa: E402
+from tests.test_youtube import youtube_falso, CHAVE as YT_CHAVE, V1 as YT_V1, V2 as YT_V2  # noqa: E402
+
+YT_ERRO = "ErroErro150"  # o player de mentira manda o erro 150 (não deixa tocar fora do YouTube) para este
+YT_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+# a CronologIA com o botão do YouTube no alto do painel: diz no pronto (youtube: true) e abre o lugar com qualquer um dos dois
+YT_PAINEL = """<!doctype html><body style="margin:0">
+<button id="conv" onclick="parent.postMessage({painel: 'conversa'}, location.origin)">Conversa</button>
+<button id="yt" onclick="parent.postMessage({painel: 'youtube'}, location.origin)">YouTube</button>
+<button id="sair" onclick="parent.postMessage({painel: 'sair'}, location.origin)">Sair</button>
+<div id="folha" style="position: absolute; left: 900px; top: 70px; width: 500px; height: 780px">Folha</div>
+<script>
+window.__c = [];
+addEventListener('message', (e) => {
+  if (!e.data || !e.data.conversa) return;
+  const c = e.data.conversa, a = c.aberta || c.youtube_aberto;
+  __c.push(c);
+  document.getElementById('folha').style.display = a ? 'none' : '';
+  parent.postMessage(a ? {painel: 'lugar', x: 900, y: 70, w: 500, h: 780} : {painel: 'lugar', x: 0, y: 0, w: 0, h: 0}, location.origin);
+});
+parent.postMessage({painel: 'pronto', youtube: true}, location.origin);
+</script></body>"""
+# o player do YouTube de mentira: responde ao "listening" (a API do iframe, por postMessage) e tem um botão de tela toda
+YT_PLAYER = """<!doctype html><meta charset="utf-8"><body style="margin:0;background:#111;color:#fff;font:16px sans-serif">
+<p>Player de mentira</p>
+<button id="fs" onclick="document.documentElement.requestFullscreen().then(() => (window.__fs = 'ok'), (e) => (window.__fs = String(e)))">Tela toda</button>
+<script>
+window.__ouvindo = 0;
+addEventListener('message', (e) => {
+  let d = e.data;
+  try { d = JSON.parse(d); } catch (x) { /* objeto */ }
+  if (!d || d.event !== 'listening') return;
+  __ouvindo++;
+  parent.postMessage(JSON.stringify({event: 'initialDelivery', id: 1, info: {}}), '*');
+  if (location.pathname.includes('ErroErro150')) parent.postMessage(JSON.stringify({event: 'onError', id: 1, info: 150}), '*');
+});
+</script></body>"""
+# o neko do NavegIA de mentira (o Chrome virtual): conta as teclas e os cliques que chegam nele
+NEKO_FALSO = """<!doctype html><meta charset="utf-8"><body style="margin:0;background:#202124;color:#fff;font:16px sans-serif">
+<div style="position:absolute;inset:0;display:grid;place-items:center">Chrome virtual de mentira</div>
+<script>window.__teclas = []; window.__cliques = 0;
+addEventListener('keydown', (e) => __teclas.push(e.key)); addEventListener('mousedown', () => __cliques++);</script></body>"""
+NEKO_TELA = "/api/hassio_ingress/NaVeG123abc/"
+
+
+def _yt_print(nome):
+    return os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), nome)
+
+
+def _yt_preparar(self, versao="1.190.0", painel=YT_PAINEL, chave="", navegia_sup=None, ligado=True, pagina=True):
+    """A CronologIA (a versão diz se tem os botões no alto do painel), o YouTube ligado, a API e o oEmbed de mentira e o
+    NavegIA (instalado com navegia_sup, o Supervisor de mentira). Abre a tela num computador (1440 x 900), com as rotas."""
+    self.publicar_app()
+    os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+    with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+        json.dump({"app": "cronologia", "nome": "CronologIA", "versao": versao, "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+    S.gravar_config({"cheia": True, "rondas_on": True, "quadros_on": True, "youtube_on": ligado, **({"youtube_chave": chave} if chave else {})})
+    if os.path.exists(S.YT.arquivo):
+        os.remove(S.YT.arquivo)
+    S.YT.pedido = {"n": 0, "video": None, "em": 0.0}
+    self.ytf = youtube_falso()
+    self.addCleanup(self.ytf.fechar)
+    nv = navegia.NavegIA(navegia_sup.url, "tok", S.log, slug="a1b2c3d4_navegia") if navegia_sup else navegia.NavegIA("http://127.0.0.1:9", None, S.log)
+    for alvo, k, v in ((Y, "API", self.ytf.url), (Y, "OEMBED", self.ytf.url + "/oembed"), (S, "NAVEG", nv)):
+        p = mock.patch.object(alvo, k, v)
+        p.start()
+        self.addCleanup(p.stop)
+    if not pagina:
+        return
+    self.abrir()
+    self.pg.set_viewport_size({"width": 1440, "height": 900})
+    _yt_rotas(self, self.pg, painel)
+    self.recarregar()
+
+
+def _yt_rotas(self, pg, painel=YT_PAINEL):
+    self.yt_pedidos = []
+
+    def player(r):
+        self.yt_pedidos.append((r.request.url, r.request.headers.get("referer", "")))
+        r.fulfill(body=YT_PLAYER, content_type="text/html")
+    pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=painel, content_type="text/html"))
+    pg.route("https://www.youtube.com/embed/**", player)
+    pg.route("https://i.ytimg.com/**", lambda r: r.fulfill(body=YT_PNG, content_type="image/png"))
+    # o requestFullscreen do CorrerIA não muda a janela do teste; o do player de mentira é o de verdade
+    pg.add_init_script("if (location.hostname !== 'www.youtube.com') Element.prototype.requestFullscreen = function () { return Promise.resolve(); };")
+
+
+def _yt_cheia(self):
+    self.pg.click('[data-a="cheia"]')
+    self.pg.wait_for_selector("body.cheia.cab-painel #painel", state="attached")
+    fr = self.frame_do_painel()
+    fr.wait_for_function("() => window.__c.length >= 1")
+    return fr
+
+
+def _yt_caixa(self, sel):
+    b = self.pg.locator(sel).bounding_box()
+    return [round(b[k]) for k in ("x", "y", "width", "height")]
+
+
+def _yt_embutido(self):
+    """O botão do YouTube no alto do painel abre o YouTube no lugar da Conversa. Sem a chave: colar o link (com o Saiba mais
+    da chave e do Chrome virtual); o player normal do YouTube (www.youtube.com/embed), com a origem no Referer; o player
+    conta o erro (150) e o vídeo que não deixa tocar fora do YouTube mostra o Assistir no YouTube; os Recentes; o Ampliar
+    (a tela toda) volta pelo Esc, pelo Voltar do navegador e pelo Voltar discreto; o Fixar deixa a Conversa abrir embaixo."""
+    _yt_preparar(self)
+    fr = _yt_cheia(self)
+    quadro = self.pg.frame_locator("#painel")
+    fr.wait_for_function("() => window.__c.at(-1).youtube === true && window.__c.at(-1).youtube_aberto === false")
+    quadro.locator("#yt").click()
+    self.pg.wait_for_selector("body.yt-on:not(.espera-lugar) #yt-q")
+    self.assertEqual(_yt_caixa(self, "#yt"), [900, 70, 500, 780], "no lugar da Conversa (a folha do painel)")
+    fr.wait_for_function("() => window.__c.at(-1).youtube_aberto === true")
+    self.assertEqual({k: fr.evaluate("window.__c.at(-1)")[k] for k in ("aberta", "fixa", "youtube_aberto")}, {"aberta": False, "fixa": False, "youtube_aberto": True},
+                     "a CronologIA nova abre o lugar com o youtube_aberto (a Conversa continua fechada)")
+    self.assertEqual(self.pg.get_attribute("#yt-q", "placeholder"), "Cole o link do vídeo")
+    self.assertEqual(self.texto("#yt-ir-n"), "Abrir")
+    self.assertEqual(self.pg.locator("#yt .yt-modos > *").count(), 0, "sem o NavegIA, sem a escolha")
+    self.assertEqual(self.texto("#yt .yt-escolha > .vazio"), "Os vídeos que você abrir aqui ficam em Recentes.")
+    # o Saiba mais da chave e o do Chrome virtual
+    self.pg.click('#yt [data-a="yt-saiba"][data-v="chave"]')
+    self.assertIn("YouTube Data API v3", self.texto("#yt .yt-saiba"))
+    self.pg.click('#yt [data-a="yt-saiba"][data-v="nv"]')
+    self.assertIn("NavegIA", self.texto("#yt .yt-saiba"))
+    self.assertIn("Netflix, Prime Video e Disney+ não tocam nele", self.texto("#yt .yt-saiba"))
+    self.pg.click('#yt [data-a="yt-saiba"][data-v="nv"]')
+    self.assertEqual(self.pg.locator("#yt .yt-saiba").count(), 0)
+    self.pg.screenshot(path=_yt_print("correria-youtube-escolha.png"))
+    # o link colado (com o tempo) e o Enter
+    self.pg.fill("#yt-q", f"https://youtu.be/{YT_V1}?t=75")
+    self.pg.press("#yt-q", "Enter")
+    self.pg.wait_for_selector('#yt .yt-tela iframe[title="YouTube"]')
+    src = self.pg.get_attribute("#yt .yt-tela iframe", "src")
+    u = urllib.parse.urlsplit(src)
+    q = dict(urllib.parse.parse_qsl(u.query))
+    origem = self.url.rstrip("/")
+    self.assertEqual((u.netloc, u.path), ("www.youtube.com", f"/embed/{YT_V1}"), "o player normal, não o nocookie")
+    self.assertEqual({k: q.get(k) for k in ("autoplay", "enablejsapi", "origin", "start", "fs", "rel")},
+                     {"autoplay": "1", "enablejsapi": "1", "origin": origem, "start": "75", "fs": "1", "rel": "0"})
+    ifr = self.pg.locator("#yt .yt-tela iframe")
+    self.assertEqual((ifr.get_attribute("referrerpolicy"), ifr.get_attribute("allowfullscreen")), ("strict-origin-when-cross-origin", ""))
+    self.assertIn("fullscreen", ifr.get_attribute("allow"))
+    self.assertTrue(esperar(lambda: self.yt_pedidos))
+    self.assertEqual(self.yt_pedidos[-1][1], origem + "/", "o Referer com a origem (sem ele, o YouTube recusa: erro 153)")
+    self.assertEqual(self.texto("#yt .yt-tit"), "Vídeo de teste da Ana", "o título pelo oEmbed")
+    player = self.pg.frame(url=lambda x: "youtube.com/embed" in x)
+    player.wait_for_function("() => window.__ouvindo > 0")
+    self.assertEqual(_yt_caixa(self, "#yt .yt-tela iframe")[2], 498, "o vídeo na largura do lugar")
+    self.pg.screenshot(path=_yt_print("correria-youtube.png"))
+    # o Ampliar: a tela toda; o Esc, o Voltar do navegador e o Voltar discreto voltam (a Tela cheia continua)
+    for volta in ("esc", "voltar-do-navegador", "voltar"):
+        self.pg.click('#yt [data-a="yt-amplo"]')
+        self.pg.wait_for_selector("body.yt-amplo", state="attached")
+        self.assertEqual(_yt_caixa(self, "#yt"), [0, 0, 1440, 900], "a tela toda")
+        self.assertFalse(self.pg.locator("#yt .yt-cab").is_visible())
+        if volta == "esc":
+            self.pg.keyboard.press("Escape")
+        elif volta == "voltar-do-navegador":
+            self.pg.go_back()
+        else:
+            self.pg.hover("#yt .yt-voltar")
+            self.pg.click("#yt .yt-voltar")
+        self.pg.wait_for_selector("body.yt-on:not(.yt-amplo)", state="attached")
+        self.assertEqual((self.pg.locator("body.cheia").count(), _yt_caixa(self, "#yt")), (1, [900, 70, 500, 780]), volta)
+    self.assertEqual(self.pg.locator("#yt .yt-tela iframe").count(), 1, "o mesmo player (não recarrega)")
+    # o erro do player (150): o Assistir no YouTube
+    self.pg.click('#yt [data-a="yt-outro"]')
+    self.pg.wait_for_selector("#yt-q")
+    self.assertEqual(self.pg.locator("#yt .yt-lista .yt-txt b").all_inner_texts(), ["Vídeo de teste da Ana"], "nos Recentes")
+    self.pg.fill("#yt-q", f"https://www.youtube.com/watch?v={YT_ERRO}")
+    self.pg.click('#yt [data-a="yt-ir"]')
+    self.pg.wait_for_selector("#yt .yt-erro:not([hidden])")
+    self.assertEqual(self.texto("#yt .yt-erro p"), "Este vídeo não toca fora do YouTube.")
+    self.assertEqual(self.pg.get_attribute("#yt .yt-erro a", "href"), f"https://www.youtube.com/watch?v={YT_ERRO}")
+    self.assertEqual(self.pg.get_attribute("#yt .yt-erro a", "target"), "_blank")
+    # o que o oEmbed já diz que não toca fora do YouTube (401): o aviso na hora
+    self.pg.click('#yt [data-a="yt-outro"]')
+    self.pg.fill("#yt-q", YT_V2)
+    self.pg.click('#yt [data-a="yt-ir"]')
+    self.pg.wait_for_function("v => document.querySelector('#yt .yt-erro a') && document.querySelector('#yt .yt-erro a').href.endsWith(v)", arg=YT_V2)
+    self.pg.screenshot(path=_yt_print("correria-youtube-erro.png"))
+    # um dos Recentes
+    self.pg.click('#yt [data-a="yt-outro"]')
+    self.pg.click(f'#yt .yt-ir[data-id="{YT_V1}"]')
+    self.pg.wait_for_function("v => (document.querySelector('#yt .yt-tela iframe') || {src: ''}).src.includes(v)", arg=YT_V1)
+    self.assertTrue(self.pg.locator("#yt .yt-erro").is_hidden())
+    # Fixado: a Conversa abre embaixo dele (os dois); sem o Fixar, abrir a Conversa fecha o YouTube
+    self.pg.click('#yt [data-a="yt-fixar"]')
+    self.assertEqual(self.pg.evaluate("localStorage.getItem('correria-youtube-fixo')"), "1")
+    quadro.locator("#conv").click()
+    self.pg.wait_for_selector("body.yt-on.yt-junto:not(.recolhida) #ch-txt")
+    yt, app = _yt_caixa(self, "#yt"), _yt_caixa(self, "#app")
+    self.assertEqual(yt[:3], [900, 70, 500], "o YouTube em cima")
+    self.assertEqual(yt[3], round(500 * 9 / 16 + 66), "o vídeo inteiro na largura")
+    self.assertEqual((app[0], app[1], app[2], app[1] + app[3]), (900, 70 + yt[3] + 12, 500, 850), "a Conversa embaixo, até o fim do lugar")
+    self.assertEqual(self.pg.locator('.cab-bts [data-a="yt-abrir"]').count(), 0, "o botão do YouTube está no painel")
+    self.pg.screenshot(path=_yt_print("correria-youtube-e-conversa.png"))
+    quadro.locator("#conv").click()  # recolhe a Conversa: o YouTube fica com o lugar
+    self.pg.wait_for_selector("body.yt-on.recolhida:not(.yt-junto)", state="attached")
+    self.assertEqual(_yt_caixa(self, "#yt"), [900, 70, 500, 780])
+    self.pg.click('#yt [data-a="yt-fixar"]')
+    quadro.locator("#conv").click()
+    self.pg.wait_for_selector("body:not(.yt-on):not(.recolhida) #ch-txt")
+    fr.wait_for_function("() => window.__c.at(-1).youtube_aberto === false && window.__c.at(-1).aberta === true")
+    # de novo pelo botão do painel (a Conversa fecha) e o X
+    quadro.locator("#yt").click()
+    self.pg.wait_for_selector("body.yt-on.recolhida #yt-q")
+    self.pg.click('#yt [data-a="yt-fechar"]')
+    self.pg.wait_for_selector("body:not(.yt-on)", state="attached")
+    fr.wait_for_function("() => window.__c.at(-1).youtube_aberto === false && window.__c.at(-1).aberta === false")
+    self.assertTrue(quadro.locator("#folha").is_visible(), "a folha volta")
+    # fixado, abre junto com a Tela cheia; saindo, fecha
+    self.pg.evaluate("localStorage.setItem('correria-youtube-fixo', '1')")
+    quadro.locator("#sair").click()
+    self.pg.wait_for_function("() => !document.body.classList.contains('cheia') && !document.querySelector('#yt')")
+    self.pg.click('[data-a="cheia"]')
+    self.pg.wait_for_selector("body.cheia.yt-on #yt-q")
+    self.assertEqual([x["id"] for x in S.YT.recentes()], [YT_V1, YT_V2, YT_ERRO], "os Recentes ficam no servidor")
+
+
+def _yt_busca(self):
+    """Com a chave (Integrações › YouTube): o campo também procura; os resultados com a capa; um toque abre; os Recentes
+    saem pelo X."""
+    _yt_preparar(self, chave=YT_CHAVE)
+    _yt_cheia(self)
+    self.pg.frame_locator("#painel").locator("#yt").click()
+    self.pg.wait_for_selector("#yt-q")
+    self.assertEqual(self.pg.get_attribute("#yt-q", "placeholder"), "Cole o link ou procure")
+    self.assertEqual(self.pg.locator("#yt .dica:not(.yt-nv-dica)").count(), 0, "com a chave, sem o aviso dela")
+    self.pg.fill("#yt-q", "pão caseiro")
+    self.assertEqual(self.texto("#yt-ir-n"), "Procurar")
+    self.pg.press("#yt-q", "Enter")
+    self.pg.wait_for_selector("#yt .yt-lista .yt-ir")
+    self.assertEqual(self.pg.locator("#yt .yt-lista .yt-txt b").all_inner_texts(), ["Pão caseiro & fácil", "Pão de fermentação natural"])
+    self.assertEqual(self.pg.locator("#yt .yt-lista .yt-txt small").all_inner_texts(), ["Cozinha da Ana", "Padaria do Beto"])
+    self.assertEqual(self.pg.get_attribute("#yt .yt-lista img", "src"), f"https://i.ytimg.com/vi/{YT_V1}/mqdefault.jpg")
+    self.pg.wait_for_function("() => [...document.querySelectorAll('#yt .yt-lista img')].every((i) => i.complete && i.naturalWidth > 0)")
+    self.pg.screenshot(path=_yt_print("correria-youtube-busca.png"))
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.ytf.pedidos[-1][1]).query)
+    self.assertEqual(q["q"], ["pão caseiro"])
+    self.pg.click(f'#yt .yt-ir[data-id="{YT_V1}"]')
+    self.pg.wait_for_selector('#yt .yt-tela iframe')
+    self.assertEqual(self.texto("#yt .yt-tit"), "Pão caseiro & fácil")
+    self.pg.click('#yt [data-a="yt-outro"]')
+    self.pg.wait_for_selector('#yt [data-a="yt-esquecer"]')
+    self.assertEqual(self.pg.locator("#yt .yt-lista .yt-ir").count(), 1, "só os Recentes (os resultados saem)")
+    self.pg.click('#yt [data-a="yt-esquecer"]')
+    self.pg.wait_for_selector("#yt .yt-escolha > .vazio")
+    self.assertEqual(S.YT.recentes(), [])
+    # o que a busca não acha, e o erro da chave
+    self.ytf.rotas["/search"] = lambda h, c: (200, {"items": []})
+    self.pg.fill("#yt-q", "nada")
+    self.pg.press("#yt-q", "Enter")
+    self.pg.wait_for_function("() => (document.querySelector('#yt .yt-msg') || {textContent: ''}).textContent === 'Nada com esse nome no YouTube.'")
+    self.ytf.rotas["/search"] = lambda h, c: (403, {"error": {"errors": [{"reason": "quotaExceeded"}]}})
+    self.pg.click('#yt [data-a="yt-ir"]')
+    self.pg.wait_for_function("() => (document.querySelector('#yt .yt-msg') || {textContent: ''}).textContent.startsWith('A cota do dia')")
+    self.pg.click('#yt [data-a="yt-limpar"]')
+    self.assertEqual((self.pg.input_value("#yt-q"), self.pg.locator("#yt .yt-msg").count()), ("", 0))
+
+
+def _yt_cronologia_de_antes_e_a_ia(self):
+    """Com a CronologIA sem o botão do YouTube (o pronto sem youtube): o botão fica no alto da Conversa; aberto, o YouTube
+    conta como a Conversa aberta e fixada (a CronologIA de antes abre o lugar e as Anotações abrem embaixo). E o
+    youtube_tocar da IA (o Pedir algo, a voz): a Tela cheia abre o vídeo sozinha."""
+    _yt_preparar(self, versao="1.184.0", painel=self.PAINEL_FALSO)
+    fr = _yt_cheia(self)
+    quadro = self.pg.frame_locator("#painel")
+    quadro.locator("#conv").click()
+    self.pg.wait_for_selector('body:not(.recolhida) .cab-bts [data-a="yt-abrir"]')
+    self.pg.click('.cab-bts [data-a="yt-abrir"]')
+    self.pg.wait_for_selector("body.yt-on.recolhida:not(.espera-lugar) #yt-q")
+    self.assertEqual(_yt_caixa(self, "#yt"), [900, 70, 500, 780])
+    fr.wait_for_function("() => window.__c.at(-1).youtube_aberto === true")
+    self.assertEqual({k: fr.evaluate("window.__c.at(-1)")[k] for k in ("aberta", "fixa", "youtube", "youtube_aberto")},
+                     {"aberta": True, "fixa": True, "youtube": True, "youtube_aberto": True})
+    self.assertFalse(quadro.locator("#folha").is_visible())
+    self.pg.click('#yt [data-a="yt-fechar"]')
+    fr.wait_for_function("() => window.__c.at(-1).aberta === false && window.__c.at(-1).fixa === false")
+    self.assertTrue(quadro.locator("#folha").is_visible())
+    # a IA pede (youtube_tocar): a Tela cheia, que pergunta a cada 3 segundos, abre o vídeo
+    f = S.FERR.achar("youtube_tocar")
+    self.assertTrue(esperar(lambda: S.YT.tela_aberta(), 5))
+    texto, erro = S.FERR.usar(f, {"link": f"https://youtu.be/{YT_V1}"}, {"id": "person.ana", "nome": "Ana"}, "CorrerIA")
+    self.assertEqual((texto, erro), ("Abri «Vídeo de teste da Ana», de Canal da Ana no YouTube da Tela cheia.", False))
+    self.pg.wait_for_selector('#yt .yt-tela iframe[title="YouTube"]', timeout=6000)
+    self.assertIn(f"/embed/{YT_V1}?", self.pg.get_attribute("#yt .yt-tela iframe", "src"))
+    # «abre o YouTube» (sem busca nem link): só a escolha
+    self.pg.click('#yt [data-a="yt-fechar"]')
+    self.assertEqual(S.FERR.usar(f, {}, None, "CorrerIA"), ("Abri o YouTube na Tela cheia.", False))
+    self.pg.wait_for_selector("body.yt-on #yt-q", timeout=6000)
+
+
+def _yt_chrome_virtual(self):
+    """Com o NavegIA instalado: a escolha Embutido ou Chrome virtual; o Chrome virtual liga o NavegIA pelo Supervisor
+    (com o Ligando enquanto isso), espera a tela dele responder e abre no mesmo lugar, com o teclado e o mouse chegando
+    nele; a escolha fica guardada no aparelho."""
+    sup = ServidorFalso()
+    self.addCleanup(sup.fechar)
+    info = {"version": "0.1.0", "state": "stopped", "ingress_url": NEKO_TELA}
+
+    def ligar(h, c):
+        time.sleep(1)
+        info["state"] = "started"
+        return 200, {"result": "ok", "data": {}}
+    sup.rotas["/addons/a1b2c3d4_navegia/info"] = lambda h, c: (200, {"result": "ok", "data": info})
+    sup.rotas["/addons/a1b2c3d4_navegia/start"] = ligar
+    _yt_preparar(self, navegia_sup=sup)
+    saude = []
+
+    def neko(r):
+        if r.request.url.endswith("/saude"):
+            saude.append(1)
+            return r.fulfill(status=200 if len(saude) > 1 else 503, body="ok")
+        r.fulfill(body=NEKO_FALSO, content_type="text/html")
+    self.pg.route(re.compile(r".*/api/hassio_ingress/NaVeG123abc/.*"), neko)
+    _yt_cheia(self)
+    self.pg.frame_locator("#painel").locator("#yt").click()
+    self.pg.wait_for_selector('#yt .yt-modos [data-v="chrome"]')
+    self.assertEqual(self.pg.locator("#yt .yt-modos .chip").all_inner_texts(), ["Embutido", "Chrome virtual"])
+    self.assertEqual(self.pg.locator("#yt .yt-modos .chip.on").inner_text(), "Embutido")
+    self.assertEqual(self.pg.locator("#yt .yt-nv-dica").count(), 0, "instalado: sem o Saiba mais dele")
+    self.pg.click('#yt [data-v="chrome"]')
+    self.pg.wait_for_selector("#yt .yt-carrega")
+    self.assertEqual(self.texto("#yt .yt-carrega p"), "Ligando o Chrome virtual…")
+    self.pg.screenshot(path=_yt_print("correria-youtube-ligando.png"))
+    self.pg.wait_for_selector('#yt .yt-tela iframe[title="Chrome virtual"]', timeout=12000)
+    self.assertEqual(self.pg.get_attribute("#yt .yt-tela iframe", "src"), NEKO_TELA)
+    self.assertTrue(any(m == "POST" and p == "/addons/a1b2c3d4_navegia/start" for m, p, *_ in sup.pedidos), "ligou pelo Supervisor")
+    self.assertGreaterEqual(len(saude), 2, "esperou a tela do NavegIA responder")
+    self.assertEqual(self.texto("#yt .yt-tit"), "Chrome virtual")
+    neko_fr = self.pg.frame(url=lambda x: "NaVeG123abc" in x)
+    neko_fr.wait_for_function("() => document.hasFocus()")
+    self.pg.keyboard.type("Ana")
+    self.pg.keyboard.press("Enter")
+    caixa = self.pg.locator("#yt .yt-tela iframe").bounding_box()
+    self.pg.mouse.click(caixa["x"] + caixa["width"] / 2, caixa["y"] + caixa["height"] / 2)
+    neko_fr.wait_for_function("() => window.__cliques === 1")
+    self.assertEqual(neko_fr.evaluate("window.__teclas"), ["A", "n", "a", "Enter"], "o teclado chega no Chrome virtual")
+    self.pg.screenshot(path=_yt_print("correria-youtube-chrome-virtual.png"))
+    # o Ampliar (o Voltar discreto: o teclado está no Chrome virtual)
+    self.pg.click('#yt [data-a="yt-amplo"]')
+    self.pg.wait_for_selector("body.yt-amplo", state="attached")
+    self.assertEqual(_yt_caixa(self, "#yt .yt-tela iframe"), [0, 0, 1440, 900])
+    self.pg.click("#yt .yt-voltar")
+    self.pg.wait_for_selector("body.yt-on:not(.yt-amplo)", state="attached")
+    self.assertEqual(self.pg.evaluate("localStorage.getItem('correria-youtube-modo')"), "chrome")
+    # fechar e abrir de novo: direto no Chrome virtual (já ligado)
+    self.pg.click('#yt [data-a="yt-fechar"]')
+    self.pg.frame_locator("#painel").locator("#yt").click()
+    self.pg.wait_for_selector('#yt .yt-tela iframe[title="Chrome virtual"]', timeout=8000)
+    self.assertEqual(sum(1 for m, p, *_ in sup.pedidos if p.endswith("/start")), 1, "não liga de novo")
+    self.pg.click('#yt [data-v="embutido"]')
+    self.pg.wait_for_selector("#yt-q")
+    self.assertEqual(self.pg.locator("#yt .yt-tela iframe").count(), 0)
+
+
+def _yt_chrome_virtual_que_nao_liga(self):
+    """O Supervisor não deixa ligar (o hassio_role): o erro dito na tela e o Tentar de novo."""
+    sup = ServidorFalso()
+    self.addCleanup(sup.fechar)
+    sup.rotas["/addons/a1b2c3d4_navegia/info"] = (200, {"result": "ok", "data": {"version": "0.1.0", "state": "stopped", "ingress_url": NEKO_TELA}})
+    sup.rotas["/addons/a1b2c3d4_navegia/start"] = (403, {"result": "error", "message": "forbidden"})
+    _yt_preparar(self, navegia_sup=sup)
+    self.pg.evaluate("localStorage.setItem('correria-youtube-modo', 'chrome')")
+    self.recarregar()
+    _yt_cheia(self)
+    self.pg.frame_locator("#painel").locator("#yt").click()
+    self.pg.wait_for_selector('#yt [data-a="yt-nv-tentar"]', timeout=8000)
+    self.assertEqual(self.texto("#yt .yt-carrega p"), "O Home Assistant não deixou ligar o NavegIA.")
+    self.pg.click('#yt [data-a="yt-nv-tentar"]')
+    self.pg.wait_for_selector('#yt [data-a="yt-nv-tentar"]', timeout=8000)
+    self.assertEqual(sum(1 for m, p, *_ in sup.pedidos if p.endswith("/start")), 2)
+
+
+def _yt_opcoes_e_chave(self):
+    """Configurações › Opções › Tela cheia: o YouTube começa desligado (só com a CronologIA dos botões no alto); ligado,
+    Integrações › YouTube guarda a chave depois de conferir com o YouTube, e só o fim dela volta para a tela."""
+    _yt_preparar(self, ligado=False, pagina=False)
+    self.abrir()
+    self.opcoes()
+    self.assertEqual(self.pg.locator("#youtube").count(), 0, "desligado: sem o cartão em Integrações")
+    self.pg.click('.abas [data-v="opcoes"]')
+    self.pg.wait_for_selector('#yt-op [data-a="yt-ligar"][aria-checked="false"]')
+    self.assertEqual(self.texto("#yt-op b"), "YouTube")
+    self.pg.click('[data-a="yt-ligar"]')
+    self.aviso("YouTube ligado")
+    self.assertTrue(S.ler_config()["youtube_on"])
+    self.pg.locator("#tela-cheia").screenshot(path=_yt_print("correria-opcoes-youtube.png"))
+    self.pg.click('.abas [data-v="apps"]')
+    self.pg.wait_for_selector("#youtube #f-yt-chave")
+    self.assertEqual(self.pg.locator("#youtube .status").count(), 0)
+    self.pg.fill("#f-yt-chave", "errada" + "x" * 20)
+    self.pg.click('[data-a="yt-chave-salvar"]')
+    self.aviso("A chave do YouTube não vale. Confira em Configurações › Integrações › YouTube.")
+    self.assertEqual(S.ler_config()["youtube_chave"], "")
+    self.pg.fill("#f-yt-chave", YT_CHAVE)
+    self.pg.click('[data-a="yt-chave-salvar"]')
+    self.aviso("Chave do YouTube funcionando")
+    self.pg.wait_for_selector("#youtube .status")
+    self.assertEqual(self.texto("#youtube .status"), f"Chave ••••{YT_CHAVE[-4:]} · funcionando")
+    self.assertEqual(self.pg.input_value("#f-yt-chave"), "")
+    self.assertNotIn(YT_CHAVE, self.pg.content(), "a chave nunca volta para a tela")
+    self.assertEqual(S.ler_config()["youtube_chave"], YT_CHAVE)
+    self.pg.locator("#youtube").screenshot(path=_yt_print("correria-integracoes-youtube.png"))
+    self.pg.click('[data-a="yt-chave-apagar"]')
+    self.aviso("Chave do YouTube apagada")
+    self.assertEqual(S.ler_config()["youtube_chave"], "")
+    # sem a CronologIA dos botões no alto, a opção não aparece
+    with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+        json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.90.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+    self.recarregar()
+    self.pg.wait_for_selector("#ch-txt")
+    self.opcoes("opcoes")
+    self.pg.wait_for_selector("#tela-cheia")
+    self.assertEqual(self.pg.locator("#yt-op").count(), 0)
+
+
+def _yt_csp(self):
+    """Com a CSP do app valendo: o player do YouTube (frame-src) e as capas (img-src) abrem, sem nada recusado."""
+    _yt_preparar(self, chave=YT_CHAVE, pagina=False)
+    pg = self.nav.new_page(viewport={"width": 1440, "height": 900}, bypass_csp=False)
+    self.addCleanup(pg.close)
+    pg.set_default_timeout(8000)
+    erros = []
+    pg.on("pageerror", lambda e: erros.append(str(e)))
+    pg.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true)")
+    _yt_rotas(self, pg)
+    pg.goto(self.url)
+    pg.wait_for_selector("#ch-txt")
+    pg.click('[data-a="cheia"]')
+    pg.frame_locator("#painel").locator("#yt").click()
+    pg.fill("#yt-q", "pão")
+    pg.press("#yt-q", "Enter")
+    pg.wait_for_selector("#yt .yt-lista img")
+    pg.click(f'#yt .yt-ir[data-id="{YT_V1}"]')
+    pg.wait_for_selector('#yt .yt-tela iframe[title="YouTube"]')
+    pg.frame_locator("#yt .yt-tela iframe").locator("#fs").wait_for()
+    pg.wait_for_timeout(300)
+    self.assertEqual(pg.evaluate("window.__csp"), [], "nada recusado pela CSP")
+    self.assertEqual(erros, [])
+
+
+def _yt_tela_toda_do_player(self):
+    """O botão de tela toda do player dentro do quadro do Home Assistant (a mesma origem, sem allow, como o painel do app
+    no Home Assistant): o quadro deixa (o padrão 'self'), o player ganha o allowfullscreen e a tela toda funciona. Num quadro
+    que não deixa (allow="fullscreen 'none'"), o player vem com fs=0 (o Ampliar faz o papel)."""
+    _yt_preparar(self, pagina=False)
+    for allow, pode in (("", True), ("fullscreen 'none'", False)):
+        pg = self.nav.new_page(viewport={"width": 1440, "height": 900})
+        pg.set_default_timeout(8000)
+        _yt_rotas(self, pg)
+        atr = f'allow="{allow}" ' if allow else ""
+        casa = ('<!doctype html><meta charset="utf-8"><body style="margin:0">'
+                f'<iframe id="ha" src="/" {atr}style="width:1440px;height:900px;border:0;display:block"></iframe>')
+        pg.route("**/casa-yt", (lambda c: lambda r: r.fulfill(body=c, content_type="text/html"))(casa))
+        pg.goto(self.url + "casa-yt")
+        ha = pg.frame_locator("#ha")
+        ha.locator("#ch-txt").wait_for()
+        dentro = pg.frame(url=lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1])))
+        self.assertEqual(dentro.evaluate("document.fullscreenEnabled"), pode, allow)
+        ha.locator('[data-a="cheia"]').click()
+        ha.frame_locator("#painel").locator("#yt").click()
+        ha.locator("#yt-q").fill(YT_V1)
+        ha.locator("#yt-q").press("Enter")
+        ifr = ha.locator("#yt .yt-tela iframe")
+        ifr.wait_for()
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(ifr.get_attribute("src")).query))
+        self.assertEqual((q["fs"], ifr.get_attribute("allowfullscreen")), ("1", "") if pode else ("0", None), allow)
+        if pode:
+            ha.frame_locator("#yt .yt-tela iframe").locator("#fs").click()
+            fr = pg.frame(url=lambda u: "youtube.com/embed" in u)
+            fr.wait_for_function("() => window.__fs !== undefined")
+            self.assertEqual(fr.evaluate("[window.__fs, !!document.fullscreenElement]"), ["ok", True], "a tela toda do player, de dentro do quadro")
+        pg.close()
+
+
+for _n, _f in (("test_1_120_youtube_embutido", _yt_embutido), ("test_1_120_youtube_busca", _yt_busca),
+               ("test_1_120_youtube_cronologia_de_antes_e_a_ia", _yt_cronologia_de_antes_e_a_ia),
+               ("test_1_120_youtube_chrome_virtual", _yt_chrome_virtual), ("test_1_120_youtube_chrome_virtual_que_nao_liga", _yt_chrome_virtual_que_nao_liga),
+               ("test_1_120_youtube_opcoes_e_chave", _yt_opcoes_e_chave), ("test_1_120_youtube_com_a_csp", _yt_csp),
+               ("test_1_120_youtube_tela_toda_do_player", _yt_tela_toda_do_player)):
+    setattr(Tela, _n, _f)
 
 
 if __name__ == "__main__":

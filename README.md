@@ -19,7 +19,7 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
 - **Rondas**: um roteiro pronto pelos apps, **uma pergunta de cada vez**, com o que cada app já tem antes da pergunta. A **Ronda da casa** passa cômodo por cômodo (tarefas, rotinas, manutenções, itens, consumíveis, compras e o que ficou ligado); há também as do dia, da noite, da semana, do mês, das compras, da chegada das compras, das finanças, do patrimônio, das anotações, do lazer, dos aparelhos (o consumo, as luzes, a temperatura dos cômodos e as baterias, pelo Home Assistant) e da viagem. Dá para fazer na tela ou pelo WhatsApp, mudar qualquer uma, criar as suas e receber o aviso no celular quando uma ficar atrasada.
 - **Gráficos**: o que vale agora na casa. O que cada app diz para hoje, o tempo, a energia (uma rosca com o total), o placar da CronologIA e os seus quadros. Sem a IA, o CorrerIA abre aqui.
 - **Quadros**: os seus sensores e quadros prontos (Clima da casa, Luzes acesas, Ar-condicionado, Baterias fracas, Remédios de hoje, Saldo e mês, Combustível…), em linhas ou em cartões. Aparecem nos Gráficos e na Tela cheia.
-- **Tela cheia**: num monitor ou tablet, o painel da CronologIA com a Conversa ao lado e os quadros trocando sozinhos. A linha **Pedir algo…** manda um pedido curto sem abrir a Conversa.
+- **Tela cheia**: num monitor ou tablet, o painel da CronologIA com a Conversa ao lado e os quadros trocando sozinhos. A linha **Pedir algo…** manda um pedido curto sem abrir a Conversa. O botão **YouTube** abre o YouTube no lugar da Conversa (o link, a busca e os Recentes), ou um Chrome virtual pelo **NavegIA**.
 - **Adicionar pelo CorrerIA**: o botão **Adicionar** mostra os apps da casa e o que dá para criar em cada um (um item do InventarIA, um compromisso da CronologIA, uma despesa do GerencIA…); um toque abre a janela de cadastro do próprio app ali mesmo.
 - **Resumo do dia e da semana**: a IA lê os apps e manda um aviso curto para o celular de quem você escolher.
 - **WhatsApp**: as pessoas da casa conversam com os apps pelo WhatsApp, também por áudio e foto.
@@ -41,6 +41,12 @@ A Tela cheia, as Rondas e os Quadros começam desligados: cada um liga em **Conf
 3. Procure **CorrerIA** na loja, toque em **Instalar** e depois em **Iniciar**.
 4. Ative **Mostrar na barra lateral** e siga a aba **Documentação** (a conta na Meta, o Duck DNS, a porta 8443 no roteador e o conector MCP).
 5. Em cada app da família, ligue **Mais › Configurações › Integrações › CorrerIA**.
+
+### NavegIA (opcional)
+
+![NavegIA](navegia/logo.png)
+
+O **NavegIA**, do mesmo repositório, é um Chrome inteiro no servidor do Home Assistant (pelo [neko](https://github.com/m1k1o/neko)), para a Tela cheia do CorrerIA: o YouTube com a sua conta, com o mouse e o teclado da TV. Instale pela mesma loja e deixe desligado: o CorrerIA liga quando você escolhe **Chrome virtual** no YouTube da Tela cheia, e ele desliga sozinho. Só amd64, só na rede de casa; a placa da Intel codifica o vídeo quando dá. Netflix, Prime Video e Disney+ não tocam nele (DRM). Veja [navegia/DOCS.md](navegia/DOCS.md).
 
 [![Adicionar o repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdiegozapella63%2FCorrerIA-ha)
 

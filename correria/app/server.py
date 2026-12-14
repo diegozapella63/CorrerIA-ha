@@ -40,6 +40,7 @@ import relatorio
 import haws
 import ia
 import memoria_ia
+import navegia
 import seguranca
 import mcp
 import oauth
@@ -48,6 +49,7 @@ import avisos
 import rondas
 import uso
 import whatsapp
+import youtube
 
 def ler_versao():
     """A versão fica num lugar só, o config.yaml do app: no contêiner, ao lado do server.py (o Dockerfile copia); no
@@ -226,6 +228,10 @@ def ler_config():
            # 1.60.0 (o dono: "nas configs a parte de quadro deve só indicar se usa ou não, a parte de quadros devem estar em
            # nova aba, igual a ronda"): os Quadros ligam e desligam; desligados de início (migrar_opcoes: quem já usava, ligados)
            "quadros_on": c.get("quadros_on") is True,
+           # 1.120.0 (o dono: "Deixa as duas opções funcionais, o embutido e com o Chrome virtual"): o YouTube da Tela cheia,
+           # desligado de início; a chave grátis da YouTube Data API v3 (a busca pelo nome) só aqui, nunca na tela
+           "youtube_on": c.get("youtube_on") is True,
+           "youtube_chave": str(c.get("youtube_chave") or "") if youtube.CHAVE_RE.match(str(c.get("youtube_chave") or "")) else "",
            # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
@@ -340,7 +346,7 @@ def salvar_config(corpo):
             c["fala"] = corpo["fala"]
         if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro (a tela manda as listas todas)
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
-        for k in ("cheia", "rondas_on", "ia_on", "quadros_on"):  # 1.50.0; 1.60.0: os Quadros
+        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError("Ligado ou desligado.")
@@ -410,6 +416,11 @@ def salvar_config(corpo):
             c["cor"] = corpo.get("cor")
         if "cor_dia" in corpo:
             c["cor_dia"] = corpo.get("cor_dia") is not False
+        if "youtube_chave" in corpo:  # 1.120.0: a chave do YouTube, já conferida (youtube.testar_chave); vazio apaga
+            v = str(corpo.get("youtube_chave") or "")
+            if v and not youtube.CHAVE_RE.match(v):
+                raise ValueError("Essa chave parece incompleta.")
+            c["youtube_chave"] = v
         gravar_config(c)
     if any(k in corpo for k in ("numero_id", "token")):
         ESTADO.update(conta=None, conta_em=None)
@@ -644,6 +655,9 @@ def mascarar(numero):
 # ---------------------------------------------------------------- mensagens
 
 APPS = apps.Apps(SHARE_DIR, log)
+# 1.120.0: o YouTube da Tela cheia (os Recentes e o pedido da IA) e o NavegIA, o Chrome virtual (ligado pelo Supervisor)
+YT = youtube.YouTube(os.path.join(DATA_DIR, "youtube.json"), lambda arq, txt: gravar_arquivo(arq, txt), log)
+NAVEG = navegia.NavegIA(SUPERVISOR, TOKEN, log, slug=os.environ.get("CORRERIA_NAVEGIA_SLUG"))
 FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
@@ -712,12 +726,13 @@ OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, 
                          "das rondas (o horário e quem recebe) e as pessoas da casa. Mude com correria_mudar_opcoes."}
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
-                               "tela_cheia (o botão da Tela cheia, com o painel da CronologIA) e rondas (as Rondas: o botão, o aviso e a ronda "
+                               "tela_cheia (o botão da Tela cheia, com o painel da CronologIA), youtube (o YouTube da Tela cheia) e rondas (as Rondas: o botão, o aviso e a ronda "
                                "pelo WhatsApp), quadros (as listas de sensores dos Gráficos e da Tela cheia), desligadas de início, apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
                                "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
                                "rondas atrasadas). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
                   "entrada": {"type": "object", "properties": {
                       "casa": {"type": "boolean"}, "sensores": {"type": "boolean"}, "tela_cheia": {"type": "boolean"}, "rondas": {"type": "boolean"},
+                      "youtube": {"type": "boolean"},
                       "quadros": {"type": "boolean"}, "apagar_conversas_dias": {"type": "integer", "enum": list(APAGAR_DIAS)},
                       "recolher_minutos": {"type": "integer", "enum": list(RECOLHER)},
                       "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"}, "aviso_das_rondas": {"type": "boolean"},
@@ -755,6 +770,7 @@ BACKUP_F = {"nome": "fazer_backup", "titulo": "Fazer backup do CorrerIA", "grava
             "descricao": "Salva um backup do CorrerIA na pasta share do Home Assistant (o Backup de Configurações › Dados: as configurações, "
                          "as conversas e as rondas). Restaurar, importar e começar do zero, só pela tela."}
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
+                               youtube=lambda: (YT, ler_config()["youtube_chave"], agora_iso()) if youtube_ligado() else None,
                                proprias=[(RONDAS_F, lambda args, pessoa: texto_rondas(pessoa)), (LEMBRANCAS_F, lambda args, pessoa: texto_lembrancas(args.get("busca"))),
                                          (ESQUECER_F, lambda args, pessoa: esquecer_frase(args.get("frase"))),
                                          (QUADRO_F, lambda args, pessoa: quadro_texto()), (MUDAR_QUADRO_F, lambda args, pessoa: quadro_mudar(args)),
@@ -2212,6 +2228,8 @@ def estado():
         "casa": {"ligado": c["casa"], "disponivel": bool(TOKEN), "kwh_preco": kwh_do_gerencia(),
                  "kwh_gerencia": any(a["app"] == "gerencia" for a in APPS.lista())},
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
+        # 1.120.0: o YouTube da Tela cheia (ligado) e a chave da busca (só o fim, ••••1234)
+        "youtube": {"ligado": c["youtube_on"], "chave": _fim(c["youtube_chave"])},
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos(),
@@ -2246,6 +2264,51 @@ def estado():
         "painel": (pn := painel()),
         "painel_cabecalho": bool(pn and pn.endswith("&conversa=1")),
     }
+
+
+# ---------------------------------------------------------------- 1.120.0: o YouTube da Tela cheia
+# O player do YouTube (www.youtube.com/embed, o normal: a conta do Google do navegador da TV vale, com o Premium e o
+# histórico) num quadro, e as capas da busca (i.ytimg.com): a CSP da página soma os dois.
+def csp_pagina(corpo):
+    return seguranca.csp(corpo, img="https://i.ytimg.com") + "; frame-src 'self' https://www.youtube.com"
+
+
+def youtube_ligado(c=None):
+    """O YouTube vale com a chave dele e a Tela cheia ligadas e o painel da CronologIA com os botões no alto (1.97.0)."""
+    c = c or ler_config()
+    pn = painel() if c["youtube_on"] and c["cheia"] else None
+    return bool(pn and pn.endswith("&conversa=1"))
+
+
+def youtube_get(p, qs):
+    c = ler_config()
+    if not youtube_ligado(c):
+        raise ValueError("O YouTube da Tela cheia está desligado.")
+    if p == "/api/youtube":  # os Recentes, se há a chave da busca e o NavegIA (o Chrome virtual)
+        return {"recentes": YT.recentes(), "chave": bool(c["youtube_chave"]), "navegia": NAVEG.estado()}
+    if p == "/api/youtube/buscar":
+        return {"resultados": youtube.buscar(c["youtube_chave"], (qs.get("q") or [""])[0])}
+    if p == "/api/youtube/pedido":  # o que a IA pôs para tocar (o youtube_tocar); a Tela cheia pergunta a cada 3 segundos
+        return YT.pedido_de()
+    if p == "/api/navegia":
+        return NAVEG.estado(forcar=True)
+    raise LookupError("Não achei.")
+
+
+def youtube_post(p, c):
+    if p == "/api/youtube/chave":  # Configurações › Integrações › YouTube: confere e guarda (vazio apaga)
+        v = str(c.get("chave") or "").strip()
+        salvar_config({"youtube_chave": youtube.testar_chave(v) if v else ""})
+        return estado()
+    if not youtube_ligado():
+        raise ValueError("O YouTube da Tela cheia está desligado.")
+    if p == "/api/youtube/abrir":  # o link colado, um da busca ou dos Recentes: entra nos Recentes, com o título
+        return {"video": YT.abrir(c, agora_iso()), "recentes": YT.recentes()}
+    if p == "/api/youtube/esquecer":  # tira dos Recentes
+        return {"recentes": YT.esquecer(c.get("id"), c.get("lista"))}
+    if p == "/api/navegia/ligar":  # o Chrome virtual: liga o NavegIA pelo Supervisor
+        return NAVEG.ligar()
+    raise LookupError("Não achei.")
 
 
 # ---------------------------------------------------------------- a conversa na tela (Conversar com a IA)
@@ -3569,7 +3632,7 @@ def texto_opcoes():
     """1.48.0: correria_opcoes."""
     c = ler_config()
     return json.dumps({
-        "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "rondas": rondas_ligadas(c), "quadros": c["quadros_on"], "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
+        "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "youtube": c["youtube_on"], "rondas": rondas_ligadas(c), "quadros": c["quadros_on"], "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
         "resumo_do_dia": c["resumo"], "resumo_da_semana": c["resumo_semana"], "horario_resumo": c["resumo_hora"],
         "resumo_para": _nomes_de(c["resumo_para"]), "aviso_das_rondas": c["ronda_aviso"], "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]),
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
@@ -3580,6 +3643,7 @@ def mudar_opcoes(a):
     """1.48.0: correria_mudar_opcoes, pelo salvar_config da tela (o mesmo que confere e põe para andar)."""
     corpo, mud = {}, []
     for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("tela_cheia", "cheia", "a Tela cheia"),
+                      ("youtube", "youtube_on", "o YouTube da Tela cheia"),
                       ("rondas", "rondas_on", "as Rondas"), ("quadros", "quadros_on", "os Quadros"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana"),
                       ("aviso_das_rondas", "ronda_aviso", "o aviso das rondas no celular")):
         if k in a:
@@ -4152,7 +4216,7 @@ class Tela(BaseHTTPRequestHandler):
         cab = {"Cache-Control": "no-store", **seguranca.CABECALHOS, **(extra or {})}
         # o 304 vem sem corpo: a CSP dele seria sem os hashes, e o navegador troca a guardada por ela (os scripts da página paravam)
         if tipo.startswith("text/html") and status != 304 and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = seguranca.csp(corpo)
+            cab["Content-Security-Policy"] = csp_pagina(corpo)
         if tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml")):
             cab.setdefault("Vary", "Accept-Encoding")  # a resposta muda com o Accept-Encoding, comprimida ou não
             if len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower():
@@ -4246,6 +4310,11 @@ class Tela(BaseHTTPRequestHandler):
             hoje = datetime.now().strftime("%Y-%m-%d")
             return self.enviar(200, corpo, "application/pdf",
                                {"Content-Disposition": f'attachment; filename="correria-rondas-{hoje}.pdf"'})
+        if p.startswith(("/api/youtube", "/api/navegia")):  # 1.120.0: o YouTube da Tela cheia
+            try:
+                return self.enviar(200, youtube_get(p, urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)))
+            except (ValueError, LookupError, youtube.ErroYouTube) as e:
+                return self.enviar(400, {"erro": str(e)})
         if p == "/api/conversas":  # 1.61.0: ?q= procura no nome e nas mensagens
             q = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q") or [""])[0]
             return self.enviar(200, {"conversas": conversas_tela(pessoa_da_tela(self.headers)[1], q), "busca": q.strip()[:80]})
@@ -4265,7 +4334,7 @@ class Tela(BaseHTTPRequestHandler):
         if self.headers.get("If-None-Match") == etag:
             extra = {"Cache-Control": cache, "ETag": etag, "Vary": "Accept-Encoding"}
             if tipo.startswith("text/html"):  # a mesma CSP da página, com os hashes dos scripts dela
-                extra["Content-Security-Policy"] = seguranca.csp(dados)
+                extra["Content-Security-Policy"] = csp_pagina(dados)
             return self.enviar(304, b"", tipo, extra)
         return self.enviar(200, dados, tipo, {"Cache-Control": cache, "ETag": etag})
 
@@ -4302,6 +4371,8 @@ class Tela(BaseHTTPRequestHandler):
             if p == "/api/config":
                 salvar_config(c)
                 return self.enviar(200, estado())
+            if p.startswith(("/api/youtube/", "/api/navegia/")):  # 1.120.0
+                return self.enviar(200, youtube_post(p, c))
             if p == "/api/pessoa":
                 salvar_pessoa(c.get("id"), c.get("numero"))
                 return self.enviar(200, estado())
