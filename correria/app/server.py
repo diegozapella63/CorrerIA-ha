@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -639,15 +639,18 @@ def historico(numero):
     """As últimas mensagens dessa pessoa (de até 12 horas atrás), para a IA lembrar da conversa."""
     limite = (datetime.now() - timedelta(hours=HORAS_CONVERSA)).isoformat(timespec="seconds")
     lista = ler_conversas()["conversas"].get(whatsapp.canonico(numero)) or []
-    return [{"papel": m.get("papel"), "texto": m.get("texto")} for m in lista if str(m.get("em") or "") >= limite][-MAX_HISTORICO:]
+    return [{"papel": m.get("papel"), "texto": m.get("texto"), **({"usou": m["usou"]} if m.get("usou") else {})}
+            for m in lista if str(m.get("em") or "") >= limite][-MAX_HISTORICO:]
 
 
-def guardar_conversa(numero, pergunta, resposta, app=None):
+def guardar_conversa(numero, pergunta, resposta, app=None, usou=None):
+    """usou (1.126.0): as ferramentas que a resposta chamou (ia.usou_curto), para a continuação («e no mês passado?»)."""
     k = whatsapp.canonico(numero)
     with TRAVA:
         c = ler_conversas()
         lista = c["conversas"].get(k) or []
-        lista += [{"papel": "eu", "texto": pergunta[:2000], "em": agora_iso()}, {"papel": "ia", "texto": resposta[:4000], "em": agora_iso()}]
+        lista += [{"papel": "eu", "texto": pergunta[:2000], "em": agora_iso()},
+                  {"papel": "ia", "texto": resposta[:4000], "em": agora_iso(), **({"usou": usou} if usou else {})}]
         c["conversas"][k] = lista[-MAX_HISTORICO * 2:]
         if app:
             c["ultimo_app"][k] = app["app"]
@@ -864,16 +867,22 @@ def erro_da_ia(msg, nome):
 # 1.27.0: a resposta já no formato (o `structure` do ai_task.generate_data, com os seletores do Home Assistant): a IA devolve
 # os campos, em vez de um JSON escrito no meio do texto. Uma IA que não aceitar a estrutura (o Home Assistant responde erro)
 # fica no jeito de antes, só com o FORMATO nas instruções; a escolha vale por IA, até o app reiniciar.
+# 1.126.0 (o registro do dono: «IA: Google Conversa não aceitou a resposta estruturada (400); sigo sem ela.»): dentro do
+# `fields` do seletor object, o Home Assistant aceita só selector, default, required e label (o CONFIG_SCHEMA do
+# ObjectSelector); o description no argumentos dava vol.Invalid e o 400 sem texto. Lá dentro, label; em cima, description.
+CAMPO_DO_OBJETO = ("selector", "default", "required", "label")
 ESTRUTURA = {
     "resposta": {"description": "O texto para a pessoa. Vazio quando há ferramentas de leitura em chamar.", "selector": {"text": {"multiline": True}}},
     "chamar": {"description": "As ferramentas a chamar agora (lista vazia se nenhuma).",
                "selector": {"object": {"multiple": True, "fields": {
                    "ferramenta": {"required": True, "selector": {"text": {}}},
-                   "argumentos": {"description": "Os argumentos da ferramenta, um objeto JSON com os campos da entrada dela.",
+                   "argumentos": {"label": "Os argumentos da ferramenta, um objeto JSON com os campos da entrada dela.",
                                   "selector": {"object": {}}},
                    "resumo": {"selector": {"text": {}}}}}}},
 }
 SEM_ESTRUTURA = set()  # as IAs (entity_id; "" é a padrão) que recusaram a estrutura
+# 1.126.0: o erro passageiro do provedor (fora do ar, sobrecarregado): tenta sem a estrutura, mas não a culpa por ele
+PASSAGEIRO_RE = re.compile(r'UNAVAILABLE|overloaded|Service Unavailable|DEADLINE_EXCEEDED|"code"\s*:\s*5\d\d', re.I)
 
 
 def _chamar_ia(instrucoes):
@@ -897,10 +906,12 @@ def _chamar_ia(instrucoes):
                 msg = str(json.loads(e.read() or b"{}").get("message") or "")
             except (ValueError, AttributeError):
                 msg = ""
-            if uso.resultado(msg) == "cota" or apps.erro_cru(msg):  # sem cota ou fora do ar: não é da estrutura
+            if uso.resultado(msg) == "cota":  # sem cota: não é da estrutura, e sem ela também não iria
                 ESTADO["ia"] = {"ok": False, "erro": erro_da_ia(msg, nome), "em": agora_iso(), "nome": nome}
                 raise ia.ErroIA(erro_da_ia(msg, nome)) from None
-            recusou = f"não aceitou a resposta estruturada ({msg[:160] or e.code})"
+            # 1.126.0: qualquer outro erro tenta sem a estrutura (o provedor pode recusar o esquema com o erro cru dele, o
+            # INVALID_ARGUMENT, que antes parava a Conversa); só o passageiro não deixa essa IA sem a estrutura
+            recusou = "" if PASSAGEIRO_RE.search(msg) else f"não aceitou a resposta estruturada ({msg[:160] or e.code})"
         except ValueError:
             recusou = "não devolveu a resposta estruturada"
         except (urllib.error.URLError, OSError) as e:
@@ -1336,9 +1347,38 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
     return ("Feito!\n" if ok else "") + "\n".join(linhas), nomes
 
 
-def responder_ia(chave, texto, hist, pessoa, canal, cliente):
+# 1.126.0: o tamanho dos últimos pedidos à IA (as letras de cada rodada, quantas ferramentas foram), na memória: o registro e
+# o Uso da IA mostram (o uso.py é igual ao do OdisseIA e conta só as chamadas)
+PEDIDOS_IA = deque(maxlen=30)
+
+
+def anotar_pedido(info):
+    """Guarda e registra o que foi para a IA numa pergunta (o info do ia.Agente.responder)."""
+    letras = [int(x) for x in (info or {}).get("letras") or []]
+    if not letras:
+        return
+    PEDIDOS_IA.append({"letras": letras, "ferramentas": int(info.get("ferramentas") or 0), "todas": int(info.get("todas") or 0)})
+    media = round(sum(letras) / len(letras))
+    log(f"IA: {len(letras)} {'rodada' if len(letras) == 1 else 'rodadas'}, {media} letras por rodada (≈ {round(media / 4)} tokens), "
+        f"{info.get('ferramentas')} de {info.get('todas')} ferramentas ({', '.join(info.get('apps') or []) or 'só o núcleo'}; {info.get('motivo')})")
+
+
+def uso_pedido():
+    """O tamanho médio dos últimos pedidos à IA, para o Uso da IA: {perguntas, rodadas, letras e tokens por rodada, ferramentas, todas}."""
+    lista = list(PEDIDOS_IA)
+    if not lista:
+        return None
+    rodadas = sum(len(p["letras"]) for p in lista)
+    letras = sum(sum(p["letras"]) for p in lista) / rodadas
+    return {"perguntas": len(lista), "rodadas": round(rodadas / len(lista), 1), "letras": round(letras), "tokens": round(letras / 4),
+            "ferramentas": round(sum(p["ferramentas"] for p in lista) / len(lista)), "todas": round(sum(p["todas"] for p in lista) / len(lista))}
+
+
+def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
     """A pergunta pela IA do Home Assistant com as ferramentas dos apps: (resposta, nomes dos apps, espera o sim) ou None
-    (nenhum app com ferramentas, ou a IA fora do ar com um app que responde sozinho: vai pelo caminho antigo)."""
+    (nenhum app com ferramentas, ou a IA fora do ar com um app que responde sozinho: vai pelo caminho antigo). foco (1.126.0):
+    os apps que estão na tela (a etapa da ronda, o «É para o <app>»); CANAL.usou ganha as ferramentas da resposta."""
+    CANAL.usou = None
     pend = pegar_pendente(chave)
     if pend:
         if SIM_RE.match(texto):
@@ -1352,14 +1392,18 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente):
                         + "\n".join(f"- {a.get('ferramenta')}({json.dumps(a.get('argumentos') or {}, ensure_ascii=False)}) → {e}" for a, e in de_novo)
                         + "\nCorrija os argumentos pelo que o erro diz e chame de novo só as que não deram; se faltar um dado que só eu sei, "
                           "pergunte uma coisa só. Não repita as que já foram feitas.)")
+                info = {}
                 try:
                     fotos = fotos_de(chave)
                     r = AGENTE.responder(hist + [{"papel": "eu", "texto": nota}], pessoa, canal, cliente,
                                          **({"foto": foto_txt(fotos), "anexo": fotos, "lido": lido_de(chave)} if fotos else {}),
-                                         passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None)
+                                         passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None,
+                                         foco=foco, info=info)
                 except ia.ErroIA as e:
                     log("IA:", e)
                     r = None
+                anotar_pedido(info)
+                CANAL.usou = ia.usou_curto(info.get("usou"))
                 if r and r["pendente"]:
                     for p in r["pendente"]:
                         p["corrigida"] = True
@@ -1377,12 +1421,14 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente):
     if not FERR.tem():
         return None
     CANAL.tipo = "whatsapp" if canal == "whatsapp" else "conversa"
+    info = {}
     try:
         fotos = fotos_de(chave)
         r = AGENTE.responder(hist + [{"papel": "eu", "texto": texto}], pessoa, canal, cliente,
                              **({"foto": foto_txt(fotos), "anexo": fotos, "lido": lido_de(chave)} if fotos else {}),
-                                         passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None)
+                             passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None, foco=foco, info=info)
     except ia.ErroIA as e:
+        anotar_pedido(info)
         log("IA:", e)
         # 1.16.2: fora do ar, sobrecarregada ou sem cota: a mesma IA não responde pelo app; diz logo, numa frase
         passageiro = apps.erro_cru(str(e)) or "fora do ar ou sobrecarregada" in str(e) or uso.resultado(str(e)) == "cota"
@@ -1391,6 +1437,8 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente):
         if any(a["rota"] for a in APPS.lista()):
             return None
         return f"A IA do Home Assistant não respondeu agora ({str(e).rstrip('.')}). Tente de novo daqui a pouco.", [], False
+    anotar_pedido(info)
+    CANAL.usou = ia.usou_curto(info.get("usou"))
     if r["pendente"]:
         guardar_pendente(chave, r["pendente"])
     if r.get("fotos_usadas"):
@@ -1407,11 +1455,13 @@ def responder_pergunta(texto, pessoa, numero=None, confirmar=None):
     """A pergunta vai para a IA com as ferramentas dos apps (ou, sem nenhum app com ferramentas, para o app do assunto
     que responde com a IA dele); devolve (resposta, app). Serve para o WhatsApp. confirmar (uma lista): ganha True quando
     a resposta espera o sim (1.10.0: vai com os botões Sim e Não)."""
+    CANAL.usou = None
     hist = historico(numero) if numero else []
     rd = RONDAS_ATIVAS.get("wa:" + whatsapp.canonico(numero)) if numero else None
     if rd:  # 1.41.0: no meio de uma ronda pelo WhatsApp, a resposta é da etapa (como na tela)
         hist = hist + [{"papel": "eu", "texto": rondas.contexto(rd["id"], rd["etapas"][rd["i"]], rd["onde"])}]
-    r = responder_ia("wa:" + whatsapp.canonico(numero) if numero else "wa:", texto, hist, pessoa, "whatsapp", "WhatsApp")
+    foco = {rondas.etapa_de(rd["id"], rd["etapas"][rd["i"]])["app"]} if rd else ()
+    r = responder_ia("wa:" + whatsapp.canonico(numero) if numero else "wa:", texto, hist, pessoa, "whatsapp", "WhatsApp", foco=foco)
     if r is not None:
         if confirmar is not None and r[2]:
             confirmar.append(True)
@@ -1505,7 +1555,7 @@ def responder_texto(wa, de, pessoa, texto, ja_registrada=False):
     confirmar = []
     resposta, app = responder_pergunta(texto, pessoa, de, confirmar)
     if app:
-        guardar_conversa(de, texto, resposta, app)
+        guardar_conversa(de, texto, resposta, app, usou=getattr(CANAL, "usou", None))
     em_ronda = "wa:" + whatsapp.canonico(de) in RONDAS_ATIVAS
     enviar(wa, de, pessoa, resposta, app, botoes=SIM_NAO if confirmar else BOTOES_RONDA if em_ronda else None)
 
@@ -2313,6 +2363,7 @@ def estado():
         "aparencia": {"cor": c["cor"], "cor_dia": c["cor_dia"]},
         "atalho": atalho(),
         "uso_ia": USO.resumo(),
+        "uso_pedido": uso_pedido(),  # 1.126.0: o tamanho dos últimos pedidos à IA
         "painel": (pn := painel()),
         "painel_cabecalho": bool(pn and pn.endswith("&conversa=1")),
     }
@@ -2772,7 +2823,9 @@ def _conversar(corpo, pessoa, chave):
     lista = conversa_tela(chave)
     hist = [{"papel": m.get("papel"), "texto": m.get("texto") or (f"[{m['anexo']}]" if m.get("anexo") else ""),
              **({"anexo": m["anexo"]} if m.get("anexo") and m.get("texto") else {}),
-             **({"app": m["app"]} if m.get("papel") == "ia" and m.get("app") else {})} for m in lista][-MAX_HISTORICO:]
+             **({"app": m["app"]} if m.get("papel") == "ia" and m.get("app") else {}),
+             **({"usou": m["usou"]} if m.get("papel") == "ia" and m.get("usou") else {})} for m in lista][-MAX_HISTORICO:]
+    CANAL.usou = None
     ultimo = next((m.get("app_id") for m in reversed(lista) if m.get("app_id")), None)
     eu = {"papel": "eu", "texto": texto, "em": agora_iso()}
     tipo = None
@@ -2820,6 +2873,8 @@ def _conversar(corpo, pessoa, chave):
     rd = RONDAS_ATIVAS.get(chave)
     if rd:  # 1.18.0: no meio de uma ronda, a IA sabe de que etapa é a resposta (a pessoa só vê o rótulo)
         hist = hist + [{"papel": "eu", "texto": rondas.contexto(rd["id"], rd["etapas"][rd["i"]], rd["onde"])}]
+    # 1.126.0: o app que está na tela (a etapa da ronda, o «É para o <app>») vai inteiro para a IA
+    foco = ({rondas.etapa_de(rd["id"], rd["etapas"][rd["i"]])["app"]} if rd else set()) | ({para_app["app"]} if para_app else set())
     if desfaz:
         hist = hist + [{"papel": "eu", "texto": desfaz}]
     r = None
@@ -2844,7 +2899,7 @@ def _conversar(corpo, pessoa, chave):
         # 1.17.0: uma foto para guardar (numa tarefa): fica à mão e a IA com as ferramentas decide onde
         guardar_foto("tela:" + chave, anexos)
         r = responder_ia("tela:" + chave, texto or ("Mandei uma foto." if len(anexos) == 1 else f"Mandei {len(anexos)} fotos."),
-                         hist, pessoa, "correria", "CorrerIA")
+                         hist, pessoa, "correria", "CorrerIA", foco=foco)
         anexo = None if r is not None else anexo
     elif anexo:
         guardar_pendente("tela:" + chave, None)
@@ -2853,9 +2908,9 @@ def _conversar(corpo, pessoa, chave):
         # vai para a IA com as ferramentas, dizendo de que app é (o pedido dela está na mensagem de antes)
         hist = hist + [{"papel": "eu", "texto": f"(O arquivo que a pessoa mandou há pouco não era para o app que respondeu: é para o {para_app['nome']}. "
                                                 f"Use só as ferramentas do {para_app['nome']} que recebem o arquivo, com o pedido que ela fez na mensagem do arquivo.)"}]
-        r = responder_ia("tela:" + chave, texto, hist, pessoa, "correria", "CorrerIA")
+        r = responder_ia("tela:" + chave, texto, hist, pessoa, "correria", "CorrerIA", foco=foco)
     else:
-        r = responder_ia("tela:" + chave, texto, hist, pessoa, "correria", "CorrerIA")
+        r = responder_ia("tela:" + chave, texto, hist, pessoa, "correria", "CorrerIA", foco=foco)
     confirmar = False
     leu = None  # o arquivo que foi para o app que lê (a `rota`), para oferecer os outros apps
     if r is not None:  # a IA com as ferramentas dos apps
@@ -2877,6 +2932,8 @@ def _conversar(corpo, pessoa, chave):
                 log("CorrerIA:", e)
                 resposta = f"Não consegui falar com o {app['nome']} agora. {e}"
     resp = {"papel": "ia", "texto": whatsapp.para_whatsapp(resposta), "em": agora_iso()}
+    if r is not None and getattr(CANAL, "usou", None):  # 1.126.0: as ferramentas desta resposta, para a continuação
+        resp["usou"] = CANAL.usou
     if confirmar:  # 1.10.0: espera o sim: a tela mostra os botões Sim e Não embaixo
         resp["confirmar"] = True
     if app:
@@ -4173,6 +4230,7 @@ PEDIDOS_RESUMO = {
                "contas dos próximos 7 dias, as tarefas atrasadas e as paradas há mais de 30 dias, os compromissos dos próximos 7 dias, o placar das "
                "rotinas, os consumíveis que acabam nos próximos 7 dias e a energia de ontem contra o dia anterior. " + _SO_LER
                + " Até 10 linhas. Sem nada em nenhum assunto, responda só «Semana tranquila: nada pendente.»")}
+RESUMO_APPS = {"cronologia", "resolvia", "gerencia", "inventario", "casa"}  # 1.126.0: os apps dos assuntos do resumo (escopo.py)
 TITULOS_RESUMO = {"dia": "☀️ Resumo do dia", "semana": "🗓️ Resumo da semana"}
 
 
@@ -4182,7 +4240,10 @@ def gerar_resumo(tipo):
         return None
     CANAL.tipo = "resumo"
     try:
-        r = AGENTE.responder([{"papel": "eu", "texto": PEDIDOS_RESUMO[tipo]}], {"id": "", "nome": "a casa"}, "correria", "CorrerIA")
+        info = {}
+        r = AGENTE.responder([{"papel": "eu", "texto": PEDIDOS_RESUMO[tipo]}], {"id": "", "nome": "a casa"}, "correria", "CorrerIA",
+                             foco=RESUMO_APPS, info=info)
+        anotar_pedido(info)
     except ia.ErroIA as e:
         log(f"Resumo ({tipo}): a IA não respondeu:", e)
         return None
@@ -4430,7 +4491,7 @@ def _ronda_etapa(r, chave_ia, hist, pessoa, canal, cliente):
     if ped is None:  # a etapa só pergunta: sem a IA, na hora
         texto, nomes, confirmar = rondas.arrumar("", r["id"], eid, r["onde"]), [etapa["nome_app"]], False
     else:
-        resp = responder_ia(chave_ia, ped, hist, pessoa, canal, cliente)
+        resp = responder_ia(chave_ia, ped, hist, pessoa, canal, cliente, foco={etapa["app"]})
         texto, nomes, confirmar = resp if resp is not None else ("", [etapa["nome_app"]], False)
         if str(texto or "").strip() in ia.NAO_DEU:
             # 1.31.1 (o dono mandou o print: «Não consegui responder agora. Pode perguntar de outro jeito?» em cima da

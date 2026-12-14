@@ -1234,9 +1234,17 @@
       <div class="uso-dias" aria-hidden="true">${u.dias.map(d => `<span>${nomeDia(d.dia)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
       ${tipos.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(TIPO_USO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
+      ${pedidoUso(e.uso_pedido, mil)}
       <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas chamadas${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
       ${provedoresIA(e)}
     </section>`;
+  }
+  // 1.126.0: o tamanho dos últimos pedidos à IA (vão só as ferramentas dos apps da pergunta), desde que o app ligou
+  function pedidoUso(p, mil) {
+    if (!p || !p.perguntas) return '';
+    const quais = p.perguntas === 1 ? 'a última pergunta' : `as últimas ${p.perguntas} perguntas`;
+    const rod = `${String(p.rodadas).replace('.', ',')} ${p.rodadas === 1 ? 'rodada' : 'rodadas'}`;
+    return `<p class="uso-nota uso-pedido">Tamanho do pedido (${quais}): ≈ ${mil(p.tokens)} tokens por rodada, ${rod} por pergunta, com ${p.ferramentas} de ${p.todas} ferramentas.</p>`;
   }
   // 14:32 hoje; 11/11 14:32 nos outros dias (como nos outros apps)
   function quandoCurto(iso) {

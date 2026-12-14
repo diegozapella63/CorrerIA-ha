@@ -238,9 +238,13 @@ class Configuracoes(Base):
             e["uso_ia"] = {"hoje": {"chamadas": 5, "cota": 2}, "semana": {"chamadas": 9, "erros": 1, "tipos": {"conversa": 5, "nova": 2}}, "mes": {"chamadas": 1200, "tokens": 1234567},
                            "dias": dias, "ultimas": [{"tipo": "conversa", "resultado": "cota", "ia": "Uma IA", "segundos": 1.5, "tokens": 900, "quando": "data ruim", "erro": "Sem cota"},
                                                      {"tipo": "outro", "resultado": "ok", "segundos": 2, "tokens": 1500, "quando": "2026-11-20T10:00:00-03:00"}]}
+            # 1.126.0: o tamanho dos últimos pedidos à IA
+            e["uso_pedido"] = {"perguntas": 12, "rodadas": 1.5, "letras": 18400, "tokens": 4600, "ferramentas": 31, "todas": 214}
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
         self.aba("apps")
         t = self.ve("#uso", "2 vezes sem cota", "1 com erro", "1234,6 mil", "Conversa", "nova")
+        self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
+                         "Tamanho do pedido (as últimas 12 perguntas): ≈ 4,6 mil tokens por rodada, 1,5 rodadas por pergunta, com 31 de 214 ferramentas.")
         self.assertIn("Sem cota", self.pg.text_content("#uso details"), "o porquê, nas Últimas chamadas")
         self.assertNotIn("OpenAI", t, "duas IAs de provedores diferentes, nenhuma escolhida: o painel do provedor")
         self.pg.click('[data-a="uso-dia"][data-v="2026-11-26"]')
@@ -253,9 +257,12 @@ class Configuracoes(Base):
             e["ias"] = {"lista": [{"id": "ai_task.claude", "nome": "Claude"}]}
             e["uso_ia"]["ultimas"] = []
             e["uso_ia"]["hoje"] = {"chamadas": 1, "cota": 1}
+            e["uso_pedido"] = {"perguntas": 1, "rodadas": 1, "letras": 3000, "tokens": 750, "ferramentas": 20, "todas": 214}
         self.com_estado(um_provedor)
         self.aba("apps")
         self.ve("#uso", "Claude: consumo e custo", "1 vez sem cota")
+        self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
+                         "Tamanho do pedido (a última pergunta): ≈ 750 tokens por rodada, 1 rodada por pergunta, com 20 de 214 ferramentas.")
         self.assertIn("Nenhuma chamada ainda.", self.pg.text_content("#uso details"))
 
 

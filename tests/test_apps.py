@@ -168,11 +168,12 @@ class TestPontos(unittest.TestCase):
 
     def test_as_palavras_comuns_nao_contam_e_o_nome_do_app_conta(self):
         legenda = "Comprei um desses para a sala. Adicionar no inventaria"
-        self.assertEqual((A.Apps.pontos(self.GER, legenda), A.Apps.pontos(self.INV, legenda)), (0, A.NOME_VALE))
+        # 1.126.0: «inventaria» também é o começo de uma palavra dele (inventari*): o nome e a palavra
+        self.assertEqual((A.Apps.pontos(self.GER, legenda), A.Apps.pontos(self.INV, legenda)), (0, 1 + A.NOME_VALE))
         self.assertEqual(A.Apps.pontos(self.GER, "uma coisa para a casa"), 0, "para e casa não dizem de que app é")
         self.assertEqual(A.Apps.pontos(self.GER, "quanto deu essa fatura?"), 1)
         self.assertEqual(A.Apps.pontos(self.INV, "põe no Inventário"), 1 + A.NOME_VALE, "a palavra do assunto e o nome")
-        self.assertEqual(A.Apps.pontos(self.GER, "lança no gerencia"), A.NOME_VALE)
+        self.assertEqual(A.Apps.pontos(self.GER, "lança no gerencia"), 1 + A.NOME_VALE, "1.126.0: lançar é do GerencIA")
         self.assertEqual(A.Apps.pontos(self.INV, "invento"), 0, "parecido não é o nome")
 
 

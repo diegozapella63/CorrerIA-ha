@@ -735,6 +735,35 @@ class TestComFerramentas(Base):
         self.assertEqual(self.registro()[-1], ("enviada", "Ana", "Você tem *3 contas*."))
         self.assertEqual(S.ler_conversas()["registro"][0]["app"], "GerencIA")
 
+    def test_1_126_a_continuacao_e_o_tamanho_do_pedido(self):
+        """1.126.0: a resposta guarda as ferramentas que chamou (no WhatsApp e na tela), a pergunta seguinte as vê, e o tamanho
+        de cada rodada vai para o registro e para o Uso da IA (na memória, as últimas 30 perguntas)."""
+        S.PEDIDOS_IA.clear()
+        self.assertIsNone(S.uso_pedido())
+        self.assertIsNone(S.estado()["uso_pedido"])
+        S.anotar_pedido({"letras": []})
+        self.assertIsNone(S.uso_pedido(), "sem rodada (a IA simulada), nada a guardar")
+        self.ia({"chamar": [{"ferramenta": "gerencia_resumo", "argumentos": {}}]}, {"resposta": "Você tem 3 contas."}, {"resposta": "Ontem, 2."})
+        self.mandar("O que vence?")
+        self.assertEqual(S.historico(ANA_WA)[-1]["usou"], [{"ferramenta": "gerencia_resumo", "argumentos": {}}])
+        self.mandar("e ontem?")
+        self.assertIn("IA [usou: gerencia_resumo {}]: Você tem 3 contas.", self.falsa.pedidos[2])
+        self.assertNotIn("usou", S.historico(ANA_WA)[-1], "a resposta só de texto não chamou nada")
+        u = S.uso_pedido()
+        self.assertEqual((u["perguntas"], u["rodadas"], u["tokens"]), (2, 1.5, round(u["letras"] / 4)))
+        self.assertEqual(u["ferramentas"], u["todas"], "um app só: o catálogo cabe e vai inteiro")
+        self.assertEqual(S.estado()["uso_pedido"], u)
+        pessoa, chave = S.pessoa_da_tela({"X-Remote-User-Id": "u-ana"})
+        self.addCleanup(S._gravar_tela, "u-ana", [])
+        self.ia({"chamar": [{"ferramenta": "gerencia_resumo", "argumentos": {"mes": "2026-11"}}]}, {"resposta": "Três contas."}, {"resposta": "Duas."})
+        r = S.conversar({"texto": "O que vence?"}, pessoa, chave)
+        self.assertEqual(r["mensagens"][-1]["usou"], [{"ferramenta": "gerencia_resumo", "argumentos": {"mes": "2026-11"}}])
+        S.conversar({"texto": "e em dezembro?"}, pessoa, chave)
+        self.assertIn('IA (GerencIA) [usou: gerencia_resumo {"mes":"2026-11"}]: Três contas.', self.falsa.pedidos[2])
+        with mock.patch.object(S.AGENTE, "responder", side_effect=S.ia.ErroIA("A IA está fora do ar ou sobrecarregada agora.")):
+            S.conversar({"texto": "e agora?"}, pessoa, chave)
+        self.assertEqual(S.uso_pedido()["perguntas"], 4, "o erro da IA não conta pedido sem rodada")
+
     def test_mudar_so_com_o_sim(self):
         self.ia(LANCAR)
         r = self.mandar("lança 32,50 de feira")
@@ -1100,7 +1129,8 @@ class TestComFerramentas(Base):
         self.mandar("lança 32,50 de feira")
         self.assertEqual(self.mandar("quanto tenho?")[0][1], "Hoje: 3 contas.", "outra pergunta desfaz o que esperava")
         self.assertEqual([f["nome"] for f in self.app.feitos], ["resumo"])
-        self.assertIn("IA: (O app mostrou esta mudança, com os botões Sim e Não:\n- ", self.falsa.pedidos[-1], "a IA vê o que foi proposto (1.22.1: sem o texto do app para imitar)")
+        self.assertIn('IA [usou: gerencia_lancar {"descricao":"Feira","valor":32.5}]: (O app mostrou esta mudança, com os botões Sim e Não:\n- ',
+                      self.falsa.pedidos[-1], "a IA vê o que foi proposto (1.22.1: sem o texto do app para imitar; 1.126.0: com a ferramenta)")
 
     def test_o_sim_vence_em_30_minutos(self):
         self.ia(LANCAR, {"resposta": "Sim o quê?"})
@@ -1243,6 +1273,44 @@ class TestComFerramentas(Base):
         with mock.patch.object(S, "ha_post", return_value={"service_response": {"data": None}}), self.assertRaises(S.ia.ErroIA):
             S._chamar_ia("x")
         self.assertEqual(S.SEM_ESTRUTURA, set(), "um erro que continua sem a estrutura não é culpa dela")
+
+    def test_1_126_a_estrutura_que_o_home_assistant_aceita(self):
+        """1.126.0 (o registro do dono: «IA: Google Conversa não aceitou a resposta estruturada (400); sigo sem ela.»): dentro do
+        fields do seletor object, só selector, default, required e label (o description dava 400); e qualquer erro com a estrutura
+        que não seja de cota tenta sem ela, sem parar a Conversa (o passageiro não deixa a IA sem a estrutura)."""
+        campos = S.ESTRUTURA["chamar"]["selector"]["object"]["fields"]
+        for nome, campo in campos.items():
+            self.assertLessEqual(set(campo), set(S.CAMPO_DO_OBJETO), nome)
+        self.assertEqual(campos["argumentos"]["label"], "Os argumentos da ferramenta, um objeto JSON com os campos da entrada dela.")
+        self.assertTrue(all("description" in v for v in S.ESTRUTURA.values()), "em cima, o description fica")
+        self.addCleanup(S.SEM_ESTRUTURA.clear)
+        pedidos = []
+
+        def ha(erro):
+            def f(caminho, corpo, timeout=0):
+                pedidos.append("structure" in corpo)
+                if "structure" in corpo:
+                    raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(json.dumps({"message": erro}).encode()))
+                if modo["fora"]:
+                    raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(json.dumps({"message": erro}).encode()))
+                return {"service_response": {"data": '{"chamar": [], "resposta": "Oi."}'}}
+            return f
+        modo = {"fora": False}
+        recusa = 'Error generating content: {"error": {"code": 400, "message": "Invalid JSON payload", "status": "INVALID_ARGUMENT"}}'
+        S.SEM_ESTRUTURA.clear()
+        with mock.patch.object(S, "ha_post", ha(recusa)):
+            self.assertEqual(S._chamar_ia("x"), '{"chamar": [], "resposta": "Oi."}', "o erro cru do provedor com a estrutura: tenta sem ela")
+        self.assertEqual((pedidos, S.SEM_ESTRUTURA), ([True, False], {""}), "recusou o esquema: essa IA fica sem a estrutura")
+        S.SEM_ESTRUTURA.clear()
+        pedidos.clear()
+        cheia = '{"error": {"code": 503, "message": "The model is overloaded.", "status": "UNAVAILABLE"}}'
+        with mock.patch.object(S, "ha_post", ha(cheia)):
+            self.assertEqual(S._chamar_ia("x"), '{"chamar": [], "resposta": "Oi."}')
+        self.assertEqual((pedidos, S.SEM_ESTRUTURA), ([True, False], set()), "o passageiro: tenta sem, mas não culpa a estrutura")
+        modo["fora"] = True
+        with mock.patch.object(S, "ha_post", ha(cheia)), self.assertRaisesRegex(S.ia.ErroIA, "fora do ar ou sobrecarregada"):
+            S._chamar_ia("x")
+        self.assertEqual(S.SEM_ESTRUTURA, set())
 
     def test_o_app_recusa_no_sim(self):
         """1.26.0 (o dono: "toda hora isso de não achar", com a lista técnica na tela): o que o app recusa depois do sim volta para

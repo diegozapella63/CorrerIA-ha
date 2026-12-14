@@ -3,13 +3,16 @@ de todos os apps. Ela lê (chama as ferramentas de leitura e responde com os res
 gravar): o CorrerIA mostra o que vai ser feito e só faz depois do "sim" da pessoa (server.py guarda o pendente).
 
 O pedido à IA vai em texto (as ferramentas, a conversa e os resultados) e ela devolve JSON:
-{"chamar": [{"ferramenta", "argumentos", "resumo"}], "resposta": ""}. Até RODADAS idas e voltas por mensagem."""
+{"chamar": [{"ferramenta", "argumentos", "resumo"}], "resposta": ""}. Até RODADAS idas e voltas por mensagem.
+1.126.0: só vão as ferramentas dos apps prováveis da pergunta (escopo.py); a IA traz outro app com correria_mais_ferramentas
+ou chamando uma ferramenta dele pelo nome."""
 import json
 import re
 import unicodedata
 from datetime import datetime
 
 import casa
+import escopo as E
 import ferramentas as F
 
 RODADAS = 4
@@ -48,6 +51,59 @@ PESQUISA = {"id": "internet_pesquisar", "nome": "pesquisar", "titulo": "Pesquisa
             "entrada": {"type": "object", "properties": {"pesquisa": {"type": "string", "description": "O que pesquisar."}},
                         "required": ["pesquisa"], "additionalProperties": False},
             "grava": False, "apaga": False}
+
+# 1.126.0: só vão as ferramentas dos apps prováveis (escopo.py); esta traz as de um app que não veio, para a rodada seguinte
+MAIS_ID = "correria_mais_ferramentas"
+
+
+def mais_ferramentas(faltam, nomes):
+    """A ferramenta que traz as ferramentas de um app que não veio nesta pergunta (faltam: os ids; nomes: id -> nome)."""
+    return {"id": MAIS_ID, "nome": "mais_ferramentas", "titulo": "Mais ferramentas",
+            "app": {"app": "correria", "nome": "CorrerIA", "assunto": "as ferramentas de cada app"},
+            "descricao": "Traz todas as ferramentas de um app que não vieram nesta mensagem ("
+                         + ", ".join(f"{a}: {nomes.get(a, a)}" for a in faltam)
+                         + "). Use quando a pergunta é de um desses apps; as ferramentas dele chegam na rodada seguinte.",
+            "entrada": {"type": "object", "properties": {"app": {"type": "string", "enum": list(faltam), "description": "O id do app."}},
+                        "required": ["app"], "additionalProperties": False},
+            "grava": False, "apaga": False}
+
+
+def app_pedido(args, faltam, nomes):
+    """O app que a IA pediu ao correria_mais_ferramentas (o id, o nome, sem acento ou pela metade), entre os que faltam; None se nenhum."""
+    p = re.sub(r"[^a-z]", "", _dobra(args.get("app") if isinstance(args, dict) and isinstance(args.get("app"), str) else ""))
+    if len(p) < 3:
+        return None
+    return next((a for a in faltam if p in (a, re.sub(r"[^a-z]", "", _dobra(nomes.get(a, "")))) or (len(p) >= 5 and (a.startswith(p[:6]) or p.startswith(a[:6])))), None)
+
+
+def usou_txt(u):
+    """1.126.0: uma ferramenta da resposta anterior, curta, para a continuação («e no mês passado?»)."""
+    args = u.get("argumentos") if isinstance(u.get("argumentos"), dict) else {}
+    return f"{u.get('ferramenta')} {json.dumps(args, ensure_ascii=False, separators=(',', ':'))[:160]}"
+
+
+def usou_curto(usou, maximo=4):
+    """1.126.0: as ferramentas de uma resposta como vão para a conversa guardada (a próxima pergunta as vê): sem repetir, até
+    `maximo`, sem a de trazer apps, cada texto até 80 letras e cada lista até 5."""
+    def curto(v):
+        if isinstance(v, str):
+            return v[:80]
+        if isinstance(v, list):
+            return [curto(x) for x in v[:5]]
+        if isinstance(v, dict):
+            return {str(k)[:40]: curto(x) for k, x in list(v.items())[:12]}
+        return v
+    out, vistos = [], set()
+    for u in usou or []:
+        if not isinstance(u, dict) or not u.get("ferramenta") or u.get("ferramenta") == MAIS_ID:
+            continue
+        x = {"ferramenta": str(u["ferramenta"])[:80], "argumentos": curto(u.get("argumentos") if isinstance(u.get("argumentos"), dict) else {})}
+        chave = json.dumps(x, ensure_ascii=False, sort_keys=True)
+        if chave not in vistos:
+            vistos.add(chave)
+            out.append(x)
+    return out[:maximo]
+
 
 ASSUNTO_WHATSAPP = "Por aqui você só ajuda com os apps: para qualquer outro assunto, diga numa frase, com gentileza, que pelo WhatsApp você ajuda só com os apps da CorrerIA Code."
 ASSUNTO_TELA = "Ajude com os apps; também pode conversar sobre outros assuntos."
@@ -274,14 +330,28 @@ class Agente:
                 return f"A pesquisa na internet não deu certo: {e}", True
         return self.ferr.usar(f, args, pessoa, cliente, **({"anexo": anexo} if f.get("anexo") and anexo else {}))
 
-    def instrucoes(self, lista, historico, pessoa, canal, resultados, agora, ultima=False, foto="", lido=None):
+    def instrucoes(self, lista, historico, pessoa, canal, resultados, agora, ultima=False, foto="", lido=None, carregados=None, faltam=(),
+                   existem=None):
+        """carregados e faltam (1.126.0): os apps que vieram inteiros nesta pergunta e os nomes dos que ficaram de fora (escopo.py);
+        existem: os ids de todas as ferramentas ligadas (as regras de um arquivo citam as que vêm depois da leitura)."""
         nome = (pessoa or {}).get("nome") or "alguém da casa"
+        ids = {f["id"] for f in lista}
+        existem = existem or ids
         partes = [BASE.format(onde="pelo WhatsApp" if canal == "whatsapp" else "na tela do app CorrerIA", nome=nome, agora=_agora_txt(agora),
                               assunto=ASSUNTO_WHATSAPP if canal == "whatsapp" else ASSUNTO_TELA)]
-        apps = self.ferr.instrucoes()
+        apps = self.ferr.instrucoes(carregados) if carregados is not None else self.ferr.instrucoes()
         if apps:
             partes.append("Os apps:\n" + apps)
         partes.append("Ferramentas (nome | lê ou grava | o que faz | entrada):\n" + catalogo(lista))
+        if faltam:
+            partes.append(f"Nesta mensagem não vieram todas as ferramentas de {', '.join(faltam)} (no máximo a leitura curta). Se a pergunta é "
+                          f"de um desses apps, chame {MAIS_ID} com o app (as ferramentas dele chegam na rodada seguinte) ou a ferramenta pelo "
+                          "nome, se souber. Nunca diga que um app ligado não tem como fazer algo sem antes trazer as ferramentas dele.")
+        if "correria_indicadores_da_casa" in ids:
+            # 1.126.0: a análise começa pelos números de todos os apps, com o sinal que cada um decide
+            partes.append("Pedido de análise («análise», «como estamos», «o que piorou», «o que melhorou», «como está a casa», «resumo do "
+                          "mês»): chame primeiro correria_indicadores_da_casa, que traz os números de todos os apps com o sinal bom ou "
+                          "ruim; a ferramenta de um app só depois, se faltar um detalhe.")
         if any(f is PESQUISA for f in lista):
             # 1.6.2: o que é de fora dos apps e muda com o tempo vem da internet de hoje, nunca de memória
             partes.append("Para o que não está nos apps e muda com o tempo (preços, lojas, níveis e benefícios de bancos e cartões, "
@@ -310,11 +380,11 @@ class Agente:
                               + (" (no inventário, um inventario_cadastrar_por_foto só, com itens: um por coisa, cada um com fotos [o número "
                                  "da foto], o nome lido e o valor dele)" if "inventario_cadastrar_por_foto" in {f["id"] for f in lista} else "")
                               + ". A mesma coisa vista de outros ângulos é um cadastro só, com todas as fotos.")
-            if {"economia_ler_arquivo", "economia_comprei"} <= {f["id"] for f in lista}:
+            if {"economia_ler_arquivo", "economia_comprei"} <= existem and "economia_ler_arquivo" in ids:
                 # 1.42.0 (o dono, à nota de compra numa foto só: "faz primeiro o lote 1")
                 partes.append("Se o arquivo é uma nota ou cupom de compra (a pessoa diz nota, notinha, cupom fiscal ou recibo da compra): chame "
                               "economia_ler_arquivo com nota true e, com o que ela devolver, proponha juntas, num pedido só: "
-                              + ("o gasto no gerencia_lancar (uma despesa com o total, a loja na descrição e a data da nota) e " if "gerencia_lancar" in {f["id"] for f in lista} else "")
+                              + ("o gasto no gerencia_lancar (uma despesa com o total, a loja na descrição e a data da nota) e " if "gerencia_lancar" in existem else "")
                               + "um economia_comprei para cada item marcado «na lista», com o nome da lista, preco_pago, loja e a data da nota. "
                                 "Os itens que não estão na lista não entram. Não mude nenhum valor da nota.")
         if "gerencia_novo_beneficio" in {f["id"] for f in lista}:
@@ -341,9 +411,16 @@ class Agente:
                 continue
             if m.get("papel") == "ia":
                 tag = f" ({m['app']})" if m.get("app") else ""
+                usou = [u for u in m.get("usou") or [] if isinstance(u, dict) and u.get("ferramenta")][:4]
+                tag += f" [usou: {'; '.join(usou_txt(u) for u in usou)}]" if usou else ""
                 conversa.append(f"IA{tag}: " + sem_o_pedido_do_sim(txt))
             else:
                 conversa.append((f"Pessoa [anexou {an}]: " if an else "Pessoa: ") + txt)
+        if any(m.get("usou") for m in historico if m.get("papel") == "ia"):
+            # 1.126.0: a continuação repete a ferramenta de antes, com o período ou a pessoa trocados
+            partes.append("Na conversa, [usou: …] diz as ferramentas que a resposta chamou e com que argumentos. Numa continuação curta («e no "
+                          "mês passado?», «e a Carla?», «e no Solaris?»), chame de novo a mesma ferramenta com os mesmos argumentos, trocando "
+                          "só o que a pessoa mudou (o mês, o período, a pessoa, a loja).")
         partes.append("A conversa (a última mensagem é a que você responde agora):\n" + "\n".join(conversa))
         if resultados:
             partes.append("Resultados das ferramentas que você chamou agora:\n" + "\n\n".join(resultados))
@@ -353,16 +430,32 @@ class Agente:
         partes.append(FORMATO)
         return "\n\n".join(partes)
 
-    def responder(self, historico, pessoa, canal="whatsapp", cliente="WhatsApp", agora=None, foto="", anexo=None, lido=None, passo=None):
+    def responder(self, historico, pessoa, canal="whatsapp", cliente="WhatsApp", agora=None, foto="", anexo=None, lido=None, passo=None,
+                  foco=(), info=None):
         """passo (1.27.0): passo(texto) conta à tela o que está sendo feito agora («Consultando o InventarIA…»).
         historico termina com a mensagem da pessoa. Devolve {resposta, pendente: [ações] ou [], apps: [nomes]}.
-        anexo (1.24.0): o arquivo que a pessoa mandou há pouco; vai para as ferramentas de leitura que o recebem (<app>_ler_arquivo)."""
+        anexo (1.24.0): o arquivo que a pessoa mandou há pouco; vai para as ferramentas de leitura que o recebem (<app>_ler_arquivo).
+        foco (1.126.0): os ids dos apps que estão na tela (a etapa da ronda); info (um dict) ganha o que foi para a IA: letras (o
+        tamanho do pedido de cada rodada), ferramentas e todas (quantas foram e quantas há), apps, motivo e usou (as chamadas)."""
         agora = agora or datetime.now()
-        lista = self.ferr.todas()
+        todas = self.ferr.todas()
         if self.pesquisar and canal != "whatsapp":
-            lista = lista + [PESQUISA]
+            todas = todas + [PESQUISA]
         if self.lembrancas is not None:
-            lista = lista + [LEMBRAR]
+            todas = todas + [LEMBRAR]
+        esc = E.escolher(todas, historico, anexo=anexo, foco=foco)
+        carregados, ids_esc = set(esc["apps"]), set(esc["ids"])
+        nomes_app = {f["app"]["app"]: f["app"]["nome"] for f in todas}
+        existem = {f["id"] for f in todas}
+
+        def montar():
+            vai = [f for f in todas if f["id"] in ids_esc or f["app"]["app"] in carregados]
+            vai_ids = {f["id"] for f in vai}
+            fora = [a for a in nomes_app if a not in carregados and a not in E.NUCLEO_APPS and any(g["app"]["app"] == a and g["id"] not in vai_ids for g in todas)]
+            return (vai + [mais_ferramentas(fora, nomes_app)] if esc["filtrou"] and fora else vai), fora
+        lista, faltam = montar()
+        info = info if isinstance(info, dict) else {}
+        info.update(letras=[], usou=[], todas=len(todas), ferramentas=len(lista), motivo=esc["motivo"])
         passo = passo or (lambda t: None)
         pedido = str(historico[-1].get("texto") or "") if historico else ""
         leu_de_fora = desconfiou = False
@@ -375,13 +468,20 @@ class Agente:
         feitos_d = []  # 1.69.0: o que a casa fez na hora (sem o sim), para o Desfazer
         fotos_usadas = False
         recusadas = 0
-        for rodada in range(RODADAS):
-            ultima = rodada == RODADAS - 1
+        rodada, limite = 0, RODADAS
+        while rodada < limite:
+            ultima = rodada == limite - 1
+            rodada += 1
+            info.update(ferramentas=len(lista), apps=[nomes_app[a] for a in sorted(carregados) if a in nomes_app and a not in E.NUCLEO_APPS])
             if self.simulada:
                 bruto = simulado(historico[-1]["texto"] if historico else "", lista, resultados)
             else:
                 passo("Montando a resposta…" if resultados else "Pensando…")
-                bruto = self.chamar_ia(self.instrucoes(lista, historico, pessoa, canal, resultados, agora, ultima, foto=foto, lido=lido))
+                pedido_ia = self.instrucoes(lista, historico, pessoa, canal, resultados, agora, ultima, foto=foto, lido=lido,
+                                            carregados=(carregados | set(E.NUCLEO_APPS)) if esc["filtrou"] else None,
+                                            faltam=[nomes_app[a] for a in faltam], existem=existem)
+                info["letras"].append(len(pedido_ia))  # 1.126.0: o tamanho do pedido de cada rodada (o Uso da IA e o registro)
+                bruto = self.chamar_ia(pedido_ia)
             r = extrair_json(bruto)
             for c in r.get("chamar") if isinstance(r.get("chamar"), list) else []:
                 if isinstance(c, dict):
@@ -389,9 +489,18 @@ class Agente:
             texto = str(r.get("resposta") or r.get("texto") or "").strip()[:4000]
             chamadas = [c for c in (r.get("chamar") or []) if isinstance(c, dict)] if isinstance(r.get("chamar"), list) else []
             achadas, desconhecidas = [], []
+            trouxe = False
             for c in chamadas:
                 f = self.ferr.achar(str(c.get("ferramenta") or c.get("nome") or ""), lista)
+                if not f and esc["filtrou"]:
+                    # 1.126.0: uma ferramenta de um app que não veio nesta pergunta: a chamada vale e o app vem inteiro
+                    f = self.ferr.achar(str(c.get("ferramenta") or c.get("nome") or ""), todas)
+                    if f and f["app"]["app"] not in E.NUCLEO_APPS:
+                        carregados.add(f["app"]["app"])
+                        trouxe = True
                 (achadas if f else desconhecidas).append((f, c))
+            if trouxe:
+                lista, faltam = montar()
             gravar = [(f, c) for f, c in achadas if f["grava"]]
             # 1.26.0: a mudança é conferida antes de pedir o sim (os campos que a ferramenta pede, os tipos, as opções): o que
             # está errado volta para a IA corrigir, em vez de virar um «Não deu» depois do sim
@@ -439,6 +548,7 @@ class Agente:
                     falhou = falhou or erro
                     if f["app"]["nome"] not in usados:
                         usados.append(f["app"]["nome"])
+                    info["usou"].append({"ferramenta": f["id"], "argumentos": args})
                     feitos_d.append({"ferramenta": f["id"], "argumentos": args, "resumo": str(c.get("resumo") or f["titulo"])[:200],
                                         "resultado": str(res or "")[:600], "erro": bool(erro)})
                     resumo = str(c.get("resumo") or "").strip()[:200] or f["titulo"]
@@ -460,6 +570,7 @@ class Agente:
                 pend = [{"ferramenta": f["id"], "argumentos": c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {},
                          "resumo": str(c.get("resumo") or "").strip()[:200] or f"{f['titulo']}: {F.resumo_args(c.get('argumentos'))}", "app": f["app"]["nome"]}
                         for f, c in gravar[:MAX_ACOES]]
+                info["usou"] += [{"ferramenta": p["ferramenta"], "argumentos": p["argumentos"]} for p in pend]
                 linhas = "\n".join(f"- {p['resumo']}" for p in pend)
                 if len(gravar) > MAX_ACOES:  # 1.9.0: as que não couberam não somem caladas
                     linhas += f"\n(Mais {len(gravar) - MAX_ACOES} ficam para depois: peça de novo depois do sim.)"
@@ -481,6 +592,15 @@ class Agente:
             if (ler or desconhecidas) and not ultima:
                 for f, c in ler:
                     args = c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {}
+                    if f["id"] == MAIS_ID:  # 1.126.0: traz um app para a rodada seguinte (e ganha uma rodada a mais, uma vez)
+                        alvo = app_pedido(args, faltam, nomes_app)
+                        if alvo:
+                            carregados.add(alvo)
+                            limite = RODADAS + 1
+                        resultados.append(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → " + (
+                            f"Pronto: as ferramentas do {nomes_app[alvo]} estão na lista agora. Chame a que precisa." if alvo else
+                            f"ERRO: esse app não está entre os que faltam ({', '.join(faltam) or 'nenhum'}). Use as ferramentas da lista."))
+                        continue
                     passo("Pesquisando na internet…" if f is PESQUISA else f"Lendo o arquivo no {f['app']['nome']}…" if f.get("anexo") and anexo
                           else f"Consultando o {f['app']['nome']}…")
                     leu_de_fora = leu_de_fora or f is PESQUISA or bool(f.get("anexo") and anexo)
@@ -493,6 +613,9 @@ class Agente:
                             lido[marca] = res
                     leu_arquivo = leu_arquivo or bool(marca and not erro)
                     usou_arquivo = usou_arquivo or bool(marca and not erro)
+                    if marca and not erro and f["app"]["app"] not in E.NUCLEO_APPS:
+                        carregados.add(f["app"]["app"])  # 1.126.0: leu o arquivo: as de gravar desse app vêm na rodada seguinte
+                    info["usou"].append({"ferramenta": f["id"], "argumentos": args})
                     if f["app"]["nome"] not in usados:
                         usados.append(f["app"]["nome"])
                     resultados.append(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → {'ERRO: ' if erro else ''}{cortado(res, f.get("max_resultado") or MAX_RESULTADO)}")
@@ -502,6 +625,7 @@ class Agente:
                     resultados.append(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → não chamada agora: no máximo {MAX_CHAMADAS} por vez. Chame de novo se ainda precisar.")
                 for _, c in desconhecidas:
                     resultados.append(f"{c.get('ferramenta') or c.get('nome')} → ERRO: essa ferramenta não existe. Use só as da lista.")
+                lista, faltam = montar()
                 continue
             if texto and FALSO_SIM_RE.search(texto):
                 # 1.22.1 (o dono: "Cadê o sim?"): a IA escreveu que ia mudar e pediu o sim, imitando as mensagens de antes, sem

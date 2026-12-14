@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.126.0
+
+- **A IA lê menos e responde mais rápido.** Antes, cada pergunta levava para a IA as ferramentas de todos os apps (mais de 180 mil letras com os sete apps), em cada ida e volta. Agora vão só as dos apps da pergunta, da conversa de antes e do app que está na tela (a etapa da ronda), mais as do CorrerIA, os números da casa e a leitura da agenda e das tarefas: nas 25 perguntas de teste, uns 30% do que ia antes. Se faltar um app, a IA pede as ferramentas dele e continua.
+- **Continuar a conversa**: depois de «Estou gastando mais com mercado?», o «E no mês passado?» repete a mesma consulta com o mês trocado; o «E a Carla?», depois das tarefas da Ana, mostra as da Carla.
+- **Análise**: «como estamos?», «o que piorou?» começam pelos números de todos os apps.
+- **Pergunta de decisão**: «tenho dinheiro para o arroz do mês e ele está em promoção?» também olha as ofertas e o preço de hoje do EconomIA.
+- **Uso da IA**: mostra o tamanho do pedido (os tokens de cada ida e volta, quantas por pergunta e quantas ferramentas foram).
+- O GerencIA e o InventarIA têm mais de 40 ferramentas: as do fim (como cadastrar um benefício ou uma meta) não chegavam à IA. Agora chegam todas.
+- **A resposta estruturada volta a valer no Google.** O Home Assistant recusava o formato da resposta (o registro dizia «não aceitou a resposta estruturada (400)») e a IA seguia no jeito de antes. E quando a IA recusa o formato com um erro dela, a Conversa tenta de novo sem ele, em vez de parar.
+
 ## 1.125.3
 
 - **A tela volta a abrir.** Nos computadores Intel e AMD, depois de atualizar, o painel ficava em «The app is starting, this can take some time…» para sempre, mesmo com o CorrerIA funcionando. A imagem desligava o teste de saúde de um jeito que o Home Assistant entende como «ainda iniciando». Agora o teste pergunta ao próprio CorrerIA e, poucos segundos depois de ligar, a tela abre.

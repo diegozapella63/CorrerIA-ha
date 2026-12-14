@@ -71,6 +71,7 @@ class Tela(unittest.TestCase):
                 os.remove(arq)
         S.AUT.pedidos.clear()
         S.AUT.codigos.clear()
+        S.PEDIDOS_IA.clear()  # 1.126.0: o Tamanho do pedido do Uso da IA, como o arquivo do uso
         shutil.rmtree(S.SHARE_DIR, ignore_errors=True)
         os.makedirs(S.SHARE_DIR)
         S.ESTADO.update(ultimo_webhook=None, verificado_em=None, conta=None, conta_em=None)

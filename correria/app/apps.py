@@ -21,24 +21,55 @@ ARQUIVO = "correria.json"
 APP_RE = re.compile(r"^[a-z0-9]{1,20}$")
 RESERVADOS = {"casa", "correria", "internet"}  # os apps daqui (a casa, as ferramentas próprias e a pesquisa)
 NOME_RE = re.compile(r"^[a-z0-9_]{1,40}$")
-MAX_FERRAMENTAS = 40   # de cada app
+MAX_FERRAMENTAS = 100  # de cada app (1.126.0: eram 40, e o GerencIA, com 61, perdia as do fim)
 # 1.121.0: o que está ligado em cada app (o recursos do correria.json): {"<id>": true|false}; sem o mapa ou sem a chave, ligado
 RECURSO_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}$")
 MAX_RECURSOS = 40
 MAX_TEXTO = 60000      # o resultado de uma ferramenta
 
-# o que é de cada app (para escolher quando houver mais de um); o "assunto" do arquivo também conta
+# o que é de cada app (para escolher quando houver mais de um); o "assunto" do arquivo também conta. 1.126.0: também escolhe
+# as ferramentas que vão para a IA em cada pergunta (escopo.py), então ganhou a casa, o YouTube e mais palavras; a que termina
+# em * vale como começo (gast*: gasto, gastei, gastando), e as FRASES valem FRASE_VALE
 PALAVRAS = {
-    "gerencia": "gasto gastei gastos paguei pagar conta contas fatura faturas cartao saldo dinheiro real reais investimento investimentos "
-                "rende rendimento patrimonio salario recebi recebimento mercado banco despesa despesas caixa compra compras boleto pix",
-    "cronologia": "agenda compromisso evento remedio remedios rotina lembrete consulta aniversario calendario amanha semana horario",
-    "resolvia": "tarefa tarefas lista listas fazer pendente pontos limpar",
-    "inventario": "item itens comodo comodos inventario seguro garantia equipamento consumivel consumiveis cadastra cadastrar cadastre "
-                  "estoque duracao dura inventariar",
-    "economia": "oferta ofertas preco precos cupom cupons encarte farmacia supermercado reposicao repor",
-    "memoria": "anotacao anotacoes nota notas folha folhas bloco caderno",
-    "odisseia": "filme filmes serie series episodio episodios temporada assistir assisti vendo vi netflix streaming colecao saga",
+    "gerencia": "gast* paguei pag* conta contas fatura* cartao cartoes sald* dinheiro real reais investi* rend* patrimonio salario receb* "
+                "mercado banco bancos despesa* caixa compra compras boleto* pix lanca lancar lancei lancou lancamento* orcament* parcel* "
+                "juros emprestimo* divida* credito debito beneficio* milhas meta metas assinatura* cambio dolar* euro euros cotac* luz kwh "
+                "previs* financ* comprometid* sobra sobrou",
+    "cronologia": "agend* compromisso* evento* remedio* rotina* lembrete* consulta* aniversari* calendario* amanha semana horario* feriado* "
+                  "ponte pontes ferias placar recompensa* premio* demerito* dentista medic* reuniao reunioes viage* viajar marcar marcado "
+                  "marcada manutenc* vacina*",
+    "resolvia": "tarefa* lista listas fazer pendente* pontos limpar limpeza afazer* atrasad* concluir conclui* repeticao repeticoes "
+                "responsave* faxina arrumar",
+    "inventario": "item itens comodo* inventari* seguro garantia* equipamento* consumive* cadastra cadastrar cadastre estoque duracao dura "
+                  "guardad* guardei movel moveis eletrodomestico* eletronico* aparelho* objeto* fipe veiculo* venda vender vendi vendido*",
+    "economia": "oferta* preco* cupo* encarte* farmacia* supermercado* reposic* repor promoc* barat* caro caros custa custam custo* loja lojas "
+                "produto* marca marcas gasolina etanol diesel combustive* posto postos frete carrinho feira* padaria acougue hortifruti "
+                "desconto* mercado mercados comprei comprar",
+    "memoria": "anotacao anotacoes anota anote anotar nota notas folha folhas bloco blocos caderno* escrev* link links ideia ideias receita receitas",
+    "odisseia": "filme* serie* episodio* temporada* assistir assisti assistindo vendo vi netflix streaming colecao saga* livro* jogo* jogar "
+                "jogando lendo leitura anime* documentario* cinema",
+    "casa": "luz luzes lampada* liga ligar ligue desliga* acend* temperatura graus ar condicionado tomada* cortina* persiana* portao porta "
+            "portas janela* alarme* fechadura* tranca trancar destranca* sensor* energia consumo kwh tempo clima chuva chov* previs* umidade "
+            "camera* aspirador* televisao tv som volume musica cena* abre abrir fecha fechar aquecedor* ventilador* bateria* garagem",
+    "youtube": "youtube video videos tocar toca clipe clipes",
+    # 1.126.0: as de mudar o próprio CorrerIA (o quadro, as rondas, as opções, a Memória da IA, o backup, o notebook)
+    "correria": "quadro* ronda* opcao opcoes configur* esquec* backup* notebook* etapa* resumo_do_dia aviso avisos recolher",
 }
+# 1.126.0: o jeito de perguntar que diz o app sem uma palavra dele («onde está a furadeira?», «tenho leite em casa?»)
+FRASES = {
+    "inventario": re.compile(r"\bonde (?:esta|estao|fica|ficam|guardei|guardamos|deixei|coloquei|botei)\b|"
+                             r"\b(?:tenho|temos) (?:um|uma|algum|alguma|alguns|algumas)\b|\bem casa\b"),
+    "economia": re.compile(r"\blistas? de compras?\b|\bnota fiscal\b|\bcupom fiscal\b|\bnotinha\b|\bmais barat"),
+    "resolvia": re.compile(r"\b(?:para|por|a) fazer\b"),
+    "gerencia": re.compile(r"\bconta de (?:luz|agua|gas|internet|telefone|celular)\b|\bquanto (?:gastei|gastamos|paguei|pagamos|devo|tenho|sobra)\b"),
+}
+FRASE_VALE = 2
+
+
+def _vocab(app_id):
+    """As palavras de um app: (as inteiras, os começos das que terminam em *)."""
+    ws = PALAVRAS.get(app_id, "").split()
+    return {w for w in ws if not w.endswith("*")}, tuple(w[:-1] for w in ws if w.endswith("*"))
 
 
 # 1.39.1: palavras do assunto de um app que qualquer frase tem: não dizem de que app é o pedido
@@ -242,11 +273,15 @@ class Apps:
         """Quantas palavras do assunto do app há no texto. 1.39.1 (o dono: a foto com «Comprei um desses para o escritório.
         Adicionar no inventaria» foi para o GerencIA): as palavras que qualquer frase tem («para», «casa») não contam, e o nome
         do app na frase vale NOME_VALE (também com a última letra trocada: «inventaria», «inventário»)."""
-        palavras = set(re.findall(r"[a-z]+", _sem_acento(texto)))
-        vocab = set(PALAVRAS.get(app["app"], "").split()) | (set(re.findall(r"[a-z]{4,}", _sem_acento(app["assunto"]))) - COMUNS)
-        nomes = {app["app"], _sem_acento(app.get("nome") or "")} - {""}
+        t = _sem_acento(texto)
+        palavras = set(re.findall(r"[a-z]+", t))
+        inteiras, comecos = _vocab(app["app"])
+        inteiras = inteiras | (set(re.findall(r"[a-z]{4,}", _sem_acento(app.get("assunto")))) - COMUNS)
+        nomes = {app["app"], _sem_acento(app.get("nome") or "")} - {""} - COMUNS  # 1.126.0: a «casa» de «em casa» não é o app Casa
         nomeado = any(p in nomes or (len(p) >= 7 and any(len(n) == len(p) and p[:-1] == n[:-1] for n in nomes)) for p in palavras)
-        return len(palavras & vocab) + (NOME_VALE if nomeado else 0)
+        conta = sum(1 for p in palavras if p in inteiras or (comecos and p.startswith(comecos)))
+        frases = len(FRASES[app["app"]].findall(t)) if app["app"] in FRASES else 0
+        return conta + FRASE_VALE * frases + (NOME_VALE if nomeado else 0)
 
     def _pedir(self, app, rota, corpo=None, timeout=60, ferramenta=False):
         """GET (sem corpo) ou POST no app, com a chave. Tenta o nome do app na rede interna e depois o IP. Com

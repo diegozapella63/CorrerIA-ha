@@ -101,10 +101,12 @@ class Ferramentas:
             out += [dict(p[0], id=f"{PROPRIO['app']}_{p[0]['nome']}", app=PROPRIO) for p in self.proprias if len(p) < 3 or p[2]()]
         return out
 
-    def instrucoes(self):
+    def instrucoes(self, carregados=None):
         """Uma linha por app: o que ele é e as dicas dele. 1.16.0: e o contexto todo da família, para a IA saber de qual
         app a pessoa fala: os ligados que não responderam agora, os que estão com a integração desligada (com o assunto
-        de cada um) e que o nome de um app na pergunta é o app, não um item dentro de outro."""
+        de cada um) e que o nome de um app na pergunta é o app, não um item dentro de outro. 1.126.0: carregados (os ids
+        dos apps cujas ferramentas foram nesta pergunta, escopo.py): os outros vão só com o nome e o assunto, sem as dicas."""
+        fora = (lambda a: False) if carregados is None else (lambda a: a not in carregados)
         linhas, mudos = [], []
         for app in self.apps.lista():
             dica = ""
@@ -114,13 +116,14 @@ class Ferramentas:
                 except A.ErroApp:
                     mudos.append(app["nome"])
                     continue
+                dica = "" if fora(app["app"]) else dica
             elif not app["rota"]:
                 continue
             linhas.append(f"- {app['nome']}" + (f" ({app['assunto']})" if app["assunto"] else "") + (f": {dica}" if dica else ""))
         if self.casa:
-            linhas.append(f"- {C.APP['nome']} ({C.APP['assunto']}): {C.INSTRUCOES}")
+            linhas.append(f"- {C.APP['nome']} ({C.APP['assunto']})" + ("" if fora(C.ID) else f": {C.INSTRUCOES}"))
         if self.youtube:
-            linhas.append(f"- {Y.APP['nome']} ({Y.APP['assunto']}): {Y.INSTRUCOES}")
+            linhas.append(f"- {Y.APP['nome']} ({Y.APP['assunto']})" + ("" if fora(Y.APP["app"]) else f": {Y.INSTRUCOES}"))
         desligados = getattr(self.apps, "desligados", lambda: [])()
         if mudos:
             linhas.append("Ligados, mas sem responder agora (se perguntarem por eles, diga isso): " + ", ".join(mudos) + ".")
@@ -149,6 +152,9 @@ class Ferramentas:
     CRUZAR = (("gerencia_resumo", "o saldo em caixa e o que há investido"), ("gerencia_previsao_mes", "o gasto previsto no mês contra a média"),
               ("gerencia_contas_a_pagar", "as contas que ainda vencem"), ("inventario_buscar_itens", "se a casa já tem um igual ou parecido (e a garantia dele)"),
               ("economia_historico_precos", "o preço de hoje contra a média, se o item está na lista de compras"),
+              # 1.126.0: «tenho dinheiro para X este mês e está em promoção?»: a oferta de agora e o preço em cada loja
+              ("economia_promocoes", "os itens da lista em oferta agora, com a loja e até quando"),
+              ("economia_preco", "o preço de hoje do item em cada loja"),
               ("cronologia_agenda", "o que já está marcado para a data"), ("resolvia_tarefas", "as tarefas ligadas ao assunto"))
 
     def cruzar(self):
