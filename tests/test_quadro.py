@@ -1610,3 +1610,102 @@ class TestQuadros1125(unittest.TestCase):
             pags = S._quadro_de(q, [], {})
         self.assertEqual((casa.call_count, dos_apps.call_count), (1, 0), "não lê o agora dos apps")
         self.assertEqual(pags[0]["linhas"][0]["nome"], "Atrasadas")
+
+
+class TestQuadros1128(unittest.TestCase):
+    """1.128.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): Gastos que subiram, Preço subiu ou caiu, Compras da
+    semana e Feriados e pontes, dos textos das ferramentas como cada app devolve (o GerencIA 1.96.0, o EconomIA, a CronologIA
+    1.190.0). Tudo inventado; os feriados são os nacionais."""
+    NOVOS = ("subiram", "precos", "compras_semana", "feriados")
+
+    def setUp(self):
+        import datetime
+        self.hoje = datetime.date(2026, 12, 14)  # uma segunda
+
+    def test_no_catalogo(self):
+        for t in self.NOVOS:
+            self.assertTrue(t in Q.MODELO and t in Q.VIS and t in Q.IC_PAGINA and t in Q.EXTRAS, t)
+        self.assertEqual(Q.SO_COM["feriados"], "cronologia.feriados")
+        self.assertEqual(Q.EXTRAS["compras_semana"], (("economia", "reposicao", {}), ("economia", "roteiro", {})))
+        self.assertEqual(Q.EXTRAS["feriados"], (("cronologia", "feriados", {"quantos": 6}),))
+        self.assertEqual({Q.VIS[t] for t in ("precos", "feriados")}, {"estado"}, "o verde e o vermelho do desenho estado")
+        self.assertLessEqual(len(Q.MODELOS) + len(Q.PRONTAS), Q.MAX_LISTAS)
+
+    def test_gastos_que_subiram(self):
+        ls = Q.linhas_modelo("subiram", [], {}, S.QUADRO_EXTRAS_EXEMPLO)
+        self.assertEqual(ls[0], {"nome": "Este mês até hoje", "valor": "R$ 1.450,00 · +21%", "destaque": True})
+        self.assertEqual(ls[1], {"nome": "Mercado", "valor": "+R$ 200,00 · +29% · antes R$ 700,00", "tom": "atrasado", "n": 200.0})
+        self.assertEqual([l["nome"] for l in ls], ["Este mês até hoje", "Mercado", "Farmácia"], "as que caíram ficam de fora")
+        nova = ("Gastos de dezembro de 2026 (até o dia 3): R$ 150,00; de novembro de 2026 (até o dia 3): R$ 0,00.\nSubiram (1):\n"
+                "- Farmácia: R$ 150,00 (antes R$ 0,00; +R$ 150,00)")
+        self.assertEqual(Q._subiram(nova)[0]["valor"], "R$ 150,00", "sem o mês de antes, sem a porcentagem")
+        self.assertEqual(Q._subiram(nova)[1]["valor"], "+R$ 150,00 · antes R$ 0,00")
+        nenhuma = ("Gastos de novembro de 2026: R$ 900,00; de outubro de 2026: R$ 1.000,00, −10%.\nNenhuma categoria subiu.\nCaíram (1):\n"
+                   "- Lazer: R$ 100,00 (antes R$ 200,00; −R$ 100,00)")
+        self.assertEqual(Q._subiram(nenhuma), [{"nome": "Este mês", "valor": "R$ 900,00 · −10%", "destaque": True},
+                                               {"nome": "Nenhuma categoria subiu", "valor": ""}])
+        sem = "Gastos de dezembro de 2026 (até o dia 2): R$ 0,00; de novembro de 2026 (até o dia 2): R$ 0,00. Nenhum gasto nos dois."
+        self.assertEqual(Q._subiram(sem), [{"nome": "Nenhum gasto nos dois meses", "valor": ""}])
+        self.assertEqual((Q._subiram(None), Q._subiram(""), Q._subiram("mes: um mês, AAAA-MM.")), ([], [], []))
+
+    def test_preco_subiu_ou_caiu(self):
+        ls = Q.linhas_modelo("precos", [], {}, S.QUADRO_EXTRAS_EXEMPLO)
+        self.assertEqual(ls, [{"nome": "Abaixo da média hoje", "valor": "1 de 3", "destaque": True},
+                              {"nome": "Arroz 5 kg", "valor": "R$ 22,90 · 12% abaixo da média · Mercado Sol", "tom": "hoje", "cartao": {"ic": "compras"}},
+                              {"nome": "Leite integral", "valor": "R$ 5,40 · 8% acima da média", "tom": "atrasado", "cartao": {"ic": "compras"}},
+                              {"nome": "Café em pó", "valor": "R$ 18,00 · na média", "cartao": {"ic": "compras"}}])
+        muitos = "25 itens da lista com histórico de preços; 6 abaixo da média hoje:\n" + "\n".join(
+            [f"- Caiu {i}: R$ 10,00, {20 - i}% abaixo da média de 9 dias (R$ 12,00); o menor foi R$ 9,00." for i in range(6)]
+            + [f"- Subiu {i}: R$ 10,00, {i + 1}% acima da média de 9 dias (R$ 9,00); o menor foi R$ 8,00." for i in range(6)])
+        ls = Q._precos(muitos)
+        self.assertEqual(len(ls), Q.MAX_SENSORES)
+        self.assertEqual(ls[0]["valor"], "6 de 25", "os números de cima da ferramenta (ela lista só 20)")
+        self.assertEqual([l["nome"] for l in ls[1:]], ["Caiu 0", "Caiu 1", "Caiu 2", "Caiu 3", "Subiu 5", "Subiu 4", "Subiu 3"],
+                         "os que mais caíram e os que mais subiram")
+        self.assertEqual(Q._precos("Ainda não há dias bastantes de preço guardado dos itens da lista. O app guarda o menor preço de cada item a cada busca."),
+                         [{"nome": "Ainda juntando os preços", "valor": "o EconomIA guarda o menor preço a cada busca"}])
+        self.assertEqual((Q._precos(None), Q._precos(""), Q._precos("Outra coisa.")), ([], [], []))
+
+    def test_compras_da_semana(self):
+        rep = ("Reposição (4 itens; 1 na hora de repor).\n- Café em pó: a cada 2 semanas; na hora de repor, desde 12/12/2026\n"
+               "- Papel toalha: a cada 1 mês; volta em 17/12/2026\n- Detergente (consumível do InventarIA): a cada 30 dias; volta em 21/12/2026\n"
+               "- Sabão em pó: a cada 2 meses; volta em 10/01/2027")
+        rot = S.QUADRO_EXTRAS_EXEMPLO["economia:roteiro"]
+        self.assertEqual(Q._compras_semana(rep, rot, self.hoje), [
+            {"nome": "Mais barato: Mercado Sol", "valor": "R$ 230,50 · economiza R$ 25,10", "destaque": True},
+            {"nome": "Café em pó", "valor": "na hora de repor", "tom": "atrasado", "cartao": {"ic": "repor"}},
+            {"nome": "Papel toalha", "valor": "volta qui 17/12", "cartao": {"ic": "repor"}},
+            {"nome": "Detergente", "valor": "volta 21/12", "cartao": {"ic": "repor"}}])
+        so_uma = "Lojas acompanhadas: Mercado Sol (1,2 km).\nTotal da lista em cada loja física (de 3 itens):\n- Mercado Sol: 3 itens, R$ 30,00"
+        self.assertEqual(Q._compras_semana("A Reposição está vazia.", so_uma, self.hoje),
+                         [{"nome": "Mais barato: Mercado Sol", "valor": "R$ 30,00", "destaque": True}, {"nome": "Nada para repor nesta semana", "valor": ""}],
+                         "uma loja só: sem a economia")
+        self.assertEqual(Q._compras_semana("", "Nenhuma loja acompanhada ainda.", self.hoje), [{"nome": "Nada para comprar nesta semana", "valor": ""}])
+        self.assertEqual(Q._compras_semana("- Errado: a cada 2 dias; volta em 99/99/2026", "", self.hoje), [{"nome": "Nada para repor nesta semana", "valor": ""}])
+        self.assertEqual(Q._compras_semana(None, None), [])
+        self.assertEqual(Q.linhas_modelo("compras_semana", [], {}, S.QUADRO_EXTRAS_EXEMPLO)[0]["nome"], "Mais barato: Mercado Sol")
+
+    def test_feriados_e_pontes(self):
+        txt = ("2026-12-08 (terça): Passado Exemplo\n2026-12-14 (segunda): Hoje Exemplo\n2026-12-19 (sábado): Feriado Exemplo\n"
+               "2026-12-25 (sexta): Natal\n2027-02-09 (terça): Carnaval\n2027-04-21 (quarta): Tiradentes\n2027-05-27 (quinta): Corpus Christi")
+        self.assertEqual(Q._feriados(txt, self.hoje), [
+            {"nome": "Hoje Exemplo", "valor": "hoje · fim de semana de 3 dias", "tom": "hoje", "cartao": {"ic": "evento"}},
+            {"nome": "Feriado Exemplo", "valor": "sáb 19/12 · cai no sábado", "cartao": {"ic": "evento"}},
+            {"nome": "Natal", "valor": "sex 25/12 · fim de semana de 3 dias", "tom": "hoje", "cartao": {"ic": "evento"}},
+            {"nome": "Carnaval", "valor": "ter 09/02 · ponte na segunda", "tom": "hoje", "cartao": {"ic": "evento"}},
+            {"nome": "Tiradentes", "valor": "qua 21/04 · no meio da semana", "cartao": {"ic": "evento"}},
+            {"nome": "Corpus Christi", "valor": "qui 27/05 · ponte na sexta", "tom": "hoje", "cartao": {"ic": "evento"}}])
+        self.assertEqual(Q._feriados("2026-12-15 (terça): Amanhã Exemplo", self.hoje)[0]["valor"], "amanhã · ponte na segunda")
+        self.assertEqual(Q._feriados("Nenhum feriado nacional nesse período.", self.hoje), [{"nome": "Nenhum feriado nacional à vista", "valor": ""}])
+        self.assertEqual(Q._feriados("2026-13-40 (x): Errado", self.hoje), [{"nome": "Nenhum feriado nacional à vista", "valor": ""}])
+        self.assertEqual((Q._feriados(None), Q._feriados("")), ([], []))
+        self.assertEqual(len(Q.linhas_modelo("feriados", [], {}, S.QUADRO_EXTRAS_EXEMPLO)), 4)
+
+    def test_feriados_desligados_somem(self):
+        from unittest import mock
+        lista = [{"app": "cronologia", "nome": "CronologIA", "recursos": {"feriados": False}}, {"app": "gerencia", "nome": "GerencIA"},
+                 {"app": "economia", "nome": "EconomIA"}]
+        with mock.patch.object(S.APPS, "lista", return_value=lista):
+            m = {x["tipo"]: x for x in S.quadro_modelos()}
+        self.assertEqual({t: m[t]["disponivel"] for t in self.NOVOS}, {"subiram": True, "precos": True, "compras_semana": True, "feriados": False})
+        self.assertEqual(m["feriados"]["porque"], "Desligado no CronologIA.")

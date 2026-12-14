@@ -5291,5 +5291,32 @@ def _relatorio_casa(self):
 
 Tela.test_1_127_relatorio_com_os_graficos_da_casa = _relatorio_casa
 
+
+def _quadros_128(self):
+    """1.128.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): os quatro quadros novos nos Gráficos, com as linhas
+    dos exemplos do servidor; o que caiu e o feriado longo em verde, o que subiu em vermelho."""
+    from unittest import mock
+    novos = ("subiram", "precos", "compras_semana", "feriados")
+    p = mock.patch.object(S, "quadro_extras", return_value=S.QUADRO_EXTRAS_EXEMPLO)
+    p.start()
+    self.addCleanup(p.stop)
+    q = S.ler_config()["quadro"]
+    q["listas"] = [dict(l, ligada=False) for l in q["listas"]] + [{"nome": S.quadro.MODELO[t][1], "pronta": t, "ligada": True, "sensores": []} for t in novos]
+    S.salvar_config({"quadro": q, "ia_on": False})
+    S._agora_cache.update(t=0.0, v=None)
+    self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+    self.abrir(espera="#ag-feriados")
+    for sel, txt in (("#ag-subiram", "Mercado"), ("#ag-subiram", "+R$ 200,00"), ("#ag-precos", "Arroz 5 kg"), ("#ag-compras_semana", "Mais barato: Mercado Sol"),
+                     ("#ag-compras_semana", "Café em pó"), ("#ag-feriados", "Feriado Exemplo")):
+        self.assertIn(txt, self.texto(sel), sel)
+    self.assertEqual((self.pg.locator("#ag-precos li.ok").count(), self.pg.locator("#ag-precos li.alerta").count()), (1, 1), "caiu em verde, subiu em vermelho")
+    self.assertEqual(self.pg.locator("#ag-subiram li.atrasado").count(), 2, "as que subiram em vermelho")
+    self.assertEqual(self.pg.locator("#ag-compras_semana li.atrasado").count(), 1, "o que está na hora de repor")
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    self.pg.screenshot(path=_yt_print("correria-quadros-128.png"), full_page=True)
+
+
+Tela.test_1_128_quadros_novos = _quadros_128
+
 if __name__ == "__main__":
     unittest.main()

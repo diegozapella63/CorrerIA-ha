@@ -3345,6 +3345,23 @@ QUADRO_EXTRAS_EXEMPLO = {
                                                                                        "puladas": 18, "vezes": 20, "taxa": "90%"}],
                                                  "esquecidas": [{"nome": "Limpar o filtro do ar", "frequencia": "a cada 30 dias", "atraso": "4 vezes sem fazer"}]},
                                                 ensure_ascii=False),
+    # 1.128.0 (os quatro novos; as datas a partir de hoje)
+    "gerencia:comparar_meses": ("Gastos de dezembro de 2026 (até o dia 14): R$ 1.450,00; de novembro de 2026 (até o dia 14): R$ 1.200,00, +21%.\n"
+                                "Subiram (2):\n- Mercado: R$ 900,00 (antes R$ 700,00; +R$ 200,00, +29%)\n"
+                                "- Farmácia: R$ 150,00 (antes R$ 90,00; +R$ 60,00, +67%)\nCaíram (1):\n- Lazer: R$ 100,00 (antes R$ 200,00; −R$ 100,00)"),
+    "economia:historico_precos": ("3 itens da lista com histórico de preços; 1 abaixo da média hoje:\n"
+                                  "- Arroz 5 kg: R$ 22,90 (Mercado Sol), 12% abaixo da média de 9 dias (R$ 26,00); o menor foi R$ 21,50.\n"
+                                  "- Café em pó: R$ 18,00, na média de 4 dias (R$ 18,00); o menor foi R$ 17,50.\n"
+                                  "- Leite integral: R$ 5,40, 8% acima da média de 6 dias (R$ 5,00); o menor foi R$ 4,80."),
+    "economia:reposicao": ("Reposição (3 itens; 1 na hora de repor).\n"
+                           f"- Café em pó: a cada 2 semanas; na hora de repor, desde {(datetime.now() - timedelta(days=2)):%d/%m/%Y}\n"
+                           f"- Papel toalha: a cada 1 mês; volta em {(datetime.now() + timedelta(days=3)):%d/%m/%Y}\n"
+                           f"- Detergente (consumível do InventarIA): a cada 30 dias; volta em {(datetime.now() + timedelta(days=20)):%d/%m/%Y}"),
+    "economia:roteiro": ("Lojas acompanhadas: Mercado Sol (1,2 km); Mercado Coral (3,4 km); Mercado Lua (5 km).\n"
+                         "Total da lista em cada loja física (de 12 itens; com a quantidade; o clube só onde é sócia):\n"
+                         "- Mercado Sol: 12 itens, R$ 230,50\n- Mercado Coral: 12 itens, R$ 255,60\n- Mercado Lua: 9 itens, R$ 180,00 (3 sem preço nela)"),
+    "cronologia:feriados": "\n".join(f"{(datetime.now() + timedelta(days=k)):%Y-%m-%d} (x): {n}" for k, n in
+                                      ((4, "Feriado Exemplo"), (11, "Dia Exemplo"), (40, "Festa Exemplo"), (75, "Data Exemplo"))),
     "odisseia:novidades": ("Novidades dos jogos: conferir toda semana, às 09:00; sem aviso no celular.\n"
                            "- Jogo Exemplo (t1; conferido em 10/12/2026): 2 novidade(s), 1 nova(s) desde a última olhada.\n"
                            "  · [nova] Temporada, 12/12/2026: Temporada 5 começa. A nova temporada traz mapas. (fonte: https://example.com/a)\n"

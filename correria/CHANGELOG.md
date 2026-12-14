@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.128.0
+
+- **Quadros prontos novos** (**Quadros › Novo quadro**): **Gastos que subiram** (GerencIA: as categorias que gastaram mais neste mês do que no anterior, até hoje, em vermelho), **Preço subiu ou caiu** (EconomIA: os itens da lista com o preço de hoje abaixo da média, em verde, ou acima, em vermelho), **Compras da semana** (EconomIA: o que está na hora de repor, o que volta nos próximos 7 dias e a loja onde a lista sai mais barata, com quanto economiza) e **Feriados e pontes** (CronologIA: os próximos feriados nacionais; os que dão fim de semana de 3 dias ou ponte em verde).
+
 ## 1.127.0
 
 - **Relatório de rondas com os gráficos da casa**: a Saúde da casa, a Carga por pessoa, O que piorou no mês, o Orçamento × realizado e O que acaba em 14 dias, os mesmos dos Gráficos, na tela e no PDF, depois do Por pessoa. São os números de agora de cada app: o período e a ronda não mudam eles.

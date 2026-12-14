@@ -27,7 +27,7 @@ def seg_ok(v):
 def tempo_txt(v):
     """15 s, 2 min, 1 min 30 s."""
     return f"{v} s" if v < 60 else f"{v // 60} min" + (f" {v % 60} s" if v % 60 else "")
-MAX_LISTAS = 100  # 1.125.0: eram 80 (são 74 prontos, mais as 9 listas prontas); 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos); 1.77.0: eram 30; 1.79.0: eram 50 (são 54, mais as 8 listas prontas)
+MAX_LISTAS = 100  # 1.128.0: são 78 prontos, mais as 9 listas prontas; 1.125.0: eram 80 (são 74 prontos, mais as 9 listas prontas); 1.68.0: eram 12; os quadros prontos (MODELOS) também contam; 1.72.0: eram 20 (são 21 prontos); 1.77.0: eram 30; 1.79.0: eram 50 (são 54, mais as 8 listas prontas)
 MAX_SENSORES = 8
 MAX_PRONTA = 40  # 1.50.0: os sensores escolhidos para uma lista pronta (a casa toda pode ter muitas tomadas)
 MAX_NOME = 40
@@ -149,6 +149,12 @@ MODELOS = (
     ("paradas_mem", "Diário e blocos parados", "Os dias sem escrever, os blocos parados e os checklists abertos.", "memoria"),
     ("puladas", "Mais puladas e esquecidas", "As rotinas da casa que estão ficando para trás.", "cronologia"),
     ("novidades_jogos", "Novidades dos jogos", "O que saiu dos jogos acompanhados; as novas primeiro.", "odisseia"),
+    # 1.128.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): o que subiu, o preço de hoje contra a média, as
+    # compras da semana com a economia e os feriados com as pontes; cada um com o bom em verde e o ruim em vermelho
+    ("subiram", "Gastos que subiram", "As categorias que gastaram mais neste mês do que no anterior, até hoje.", "gerencia"),
+    ("precos", "Preço subiu ou caiu", "Os itens da lista com o preço de hoje abaixo ou acima da média.", "economia"),
+    ("compras_semana", "Compras da semana", "O que repor nesta semana e a loja onde a lista sai mais barata.", "economia"),
+    ("feriados", "Feriados e pontes", "Os próximos feriados e os que dão fim de semana longo ou ponte.", "cronologia"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.121.0: o recurso do app de que cada quadro pronto depende (o recursos do correria.json): desligado no app, o quadro fica
@@ -157,7 +163,8 @@ SO_COM = {"promocoes": "economia.online", "cupons": "economia.online", "combusti
           "quero_jogar": "odisseia.jogos", "quero_ler": "odisseia.livros", "episodios": "odisseia.series", "continuar": "odisseia.series",
           "remedios": "cronologia.remedios", "manutencoes": "cronologia.manutencao", "placar": "cronologia.recompensas",
           "beneficios": "gerencia.beneficios", "milhas": "gerencia.beneficios", "metas": "gerencia.beneficios", "horas": "gerencia.horas",
-          "por_pessoa": "resolvia.responsaveis", "pendencias": "resolvia.prazos", "novidades_jogos": "odisseia.jogos"}  # 1.125.0
+          "por_pessoa": "resolvia.responsaveis", "pendencias": "resolvia.prazos", "novidades_jogos": "odisseia.jogos",  # 1.125.0
+          "feriados": "cronologia.feriados"}  # 1.128.0
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
 FILTRO = {
     "remedios": (lambda l: l.get("tipo") == "remedio", "Nenhum remédio agora"),
@@ -203,6 +210,11 @@ EXTRAS = {
     # 1.125.0
     "puladas": (("cronologia", "rotinas_esquecidas", {}),),
     "novidades_jogos": (("odisseia", "novidades", {}),),
+    # 1.128.0
+    "subiram": (("gerencia", "comparar_meses", {}),),
+    "precos": (("economia", "historico_precos", {}),),
+    "compras_semana": (("economia", "reposicao", {}), ("economia", "roteiro", {})),
+    "feriados": (("cronologia", "feriados", {"quantos": 6}),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -240,6 +252,7 @@ VIS = {
     "a_venda": "lista", "fora_padrao": "lista", "beneficios": "lista", "milhas": "lista", "rondas": "lista",
     "contas_hoje": "lista", "saude": "lista",
     "piorou": "lista", "acaba": "lista", "pendencias": "lista", "paradas_mem": "lista", "puladas": "lista", "novidades_jogos": "lista",  # 1.125.0
+    "subiram": "barras", "precos": "estado", "compras_semana": "lista", "feriados": "estado",  # 1.128.0: no estado, o verde e o vermelho
     "orcamento": "barras",
     "estreias": "capas", "episodios": "capas", "continuar": "capas", "quero_ver": "capas", "quero_jogar": "capas", "quero_ler": "capas",
     "ar": "cartoes",
@@ -255,6 +268,7 @@ TAMANHOS = ("conforto", "compacto")
 # ícone de cada quadro nos cartões (quem desenha escolhe o desenho); uma linha pode trazer o dela (cartao.ic)
 IC_PAGINA = {"piorou": "aviso", "acaba": "consumivel", "orcamento": "saldo", "pendencias": "tarefa", "paradas_mem": "bloco",  # 1.125.0
              "puladas": "rotina", "novidades_jogos": "jogo",
+             "subiram": "aviso", "precos": "compras", "compras_semana": "compras", "feriados": "evento",  # 1.128.0
              "clima": "temperatura", "luzes": "luz", "aberturas": "porta", "baterias": "bateria", "tarefas": "tarefa", "agenda": "evento",
              "anotacoes": "bloco", "contas": "conta", "estoque": "consumivel", "compras": "compras", "estreias": "serie", "tocando": "tocando",
              "ar": "ligado", "seguranca": "trava", "sem_resposta": "sem_sinal", "casa_em_dia": "atualizar", "remedios": "remedio",
@@ -1528,6 +1542,136 @@ def _novidades_jogos(texto):
     return (novas + velhas)[:MAX_SENSORES] or [{"nome": "Nada novo dos jogos", "valor": ""}]
 
 
+# ---------- 1.128.0: os quatro novos (os textos das ferramentas como cada app devolve; o bom com o tom «hoje», o verde do
+# desenho estado, e o ruim com «atrasado»)
+_BRL = r"R\$ ?[\d.]+,\d{2}"
+
+
+def _brl_n(s):
+    """«R$ 1.234,56» → 1234.56."""
+    try:
+        return float(str(s).replace("R$", "").replace(" ", "").replace(".", "").replace(",", "."))
+    except ValueError:
+        return None
+
+
+TOTAL_MES_RE = re.compile(rf"^Gastos de (.+?): ({_BRL}); de (.+?): ({_BRL})(?:, ([+−])(\d+)%)?\.")
+SUBIU_RE = re.compile(rf"^- (.+?): ({_BRL}) \(antes ({_BRL}); \+({_BRL})(?:, \+(\d+)%)?\)$")
+
+
+def _subiram(texto):
+    """Gastos que subiram: o gerencia_comparar_meses (GerencIA 1.96.0, em texto; sem argumentos, este mês contra o anterior,
+    os dois até o dia de hoje): o total do mês e as categorias que mais subiram, em vermelho, com quanto a mais."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    ls = texto.splitlines()
+    m = TOTAL_MES_RE.match(ls[0])
+    if not m:
+        return []
+    if "Nenhum gasto nos dois" in ls[0]:
+        return [{"nome": "Nenhum gasto nos dois meses", "valor": ""}]
+    out = [{"nome": "Este mês" + (" até hoje" if "(até o dia" in m[1] else ""), "valor": m[2] + (f" · {m[5]}{m[6]}%" if m[5] else ""),
+            "destaque": True}]
+    for s in (SUBIU_RE.match(x) for x in ls[1:]):
+        if s and len(out) < MAX_SENSORES:
+            out.append({"nome": s[1], "valor": f"+{s[4]}" + (f" · +{s[5]}%" if s[5] else "") + f" · antes {s[3]}", "tom": "atrasado",
+                        "n": round(_brl_n(s[4]) or 0, 2)})
+    return out if len(out) > 1 else out + [{"nome": "Nenhuma categoria subiu", "valor": ""}]
+
+
+PRECOS_RE = re.compile(r"^(\d+) ite(?:m|ns) da lista com histórico de preços; (\d+) abaixo da média hoje")
+PRECO_RE = re.compile(rf"^- (.+?): ({_BRL})(?: \((.+?)\))?, (?:na média|(\d+)% (abaixo|acima) da média) de \d+ dias? \(")
+
+
+def _precos(texto):
+    """Preço subiu ou caiu: o economia_historico_precos sem produto (EconomIA 1.58.0, em texto): os itens da lista com o preço
+    de hoje contra a média dos dias guardados. Os que mais caíram (verde) e os que mais subiram (vermelho), depois os na média."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    if texto.startswith("Ainda não há"):
+        return [{"nome": "Ainda juntando os preços", "valor": "o EconomIA guarda o menor preço a cada busca"}]
+    caiu, subiu, igual = [], [], []
+    for m in (PRECO_RE.match(x) for x in texto.splitlines()):
+        if not m:
+            continue
+        loja = f" · {m[3]}" if m[3] else ""
+        if m[5]:
+            (caiu if m[5] == "abaixo" else subiu).append({"nome": m[1], "valor": f"{m[2]} · {m[4]}% {m[5]} da média{loja}",
+                                                          "tom": "hoje" if m[5] == "abaixo" else "atrasado", "cartao": {"ic": "compras"}})
+        else:
+            igual.append({"nome": m[1], "valor": f"{m[2]} · na média{loja}", "cartao": {"ic": "compras"}})
+    if not caiu + subiu + igual:
+        return []
+    c = PRECOS_RE.match(texto)
+    total, abaixo = (int(c[1]), int(c[2])) if c else (len(caiu + subiu + igual), len(caiu))
+    corpo = caiu[:4] + subiu[::-1][:4]  # a ferramenta vem do que mais caiu ao que mais subiu
+    corpo = (corpo + igual)[:MAX_SENSORES - 1]
+    return [{"nome": "Abaixo da média hoje", "valor": f"{abaixo} de {total}", "destaque": True}] + corpo
+
+
+REPOR_RE = re.compile(r"^- (.+?)(?: \((?:remédio do CronologIA|consumível do InventarIA)\))?: [^;]+; "
+                      r"(?:(na hora de repor)|volta em (\d{2}/\d{2}/\d{4}))")
+LOJA_RE = re.compile(rf"^- (.+?): (\d+) ite(?:m|ns), ({_BRL})")
+
+
+def _compras_semana(repor, roteiro, hoje=None):
+    """Compras da semana: a Reposição do EconomIA (o economia_reposicao, em texto), o que está na hora de repor (vermelho) e o
+    que volta nos próximos 7 dias; e, em cima, o Roteiro (o economia_roteiro): a loja onde a lista sai mais barata e quanto
+    economiza contra a mais cara com os mesmos itens."""
+    if not any(isinstance(t, str) and t.strip() for t in (repor, roteiro)):
+        return []
+    hoje = hoje or datetime.date.today()
+    out = []
+    lojas = [m for m in (LOJA_RE.match(x) for x in str(roteiro or "").splitlines()) if m]
+    if lojas:
+        melhor = lojas[0]  # o Roteiro vem da que tem mais itens e, entre elas, a de menor total
+        mais_cara = max((m for m in lojas if m[2] == melhor[2]), key=lambda m: _brl_n(m[3]) or 0)
+        eco = (_brl_n(mais_cara[3]) or 0) - (_brl_n(melhor[3]) or 0)
+        out.append({"nome": f"Mais barato: {melhor[1]}", "valor": melhor[3] + (f" · economiza {_reais(eco)}" if eco >= 0.01 else ""),
+                    "destaque": True})
+    agora, semana = [], []
+    for m in (REPOR_RE.match(x) for x in str(repor or "").splitlines()):
+        if not m:
+            continue
+        if m[2]:
+            agora.append({"nome": m[1], "valor": "na hora de repor", "tom": "atrasado", "cartao": {"ic": "repor"}})
+            continue
+        try:
+            d = datetime.datetime.strptime(m[3], "%d/%m/%Y").date()
+        except ValueError:
+            continue
+        if (d - hoje).days <= 7:
+            semana.append({"nome": m[1], "valor": f"volta {_dia_curto(d.isoformat(), hoje)}", "cartao": {"ic": "repor"}})
+    out += (agora + semana) or ([{"nome": "Nada para repor nesta semana", "valor": ""}] if str(repor or "").strip() else [])
+    return out[:MAX_SENSORES] if out else [{"nome": "Nada para comprar nesta semana", "valor": ""}]
+
+
+FERIADO_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}) \([^)]*\): (.+)$")
+FOLGA = {0: "fim de semana de 3 dias", 4: "fim de semana de 3 dias", 1: "ponte na segunda", 3: "ponte na sexta", 2: "no meio da semana",
+         5: "cai no sábado", 6: "cai no domingo"}
+
+
+def _feriados(texto, hoje=None):
+    """Feriados e pontes: o cronologia_feriados (CronologIA 1.190.0, em texto: «AAAA-MM-DD (dia): nome»): os próximos e o que
+    dão de folga. Na segunda ou na sexta, o fim de semana de 3 dias, e na terça ou na quinta, a ponte, em verde; no meio da
+    semana e no fim de semana, sem cor."""
+    if not isinstance(texto, str) or not texto.strip():
+        return []
+    hoje = hoje or datetime.date.today()
+    out = []
+    for m in (FERIADO_RE.match(x.strip()) for x in texto.splitlines()):
+        try:
+            d = datetime.date.fromisoformat(m[1]) if m else None
+        except ValueError:
+            d = None
+        if d is None or d < hoje:
+            continue
+        k, wd = (d - hoje).days, d.weekday()
+        quando = "hoje" if k == 0 else "amanhã" if k == 1 else f"{DIAS_CURTOS[wd].lower()} {d:%d/%m}"
+        out.append({"nome": m[2], "valor": f"{quando} · {FOLGA[wd]}", **({"tom": "hoje"} if wd in (0, 1, 3, 4) else {}), "cartao": {"ic": "evento"}})
+    return out[:MAX_SENSORES] or [{"nome": "Nenhum feriado nacional à vista", "valor": ""}]
+
+
 CASA_Q = {"piorou": _piorou, "acaba": _acaba, "orcamento": _orcamento, "pendencias": _pendencias, "paradas_mem": _paradas_mem}
 
 
@@ -1688,6 +1832,8 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _combustivel(apps.get("economia:combustivel"))
     if tipo == "saldo":
         return _saldo(apps.get("gerencia:resumo"), apps.get("gerencia:previsao_mes"))
+    if tipo == "compras_semana":  # 1.128.0: duas leituras, como o Saldo e mês
+        return _compras_semana(apps.get("economia:reposicao"), apps.get("economia:roteiro"))
     pelo_texto = {"aniversarios": ("cronologia:agenda", _aniversarios), "faturas": ("gerencia:contas_a_pagar", _faturas),
                   "investimentos": ("gerencia:investimentos", _investimentos), "lista_compras": ("economia:lista", _lista_compras),
                   "continuar": ("odisseia:resumo", _continuar), "metas": ("gerencia:metas", _metas),
@@ -1703,7 +1849,10 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
                   "semana": ("cronologia:agenda_semana", _semana), "quero_jogar": ("odisseia:buscar_jogos", _quero("jogo", "Nada em Quero jogar")),
                   "quero_ler": ("odisseia:buscar_livros", _quero("livro", "Nada em Quero ler")),
                   # 1.117.0
-                  "horas": ("gerencia:horas", _horas), "contas_hoje": ("gerencia:contas_a_pagar", _contas_hoje)}
+                  "horas": ("gerencia:horas", _horas), "contas_hoje": ("gerencia:contas_a_pagar", _contas_hoje),
+                  # 1.128.0
+                  "subiram": ("gerencia:comparar_meses", _subiram), "precos": ("economia:historico_precos", _precos),
+                  "feriados": ("cronologia:feriados", _feriados)}
     if tipo in pelo_texto:
         chave, fn = pelo_texto[tipo]
         return fn(apps.get(chave))
