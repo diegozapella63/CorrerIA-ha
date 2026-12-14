@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.134.1
+
+- A **Memória da IA** não perde frase quando vários apps gravam ao mesmo tempo no Windows. A vez de gravar que outro app acabava de soltar dava «Acesso negado», e o app gravava sem esperar a vez; agora ele espera (até 30 segundos, com vários apps na fila) e, se outro app está lendo o arquivo naquele instante, tenta de novo.
+
 ## 1.134.0
 
 - **Escolher as ferramentas pelo sentido (a pergunta vai ao Google)** (Configurações › Integrações › IA, com a chave do Gemini e a IA do Home Assistant respondendo): junta às ferramentas da pergunta as 12 de sentido mais perto, pelo Gemini. De início, ligada só se a IA do Home Assistant que conversa já é do Google. Sem resposta em 3 segundos, a pergunta vai sem elas.

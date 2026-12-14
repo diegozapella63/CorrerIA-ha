@@ -16,7 +16,7 @@ from unittest import mock
 
 from playwright.sync_api import sync_playwright
 
-from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, ANA, apagar_pasta, remover
+from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, ANA, apagar_pasta, remover, esperar_quadro
 S = importar_servidor()
 import rondas  # noqa: E402
 import apps  # noqa: E402
@@ -119,6 +119,12 @@ class Tela(unittest.TestCase):
     def texto(self, sel):
         return self.pg.inner_text(sel).strip()
 
+    def caixa(self, sel, pg=None):
+        """A caixa do elemento ({x, y, width, height}), esperando ele estar na tela e medindo de uma vez: um desenho que
+        chega depois troca o elemento, e o bounding_box no meio da troca vinha None (com a suíte inteira)."""
+        return (pg or self.pg).wait_for_function("""(s) => { const e = document.querySelector(s); if (!e) return null;
+            const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && { x: b.x, y: b.y, width: b.width, height: b.height }; }""", arg=sel).json_value()
+
     def arrastar(self, alca, ate, acima=True):
         """1.68.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): segura a alça (o .grip) e solta na borda de cima (ou de
         baixo) da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
@@ -134,7 +140,7 @@ class Tela(unittest.TestCase):
     def frame_do_painel(self):
         """O quadro do painel da CronologIA de mentira, já carregado (ele chega um pouco depois do body.cheia)."""
         self.pg.frame_locator("#painel").locator("body").wait_for(state="attached")
-        return self.pg.frame(url=lambda u: "hassio_ingress" in u)
+        return esperar_quadro(self.pg, lambda u: "hassio_ingress" in u)
 
     def aviso(self, esperado):
         self.pg.wait_for_function("t => document.querySelector('#toast').classList.contains('on') && document.querySelector('#toast').textContent === t", arg=esperado)
@@ -668,12 +674,12 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.get_attribute('[data-a="cheia"]', "aria-label"), "Tela cheia")
         # 1.69.1 (o dono: "no modo tela grande, o maximizar ali pode colocar o label, tela cheia"): o nome ao lado do ícone
         self.assertEqual(self.texto('[data-a="cheia"]'), "Tela cheia")
-        self.assertGreater(self.pg.locator('[data-a="cheia"]').bounding_box()["width"], 100, "o botão cresce com o nome")
+        self.assertGreater(self.caixa('[data-a="cheia"]')["width"], 100, "o botão cresce com o nome")
         self.pg.click('[data-a="cheia"]')
         self.pg.wait_for_selector("body.cheia #painel")
         self.assertEqual(self.pg.get_attribute("#painel", "src"), "/api/hassio_ingress/AbC123_-xyz/?painel=1")
         self.assertEqual(self.pg.evaluate("window.__fs"), 1, "pede o monitor todo")
-        caixa = lambda sel: self.pg.locator(sel).bounding_box()
+        caixa = self.caixa
         # recolhida de início: a faixa fina à direita, o painel com quase a tela toda
         self.pg.wait_for_selector("body.recolhida .trilho")
         painel, faixa = caixa("#painel"), caixa(".trilho")
@@ -1901,11 +1907,11 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         tam = self.pg.viewport_size
         self.pg.set_viewport_size({"width": 1280, "height": 800})
         self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#sair .sair-caixa')")
-        # a troca de tamanho desenha a tela de novo mais de uma vez (a barra lateral, a Tela cheia): mede depois de assentar
-        self.pg.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
-        self.pg.locator("#sair .btn").nth(1).wait_for(state="visible")
-        cx = self.pg.locator("#sair .sair-caixa").bounding_box()
-        bts = [self.pg.locator("#sair .btn").nth(i).bounding_box() for i in range(2)]
+        # a troca de tamanho desenha a tela de novo mais de uma vez (a barra lateral, a Tela cheia): mede a caixa e os dois
+        # botões de uma vez, quando os três estão na tela (medidos um por um, um deles às vezes saía no meio de um desenho: None)
+        cx, *bts = self.pg.wait_for_function("""() => { const c = document.querySelector('#sair .sair-caixa'), bs = [...document.querySelectorAll('#sair .btn')];
+            const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.x, width: b.width }; };
+            const m = c && bs.length >= 2 ? [c, ...bs.slice(0, 2)].map(r) : null; return m && m.every((b) => b.width > 0) && m; }""").json_value()
         for b in bts:
             self.assertTrue(b["x"] >= cx["x"] and b["x"] + b["width"] <= cx["x"] + cx["width"], f"o botão dentro da caixa ({b}, {cx})")
         self.assertEqual(round(bts[0]["width"]), round(bts[1]["width"]))
@@ -4034,7 +4040,7 @@ if (tipo !== 'consumivel') {
     def janela_do_app(self):
         """O quadro da janela do app de mentira (o iframe dentro do #nv-janela), já desenhado."""
         self.pg.frame_locator("#nv-janela iframe").locator("#nome").wait_for()
-        return self.pg.frame(url=lambda u: "novo=" in u)
+        return esperar_quadro(self.pg, lambda u: "novo=" in u)
 
     def abrir_novo(self, app, v, espera=True):
         self.pg.click('#app [data-a="adicionar"]')
@@ -4419,7 +4425,7 @@ if (tipo !== 'consumivel') {
         self.pg.wait_for_function("window.__ev.length > 0")
         self.pg.wait_for_timeout(300)
         self.assertEqual(self.pg.evaluate("[window.__ev, location.pathname]"), [[["/app/a1b2c3d4_resolvia/novo/tarefa", False]], "/app/a1b2c3d4_resolvia/novo/tarefa"])
-        dentro = self.pg.frame(url=lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1])))
+        dentro = esperar_quadro(self.pg, lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1])))
         self.assertEqual(dentro.evaluate("[!!document.querySelector('#nv-menu'), !!(history.state && history.state.painel)]"), [False, False])
 
 
@@ -4576,7 +4582,7 @@ def _yt_cheia(self):
 
 
 def _yt_caixa(self, sel):
-    b = self.pg.locator(sel).bounding_box()
+    b = self.caixa(sel)
     return [round(b[k]) for k in ("x", "y", "width", "height")]
 
 
@@ -4627,7 +4633,7 @@ def _yt_embutido(self):
     self.assertTrue(esperar(lambda: self.yt_pedidos))
     self.assertEqual(self.yt_pedidos[-1][1], origem + "/", "o Referer com a origem (sem ele, o YouTube recusa: erro 153)")
     self.assertEqual(self.texto("#yt .yt-tit"), "Vídeo de teste da Ana", "o título pelo oEmbed")
-    player = self.pg.frame(url=lambda x: "youtube.com/embed" in x)
+    player = esperar_quadro(self.pg, lambda x: "youtube.com/embed" in x)
     player.wait_for_function("() => window.__ouvindo > 0")
     self.assertEqual(_yt_caixa(self, "#yt .yt-tela iframe")[2], 498, "o vídeo na largura do lugar")
     self.pg.screenshot(path=_yt_print("correria-youtube.png"))
@@ -4799,7 +4805,7 @@ def _yt_chrome_virtual(self):
     self.assertEqual(self.chrome_abertos, [[chrome.SUPERVISORD, "-c", chrome.CONF]], "ligou o neko")
     self.assertTrue(any(p[1] == "/api/login" for p in self.neko.pedidos), "o login no neko, pelo CorrerIA")
     self.assertEqual(self.texto("#yt .yt-tit"), "Chrome virtual")
-    neko_fr = self.pg.frame(url=lambda x: "/chrome/?token=tok-de-mentira" in x)
+    neko_fr = esperar_quadro(self.pg, lambda x: "/chrome/?token=tok-de-mentira" in x)  # o login do neko leva o quadro a outro endereço
     neko_fr.wait_for_function("() => document.hasFocus()")
     self.pg.keyboard.type("Ana")
     self.pg.keyboard.press("Enter")
@@ -4951,6 +4957,7 @@ def _yt_csp(self):
     pg.wait_for_selector("#ch-txt")
     pg.click('[data-a="cheia"]')
     pg.frame_locator("#painel").locator("#yt").click()
+    pg.wait_for_selector('#yt-q[placeholder="Cole o link ou procure"]')  # o campo chega antes do api/youtube dizer que há a chave
     pg.fill("#yt-q", "pão")
     pg.press("#yt-q", "Enter")
     pg.wait_for_selector("#yt .yt-lista img")
@@ -4978,7 +4985,7 @@ def _yt_tela_toda_do_player(self):
         pg.goto(self.url + "casa-yt")
         ha = pg.frame_locator("#ha")
         ha.locator("#ch-txt").wait_for()
-        dentro = pg.frame(url=lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1])))
+        dentro = esperar_quadro(pg, lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1])))
         self.assertEqual(dentro.evaluate("document.fullscreenEnabled"), pode, allow)
         ha.locator('[data-a="cheia"]').click()
         ha.frame_locator("#painel").locator("#yt").click()
@@ -4990,7 +4997,7 @@ def _yt_tela_toda_do_player(self):
         self.assertEqual((q["fs"], ifr.get_attribute("allowfullscreen")), ("1", "") if pode else ("0", None), allow)
         if pode:
             ha.frame_locator("#yt .yt-tela iframe").locator("#fs").click()
-            fr = pg.frame(url=lambda u: "youtube.com/embed" in u)
+            fr = esperar_quadro(pg, lambda u: "youtube.com/embed" in u)
             fr.wait_for_function("() => window.__fs !== undefined")
             self.assertEqual(fr.evaluate("[window.__fs, !!document.fullscreenElement]"), ["ok", True], "a tela toda do player, de dentro do quadro")
         pg.close()

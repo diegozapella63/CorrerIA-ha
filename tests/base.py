@@ -54,6 +54,19 @@ def remover(arquivo, prazo=5.0):
             time.sleep(0.02)
 
 
+def esperar_quadro(pg, url, ms=10000):
+    """O frame da página cujo endereço passa em url (uma função), esperando ele aparecer: o iframe entra na página antes de
+    o endereço dele carregar, e com a suíte inteira o pg.frame(url=...) logo depois às vezes vinha None."""
+    fim = time.monotonic() + ms / 1000
+    while True:
+        f = pg.frame(url=url)
+        if f is not None:
+            return f
+        if time.monotonic() > fim:
+            raise AssertionError(f"o quadro não apareceu em {ms} ms: {[x.url for x in pg.frames]}")
+        pg.wait_for_timeout(50)
+
+
 def pasta_temp(teste=None):
     """Uma pasta temporária nova. Com o teste, sai no fim dele (addCleanup), também quando ele falha; sem, no fim dos
     testes. Nada fica na pasta Temp."""

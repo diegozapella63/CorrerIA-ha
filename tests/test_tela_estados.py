@@ -84,6 +84,13 @@ class Base(unittest.TestCase):
     def aba(self, aba):
         self.opcoes(aba)
 
+    def carregou(self, *rotas):
+        """Os pedidos da tela (rotas: o fim do caminho, como 'api/rondas/editor') já voltaram e a tela se desenhou com eles: um
+        desenho que chega depois troca os campos, e o que foi escrito neles se perdia (com a suíte inteira)."""
+        self.pg.wait_for_function("""(rs) => rs.every((r) => performance.getEntriesByType('resource')
+            .some((e) => new URL(e.name).pathname.endsWith('/' + r) && e.responseEnd > 0))""", arg=list(rotas))
+        self.pg.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
     def viu(self, texto):
         """O aviso apareceu (agora ou antes, mesmo que outro tenha vindo logo depois)."""
         self.pg.wait_for_function("t => (window.__avisos || []).includes(t)", arg=texto)
@@ -895,6 +902,7 @@ class Rondas(Base):
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.click('.mais-menu [data-a="tela-rondas"]')
         self.pg.wait_for_selector("#ronda-casa")
+        self.carregou("api/rondas", "api/rondas/editor")  # o editor chega depois e desenha a tela de novo: o «400» se perdia
         self.assertEqual(self.pg.input_value("#ronda-outro-casa"), "3", "3 dias: no Outro")
         self.pg.fill("#ronda-outro-casa", "400")
         self.pg.click('[data-a="ronda-outro"][data-r="casa"]')
@@ -2021,7 +2029,7 @@ class QuadroNaTelaCheia(Base):
             self.pg.click('[data-a="cheia"]')
             self.pg.wait_for_selector("body.cheia #painel", state="attached")
             self.pg.frame_locator("#painel").locator("body").wait_for(state="attached")
-            fr = self.pg.frame(url=lambda u: "hassio_ingress" in u)
+            fr = T.esperar_quadro(self.pg, lambda u: "hassio_ingress" in u)
             fr.evaluate("b => { window.__m = []; addEventListener('message', (e) => __m.push(e.data)); parent.postMessage({ painel: 'pronto', blocos: b, tem: { aseguir: true } }, location.origin); }", blocos)
             fr.wait_for_function("() => window.__m.some((m) => m && 'blocos' in m)")
             return fr
