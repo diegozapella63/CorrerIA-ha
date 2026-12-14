@@ -559,6 +559,10 @@ class Tela(unittest.TestCase):
         self.pg.fill("#f-endereco", "outra-casa.duckdns.org:8443")
         self.pg.press("#f-endereco", "Tab")
         self.aviso("Endereço salvo")
+        for _ in range(100):  # o aviso pode ainda ser o do primeiro «Endereço salvo»: espera o segundo chegar ao arquivo
+            if S.ler_config()["endereco"]:
+                break
+            self.pg.wait_for_timeout(100)
         self.pg.click('.abas [data-v="mcp"]')
         self.assertEqual(self.pg.input_value("#f-endereco-mcp"), "https://casa-exemplo.duckdns.org:8443")
         self.assertEqual(self.pg.input_value("#f-mcp"), "https://casa-exemplo.duckdns.org:8443/mcp")
