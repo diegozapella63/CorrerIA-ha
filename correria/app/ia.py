@@ -128,6 +128,10 @@ DIRETO_FERRAMENTAS = ("As ferramentas dos apps se chamam <app>__<nome> e cada de
                       "à vista: as outras você acha com tool_search_tool_bm25 (as palavras do assunto, em português); procure antes de dizer que "
                       "um app não tem como fazer algo. Chame as de ler juntas, numa resposta só, quando der (até 4 por vez). Nunca escreva o "
                       "pedido do sim («Vou fazer isto», «Toque em Sim»): o CorrerIA mostra a mudança e os botões.")
+DIRETO_GEMINI = ("As ferramentas dos apps se chamam <app>__<nome> e cada descrição começa por [lê], [grava] ou [faz na hora]. Vêm as que "
+                 "parecem ligadas à pergunta; se faltar a de um app, a ferramenta de mais ferramentas traz as dele. Chame as de ler juntas, "
+                 "numa resposta só, quando der (até 4 por vez). Nunca escreva o pedido do sim («Vou fazer isto», «Toque em Sim»): o "
+                 "CorrerIA mostra a mudança e os botões.")  # 1.133.0
 DIRETO_WEB = ("Para o que não está nos apps e muda com o tempo (preços, lojas, níveis e benefícios de bancos e cartões, novidades, notícias, "
               "horários), pesquise com web_search e responda pelo que achar, sem escrever os endereços: o CorrerIA mostra as fontes embaixo "
               "da resposta. Não responda de memória: o que você lembra pode estar velho.")
@@ -337,7 +341,7 @@ class Agente:
         self.lembrancas = lembrancas  # 1.27.0: lembrancas() -> as frases que a casa pediu para lembrar; None: sem lembranças
         self.pesquisar = pesquisar  # 1.6.0: pesquisar(texto) -> o que achou (levanta ErroIA); None: sem pesquisa
 
-    def usar(self, f, args, pessoa, cliente, anexo=None):
+    def usar(self, f, args, pessoa, cliente, anexo=None, pesquisar=None):
         if f is LEMBRAR:  # só grava depois do sim (server.executar); como leitura, não existe
             return "Para guardar uma lembrança, ponha correria_lembrar em «chamar»: ela espera o sim.", True
         if f is PESQUISA:
@@ -345,7 +349,7 @@ class Agente:
             if not q:
                 return "Faltou o que pesquisar.", True
             try:
-                return self.pesquisar(q), False
+                return (pesquisar or self.pesquisar)(q), False
             except ErroIA as e:
                 return f"A pesquisa na internet não deu certo: {e}", True
         return self.ferr.usar(f, args, pessoa, cliente, **({"anexo": anexo} if f.get("anexo") and anexo else {}))
@@ -412,14 +416,14 @@ class Agente:
                           + "\n\n".join(f"{k} → {cortado(v)}" for k, v in lido.items())))
         return out
 
-    def sistema_direto(self, lista, canal, existem, web=False):
+    def sistema_direto(self, lista, canal, existem, web=False, sobre=None):
         """1.132.0: o system do Claude direto: o que vale a conversa toda (fica no cache; a pessoa e a hora vão na nota)."""
         partes = [BASE_DIRETO.format(onde="pelo WhatsApp" if canal == "whatsapp" else "na tela do app CorrerIA",
                                      assunto=ASSUNTO_WHATSAPP if canal == "whatsapp" else ASSUNTO_TELA)]
         apps = self.ferr.instrucoes()
         if apps:
             partes.append("Os apps:\n" + apps)
-        partes.append(DIRETO_FERRAMENTAS)
+        partes.append(sobre or DIRETO_FERRAMENTAS)
         if web:
             partes.append(DIRETO_WEB)
         partes += [txt for fixa, txt in self._regras(lista, {f["id"] for f in lista}, existem) if fixa]
@@ -496,7 +500,8 @@ class Agente:
         todas = self.ferr.todas()
         nativo = motor is not None
         simulada = self.simulada and not nativo
-        if self.pesquisar and canal != "whatsapp" and not (nativo and motor.busca_web(canal)):  # o Claude direto pesquisa sozinho
+        pesq = getattr(motor, "pesquisar", None) if nativo else None  # 1.133.0: o Gemini direto pesquisa pelo buscar do Google
+        if (pesq or self.pesquisar) and canal != "whatsapp" and not (nativo and motor.busca_web(canal)):  # o Claude direto pesquisa sozinho
             todas = todas + [PESQUISA]
         if self.lembrancas is not None:
             todas = todas + [LEMBRAR]
@@ -539,8 +544,11 @@ class Agente:
             if nativo:
                 passo("Montando a resposta…" if resultados else "Pensando…")
                 if rodada == 1:
-                    motor.comecar(lista, historico, self.sistema_direto(lista, canal, existem, web=motor.busca_web(canal)),
+                    motor.comecar(lista, historico, self.sistema_direto(lista, canal, existem, web=motor.busca_web(canal),
+                                                                        sobre=getattr(motor, "sobre_ferramentas", None)),
                                   self.nota_direta(pessoa, agora, historico, lista, existem, foto=foto, lido=lido), canal=canal)
+                elif hasattr(motor, "atualizar"):  # 1.133.0: o Gemini recebe as ferramentas que o mais_ferramentas trouxe
+                    motor.atualizar(lista)
                 bruto = motor.rodada(list(devolver), ultima)
                 devolver.clear()
                 info["letras"].append(motor.letras)
@@ -614,7 +622,7 @@ class Agente:
                     args = c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {}
                     passo("Fazendo na casa…" if (f.get("app") or {}).get("app") == "casa" else f"Fazendo no {f['app']['nome']}…")
                     # 1.99.0: a criação que recebe as fotos (a tarefa nova) as leva junto; usadas, elas saem da conversa (fotos_usadas)
-                    res, erro = self.usar(f, args, pessoa, cliente, anexo=anexo if f.get("anexo") and not fotos_usadas else None)
+                    res, erro = self.usar(f, args, pessoa, cliente, anexo=anexo if f.get("anexo") and not fotos_usadas else None, pesquisar=pesq)
                     fotos_usadas = fotos_usadas or bool(anexo and f.get("anexo") and not erro)
                     falhou = falhou or erro
                     if f["app"]["nome"] not in usados:
@@ -679,7 +687,7 @@ class Agente:
                     if marca and marca in lido:  # já lido nesta conversa: a mesma leitura, sem chamar o app de novo
                         res, erro = lido[marca], False
                     else:
-                        res, erro = self.usar(f, args, pessoa, cliente, anexo=anexo)
+                        res, erro = self.usar(f, args, pessoa, cliente, anexo=anexo, pesquisar=pesq)
                         if marca and not erro:
                             lido[marca] = res
                     leu_arquivo = leu_arquivo or bool(marca and not erro)

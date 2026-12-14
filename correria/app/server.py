@@ -297,7 +297,7 @@ _VERIF_TRAVA = threading.Lock()
 
 
 IA_RE = re.compile(r"^(ai_task\.[a-z0-9_]+)?$")
-QUEM_RESPONDE = {"ha": "IA do Home Assistant", "claude": "Claude direto"}  # 1.132.0: «Quem responde na Conversa»
+QUEM_RESPONDE = {"ha": "IA do Home Assistant", "claude": "Claude direto", "gemini": "Gemini direto"}  # 1.133.0: o Gemini  # 1.132.0: «Quem responde na Conversa»
 GEMINI_CHAVE_RE = re.compile(r"^[A-Za-z0-9._-]{30,200}$")  # 1.131.0: a do Google AI Studio (AIza…, 39 letras)
 CLAUDE_CHAVE_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,250}$")  # e a do Claude Console (sk-ant-api03-…)
 STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80})?$")
@@ -1484,6 +1484,11 @@ def uso_pedido():
             "ferramentas": round(sum(p["ferramentas"] for p in lista) / len(lista)), "todas": round(sum(p["todas"] for p in lista) / len(lista))}
 
 
+VETORES_ARQ = os.path.join(DATA_DIR, "vetores_ferramentas.json")  # 1.133.0: os vetores das ferramentas (o Sentido)
+MODELO_NOME = {"claude": lambda c: dict(provedores.CLAUDE_MODELOS)[c["claude_modelo"]],
+               "gemini": lambda c: dict(provedores.GEMINI_MODELOS)[c["gemini_modelo"]].split(" (")[0]}
+
+
 def quem_responde(c=None):
     """1.132.0: quem responde na Conversa agora: o escolhido, se a chave dele ainda está aqui; senão, a IA do Home Assistant."""
     c = c or ler_config()
@@ -1495,8 +1500,12 @@ def motor_conversa(canal, c=None):
     """1.132.0: o motor da Conversa (o Claude direto, com a chave e o modelo daqui) ou None (a IA do Home Assistant)."""
     c = c or ler_config()
     tipo = ("whatsapp" if canal == "whatsapp" else "conversa") + ":"
-    if quem_responde(c) == "claude":
+    q = quem_responde(c)
+    if q == "claude":
         return direto.Claude(c["claude_chave"], c["claude_modelo"], registrar=registrar_direta, log=log, tipo=tipo + "claude")
+    if q == "gemini":  # 1.133.0: as ferramentas pelo sentido (os vetores guardados em /data)
+        return direto.Gemini(c["gemini_chave"], c["gemini_modelo"], registrar=registrar_direta, log=log, tipo=tipo + "gemini",
+                             sentido=direto.Sentido(c["gemini_chave"], VETORES_ARQ, log=log, registrar=registrar_direta))
     return None
 
 
@@ -2462,7 +2471,7 @@ def estado():
         "ia": ESTADO["ia"] or {"ok": None, "erro": "", "em": None, "simulada": AGENTE.simulada, "nome": nome_da_ia(c)},
         "ias": {"lista": ias_ha(), "escolhida": c["ia_entidade"], "pesquisa": c["ia_pesquisa"]},
         # 1.132.0: «Quem responde na Conversa»: as opções (o Claude direto só com a chave dele) e o modelo de cada uma
-        "conversa_ia": {"escolhida": quem_responde(c), "opcoes": [{"id": q, "nome": n, **({"modelo": dict(provedores.CLAUDE_MODELOS)[c["claude_modelo"]]} if q == "claude" else {})}
+        "conversa_ia": {"escolhida": quem_responde(c), "opcoes": [{"id": q, "nome": n, **({"modelo": MODELO_NOME[q](c)} if q in MODELO_NOME else {})}
                                                                 for q, n in QUEM_RESPONDE.items() if q == "ha" or c[f"{q}_chave"]]},
         "sensores": {"ligado": c["sensores"], "lista": sensores_validos(c)},
         # 1.5.0: a casa do Home Assistant (o Assist); disponivel: só dentro do Home Assistant

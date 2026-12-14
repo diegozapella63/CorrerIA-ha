@@ -5475,3 +5475,28 @@ def _claude_na_conversa(self):
 
 
 Tela.test_1_132_claude_direto_na_conversa = _claude_na_conversa
+
+
+def _gemini_na_conversa(self):
+    """1.133.0 (o dono: «Claude direto e Gemini direto»; «tem que ter como configurar os dois»): com as duas chaves, «Quem
+    responde na Conversa» tem as três opções; o Gemini direto escolhido, o estado diz quem responde e com que modelo."""
+    from tests import test_central as TC
+    S.salvar_config({"claude_chave": TC.CLAUDE, "gemini_chave": TC.GEMINI})
+    self.publicar_app()
+    self.abrir()
+    self.opcoes()
+    self.pg.wait_for_selector("#f-ia-quem")
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ia-quem option", "os => os.map(o => o.textContent.trim())"),
+                     ["IA do Home Assistant", "Claude direto", "Gemini direto"])
+    self.pg.select_option("#f-ia-quem", "gemini")
+    self.aviso("Quem responde na Conversa: Gemini direto")
+    self.assertEqual(S.ler_config()["conversa_ia"], "gemini")
+    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Gemini direto, com o Gemini 3.8 Flash')")
+    self.assertIn("a Conversa também, com o Gemini direto", self.texto("#ch-gemini .lead"))
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    conteudo = self.pg.content()
+    self.assertNotIn(TC.GEMINI, conteudo, "a chave nunca volta para a tela")
+    self.assertNotIn(TC.CLAUDE, conteudo)
+
+
+Tela.test_1_133_gemini_direto_na_conversa = _gemini_na_conversa

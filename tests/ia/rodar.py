@@ -11,7 +11,7 @@ que ela chamou pelo menos uma das esperadas; sem esperadas, a que não chamou ne
 JSON (sem o token); --so 1,4,10 roda só essas.
 
 1.132.0: com ANTHROPIC_API_KEY, as mesmas perguntas também no Claude direto (direto.Claude; CORRERIA_TESTE_CLAUDE_MODELO
-escolhe o modelo), com o custo de verdade (os tokens e a tabela do provedores.py). Cada IA só roda com a chave dela (o Home
+escolhe o modelo); 1.133.0: com GEMINI_API_KEY, no Gemini direto (direto.Gemini, com o Sentido; CORRERIA_TESTE_GEMINI_MODELO), com o custo de verdade (os tokens e a tabela do provedores.py). Cada IA só roda com a chave dela (o Home
 Assistant, com CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN); --ia escolhe uma. A calibração de verdade ainda não foi feita."""
 import argparse
 import json
@@ -112,12 +112,14 @@ def main():
     ap.add_argument("--so", default="", help="só estas perguntas (1,4,10)")
     ap.add_argument("--canal", default="correria", choices=("correria", "whatsapp"), help="a conversa da tela (correria) ou o WhatsApp")
     ap.add_argument("--saida", default="", help="grava o resultado neste arquivo JSON")
-    ap.add_argument("--ia", default="", choices=("", "ha", "claude"), help="só esta IA (sem: todas as que têm a chave)")
+    ap.add_argument("--ia", default="", choices=("", "ha", "claude", "gemini"), help="só esta IA (sem: todas as que têm a chave)")
     a = ap.parse_args()
     base, token = os.environ.get("CORRERIA_TESTE_HA", ""), os.environ.get("CORRERIA_TESTE_TOKEN", "")
-    ias = [x for x, ok in (("ha", base and token), ("claude", os.environ.get("ANTHROPIC_API_KEY"))) if ok and a.ia in ("", x)]
+    ias = [x for x, ok in (("ha", base and token), ("claude", os.environ.get("ANTHROPIC_API_KEY")), ("gemini", os.environ.get("GEMINI_API_KEY")))
+           if ok and a.ia in ("", x)]
     if not ias:
-        sys.exit("Falta a chave de uma IA: CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN (o Home Assistant) ou ANTHROPIC_API_KEY (o Claude direto).")
+        sys.exit("Falta a chave de uma IA: CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN (o Home Assistant), ANTHROPIC_API_KEY (o Claude direto) "
+                 "ou GEMINI_API_KEY (o Gemini direto).")
     from tests.base import importar_servidor
     S = importar_servidor()  # as ferramentas do próprio CorrerIA, como estão no server.py (com as pastas num lugar temporário)
     proprias = [(p[0], lambda args, pessoa: "Feito (teste).") for p in S.FERR.proprias]
@@ -136,11 +138,13 @@ def main():
 
 
 def rodar_ia(qual, a, so, cat, proprias, chamar, S):
-    """As perguntas numa IA: ha (a do Home Assistant) ou claude (o Claude direto, com o custo de verdade)."""
+    """As perguntas numa IA: ha (a do Home Assistant), claude ou gemini (o direto, com o custo de verdade)."""
     import direto
     import provedores as P
     gasto = []
     modelo = os.environ.get("CORRERIA_TESTE_CLAUDE_MODELO", P.CLAUDE_PADRAO)
+    modelo_g = os.environ.get("CORRERIA_TESTE_GEMINI_MODELO", P.GEMINI_PADRAO)
+    vetores = os.path.join(tempfile.gettempdir(), "correria-ia-vetores.json")  # os vetores das ferramentas, de uma vez para a outra
     print(f"\n== {qual} ==")
     saida, pontos, total = [], 0, 0
     for q in familia.perguntas():
@@ -153,7 +157,10 @@ def rodar_ia(qual, a, so, cat, proprias, chamar, S):
         hist, anexo, foco = familia.montar(q, ferr)
         info, comeco = {}, time.time()
         motor = (direto.Claude(os.environ["ANTHROPIC_API_KEY"], modelo, log=lambda *x: None,
-                               registrar=lambda tipo, m, u, s, erro: gasto.append(P.custo(m, u))) if qual == "claude" else None)
+                               registrar=lambda tipo, m, u, s, erro: gasto.append(P.custo(m, u))) if qual == "claude" else
+                 direto.Gemini(os.environ["GEMINI_API_KEY"], modelo_g, log=lambda *x: None, registrar=lambda tipo, m, u, s, erro: gasto.append(P.custo(m, u)),
+                               sentido=direto.Sentido(os.environ["GEMINI_API_KEY"], vetores, log=lambda *x: None,
+                                                      registrar=lambda tipo, m, u, s, erro: gasto.append(P.custo(m, u)))) if qual == "gemini" else None)
         try:
             r = ag.responder(hist, {"id": "person.ana", "nome": "Ana"}, a.canal, "CorrerIA", datetime.now(), anexo=anexo,
                              foto="foto JPG" if anexo else "", foco=foco, info=info, motor=motor)

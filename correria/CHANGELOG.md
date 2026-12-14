@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.133.0
+
+- **Gemini direto** na Conversa (Configurações › Integrações › IA › **Quem responde na Conversa**), com a chave do Gemini. Vale para a Conversa e para o WhatsApp; se o Gemini falhar, aquela mensagem vai pela IA do Home Assistant.
+- Com o Gemini direto, as ferramentas dos apps que vão a cada pergunta são escolhidas também pelo sentido: as 12 mais perto da pergunta, junto das que a pergunta cita, do básico e das que a resposta anterior usou.
+- Na Conversa da tela, ele pesquisa na internet pela Busca do Google, e as fontes aparecem em links embaixo da resposta.
+- **Uso da IA**: «Conversa (Gemini direto)», «WhatsApp (Gemini direto)», «Pesquisa na internet (Gemini direto)» e «Ferramentas pelo sentido».
+
 ## 1.132.0
 
 - **Quem responde na Conversa** (Configurações › Integrações › IA): com a chave do Claude, escolha entre a **IA do Home Assistant** (como antes) e o **Claude direto**. Vale para a Conversa e para o WhatsApp. Se o Claude falhar, aquela mensagem vai pela IA do Home Assistant.

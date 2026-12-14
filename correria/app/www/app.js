@@ -457,7 +457,7 @@
      recolhidos com ela), o modelo numa caixa de seleção e a nota do provedor. E Chaves para os apps: a chave «Os apps podem
      usar estas chaves», os limites de cada app e quem usou. */
   const CH = {
-    gemini: { nome: 'Gemini', ic: 'sparkles', lead: 'Os apps comparam pelo sentido, buscam com fonte e usam o Gemini por aqui, sem receber a chave.',
+    gemini: { nome: 'Gemini', ic: 'sparkles', lead: 'Os apps comparam pelo sentido, buscam com fonte e usam o Gemini por aqui, sem receber a chave, e a Conversa também, com o Gemini direto.',
       nota: 'No plano gratuito do Gemini, o Google pode usar os textos para melhorar os produtos; com o faturamento ligado, não. A busca com fonte do Google só funciona com o faturamento ligado.',
       passos: () => `<div class="yt-saiba"><ol>
         <li>Entre no ${site('https://aistudio.google.com/apikey', 'Google AI Studio')} com a sua conta do Google.</li>
@@ -1249,7 +1249,9 @@
   /* ---------- Configurações › Integrações › Uso da IA: as chamadas da IA do WhatsApp e da conversa da tela (tokens estimados), no
      padrão dos outros apps (0.15.0): Hoje, 7 dias e Este mês; uma barra por dia (tocar mostra o dia); os tipos; Últimas chamadas recolhidas */
   const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo',
-    'conversa:claude': 'Conversa (Claude direto)', 'whatsapp:claude': 'WhatsApp (Claude direto)' };  // 1.132.0
+    'conversa:claude': 'Conversa (Claude direto)', 'whatsapp:claude': 'WhatsApp (Claude direto)',  // 1.132.0
+    'conversa:gemini': 'Conversa (Gemini direto)', 'whatsapp:gemini': 'WhatsApp (Gemini direto)',  // 1.133.0
+    'pesquisa:gemini': 'Pesquisa na internet (Gemini direto)', 'ferramentas:sentido': 'Ferramentas pelo sentido' };
   // 1.131.0: os apps que usam a central daqui: «EconomIA: comparar pelo sentido», «InventarIA: busca com fonte», «GerencIA: IA direta (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
   function nomeUso(k) {

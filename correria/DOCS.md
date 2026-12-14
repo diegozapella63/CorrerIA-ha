@@ -163,6 +163,12 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   pergunta pede (até 3 buscas por mensagem, US$ 10 por mil buscas) e as fontes aparecem em links embaixo da resposta; no
   WhatsApp, não (a regra do WhatsApp). No **Uso da IA**: «Conversa (Claude direto)» e «WhatsApp (Claude direto)», com os
   tokens, o cache e as buscas. Sem a chave do Claude, volta sozinho para a IA do Home Assistant.
+- **Gemini direto** (1.133.0, aparece com a chave do Gemini): o mesmo, com o modelo do cartão **Gemini**. As ferramentas que
+  vão a cada pergunta são as que a pergunta cita, o básico, as que a resposta anterior usou e as 12 de sentido mais perto
+  da pergunta (o Google faz o vetor de cada ferramenta uma vez, guardado no app, e o da pergunta a cada mensagem; IMEI,
+  série e telefone saem antes). Na tela, a pesquisa na internet vai pela Busca do Google numa chamada à parte (US$ 14 por
+  mil buscas, depois das 5.000 grátis do mês) e as fontes aparecem em links; no WhatsApp, não. Se o Gemini falhar, aquela
+  mensagem vai pela IA do Home Assistant.
 - No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: comparar pelo sentido», «InventarIA: busca com
   fonte», «GerencIA: IA direta (Claude)»), com os tokens e o custo estimado (pela tabela de preços de 2026-11; o Gemini
   3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da Anthropic e do Google AI Studio.
