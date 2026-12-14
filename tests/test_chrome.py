@@ -465,6 +465,13 @@ class TestImagem(unittest.TestCase):
         self.assertFalse(pol["PasswordManagerEnabled"])
         self.assertFalse(os.path.exists(os.path.join(RAIZ, "navegia")), "o NavegIA saiu do repositório")
 
+    def test_o_github_monta_as_imagens(self):
+        """1.123.0: o GitHub monta as duas imagens e roda o Python da do amd64 (aqui não há o Docker)."""
+        w = ler(".github", "workflows", "testes.yml")
+        self.assertIn("docker build -f correria/Dockerfile.amd64 -t correria-amd64 correria", w)
+        self.assertIn('docker run --rm correria-amd64 python3 -c "import sys, ssl, sqlite3, zoneinfo;', w)
+        self.assertIn("docker build -t correria-python correria", w)
+
     def test_config_yaml(self):
         c = ler("correria", "config.yaml")
         self.assertNotIn("hassio_role", c, "sem o NavegIA, o papel padrão basta (o /network/info e o /addons/<app>/info)")

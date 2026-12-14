@@ -57,6 +57,20 @@ class TestLista(unittest.TestCase):
         self.assertEqual(self.a.escolher("e amanhã?", ultimo="cronologia")["app"], "cronologia", "sem pista: o da última pergunta")
         self.assertEqual(self.a.escolher("oi")["app"], "cronologia", "sem pista nem última: o primeiro (em ordem)")
 
+    def test_1_123_o_pdf_para_o_inventaria_a_cronologia_e_o_resolvia(self):
+        """1.123.0: o InventarIA, a CronologIA e o ResolvIA ganham os Anexos (o PDF e as fotos pela rota, o ler_arquivo deles):
+        o PDF vai para o app da pergunta, entre os que leem PDF; o que não lê PDF fica de fora."""
+        pdf = "application/pdf"
+        publicar(self.share, "gerencia", "http://g", "GerencIA", "finanças da casa", anexos=["image/jpeg"])
+        publicar(self.share, "inventario", "http://i", "InventarIA", "itens e garantias da casa", anexos=[pdf, "image/jpeg"])
+        publicar(self.share, "cronologia", "http://c", "CronologIA", "agenda da família", anexos=[pdf])
+        publicar(self.share, "resolvia", "http://r", "ResolvIA", "tarefas da casa", anexos=[pdf])
+        self.assertEqual(self.a.escolher("A nota fiscal da geladeira, guarde no InventarIA", tipo=pdf)["app"], "inventario")
+        self.assertEqual(self.a.escolher("Põe isto na agenda", tipo=pdf)["app"], "cronologia")
+        self.assertEqual(self.a.escolher("Cria uma tarefa no ResolvIA com isto", tipo=pdf)["app"], "resolvia")
+        self.assertNotEqual(self.a.escolher("Quanto gastei nas finanças?", tipo=pdf)["app"], "gerencia", "aqui o GerencIA não lê PDF")
+        self.assertEqual(self.a.escolher("Quanto gastei nas finanças?", tipo="image/jpeg")["app"], "gerencia")
+
 
 class TestAdicionar(unittest.TestCase):
     """1.86.0 (o dono: "do lado do tela cheia quero um adicionar… ele deveria abrir a tela do próprio app"): o `tela` e os

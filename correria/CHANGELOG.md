@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.123.0
+
+- **Gemini Notebook** (novo, em **Configurações › Integrações**, desligado de início): o CorrerIA manda para um notebook seu no notebook.google.com o **Resumo do mês** (no dia 1, às 6 h, uma fonte «Casa — novembro de 2026» com o mês que passou nos apps ligados), o que você pede na Conversa («guarda isso no notebook») e o que você manda ao notebook dentro de cada app (o MemorIA primeiro).
+- O cartão diz se está conectado, qual notebook (escolha um seu ou **Criar notebook**), o plano do Google e quantas fontes já foram («12 de 50 fontes»), e os **Últimos envios**. Perto do limite, avisa; no limite, para e oferece o **Criar notebook novo**.
+- O login é com o Google, pelo seu projeto do Google Cloud (o passo a passo está no cartão); do cliente só aparece o fim, e o acesso fica só no app. O que vai fica nos servidores do Google. O mesmo texto com o mesmo título nunca vai duas vezes, e nada de um app ou de uma opção desligada vai.
+- Por enquanto o Google só deixa mandar: ler e perguntar ao notebook pelo CorrerIA ainda não dá. Quando o Google liberar, o cartão avisa.
+
 ## 1.122.0
 
 - O **Chrome virtual** agora vem dentro do próprio CorrerIA: ligue em **Configurações › Opções › Tela cheia › Chrome virtual**, embaixo do YouTube. O app **NavegIA** não existe mais (se você chegou a instalar, pode desinstalar).

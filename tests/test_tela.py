@@ -4980,5 +4980,155 @@ for _n, _f in (("test_1_120_youtube_embutido", _yt_embutido), ("test_1_120_youtu
     setattr(Tela, _n, _f)
 
 
+def _nb_cartao(self):
+    """1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA, sei que ele ainda não lê as coisas de lá, mas uma hora
+    vai"): Integrações › Gemini Notebook, a 390 e a 1280 px, contra um Google de mentira. Desligado de início; ligado, os
+    passos (o «Em produção» e o notebook.google.com), o cliente (só o fim volta), o Entrar com o Google, o endereço do fim
+    colado, o notebook, o plano, as chaves, o cheio com o Criar notebook novo, os Últimos envios, a novidade e o Desconectar."""
+    from tests.test_notebook import GoogleFalso, CID, SEGREDO
+    from tests.base import pasta_temp
+    import notebook as N
+    g = GoogleFalso()
+    self.addCleanup(g.fechar)
+    nb = N.Notebook(os.path.join(pasta_temp(), "notebook.json"), S.SHARE_DIR, log=lambda *a: None, dormir=lambda s: None,
+                    api=g.url + "/v1", upload=g.url + "/upload/v1", token=g.url + "/token", descoberta=g.url + "/discovery",
+                    ligado=lambda: S.ler_config()["notebook_on"])
+    p = mock.patch.object(S, "NB", nb)
+    p.start()
+    self.addCleanup(p.stop)
+    self.publicar_app()
+    self.abrir()
+    self.pg.context.route("https://accounts.google.com/**", lambda r: r.fulfill(body="<p>Consentimento de mentira</p>", content_type="text/html"))
+    self.opcoes()
+    self.pg.wait_for_selector('#notebook [data-a="nb-ligar"][aria-checked="false"]')
+    self.assertEqual(self.pg.locator("#notebook .sub-op").count(), 0, "desligado de início")
+    self.assertIn("O que vai fica nos servidores do Google.", self.texto("#nb-chave"))
+    self.pg.click('[data-a="nb-ligar"]')
+    self.aviso("Gemini Notebook ligado")
+    self.pg.wait_for_selector("#f-nb-id")
+    passos = self.texto("#notebook .yt-saiba")
+    for t in ("notebook.google.com", "Em produção", "7 dias", "App para computador"):
+        self.assertIn(t, passos)
+    self.pg.click('[data-a="nb-cliente"]')
+    self.aviso("Cole o ID e a chave secreta do cliente.")
+    self.pg.fill("#f-nb-id", CID)
+    self.pg.fill("#f-nb-seg", SEGREDO)
+    self.pg.click('[data-a="nb-cliente"]')
+    self.aviso("Cliente salvo")
+    self.pg.wait_for_selector("#f-nb-end")
+    self.assertEqual(self.texto("#notebook .status"), "Cliente ••••.com · falta entrar com o Google")
+    for larg in (390, 320):
+        self.pg.set_viewport_size({"width": larg, "height": 900})
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{larg} px: nada sai da tela")
+    self.pg.set_viewport_size({"width": 390, "height": 900})
+    self.pg.locator("#notebook").screenshot(path=_yt_print("correria-notebook-entrar.png"))
+    # o Entrar com o Google abre o consentimento numa aba (access_type=offline, prompt=consent, o retorno no aparelho)
+    with self.pg.context.expect_page() as nova:
+        self.pg.click('[data-a="nb-login"]')
+    aba = nova.value
+    aba.wait_for_url("https://accounts.google.com/**")
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(aba.url).query)
+    self.assertEqual((q["access_type"], q["prompt"], q["redirect_uri"]), (["offline"], ["consent"], [N.RETORNO]))
+    aba.close()
+    self.pg.fill("#f-nb-end", f"http://127.0.0.1:8765/?state={q['state'][0]}&code=codigo-ruim")
+    self.pg.click('[data-a="nb-concluir"]')
+    self.aviso("O login do Google venceu ou foi tirado. Entre com o Google de novo (com o app «Em produção», ele não vence em 7 dias).")
+    self.pg.fill("#f-nb-end", f"http://127.0.0.1:8765/?state={q['state'][0]}&code=codigo-bom&scope=x")
+    self.pg.click('[data-a="nb-concluir"]')
+    self.aviso("Gemini Notebook conectado")
+    self.pg.wait_for_selector('#notebook [data-a="nb-desconectar"]')
+    self.assertEqual(self.texto("#notebook .status"), "Conectado · Casa · 0 de 50 fontes")
+    for segredo in (SEGREDO, "rt-inventado-1", "at-1", CID):
+        self.assertNotIn(segredo, self.pg.content(), "nenhum segredo na tela")
+    # o plano e as chaves
+    self.pg.click('[data-a="nb-plano"][data-v="plus"]')
+    self.pg.wait_for_selector('[data-a="nb-plano"][data-v="plus"][aria-checked="true"]')
+    self.assertEqual(self.texto("#notebook .status"), "Conectado · Casa · 0 de 100 fontes")
+    self.pg.click('[data-a="nb-enviar"][data-v="resumo"]')
+    self.pg.wait_for_selector('[data-a="nb-enviar"][data-v="resumo"][aria-checked="false"]')
+    self.assertFalse(nb.enviar_on("resumo"))
+    # um envio, a novidade do Google e o cheio
+    nb.mandar("Ideias para o fim de semana", "Parque com o Rex.", origem="memoria/b-7f3a-20261213")
+    nb.plano("gratuito")
+    nb.mudar(fontes=50, novidades=["notebooks.query"])
+    self.recarregar()
+    self.pg.wait_for_selector("#ch-txt")
+    self.opcoes()
+    self.pg.wait_for_selector("#notebook .status.erro")
+    self.assertEqual(self.texto("#notebook .status.erro"), N.CHEIO)
+    self.assertEqual(self.texto("#nb-novidade"), N.NOVIDADE)
+    self.pg.click("#notebook .nb-ult summary")
+    self.assertIn("Ideias para o fim de semana", self.texto("#notebook .nb-ult li"))
+    self.assertIn("memoria", self.texto("#notebook .nb-ult li"))
+    self.pg.set_viewport_size({"width": 1280, "height": 900})
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+    for vez in range(3):  # mudar a largura redesenha a tela: o cartão pode ser trocado no meio da captura
+        try:
+            self.pg.locator("#notebook").screenshot(path=_yt_print("correria-notebook-1280.png"))
+            break
+        except Exception:  # noqa: BLE001
+            if vez == 2:
+                raise
+            self.pg.wait_for_timeout(300)
+    self.pg.set_viewport_size({"width": 390, "height": 900})
+    self.pg.click('[data-a="nb-criar"][data-v="Casa 2"]')
+    self.aviso("Notebook «Casa 2» criado")
+    self.pg.wait_for_function("() => document.querySelector('#notebook .status').textContent === 'Conectado · Casa 2 · 0 de 50 fontes'")
+    self.assertTrue(self.pg.evaluate("document.querySelector('#notebook .nb-ult').open"), "os Últimos envios lembram que estavam abertos")
+    self.pg.locator("#notebook").screenshot(path=_yt_print("correria-notebook-390.png"))
+    # trocar de notebook
+    self.pg.click('[data-a="nb-lista"]')
+    self.pg.wait_for_selector('[data-a="nb-escolher"][data-v="nb1"]')
+    self.pg.click('[data-a="nb-escolher"][data-v="nb1"]')
+    self.aviso("Notebook escolhido")
+    self.pg.wait_for_selector('[data-a="nb-escolher"]', state="detached")
+    self.assertEqual(nb.ler()["notebook"]["nome"], "Casa")
+    self.pg.click('[data-a="nb-desconectar"]')
+    self.aviso("Gemini Notebook desconectado")
+    self.pg.wait_for_selector("#f-nb-end")
+    self.pg.click('[data-a="nb-esquecer"]')
+    self.aviso("Cliente apagado")
+    self.pg.wait_for_selector("#f-nb-id")
+    self.pg.click('[data-a="nb-ligar"]')
+    self.aviso("Gemini Notebook desligado")
+    self.pg.wait_for_selector("#notebook .sub-op", state="detached")
+
+
+def _nb_sem_notebook(self):
+    """1.123.0: conectado numa conta sem notebook: o Ver os meus (vazio) e o Criar notebook («Casa»)."""
+    from tests.test_notebook import GoogleFalso, CID, SEGREDO
+    from tests.base import pasta_temp
+    import notebook as N
+    g = GoogleFalso()
+    g.notebooks = {}
+    self.addCleanup(g.fechar)
+    nb = N.Notebook(os.path.join(pasta_temp(), "notebook.json"), S.SHARE_DIR, log=lambda *a: None, dormir=lambda s: None,
+                    api=g.url + "/v1", upload=g.url + "/upload/v1", token=g.url + "/token", descoberta=g.url + "/discovery")
+    nb.salvar_cliente(CID, SEGREDO)
+    nb.mudar(refresh_token="rt-inventado-1")
+    p = mock.patch.object(S, "NB", nb)
+    p.start()
+    self.addCleanup(p.stop)
+    S.salvar_config({"notebook_on": True})
+    self.publicar_app()
+    self.abrir()
+    self.opcoes()
+    self.pg.wait_for_selector('#notebook .btn.nova[data-a="nb-criar"][data-v="Casa"]')  # o Criar, em laranja (Nova e Adicionar)
+    self.assertEqual(self.texto("#notebook .status"), "Conectado · escolha o notebook")
+    self.pg.click('#notebook [data-a="nb-lista"]')
+    self.pg.wait_for_selector("#nb-lista .uso-nota")
+    self.assertEqual(self.texto("#nb-lista .uso-nota"), "Nenhum notebook seu ainda.")
+    g.erros = [(404, {"error": {"message": "Account not found"}})]
+    self.pg.click('[data-a="nb-criar"]')
+    self.aviso("Abra o notebook.google.com uma vez com essa conta do Google e tente de novo.")
+    self.pg.click('[data-a="nb-criar"]')
+    self.aviso("Notebook «Casa» criado")
+    self.pg.wait_for_selector('#notebook [data-a="nb-desconectar"]')
+
+
+for _n, _f in (("test_1_123_notebook_o_cartao", _nb_cartao), ("test_1_123_notebook_sem_notebook", _nb_sem_notebook)):
+    setattr(Tela, _n, _f)
+
+
 if __name__ == "__main__":
     unittest.main()

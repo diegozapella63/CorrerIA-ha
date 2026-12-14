@@ -33,6 +33,28 @@ jobs:
           TZ: America/Sao_Paulo
         run: python tools/cobertura.py --minimo 95 --linhas --resumo "$GITHUB_STEP_SUMMARY"
 
+  # 1.123.0: as imagens do app, como o Home Assistant monta (aqui não há o Docker: uma imagem quebrada só aparecia na casa
+  # do dono). No amd64, a do neko com o Chrome virtual (o Dockerfile.amd64); nos outros, a do Python (o Dockerfile).
+  imagem:
+    name: Imagens do app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: A imagem do amd64 (com o Chrome virtual)
+        run: docker build -f correria/Dockerfile.amd64 -t correria-amd64 correria
+      - name: O Python e o neko dentro dela
+        run: |
+          docker run --rm correria-amd64 python3 -c "import sys, ssl, sqlite3, zoneinfo; assert sys.version_info >= (3, 12), sys.version; print(sys.version)"
+          docker run --rm correria-amd64 sh -c 'for x in /usr/bin/neko /usr/bin/supervisord /usr/bin/google-chrome /usr/bin/add-render-group.sh /etc/correria/chrome/neko.sh; do test -x "$x" || { echo "falta $x"; exit 1; }; done; test -d /etc/neko/supervisord && test -f /etc/correria/chrome/supervisord.conf && test ! -e /etc/neko/supervisord/supervisord.rendergroup.conf'
+      - name: O código do app compila nela, e o Chrome virtual existe
+        run: |
+          docker run --rm correria-amd64 python3 -m compileall -q /app
+          docker run --rm -w /app correria-amd64 python3 -c "import chrome; assert chrome.Chrome('/tmp', print).disponivel()"
+      - name: A imagem dos outros computadores
+        run: |
+          docker build -t correria-python correria
+          docker run --rm correria-python python3 -c "import ssl, sqlite3, zoneinfo"
+
   # os arquivos que são iguais nos apps da família (tools/iguais.py): baixa os outros apps e compara
   iguais:
     name: Arquivos iguais aos dos outros apps

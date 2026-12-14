@@ -117,6 +117,39 @@ actions:
 - Fotos e PDFs vão para o app que lê aquele tipo (hoje, o GerencIA); áudio vira texto antes.
 - **Últimas mensagens** (aba WhatsApp, no fim) mostra o que chegou, o que foi respondido, os números sem cadastro e os erros (como "Passaram mais de 24 horas": o WhatsApp só deixa responder até 24 horas depois da última mensagem da pessoa).
 
+## Gemini Notebook
+
+Em **Configurações › Integrações › Gemini Notebook** (desligado de início), o CorrerIA manda para um notebook seu do
+[Gemini Notebook](https://notebook.google.com) (o antigo NotebookLM). Pela API do Google, por enquanto, **só dá para
+mandar**: cada envio é uma fonte nova no notebook, e nada se troca nem se apaga por ela. O que vai fica nos servidores do
+Google.
+
+**Ligar, uma vez só** (com uma conta pessoal do Google: contas do Google Workspace, de empresa ou escola, ainda não usam a API):
+
+1. Abra o [notebook.google.com](https://notebook.google.com) uma vez com a conta (sem isso, o Google responde «conta não encontrada»).
+2. No [Google Cloud](https://console.cloud.google.com/projectcreate), crie um projeto e ative a **API do Gemini Notebook** nele.
+3. Em **Público-alvo**, deixe o app **Em produção** (sem verificar, para uso próprio). Em **Teste**, o Google desliga o acesso em 7 dias.
+4. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo **App para computador** e cole o ID e a chave secreta no cartão.
+5. Toque em **Entrar com o Google**, escolha a conta e toque em **Continuar**. No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com `http://127.0.0.1`), cole em **Endereço do fim** e toque em **Concluir**.
+6. Escolha o notebook (o único da conta já fica escolhido) ou toque em **Criar notebook** («Casa»), e o **Plano do Google** (Gratuito 50, Plus 100, Pro 300 ou Ultra 600 fontes por notebook).
+
+**O que vai** (cada um com a chave no cartão):
+
+- **Resumo do mês**: no dia 1, às 6 h, uma fonte «Casa — novembro de 2026» com o mês que passou: de cada app ligado, os indicadores (ou o resumo, ou o agora dele), e do CorrerIA as rondas feitas, o Uso da IA e os apps ligados. Uma fonte por mês: 50 fontes duram 4 anos.
+- **Guardar pela Conversa**: quando você pede («guarda isso no notebook»), a IA usa a ferramenta `notebook_guardar`. Ela só aparece com o notebook conectado.
+- **O que os apps mandam**: dentro de cada app, o «Mandar ao Gemini Notebook» (o MemorIA primeiro) deixa o arquivo na pasta dele, e o CorrerIA manda em até um minuto.
+
+O mesmo texto com o mesmo título nunca vai duas vezes. Com 80% das fontes, o cartão avisa; no limite, nada mais vai e
+aparece «O notebook está cheio: apague fontes antigas em notebook.google.com ou crie um notebook novo», com o **Criar
+notebook novo**. Nada de um app ou de uma opção desligada vai, e nunca o IMEI, o número de série nem um telefone. O
+login (o ID e a chave do cliente e o acesso do Google) fica só em `/data/notebook.json`, fora do backup do CorrerIA: num
+backup restaurado, entre com o Google de novo.
+
+**Ler e perguntar, mais tarde**: uma vez por dia o CorrerIA confere os métodos da API do Google; quando aparecer algo
+novo (ler, perguntar, apagar), o cartão diz «O Google liberou coisas novas no Gemini Notebook: peça para ligar a leitura».
+A leitura entra como a ferramenta `notebook_perguntar`, ao lado da `notebook_guardar` (no `server.py`, em `NOTEBOOK_F`,
+com a chamada nova no `notebook.py`).
+
 ## Conector MCP
 
 A aba **MCP** (em Configurações) liga os apps em outras IAs, como um conector: o padrão MCP, com login. Serve para qualquer IA que aceite um conector personalizado remoto (como Claude, ChatGPT e Gemini). A IA vê as ferramentas de todos os apps ligados e lê e muda os dados: "quanto gastei com mercado em outubro?", "lança 45,90 de mercado no cartão", "o que tem na agenda amanhã?". Antes de mudar algo, ela mostra o que vai fazer.

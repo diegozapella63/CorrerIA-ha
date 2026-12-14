@@ -11,3 +11,4 @@ O contato da CorrerIA Code no WhatsApp, pela API oficial da Meta: as pessoas da 
 - As últimas mensagens na tela e o Sobre da família
 - Tema claro e escuro
 - O YouTube na Tela cheia: o player do YouTube ou um Chrome virtual (dentro do CorrerIA, nos computadores Intel/AMD)
+- O Gemini Notebook do Google: o resumo do mês e o que você pedir viram fontes num notebook seu

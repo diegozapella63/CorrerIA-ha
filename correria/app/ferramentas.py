@@ -19,7 +19,7 @@ _SO_COM = {
     "cronologia": {"recompensas": "placar dar_pontos demeritos definir_premio premio_entregue recompensas", "feriados": "feriados ferias",
                    "resolvia": "levar_para_resolvia trazer_tarefas"},
     "resolvia": {"pontos": "pontos", "responsaveis": "por_pessoa"},
-    "memoria": {"categorias": "nova_categoria editar_categoria", "ia": "mandar_ao_notebook"},
+    "memoria": {"categorias": "nova_categoria editar_categoria", "notebook": "mandar_ao_notebook"},  # 1.123.0: o recurso dela é o notebook
     "gerencia": {"horas": "horas lancar_horas apagar_horas",
                  "beneficios": "beneficios beneficios_sozinho novo_beneficio editar_beneficio usar_beneficio identificar_beneficios "
                                "procurar_beneficios novo_programa_milhas atualizar_milhas metas nova_meta editar_meta",

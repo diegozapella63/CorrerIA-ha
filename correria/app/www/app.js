@@ -542,7 +542,7 @@
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
       : aba === 'dados' ? cardDados() : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
-        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
+        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
     const busca = !!semAcento(buscaTxt('config'));
@@ -1464,6 +1464,67 @@
         <input id="f-yt-chave" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${y.chave ? esc(y.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
       ${y.chave ? '' : SAIBA.chave().replace('<li>Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia.</li>', '<li>Cole a chave aqui.</li>')}
       <div class="dados-acoes${y.chave ? ' dois' : ''}">${y.chave ? `<button class="btn perigo" data-a="yt-chave-apagar">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="yt-chave-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
+  }
+  /* 1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA, sei que ele ainda não lê as coisas de lá, mas uma hora
+     vai"): Configurações › Integrações › Gemini Notebook, desligado de início. Só manda: o Resumo do mês, o que a pessoa pede
+     na Conversa e o que os apps deixam na pasta deles. O login é com o cliente do Google Cloud do próprio dono; do cliente só
+     volta o fim (••••.com), e nenhum token. */
+  const NB_ESTADO = { enviado: 'Enviado', repetido: 'Já estava', erro: 'Não foi' };
+  const NB_ORIGEM = o => (o === 'resumo' ? 'Resumo do mês' : String(o || '').startsWith('conversa') ? 'Conversa' : String(o || '').split('/')[0]);
+  const NB_PASSOS = () => `<div class="yt-saiba"><p>Uma vez só, com a sua conta pessoal do Google:</p><ol>
+      <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>
+      <li>No ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')}, crie um projeto e ative a <b>API do Gemini Notebook</b> nele.</li>
+      <li>Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b> (sem verificar, para uso próprio). Em <b>Teste</b>, o Google desliga o acesso em 7 dias.</li>
+      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> do tipo <b>App para computador</b> e cole aqui o ID e a chave secreta.</li></ol></div>`;
+  function cardNotebook(e) {
+    const n = e.notebook || {}, on = !!n.ligado;
+    const chave = `<div class="linha-sw" id="nb-chave"><div>${tituloLinha('notebook', 'Usar o Gemini Notebook')}<span>Manda o resumo do mês e o que você pedir para um notebook seu no Google. O que vai fica nos servidores do Google.</span></div>
+        <button class="sw${on ? ' on' : ''}" data-a="nb-ligar" role="switch" aria-checked="${on}" aria-label="Usar o Gemini Notebook"></button></div>`;
+    return `<section class="card" id="notebook">${cab('notebook', 'Gemini Notebook')}${chave}${on ? `<div class="sub-op"><div class="sub-box">${corpoNotebook(n)}</div></div>` : ''}</section>`;
+  }
+  function corpoNotebook(n) {
+    if (!n.cliente) {
+      return `${NB_PASSOS()}
+        <div class="campo">${rotulo('f-nb-id', 'key', 'ID do cliente')}<input id="f-nb-id" class="inp" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></div>
+        <div class="campo">${rotulo('f-nb-seg', 'lock', 'Chave secreta do cliente')}<input id="f-nb-seg" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
+        <div class="dados-acoes"><button class="btn pri" data-a="nb-cliente">${ic('check', 'ic-s')}Salvar</button></div>`;
+    }
+    if (!n.conectado) {
+      return `<div class="status manual">Cliente ${esc(n.cliente)} · falta entrar com o Google</div>
+        <div class="yt-saiba"><ol><li>Toque em <b>Entrar com o Google</b>, escolha a conta e toque em <b>Continuar</b>.</li>
+          <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol></div>
+        <div class="campo">${rotulo('f-nb-end', 'link', 'Endereço do fim')}<input id="f-nb-end" class="inp" type="text" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1…"></div>
+        ${n.erro ? `<div class="status erro">${esc(n.erro)}</div>` : ''}
+        <div class="dados-acoes dois"><button class="btn out" data-a="nb-login">${ic('external-link', 'ic-s')}Entrar com o Google</button><button class="btn pri" data-a="nb-concluir">${ic('check', 'ic-s')}Concluir</button></div>
+        <div class="dados-acoes"><button class="btn perigo" data-a="nb-esquecer">${ic('trash', 'ic-s')}Apagar o cliente</button></div>`;
+    }
+    const nb = n.notebook || {};
+    const lista = S.nbLista ? `<div class="campo" id="nb-lista">${tituloLinha('notebook', 'Escolha o notebook')}
+        <div class="chips-tempo" role="radiogroup" aria-label="Escolha o notebook">${S.nbLista.map(x => `<button role="radio" aria-checked="${x.id === nb.id}" class="chip${x.id === nb.id ? ' on' : ''}" data-a="nb-escolher" data-v="${esc(x.id)}">${ic('notebook', 'ic-s')}${esc(x.nome)}</button>`).join('')}</div>
+        ${S.nbLista.length ? '' : '<p class="uso-nota">Nenhum notebook seu ainda.</p>'}</div>` : '';
+    if (!nb.id) {
+      return `<div class="status">Conectado · escolha o notebook</div>${lista}
+        <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('refresh', 'ic-s')}Ver os meus</button><button class="btn nova" data-a="nb-criar" data-v="Casa">${ic('plus', 'ic-s')}Criar notebook</button></div>`;
+    }
+    const plano = `<div class="campo" id="nb-plano">${tituloLinha('layers', 'Plano do Google')}
+        <div class="chips-tempo" role="radiogroup" aria-label="Plano do Google">${(n.planos || []).map(p => `<button role="radio" aria-checked="${p.id === n.plano}" class="chip${p.id === n.plano ? ' on' : ''}" data-a="nb-plano" data-v="${esc(p.id)}">${esc(p.nome)} · ${p.limite}</button>`).join('')}</div></div>`;
+    const sw = (k, icone, t, sub) => `<div class="linha-sw" id="nb-${k}"><div>${tituloLinha(icone, t)}<span>${sub}</span></div>
+        <button class="sw${n.enviar && n.enviar[k] ? ' on' : ''}" data-a="nb-enviar" data-v="${k}" role="switch" aria-checked="${!!(n.enviar && n.enviar[k])}" aria-label="${t}"></button></div>`;
+    const ult = (n.ultimos || []).map(u => `<li><b>${esc(u.titulo)}</b>${u.estado === 'erro' ? `<span class="r-erro">${NB_ESTADO.erro}</span>` : `<span>${NB_ESTADO[u.estado] || ''}</span>`}
+        <span class="t">${esc(NB_ORIGEM(u.origem))} · ${esc(quandoCurto(u.em))}</span>${u.estado === 'erro' && u.motivo ? `<span class="uso-motivo">${esc(u.motivo)}</span>` : ''}</li>`).join('');
+    const novo = `Casa ${Math.max(2, (S.nbLista || []).length + 1)}`;
+    return `<div class="status">Conectado · ${esc(nb.nome)} · ${n.fontes} de ${n.limite} fontes</div>
+      ${n.cheio ? `<div class="status erro">O notebook está cheio: apague fontes antigas em notebook.google.com ou crie um notebook novo.</div>`
+        : n.aviso ? `<div class="status manual">Quase cheio: ${n.limite - n.fontes} fontes livres.</div>` : ''}
+      ${n.aviso_novidade ? `<div class="status manual" id="nb-novidade">${esc(n.aviso_novidade)}</div>` : ''}
+      ${n.erro ? `<div class="status erro">${esc(n.erro)}</div>` : ''}
+      ${n.cheio ? `<div class="dados-acoes"><button class="btn nova" data-a="nb-criar" data-v="${esc(novo)}">${ic('plus', 'ic-s')}Criar notebook novo</button></div>` : ''}
+      ${lista}${plano}
+      ${sw('resumo', 'calendar-days', 'Resumo do mês', 'No dia 1, às 6 h, uma fonte com o mês que passou nos apps ligados.')}
+      ${sw('guardar', 'chat', 'Guardar pela Conversa', 'Quando você pede, como "guarda isso no notebook".')}
+      ${sw('pasta', 'inbox', 'O que os apps mandam', 'O que você manda ao notebook dentro de cada app, como os blocos do MemorIA.')}
+      <details class="uso-ult nb-ult"${S.nbAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos envios${(n.ultimos || []).length ? ` (${n.ultimos.length})` : ''}</summary><ul>${ult || '<li>Nada enviado ainda.</li>'}</ul></details>
+      <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('notebook', 'ic-s')}Trocar notebook</button><button class="btn perigo" data-a="nb-desconectar">${ic('unlink', 'ic-s')}Desconectar</button></div>`;
   }
   // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
   const comBlocos = e => !!(e && e.painel && e.cheia && e.quadro && e.quadro.ligado && e.quadro.usar);
@@ -3839,6 +3900,45 @@
       if (!r) el.disabled = false;
     } else if (a === 'yt-chave-apagar') {
       await acao('youtube/chave', { chave: '' }, 'Chave do YouTube apagada');
+    } else if (a === 'nb-ligar') {  // 1.123.0: o Gemini Notebook
+      const on = !!(S.e.notebook && S.e.notebook.ligado);
+      S.nbLista = null;
+      await acao('config', { notebook_on: !on }, on ? 'Gemini Notebook desligado' : 'Gemini Notebook ligado');
+    } else if (a === 'nb-cliente') {
+      const id = (($('#f-nb-id') || {}).value || '').trim(), seg = (($('#f-nb-seg') || {}).value || '').trim();
+      if (!id || !seg) { toast('Cole o ID e a chave secreta do cliente.'); return; }
+      await acao('notebook/cliente', { client_id: id, client_secret: seg }, 'Cliente salvo');
+    } else if (a === 'nb-login') {
+      const w = window.open('', '_blank');  // já no toque (depois de esperar o servidor, o navegador barraria a aba)
+      try {
+        const r = await api.post('notebook/login');
+        if (w) { w.opener = null; w.location.href = r.url; } else window.open(r.url, '_blank', 'noopener');
+      } catch (err) { if (w) w.close(); toast(err.message); }
+    } else if (a === 'nb-concluir') {
+      const v = (($('#f-nb-end') || {}).value || '').trim();
+      if (!v) { toast('Cole o endereço do fim.'); return; }
+      el.disabled = true;
+      if (!(await acao('notebook/concluir', { endereco: v }, 'Gemini Notebook conectado'))) el.disabled = false;
+    } else if (a === 'nb-esquecer') {
+      await acao('notebook/esquecer', {}, 'Cliente apagado');
+    } else if (a === 'nb-lista') {
+      el.disabled = true;
+      try { S.nbLista = (await (await fetch('api/notebook/notebooks', { cache: 'no-store' }).then(ok))).notebooks; } catch (err) { toast(err.message); }
+      el.disabled = false;
+      render();
+    } else if (a === 'nb-escolher') {
+      if (await acao('notebook/escolher', { id: el.dataset.v }, 'Notebook escolhido')) { S.nbLista = null; render(); }
+    } else if (a === 'nb-criar') {
+      el.disabled = true;
+      if (await acao('notebook/criar', { nome: el.dataset.v || 'Casa' }, `Notebook «${el.dataset.v || 'Casa'}» criado`)) { S.nbLista = null; render(); } else el.disabled = false;
+    } else if (a === 'nb-plano') {
+      await acao('notebook/plano', { plano: el.dataset.v });
+    } else if (a === 'nb-enviar') {
+      const k = el.dataset.v, on = !!(S.e.notebook && S.e.notebook.enviar && S.e.notebook.enviar[k]);
+      await acao('notebook/enviar', { item: k, on: !on });
+    } else if (a === 'nb-desconectar') {
+      S.nbLista = null;
+      await acao('notebook/desconectar', {}, 'Gemini Notebook desconectado');
     } else if (a === 'conversa-fixar') {
       guardar('correria-conversa-fixa', fixa() ? '' : '1');
       armarRecolher();
@@ -4118,6 +4218,7 @@
     if (!ev.target.classList) return;
     if (ev.target.classList.contains('mudancas')) S.mudAberto = ev.target.open;
     else if (ev.target.classList.contains('ronda-ult')) S.rondaUltAberta = ev.target.open;
+    else if (ev.target.classList.contains('nb-ult')) S.nbAberto = ev.target.open;  // 1.123.0: os Últimos envios do Gemini Notebook
     else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
   }, true);
   document.addEventListener('input', ev => {

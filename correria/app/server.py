@@ -50,6 +50,7 @@ import rondas
 import uso
 import whatsapp
 import youtube
+import notebook
 
 def ler_versao():
     """A versão fica num lugar só, o config.yaml do app: no contêiner, ao lado do server.py (o Dockerfile copia); no
@@ -234,6 +235,9 @@ def ler_config():
            "youtube_chave": str(c.get("youtube_chave") or "") if youtube.CHAVE_RE.match(str(c.get("youtube_chave") or "")) else "",
            # 1.122.0 (o dono: «2 tudo dentro do correria»): o Chrome virtual dentro do CorrerIA (no amd64), desligado de início
            "chrome_on": c.get("chrome_on") is True,
+           # 1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA"): o Gemini Notebook, desligado de início; o login
+           # e os tokens ficam no notebook.json (/data, 600), fora do config e do backup
+           "notebook_on": c.get("notebook_on") is True,
            # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
@@ -348,7 +352,7 @@ def salvar_config(corpo):
             c["fala"] = corpo["fala"]
         if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro (a tela manda as listas todas)
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
-        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual
+        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError("Ligado ou desligado.")
@@ -436,6 +440,8 @@ def salvar_config(corpo):
         ligar_tunel(c["tunel"])
     if "chrome_on" in corpo and not c["chrome_on"]:  # 1.122.0: desligado, o Chrome virtual desliga na hora
         CHROME.parar("a opção foi desligada: desligando")
+    if "notebook_on" in corpo:  # 1.123.0: o estado.json dos apps diz na hora se o notebook vale
+        NB.escrever_estado()
     return c
 
 
@@ -663,6 +669,7 @@ APPS = apps.Apps(SHARE_DIR, log)
 YT = youtube.YouTube(os.path.join(DATA_DIR, "youtube.json"), lambda arq, txt: gravar_arquivo(arq, txt), log)
 # 1.122.0: o Chrome virtual (o neko na imagem do amd64), ligado só quando a Tela cheia pede, com a opção ligada
 CHROME = chrome.Chrome(DATA_DIR, log, SUPERVISOR, TOKEN or "", ligado=lambda: ler_config()["chrome_on"])
+NB = notebook.Notebook(os.path.join(DATA_DIR, "notebook.json"), SHARE_DIR, log, ligado=lambda: ler_config()["notebook_on"])  # 1.123.0: o Gemini Notebook (só mandar)
 FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
@@ -774,6 +781,14 @@ EDITAR_RONDA_F = {"nome": "editar_ronda", "titulo": "Criar, mudar ou apagar uma 
 BACKUP_F = {"nome": "fazer_backup", "titulo": "Fazer backup do CorrerIA", "grava": True, "apaga": False, "entrada": _SEM_ARGS,
             "descricao": "Salva um backup do CorrerIA na pasta share do Home Assistant (o Backup de Configurações › Dados: as configurações, "
                          "as conversas e as rondas). Restaurar, importar e começar do zero, só pela tela."}
+# 1.123.0: guardar no Gemini Notebook da casa (só com ele ligado e conectado, e só quando a pessoa pede)
+NOTEBOOK_F = {"nome": "notebook_guardar", "titulo": "Guardar no Gemini Notebook", "grava": True, "apaga": False,
+              "descricao": "Guarda um texto (Markdown) como uma fonte nova no notebook do Gemini Notebook da casa, nos servidores do Google. "
+                           "Só quando a pessoa pedir («guarda isso no notebook»). Cada envio é uma fonte nova: pela API, o Google ainda "
+                           "não deixa ler, trocar nem apagar. Nunca mande IMEI, número de série nem telefone.",
+              "entrada": {"type": "object", "properties": {"titulo": {"type": "string", "description": "O título da fonte."},
+                                                           "texto": {"type": "string", "description": "O conteúdo, em Markdown."}},
+                          "required": ["titulo", "texto"], "additionalProperties": False}}
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
                                youtube=lambda: (YT, ler_config()["youtube_chave"], agora_iso()) if youtube_ligado() else None,
                                # 1.121.0: o terceiro item diz se a ferramenta aparece agora (a IA e o MCP só veem o que está ligado;
@@ -787,7 +802,9 @@ FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN an
                                          (ETAPAS_F, lambda args, pessoa: texto_etapas_prontas(args), lambda: rondas_ligadas()),
                                          (VER_RONDA_F, lambda args, pessoa: texto_ver_ronda(args.get("ronda")), lambda: rondas_ligadas()),
                                          (EDITAR_RONDA_F, lambda args, pessoa: editar_ronda(args), lambda: rondas_ligadas()),
-                                         (BACKUP_F, lambda args, pessoa: f"Backup salvo em share/correria/backups/{fazer_backup()}.")])  # o APPS de agora (os testes trocam)
+                                         (BACKUP_F, lambda args, pessoa: f"Backup salvo em share/correria/backups/{fazer_backup()}."),
+                                         (NOTEBOOK_F, lambda args, pessoa: NB.guardar(args.get("titulo"), args.get("texto"), str((pessoa or {}).get("nome") or "")),
+                                          lambda: notebook_ligado() and NB.enviar_on("guardar"))])  # o APPS de agora (os testes trocam)
 SIM_RE = re.compile(r"^\s*(sim|s|ss|pode|pode sim|pode fazer|ok|okay|confirmo|confirma|confirmado|isso|isso mesmo|manda|faz|faça|beleza|blz|certo|claro|bora|fechado)\s*[.!]*\s*$", re.I)
 NAO_RE = re.compile(r"^\s*(n|nao|não|cancela|cancelar|deixa|deixa pra l[aá]|esquece|nada)\b", re.I)
 # 1.39.1 (o dono: «Não entendi, não é o mesmo item» virou «Tudo bem, não mudei nada»): só um «não» (sem mais nada) fica nisso;
@@ -2245,6 +2262,8 @@ def estado():
         "youtube": {"ligado": c["youtube_on"], "chave": _fim(c["youtube_chave"])},
         # 1.122.0: o Chrome virtual (disponivel: só no amd64; motivo: o porquê, fora dele)
         "chrome": CHROME.estado(),
+        # 1.123.0: o Gemini Notebook (o cliente só pelo fim; nenhum token volta)
+        "notebook": dict(NB.publico(), ligado=c["notebook_on"]),
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos(),
@@ -2307,6 +2326,134 @@ def youtube_get(p, qs):
     if p == "/api/youtube/pedido":  # o que a IA pôs para tocar (o youtube_tocar); a Tela cheia pergunta a cada 3 segundos
         return YT.pedido_de()
     raise LookupError("Não achei.")
+
+
+def notebook_ligado(c=None):
+    """1.123.0: ligado no cartão, conectado e com o notebook escolhido."""
+    return (c or ler_config())["notebook_on"] and NB.pronto()
+
+
+def notebook_get(p):
+    if not ler_config()["notebook_on"]:
+        raise ValueError("O Gemini Notebook está desligado.")
+    if p == "/api/notebook/notebooks":  # os notebooks da conta, para escolher
+        return {"notebooks": NB.notebooks()}
+    raise LookupError("Não achei.")
+
+
+def notebook_post(p, c):
+    """Configurações › Integrações › Gemini Notebook. Os erros do Google voltam em frases (notebook.ErroNotebook, um ValueError)."""
+    if p == "/api/notebook/desconectar":
+        NB.desconectar()
+        return estado()
+    if p == "/api/notebook/esquecer":  # o cliente também (para trocar de projeto do Google Cloud)
+        NB.esquecer_cliente()
+        return estado()
+    if not ler_config()["notebook_on"]:
+        raise ValueError("O Gemini Notebook está desligado.")
+    if p == "/api/notebook/cliente":
+        NB.salvar_cliente(c.get("client_id"), c.get("client_secret"))
+    elif p == "/api/notebook/login":
+        return {"url": NB.endereco_login()}
+    elif p == "/api/notebook/concluir":
+        NB.concluir_login(c.get("endereco"))
+        if not NB.pronto():  # o primeiro notebook da conta já fica escolhido; sem nenhum, o cartão oferece o Criar
+            nbs = NB.notebooks()
+            if len(nbs) == 1:
+                NB.escolher(nbs[0]["id"])
+    elif p == "/api/notebook/escolher":
+        NB.escolher(str(c.get("id") or ""))
+    elif p == "/api/notebook/criar":
+        NB.criar_notebook(c.get("nome") or "Casa")
+    elif p == "/api/notebook/plano":
+        NB.plano(c.get("plano"))
+    elif p == "/api/notebook/enviar":
+        if not isinstance(c.get("on"), bool):
+            raise ValueError("Ligado ou desligado.")
+        NB.ligar(c.get("item"), c["on"])
+    elif p == "/api/notebook/contar":
+        NB.contar_fontes()
+    else:
+        raise LookupError("Não achei.")
+    return estado()
+
+
+def apps_do_notebook():
+    """Os apps ligados que podem mandar ao notebook (o recurso <app>.notebook do correria.json; sem ele, ligado)."""
+    return [a["app"] for a in APPS.lista() if apps.recurso_ligado([a], f"{a['app']}.notebook")]
+
+
+def resumo_do_mes(hoje):
+    """1.123.0: o Resumo do mês passado para o Gemini Notebook, em Markdown: de cada app ligado, o indicadores (ou o resumo,
+    ou o agora), só com as ferramentas do que está ligado nele; e o do CorrerIA (as rondas, o Uso da IA e os apps)."""
+    a, m = notebook.mes_passado(hoje)
+    mes = f"{a}-{m:02d}"
+    partes = [f"# {notebook.titulo_do_mes(a, m)}", "", f"O resumo que o CorrerIA manda ao Gemini Notebook todo dia 1 (feito em {hoje:%d/%m/%Y})."]
+    lista = APPS.lista()
+    for ap in lista:
+        try:
+            nomes = {f["nome"] for f in APPS.ferramentas(ap)["ferramentas"] if apps.recurso_ligado([ap], ferramentas.so_com(ap, f))}
+        except Exception:  # noqa: BLE001 (o app fora do ar fica de fora)
+            continue
+        nome = next((n for n in ("indicadores", "resumo", "agora") if n in nomes), None)
+        if not nome:
+            continue
+        try:
+            txt = APPS.usar(ap, nome, {}, None, "CorrerIA", timeout=30)
+        except Exception as e:  # noqa: BLE001
+            log(f"Gemini Notebook: {ap['nome']} não respondeu ({e})")
+            continue
+        v = _ler_json(txt)
+        corpo = notebook.json_para_md(v) if isinstance(v, (dict, list)) else str(txt or "").strip()[:20000]
+        if corpo:
+            partes += ["", f"## {ap['nome']}", "", corpo]
+    c = ler_config()
+    proprio = [f"- Apps ligados: {', '.join(x['nome'] for x in lista) or 'nenhum'}"]
+    if rondas_ligadas(c):
+        feitas = {}
+        for x in historico_rondas():
+            if str(x.get("em") or "")[:7] == mes:
+                n = (rondas.RONDAS.get(x.get("ronda")) or {}).get("nome") or str(x.get("ronda") or "")
+                feitas[n] = feitas.get(n, 0) + 1
+        proprio.append("- Rondas feitas: " + (", ".join(f"{k} ({v})" for k, v in sorted(feitas.items())) or "nenhuma"))
+    if c["ia_on"]:
+        dias = USO.ler().get("dias") or {}
+        dm = [d for k, d in dias.items() if str(k)[:7] == mes and isinstance(d, dict)]
+        proprio.append(f"- Uso da IA: {sum(int(d.get('chamadas') or 0) for d in dm)} chamadas, cerca de {sum(int(d.get('tokens') or 0) for d in dm)} tokens")
+    partes += ["", "## CorrerIA", ""] + proprio
+    return "\n".join(partes)
+
+
+def rodada_notebook(agora=None):
+    """1.123.0: de minuto em minuto, a pasta de entrada dos apps e, no dia 1 a partir das 6 h, o Resumo do mês; uma vez por
+    dia, os métodos da API (o Google liberou a leitura?)."""
+    if not ler_config()["notebook_on"] or not NB.conectado():
+        return
+    NB.descobrir()
+    if not NB.pronto():
+        return
+    NB.varrer(apps_do_notebook())
+    agora = agora or datetime.now()
+    titulo = NB.resumo_na_hora(agora)
+    if not titulo:
+        return
+    try:
+        NB.mandar(titulo, resumo_do_mes(agora), origem="resumo")
+    except notebook.ErroDeNovo as e:  # o Google fora: de novo no próximo minuto
+        log("Gemini Notebook: o resumo do mês fica para depois:", e)
+        return
+    except notebook.ErroNotebook as e:  # cheio, ou recusado: fica dito no cartão, e não tenta de novo este mês
+        NB.anotar(titulo, "resumo", "erro", "", str(e))
+    NB.resumo_feito(agora)
+
+
+def laco_notebook():
+    while True:
+        try:
+            rodada_notebook()
+        except Exception as e:  # noqa: BLE001
+            log("Gemini Notebook:", e)
+        time.sleep(60)
 
 
 def youtube_post(p, c):
@@ -4352,6 +4499,11 @@ class Tela(BaseHTTPRequestHandler):
             hoje = datetime.now().strftime("%Y-%m-%d")
             return self.enviar(200, corpo, "application/pdf",
                                {"Content-Disposition": f'attachment; filename="correria-rondas-{hoje}.pdf"'})
+        if p.startswith("/api/notebook/"):  # 1.123.0: os notebooks da conta do Google
+            try:
+                return self.enviar(200, notebook_get(p))
+            except (ValueError, LookupError) as e:
+                return self.enviar(400, {"erro": str(e)})
         if p == "/chrome" or p.startswith("/chrome/"):  # 1.122.0: a tela do Chrome virtual (o neko), pelo ingress daqui
             return self.chrome()
         if p == "/api/chrome":  # 1.122.0: o Chrome virtual (a Tela cheia pergunta até ficar pronto)
@@ -4423,6 +4575,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, youtube_post(p, c))
             if p == "/api/chrome/ligar":  # 1.122.0: liga o Chrome virtual (só com a opção ligada, no amd64)
                 return self.enviar(200, CHROME.ligar())
+            if p.startswith("/api/notebook/"):  # 1.123.0
+                return self.enviar(200, notebook_post(p, c))
             if p == "/api/pessoa":
                 salvar_pessoa(c.get("id"), c.get("numero"))
                 return self.enviar(200, estado())
@@ -4587,6 +4741,7 @@ def main():
     migrar_opcoes()  # 1.50.0: uma casa que já usava a Tela cheia ou as Rondas fica como estava
     migrar_lembrancas()  # 1.31.0: a memória é de todos os apps, na pasta share
     threading.Thread(target=laco_sensores, daemon=True).start()
+    threading.Thread(target=laco_notebook, daemon=True).start()  # 1.123.0
     cc = certificado()
     log(f"CorrerIA {VERSAO}: tela na porta {PORTA}; webhook e MCP na porta {PORTA_WEBHOOK} ({'https, ' + os.path.basename(cc[0]) if cc else 'http, sem certificado em ' + SSL_DIR})")
     tela = _ServidorTela(("0.0.0.0", PORTA), Tela)
