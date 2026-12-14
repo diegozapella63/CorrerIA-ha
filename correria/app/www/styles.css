@@ -373,6 +373,8 @@ ul.zips .dados-conf { flex-basis: 100%; }
 .ch-leu { display: flex; align-items: center; gap: 6px; margin: 6px 0 0 4px; color: var(--muted); font-size: 13px; }
 .ch-leu .ch-mini { width: 28px; height: 28px; border-radius: 6px; }
 .ch-app { color: var(--muted); font-size: 12px; padding: 0 6px; }
+.ch-fontes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0 4px; color: var(--muted); font-size: 13px; min-width: 0; }
+.ch-fontes a { overflow-wrap: anywhere; }
 .ch-pensando { display: flex; gap: 5px; padding: 14px 16px; }
 .ch-pensando span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: ch-ponto 1.2s infinite ease-in-out; }
 .ch-pensando span:nth-child(2) { animation-delay: .15s; }

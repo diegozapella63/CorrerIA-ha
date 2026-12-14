@@ -54,6 +54,7 @@ import notebook
 import indicadores
 import central
 import provedores
+import direto
 
 def ler_versao():
     """A versão fica num lugar só, o config.yaml do app: no contêiner, ao lado do server.py (o Dockerfile copia); no
@@ -249,6 +250,9 @@ def ler_config():
            "claude_chave": str(c.get("claude_chave") or "") if CLAUDE_CHAVE_RE.match(str(c.get("claude_chave") or "")) else "",
            "claude_modelo": c["claude_modelo"] if c.get("claude_modelo") in dict(provedores.CLAUDE_MODELOS) else provedores.CLAUDE_PADRAO,
            "central_apps": c.get("central_apps") is not False, "central_limites": central.limites(c.get("central_limites")),
+           # 1.132.0 (o dono: «Claude direto e Gemini direto»): quem responde na Conversa (a da tela e a do WhatsApp): a IA do
+           # Home Assistant (ha, de início) ou o Claude direto, com a chave daqui
+           "conversa_ia": c["conversa_ia"] if c.get("conversa_ia") in QUEM_RESPONDE else "ha",
            # 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"):
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
@@ -293,6 +297,7 @@ _VERIF_TRAVA = threading.Lock()
 
 
 IA_RE = re.compile(r"^(ai_task\.[a-z0-9_]+)?$")
+QUEM_RESPONDE = {"ha": "IA do Home Assistant", "claude": "Claude direto"}  # 1.132.0: «Quem responde na Conversa»
 GEMINI_CHAVE_RE = re.compile(r"^[A-Za-z0-9._-]{30,200}$")  # 1.131.0: a do Google AI Studio (AIza…, 39 letras)
 CLAUDE_CHAVE_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,250}$")  # e a do Claude Console (sk-ant-api03-…)
 STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80})?$")
@@ -451,6 +456,13 @@ def salvar_config(corpo):
                 if corpo.get(f"{prov}_modelo") not in dict(getattr(provedores, prov.upper() + "_MODELOS")):
                     raise ValueError("Modelo desconhecido.")
                 c[f"{prov}_modelo"] = corpo[f"{prov}_modelo"]
+        if "conversa_ia" in corpo:  # 1.132.0: quem responde na Conversa (o Claude direto só com a chave dele)
+            q = corpo.get("conversa_ia")
+            if q not in QUEM_RESPONDE:
+                raise ValueError("Escolha quem responde na Conversa.")
+            if q != "ha" and not c[f"{q}_chave"]:
+                raise ValueError(f"Falta a chave do {QUEM_RESPONDE[q].split()[0]} em Configurações › Integrações › {QUEM_RESPONDE[q].split()[0]}.")
+            c["conversa_ia"] = q
         if "central_apps" in corpo:
             c["central_apps"] = corpo.get("central_apps") is not False
         if "central_limites" in corpo:
@@ -1472,11 +1484,43 @@ def uso_pedido():
             "ferramentas": round(sum(p["ferramentas"] for p in lista) / len(lista)), "todas": round(sum(p["todas"] for p in lista) / len(lista))}
 
 
+def quem_responde(c=None):
+    """1.132.0: quem responde na Conversa agora: o escolhido, se a chave dele ainda está aqui; senão, a IA do Home Assistant."""
+    c = c or ler_config()
+    q = c["conversa_ia"]
+    return q if q == "ha" or c[f"{q}_chave"] else "ha"
+
+
+def motor_conversa(canal, c=None):
+    """1.132.0: o motor da Conversa (o Claude direto, com a chave e o modelo daqui) ou None (a IA do Home Assistant)."""
+    c = c or ler_config()
+    tipo = ("whatsapp" if canal == "whatsapp" else "conversa") + ":"
+    if quem_responde(c) == "claude":
+        return direto.Claude(c["claude_chave"], c["claude_modelo"], registrar=registrar_direta, log=log, tipo=tipo + "claude")
+    return None
+
+
+def agente_responder(hist, pessoa, canal, cliente, info, **kw):
+    """1.132.0: a pergunta pelo motor escolhido; se ele falhar (a rede, o provedor depois das tentativas, a chave), a mesma
+    mensagem vai pela IA do Home Assistant, com uma linha no registro. Nada foi feito antes: o que muda espera o sim, e o
+    que vai na hora encerra a resposta."""
+    motor = motor_conversa(canal)
+    if motor:
+        try:
+            r = AGENTE.responder(hist, pessoa, canal, cliente, info=info, motor=motor, **kw)
+            CANAL.fontes = motor.fontes
+            return r
+        except provedores.ErroProvedor as e:
+            log(f"IA: {motor.nome} não respondeu ({e}); esta mensagem vai pela IA do Home Assistant.")
+            info.clear()
+    return AGENTE.responder(hist, pessoa, canal, cliente, info=info, **kw)
+
+
 def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
     """A pergunta pela IA do Home Assistant com as ferramentas dos apps: (resposta, nomes dos apps, espera o sim) ou None
     (nenhum app com ferramentas, ou a IA fora do ar com um app que responde sozinho: vai pelo caminho antigo). foco (1.126.0):
     os apps que estão na tela (a etapa da ronda, o «É para o <app>»); CANAL.usou ganha as ferramentas da resposta."""
-    CANAL.usou = None
+    CANAL.usou = CANAL.fontes = None
     pend = pegar_pendente(chave)
     if pend:
         if SIM_RE.match(texto):
@@ -1493,10 +1537,10 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
                 info = {}
                 try:
                     fotos = fotos_de(chave)
-                    r = AGENTE.responder(hist + [{"papel": "eu", "texto": nota}], pessoa, canal, cliente,
+                    r = agente_responder(hist + [{"papel": "eu", "texto": nota}], pessoa, canal, cliente, info,
                                          **({"foto": foto_txt(fotos), "anexo": fotos, "lido": lido_de(chave)} if fotos else {}),
                                          passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None,
-                                         foco=foco, info=info)
+                                         foco=foco)
                 except ia.ErroIA as e:
                     log("IA:", e)
                     r = None
@@ -1522,9 +1566,9 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
     info = {}
     try:
         fotos = fotos_de(chave)
-        r = AGENTE.responder(hist + [{"papel": "eu", "texto": texto}], pessoa, canal, cliente,
+        r = agente_responder(hist + [{"papel": "eu", "texto": texto}], pessoa, canal, cliente, info,
                              **({"foto": foto_txt(fotos), "anexo": fotos, "lido": lido_de(chave)} if fotos else {}),
-                             passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None, foco=foco, info=info)
+                             passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None, foco=foco)
     except ia.ErroIA as e:
         anotar_pedido(info)
         log("IA:", e)
@@ -2417,6 +2461,9 @@ def estado():
                 "pedidos": AUT.abertos() if c["mcp"] else [], "conexoes": AUT.conexoes()},
         "ia": ESTADO["ia"] or {"ok": None, "erro": "", "em": None, "simulada": AGENTE.simulada, "nome": nome_da_ia(c)},
         "ias": {"lista": ias_ha(), "escolhida": c["ia_entidade"], "pesquisa": c["ia_pesquisa"]},
+        # 1.132.0: «Quem responde na Conversa»: as opções (o Claude direto só com a chave dele) e o modelo de cada uma
+        "conversa_ia": {"escolhida": quem_responde(c), "opcoes": [{"id": q, "nome": n, **({"modelo": dict(provedores.CLAUDE_MODELOS)[c["claude_modelo"]]} if q == "claude" else {})}
+                                                                for q, n in QUEM_RESPONDE.items() if q == "ha" or c[f"{q}_chave"]]},
         "sensores": {"ligado": c["sensores"], "lista": sensores_validos(c)},
         # 1.5.0: a casa do Home Assistant (o Assist); disponivel: só dentro do Home Assistant
         # 1.46.0: o preço do kWh é o da Conta de luz do GerencIA (kwh_gerencia: o GerencIA está ligado aqui)
@@ -2947,7 +2994,7 @@ def _conversar(corpo, pessoa, chave):
         if len(minis) > 1:
             eu["minis"] = minis
     CANAL.arquivo = False
-    CANAL.feitos = None
+    CANAL.feitos = CANAL.fontes = None
     PASSOS["tela:" + chave] = "Pensando…"
     # 1.27.0: o Desfazer embaixo do «Feito!»: o que o último sim fez (até 10 minutos atrás) vai para a IA, que propõe o
     # contrário (apagar o que criou, pelo id do resultado); a volta também espera o sim, para a pessoa ver o que sai
@@ -3034,6 +3081,8 @@ def _conversar(corpo, pessoa, chave):
         resp["usou"] = CANAL.usou
     if confirmar:  # 1.10.0: espera o sim: a tela mostra os botões Sim e Não embaixo
         resp["confirmar"] = True
+    if r is not None and getattr(CANAL, "fontes", None):  # 1.132.0: as fontes da busca na web do Claude direto, em links
+        resp["fontes"] = CANAL.fontes
     if app:
         resp.update(app=app["nome"], app_id=app["app"])
     PASSOS.pop("tela:" + chave, None)

@@ -8,7 +8,11 @@ dos apps ao lado desta pasta (../gerencia-ha, ../cronologia-ha…; sem um deles,
 devolvem é inventado (familia.RESULTADOS): o teste mede a escolha da IA, não os dados da casa. Para cada pergunta: as
 ferramentas que ela chamou, as rodadas, o tamanho do pedido de cada rodada e a resposta; no fim, a nota (vale a pergunta em
 que ela chamou pelo menos uma das esperadas; sem esperadas, a que não chamou nenhuma de gravar). --saida grava o resultado em
-JSON (sem o token); --so 1,4,10 roda só essas."""
+JSON (sem o token); --so 1,4,10 roda só essas.
+
+1.132.0: com ANTHROPIC_API_KEY, as mesmas perguntas também no Claude direto (direto.Claude; CORRERIA_TESTE_CLAUDE_MODELO
+escolhe o modelo), com o custo de verdade (os tokens e a tabela do provedores.py). Cada IA só roda com a chave dela (o Home
+Assistant, com CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN); --ia escolhe uma. A calibração de verdade ainda não foi feita."""
 import argparse
 import json
 import os
@@ -108,10 +112,12 @@ def main():
     ap.add_argument("--so", default="", help="só estas perguntas (1,4,10)")
     ap.add_argument("--canal", default="correria", choices=("correria", "whatsapp"), help="a conversa da tela (correria) ou o WhatsApp")
     ap.add_argument("--saida", default="", help="grava o resultado neste arquivo JSON")
+    ap.add_argument("--ia", default="", choices=("", "ha", "claude"), help="só esta IA (sem: todas as que têm a chave)")
     a = ap.parse_args()
     base, token = os.environ.get("CORRERIA_TESTE_HA", ""), os.environ.get("CORRERIA_TESTE_TOKEN", "")
-    if not base or not token:
-        sys.exit("Faltam CORRERIA_TESTE_HA (o endereço do Home Assistant) e CORRERIA_TESTE_TOKEN (um token de longa duração).")
+    ias = [x for x, ok in (("ha", base and token), ("claude", os.environ.get("ANTHROPIC_API_KEY"))) if ok and a.ia in ("", x)]
+    if not ias:
+        sys.exit("Falta a chave de uma IA: CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN (o Home Assistant) ou ANTHROPIC_API_KEY (o Claude direto).")
     from tests.base import importar_servidor
     S = importar_servidor()  # as ferramentas do próprio CorrerIA, como estão no server.py (com as pastas num lugar temporário)
     proprias = [(p[0], lambda args, pessoa: "Feito (teste).") for p in S.FERR.proprias]
@@ -119,7 +125,23 @@ def main():
     for app, o in origem.items():
         print(f"{app}: {o}")
     so = {int(x) for x in a.so.split(",") if x.strip().isdigit()}
-    chamar = chamar_ia(base, token, os.environ.get("CORRERIA_TESTE_IA", ""))
+    chamar = chamar_ia(base, token, os.environ.get("CORRERIA_TESTE_IA", "")) if "ha" in ias else None
+    resumo = {}
+    for qual in ias:
+        resumo[qual] = rodar_ia(qual, a, so, cat, proprias, chamar, S)
+    for qual, x in resumo.items():
+        print(f"{qual}: {x['nota']} de {x['de']} · US$ {x['usd']:.4f}" + (" (a IA do Home Assistant não diz o custo)" if qual == "ha" else ""))
+    if a.saida:
+        Path(a.saida).write_text(json.dumps({"origem": origem, "ias": resumo}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def rodar_ia(qual, a, so, cat, proprias, chamar, S):
+    """As perguntas numa IA: ha (a do Home Assistant) ou claude (o Claude direto, com o custo de verdade)."""
+    import direto
+    import provedores as P
+    gasto = []
+    modelo = os.environ.get("CORRERIA_TESTE_CLAUDE_MODELO", P.CLAUDE_PADRAO)
+    print(f"\n== {qual} ==")
     saida, pontos, total = [], 0, 0
     for q in familia.perguntas():
         if q.get("sem_ia") or (so and q["n"] not in so):
@@ -130,10 +152,12 @@ def main():
         ag = familia.ia.Agente(ferr, chamar, lambda *x: None, pesquisar=lambda t: pesquisas.append(t) or "(teste) R$ 5,40 hoje.", lembrancas=lambda: [])
         hist, anexo, foco = familia.montar(q, ferr)
         info, comeco = {}, time.time()
+        motor = (direto.Claude(os.environ["ANTHROPIC_API_KEY"], modelo, log=lambda *x: None,
+                               registrar=lambda tipo, m, u, s, erro: gasto.append(P.custo(m, u))) if qual == "claude" else None)
         try:
             r = ag.responder(hist, {"id": "person.ana", "nome": "Ana"}, a.canal, "CorrerIA", datetime.now(), anexo=anexo,
-                             foto="foto JPG" if anexo else "", foco=foco, info=info)
-        except familia.ia.ErroIA as e:
+                             foto="foto JPG" if anexo else "", foco=foco, info=info, motor=motor)
+        except (familia.ia.ErroIA, P.ErroProvedor) as e:
             r = {"resposta": f"ERRO: {e}", "pendente": []}
         chamadas = [f for f, _ in ferr.apps.chamadas] + ["internet_pesquisar"] * bool(pesquisas) + [p["ferramenta"] for p in r.get("pendente") or []]
         n = nota(q, chamadas, r.get("pendente"))
@@ -145,10 +169,8 @@ def main():
         x = saida[-1]
         print(f"{'OK ' if n else 'NÃO'} {q['n']:>2}. {q['pergunta'][:50]:<50} {len(letras)} rodada(s), "
               f"≈ {round(sum(letras) / max(1, len(letras)) / 4)} tokens/rodada, {x['ferramentas']}/{x['todas']} ferramentas; chamou: {', '.join(chamadas) or '-'}")
-    print(f"\nNota: {pontos} de {total}")
-    if a.saida:
-        Path(a.saida).write_text(json.dumps({"nota": pontos, "de": total, "origem": origem, "perguntas": saida}, ensure_ascii=False, indent=1),
-                                 encoding="utf-8")
+    print(f"\nNota ({qual}): {pontos} de {total}")
+    return {"nota": pontos, "de": total, "usd": round(sum(gasto), 6), "perguntas": saida}
 
 
 if __name__ == "__main__":

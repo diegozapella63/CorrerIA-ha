@@ -154,7 +154,15 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   fonte (o InventarIA acha o manual e a garantia na internet) e a IA direta, que aparece nas caixas de seleção das IAs de
   cada app como **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**. Os limites de cada app: **IA direta** 200 pedidos
   por dia, **Busca com fonte** 30 por dia e **Comparar pelo sentido** 600 textos por minuto; embaixo, quem usou e quando.
-  Desligada, os apps voltam às IAs do Home Assistant. A IA do próprio CorrerIA (**Usar IA**) não muda nada aqui.
+  Desligada, os apps voltam às IAs do Home Assistant. Ela não muda a IA do próprio CorrerIA (abaixo).
+- **Quem responde na Conversa** (1.132.0, no cartão **IA**, aparece com a chave do Claude): **IA do Home Assistant** (o
+  padrão, como antes) ou **Claude direto**, com o modelo escolhido no cartão **Claude**. Vale para a Conversa e para o
+  WhatsApp. O Claude recebe a conversa e as ferramentas de todos os apps ligados e procura a que precisa; ler é na hora, e
+  mudar algo continua esperando o **Sim**, como sempre. Se o Claude não responder (fora do ar, sem crédito, limite), aquela
+  mensagem vai pela IA do Home Assistant e o registro diz por quê. Na Conversa da tela, ele pesquisa na internet quando a
+  pergunta pede (até 3 buscas por mensagem, US$ 10 por mil buscas) e as fontes aparecem em links embaixo da resposta; no
+  WhatsApp, não (a regra do WhatsApp). No **Uso da IA**: «Conversa (Claude direto)» e «WhatsApp (Claude direto)», com os
+  tokens, o cache e as buscas. Sem a chave do Claude, volta sozinho para a IA do Home Assistant.
 - No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: comparar pelo sentido», «InventarIA: busca com
   fonte», «GerencIA: IA direta (Claude)»), com os tokens e o custo estimado (pela tabela de preços de 2026-11; o Gemini
   3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da Anthropic e do Google AI Studio.

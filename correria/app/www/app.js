@@ -426,6 +426,13 @@
         : !L.length ? '<div class="status manual"><span><b>Nenhuma IA</b> · Adicione no Home Assistant uma integração com tarefas de IA (Anthropic, Google Gemini, OpenAI ou Ollama).</span></div>'
           : saiu ? '<div class="status manual"><span><b>A IA escolhida saiu do Home Assistant</b> · Usando a padrão.</span></div>'
             : `<div class="status"><span><b>Pronta para conversar</b> · ${nome ? `Usando ${esc(nome)}` : 'Usando a IA padrão do Home Assistant'}${i.simulada ? ' (simulada, fora do Home Assistant)' : i.ok ? `, que respondeu ${quando(i.em)}` : ''}.</span></div>`;
+    /* 1.132.0 (o dono: «Claude direto e Gemini direto»; «tem que ter como configurar os dois»): quem responde na Conversa (aqui e
+       no WhatsApp): a IA do Home Assistant ou o Claude direto, que só aparece com a chave dele; se ele falhar, a mensagem vai
+       pela IA do Home Assistant */
+    const Q = e.conversa_ia || {}, QO = Q.opcoes || [], quem = QO.find(o => o.id === Q.escolhida && o.id !== 'ha');
+    const selQuem = QO.length > 1 ? `<div class="campo">${rotulo('f-ia-quem', 'spark', 'Quem responde na Conversa')}<select id="f-ia-quem" class="inp" data-ia-quem aria-label="Quem responde na Conversa">
+        ${QO.map(o => `<option value="${esc(o.id)}"${o.id === (Q.escolhida || 'ha') ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : '';
+    const stQuem = quem ? `<div class="status"><span><b>Pronta para conversar</b> · ${esc(quem.nome)}${quem.modelo ? `, com o ${esc(quem.modelo)}` : ''}. Se falhar, a mensagem vai pela IA do Home Assistant.</span></div>` : '';
     const opts = (v) => L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
     // 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"): a chave
     // Usar IA; desligada, some o resto deste cartão, a Memória da IA, o Falar, o Uso da IA, o Resumo, as Rondas e a Conversa
@@ -435,7 +442,7 @@
     const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas. O conector MCP e a Tela cheia funcionam sem ela.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
-    return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${st}
+    return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}${selQuem}
       ${L.length ? `<div class="campo">${rotulo('f-ia', 'chat', 'Para conversar')}<select id="f-ia" class="inp" data-ia-ent aria-label="IA para conversar">
         <option value=""${sel ? '' : ' selected'}>Padrão do Home Assistant</option>${opts(sel)}</select></div>
       <div class="campo">${rotulo('f-ia-pesquisa', 'globe', 'Para pesquisar na internet')}<select id="f-ia-pesquisa" class="inp" data-ia-pesq aria-label="IA para pesquisar na internet">
@@ -457,7 +464,7 @@
         <li>Toque em <b>Criar chave de API</b> e escolha um projeto (ou crie um).</li>
         <li>Para o Google não usar os textos e ter a busca com fonte, ligue o faturamento do projeto em ${site('https://aistudio.google.com/billing', 'Billing')}.</li>
         <li>Copie a chave (começa com AIza), cole aqui e toque em <b>Salvar e testar</b>.</li></ol></div>` },
-    claude: { nome: 'Claude', ic: 'spark', lead: 'Os apps usam o Claude por aqui, sem receber a chave. As mensagens vão para a Anthropic.',
+    claude: { nome: 'Claude', ic: 'spark', lead: 'Os apps usam o Claude por aqui, sem receber a chave, e a Conversa também, com o Claude direto. As mensagens vão para a Anthropic.',
       nota: 'A API do Claude é cobrada à parte da assinatura do claude.ai. Ponha um limite de gasto no Console.',
       passos: () => `<div class="yt-saiba"><ol>
         <li>Entre no ${site('https://platform.claude.com/', 'Claude Console')} (a conta é separada da do claude.ai).</li>
@@ -1241,7 +1248,8 @@
 
   /* ---------- Configurações › Integrações › Uso da IA: as chamadas da IA do WhatsApp e da conversa da tela (tokens estimados), no
      padrão dos outros apps (0.15.0): Hoje, 7 dias e Este mês; uma barra por dia (tocar mostra o dia); os tipos; Últimas chamadas recolhidas */
-  const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo' };
+  const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo',
+    'conversa:claude': 'Conversa (Claude direto)', 'whatsapp:claude': 'WhatsApp (Claude direto)' };  // 1.132.0
   // 1.131.0: os apps que usam a central daqui: «EconomIA: comparar pelo sentido», «InventarIA: busca com fonte», «GerencIA: IA direta (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
   function nomeUso(k) {
@@ -2156,9 +2164,14 @@
         ? `<div class="ch-desfazer"><button class="btn out" data-a="ch-desfazer">${ic('voltar', 'ic-s')}Desfazer</button></div>` : '';
       const sim = k => k === M.length - 1 && M[k].confirmar && !c.enviando
         ? `<div class="ch-sim"><button class="btn out" data-a="ch-resp" data-v="Não">${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="ch-resp" data-v="Sim">${ic('check', 'ic-s')}Sim</button></div>` : '';
+      // 1.132.0: as fontes da busca na web do Claude direto: o nome de cada site, num link que abre fora
+      const fontes = m => {
+        const L = (m.fontes || []).filter(x => /^https?:\/\//.test(String(x.url || '')));
+        return L.length ? `<div class="ch-fontes">${ic('globe', 'ic-s')}${L.map(x => site(esc(x.url), esc(x.titulo || x.url))).join('')}</div>` : '';
+      };
       // 1.99.0: as miniaturas de todas as fotos da mensagem
       const minis = m => (m.minis || (m.mini ? [m.mini] : [])).map(x => `<img class="ch-mini" src="${esc(x)}" alt="" width="40" height="40" loading="lazy" decoding="async">`).join('');
-      corpo = M.map((m, k) => `<div class="ch-msg ${m.papel === 'ia' ? 'ia' : 'eu'}${m.ronda ? ' ronda' : ''}"><div class="ch-bolha">${m.anexo ? `<span class="ch-anexo">${minis(m) || ic('clip', 'ic-s')}${esc(m.anexo)}</span>` : ''}${m.texto ? (m.papel === 'ia' ? formatar(m.texto) : `<p>${esc(m.texto)}</p>`) : ''}</div>${sim(k)}${desfazer(m, k)}${outrosApps(m, k)}${abrirApp(m)}${leuArquivo(m, k)}${m.app ? `<small class="ch-app">${esc(m.app)}</small>` : ''}</div>`).join('')
+      corpo = M.map((m, k) => `<div class="ch-msg ${m.papel === 'ia' ? 'ia' : 'eu'}${m.ronda ? ' ronda' : ''}"><div class="ch-bolha">${m.anexo ? `<span class="ch-anexo">${minis(m) || ic('clip', 'ic-s')}${esc(m.anexo)}</span>` : ''}${m.texto ? (m.papel === 'ia' ? formatar(m.texto) : `<p>${esc(m.texto)}</p>`) : ''}</div>${fontes(m)}${sim(k)}${desfazer(m, k)}${outrosApps(m, k)}${abrirApp(m)}${leuArquivo(m, k)}${m.app ? `<small class="ch-app">${esc(m.app)}</small>` : ''}</div>`).join('')
         + (c.enviando ? '<div class="ch-msg ia"><div class="ch-bolha ch-pensando" aria-label="Pensando"><span></span><span></span><span></span><em id="ch-passo">' + esc(c.passo || '') + '</em></div></div>' : '');
     }
     const le = e.apps.some(a => (a.anexos || []).length || (a.guarda || []).length), f = c.fala, ouvindo = f === 'ouvindo' || f === 'abrindo';
@@ -4507,6 +4520,11 @@
     }
     if (el.matches('[data-ch-limite]')) {  // os limites de cada app na central
       await acao('config', { central_limites: { [el.dataset.chLimite]: Number(el.value) } }, 'Limite salvo');
+      return;
+    }
+    if (el.matches('[data-ia-quem]')) {  // 1.132.0: quem responde na Conversa
+      const x = ((S.e.conversa_ia || {}).opcoes || []).find(o => o.id === el.value);
+      await acao('config', { conversa_ia: el.value }, 'Quem responde na Conversa: ' + (x ? x.nome : 'IA do Home Assistant'));
       return;
     }
     if (el.matches('[data-ia-ent]')) {  // 0.16.0: a IA para conversar

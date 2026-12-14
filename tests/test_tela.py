@@ -5435,3 +5435,43 @@ Tela.test_1_131_claude_e_gemini_direto = _central_cartoes
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _claude_na_conversa(self):
+    """1.132.0 (o dono: «Claude direto e Gemini direto»; «tem que ter como configurar os dois»): Integrações › IA, a 390 px:
+    «Quem responde na Conversa» é uma caixa de seleção de verdade, com o Claude direto só com a chave dele; escolhido, o
+    estado diz quem responde; e as fontes da busca na web aparecem em links embaixo da resposta."""
+    from tests import test_central as TC
+    self.publicar_app()
+    self.abrir()
+    self.opcoes()
+    self.pg.wait_for_selector("#ia")
+    self.assertEqual(self.pg.locator("#f-ia-quem").count(), 0, "sem a chave do Claude, sem a escolha")
+    S.salvar_config({"claude_chave": TC.CLAUDE})
+    self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+    self.pg.wait_for_selector("#f-ia-quem")
+    self.assertEqual(self.pg.locator("select#f-ia-quem.inp").count(), 1, "uma caixa de seleção de verdade (o selectsheet)")
+    self.assertEqual(self.texto('label[for="f-ia-quem"]'), "Quem responde na Conversa")
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ia-quem option", "os => os.map(o => o.textContent.trim())"),
+                     ["IA do Home Assistant", "Claude direto"])
+    self.pg.select_option("#f-ia-quem", "claude")
+    self.aviso("Quem responde na Conversa: Claude direto")
+    self.assertEqual(S.ler_config()["conversa_ia"], "claude")
+    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Claude direto')")
+    self.assertIn("Se falhar, a mensagem vai pela IA do Home Assistant.", self.texto("#ia .status"))
+    self.assertIn("a Conversa também, com o Claude direto", self.texto("#ch-claude .lead"))
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    self.assertNotIn(TC.CLAUDE, self.pg.content(), "a chave nunca volta para a tela")
+    self.pg.locator("#ia").screenshot(path=_yt_print("correria-ia-quem-responde.png"))
+    # as fontes da busca na web, embaixo da resposta, em links que abrem fora
+    S._gravar_tela("_", [{"papel": "eu", "texto": "Quanto está o pão na Padaria Exemplo?", "em": S.agora_iso()},
+                         {"papel": "ia", "texto": "Está R$ 10,00.", "em": S.agora_iso(), "app": "CorrerIA",
+                          "fontes": [{"titulo": "Padaria Exemplo", "url": "https://padaria-exemplo.com.br/pao"}, {"titulo": "ruim", "url": "javascript:alert(1)"}]}])
+    self.pg.goto(self.url)
+    self.pg.wait_for_selector(".ch-fontes a")
+    self.assertEqual(self.pg.eval_on_selector_all(".ch-fontes a", "els => els.map(a => [a.textContent, a.href, a.target])"),
+                     [["Padaria Exemplo", "https://padaria-exemplo.com.br/pao", "_blank"]])
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+
+
+Tela.test_1_132_claude_direto_na_conversa = _claude_na_conversa

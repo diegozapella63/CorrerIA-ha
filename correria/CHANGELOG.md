@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.132.0
+
+- **Quem responde na Conversa** (Configurações › Integrações › IA): com a chave do Claude, escolha entre a **IA do Home Assistant** (como antes) e o **Claude direto**. Vale para a Conversa e para o WhatsApp. Se o Claude falhar, aquela mensagem vai pela IA do Home Assistant.
+- Com o Claude direto, a Conversa chama as ferramentas dos apps do jeito do Claude: ele procura a ferramenta que precisa entre todas, lê o que precisa e responde. Mudar algo continua esperando o **Sim**.
+- Na Conversa da tela, o Claude direto pesquisa na internet quando a pergunta pede (até 3 buscas por mensagem) e as fontes aparecem em links embaixo da resposta. No WhatsApp, não.
+- **Uso da IA**: «Conversa (Claude direto)» e «WhatsApp (Claude direto)», com os tokens, o cache, as buscas e o custo estimado.
+
 ## 1.131.0
 
 - **Claude e Gemini direto** (Configurações › Integrações, depois do Uso da IA): um cartão para a chave de cada um, com **Salvar e testar**, os passos com os links e a escolha do modelo (Gemini 3.8 Flash ou Gemini 4 Carbon; Claude Opus 5.5, Sonnet 5.5 ou Haiku 5.5, com o preço). Só o fim da chave aparece.
