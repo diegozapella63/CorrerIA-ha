@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.124.0
+
+- **Gráficos da casa**, no fim dos **Gráficos**, com os números que cada app manda: a **Saúde da casa** (uma nota de 0 a 100, quantos números pedem atenção em cada app e quais), a **Carga por pessoa** (quem fez o quê na CronologIA, no ResolvIA e no OdisseIA), **O que piorou no mês** (o mês que fechou contra o anterior), o **Orçamento × realizado** (mercado, farmácia e combustível do mês contra a média dos 3 meses, pelo GerencIA) e **O que acaba em 14 dias** (as contas, os consumíveis e o dia em que o caixa fica negativo).
+- Cada gráfico diz numa frase se está bom ou ruim e tem o **Abrir** do app onde agir. O app que ainda não manda os números aparece com o porquê: «O InventarIA ainda não manda os números (atualize-o)».
+- **Análises na Conversa**: peça «faz uma análise da casa», «como estamos?», «o que piorou?» ou «resumo do mês». A IA lê os números de todos os apps de uma vez, com os gráficos de cada um, e responde com eles: o que está bom, o que está ruim e onde agir. Duas perguntas prontas novas, em **Editar perguntas**.
+- A **Saúde da casa** também é um quadro pronto, para a Tela cheia (**Quadros › Novo quadro**).
+- Só entram os apps ligados ao CorrerIA e o que está ligado em cada um. Um app com a IA desligada fica de fora da Conversa (nos gráficos, fica). Os números de cada app ficam guardados por 10 minutos.
+- Correção: os **Últimos envios** do Gemini Notebook não fecham mais sozinhos quando a tela muda de largura.
+
 ## 1.123.0
 
 - **Gemini Notebook** (novo, em **Configurações › Integrações**, desligado de início): o CorrerIA manda para um notebook seu no notebook.google.com o **Resumo do mês** (no dia 1, às 6 h, uma fonte «Casa — novembro de 2026» com o mês que passou nos apps ligados), o que você pede na Conversa («guarda isso no notebook») e o que você manda ao notebook dentro de cada app (o MemorIA primeiro).

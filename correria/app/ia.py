@@ -67,11 +67,12 @@ def _agora_txt(agora):
     return f"{DIAS[agora.weekday()]}, {agora:%d/%m/%Y %H:%M}"
 
 
-def cortado(res):
-    """1.9.0: um resultado grande demais vai cortado, e a IA sabe (antes ela respondia como se tivesse visto tudo)."""
-    if len(res) <= MAX_RESULTADO:
+def cortado(res, limite=MAX_RESULTADO):
+    """1.9.0: um resultado grande demais vai cortado, e a IA sabe (antes ela respondia como se tivesse visto tudo). 1.124.0: a
+    ferramenta pode dizer o limite dela (max_resultado: os 20 KB dos indicadores da casa)."""
+    if len(res) <= limite:
         return res
-    return (res[:MAX_RESULTADO] + f"\n… (cortado aqui: o resultado tinha {len(res)} letras e só as primeiras {MAX_RESULTADO} "
+    return (res[:limite] + f"\n… (cortado aqui: o resultado tinha {len(res)} letras e só as primeiras {limite} "
             "couberam; para ver o resto, chame de novo com um filtro ou um limite menor)")
 
 
@@ -494,7 +495,7 @@ class Agente:
                     usou_arquivo = usou_arquivo or bool(marca and not erro)
                     if f["app"]["nome"] not in usados:
                         usados.append(f["app"]["nome"])
-                    resultados.append(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → {'ERRO: ' if erro else ''}{cortado(res)}")
+                    resultados.append(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → {'ERRO: ' if erro else ''}{cortado(res, f.get("max_resultado") or MAX_RESULTADO)}")
                 # 1.9.0: as leituras além das 4 voltam como não feitas, para a IA pedir de novo (antes sumiam)
                 for f, c in todas_ler[MAX_CHAMADAS:]:
                     args = c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {}

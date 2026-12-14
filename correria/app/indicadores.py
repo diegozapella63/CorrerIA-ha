@@ -1,0 +1,416 @@
+"""1.124.0 (o dono: «Gostei de todas as sugestões, faça todas»; «no CorrerIA a conversa precisa ter o contexto dos
+gráficos para me gerar análises quando eu pedir uma análise»): os indicadores de todos os apps de uma vez.
+
+Cada app tem a ferramenta `indicadores` (só lê): {app, em, itens[{id, titulo, valor, unidade, sinal, detalhe}], mensal[{mes,
+<id>: n}], pessoas?{nome: {<id>: n}}} e, com graficos: true, graficos[{id, titulo, pergunta, sinal, serie}]. Aqui:
+- `Indicadores.todos` pergunta a todos os apps ligados que têm a ferramenta (com o recurso dela e o Usar IA do app
+  ligados), de uma vez, e guarda a resposta de cada um por 10 minutos; o app sem a ferramenta (uma versão de antes) fica
+  em `faltam`, com o porquê, sem erro;
+- `Indicadores.para_ia` junta tudo num JSON curto (até 20 KB) para a Conversa analisar (a ferramenta indicadores_da_casa);
+- `graficos_da_casa` monta, dos mesmos números, os gráficos da casa da tela Gráficos: a Saúde da casa, a Carga por pessoa,
+  O que piorou no mês, o Orçamento × realizado e O que acaba nos próximos 14 dias.
+Só números e os nomes das pessoas que já estão nos apps; nenhum texto livre além dos títulos e detalhes que o app manda."""
+import json
+import threading
+import time
+from datetime import date
+
+import apps as A
+
+FERRAMENTA = "indicadores"
+CACHE = 600            # 10 minutos
+TIMEOUT = 15
+MAX_IA = 20000         # o JSON da Conversa (bytes)
+MAX_PONTOS = 24
+SINAIS = ("ruim", "bom", "neutro")
+# os números em que mais é melhor (os outros, os problemas: atrasadas, vencidas, esquecidas, parados…, mais é pior)
+MELHOR_MAIOR = {"feito_esperado", "doses_no_horario", "poupanca_pct", "saldo_previsto_mes", "bens_valor_hoje", "bens_12_meses",
+                "amados", "feitas_30_dias", "pontos_30_dias", "concluidas_semana", "edicoes", "edicoes_semana", "checks_feitos"}
+# os que não são bons nem ruins por si (o tamanho da fila, o valor dos bens, que cai com o tempo, quem fez mais): não entram
+# no O que piorou
+NEUTROS = {"fila", "em_andamento", "renda", "bens_valor_hoje", "bens_12_meses", "amados", "odiados", "garantias_90_dias",
+           "feitas_30_dias", "pontos_30_dias", "criadas_semana", "folhas_novas"}
+GASTOS = (("mercado", "Mercado"), ("farmacia", "Farmácia"), ("combustivel", "Combustível"))
+TITULOS = {"feitas_30_dias": "Feitas em 30 dias", "pontos_30_dias": "Pontos em 30 dias", "fila": "Na fila", "em_andamento": "Em andamento",
+           "parados": "Parados", "doses_no_horario": "Doses no horário", "doses_esquecidas": "Doses esquecidas",
+           "doses_atrasadas": "Doses atrasadas", "feito_esperado": "Feito × esperado", "mercado": "Mercado", "farmacia": "Farmácia",
+           "combustivel": "Combustível", "poupanca_pct": "Quanto sobrou", "renda_comprometida_pct": "Renda comprometida",
+           "cartao_uso_pct": "Uso do limite do cartão", "fila_mes": "A fila no mês", "consumiveis_acabaram": "Consumíveis que acabaram",
+           "pendentes": "Pendentes", "atrasados": "Atrasadas", "concluidas_semana": "Concluídas na semana", "edicoes": "Edições",
+           "edicoes_semana": "Edições na semana", "edicoes_4_semanas": "Edições em 4 semanas", "checks_feitos": "Itens marcados"}
+MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
+
+
+FEMININOS = ("cronologia",)  # a CronologIA; os outros, o GerencIA, o InventarIA…
+
+
+def o_app(a, maiuscula=False):
+    """«o GerencIA», «a CronologIA» (a, um app {app, nome})."""
+    art = "a" if a["app"] in FEMININOS else "o"
+    return f"{art.upper() if maiuscula else art} {a['nome']}"
+
+
+def no_app(a):
+    return f"{'na' if a['app'] in FEMININOS else 'no'} {a['nome']}"
+
+
+class ErroFormato(A.ErroApp):
+    """O app respondeu, mas não no formato do contrato (a tela diz isso, não «não respondeu»)."""
+
+
+def _num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _txt(v, n=160):
+    return str(v)[:n] if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
+
+
+def _id(v):
+    t = _txt(v, 40)
+    return t if t and all(c.isalnum() or c == "_" for c in t) else ""
+
+
+def titulo_de(i, itens=()):
+    for x in itens:
+        if x["id"] == i:
+            return x["titulo"]
+    return TITULOS.get(i) or i.replace("_", " ").capitalize()
+
+
+def limpar(r, app):
+    """A resposta do app, só no formato do contrato (o que vier fora dele fica de fora)."""
+    if not isinstance(r, dict):
+        return None
+    itens = []
+    for x in r.get("itens") or []:
+        if not isinstance(x, dict) or not _id(x.get("id")):
+            continue
+        itens.append({"id": _id(x["id"]), "titulo": _txt(x.get("titulo"), 80) or titulo_de(_id(x["id"])), "valor": _num(x.get("valor")),
+                      "unidade": _txt(x.get("unidade"), 20), "sinal": x.get("sinal") if x.get("sinal") in SINAIS else "neutro",
+                      "detalhe": _txt(x.get("detalhe"), 200)})
+    mensal = []
+    for m in (r.get("mensal") or [])[-12:]:
+        if isinstance(m, dict) and isinstance(m.get("mes"), str) and len(m["mes"]) == 7:
+            mensal.append({"mes": m["mes"], **({"parcial": True} if m.get("parcial") is True else {}),
+                           **{_id(k): v for k, v in m.items() if _id(k) and _num(v) is not None}})
+    pessoas = {}
+    if isinstance(r.get("pessoas"), dict):
+        for nome, v in list(r["pessoas"].items())[:12]:
+            if isinstance(v, dict) and _txt(nome, 40):
+                nums = {_id(k): n for k, n in v.items() if _id(k) and _num(n) is not None}
+                if nums:
+                    pessoas[_txt(nome, 40)] = nums
+    graficos = []
+    for g in r.get("graficos") or []:
+        if isinstance(g, dict) and _id(g.get("id")) and isinstance(g.get("serie"), list):
+            graficos.append({"id": _id(g["id"]), "titulo": _txt(g.get("titulo"), 80), "pergunta": _txt(g.get("pergunta"), 240),
+                             "sinal": g.get("sinal") if g.get("sinal") in SINAIS else "neutro", "serie": g["serie"][-MAX_PONTOS:]})
+    out = {"app": app["app"], "nome": app["nome"], "em": _txt(r.get("em"), 10), "itens": itens, "mensal": mensal}
+    if pessoas:
+        out["pessoas"] = pessoas
+    if graficos:
+        out["graficos"] = graficos
+    if isinstance(r.get("saldo_previsto"), dict):  # o GerencIA: o saldo em caixa de cada um dos próximos 14 dias
+        dias = [d for d in r["saldo_previsto"].get("dias") or [] if isinstance(d, dict) and _num(d.get("saldo")) is not None]
+        out["saldo_previsto"] = [{"dia": _txt(d.get("dia"), 10), "saldo": d["saldo"]} for d in dias[:15]]
+    return out
+
+
+class Indicadores:
+    def __init__(self, apps, log, agora=time.time, cache=CACHE, timeout=TIMEOUT):
+        self._apps, self.log, self.agora, self.cache, self.timeout = apps, log, agora, cache, timeout
+        self._guardado = {}  # app -> (quando, com_graficos, resposta limpa)
+        self.trava = threading.Lock()
+
+    @property
+    def apps(self):
+        return self._apps() if callable(self._apps) else self._apps
+
+    def fontes(self, para_ia=False):
+        """([os apps com a ferramenta], [{app, nome, porque} dos que não dão os números]). para_ia: sem os apps com o Usar IA
+        desligado (a Conversa não vê os números deles; a tela, sim)."""
+        com, faltam = [], []
+        for a in self.apps.lista():
+            if para_ia and not A.recurso_ligado([a], f"{a['app']}.ia"):
+                continue
+            if not a.get("ferramentas"):
+                faltam.append({"app": a["app"], "nome": a["nome"], "velho": True,
+                               "porque": f"{o_app(a, True)} ainda não manda os números (atualize-{o_app(a)[0]})."})
+                continue
+            try:
+                lista = self.apps.ferramentas(a)["ferramentas"]
+            except A.ErroApp:
+                faltam.append({"app": a["app"], "nome": a["nome"], "porque": f"{o_app(a, True)} não respondeu agora."})
+                continue
+            f = next((x for x in lista if x["nome"] == FERRAMENTA), None)
+            if f is None:
+                faltam.append({"app": a["app"], "nome": a["nome"], "velho": True,
+                               "porque": f"{o_app(a, True)} ainda não manda os números (atualize-{o_app(a)[0]})."})
+            elif A.recurso_ligado([a], f"{a['app']}.{f['so_com']}" if f.get("so_com") else ""):
+                com.append(a)
+        return com, faltam
+
+    def de(self, a, graficos=False, forcar=False):
+        """A resposta limpa do app (guardada por 10 minutos; a com os gráficos serve para a sem)."""
+        with self.trava:
+            g = self._guardado.get(a["app"])
+        if g and not forcar and self.agora() - g[0] < self.cache and (g[1] or not graficos):
+            return g[2]
+        txt = self.apps.usar(a, FERRAMENTA, {"graficos": True} if graficos else {}, {}, "CorrerIA", timeout=self.timeout)
+        try:
+            r = limpar(json.loads(txt), a)
+        except ValueError:
+            r = None
+        if r is None:
+            raise ErroFormato(f"{o_app(a, True)} mandou os números num formato que não conheço.")
+        with self.trava:
+            self._guardado[a["app"]] = (self.agora(), graficos, r)
+        return r
+
+    def todos(self, graficos=False, forcar=False, para_ia=False):
+        """{em, apps: [as respostas], faltam: [{app, nome, porque}]}, os apps de uma vez."""
+        com, faltam = self.fontes(para_ia)
+        res, erros = {}, {}
+
+        def pedir(a):
+            try:
+                res[a["app"]] = self.de(a, graficos, forcar)
+            except Exception as e:  # noqa: BLE001 (o app fora do ar fica de fora, com o porquê)
+                erros[a["app"]] = e
+                self.log(f"Indicadores: {a['nome']} não respondeu ({e})")
+        ts = [threading.Thread(target=pedir, args=(a,), daemon=True) for a in com]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(self.timeout + 5)
+        for a in com:
+            if a["app"] not in res:
+                e = erros.get(a["app"])
+                faltam.append({"app": a["app"], "nome": a["nome"],
+                               "porque": str(e) if isinstance(e, ErroFormato) else f"{o_app(a, True)} não respondeu agora."})
+        return {"em": date.today().isoformat(), "apps": [res[a["app"]] for a in com if a["app"] in res], "faltam": faltam}
+
+    def para_ia(self):
+        """O JSON da ferramenta indicadores_da_casa: os números de cada app, os gráficos deles e os da casa, até 20 KB."""
+        t = self.todos(graficos=True, para_ia=True)
+        casa = graficos_da_casa(t["apps"])
+        out = {"em": t["em"], "como_ler": "sinal: ruim, bom ou neutro (quem diz é o app). Cite os números e diga o que está bom ou "
+                                         "ruim; o que fazer, no app de cada um.",
+               "casa": [{k: g[k] for k in ("id", "titulo", "sinal", "frase", "linhas") if k in g} for g in casa],
+               "apps": t["apps"], "sem_os_numeros": [f["porque"] for f in t["faltam"]]}
+        return compactar(out)
+
+
+def compactar(out, limite=MAX_IA):
+    """Corta até caber: primeiro as séries dos gráficos dos apps (as mais longas pela metade), depois os meses, depois os
+    gráficos dos apps inteiros."""
+    def tam():
+        return len(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode())
+    for corte in (12, 6, 3):
+        if tam() <= limite:
+            break
+        for a in out["apps"]:
+            for g in a.get("graficos") or []:
+                g["serie"] = g["serie"][-corte:]
+            a["mensal"] = a["mensal"][-max(corte, 3):]
+    if tam() > limite:
+        for a in out["apps"]:
+            a.pop("graficos", None)
+    if tam() > limite:
+        for a in out["apps"]:
+            a.pop("mensal", None)
+    return out
+
+
+# ---------------------------------------------------------------- os gráficos da casa (a tela Gráficos e a Conversa)
+
+def _mes_nome(m):
+    try:
+        return MESES[int(m[5:7]) - 1]
+    except (ValueError, IndexError):
+        return m
+
+
+def _fmt(v, unidade=""):
+    if v is None:
+        return "—"
+    if unidade == "R$":
+        s = f"{abs(v):,.0f}".replace(",", ".")
+        return f"{'−' if v < 0 else ''}R$ {s}"
+    n = f"{v:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".").removesuffix(",0")
+    return f"{n}%" if unidade == "%" else n
+
+
+def saude(apps_):
+    """0 a 100: a parte dos números de agora que não estão ruins; por app, quantos ruins; os 3 piores (os ruins)."""
+    todos = [(a, x) for a in apps_ for x in a["itens"]]
+    if not todos:
+        return None
+    ruins = [(a, x) for a, x in todos if x["sinal"] == "ruim"]
+    nota = round(100 * (len(todos) - len(ruins)) / len(todos))
+    sinal = "bom" if nota >= 80 else "ruim" if nota < 60 else "neutro"
+    por_app = [{"app": a["app"], "nome": a["nome"], "ruins": sum(1 for x in a["itens"] if x["sinal"] == "ruim"), "total": len(a["itens"])}
+               for a in apps_ if a["itens"]]
+    conta = {p["app"]: p["ruins"] for p in por_app}
+    ruins.sort(key=lambda r: -conta[r[0]["app"]])  # os do app com mais primeiro (a ordem do app fica)
+    piores = [{"app": a["app"], "nome": a["nome"], "titulo": x["titulo"], "valor": _fmt(x["valor"], x["unidade"]), "detalhe": x["detalhe"]}
+              for a, x in ruins[:3]]
+    n = len(ruins)
+    if not n:
+        frase = f"A casa está em {nota} de 100: nada pede atenção agora."
+    else:
+        pior, k = ruins[0][0], conta[ruins[0][0]["app"]]
+        onde = no_app(pior) if n == 1 else f"todos {no_app(pior)}" if k == n else f"{k} {no_app(pior)}"
+        frase = f"A casa está em {nota} de 100: {n} {'número pede' if n == 1 else 'números pedem'} atenção, {onde}."
+    return {"id": "saude_da_casa", "titulo": "Saúde da casa", "nota": nota, "sinal": sinal, "frase": frase, "apps": por_app,
+            "linhas": piores, **({"abrir": piores[0]["app"]} if piores else {})}
+
+
+def carga(apps_):
+    """Quem faz o quê, das pessoas que os apps mandam (a CronologIA, o ResolvIA, o OdisseIA…): por pessoa, os números de cada app."""
+    pessoas = {}
+    for a in apps_:
+        for nome, nums in (a.get("pessoas") or {}).items():
+            for i, n in nums.items():
+                pessoas.setdefault(nome, []).append({"app": a["app"], "nome": a["nome"], "id": i, "titulo": titulo_de(i, a["itens"]), "valor": n})
+    if not pessoas:
+        return None
+    feitas = {nome: sum(x["valor"] for x in xs if x["id"] == "feitas_30_dias") for nome, xs in pessoas.items()}
+    total = sum(feitas.values())
+    frase, sinal = "Quem faz o quê nos apps da casa.", "neutro"
+    if total > 0 and len(feitas) > 1:
+        quem = max(feitas, key=feitas.get)
+        pct = round(100 * feitas[quem] / total)
+        if pct >= 70:
+            frase, sinal = f"{quem} fez {pct}% do que foi feito em 30 dias: dá para dividir melhor.", "ruim"
+        else:
+            frase, sinal = f"O que foi feito em 30 dias está dividido: quem mais fez, {quem}, ficou com {pct}%.", "bom"
+    return {"id": "carga_por_pessoa", "titulo": "Carga por pessoa", "sinal": sinal, "frase": frase,
+            "pessoas": [{"nome": n, "numeros": xs} for n, xs in sorted(pessoas.items(), key=lambda p: -sum(x["valor"] for x in p[1]))]}
+
+
+def _meses_fechados(mensal):
+    ms = [m for m in mensal if not m.get("parcial")]
+    return ms[-2:] if len(ms) >= 2 else None
+
+
+def piorou(apps_):
+    """O que ficou pior no último mês fechado contra o anterior (pelo menos 10% e 1 a mais ou a menos)."""
+    linhas, com_meses = [], False
+    for a in apps_:
+        dois = _meses_fechados(a["mensal"])
+        if not dois:
+            continue
+        com_meses = True
+        antes, agora = dois
+        for i, v in agora.items():
+            if i in ("mes", "parcial") or i in NEUTROS or i in dict(GASTOS) or _num(antes.get(i)) is None:
+                continue
+            ant, un = antes[i], next((x["unidade"] for x in a["itens"] if x["id"] == i), "")
+            mudou = v - ant
+            pct = un == "%" or i.endswith("_pct") or i == "feito_esperado"
+            if abs(mudou) < (5 if pct else max(1, 0.1 * abs(ant))):  # 5 pontos num %; senão, 10% e pelo menos 1
+                continue
+            if (mudou < 0) if i in MELHOR_MAIOR else (mudou > 0):
+                un = un or ("%" if pct else "")
+                linhas.append({"app": a["app"], "nome": a["nome"], "id": i, "titulo": titulo_de(i, a["itens"]),
+                               "antes": _fmt(ant, un), "agora": _fmt(v, un), "mes": _mes_nome(agora["mes"])})
+    if not com_meses:
+        return None
+    frase = ("Nada piorou no último mês contra o anterior." if not linhas else
+             f"{len(linhas)} {'número piorou' if len(linhas) == 1 else 'números pioraram'} em {linhas[0]['mes']} contra o mês anterior.")
+    return {"id": "o_que_piorou", "titulo": "O que piorou no mês", "sinal": "ruim" if linhas else "bom", "frase": frase,
+            "linhas": linhas[:8], **({"abrir": linhas[0]["app"]} if linhas else {})}
+
+
+def orcamento(apps_):
+    """Os gastos do mercado, da farmácia e do combustível (o GerencIA): o mês de agora (até hoje) contra a média dos 3 meses
+    fechados de antes, o que a casa costuma gastar. Outro app com os mesmos números no mensal (o EconomIA) entra ao lado."""
+    g = next((a for a in apps_ if a["app"] == "gerencia"), None)
+    if not g or not g["mensal"]:
+        return None
+    atual = g["mensal"][-1]
+    fechados = [m for m in g["mensal"][:-1] if not m.get("parcial")][-3:]
+    linhas = []
+    for i, nome in GASTOS:
+        base = [m[i] for m in fechados if _num(m.get(i)) is not None]
+        v = _num(atual.get(i))
+        if v is None or not base:
+            continue
+        media = sum(base) / len(base)
+        outros = [{"nome": a["nome"], "valor": _fmt(a["mensal"][-1].get(i), "R$")} for a in apps_
+                  if a is not g and a["mensal"] and _num(a["mensal"][-1].get(i)) is not None]
+        linhas.append({"id": i, "titulo": nome, "realizado": round(v), "orcamento": round(media), "texto_realizado": _fmt(v, "R$"),
+                       "texto_orcamento": _fmt(media, "R$"), "acima": v > media * 1.1, **({"outros": outros} if outros else {})})
+    if not linhas:
+        return None
+    acima = [x for x in linhas if x["acima"]]
+    parcial = " até hoje" if atual.get("parcial") else ""
+    frase = (f"{acima[0]['titulo']} já passou da média dos 3 meses{parcial}: {acima[0]['texto_realizado']} de {acima[0]['texto_orcamento']}."
+             if acima else f"Os gastos de {_mes_nome(atual['mes'])}{parcial} estão dentro da média dos 3 meses.")
+    return {"id": "orcamento_realizado", "titulo": "Orçamento × realizado", "sinal": "ruim" if acima else "bom", "frase": frase,
+            "linhas": linhas, "abrir": "gerencia"}
+
+
+def acaba(apps_):
+    """O que acaba ou vence nos próximos 14 dias: os números `*_14_dias` dos apps (as contas da CronologIA, os consumíveis do
+    InventarIA, os prazos do ResolvIA…) e o dia em que o caixa do GerencIA fica negativo."""
+    linhas = []
+    for a in apps_:
+        for x in a["itens"]:
+            if x["id"].endswith("14_dias") and x["valor"]:
+                linhas.append({"app": a["app"], "nome": a["nome"], "titulo": x["titulo"], "valor": _fmt(x["valor"], x["unidade"]),
+                               "detalhe": x["detalhe"], "sinal": x["sinal"]})
+        neg = next((d for d in a.get("saldo_previsto") or [] if d["saldo"] < 0), None)
+        if neg:
+            linhas.append({"app": a["app"], "nome": a["nome"], "titulo": "Caixa negativo", "valor": _fmt(neg["saldo"], "R$"),
+                           "detalhe": f"no dia {neg['dia'][8:10]}/{neg['dia'][5:7]}" if len(neg["dia"]) == 10 else "", "sinal": "ruim"})
+    tem_fonte = any(x["id"].endswith("14_dias") for a in apps_ for x in a["itens"]) or any(a.get("saldo_previsto") for a in apps_)
+    if not tem_fonte:
+        return None
+    frase = (f"{len(linhas)} {'coisa acaba ou vence' if len(linhas) == 1 else 'coisas acabam ou vencem'} nos próximos 14 dias."
+             if linhas else "Nada acaba nem vence nos próximos 14 dias.")
+    return {"id": "acaba_14_dias", "titulo": "O que acaba em 14 dias", "sinal": "ruim" if any(x["sinal"] == "ruim" for x in linhas) else
+            "neutro" if linhas else "bom", "frase": frase, "linhas": linhas[:10], **({"abrir": linhas[0]["app"]} if linhas else {})}
+
+
+CASA = (("saude_da_casa", "Saúde da casa", saude, None, "Os apps ainda não mandaram nenhum número."),
+        ("carga_por_pessoa", "Carga por pessoa", carga, ("cronologia", "resolvia", "odisseia"),
+         "Os apps ainda não dizem quem fez o quê (só com mais de uma pessoa)."),
+        ("o_que_piorou", "O que piorou no mês", piorou, None, "Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico."),
+        ("orcamento_realizado", "Orçamento × realizado", orcamento, ("gerencia",),
+         "Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."),
+        ("acaba_14_dias", "O que acaba em 14 dias", acaba, ("inventario", "cronologia", "resolvia", "gerencia"),
+         "Os apps ainda não mandam o que acaba ou vence nos próximos dias."))
+
+
+def graficos_da_casa(apps_):
+    """Os gráficos que têm dados (para a Conversa e o quadro)."""
+    return [g for g in (c[2](apps_) for c in CASA) if g]
+
+
+def tela(t, links=None):
+    """Os gráficos da casa para a tela Gráficos, na ordem de sempre: os que têm dados e, dos outros, o porquê (o app ainda sem a
+    ferramenta, que não respondeu ou ainda sem dados). Sem nenhum app do gráfico ligado, o gráfico não aparece. links: {app:
+    (o endereço do app no Home Assistant, o nome)}, para o «Abrir o <app>» de cada um."""
+    links = links or {}
+    respondeu = {a["app"] for a in t["apps"]}
+    if not respondeu:  # nenhum app manda os números: um cartão só, com os que precisam de atualização (não cinco iguais); só fora do ar, nada
+        velhos = [f["porque"] for f in t["faltam"] if f.get("velho")]
+        return [{"id": "graficos_da_casa", "titulo": "Gráficos da casa", "sinal": "neutro", "vazio": velhos}] if velhos else []
+    out = []
+    for gid, titulo, fazer, fontes, vazio in CASA:
+        g = fazer(t["apps"])
+        porque = [f["porque"] for f in t["faltam"] if fontes is None or f["app"] in fontes]
+        if not g:
+            veio = respondeu if fontes is None else respondeu & set(fontes)
+            if not porque and not veio:
+                continue
+            g = {"id": gid, "titulo": titulo, "sinal": "neutro", "vazio": ([vazio] if veio else []) + porque}
+        elif porque:
+            g["faltam"] = porque
+        if g.get("abrir") in links:
+            g["link"] = {"href": links[g["abrir"]][0], "texto": f"Abrir {o_app({'app': g['abrir'], 'nome': links[g['abrir']][1]})}"}
+        out.append(g)
+    return out

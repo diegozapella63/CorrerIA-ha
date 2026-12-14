@@ -1579,3 +1579,43 @@ body.yt-amplo .yt-voltar {
 }
 /* o mouse em cima do vídeo não chega aqui (o quadro do YouTube fica com ele): o Voltar fica apagadinho, e acende ao entrar no Ampliar e com o mouse em cima */
 body.yt-amplo .yt-voltar.mostra, body.yt-amplo .yt-voltar:hover, body.yt-amplo .yt-voltar:focus-visible { opacity: 1; }
+
+/* 1.124.0: os gráficos da casa (no fim dos Gráficos): a frase com a bolinha na cor do sinal, a nota da Saúde da casa, as
+   barras de cada app e de cada pessoa, as linhas do que pede atenção, o Orçamento × realizado (a barra do gasto e o traço da
+   média) e o porquê de um gráfico sem números */
+.cg-frase { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.cg-frase i { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--muted); }
+.cg-frase.s-ruim i { background: var(--danger); }
+.cg-frase.s-bom i { background: var(--good); }
+.cg-nota { display: flex; align-items: baseline; gap: 6px; margin: 0 0 12px; }
+.cg-nota b { font: 600 40px/1 var(--font-d); }
+.cg-nota span { color: var(--muted); font-size: 14px; }
+.cg-nota.s-ruim b { color: var(--danger); }
+.cg-nota.s-bom b { color: var(--good); }
+ul.cg-apps, ul.cg-pessoas, ul.cg-lin, ul.cg-orc { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ul.cg-apps > li, ul.cg-pessoas > li, ul.cg-orc > li { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 3px; }
+ul.cg-apps small, ul.cg-pessoas small, ul.cg-orc small { grid-column: 2; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.cg-an, .cg-pn, .cg-on { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cg-bar { display: block; height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
+.cg-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.cg-bar.ok > i { background: var(--good); }
+ul.cg-lin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+ul.cg-apps + ul.cg-lin { margin-top: 14px; }
+.cg-frase + ul.cg-lin, .cg-frase + ul.cg-pessoas, .cg-frase + ul.cg-orc { margin-top: 0; padding-top: 0; border-top: 0; }
+ul.cg-lin > li { display: flex; align-items: center; gap: 12px; }
+.cg-t { flex: 1; min-width: 0; display: grid; }
+.cg-t small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-v { flex: none; font: 600 17px/1.2 var(--font-d); }
+ul.cg-lin > li.ruim .cg-v { color: var(--danger); }
+.cg-ob { position: relative; display: block; height: 10px; border-radius: 999px; background: var(--card-2); }
+.cg-ob > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.cg-ob > u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-2); }
+ul.cg-orc > li.ruim .cg-ob > i { background: var(--danger); }
+ul.cg-orc > li.ruim small { color: var(--danger); }
+.cg-leg { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.cg-leg i { flex: none; width: 2px; height: 14px; background: var(--text-2); }
+.cg-vazio, .cg-falta { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.cg-vazio + .cg-vazio { margin-top: 6px; }
+.cg-falta { margin-top: 12px; font-size: 13px; }
+.cg-vazio .ic-s, .cg-falta .ic-s { flex: none; margin-top: 2px; }
+.cg-abrir { margin-top: 14px; }

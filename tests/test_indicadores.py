@@ -1,0 +1,367 @@
+"""CorrerIA 1.124.0 (o dono: «Gostei de todas as sugestões, faça todas»; «no CorrerIA a conversa precisa ter o contexto dos
+gráficos para me gerar análises quando eu pedir uma análise»): o indicadores.py (os números de todos os apps de uma vez,
+guardados 10 minutos, o que fica de fora e por quê), os cinco gráficos da casa, o JSON da Conversa (até 20 KB), a ferramenta
+correria_indicadores_da_casa, a rota da tela e o quadro Saúde da casa. Apps de mentira; tudo inventado (Ana, Beto, Carla,
+Davi; Banco Sol)."""
+import json
+import os
+import unittest
+from unittest import mock
+
+from tests.base import pasta_temp, porta_livre
+from tests.test_rondas import AppDaRonda, Base as RBase, S, ferr
+import apps as A
+import ia
+import indicadores as I
+import quadro as Q
+
+IND_F = dict(ferr("indicadores"), entrada={"type": "object", "properties": {"graficos": {"type": "boolean"}}, "additionalProperties": False})
+
+
+def gerencia():
+    return {"app": "gerencia", "em": "2026-12-14",
+            "itens": [{"id": "renda_comprometida_pct", "titulo": "Renda comprometida", "valor": 74, "unidade": "%", "sinal": "ruim",
+                       "detalhe": "74% da renda vai para fixos, parcelas e assinaturas"},
+                      {"id": "saldo_previsto_mes", "titulo": "Fim do mês", "valor": -350, "unidade": "R$", "sinal": "ruim",
+                       "detalhe": "vai faltar R$ 350 em dezembro"},
+                      {"id": "cartao_uso_pct", "titulo": "Uso do limite do cartão", "valor": 45, "unidade": "%", "sinal": "bom",
+                       "detalhe": "Banco Sol: 45% do limite"}],
+            "mensal": [{"mes": "2026-09", "renda_comprometida_pct": 60, "poupanca_pct": 15, "mercado": 900, "farmacia": 120, "combustivel": 300},
+                       {"mes": "2026-10", "renda_comprometida_pct": 62, "poupanca_pct": 12, "mercado": 950, "farmacia": 100, "combustivel": 320},
+                       {"mes": "2026-11", "renda_comprometida_pct": 70, "poupanca_pct": 5, "mercado": 1000, "farmacia": 110, "combustivel": 310},
+                       {"mes": "2026-12", "parcial": True, "renda_comprometida_pct": 74, "mercado": 1300, "farmacia": 40, "combustivel": 150}],
+            "categorias": {"mercado": ["Mercado"]},
+            "saldo_previsto": {"atrasado": 0, "dias": [{"dia": "2026-12-14", "saldo": 800}, {"dia": "2026-12-20", "saldo": -120}]},
+            "graficos": [{"id": "renda_comprometida", "titulo": "Renda comprometida", "pergunta": "Quanto da renda vai embora", "sinal": "ruim",
+                          "serie": [{"mes": "2026-11", "pct": 70}, {"mes": "2026-12", "pct": 74}]}]}
+
+
+def cronologia():
+    return {"app": "cronologia", "em": "2026-12-14",
+            "itens": [{"id": "feito_esperado", "titulo": "Feito × esperado", "valor": 80, "unidade": "%", "sinal": "neutro", "detalhe": "40 de 50"},
+                      {"id": "rotinas_atrasadas", "titulo": "Rotinas atrasadas", "valor": 2, "unidade": "itens", "sinal": "ruim", "detalhe": "Regar, Lixo"},
+                      {"id": "contas_14_dias", "titulo": "Contas nos próximos 14 dias", "valor": 3, "unidade": "itens", "sinal": "neutro",
+                       "detalhe": "Luz, Água, Internet"}],
+            "mensal": [{"mes": "2026-10", "feito_esperado": 90, "doses_esquecidas": 1},
+                       {"mes": "2026-11", "feito_esperado": 80, "doses_esquecidas": 4},
+                       {"mes": "2026-12", "parcial": True, "feito_esperado": 85, "doses_esquecidas": 0}],
+            "pessoas": {"Ana": {"feitas_30_dias": 30, "pontos_30_dias": 120}, "Beto": {"feitas_30_dias": 6, "pontos_30_dias": 20}},
+            "graficos": [{"id": "quem_faz", "titulo": "Quem faz", "pergunta": "Quem fez o quê", "sinal": "neutro",
+                          "serie": [{"pessoa": "Ana", "feitas": 30}, {"pessoa": "Beto", "feitas": 6}]}]}
+
+
+def odisseia():
+    return {"app": "odisseia", "em": "2026-12-14",
+            "itens": [{"id": "fila", "titulo": "Na fila", "valor": 12, "unidade": "itens", "sinal": "neutro", "detalhe": "8 filmes, 4 séries"},
+                      {"id": "parados", "titulo": "Parados", "valor": 0, "unidade": "itens", "sinal": "bom", "detalhe": ""}],
+            "mensal": [], "pessoas": {"Carla": {"fila": 4, "em_andamento": 2}, "Davi": {"fila": 3}}}
+
+
+class TestLimpar(unittest.TestCase):
+    def test_so_o_formato_do_contrato(self):
+        app = {"app": "gerencia", "nome": "GerencIA"}
+        self.assertIsNone(I.limpar("texto", app))
+        r = I.limpar({"em": "2026-12-14", "itens": [{"id": "ok_1", "titulo": "Ok", "valor": True, "sinal": "pessimo"}, {"id": "com espaço"}, "x",
+                                                     {"id": "sem_titulo", "valor": 2.5}],
+                      "mensal": [{"mes": "2026-11", "a": 1, "b": "x", "c d": 2}, {"mes": "nov"}, "x"],
+                      "pessoas": {"Ana": {"feitas_30_dias": 3, "nome": "x"}, "Beto": {"nome": "y"}, "Carla": 5},
+                      "graficos": [{"id": "g", "serie": list(range(40)), "sinal": "bom"}, {"id": "sem_serie"}],
+                      "saldo_previsto": {"dias": [{"dia": "2026-12-15", "saldo": 10}, {"dia": "x", "saldo": "?"}]}}, app)
+        self.assertEqual(r["itens"], [{"id": "ok_1", "titulo": "Ok", "valor": None, "unidade": "", "sinal": "neutro", "detalhe": ""},
+                                      {"id": "sem_titulo", "titulo": "Sem titulo", "valor": 2.5, "unidade": "", "sinal": "neutro", "detalhe": ""}])
+        self.assertEqual(r["mensal"], [{"mes": "2026-11", "a": 1}])
+        self.assertEqual(r["pessoas"], {"Ana": {"feitas_30_dias": 3}})
+        self.assertEqual([len(g["serie"]) for g in r["graficos"]], [24], "no máximo 24 pontos")
+        self.assertEqual(r["saldo_previsto"], [{"dia": "2026-12-15", "saldo": 10}])
+        self.assertEqual((r["app"], r["nome"]), ("gerencia", "GerencIA"))
+
+    def test_artigos(self):
+        self.assertEqual(I.o_app({"app": "cronologia", "nome": "CronologIA"}, True), "A CronologIA")
+        self.assertEqual(I.no_app({"app": "gerencia", "nome": "GerencIA"}), "no GerencIA")
+        self.assertEqual((I._fmt(-1234.4, "R$"), I._fmt(7.5, "%"), I._fmt(74.0, "%"), I._fmt(None), I._fmt(1234.56)),
+                         ("−R$ 1.234", "7,5%", "74%", "—", "1.234,6"))
+        self.assertEqual(I._mes_nome("2026-13"), "2026-13")
+
+
+class TestGraficosDaCasa(unittest.TestCase):
+    def apps(self):
+        return [I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"}), I.limpar(cronologia(), {"app": "cronologia", "nome": "CronologIA"}),
+                I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]
+
+    def test_saude_da_casa(self):
+        g = I.saude(self.apps())
+        self.assertEqual((g["nota"], g["sinal"]), (62, "neutro"), "3 ruins de 8")
+        self.assertEqual(g["frase"], "A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.")
+        self.assertEqual([(x["nome"], x["ruins"], x["total"]) for x in g["apps"]], [("GerencIA", 2, 3), ("CronologIA", 1, 3), ("OdisseIA", 0, 2)])
+        self.assertEqual([(x["titulo"], x["valor"]) for x in g["linhas"]], [("Renda comprometida", "74%"), ("Fim do mês", "−R$ 350"), ("Rotinas atrasadas", "2")])
+        self.assertEqual(g["abrir"], "gerencia")
+        bom = I.saude([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})])
+        self.assertEqual((bom["nota"], bom["sinal"], bom["frase"], bom["linhas"]), (100, "bom", "A casa está em 100 de 100: nada pede atenção agora.", []))
+        self.assertNotIn("abrir", bom)
+        self.assertIsNone(I.saude([]))
+        um = I.saude([{"app": "cronologia", "nome": "CronologIA", "itens": [{"id": "x", "titulo": "X", "valor": 1, "unidade": "", "sinal": "ruim", "detalhe": ""}]}])
+        self.assertEqual((um["sinal"], um["frase"]), ("ruim", "A casa está em 0 de 100: 1 número pede atenção, na CronologIA."))
+        so = I.saude([I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"})])
+        self.assertEqual(so["frase"], "A casa está em 33 de 100: 2 números pedem atenção, todos no GerencIA.")
+
+    def test_carga_por_pessoa(self):
+        g = I.carga(self.apps())
+        self.assertEqual(g["sinal"], "ruim")
+        self.assertEqual(g["frase"], "Ana fez 83% do que foi feito em 30 dias: dá para dividir melhor.")
+        self.assertEqual([p["nome"] for p in g["pessoas"]], ["Ana", "Beto", "Carla", "Davi"])
+        self.assertEqual(g["pessoas"][2]["numeros"], [{"app": "odisseia", "nome": "OdisseIA", "id": "fila", "titulo": "Na fila", "valor": 4},
+                                                      {"app": "odisseia", "nome": "OdisseIA", "id": "em_andamento", "titulo": "Em andamento", "valor": 2}])
+        c = cronologia()
+        c["pessoas"]["Beto"]["feitas_30_dias"] = 25
+        g = I.carga([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
+        self.assertEqual((g["sinal"], g["frase"]), ("bom", "O que foi feito em 30 dias está dividido: quem mais fez, Ana, ficou com 55%."))
+        g = I.carga([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})])
+        self.assertEqual((g["sinal"], g["frase"]), ("neutro", "Quem faz o quê nos apps da casa."))
+        self.assertIsNone(I.carga([I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"})]))
+
+    def test_o_que_piorou(self):
+        g = I.piorou(self.apps())
+        self.assertEqual(g["frase"], "4 números pioraram em novembro contra o mês anterior.")
+        self.assertEqual([(x["nome"], x["titulo"], x["antes"], x["agora"]) for x in g["linhas"]],
+                         [("GerencIA", "Renda comprometida", "62%", "70%"), ("GerencIA", "Quanto sobrou", "12%", "5%"),
+                          ("CronologIA", "Feito × esperado", "90%", "80%"), ("CronologIA", "Doses esquecidas", "1", "4")])
+        self.assertEqual((g["sinal"], g["abrir"]), ("ruim", "gerencia"))
+        c = cronologia()
+        c["mensal"][1].update(feito_esperado=88, doses_esquecidas=1)  # menos de 5 pontos; nada mudou
+        g = I.piorou([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
+        self.assertEqual((g["sinal"], g["frase"], g["linhas"]), ("bom", "Nada piorou no último mês contra o anterior.", []))
+        self.assertIsNone(I.piorou([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]), "sem 2 meses fechados")
+
+    def test_orcamento_x_realizado(self):
+        g = I.orcamento(self.apps())
+        self.assertEqual([(x["titulo"], x["texto_realizado"], x["texto_orcamento"], x["acima"]) for x in g["linhas"]],
+                         [("Mercado", "R$ 1.300", "R$ 950", True), ("Farmácia", "R$ 40", "R$ 110", False), ("Combustível", "R$ 150", "R$ 310", False)])
+        self.assertEqual(g["frase"], "Mercado já passou da média dos 3 meses até hoje: R$ 1.300 de R$ 950.")
+        self.assertEqual((g["sinal"], g["abrir"]), ("ruim", "gerencia"))
+        d = gerencia()
+        d["mensal"][-1].update(mercado=500, parcial=False)
+        eco = {"app": "economia", "nome": "EconomIA", "itens": [], "mensal": [{"mes": "2026-12", "mercado": 480}]}
+        g = I.orcamento([I.limpar(d, {"app": "gerencia", "nome": "GerencIA"}), eco])
+        self.assertEqual((g["sinal"], g["frase"]), ("bom", "Os gastos de dezembro estão dentro da média dos 3 meses."))
+        self.assertEqual(g["linhas"][0]["outros"], [{"nome": "EconomIA", "valor": "R$ 480"}])
+        d["mensal"] = [{"mes": "2026-12", "parcial": True, "mercado": 10}]
+        self.assertIsNone(I.orcamento([I.limpar(d, {"app": "gerencia", "nome": "GerencIA"})]), "sem mês fechado")
+        self.assertIsNone(I.orcamento(self.apps()[1:]), "sem o GerencIA")
+
+    def test_o_que_acaba_em_14_dias(self):
+        g = I.acaba(self.apps())
+        self.assertEqual([(x["nome"], x["titulo"], x["valor"], x["detalhe"]) for x in g["linhas"]],
+                         [("GerencIA", "Caixa negativo", "−R$ 120", "no dia 20/12"), ("CronologIA", "Contas nos próximos 14 dias", "3", "Luz, Água, Internet")])
+        self.assertEqual((g["sinal"], g["frase"], g["abrir"]), ("ruim", "2 coisas acabam ou vencem nos próximos 14 dias.", "gerencia"))
+        c = cronologia()
+        c["itens"][2]["valor"] = 0
+        g = I.acaba([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
+        self.assertEqual((g["sinal"], g["frase"]), ("bom", "Nada acaba nem vence nos próximos 14 dias."))
+        c["itens"][2]["valor"] = 1
+        g = I.acaba([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
+        self.assertEqual((g["sinal"], g["frase"]), ("neutro", "1 coisa acaba ou vence nos próximos 14 dias."))
+        self.assertIsNone(I.acaba([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]))
+
+    def test_a_tela_diz_por_que_falta(self):
+        t = {"apps": self.apps()[1:2], "faltam": [{"app": "inventario", "nome": "InventarIA", "porque": "O InventarIA ainda não manda os números (atualize-o)."}]}
+        gs = I.tela(t, {"cronologia": ("/app/a1_cronologia", "CronologIA")})
+        self.assertEqual([g["id"] for g in gs], ["saude_da_casa", "carga_por_pessoa", "o_que_piorou", "acaba_14_dias"], "sem o GerencIA, sem o orçamento")
+        self.assertEqual(gs[0]["faltam"], ["O InventarIA ainda não manda os números (atualize-o)."])
+        self.assertEqual(gs[0]["link"], {"href": "/app/a1_cronologia", "texto": "Abrir a CronologIA"})
+        self.assertEqual(gs[3]["faltam"], ["O InventarIA ainda não manda os números (atualize-o)."])
+        t = {"apps": [], "faltam": [{"app": "inventario", "nome": "InventarIA", "velho": True, "porque": "O InventarIA ainda não manda os números (atualize-o)."},
+                                    {"app": "cronologia", "nome": "CronologIA", "porque": "A CronologIA não respondeu agora."}]}
+        self.assertEqual(I.tela(t), [{"id": "graficos_da_casa", "titulo": "Gráficos da casa", "sinal": "neutro",
+                                      "vazio": ["O InventarIA ainda não manda os números (atualize-o)."]}],
+                         "nenhum app manda os números: um cartão só, com os que precisam de atualização")
+        self.assertEqual(I.tela({"apps": [], "faltam": t["faltam"][1:]}), [], "só fora do ar: nenhum cartão (o Hoje nos apps já diz)")
+        t = {"apps": [I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"})],
+             "faltam": [{"app": "inventario", "nome": "InventarIA", "porque": "O InventarIA ainda não manda os números (atualize-o)."}]}
+        gs = I.tela(t)
+        self.assertEqual([(g["id"], g.get("vazio")) for g in gs], [("saude_da_casa", None), ("o_que_piorou", None), ("orcamento_realizado", None),
+                                                                   ("acaba_14_dias", None)])
+        t["apps"][0]["mensal"] = t["apps"][0]["mensal"][-1:]
+        t["apps"][0].pop("saldo_previsto")
+        gs = I.tela(t)
+        self.assertEqual([(g["id"], g.get("vazio")) for g in gs],
+                         [("saude_da_casa", None), ("o_que_piorou", ["Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico.",
+                                                                     "O InventarIA ainda não manda os números (atualize-o)."]),
+                          ("orcamento_realizado", ["Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."]),
+                          ("acaba_14_dias", ["Os apps ainda não mandam o que acaba ou vence nos próximos dias.",
+                                             "O InventarIA ainda não manda os números (atualize-o)."])])
+        t = {"apps": [I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})], "faltam": []}
+        self.assertEqual([(g["id"], g.get("vazio")) for g in I.tela(t)],
+                         [("saude_da_casa", None), ("carga_por_pessoa", None),
+                          ("o_que_piorou", ["Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico."])])
+        self.assertEqual(I.tela({"apps": [], "faltam": []}), [])
+
+
+class TestIndicadores(unittest.TestCase):
+    def setUp(self):
+        self.share = pasta_temp()
+        self.apps = A.Apps(self.share, print, cache=0)
+        self.t = [1000.0]
+        self.ind = I.Indicadores(self.apps, lambda *a: None, agora=lambda: self.t[0])
+
+    def ligar(self, app, nome, lista, respostas, recursos=None):
+        a = AppDaRonda(nome, lista, respostas)
+        self.addCleanup(a.fechar)
+        a.publicar(self.share, app, recursos=recursos)
+        return a
+
+    def test_todos_de_uma_vez_e_quem_falta(self):
+        g = self.ligar("gerencia", "GerencIA", [IND_F, ferr("resumo")], {"indicadores": gerencia()})
+        self.ligar("cronologia", "CronologIA", [IND_F], {"indicadores": cronologia()})
+        self.ligar("inventario", "InventarIA", [ferr("resumo")], {})
+        self.ligar("memoria", "MemorIA", [IND_F], {"indicadores": "isto não é JSON"})
+        t = self.ind.todos()
+        self.assertEqual([a["app"] for a in t["apps"]], ["cronologia", "gerencia"])
+        self.assertEqual(sorted(f["porque"] for f in t["faltam"]),
+                         ["O InventarIA ainda não manda os números (atualize-o).", "O MemorIA mandou os números num formato que não conheço."])
+        self.assertEqual(g.feitos[-1]["argumentos"], {})
+        self.assertEqual(g.feitos[-1]["cliente"], "CorrerIA")
+        self.ind.todos(graficos=True)
+        self.assertEqual(g.feitos[-1]["argumentos"], {"graficos": True}, "sem os gráficos guardados, pergunta de novo")
+        n = len(g.feitos)
+        self.ind.todos()
+        self.ind.todos(graficos=True)
+        self.assertEqual(len(g.feitos), n, "guardado por 10 minutos (com os gráficos serve para sem)")
+        self.t[0] += I.CACHE + 1
+        self.ind.todos()
+        self.assertEqual(len(g.feitos), n + 1)
+        self.ind.todos(forcar=True)
+        self.assertEqual(len(g.feitos), n + 2)
+
+    def test_o_que_esta_desligado_fica_de_fora(self):
+        self.ligar("gerencia", "GerencIA", [dict(IND_F, so_com="graficos")], {"indicadores": gerencia()}, recursos={"graficos": False})
+        self.ligar("cronologia", "CronologIA", [IND_F], {"indicadores": cronologia()}, recursos={"ia": False})
+        self.ligar("odisseia", "OdisseIA", [IND_F], {"indicadores": odisseia()})
+        t = self.ind.todos()
+        self.assertEqual([a["app"] for a in t["apps"]], ["cronologia", "odisseia"], "o recurso desligado no app: fora")
+        self.assertEqual(t["faltam"], [])
+        j = self.ind.para_ia()
+        self.assertEqual([a["app"] for a in j["apps"]], ["odisseia"], "o Usar IA desligado no app: fora da Conversa, na tela fica")
+
+    def test_o_app_que_nao_responde(self):
+        self.ligar("gerencia", "GerencIA", [IND_F], {"indicadores": gerencia()})
+        self.ligar("cronologia", "CronologIA", [IND_F], {})  # 404 na ferramenta
+        arq = os.path.join(self.share, "gerencia", "correria.json")  # fora do ar: a lista das ferramentas não vem
+        with open(arq, encoding="utf-8") as f:
+            d = json.load(f)
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump(dict(d, url=f"http://127.0.0.1:{porta_livre()}"), f)
+        t = self.ind.todos()
+        self.assertEqual(sorted(f["porque"] for f in t["faltam"]), ["A CronologIA não respondeu agora.", "O GerencIA não respondeu agora."])
+
+    def test_sem_ferramentas_so_a_ia_do_app(self):
+        a = AppDaRonda("ResolvIA", [], {})
+        self.addCleanup(a.fechar)
+        a.publicar(self.share, "resolvia")
+        with open(os.path.join(self.share, "resolvia", "correria.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        d.pop("ferramentas")
+        d["rota"] = "/api/ia"
+        with open(os.path.join(self.share, "resolvia", "correria.json"), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        self.assertEqual(self.ind.todos()["faltam"], [{"app": "resolvia", "nome": "ResolvIA", "velho": True, "porque": "O ResolvIA ainda não manda os números (atualize-o)."}])
+
+    def test_para_ia_cabe_em_20_kb(self):
+        grande = gerencia()
+        grande["graficos"] = [{"id": f"g{i}", "titulo": f"Gráfico {i}", "pergunta": "Uma pergunta comprida " * 8, "sinal": "neutro",
+                               "serie": [{"mes": f"2026-{m:02d}", "valor": 1000 + m, "outro": 2000 + m, "mais": 3000 + m} for m in range(1, 13)] * 2}
+                              for i in range(12)]
+        grande["mensal"] = [dict({"mes": f"2026-{m:02d}"}, **{f"n{k}": k * m for k in range(15)}) for m in range(1, 13)]
+        for app, nome in (("gerencia", "GerencIA"), ("cronologia", "CronologIA"), ("odisseia", "OdisseIA"), ("inventario", "InventarIA"),
+                          ("economia", "EconomIA"), ("resolvia", "ResolvIA"), ("memoria", "MemorIA")):
+            self.ligar(app, nome, [IND_F], {"indicadores": dict(grande, app=app)})
+        j = self.ind.para_ia()
+        txt = json.dumps(j, ensure_ascii=False, separators=(",", ":"))
+        self.assertLessEqual(len(txt.encode()), I.MAX_IA)
+        self.assertEqual(len(j["apps"]), 7)
+        self.assertTrue(all(a["itens"] for a in j["apps"]), "os números de agora ficam sempre")
+        self.assertIn("sinal: ruim, bom ou neutro", j["como_ler"])
+        self.assertEqual(j["casa"][0]["id"], "saude_da_casa")
+        # o pior caso: nem sem os gráficos cabe; sem os meses, cabe
+        j = I.compactar({"apps": [{"itens": [], "mensal": [{"mes": "x", "n": "y" * 50}] * 12, "graficos": [{"serie": ["z" * 300] * 3}]}] * 30}, 4000)
+        self.assertNotIn("mensal", j["apps"][0])
+        self.assertNotIn("graficos", j["apps"][0])
+
+
+class TestNoServidor(RBase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(S.IND._guardado.clear)
+        S.IND._guardado.clear()
+        S._casa_quadro.update(t=0.0, v=None, indo=False)
+
+    def casa_com_numeros(self):
+        self.g = self.ligar("gerencia", "GerencIA", [IND_F, ferr("resumo")], {"indicadores": gerencia()})
+        self.c = self.ligar("cronologia", "CronologIA", [IND_F], {"indicadores": cronologia()})
+        self.ligar("inventario", "InventarIA", [ferr("resumo")], {"resumo": "3 itens."})
+
+    def test_a_ferramenta_da_conversa(self):
+        self.casa_com_numeros()
+        f = next(f for f in S.FERR.todas() if f["id"] == "correria_indicadores_da_casa")
+        for palavra in ("análise", "como estamos", "o que piorou", "resumo do mês"):
+            self.assertIn(palavra, f["descricao"])
+        self.assertEqual((f["grava"], f["max_resultado"]), (False, I.MAX_IA))
+        txt, erro = S.FERR.usar(f, {}, {"id": "u-ana", "nome": "Ana"}, "CorrerIA")
+        self.assertFalse(erro)
+        j = json.loads(txt)
+        self.assertEqual([a["app"] for a in j["apps"]], ["cronologia", "gerencia"])
+        self.assertEqual(j["sem_os_numeros"], ["O InventarIA ainda não manda os números (atualize-o)."])
+        self.assertEqual(self.g.feitos[-1]["argumentos"], {"graficos": True})
+        self.assertLessEqual(len(txt.encode()), I.MAX_IA)
+        self.assertEqual(ia.cortado(txt, f["max_resultado"]), txt, "a Conversa recebe tudo (até 20 KB)")
+        self.assertTrue(ia.cortado("x" * 9000).endswith("chame de novo com um filtro ou um limite menor)"), "as outras, cortadas em 8000")
+        # nenhum app com ferramentas: a ferramenta some (como as outras do CorrerIA)
+        for a in ("gerencia", "cronologia", "inventario"):
+            os.remove(os.path.join(S.SHARE_DIR, a, "correria.json"))
+        S.APPS.lista(forcar=True)
+        self.assertNotIn("correria_indicadores_da_casa", [f["id"] for f in S.FERR.todas()])
+
+    def test_os_graficos_da_casa_na_tela(self):
+        self.casa_com_numeros()
+        with open(os.path.join(S.SHARE_DIR, "gerencia", "correria.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        d["painel"] = "/app/a1b2_gerencia"
+        with open(os.path.join(S.SHARE_DIR, "gerencia", "correria.json"), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        st, r = self.j("/api/casa/graficos")
+        self.assertEqual(st, 200)
+        self.assertEqual([g["id"] for g in r["graficos"]], ["saude_da_casa", "carga_por_pessoa", "o_que_piorou", "orcamento_realizado", "acaba_14_dias"])
+        self.assertEqual(r["graficos"][0]["link"], {"href": "/app/a1b2_gerencia", "texto": "Abrir o GerencIA"})
+        self.assertEqual(r["graficos"][0]["faltam"], ["O InventarIA ainda não manda os números (atualize-o)."])
+        self.assertEqual(self.g.feitos[-1]["argumentos"], {}, "a tela não pede os gráficos dos apps")
+        n = len(self.g.feitos)
+        self.j("/api/casa/graficos")
+        self.assertEqual(len(self.g.feitos), n, "guardado")
+        self.j("/api/casa/graficos?novo=1")
+        self.assertEqual(len(self.g.feitos), n + 1, "o Atualizar pergunta de novo")
+
+    def test_o_quadro_saude_da_casa(self):
+        self.assertIn(("saude", "Saúde da casa"), [(m[0], m[1]) for m in Q.MODELOS])
+        self.assertEqual((Q.VIS["saude"], Q.IC_PAGINA["saude"]), ("lista", "aviso"))
+        linhas = Q._saude(I.saude([I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"})]))
+        self.assertEqual(linhas[0], {"nome": "Nota da casa", "valor": "33 de 100", "destaque": True})
+        self.assertEqual(linhas[1], {"nome": "Renda comprometida · GerencIA", "valor": "74%", "tom": "atrasado", "cartao": {"ic": "aviso"}})
+        self.assertEqual(Q._saude({"nota": 100, "linhas": []}), [{"nome": "Nota da casa", "valor": "100 de 100", "destaque": True},
+                                                                 {"nome": "Nada pede atenção agora", "valor": ""}])
+        self.assertEqual(Q._saude(None), [])
+        self.casa_com_numeros()
+        self.assertIsNone(S.quadro_saude(esperar=False), "a primeira vez busca num fio; o quadro não espera os apps")
+        v = S.quadro_saude(esperar=True)
+        self.assertEqual(v["nota"], 50)
+        self.assertEqual(S.quadro_saude(), v, "guardado")
+        q = S.ler_config()["quadro"]
+        q["listas"].append({"nome": "Saúde da casa", "pronta": "saude", "ligada": True, "sensores": []})
+        self.assertEqual(self.j("/api/config", {"quadro": q})[0], 200)
+        st, r = self.j("/api/agora?novo=1")
+        p = next(p for p in r["paginas"] if p["id"] == "saude")
+        self.assertEqual((p["titulo"], p["linhas"][0]["valor"], p["linhas"][1]["nome"]), ("Saúde da casa", "50 de 100", "Renda comprometida · GerencIA"))
+        self.assertIn({"tipo": "saude", "nome": "Saúde da casa", "sub": "A nota da casa (0 a 100) e os números que pedem atenção em todos os apps.",
+                       "app": "", "disponivel": True, "porque": ""}, S.quadro_modelos())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -835,8 +835,53 @@
     const ps = Array.isArray(l.partes) ? l.partes.filter(x => x && PARTE_IC[x.ic] && x.texto) : [];
     return ps.length ? ps.map(x => `<span class="qd-p">${ic(PARTE_IC[x.ic], 'ic-s')}${esc(x.texto)}</span>`).join('') : esc(l.valor);
   }
+  /* 1.124.0 (o dono: «Gostei de todas as sugestões, faça todas», aos gráficos que trazem o bom e o ruim): os gráficos da casa,
+     no fim dos Gráficos, dos números que cada app manda (a ferramenta indicadores): a Saúde da casa, a Carga por pessoa, O que
+     piorou no mês, o Orçamento × realizado e O que acaba em 14 dias. Cada um com a frase do bom ou do ruim (a bolinha na cor do
+     sinal) e o «Abrir o <app>» onde agir; sem os números, o porquê («O InventarIA ainda não manda os números (atualize-o)»). O
+     servidor guarda 10 minutos; a tela lê de novo a cada 5. A Saúde da casa que está nos quadros não aparece duas vezes. */
+  const CASA_MS = 300000;
+  let casaLendo = false;
+  function carregarCasa(novo) {
+    if (casaLendo) return;
+    casaLendo = true;
+    fetch('api/casa/graficos' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' }).then(ok)
+      .then(r => { S.casaG = r.graficos || []; S.casaEm = Date.now(); })
+      .catch(() => { S.casaG = S.casaG || []; S.casaEm = Date.now(); })
+      .finally(() => { casaLendo = false; if (naAgora()) render(); });
+  }
+  const CASA_IC = { saude_da_casa: 'activity', carga_por_pessoa: 'users', o_que_piorou: 'trending-up', orcamento_realizado: 'wallet', acaba_14_dias: 'hourglass' };
+  const cgFrase = g => (g.frase ? `<p class="cg-frase s-${esc(g.sinal || 'neutro')}"><i aria-hidden="true"></i><span>${esc(g.frase)}</span></p>` : '');
+  const cgBarra = (n, max, cls = '') => `<span class="cg-bar${cls ? ` ${cls}` : ''}" aria-hidden="true"><i style="width:${max > 0 ? Math.max(n > 0 ? 3 : 0, Math.round((n / max) * 100)) : 0}%"></i></span>`;
+  const cgLinha = (x, valor, cls = '') => `<li${cls ? ` class="${cls}"` : ''}><span class="cg-t"><b>${esc(x.titulo)}</b><small>${esc([x.nome, x.detalhe].filter(Boolean).join(' · '))}</small></span><span class="cg-v">${esc(valor)}</span></li>`;
+  const CASA_CORPO = {
+    saude_da_casa: g => `<div class="cg-nota s-${esc(g.sinal)}"><b>${g.nota}</b><span>de 100</span></div>
+      <ul class="cg-apps">${g.apps.map(a => `<li><span class="cg-an">${marcaNome(a.nome)}</span>${cgBarra(a.total - a.ruins, a.total, a.ruins ? '' : 'ok')}<small>${a.ruins ? `${a.ruins} de ${a.total} pedem atenção` : 'tudo bem'}</small></li>`).join('')}</ul>
+      ${g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha(x, x.valor, 'ruim')).join('')}</ul>` : ''}`,
+    carga_por_pessoa: g => {
+      const feitas = p => p.numeros.filter(x => x.id === 'feitas_30_dias').reduce((s, x) => s + x.valor, 0);
+      const max = Math.max(0, ...g.pessoas.map(feitas));
+      return `<ul class="cg-pessoas">${g.pessoas.map(p => `<li><span class="cg-pn">${esc(p.nome)}</span>${max ? cgBarra(feitas(p), max) : ''}<small>${esc(p.numeros.map(x => `${x.valor} ${x.titulo.toLowerCase()}`).join(' · '))}</small></li>`).join('')}</ul>`;
+    },
+    o_que_piorou: g => (g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha({ titulo: x.titulo, nome: x.nome }, `${x.antes} → ${x.agora}`, 'ruim')).join('')}</ul>` : ''),
+    orcamento_realizado: g => {
+      return `<ul class="cg-orc">${g.linhas.map(x => { const max = Math.max(x.realizado, x.orcamento);
+        return `<li class="${x.acima ? 'ruim' : ''}"><span class="cg-on">${esc(x.titulo)}</span><span class="cg-ob" aria-hidden="true"><i style="width:${max ? Math.round((x.realizado / max) * 100) : 0}%"></i><u style="left:${max ? Math.round((x.orcamento / max) * 100) : 0}%"></u></span>
+          <small>${esc(x.texto_realizado)} de ${esc(x.texto_orcamento)}${(x.outros || []).map(o => ` · ${esc(o.nome)}: ${esc(o.valor)}`).join('')}</small></li>`; }).join('')}</ul>
+        <p class="cg-leg"><i aria-hidden="true"></i>o que a casa gasta num mês (a média dos 3 últimos)</p>`;
+    },
+    acaba_14_dias: g => (g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha(x, x.valor, x.sinal === 'ruim' ? 'ruim' : '')).join('')}</ul>` : ''),
+  };
+  function cardCasaG(g) {  // 1.124.0 (o cardCasa é o da Casa nas Configurações)
+    const corpo = g.vazio ? g.vazio.map(v => `<p class="cg-vazio">${ic('info', 'ic-s')}${esc(v)}</p>`).join('') : `${cgFrase(g)}${(CASA_CORPO[g.id] || (() => ''))(g)}`;
+    return `<section class="card ag-casa" id="cg-${esc(g.id)}">${cab(CASA_IC[g.id] || 'chart', esc(g.titulo))}${corpo}
+      ${(g.faltam || []).map(v => `<p class="cg-falta">${ic('info', 'ic-s')}${esc(v)}</p>`).join('')}
+      ${g.link ? `<a class="ag-abrir cg-abrir" data-a="abrir-app" href="${esc(g.link.href)}" target="_top">${esc(g.link.texto)}${ic('chev', 'ic-s')}</a>` : ''}</section>`;
+  }
+  const cardsCasa = A => (S.casaG || []).filter(g => !(g.id === 'saude_da_casa' && A.paginas.some(p => p.id === 'saude'))).map(cardCasaG).join('');
   function telaAgora(e, inicio) {
     if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
+    if (S.casaG === undefined && e.apps.length) { S.casaG = null; carregarCasa(); }  // 1.124.0
     const A = S.ag;
     const topo = inicio ? `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Gráficos')}</h1></div>
         <div class="cab-bts">${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
@@ -844,13 +889,18 @@
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
-    const cards = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
+    const base = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
+    // 1.124.0: os gráficos da casa, no fim; só os porquês (nenhum gráfico com números) não tiram o caminho para os Quadros
+    const cards = base + (e.apps.length && (base || (S.casaG || []).some(g => !g.vazio)) ? cardsCasa(A) : '');
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
     return `${topo}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar ainda. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar ainda.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
       ${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}`;
   }
-  setInterval(() => { if (naAgora() && !document.hidden && Date.now() - (S.agEm || 0) >= AGORA_MS) carregarAgora(); }, 5000);
+  setInterval(() => {
+    if (naAgora() && !document.hidden && Date.now() - (S.agEm || 0) >= AGORA_MS) carregarAgora();
+    if (naAgora() && !document.hidden && S.casaEm && Date.now() - S.casaEm >= CASA_MS) carregarCasa();  // 1.124.0
+  }, 5000);
   /* 1.79.0 (o dono, nos Gráficos: "veja o espaço vazio do lado do energia agora, ali embaixo caberia ainda mais algum card…
      inteligente para saber como montar"): no computador, a .ag-grade é um mosaico. As linhas da grade têm 2 px e cada cartão
      ocupa as linhas da altura dele (com o vão), então o seguinte entra na coluna mais curta, logo embaixo do que acabou. No fim
@@ -1478,6 +1528,9 @@
       <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> do tipo <b>App para computador</b> e cole aqui o ID e a chave secreta.</li></ol></div>`;
   function cardNotebook(e) {
     const n = e.notebook || {}, on = !!n.ligado;
+    // 1.124.0: o aberto de agora, na hora de redesenhar (o toggle chega depois: redesenhar antes dele fechava os Últimos envios)
+    const ult = document.querySelector('#notebook .nb-ult');
+    if (ult) S.nbAberto = ult.open;
     const chave = `<div class="linha-sw" id="nb-chave"><div>${tituloLinha('notebook', 'Usar o Gemini Notebook')}<span>Manda o resumo do mês e o que você pedir para um notebook seu no Google. O que vai fica nos servidores do Google.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="nb-ligar" role="switch" aria-checked="${on}" aria-label="Usar o Gemini Notebook"></button></div>`;
     return `<section class="card" id="notebook">${cab('notebook', 'Gemini Notebook')}${chave}${on ? `<div class="sub-op"><div class="sub-box">${corpoNotebook(n)}</div></div>` : ''}</section>`;
@@ -1932,7 +1985,8 @@
     economia: ['Onde a compra fica mais barata?', 'Tem cupom bom agora?', 'O que está acabando?', 'Quanto vai dar a compra da lista?'],
     casa: ['Quais luzes estão acesas?', 'O que ficou ligado?', 'Tem alguma porta ou janela aberta?', 'Qual é a temperatura da casa?'],
   };
-  const GERAIS = ['Resume o meu dia', 'O que eu tenho para fazer hoje?', 'O que vence nos próximos dias, em todos os apps?'];
+  const GERAIS = ['Resume o meu dia', 'O que eu tenho para fazer hoje?', 'O que vence nos próximos dias, em todos os apps?',
+    'Faz uma análise da casa: como estamos?', 'O que piorou neste mês?'];  // 1.124.0: as análises (os indicadores da casa)
   function perguntasDosApps(e) {
     const ids = e.apps.map(a => a.app).concat(e.casa && e.casa.ligado && e.casa.disponivel ? ['casa'] : []);
     const filas = ids.map(id => (SUGESTOES[id] || []).slice()).filter(f => f.length), out = [];

@@ -137,6 +137,8 @@ MODELOS = (
     # 1.117.0 (o dono, aos quadros com o que entrou nos apps nesta semana: "Sim, faz"): o Salário por hora e as contas da hora
     ("horas", "Horas do mês", "As horas lançadas, a média por dia útil e a previsão do salário.", "gerencia"),
     ("contas_hoje", "Contas de hoje e amanhã", "As contas atrasadas e as que vencem hoje ou amanhã.", "gerencia"),
+    # 1.124.0 (o dono: «Gostei de todas as sugestões, faça todas»): o gráfico da casa que cabe num quadro (o indicadores de cada app)
+    ("saude", "Saúde da casa", "A nota da casa (0 a 100) e os números que pedem atenção em todos os apps.", ""),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.121.0: o recurso do app de que cada quadro pronto depende (o recursos do correria.json): desligado no app, o quadro fica
@@ -223,7 +225,7 @@ VIS = {
     "tarefas": "lista", "atrasadas": "lista", "comece": "lista", "manutencoes": "lista", "contas": "lista", "faturas": "lista",
     "estoque": "lista", "garantias": "lista", "compras": "lista", "lista_compras": "lista", "promocoes": "lista", "cupons": "lista",
     "a_venda": "lista", "fora_padrao": "lista", "beneficios": "lista", "milhas": "lista", "rondas": "lista",
-    "contas_hoje": "lista",
+    "contas_hoje": "lista", "saude": "lista",
     "estreias": "capas", "episodios": "capas", "continuar": "capas", "quero_ver": "capas", "quero_jogar": "capas", "quero_ler": "capas",
     "ar": "cartoes",
 }
@@ -253,7 +255,9 @@ IC_PAGINA = {"clima": "temperatura", "luzes": "luz", "aberturas": "porta", "bate
              "rondas": "tarefa", "gas_hoje": "combustivel", "solar": "calor", "beneficios": "beneficio", "fora_padrao": "aviso",
              "cupons": "beneficio", "comece": "tarefa", "semana": "evento", "quero_jogar": "jogo", "quero_ler": "livro",
              # 1.117.0
-             "horas": "horas", "contas_hoje": "conta"}
+             "horas": "horas", "contas_hoje": "conta",
+             # 1.124.0
+             "saude": "aviso"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
@@ -1403,6 +1407,16 @@ def _rondas(d):
             for x in its][:MAX_SENSORES]
 
 
+def _saude(d):
+    """1.124.0: Saúde da casa: a nota (0 a 100) em destaque e os números ruins de agora (o indicadores.saude do CorrerIA)."""
+    if not isinstance(d, dict) or not isinstance(d.get("nota"), int):
+        return []
+    out = [{"nome": "Nota da casa", "valor": f"{d['nota']} de 100", "destaque": True}]
+    out += [{"nome": f"{x.get('titulo')} · {x.get('nome')}", "valor": str(x.get("valor") or ""), "tom": "atrasado", "cartao": {"ic": "aviso"}}
+            for x in d.get("linhas") or [] if isinstance(x, dict)][:MAX_SENSORES - 1]
+    return out if len(out) > 1 else out + [{"nome": "Nada pede atenção agora", "valor": ""}]
+
+
 def _beneficios(texto):
     """Benefícios: a parte «Benefícios (nome | de onde | o que é | situação):» do gerencia_beneficios (em texto): o que sobra
     de cada um e até quando; o vencido em vermelho."""
@@ -1547,6 +1561,8 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _solar((apps or {}).get("casa:solar"))
     if tipo == "rondas":
         return _rondas((apps or {}).get("correria:rondas"))
+    if tipo == "saude":
+        return _saude((apps or {}).get("correria:saude"))
     apps = apps or {}
     if tipo == "combustivel":
         return _combustivel(apps.get("economia:combustivel"))

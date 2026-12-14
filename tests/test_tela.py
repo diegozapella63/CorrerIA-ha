@@ -3171,10 +3171,11 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         lin = ".ch-ed-lin:not(.ch-ed-modelo) > .ch-ed-txt"
         self.assertEqual(self.pg.locator(lin).evaluate_all('els => els.map(e => e.value)'), G6)
         # 1.10.0: os modelos: as outras perguntas dos apps ligados (aqui só o GerencIA) e as de todos os apps
-        self.assertEqual(self.pg.locator(".ch-ed-modelo > span:first-child").all_inner_texts(), ["Resume o meu dia", "O que eu tenho para fazer hoje?", "O que vence nos próximos dias, em todos os apps?"])
+        self.assertEqual(self.pg.locator(".ch-ed-modelo > span:first-child").all_inner_texts(), ["Resume o meu dia", "O que eu tenho para fazer hoje?", "O que vence nos próximos dias, em todos os apps?",
+                                                                                                "Faz uma análise da casa: como estamos?", "O que piorou neste mês?"])  # 1.124.0: as análises
         self.pg.click('.ch-ed-modelo >> nth=0')
         self.assertEqual(self.pg.locator(lin).evaluate_all('els => els.map(e => e.value)')[-1], "Resume o meu dia", "um toque põe o modelo na lista")
-        self.assertEqual(self.pg.locator(".ch-ed-modelo").count(), 2)
+        self.assertEqual(self.pg.locator(".ch-ed-modelo").count(), 4)  # 1.124.0: + as duas análises
         self.pg.click('[data-a="ch-ed-tirar"] >> nth=6')
         self.pg.click('[data-a="ch-ed-tirar"] >> nth=0')
         self.pg.fill("#ch-ed-txt", "Quanto sobrou no mês?")
@@ -3242,7 +3243,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.abrir_conversa()
         self.pg.click('[data-a="ch-ed-abrir"]')
         cabs = '[data-a="ch-ed-dobra"]'
-        self.assertEqual([t.strip() for t in self.pg.locator(cabs).all_inner_texts()], ["Perguntas prontas (6)", "Mais perguntas (3)"])
+        self.assertEqual([t.strip() for t in self.pg.locator(cabs).all_inner_texts()], ["Perguntas prontas (6)", "Mais perguntas (5)"])  # 1.124.0: + as duas análises
         self.assertEqual(self.pg.locator(f'{cabs}[aria-expanded="true"]').count(), 2, "de início, abertas")
         self.pg.click(f'{cabs}[data-v="mais"]')
         self.assertEqual(self.pg.get_attribute(f'{cabs}[data-v="mais"]', "aria-expanded"), "false")
@@ -3260,7 +3261,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator(f'{cabs}[aria-expanded="false"]').count(), 2, "o aparelho lembra")
         self.pg.click(f'{cabs}[data-v="prontas"]')
         self.pg.click(f'{cabs}[data-v="mais"]')
-        self.assertEqual((self.pg.locator(".ch-ed-lin:not(.ch-ed-modelo)").count(), self.pg.locator(".ch-ed-modelo").count()), (6, 3))
+        self.assertEqual((self.pg.locator(".ch-ed-lin:not(.ch-ed-modelo)").count(), self.pg.locator(".ch-ed-modelo").count()), (6, 5))
 
     def test_mandar_uma_foto(self):
         self.abrir_conversa()
@@ -5127,6 +5128,100 @@ def _nb_sem_notebook(self):
 
 
 for _n, _f in (("test_1_123_notebook_o_cartao", _nb_cartao), ("test_1_123_notebook_sem_notebook", _nb_sem_notebook)):
+    setattr(Tela, _n, _f)
+
+
+def _casa_preparar(self, com_numeros=True):
+    """Os apps de mentira com a ferramenta indicadores (os números do tests/test_indicadores.py; tudo inventado: Ana, Beto,
+    Carla, Davi, o Banco Sol) e o InventarIA de antes, sem ela."""
+    from tests.test_rondas import AppDaRonda, com_painel, ferr
+    from tests.test_indicadores import IND_F, gerencia, cronologia, odisseia
+    for app, nome, dados in (("gerencia", "GerencIA", gerencia()), ("cronologia", "CronologIA", cronologia()), ("odisseia", "OdisseIA", odisseia())):
+        a = AppDaRonda(nome, [IND_F] if com_numeros else [ferr("resumo")], {"indicadores": dados})
+        self.addCleanup(a.fechar)
+        a.publicar(S.SHARE_DIR, app)
+    b = AppDaRonda("InventarIA", [ferr("resumo")], {"resumo": "3 itens."})
+    self.addCleanup(b.fechar)
+    b.publicar(S.SHARE_DIR, "inventario")
+    com_painel("gerencia", "/app/abc_gerencia")
+    S.APPS.lista(forcar=True)
+    S.APPS._ferr.clear()
+    S.IND._guardado.clear()
+    S._agora_cache.update(t=0.0, v=None)
+    self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+    self.addCleanup(S.APPS._ferr.clear)
+    self.addCleanup(S.IND._guardado.clear)
+    S.salvar_config({"ia_on": False})
+
+
+def _casa_graficos(self):
+    """1.124.0 (o dono: «Gostei de todas as sugestões, faça todas»): os gráficos da casa no fim dos Gráficos, a 390 e a 1280 px:
+    a Saúde da casa (a nota, cada app e o que pede atenção), a Carga por pessoa, O que piorou no mês, o Orçamento × realizado e
+    O que acaba em 14 dias, cada um com a frase na cor do sinal e o Abrir do app; o InventarIA de antes diz por que falta."""
+    _casa_preparar(self)
+    self.abrir(espera="#cg-saude_da_casa")
+    self.pg.wait_for_selector("#cg-acaba_14_dias")
+    ids = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .ag-casa')].map(c => c.id)")
+    self.assertEqual(ids, ["cg-saude_da_casa", "cg-carga_por_pessoa", "cg-o_que_piorou", "cg-orcamento_realizado", "cg-acaba_14_dias"])
+    self.assertEqual(self.texto("#cg-saude_da_casa .cg-nota b"), "62")  # 3 ruins em 8 números
+    self.assertEqual(self.texto("#cg-saude_da_casa .cg-frase"), "A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.")
+    self.assertEqual(self.pg.get_attribute("#cg-saude_da_casa .cg-frase", "class"), "cg-frase s-neutro")  # de 60 a 79
+    self.assertNotEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#cg-saude_da_casa .cg-frase i')).backgroundColor"),
+                     self.pg.evaluate("getComputedStyle(document.querySelector('#cg-saude_da_casa li.ruim .cg-v')).color"), "a bolinha do neutro não é a do ruim")
+    self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#cg-saude_da_casa .cg-lin .cg-t b").all_inner_texts()],
+                     ["Renda comprometida", "Fim do mês", "Rotinas atrasadas"])
+    self.assertEqual(self.texto("#cg-saude_da_casa .cg-falta"), "O InventarIA ainda não manda os números (atualize-o).")
+    self.assertEqual((self.pg.get_attribute("#cg-saude_da_casa .cg-abrir", "href"), self.texto("#cg-saude_da_casa .cg-abrir")),
+                     ("/app/abc_gerencia", "Abrir o GerencIA"))
+    self.assertEqual(self.texto("#cg-carga_por_pessoa .cg-frase"), "Ana fez 83% do que foi feito em 30 dias: dá para dividir melhor.")
+    self.assertEqual(self.pg.locator("#cg-carga_por_pessoa .cg-pn").all_inner_texts(), ["Ana", "Beto", "Carla", "Davi"])
+    self.assertIn("4 na fila", self.texto("#cg-carga_por_pessoa li:nth-child(3) small"))
+    self.assertIn("62% → 70%", self.texto("#cg-o_que_piorou"))
+    self.assertEqual(self.pg.get_attribute("#cg-orcamento_realizado .cg-orc li:first-child", "class"), "ruim")
+    self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$ 1.300 de R$ 950")
+    self.assertEqual(self.texto("#cg-acaba_14_dias .cg-frase"), "2 coisas acabam ou vencem nos próximos 14 dias.")
+    self.assertEqual(self.texto("#cg-acaba_14_dias .cg-falta"), "O InventarIA ainda não manda os números (atualize-o).")
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+    self.pg.locator("#cg-saude_da_casa").screenshot(path=_yt_print("correria-casa-saude.png"))
+    self.pg.screenshot(path=_yt_print("correria-graficos-casa.png"), full_page=True)
+    # o título fecha o cartão (como os outros dos Gráficos)
+    self.pg.click("#cg-carga_por_pessoa .rot")
+    self.pg.wait_for_selector("#cg-carga_por_pessoa.fechada")
+    self.pg.click("#cg-carga_por_pessoa .rot")
+    self.pg.wait_for_selector("#cg-carga_por_pessoa:not(.fechada)")
+    # no computador, em duas colunas (o mosaico)
+    self.pg.set_viewport_size({"width": 1280, "height": 900})
+    self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('.ag-grade.mosaico')")
+    xs = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .ag-casa')].map(c => Math.round(c.getBoundingClientRect().left))")
+    self.assertEqual(len(set(xs)), 2, "duas colunas")
+    self.pg.screenshot(path=_yt_print("correria-graficos-casa-pc.png"), full_page=True)
+
+
+def _casa_sem_numeros(self):
+    """1.124.0: nenhum app manda os números ainda (todos de antes): um cartão só, Gráficos da casa, com quem falta; e a Saúde
+    da casa que está nos quadros não aparece duas vezes."""
+    _casa_preparar(self, com_numeros=False)
+    self.abrir(espera="#cg-graficos_da_casa")
+    self.assertEqual(self.pg.locator(".ag-casa").count(), 1)
+    self.assertEqual(self.pg.locator("#cg-graficos_da_casa .cg-vazio").all_inner_texts(),
+                     ["A CronologIA ainda não manda os números (atualize-a).", "O GerencIA ainda não manda os números (atualize-o).",
+                      "O InventarIA ainda não manda os números (atualize-o).", "O OdisseIA ainda não manda os números (atualize-o)."])
+    self.pg.locator("#cg-graficos_da_casa").screenshot(path=_yt_print("correria-casa-sem-numeros.png"))
+    _casa_preparar(self)
+    q = S.ler_config()["quadro"]
+    q["listas"].append({"nome": "Saúde da casa", "pronta": "saude", "ligada": True, "sensores": []})
+    S.salvar_config({"quadro": q})
+    S._casa_quadro.update(t=0.0, v=None, indo=False)
+    self.addCleanup(S._casa_quadro.update, t=0.0, v=None, indo=False)
+    S.quadro_saude(esperar=True)
+    S._agora_cache.update(t=0.0, v=None)
+    self.recarregar()
+    self.pg.wait_for_selector("#cg-carga_por_pessoa")
+    self.assertEqual(self.pg.locator("#cg-saude_da_casa").count(), 0, "a do quadro já está nos Gráficos")
+    self.assertEqual(self.pg.locator("#ag-saude").count(), 1)
+
+
+for _n, _f in (("test_1_124_graficos_da_casa", _casa_graficos), ("test_1_124_graficos_da_casa_sem_numeros", _casa_sem_numeros)):
     setattr(Tela, _n, _f)
 
 

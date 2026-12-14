@@ -51,6 +51,7 @@ import uso
 import whatsapp
 import youtube
 import notebook
+import indicadores
 
 def ler_versao():
     """A versão fica num lugar só, o config.yaml do app: no contêiner, ao lado do server.py (o Dockerfile copia); no
@@ -670,6 +671,7 @@ YT = youtube.YouTube(os.path.join(DATA_DIR, "youtube.json"), lambda arq, txt: gr
 # 1.122.0: o Chrome virtual (o neko na imagem do amd64), ligado só quando a Tela cheia pede, com a opção ligada
 CHROME = chrome.Chrome(DATA_DIR, log, SUPERVISOR, TOKEN or "", ligado=lambda: ler_config()["chrome_on"])
 NB = notebook.Notebook(os.path.join(DATA_DIR, "notebook.json"), SHARE_DIR, log, ligado=lambda: ler_config()["notebook_on"])  # 1.123.0: o Gemini Notebook (só mandar)
+IND = indicadores.Indicadores(lambda: APPS, log)  # 1.124.0: os números de todos os apps (a Conversa e os gráficos da casa)
 FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
@@ -789,6 +791,17 @@ NOTEBOOK_F = {"nome": "notebook_guardar", "titulo": "Guardar no Gemini Notebook"
               "entrada": {"type": "object", "properties": {"titulo": {"type": "string", "description": "O título da fonte."},
                                                            "texto": {"type": "string", "description": "O conteúdo, em Markdown."}},
                           "required": ["titulo", "texto"], "additionalProperties": False}}
+# 1.124.0 (o dono: «no CorrerIA a conversa precisa ter o contexto dos gráficos para me gerar análises quando eu pedir uma
+# análise»): os números de todos os apps de uma vez (a ferramenta indicadores de cada um, com os gráficos), até 20 KB; a IA
+# recebe tudo (max_resultado), não as 8000 letras das outras
+INDICADORES_F = {"nome": "indicadores_da_casa", "titulo": "Indicadores da casa", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
+                 "max_resultado": indicadores.MAX_IA,
+                 "descricao": "Os números de todos os apps da casa de uma vez, em JSON: o que está bom e o que está ruim agora (o sinal ruim, "
+                              "bom ou neutro, que cada app decide), os últimos 12 meses, os gráficos de cada app e os da casa (a Saúde da "
+                              "casa, a Carga por pessoa, O que piorou no mês, o Orçamento × realizado e O que acaba em 14 dias). Use para "
+                              "pedidos de análise: «como estamos», «o que piorou», «resumo do mês», «como está a casa». Cite os números, diga "
+                              "o que está bom e o que está ruim pelo sinal e em qual app agir; os apps em sem_os_numeros ficaram de fora "
+                              "(diga isso). Para um app só, a ferramenta indicadores dele."}
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
                                youtube=lambda: (YT, ler_config()["youtube_chave"], agora_iso()) if youtube_ligado() else None,
                                # 1.121.0: o terceiro item diz se a ferramenta aparece agora (a IA e o MCP só veem o que está ligado;
@@ -803,6 +816,7 @@ FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN an
                                          (VER_RONDA_F, lambda args, pessoa: texto_ver_ronda(args.get("ronda")), lambda: rondas_ligadas()),
                                          (EDITAR_RONDA_F, lambda args, pessoa: editar_ronda(args), lambda: rondas_ligadas()),
                                          (BACKUP_F, lambda args, pessoa: f"Backup salvo em share/correria/backups/{fazer_backup()}."),
+                                         (INDICADORES_F, lambda args, pessoa: json.dumps(IND.para_ia(), ensure_ascii=False, separators=(",", ":"))),
                                          (NOTEBOOK_F, lambda args, pessoa: NB.guardar(args.get("titulo"), args.get("texto"), str((pessoa or {}).get("nome") or "")),
                                           lambda: notebook_ligado() and NB.enviar_on("guardar"))])  # o APPS de agora (os testes trocam)
 SIM_RE = re.compile(r"^\s*(sim|s|ss|pode|pode sim|pode fazer|ok|okay|confirmo|confirma|confirmado|isso|isso mesmo|manda|faz|faça|beleza|blz|certo|claro|bora|fechado)\s*[.!]*\s*$", re.I)
@@ -3213,6 +3227,8 @@ def _quadro_de(q, est, mapa, todas=False):
         apps_ = {**(apps_ or {}), "casa:solar": quadro_solar()}
     if usa("rondas"):
         apps_ = {**(apps_ or {}), "correria:rondas": quadro_rondas()}
+    if usa("saude"):  # 1.124.0
+        apps_ = {**(apps_ or {}), "correria:saude": quadro_saude()}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
                           tempo_previsao(est) if usa("tempo") else None, apps_)
 
@@ -3568,6 +3584,41 @@ def agora_apps(pessoa, placar=False, so=None):
     return apps_, limpar_placar(do_agora.get("placar") if isinstance(do_agora, dict) else res.get(("cronologia", "placar")))
 
 
+def casa_graficos(forcar=False):
+    """1.124.0: GET /api/casa/graficos: {graficos, em}. Os cinco gráficos da casa (indicadores.tela), dos números que cada app
+    manda (guardados 10 minutos), com o «Abrir o <app>» pelo endereço dele no Home Assistant."""
+    t = IND.todos(forcar=forcar)
+    links = {a["app"]: (a["painel"], a["nome"]) for a in APPS.lista() if a.get("painel")}
+    return {"graficos": indicadores.tela(t, links), "em": datetime.now().astimezone().isoformat(timespec="seconds")}
+
+
+# 1.124.0: o quadro Saúde da casa (o painel não espera os apps): a nota guardada por 10 minutos; velha, um fio busca de novo
+_casa_quadro = {"t": 0.0, "v": None, "indo": False}
+QUADRO_SAUDE_EXEMPLO = {"nota": 67, "linhas": [{"titulo": "Contas atrasadas", "nome": "GerencIA", "valor": "2"},
+                                               {"titulo": "Rotinas atrasadas", "nome": "CronologIA", "valor": "3"}]}
+
+
+def quadro_saude(esperar=False):
+    c = _casa_quadro
+    if time.time() - c["t"] < indicadores.CACHE or (c["indo"] and not esperar):
+        return c["v"]
+
+    def buscar():
+        try:
+            c["v"] = indicadores.saude(IND.todos()["apps"])
+            c["t"] = time.time()
+        except Exception as e:  # noqa: BLE001 (o quadro fica com o de antes)
+            log(f"Saúde da casa: {e}")
+        finally:
+            c["indo"] = False
+    c["indo"], v = True, c["v"]
+    if esperar:
+        buscar()
+        return c["v"]
+    threading.Thread(target=buscar, daemon=True).start()
+    return v
+
+
 def agora_dados(pessoa, forcar=False):
     """GET /api/agora: {paginas (as listas ligadas do Quadro, o Placar com os pontos), apps, em_dia}."""
     agora = time.time()
@@ -3687,6 +3738,7 @@ def previa_exemplo():
         "memoria:lembretes_hoje": j({"hoje": [{"bloco": "Receitas", "titulo": "Bolo de cenoura", "hora": "17:00"}, {"bloco": "Casa", "hora": "09:00", "passou": True}]}),
         "casa:energia_hoje": QUADRO_ENERGIA_HOJE_EXEMPLO, "casa:agua_hoje": QUADRO_AGUA_HOJE_EXEMPLO, "casa:gas_hoje": QUADRO_GAS_HOJE_EXEMPLO,
         "casa:energia_mes": QUADRO_ENERGIA_MES_EXEMPLO, "casa:solar": QUADRO_SOLAR_EXEMPLO, "correria:rondas": QUADRO_RONDAS_EXEMPLO,
+        "correria:saude": QUADRO_SAUDE_EXEMPLO,
     }
     placar = limpar_placar({"periodo": {"nome": "Esta semana"}, "pontos": {"Ana": 42, "Beto": 35}, "lider": "Ana", "premio": "Pizza no sábado"})
     return est, areas, apps_, placar
@@ -4467,6 +4519,9 @@ class Tela(BaseHTTPRequestHandler):
         if p == "/api/agora":  # 1.52.0: a tela Agora (?novo=1 lê de novo)
             novo = "novo=1" in (urllib.parse.urlparse(self.path).query or "")
             return self.enviar(200, agora_dados(pessoa_da_tela(self.headers)[0], forcar=novo))
+        if p == "/api/casa/graficos":  # 1.124.0: os gráficos da casa (?novo=1 pergunta de novo aos apps)
+            novo = "novo=1" in (urllib.parse.urlparse(self.path).query or "")
+            return self.enviar(200, casa_graficos(forcar=novo))
         if p == "/api/quadro/sensores":  # os sensores do Home Assistant para escolher (?q= o nome, o id ou a área)
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             est, mapa = quadro_estados()

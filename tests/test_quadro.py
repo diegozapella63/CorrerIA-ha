@@ -1493,8 +1493,9 @@ class TestQuadros1117(unittest.TestCase):
              "Lançadas:\n- seg 01/12: 8 h · id: h1")
 
     def test_no_catalogo(self):
-        self.assertEqual([m[0] for m in Q.MODELOS][-2:], ["horas", "contas_hoje"])
-        self.assertEqual([m[3] for m in Q.MODELOS][-2:], ["gerencia", "gerencia"])
+        i = [m[0] for m in Q.MODELOS].index("horas")  # 1.124.0: a Saúde da casa veio depois
+        self.assertEqual([m[0] for m in Q.MODELOS][i:i + 2], ["horas", "contas_hoje"])
+        self.assertEqual([m[3] for m in Q.MODELOS][i:i + 2], ["gerencia", "gerencia"])
         self.assertLessEqual(len(Q.MODELOS) + len(Q.PRONTAS), Q.MAX_LISTAS)
         self.assertEqual((Q.IC_PAGINA["horas"], Q.IC_PAGINA["contas_hoje"]), ("horas", "conta"))
         self.assertEqual((Q.VIS["horas"], Q.VIS["contas_hoje"]), ("numeros", "lista"))

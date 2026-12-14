@@ -64,6 +64,8 @@ correria/Dockerfile.amd64   a imagem no amd64: a do neko (Intel + Chrome; Debian
                             nos outros computadores, o Dockerfile (python:3.12-alpine, sem o Chrome virtual)
 correria/app/notebook.py    1.123.0: o Gemini Notebook (só mandar): o login OAuth do cliente do dono, os notebooks, as fontes
                             (texto e upload), o sha256, os 20 por minuto, a pasta de entrada dos apps, o estado.json e a descoberta
+correria/app/indicadores.py 1.124.0: os números de todos os apps (a ferramenta indicadores de cada um, guardados 10 min),
+                            os cinco gráficos da casa (os Gráficos e o quadro Saúde da casa) e o JSON da Conversa (até 20 KB)
 correria/app/www/*.js       os componentes da família (abanova, dobrartudo, hatema, semcorte, teclas, textareas), iguais
                             em todos os apps (PADROES.md, «Arquivos iguais»; o `tools/iguais.py` confere)
 tests/                      testes (ver tests/README.md)
