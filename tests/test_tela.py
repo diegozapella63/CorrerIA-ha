@@ -1674,6 +1674,18 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             self.pg.wait_for_function("() => window.CORRERIA_TESTE.S.tela === '' && !!document.querySelector('body.cheia:not(.recolhida) #ch-txt')")
         self.frame_do_painel().evaluate("parent.postMessage({painel: 'conversa'}, location.origin)")
         self.pg.wait_for_selector("body.cheia.recolhida", state="attached")
+        # 1.136.0: o F3 abre a coluna da Conversa e, aberta, recolhe; noutra tela dela, mostra o chat
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_selector("body.cheia:not(.recolhida) #ch-txt")
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_selector("body.cheia.recolhida", state="attached")
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_selector("body.cheia:not(.recolhida) #ch-txt")
+        self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.tela = 'mais'; T.render(); }")
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_function("() => window.CORRERIA_TESTE.S.tela === '' && !!document.querySelector('body.cheia:not(.recolhida) #ch-txt')")
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_selector("body.cheia.recolhida", state="attached")
         # saindo da Tela cheia com o menu aberto (o Sair do painel, pela mensagem), ele some
         self.pg.frame_locator("#painel").locator("#add").click()
         self.pg.wait_for_selector("#nv-menu .nv-caixa")
@@ -3941,6 +3953,19 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.keyboard.press("F3")
         self.pg.wait_for_selector("#ch-txt")
         self.assertEqual(self.pg.evaluate("document.activeElement && document.activeElement.id"), "ch-txt")
+        # 1.136.0 (o dono: "quando aperto f3 de novo ele não fecha a conversa, ajustar, para todos os apps"): de novo, volta
+        # para a tela de onde o F3 veio (o Mais); na Conversa de início, ela fica
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_function("window.CORRERIA_TESTE.S.tela === 'mais'")
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_function("window.CORRERIA_TESTE.S.tela === ''")
+        self.pg.go_back()
+        self.pg.wait_for_function("window.CORRERIA_TESTE.S.tela === 'mais'")
+        self.pg.go_back()
+        self.pg.wait_for_function("window.CORRERIA_TESTE.S.tela === ''")
+        self.pg.keyboard.press("F3")
+        self.pg.wait_for_timeout(300)
+        self.assertEqual(self.pg.evaluate("window.CORRERIA_TESTE.S.tela"), "", "a Conversa de início: fica")
 
     def test_1_116_1_o_ir_para_o_comeco_fica_no_fim_da_tela(self):
         """1.116.1 (o dono, com o print dos Quadros rolados até o fim: "O voltar proctop sempre deve ficar bem no finalzinho"):
@@ -4809,11 +4834,11 @@ def _yt_chrome_virtual(self):
     self.assertEqual(self.texto("#yt .yt-carrega p"), "Ligando o Chrome virtual…")
     self.pg.screenshot(path=_yt_print("correria-youtube-ligando.png"))
     self.pg.wait_for_selector('#yt .yt-tela iframe[title="Chrome virtual"]', timeout=12000)
-    self.assertEqual(self.pg.get_attribute("#yt .yt-tela iframe", "src"), "chrome/")
+    self.assertEqual(self.pg.get_attribute("#yt .yt-tela iframe", "src"), "chrome/?embed=1", "1.136.0: o neko sem a barra dele")
     self.assertEqual(self.chrome_abertos, [[chrome.SUPERVISORD, "-c", chrome.CONF]], "ligou o neko")
     self.assertTrue(any(p[1] == "/api/login" for p in self.neko.pedidos), "o login no neko, pelo CorrerIA")
     self.assertEqual(self.texto("#yt .yt-tit"), "Chrome virtual")
-    neko_fr = esperar_quadro(self.pg, lambda x: "/chrome/?token=tok-de-mentira" in x)  # o login do neko leva o quadro a outro endereço
+    neko_fr = esperar_quadro(self.pg, lambda x: "/chrome/?embed=1&token=tok-de-mentira" in x)  # o login do neko leva o quadro a outro endereço
     neko_fr.wait_for_function("() => document.hasFocus()")
     self.pg.keyboard.type("Ana")
     self.pg.keyboard.press("Enter")
@@ -4822,7 +4847,12 @@ def _yt_chrome_virtual(self):
     neko_fr.wait_for_function("() => window.__cliques === 1")
     self.assertEqual(neko_fr.evaluate("window.__teclas"), ["A", "n", "a", "Enter"], "o teclado chega no Chrome virtual")
     self.pg.screenshot(path=_yt_print("correria-youtube-chrome-virtual.png"))
-    # numa TV: o Chrome virtual cabe no lugar da Conversa
+    # 1.136.0 (o dono: "ocupar o card do chrome virtual inteiro?"): a tela virtual no formato do quadro, pedida ao neko (pelo
+    # admin) com o tamanho dele e de novo quando ele muda
+    telas = lambda: [json.loads(p[3]) for p in self.neko.pedidos if p[1] == "/api/room/screen"]
+    _, _, w, h = _yt_caixa(self, "#yt .yt-tela iframe")
+    esperar(lambda: telas(), 8)
+    self.assertEqual(telas()[-1], {"width": w // 8 * 8, "height": h // 8 * 8, "rate": 30})
     self.pg.set_viewport_size({"width": 1920, "height": 1080})
     self.pg.wait_for_timeout(200)
     x, y, w, h = _yt_caixa(self, "#yt")
@@ -4834,6 +4864,8 @@ def _yt_chrome_virtual(self):
     self.pg.click('#yt [data-a="yt-amplo"]')
     self.pg.wait_for_selector("body.yt-amplo", state="attached")
     self.assertEqual(_yt_caixa(self, "#yt .yt-tela iframe"), [0, 0, 1440, 900])
+    esperar(lambda: telas()[-1] == {"width": 1440, "height": 896, "rate": 30}, 8)
+    self.assertEqual(telas()[-1], {"width": 1440, "height": 896, "rate": 30}, "o Ampliar: a tela toda")
     self.pg.click("#yt .yt-voltar")
     self.pg.wait_for_selector("body.yt-on:not(.yt-amplo)", state="attached")
     self.assertEqual(self.pg.evaluate("localStorage.getItem('correria-youtube-modo')"), "chrome")

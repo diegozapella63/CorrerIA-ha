@@ -57,6 +57,9 @@ class NekoFalso:
 
     def __init__(self, login=200):
         self.login, self.pedidos, self.saude = login, [], 200
+        self.tela = []          # 1.136.0: as respostas do POST /api/room/screen, na ordem (vazio: 200)
+        self.modos = [{"width": 1920, "height": 1080, "rate": 30}, {"width": 1280, "height": 720, "rate": 30},
+                      {"width": 800, "height": 1600, "rate": 30}, {"width": 800, "height": 1600, "rate": 25}]
         self.pagina = b"<!doctype html><title>neko</title><p>Chrome de mentira</p>"
         self.srv = socket.socket()
         self.srv.bind(("127.0.0.1", 0))
@@ -102,8 +105,12 @@ class NekoFalso:
                 st, corpo = self.saude, b"true"
             elif caminho == "/api/login":
                 st, corpo = self.login, json.dumps({"id": "x1", "token": "tok-de-mentira"}).encode() if self.login == 200 else b"{}"
-            elif caminho.startswith("/?token="):
+            elif caminho.startswith("/?") and re.search(r"[?&]token=", caminho):
                 st, corpo = 200, self.pagina
+            elif caminho == "/api/room/screen" and metodo == "POST":
+                st, corpo = (self.tela.pop(0) if self.tela else 200), b"{}"
+            elif caminho == "/api/room/screen/configurations":
+                st, corpo = 200, json.dumps(self.modos).encode()
             else:
                 st, corpo = 200, json.dumps({"caminho": caminho, "corpo": resto.decode()}).encode()
             c.sendall(f"HTTP/1.1 {st} OK\r\nContent-Type: text/html\r\nContent-Length: {len(corpo)}\r\nConnection: close\r\n\r\n".encode() + corpo)
@@ -154,6 +161,89 @@ class TestChrome(unittest.TestCase):
         self.addCleanup(c.fim.set)
         self.addCleanup(c.parar)
         return c
+
+    def test_1_136_tamanho_da_tela(self):
+        """O tamanho da tela virtual: o formato do lugar, o lado maior até 1920, os lados em múltiplos de 8."""
+        T = chrome.tamanho_tela
+        self.assertEqual(T(696, 846), (696, 840))
+        self.assertEqual(T("700.6", 850), (696, 848))
+        self.assertEqual(T(3840, 2160), (1920, 1080), "a TV 4K: a metade")
+        self.assertEqual(T(1000, 4000), (480, 1920), "em pé e alto: o lado maior até 1920")
+        self.assertEqual(T(120, 110), (320, 240), "o mínimo")
+        for l, a in ((50, 500), (500, 99), (None, 500), ("x", 500), (float("nan"), 500), (500, 30000), ([1], 2)):
+            with self.assertRaisesRegex(ValueError, "O tamanho da tela não vale."):
+                T(l, a)
+
+    def test_1_136_perfil_sem_o_restaurar_paginas(self):
+        """O Chrome desligado sem avisar não pergunta «Restaurar páginas?»: o perfil diz que ele fechou direito."""
+        perfil = os.path.join(self.d, "perfil")
+        self.assertFalse(chrome.perfil_limpo(perfil), "sem o perfil: nada")
+        os.makedirs(os.path.join(perfil, "Default"))
+        arq = os.path.join(perfil, "Default", "Preferences")
+        for conteudo in ("{x", "[1]"):
+            with open(arq, "w", encoding="utf-8") as f:
+                f.write(conteudo)
+            self.assertFalse(chrome.perfil_limpo(perfil), conteudo)
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump({"profile": {"exit_type": "Crashed", "exited_cleanly": False, "name": "Ana"}, "outra": 1}, f)
+        self.assertTrue(chrome.perfil_limpo(perfil))
+        with open(arq, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"profile": {"exit_type": "Normal", "exited_cleanly": True, "name": "Ana"}, "outra": 1})
+        self.assertFalse(chrome.perfil_limpo(perfil), "já está limpo: não grava de novo")
+
+    def test_1_136_a_tela_no_formato_do_lugar(self):
+        """A tela virtual no formato do lugar: o CorrerIA entra no neko como admin e pede o tamanho; o mesmo tamanho não pede
+        de novo; o login vencido entra de novo; o neko que recusa o tamanho: o modo pronto de formato mais parecido."""
+        c = self.criar()
+        self.assertEqual(c.tela(696, 846), {"ok": False}, "desligado: nada")
+        self.assertEqual(self.neko.pedidos, [])
+        c.proc, c.pronto = ProcFalso(), True
+        self.assertEqual(c.tela(696, 846), {"ok": True, "largura": 696, "altura": 840})
+        login, tela = self.neko.pedidos[-2:]
+        self.assertEqual((login[1], json.loads(login[3])["password"]), ("/api/login", c.senha("admin")), "o admin muda a tela")
+        self.assertTrue(json.loads(login[3])["username"].startswith("correria-"))
+        self.assertEqual((tela[0], tela[1], tela[2]["authorization"], json.loads(tela[3])),
+                         ("POST", "/api/room/screen", "Bearer tok-de-mentira", {"width": 696, "height": 840, "rate": 30}))
+        n = len(self.neko.pedidos)
+        self.assertEqual(c.tela(699, 847), {"ok": True, "largura": 696, "altura": 840})
+        self.assertEqual(len(self.neko.pedidos), n, "o mesmo tamanho: não pede de novo")
+        # o login vencido (401): entra de novo e pede de novo
+        self.neko.tela = [401]
+        self.assertEqual(c.tela(1280, 720), {"ok": True, "largura": 1280, "altura": 720})
+        self.assertEqual([p[1] for p in self.neko.pedidos[n:]], ["/api/room/screen", "/api/login", "/api/room/screen"])
+        # o neko que não cria o modo: o pronto de formato mais parecido (em pé: o 800 x 1600)
+        self.neko.tela = [422]
+        n = len(self.neko.pedidos)
+        self.assertEqual(c.tela(700, 1300), {"ok": True, "largura": 800, "altura": 1600})
+        self.assertEqual([p[1] for p in self.neko.pedidos[n:]], ["/api/room/screen", "/api/room/screen/configurations", "/api/room/screen"])
+        self.assertEqual(json.loads(self.neko.pedidos[-1][3]), {"width": 800, "height": 1600, "rate": 30})
+        # sem modo nenhum, ou recusando tudo: fica como está, com o motivo no log
+        for modos, tela in (([], [422]), ([{"width": "x"}], [422]), ({"a": 1}, [422]), (self.neko.modos, [422, 500])):
+            self.neko.modos, self.neko.tela = modos, list(tela)
+            self.assertEqual(c.tela(500, 500), {"ok": False})
+            c._tela = None
+        self.neko.tela = [403]
+        self.neko.modos = []
+        self.assertEqual(c.tela(600, 600), {"ok": False})
+        self.assertIn("Chrome virtual: o neko não mudou a tela: o neko não tem outro tamanho", "\n".join(self.logs))
+        # a lista que o neko recusa e o login recusado
+        c._tela = None
+        self.neko.tela = [422]
+        with mock.patch.object(c, "_como_admin", side_effect=[(422, b""), (500, b"")]):
+            self.assertEqual(c.tela(640, 640), {"ok": False})
+        self.assertIn("o neko respondeu 500", self.logs[-1])
+        c._token_admin = ""
+        self.neko.login = 500
+        self.assertEqual(c.tela(512, 512), {"ok": False})
+        self.assertIn("o neko respondeu 500 ao login", self.logs[-1])
+        self.neko.login = 200
+        with mock.patch.object(c, "_neko", return_value=(200, b'{"token": ""}')):
+            self.assertEqual(c.tela(520, 520), {"ok": False})
+        self.assertIn("o neko não mandou o token", self.logs[-1])
+        # desligou: esquece o tamanho e o login (o neko volta à tela de sempre)
+        c._tela, c._token_admin = ((1, 1), (1, 1)), "x"
+        c.parar()
+        self.assertEqual((c._tela, c._token_admin), (None, ""))
 
     def test_desligado_nada_liga(self):
         c = self.criar()
@@ -381,6 +471,13 @@ class TestNaTela(unittest.TestCase):
         dados = json.loads(login[3])
         self.assertEqual(dados["password"], self.c.senha("usuario"))
         self.assertTrue(dados["username"].startswith("casa-"))
+        # 1.136.0: o embed (o neko sem a barra dele) passa pelo login; o resto do endereço não
+        st, cab, _ = self.pedir("GET", "/chrome/?embed=1&x=%0d")
+        self.assertEqual((st, cab["Location"]), (302, "./?embed=1&token=tok-de-mentira"))
+        st, r = self.j("POST", "/api/chrome/tela", {"largura": 696, "altura": 846})
+        self.assertEqual((st, r), (200, {"ok": True, "largura": 696, "altura": 840}))
+        self.assertEqual(json.loads(self.neko.pedidos[-1][3]), {"width": 696, "height": 840, "rate": 30})
+        self.assertEqual(self.j("POST", "/api/chrome/tela", {"largura": "x"}), (400, {"erro": "O tamanho da tela não vale."}))
         st, cab, corpo = self.pedir("GET", "/chrome/?token=tok-de-mentira")
         self.assertEqual((st, corpo), (200, b"<!doctype html><title>neko</title><p>Chrome de mentira</p>"))
         st, _, corpo = self.pedir("POST", "/chrome/api/room/clipboard", b'{"text":"Ana"}', {"Content-Type": "application/json", "Connection": "keep-alive"})

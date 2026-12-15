@@ -2771,6 +2771,7 @@
       } else q.addEventListener('load', () => { try { q.focus(); } catch (err) { /* fechou */ } });
       q.src = src;
       tela.insertBefore(q, tela.firstChild);
+      if (chrome) nvTela(q);
     }
     tela.hidden = !src;
     const erro = !chrome && YT.video && YT.erro ? YT.erro : 0, ce = tela.querySelector('.yt-erro');
@@ -2875,6 +2876,24 @@
     clearTimeout(ytVoltarT);
     ytVoltarT = setTimeout(() => b.classList.remove('mostra'), 2500);
   }
+  /* 1.136.0 (o dono: "não tem como o chrome ficar na tela cheia ali?", "ou seja, ocupar o card do chrome virtual inteiro?"): a tela virtual do neko no
+     formato do lugar dela (o tamanho do quadro, em px da tela) e de novo quando ele muda (o Ampliar, a janela, a TV). Ela
+     sai deitada (1920 x 1080) e o lugar na Tela cheia é em pé: sobravam as faixas pretas */
+  let nvObs = null, nvTam = '', nvEspera = null;
+  function nvTela(q) {
+    if (nvObs) nvObs.disconnect();
+    nvTam = '';
+    nvObs = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+      clearTimeout(nvEspera);
+      nvEspera = setTimeout(() => {
+        const l = Math.round(q.clientWidth), a = Math.round(q.clientHeight), k = `${l}x${a}`;
+        if (!q.isConnected || l < 100 || a < 100 || k === nvTam) return;
+        nvTam = k;
+        api.post('chrome/tela', { largura: l, altura: a }).catch(() => { nvTam = ''; });
+      }, 400);
+    }) : null;
+    if (nvObs) nvObs.observe(q);
+  }
   async function nvAbrir() {
     if (YT.nv && YT.nv.fase !== 'erro') return;
     const nv = YT.nv = { fase: 'ligando', desde: Date.now() };
@@ -2889,7 +2908,7 @@
         await espera(1500);
         r = await fetch('api/chrome', { cache: 'no-store' }).then(ok);
       }
-      if (vale()) YT.nv = { fase: 'pronto', tela: 'chrome/' };
+      if (vale()) YT.nv = { fase: 'pronto', tela: 'chrome/?embed=1' };  // 1.136.0: o embed tira a barra do neko e o painel do lado
     } catch (err) { if (vale()) YT.nv = { fase: 'erro', msg: err.message }; }
     ytDesenhar();
   }
@@ -4710,8 +4729,17 @@
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa, #nv-menu .nv-caixa, #nv-janela .nv-quadro', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]',
     // F2: o Adicionar da tela (1.109.0: a Nova ronda, o Novo quadro), a Nova <coisa> do fim ou, na Conversa, a Nova conversa
     adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app [data-a="adicionar"][data-aqui]') || v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); },
-    // 1.108.0 (o dono: "em todos os apps o F3 deve abrir a conversa"): aqui a Conversa é uma tela; na Tela cheia, a coluna
-    conversar: () => { if (!iaOn(S.e)) return; if (S.cheia) { if (!S.aberta) abrirConversa(); } else abrirTela(''); const t = $('#ch-txt'); if (t && !t.disabled) t.focus(); } });
+    // 1.108.0 (o dono: "em todos os apps o F3 deve abrir a conversa"): aqui a Conversa é uma tela; na Tela cheia, a coluna.
+    // 1.136.0 (o dono: "quando aperto f3 de novo ele não fecha a conversa, ajustar, para todos os apps"): aberta, o F3 fecha:
+    // na Tela cheia, recolhe (noutra tela do painel, mostra o chat, como o Conversar); fora dela, volta para a tela de onde o
+    // F3 veio (o Voltar, pela entrada que ele abriu)
+    conversar: () => {
+      if (!iaOn(S.e)) return;
+      if (S.cheia) { if (S.aberta && !S.tela) return recolher(); if (!S.aberta) abrirConversa(); else abrirTela(''); }
+      else if (!S.tela && history.state && history.state.f3) return history.back();
+      else if (S.tela) { abrirTela(''); history.replaceState({ ...(history.state || {}), f3: 1 }, ''); }
+      const t = $('#ch-txt'); if (t && !t.disabled) t.focus();
+    } });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas

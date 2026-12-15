@@ -14,6 +14,7 @@ Supervisor). As senhas do neko são aleatórias, em /data (600), e nunca aparece
 a pessoa digita lá dentro) fica em /data/chrome (700). Só biblioteca padrão."""
 import glob
 import json
+import math
 import os
 import re
 import secrets
@@ -42,6 +43,44 @@ ESPERA = ('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" conte
           '<body style="margin:0;display:grid;place-items:center;height:100vh;background:#202124;color:#e8eaed;'
           'font:16px system-ui,sans-serif">O Chrome virtual está abrindo…</body>').encode()
 SO_AMD64 = "O Chrome virtual só existe em computadores Intel/AMD."
+# 1.136.0 (o dono: "não tem como o chrome ficar na tela cheia ali?", "ou seja, ocupar o card do chrome virtual inteiro?"): a tela virtual no formato do
+# lugar do Chrome na Tela cheia; o lado maior até TELA_MAX (o vídeo da Intel e o WebRTC), os lados em múltiplos de 8
+TELA_MAX = 1920
+TELA_MIN = (320, 240)
+TELA_ERRO = "O tamanho da tela não vale."
+
+
+def tamanho_tela(largura, altura, maximo=TELA_MAX):
+    """O tamanho da tela virtual para um lugar de largura x altura (px da tela): o mesmo formato, o lado maior até `maximo`
+    e os lados em múltiplos de 8 (o neko arredonda a largura; o H.264 quer os dois pares)."""
+    try:
+        l, a = float(largura), float(altura)
+    except (TypeError, ValueError):
+        raise ValueError(TELA_ERRO) from None
+    if not (100 <= l <= 20000 and 100 <= a <= 20000):  # o NaN também não passa
+        raise ValueError(TELA_ERRO)
+    f = min(1.0, maximo / max(l, a))
+    return max(TELA_MIN[0], int(l * f) // 8 * 8), max(TELA_MIN[1], int(a * f) // 8 * 8)
+
+
+def perfil_limpo(perfil):
+    """1.136.0: o Chrome desligado pelo CorrerIA (sem ninguém vendo) fecha sem avisar e, na volta, pergunta «Restaurar
+    páginas?». Antes de ligar, o perfil diz que ele fechou direito (o Default/Preferences)."""
+    arq = os.path.join(perfil, "Default", "Preferences")
+    try:
+        with open(arq, encoding="utf-8") as f:
+            pref = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(pref, dict):
+        return False
+    p = pref.get("profile") if isinstance(pref.get("profile"), dict) else {}
+    if p.get("exit_type") == "Normal" and p.get("exited_cleanly") is True:
+        return False
+    pref["profile"] = {**p, "exit_type": "Normal", "exited_cleanly": True}
+    with open(arq, "w", encoding="utf-8") as f:
+        json.dump(pref, f, ensure_ascii=False)
+    return True
 
 
 def ip_valido(t):
@@ -113,6 +152,9 @@ class Chrome:
         self.ativos = 0          # os WebSocket do neko abertos agora (gente vendo)
         self.ultimo = agora()
         self.trava = threading.RLock()
+        self.trava_tela = threading.Lock()
+        self._tela = None        # 1.136.0: o último tamanho pedido ao neko (com ele ligado)
+        self._token_admin = ""   # o login de admin no neko (só o admin muda a tela)
         self.fim = threading.Event()
         self._vigia = None
 
@@ -208,6 +250,7 @@ class Chrome:
                 os.remove(os.path.join(perfil, x))
             except OSError:
                 pass
+        perfil_limpo(perfil)
         subprocess.run(["chown", "-R", "neko:neko", perfil], check=False, timeout=120)
         if vaapi_dev:  # o usuário do neko entra no grupo da placa (o número do /dev/dri/renderD* do servidor)
             gid = str(os.stat(vaapi_dev).st_gid)
@@ -260,6 +303,7 @@ class Chrome:
         """Desliga tudo (o supervisord desliga o neko, o Chrome, o som e a tela virtual)."""
         with self.trava:
             p, self.proc, self.pronto = self.proc, None, False
+            self._tela, self._token_admin = None, ""  # o neko de novo volta à tela de sempre e esquece os logins
         if p is None or p.poll() is not None:
             return False
         if motivo:
@@ -304,10 +348,10 @@ class Chrome:
         self._vigia.start()
 
     # ---- o neko
-    def _neko(self, metodo, caminho, corpo=None, timeout=5):
+    def _neko(self, metodo, caminho, corpo=None, timeout=5, token=""):
+        cab = {"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
         req = urllib.request.Request(f"http://{self.neko[0]}:{self.neko[1]}{caminho}", method=metodo,
-                                     data=json.dumps(corpo).encode() if corpo is not None else None,
-                                     headers={"Content-Type": "application/json"})
+                                     data=json.dumps(corpo).encode() if corpo is not None else None, headers=cab)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.status, r.read()
@@ -322,6 +366,60 @@ class Chrome:
             return self._neko("GET", "/health")[0] == 200
         except (urllib.error.URLError, OSError, ValueError):
             return False
+
+    # ---- 1.136.0 (o dono: "não tem como o chrome ficar na tela cheia ali?", "ou seja, ocupar o card do chrome virtual inteiro?"): a tela no formato do lugar
+    def tela(self, largura, altura):
+        """A tela virtual no formato do lugar do Chrome na Tela cheia (a tela daqui manda o tamanho do quadro e de novo
+        quando ele muda). Só o admin do neko muda a tela: o CorrerIA entra como admin (a senha só ele sabe) e pede o tamanho
+        (POST /api/room/screen); o neko cria o modo que não tem. Recusou: o modo pronto de formato mais parecido."""
+        alvo = tamanho_tela(largura, altura)
+        if not (self.rodando() and self.pronto):
+            return {"ok": False}
+        with self.trava_tela:
+            if self._tela and self._tela[0] == alvo:
+                return {"ok": True, "largura": self._tela[1][0], "altura": self._tela[1][1]}
+            try:
+                feito = self._pedir_tela(alvo)
+            except (urllib.error.URLError, OSError, ValueError) as e:
+                self.log("Chrome virtual: o neko não mudou a tela:", e)
+                return {"ok": False}
+            self._tela = (alvo, feito)
+        return {"ok": True, "largura": feito[0], "altura": feito[1]}
+
+    def _admin(self, novo=False):
+        if novo or not self._token_admin:
+            st, corpo = self._neko("POST", "/api/login", {"username": "correria-" + secrets.token_hex(3), "password": self.senha("admin")})
+            if st != 200:
+                raise ValueError(f"o neko respondeu {st} ao login")
+            self._token_admin = str(json.loads(corpo).get("token") or "")
+            if not self._token_admin:
+                raise ValueError("o neko não mandou o token")
+        return self._token_admin
+
+    def _como_admin(self, metodo, caminho, corpo=None):
+        st, r = self._neko(metodo, caminho, corpo, token=self._admin())
+        if st == 401:  # o login venceu: entra de novo
+            st, r = self._neko(metodo, caminho, corpo, token=self._admin(novo=True))
+        return st, r
+
+    def _pedir_tela(self, alvo):
+        st, _ = self._como_admin("POST", "/api/room/screen", {"width": alvo[0], "height": alvo[1], "rate": 30})
+        if st == 200:
+            return alvo
+        st, r = self._como_admin("GET", "/api/room/screen/configurations")
+        if st != 200:
+            raise ValueError(f"o neko respondeu {st}")
+        modos = json.loads(r or b"[]")
+        modos = [m for m in modos if isinstance(m, dict) and isinstance(m.get("width"), int) and isinstance(m.get("height"), int)
+                 and m["width"] > 0 and m["height"] > 0] if isinstance(modos, list) else []
+        if not modos:
+            raise ValueError("o neko não tem outro tamanho")
+        formato = alvo[0] / alvo[1]
+        m = min(modos, key=lambda m: (round(abs(math.log(m["width"] / m["height"] / formato)), 3), abs(m["width"] - alvo[0])))
+        st, _ = self._como_admin("POST", "/api/room/screen", {"width": m["width"], "height": m["height"], "rate": m.get("rate") or 30})
+        if st != 200:
+            raise ValueError(f"o neko respondeu {st}")
+        return m["width"], m["height"]
 
     def entrar(self):
         """O login no neko com a senha de usuário (um nome novo por vez: o mesmo nome conectado em outra tela recusa)."""
@@ -347,7 +445,8 @@ class Chrome:
                 token = ""
             if not token:
                 return _resposta(h, 503, ESPERA, ("Content-Type: text/html; charset=utf-8",))
-            return _resposta(h, 302, b"", (f"Location: ./?token={token}",))
+            embed = "embed=1&" if re.search(r"(^|&)embed=1(&|$)", busca) else ""  # 1.136.0: o neko sem a barra dele
+            return _resposta(h, 302, b"", (f"Location: ./?{embed}token={token}",))
         ws = "websocket" in str(h.headers.get("Upgrade") or "").lower()
         cab = [f"{k}: {v}" for k, v in h.headers.items() if k.lower() not in SALTO]
         if ws:

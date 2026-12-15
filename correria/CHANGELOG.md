@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.136.0
+
+- **Chrome virtual** na Tela cheia: ocupa o lugar inteiro, sem as faixas pretas. A tela dele fica no formato do lugar
+  (em pé ao lado do painel, deitada no **Ampliar**) e muda junto quando o lugar muda. A barra do neko no alto saiu, e o
+  Chrome não pergunta mais «Restaurar páginas?» depois de desligar sozinho.
+- **F3**: aperte de novo e a Conversa fecha. Na Tela cheia, a coluna recolhe; fora dela, volta para a tela onde você estava.
+
 ## 1.135.0
 
 - **Quadros, no desenho Próprio** (o que aparece nos Gráficos, na Prévia e na Tela cheia):

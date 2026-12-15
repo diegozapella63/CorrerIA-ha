@@ -4949,6 +4949,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, youtube_post(p, c))
             if p == "/api/chrome/ligar":  # 1.122.0: liga o Chrome virtual (só com a opção ligada, no amd64)
                 return self.enviar(200, CHROME.ligar())
+            if p == "/api/chrome/tela":  # 1.136.0: a tela virtual no formato do lugar dela na Tela cheia
+                return self.enviar(200, CHROME.tela(c.get("largura"), c.get("altura")))
             if p == "/api/central/chave":  # 1.131.0: o Salvar e testar das chaves do Gemini e do Claude
                 return self.enviar(200, central_chave(c))
             if p.startswith("/api/notebook/"):  # 1.123.0
