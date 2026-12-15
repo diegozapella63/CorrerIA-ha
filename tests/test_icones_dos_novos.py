@@ -9,7 +9,8 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 1.74.0, EconomIA 1.79.0, OdisseIA)
 DOS_APPS = ("package", "car", "droplet", "door-open", "receipt", "banknote", "piggy-bank", "trending-up", "repeat", "landmark",
             "gift", "target", "list-checks", "list-plus", "notebook-text", "notebook", "tag", "shopping-cart", "calendar-plus", "pill", "spray-can",
-            "wrench", "film", "tv", "gamepad", "book-open", "monitor")
+            "wrench", "film", "tv", "gamepad", "book-open", "monitor",
+            "heart", "thumbs-down")  # CorrerIA 1.138.0: a Marca ou produto amado e o odiado do InventarIA
 
 
 class IconesDosNovos(unittest.TestCase):

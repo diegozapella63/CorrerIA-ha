@@ -1156,8 +1156,8 @@ body.com-novo { overflow: hidden; }
 .qd-ver-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .qd-ver-caixa { width: 100%; max-width: 560px; max-height: calc(100dvh - 40px); overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .qd-ver-caixa .jn-cab { margin-bottom: 12px; }
-.qd-ver-caixa .qd-previa { margin: 0; }
-.qd-ver-caixa .campo { margin: 16px 0 0; }
+.qd-ver-caixa .qd-previa { margin: 4px 0 0; }
+.qd-ver-caixa .campo { margin: 0 0 12px; }
 /* Exportar: uma linha por formato, como nos outros apps */
 .exp-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .exp-linha > div { flex: 1 1 200px; min-width: 0; display: grid; }
@@ -1660,3 +1660,6 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
 .cg-falta { margin-top: 12px; font-size: 13px; }
 .cg-vazio .ic-s, .cg-falta .ic-s { flex: none; margin-top: 2px; }
 .cg-abrir { margin-top: 14px; }
+
+/* 1.138.0: o Pular da ronda que vence hoje, embaixo dos cômodos */
+.ronda-pular { margin-top: 10px; }

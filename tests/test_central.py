@@ -82,6 +82,21 @@ class Falsos:
             if m == "corte":
                 return 200, {"model": c["model"], "stop_reason": "max_tokens", "content": [{"type": "text", "text": "{"}]}
             uso = {"input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+            if any(t.get("name") == "web_search" for t in c.get("tools") or []):  # 1.138.0: a IA de pesquisar
+                busca = {"type": "server_tool_use", "id": "s1", "name": "web_search", "input": {"query": "furadeira"}}
+                if m == "pausa" and len(c["messages"]) == 1:
+                    return 200, {"model": c["model"], "stop_reason": "pause_turn", "usage": uso, "content": [busca]}
+                pediu = json.dumps([c["messages"][0]["content"], c.get("system")], ensure_ascii=False)
+                em_json = "JSON" in pediu
+                txt = json.dumps({"nome": "Furadeira", "itens": [], "ok": True}) if em_json else "Achei a Furadeira por R$ 199."
+                achou = [{"type": "web_search_result", "url": "https://loja-exemplo.com.br/f", "title": "Loja Exemplo"},
+                         {"type": "web_search_result", "url": "https://loja-exemplo.com.br/f", "title": "repetida"},
+                         {"type": "web_search_result", "url": "ftp://loja-exemplo.com.br", "title": "ruim"}]
+                cita = [] if em_json else [{"type": "web_search_result_location", "url": "https://fabricante-exemplo.com.br/manual",
+                                            "title": "Manual da Furadeira", "cited_text": "R$ 199"}]
+                return 200, {"model": c["model"], "stop_reason": "end_turn", "usage": dict(uso, server_tool_use={"web_search_requests": 1}), "content": [
+                    {"type": "text", "text": "Vou pesquisar {antes}."}, busca, {"type": "web_search_tool_result", "tool_use_id": "s1", "content": achou},
+                    {"type": "text", "text": txt, **({"citations": cita} if cita else {})}]}
             if (c.get("output_config") or {}).get("format"):
                 return 200, {"model": c["model"], "stop_reason": "end_turn", "usage": uso, "content": [
                     {"type": "thinking", "thinking": "", "signature": "x"},
@@ -150,15 +165,17 @@ class TestArquivo(Base):
         d = self.publico
         self.assertEqual((d["versao"], d["url"], d["ip_url"]), (1, "http://a1b2c3d4-correria:8099", None))
         self.assertEqual(d["embeddings"], {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"})
-        self.assertEqual(d["buscar"], {"modelo": "gemini-3.8-flash", "rota": "/api/central/buscar"})
+        self.assertEqual(d["buscar"], {"modelo": "gemini-3.8-flash", "rota": "/api/central/buscar", "ia": ["correria.gemini"]})
         self.assertEqual(d["ia"], [{"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-3.8-flash"}])
         self.assertNotIn(GEMINI, json.dumps(d))  # nenhum segredo
         S.salvar_config({"claude_chave": CLAUDE, "claude_modelo": "claude-sonnet-5-5", "gemini_modelo": "gemini-4-carbon"})
         d = self.publico
         self.assertEqual([(i["id"], i["modelo"]) for i in d["ia"]], [("correria.claude", "claude-sonnet-5-5"), ("correria.gemini", "gemini-4-carbon")])
-        self.assertEqual(d["gerar"], {"rota": "/api/central/gerar"})
-        S.salvar_config({"gemini_chave": ""})  # sem a do Gemini: sem embeddings nem buscar
-        self.assertEqual(sorted(k for k in self.publico if k != "gravado_em"), ["gerar", "ia", "ip_url", "url", "versao"])
+        self.assertEqual(d["gerar"], {"rota": "/api/central/gerar", "pesquisar": True})
+        S.salvar_config({"gemini_chave": ""})  # sem a do Gemini: sem embeddings; 1.138.0: a busca com fonte pelo Claude
+        d = self.publico
+        self.assertEqual(sorted(k for k in d if k != "gravado_em"), ["buscar", "gerar", "ia", "ip_url", "url", "versao"])
+        self.assertEqual(d["buscar"], {"modelo": "claude-sonnet-5-5", "rota": "/api/central/buscar", "ia": ["correria.claude"]})
         S.salvar_config({"central_apps": False})  # desligada: só o endereço
         self.assertEqual(sorted(k for k in self.publico if k != "gravado_em"), ["ip_url", "url", "versao"])
         S.salvar_config({"claude_chave": ""})
@@ -399,6 +416,66 @@ class TestServicos(Base):
         self.assertEqual(corpo["contents"][0]["parts"][0], {"inline_data": {"mime_type": "image/png", "data": "iVBORw0KGgo="}})
         st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Diga oi."})
         self.assertEqual(r["data"], "Olá, Ana.")
+
+
+    def test_1_138_busca_com_fonte_pelo_claude(self):
+        """1.138.0 (o dono, à busca com fonte: "Claude ou Gemini"): o buscar com ia correria.claude vai pela busca na web
+        do Claude; as fontes são as citadas ou, sem citação, as que a busca achou."""
+        self.chaves()
+        st, r = self.central("buscar", {"pergunta": "manual da furadeira Bosch GSB 13", "instrucoes": "Só do Brasil.", "ia": "correria.claude"})
+        self.assertEqual(st, 200, r)
+        self.assertEqual(r["texto"], "Achei a Furadeira por R$ 199.")
+        self.assertEqual(r["fontes"], [{"titulo": "Manual da Furadeira", "url": "https://fabricante-exemplo.com.br/manual"}])
+        self.assertEqual((r["modelo"], "uso" in r), ("claude-opus-5-5", False))
+        corpo = self.f.pedidos("claude", "/v1/messages")[-1][3]
+        self.assertEqual((corpo["tools"], corpo["system"]), ([P.BUSCA_WEB], "Só do Brasil."))
+        st, r = self.central("buscar", {"pergunta": "manual da furadeira", "formato": "json", "ia": "correria.claude"})
+        self.assertEqual(r["dados"], {"nome": "Furadeira", "itens": [], "ok": True})
+        self.assertEqual(r["fontes"], [{"titulo": "Loja Exemplo", "url": "https://loja-exemplo.com.br/f"}])
+        c = [t for t in S.CUSTOS.resumo()["tipos"] if t["tipo"] == "busca:economia"][0]
+        self.assertEqual((c["chamadas"], c["buscas"]), (2, 2))
+        self.assertEqual(self.central("buscar", {"pergunta": "café", "ia": "outra"})[0], 400)
+        self.assertEqual(len(self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")), 0, "o Gemini nem foi chamado")
+        S.salvar_config({"gemini_chave": ""})  # só o Claude: sem ia, vai por ele
+        st, r = self.central("buscar", {"pergunta": "café"})
+        self.assertEqual((st, r["texto"]), (200, "Achei a Furadeira por R$ 199."))
+        st, r = self.central("buscar", {"pergunta": "café", "ia": "correria.gemini"})
+        self.assertEqual(st, 503)
+        self.assertIn("Gemini", r["erro"])
+
+    def test_1_138_pesquisar_na_internet(self):
+        """1.138.0 (o dono: "no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?"): a IA
+        de pesquisar dos apps pela central, com a busca na web do Claude ou a Busca do Google do Gemini."""
+        self.chaves()
+        estrutura = {"nome": {"selector": {"text": {}}}, "ok": {"selector": {"boolean": {}}}}
+        st, r = self.central("gerar", {"ia": "correria.claude", "instructions": "Ache a furadeira.", "structure": estrutura, "pesquisar": True})
+        self.assertEqual(st, 200, r)
+        self.assertEqual(r["data"], {"nome": "Furadeira", "itens": [], "ok": True})
+        corpo = self.f.pedidos("claude", "/v1/messages")[-1][3]
+        self.assertEqual(corpo["tools"], [P.BUSCA_WEB])
+        self.assertNotIn("format", corpo["output_config"], "com a busca, o formato vai no texto")
+        self.assertIn("JSON Schema", corpo["messages"][0]["content"][-1]["text"])
+        st, r = self.central("gerar", {"ia": "correria.claude", "instructions": "Preço da furadeira?", "pesquisar": True})
+        self.assertEqual(r["data"], "Achei a Furadeira por R$ 199.", "só o texto depois da busca")
+        self.f.modo["claude"] = "pausa"
+        n = len(self.f.pedidos("claude", "/v1/messages"))
+        st, r = self.central("gerar", {"ia": "correria.claude", "instructions": "Preço da furadeira?", "pesquisar": True})
+        self.assertEqual((st, r["data"], r["uso"]["entrada"]), (200, "Achei a Furadeira por R$ 199.", 2000))
+        segundo = self.f.pedidos("claude", "/v1/messages")[-1][3]
+        self.assertEqual(len(self.f.pedidos("claude", "/v1/messages")) - n, 2)
+        self.assertEqual([m["role"] for m in segundo["messages"]], ["user", "assistant"], "o pause_turn volta igual")
+        self.f.modo["claude"] = None
+        st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Preço da furadeira?", "structure": {"preco": {"selector": {"number": {}}}},
+                                       "pesquisar": True})
+        self.assertEqual((st, r["data"]), (200, {"preco": 10}))
+        corpo = self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")[-1][3]
+        self.assertEqual(corpo["tools"], [{"google_search": {}}])
+        st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Preço?", "pesquisar": True})
+        self.assertEqual(r["data"], "Achei: R$ 10,00 na Loja Exemplo.")
+        st, r = self.central("gerar", {"ia": "correria.claude", "instructions": "Ache.", "pesquisar": True,
+                                       "anexos": [{"tipo": "image/png", "base64": "iVBORw0KGgo="}]})
+        self.assertEqual(st, 400)
+        self.assertIn("pesquisar", r["erro"])
 
 
 class TestErros(Base):

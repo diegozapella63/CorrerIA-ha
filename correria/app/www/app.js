@@ -14,6 +14,9 @@
     'cloud-fog': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 17H7"/><path d="M17 21H9"/>',
     wind: '<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>',
     droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+    // 1.138.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados")
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    'thumbs-down': '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
     'door-open': '<path d="M11 20H2"/><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z"/><path d="M11 4H8a2 2 0 0 0-2 2v14"/><path d="M14 12h.01"/><path d="M22 20h-3"/>',  // 1.87.2: o Cômodo do InventarIA 1.141.0
     notebook: '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/>',  // 1.87.2: o Bloco do MemorIA
     'notebook-text': '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5"/><path d="M9.5 12H16"/><path d="M9.5 16H14"/>',  // a Folha
@@ -1916,8 +1919,8 @@
   const olhoQd = (v, nome) => `<button type="button" class="bt-icone qd-ver-ic" data-a="qd-ver" data-v="${esc(v)}" aria-label="Prévia de ${esc(nome)}" title="Prévia">${ic('eye', 'ic-s')}</button>`;
   const previaJanela = () => `<div class="qd-ver-fundo" id="qd-ver" data-a="qd-ver-fora"><div class="qd-ver-caixa" role="dialog" aria-modal="true" aria-labelledby="qd-ver-t" tabindex="-1">
       <div class="jn-cab"><span class="rot-ic">${ic('eye')}</span><h2 id="qd-ver-t">Prévia</h2><button class="bt-icone" data-a="qd-ver-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
-      <div class="qd-previa" id="qd-previa"><div class="qp-corpo${previaLendo() ? ' lendo' : ''}${previaExemplo() ? ' exemplo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div>
-      ${visuaisQd(S.qd, 'qd-ver-')}</div></div>`;
+      ${visuaisQd(S.qd, 'qd-ver-')}
+      <div class="qd-previa" id="qd-previa"><div class="qp-corpo${previaLendo() ? ' lendo' : ''}${previaExemplo() ? ' exemplo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div></div></div>`;
   /* 1.137.1 (o dono, com o print do Novo quadro: "nao gostei da previa ao lado ali, coloca em cada botão do quadro no lado
      direito a opção de abrir a prévia e dai abre uma telinha com a prévia (lembrar de ter nessa telinha a opção 'Como
      Mostrar'…)"; "não transferida, mas digo, deve aparecer lá também"): Como mostrar, Colunas e Tamanho, no editor (p = 'qd-')
@@ -2053,10 +2056,16 @@
 
   /* ---------- Configurações › Integrações › Sensores no Home Assistant (depois do Uso da IA, como nos outros apps) */
   // 1.56.0 (o dono: "sensor de whats não pode aparecer aqui se a integração whats era desligada"): só os que valem agora (o do
-  // WhatsApp com o WhatsApp ligado; o do certificado com o WhatsApp ou o conector MCP); sem nenhum, o cartão some
+  // WhatsApp com o WhatsApp ligado; o do certificado com o WhatsApp ou o conector MCP); sem nenhum, o cartão some. 1.138.0: os
+  // da casa com algum app ligado (o das rondas com as Rondas; o do resumo com o Resumo do dia)
   const SENSOR_DIZ = {
     'sensor.correria_certificado': 'os dias até o certificado vencer',
     'binary_sensor.correria_whatsapp': 'ligado com o WhatsApp conectado, com o nome e o erro',
+    // 1.138.0: os da casa
+    'sensor.correria_hoje_nos_apps': 'quantas coisas dos apps pedem atenção hoje, com a lista',
+    'sensor.correria_saude_da_casa': 'a nota da casa, de 0 a 100, com o que mais pesa',
+    'sensor.correria_rondas_atrasadas': 'quantas rondas passaram do prazo, com o cômodo e os dias',
+    'sensor.correria_resumo_do_dia': 'a hora do último Resumo do dia, com o texto',
   };
   function cardSensores(e) {
     const on = !!(e.sensores && e.sensores.ligado);
@@ -2284,7 +2293,17 @@
      <App>», `fechou` fecha. O Voltar, o Esc e o toque fora mandam {novo: 'fechar'} e esperam o `fechou` ou o `salvo` (o app
      pode perguntar «Salvar as mudanças?»); um app que não disse `pronto` (não abriu, de antes) fecha em 3 s. */
   const adApps = e => (e && e.adicionar) || [];
-  const temAdicionar = e => adApps(e).some(a => a.ligado);
+  const temAdicionar = e => adApps(e).some(a => a.ligado) || adCorrerIA(e).length > 0;
+  // 1.138.0 (o dono: "faltou no adicionar no correria o proprio correria, faltou adicionar quadro e adicionar ronda"): o
+  // próprio CorrerIA no menu, com o Quadro (enquanto cabe mais um) e a Ronda (com as Rondas ligadas); fora da Tela cheia e,
+  // como o resto do Adicionar, com algum app ligado
+  function adCorrerIA(e) {
+    if (!e || S.cheia || !(e.apps || []).length) return [];
+    const Q = e.quadro, out = [];
+    if (Q && Q.disponivel && (Q.listas || []).length < Q.max_listas) out.push({ a: 'qd-nova', nome: 'Quadro', ic: 'gauge' });
+    if (rondasOn(e)) out.push({ a: 'rd-editar', nome: 'Ronda', ic: 'ronda' });
+    return out;
+  }
   const adPode = a => !!(a.ligado && a.novos.length && (a.tela || a.painel));
   const adPorque = a => (!a.ligado ? 'Integração desligada' : !a.novos.length ? 'Atualize o app' : 'Abra pelo Home Assistant');
   /* 1.109.0 (o dono: "o adicionar deve ser o principal, então se eu estar em rondas, o botão novo ronda deve sumir e o
@@ -2318,7 +2337,9 @@
       return `<button class="nv-app" data-a="nv-app" data-v="${esc(a.app)}" aria-expanded="false" aria-controls="nv-sub-${esc(a.app)}">${cara}<span class="nv-t"><b>${marcaNome(a.nome)}</b></span>${ic('chev', 'ic-s nv-seta')}</button>
         <div class="nv-sub" id="nv-sub-${esc(a.app)}" role="group" aria-label="Adicionar no ${esc(a.nome)}" hidden>${a.novos.map(n => `<button class="nv-op" data-a="ad-novo" data-v="${esc(a.app)}:${esc(n.tipo)}">${ic(IC[n.ic] ? n.ic : icApp(a.app), 'ic-s')}<span>${esc(n.nome)}</span></button>`).join('')}</div>`;
     };
-    return `<div class="nv-caixa" role="dialog" aria-label="Adicionar"><div class="nv-lista" role="group" aria-label="Apps">${L.filter(adPode).map(linha).join('')}${L.filter(a => !adPode(a)).map(linha).join('')}</div></div>`;
+    const cor = adCorrerIA(e), proprio = cor.length ? `<button class="nv-app" data-a="nv-app" data-v="correria" aria-expanded="false" aria-controls="nv-sub-correria"><span class="nv-ic">${ic(icApp('correria'))}</span><span class="nv-t"><b>${marcaNome('CorrerIA')}</b></span>${ic('chev', 'ic-s nv-seta')}</button>
+        <div class="nv-sub" id="nv-sub-correria" role="group" aria-label="Adicionar no CorrerIA" hidden>${cor.map(n => `<button class="nv-op" data-a="nv-correria" data-v="${n.a}">${ic(n.ic, 'ic-s')}<span>${n.nome}</span></button>`).join('')}</div>` : '';
+    return `<div class="nv-caixa" role="dialog" aria-label="Adicionar"><div class="nv-lista" role="group" aria-label="Apps">${proprio}${L.filter(adPode).map(linha).join('')}${L.filter(a => !adPode(a)).map(linha).join('')}</div></div>`;
   }
   function pintarAdd() {
     let el = document.getElementById('nv-menu');
@@ -2967,7 +2988,7 @@
   // usar a Conversa (tocar, escrever, rolar) conta o tempo de novo
   ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, ev => { if (S.cheia && S.aberta && ev.target && ev.target.closest && ev.target.closest('#app')) armarRecolher(); }, { passive: true }));
   window.addEventListener('scroll', () => { if (S.cheia && S.aberta) armarRecolher(); }, { passive: true });
-  let fsDoc = null, fsLigada = false;
+  let fsDoc = null, fsLigada = false, voltouNaCheia = 0;
   /* 1.135.0 (o dono: "se eu entro em tela cheia no youtube quando aperto para sair da tela cheia ou aperto esc ele sai da
      tela cheia do correria"): o vídeo em tela toda (o botão do próprio player) fica por cima da Tela cheia; o Esc do navegador
      tira as duas. ytTodaEm: -1 com o player em tela toda; ao sair, a hora; logo depois, a saída é a do vídeo, e a Tela cheia
@@ -2985,6 +3006,8 @@
     fsLigada = false;
     if (!S.cheia) return;
     if (ytSaiuDaTelaToda()) { ytTodaEm = 0; monitorTodo(true, true); return; }
+    // 1.137.2: o navegador que sai do monitor todo no Voltar (o botão do mouse) não tira a Tela cheia: o monitor todo volta
+    if (Date.now() - voltouNaCheia < 1500) { monitorTodo(true, true); return; }
     cheia(false);
   }
   // o quadro do Home Assistant (a mesma origem) ocupa o monitor todo, quando o navegador deixa
@@ -3542,7 +3565,9 @@
     if (!meu && !(history.state && history.state.painel) && temPainel()) fecharPaineis();  // o Voltar do celular fecha o que estava aberto por cima
     if (CAM && !(history.state && history.state.cam)) { fecharCamera(true); return; }  // o Voltar do celular fecha a câmera
     if (YT.amplo && !(history.state && history.state.ytAmplo)) { ytAmplo(false, true); return; }  // 1.120.0: e volta do Ampliar
-    if (S.cheia && !(history.state && history.state.cheia)) { cheia(false, true); return; }  // e sai da Tela cheia
+    // 1.137.2 (o dono: "o botão voltar não deveria sair da tela cheia, só o esc, pq dai aperto o mouse o botão voltar e ele
+    // sai da tela cheia"): o Voltar fica na Tela cheia (a entrada dela volta); sair é pelo Esc e pelo Sair da tela cheia
+    if (S.cheia && !(history.state && history.state.cheia)) { voltouNaCheia = Date.now(); history.pushState({ ...(history.state || {}), cheia: 1 }, ''); return; }
     const antes = S.tela;
     S.tela = (history.state && history.state.tela) || '';
     // 1.97.3 (o dono: "quando clico em rondas e fecho ele fica com a cor do ícone como se estivesse com foco ainda"): saindo
@@ -3627,6 +3652,7 @@
     c.rondaFeitos = r.feitos || c.rondaFeitos || [];
     if (r.ultimas) c.rondaUltimas = r.ultimas;
     if (r.ultimas_de) c.rondaUltimasDe = r.ultimas_de;
+    if (r.pulos) c.rondaPulos = r.pulos;  // 1.138.0
     if (r.prazos && S.e && S.e.rondas) S.e.rondas.prazos = r.prazos;
     if (r.atrasados) { c.rondaAtrasados = r.atrasados; if (S.e && S.e.rondas) Object.assign(S.e.rondas, { atrasados: r.atrasados, atrasados_de: r.atrasados_de || [] }); }
   }
@@ -3641,11 +3667,22 @@
     // aviso ligado, dentro do prazo (1.31.5: feito há 2 dias num prazo de 30)
     const lado = (r, n) => {
       const ult = (S.ch.rondaUltimasDe || {})[r.id] || {}, prazo = (E.prazos || {})[r.id] || 0, d = ult[n];
-      const emDia = d === 0 || (prazo > 0 && d != null && d <= prazo);
+      // 1.138.0: a ronda pulada conta o prazo do dia do pulo; o «feita há…» continua o da última vez feita
+      const pul = ((S.ch.rondaPulos || {})[r.id] || {})[n], pulou = pul != null && (d == null || pul < d), de = pulou ? pul : d;
+      const emDia = de === 0 || (prazo > 0 && de != null && de <= prazo);
       const atras = (E.atrasados_de || []).some(a => a.ronda === r.id && a.onde === n);
       return { cls: `${emDia ? ' feito' : ''}${atras ? ' atrasado' : ''}`, icone: emDia ? ic('check', 'ic-s') : atras ? ic('alert', 'ic-s') : '',
         // 1.57.3 (o dono: "botão verde escrito começar e hoje não quer dizer nada"): «feita hoje», «feita há 3 dias»
-        quando: Object.keys(ult).length ? `<small>${d == null ? 'nunca feita' : 'feita ' + haDias(d)}</small>` : '', hoje: d === 0 };
+        quando: Object.keys(ult).length || pulou ? `<small>${pulou ? 'pulada ' + haDias(pul) : d == null ? 'nunca feita' : 'feita ' + haDias(d)}</small>` : '',
+        hoje: d === 0, vence: prazo > 0 && de === prazo && d !== 0 };
+    };
+    // 1.138.0 (o dono: "ter a opção de pular uma ronda quando ela vence no dia de hoje"): o prazo volta a contar de hoje, sem
+    // fazer a ronda; numa ronda por cômodo, os cômodos que vencem hoje
+    const pular = r => {
+      const vencem = r.livre ? [] : r.sem_onde ? (lado(r, '').vence ? [''] : []) : r.onde.filter(n => lado(r, n).vence);
+      if (!vencem.length) return '';
+      const rot = r.sem_onde ? 'Pular esta vez' : vencem.length === 1 ? `Pular ${esc(vencem[0])} desta vez` : `Pular os ${vencem.length} cômodos desta vez`;
+      return `<div class="dados-acoes ronda-pular"><button class="btn out" data-a="ronda-pular" data-v="${esc(r.id)}" data-onde="${esc(JSON.stringify(vencem))}">${ic('calendar', 'ic-s')}${rot}</button></div>`;
     };
     // 1.57.0 (o dono: "cadê a seleção dos cômodos?"): um app ligado que não respondeu agora fica dito, com o Tentar de novo
     const mudos = R.mudos || [];
@@ -3660,7 +3697,7 @@
         ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1"${bqAttr('escolha', r.nome, r.resumo || '')}>${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
           : r.livre ? `<div class="ch-ed-nova"${bqAttr('escolha', r.nome)}><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">
             <button class="btn pri" data-a="ronda-ir" data-v="${esc(r.id)}">${ic('check', 'ic-s')}Começar</button></div>`
-          : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}"${bqAttr('escolha', r.nome, n)}>${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}
+          : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}"${bqAttr('escolha', r.nome, n)}>${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}${pular(r)}
       </section>`).join('')}</div>`;
   }
   // 1.111.0 (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para
@@ -4065,6 +4102,16 @@
       escolherApp(el.dataset.v);
       const p = !ev.detail && document.querySelector(`#nv-sub-${CSS.escape(el.dataset.v)} .nv-op`);
       if (p) p.focus();
+    } else if (a === 'nv-correria') {  // 1.138.0: o Novo quadro e a Nova ronda, como o Adicionar dos Quadros e das Rondas
+      // o menu fecha sem o Voltar dele: a tela que abre (Quadros, ou a Nova ronda) fica no lugar da entrada do menu
+      S.add = null;
+      const bt = $('#app [data-a="adicionar"]');
+      if (bt) bt.setAttribute('aria-expanded', 'false');
+      pintarAdd();
+      if (el.dataset.v === 'qd-nova') abrirTela('quadros');
+      const alvo = document.createElement('button');
+      alvo.hidden = true; alvo.dataset.a = el.dataset.v; alvo.dataset.v = '';
+      document.body.appendChild(alvo); alvo.click(); alvo.remove();
     } else if (a === 'ad-novo') {
       adNovo(el.dataset.v, !!el.dataset.solo);
     } else if (a === 'apagar-dias') {  // 1.7.0
@@ -4213,6 +4260,13 @@
     } else if (a === 'conversa-fixar') {
       guardar('correria-conversa-fixa', fixa() ? '' : '1');
       armarRecolher();
+      render();
+    } else if (a === 'ronda-pular') {  // 1.138.0
+      try {
+        const r = await api.post('rondas/pular', { ronda: el.dataset.v, onde: JSON.parse(el.dataset.onde || '[""]') });
+        S.ch.rondaPulos = r.pulos || {};
+        toast(`Pulada: vence de novo em ${r.volta} dias`);
+      } catch (err) { toast(err.message); }
       render();
     } else if (a === 'rd-editar') {  // 1.30.0: criar e mudar rondas
       if (!S.editor) await carregarEditor();

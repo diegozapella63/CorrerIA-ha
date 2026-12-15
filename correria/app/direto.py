@@ -26,7 +26,7 @@ import ia
 import provedores as P
 
 BUSCA_FERRAMENTAS = {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"}
-BUSCA_WEB = {"type": "web_search_20260318", "name": "web_search", "max_uses": 3, "user_location": {"type": "approximate", "country": "BR"}}
+BUSCA_WEB = P.BUSCA_WEB
 RESUMO = "resumo_da_mudanca"  # o «resumo» do pedido do sim, que o CorrerIA tira antes de chamar o app
 MAX_VISTA = 5                 # as ferramentas à vista (o núcleo); as outras, pela busca de ferramentas
 MAX_PAUSAS = 3                # o pause_turn do servidor (a busca na web longa): até 3 vezes por rodada

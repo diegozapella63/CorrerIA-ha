@@ -37,8 +37,9 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
 
 - **O arquivo** `share/correria/central.json` (gravado de uma vez, sem segredo; some quando o CorrerIA fica sem chave
   nenhuma; gravado de novo ao ligar e quando uma chave, um modelo ou a chave **Os apps podem usar estas chaves** muda):
-  `{"versao": 1, "url": "http://<host>:8099", "ip_url": "http://<ip>:8099", "embeddings": {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"}, "buscar": {"modelo": "<o modelo do Gemini>", "rota": "/api/central/buscar"}, "gerar": {"rota": "/api/central/gerar"}, "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "claude-opus-5-5"}, {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-3.8-flash"}], "gravado_em": "<ISO 8601 com o fuso>"}`.
-  `embeddings` e `buscar` só com a chave do Gemini; `gerar` e `ia` só com os provedores que têm chave (cada um entra nas
+  `{"versao": 1, "url": "http://<host>:8099", "ip_url": "http://<ip>:8099", "embeddings": {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"}, "buscar": {"modelo": "<o modelo do Gemini ou, sem a chave dele, o do Claude>", "rota": "/api/central/buscar", "ia": ["correria.claude", "correria.gemini"]}, "gerar": {"rota": "/api/central/gerar", "pesquisar": true}, "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "claude-opus-5-5"}, {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-3.8-flash"}], "gravado_em": "<ISO 8601 com o fuso>"}`.
+  `embeddings` só com a chave do Gemini; `buscar` (1.138.0) com a chave do Gemini ou a do Claude, e o `buscar.ia` lista
+  as IAs que podem buscar; `gerar` e `ia` só com os provedores que têm chave (cada um entra nas
   caixas de seleção das IAs do app, ao lado das do Home Assistant); com a chave **Os apps podem usar estas chaves**
   desligada, só `versao`, `url`, `ip_url` (e `gravado_em`). O `url` sai do nome do contêiner (`CORRERIA_URL_INTERNA`
   troca, fora do Home Assistant); o app tenta o `url` e, sem resposta, o `ip_url`.
@@ -57,7 +58,11 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
   (de 1 a 100 textos, cada um com até 2000 letras; sem `tipo`, SEMANTIC_SIMILARITY) → `{"modelo": "gemini-embedding-001",
   "dim": 768, "vetores": [[…768 números…], …]}`, na mesma ordem, cada vetor normalizado (comprimento 1: o produto escalar é
   o cosseno). Pelo `batchEmbedContents` do Gemini, com `outputDimensionality` 768.
-- `POST /api/central/buscar` `{"pergunta": "…" (1 a 2000), "instrucoes": "…" (até 4000), "formato": "texto"|"json"}` →
+- `POST /api/central/buscar` `{"pergunta": "…" (1 a 2000), "instrucoes": "…" (até 4000), "formato": "texto"|"json",
+  "ia": "correria.claude"|"correria.gemini" (1.138.0; sem ela, o Gemini se tiver a chave, senão o Claude; uma IA sem
+  chave volta 400)}` → com o Claude, a busca na web dele (`web_search_20260318`; as `fontes` são as páginas citadas na
+  resposta, ou as primeiras achadas; o JSON vai pedido no texto, porque a busca não combina com a resposta em formato);
+  com o Gemini, como antes →
   `{"texto", "dados"?, "fontes": [{"titulo", "url"}], "modelo"}`: o Gemini com a Busca do Google (`google_search`); as
   `fontes` são as páginas da resposta (`groundingMetadata.groundingChunks[].web`, sem repetir, só http e https, até 20);
   `dados` só com `formato` json e um objeto JSON na resposta. A busca com fonte só funciona com o faturamento ligado no
@@ -69,7 +74,9 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
   `required` e `description` valem) e vira JSON Schema (Claude: `output_config.format` json_schema; Gemini:
   `responseMimeType` application/json e `responseSchema`); um `object` sem `fields` vai como texto JSON e volta objeto.
   Sem `structure`, `data` é o texto. Anexos: até 5, 20 MB ao todo, `image/jpeg`, `image/png`, `image/webp`, `image/gif` e
-  `application/pdf` (o `base64` aceita o começo `data:…;base64,`). `modelo` é o que respondeu (no Claude, pode ser o da
+  `application/pdf` (o `base64` aceita o começo `data:…;base64,`). `"pesquisar": true` (CorrerIA 1.138.0; o `central.json`
+  diz `"gerar": {"rota", "pesquisar": true}`) é a IA de pesquisar na internet: o Claude com a busca na web, o Gemini com
+  a Busca do Google; o formato vai escrito no pedido e a resposta volta igual; sem anexos (400). `modelo` é o que respondeu (no Claude, pode ser o da
   reserva automática quando o modelo escolhido recusa); `custo_usd` é a estimativa pela tabela de preços do CorrerIA.
 - **O que nunca sai**: em todo texto que vai para o Google ou para a Anthropic, o IMEI, o número de série e o telefone
   viram `[…]` (`provedores.limpar`); no `buscar`, uma pergunta em que ainda sobra um número desses volta 400.

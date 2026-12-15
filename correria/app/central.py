@@ -98,10 +98,15 @@ class Central:
             return out
         if cfg.get("gemini_chave"):
             out["embeddings"] = {"modelo": P.VETOR_MODELO, "dim": P.DIM, "rota": "/api/central/embeddings"}
-            out["buscar"] = {"modelo": cfg.get("gemini_modelo") or P.GEMINI_PADRAO, "rota": "/api/central/buscar"}
+        # 1.138.0: a busca com fonte pelo Claude ou pelo Gemini (ia: os que têm chave); o modelo é o de quando o app não diz qual
+        busca = [i for i, (prov, _) in IAS.items() if cfg.get(f"{prov}_chave")]
+        if busca:
+            prov = "gemini" if cfg.get("gemini_chave") else "claude"
+            out["buscar"] = {"modelo": cfg.get(f"{prov}_modelo") or (P.GEMINI_PADRAO if prov == "gemini" else P.CLAUDE_PADRAO),
+                             "rota": "/api/central/buscar", "ia": busca}
         ias = [{"id": i, "nome": nome, "modelo": cfg.get(f"{prov}_modelo") or ""} for i, (prov, nome) in IAS.items() if cfg.get(f"{prov}_chave")]
         if ias:
-            out["gerar"] = {"rota": "/api/central/gerar"}
+            out["gerar"] = {"rota": "/api/central/gerar", "pesquisar": True}  # 1.138.0: aceita o pesquisar
             out["ia"] = ias
         return out
 
@@ -236,15 +241,21 @@ class Central:
         perg = P.limpar(perg)
         if P.sobra(perg):  # vai para a Busca do Google: com um IMEI, um número de série ou um telefone, não vai
             raise ValueError("A pergunta tem um IMEI, um número de série ou um telefone: tire e mande de novo.")
-        return {"pergunta": perg, "instrucoes": P.limpar(instr), "formato": formato}
+        ia = c.get("ia")  # 1.138.0: o Claude ou o Gemini; sem ia, o de antes (o Gemini, ou o Claude quando só ele tem chave)
+        if ia is not None and ia not in IAS:
+            raise ValueError("ia: " + " ou ".join(IAS) + ".")
+        return {"pergunta": perg, "instrucoes": P.limpar(instr), "formato": formato, "ia": ia}
 
     def _buscar(self, app, p, cfg):
-        if not cfg.get("gemini_chave"):
-            raise _erro(503, "O CorrerIA está sem a chave do Gemini.")
-        modelo = cfg.get("gemini_modelo") or P.GEMINI_PADRAO
+        prov = IAS[p["ia"]][0] if p["ia"] else ("gemini" if cfg.get("gemini_chave") or not cfg.get("claude_chave") else "claude")
+        chave = cfg.get(f"{prov}_chave")
+        if not chave:
+            raise _erro(503, f"O CorrerIA está sem a chave do {NOME_IA[prov]}.")
+        modelo = cfg.get(f"{prov}_modelo") or (P.CLAUDE_PADRAO if prov == "claude" else P.GEMINI_PADRAO)
+        busca = P.buscar_claude if prov == "claude" else P.buscar
 
         def fazer():
-            r = P.buscar(cfg["gemini_chave"], modelo, p["pergunta"], p["instrucoes"], p["formato"])
+            r = busca(chave, modelo, p["pergunta"], p["instrucoes"], p["formato"])
             return r, r.pop("uso")
         return self._chamar(app, f"busca:{app}", modelo, 1, "buscar", cfg, fazer)
 
@@ -259,8 +270,14 @@ class Central:
         estrutura = c.get("structure")
         if estrutura not in (None, {}):
             P.esquema(estrutura)  # confere (ValueError: 400)
+        # 1.138.0 (o dono: "no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?"): a
+        # IA de pesquisar dos apps, com a busca na web (Claude) ou a Busca do Google (Gemini); sem anexos
+        pesquisar = c.get("pesquisar") is True
+        anexos = P.conferir_anexos(c.get("anexos"))
+        if pesquisar and anexos:
+            raise ValueError("anexos: não vão junto com pesquisar.")
         return {"ia": c["ia"], "task_name": str(c.get("task_name") or "")[:100], "instructions": P.limpar(instr),
-                "structure": estrutura or None, "anexos": P.conferir_anexos(c.get("anexos"))}
+                "structure": estrutura or None, "anexos": anexos, "pesquisar": pesquisar}
 
     def _gerar(self, app, p, cfg):
         prov = IAS[p["ia"]][0]
@@ -271,7 +288,9 @@ class Central:
 
         def fazer():
             if prov == "claude":
-                dados, uso, usado["modelo"] = P.gerar_claude(chave, modelo, p["instructions"], p["structure"], p["anexos"])
+                dados, uso, usado["modelo"] = P.gerar_claude(chave, modelo, p["instructions"], p["structure"], p["anexos"], pesquisar=p["pesquisar"])
+            elif p["pesquisar"]:
+                dados, uso = P.pesquisar_gemini(chave, modelo, p["instructions"], p["structure"])
             else:
                 dados, uso = P.gerar_gemini(chave, modelo, p["instructions"], p["structure"], p["anexos"])
             usado["uso"] = uso

@@ -656,7 +656,7 @@ class Tela(unittest.TestCase):
 
     def test_tela_cheia_com_o_painel_da_cronologia(self):
         """1.2.0: numa tela grande, com a CronologIA 1.95.0 (o endereço dela no navegador em share/cronologia/integracao.json),
-        a Tela cheia põe o painel dela à esquerda e a Conversa à direita; sai pelo botão, pelo Esc e pelo Voltar. 1.3.0: a
+        a Tela cheia põe o painel dela à esquerda e a Conversa à direita; sai pelo botão e pelo Esc (1.137.2: o Voltar não sai). 1.3.0: a
         Conversa começa recolhida (uma faixa fina), abre num toque, recolhe sozinha em 5 minutos sem uso ou no Recolher;
         fixada (guardado no aparelho), fica aberta e nunca recolhe."""
         self.publicar_app()
@@ -729,11 +729,12 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("body.cheia:not(.recolhida) #ch-txt")
         self.pg.click('[data-a="conversa-fixar"]')  # solta
         self.assertEqual(self.pg.get_attribute('[data-a="conversa-fixar"]', "aria-pressed"), "false")
-        # o Voltar do celular também sai; numa tela estreita, o botão some e a Tela cheia termina
-        self.pg.go_back()
-        self.pg.wait_for_function("() => !document.body.classList.contains('cheia')")
-        self.pg.click('[data-a="cheia"]')
-        self.pg.wait_for_selector("body.cheia", state="attached")
+        # 1.137.2 (o dono: "o botão voltar não deveria sair da tela cheia, só o esc, pq dai aperto o mouse o botão voltar e ele
+        # sai da tela cheia"): o Voltar fica na Tela cheia, quantas vezes for; numa tela estreita, o botão some e ela termina
+        for _ in range(2):
+            self.pg.go_back()
+            self.pg.wait_for_timeout(300)
+            self.assertEqual((self.pg.locator("body.cheia").count(), self.pg.locator("#painel").count()), (1, 1), "o Voltar não sai")
         self.pg.set_viewport_size({"width": 900, "height": 900})
         self.pg.wait_for_function("() => !document.body.classList.contains('cheia') && !document.querySelector('[data-a=\\'cheia\\']')")
 
@@ -1125,6 +1126,9 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-pronto [data-a="qd-ver"][data-v=""]')
         self.pg.wait_for_selector("#qd-ver #qd-previa-corpo.exemplo")
         self.assertEqual(self.texto("#qd-ver-t"), "Prévia")
+        # 1.138.0 (o dono: "a opção como mostrar e colunas deve ficar acima e a prévia em si embaixo")
+        ordem = self.pg.evaluate("[...document.querySelector('.qd-ver-caixa').children].map(c => c.id || c.className)")
+        self.assertGreater(ordem.index("qd-previa"), ordem.index("qd-ver-colunas"), ordem)
         # 1.89.0 (o dono: "você pode montar dados ficticios, para a prévia é o melhor do que só dizer que não tem nada")
         # 1.119.0 (o dono: "Tira aquele texto: exemplo ainda não há nada"): o exemplo, sem o aviso em cima
         self.assertEqual((self.pg.locator("#qd-previa .qp-exemplo").count(), self.texto("#qd-previa .rot h2")), (0, "Novo quadro"),
@@ -1528,8 +1532,8 @@ class Tela(unittest.TestCase):
         self.assertEqual(fr.evaluate("window.__b.filter(Boolean).at(-1).meio_meio"), {"titulo": "Acontecendo agora", "fixo": "agora", "n": 1, "de": 1})
         fr.evaluate("parent.postMessage({painel: 'fixos', tem: {folha: true, agora: false}}, location.origin)")
         fr.wait_for_function("() => { const b = window.__b.filter(Boolean).at(-1); return b.meio_meio === null && b.dir_cima && b.dir_cima.fixo === 'folha'; }")
-        # editar e apagar a lista
-        self.pg.evaluate("history.back()")
+        # editar e apagar a lista (1.138.0: o Voltar não sai mais da Tela cheia; o Esc sai)
+        self.pg.keyboard.press("Escape")
         self.pg.wait_for_selector("body:not(.cheia)")
         self.pg.set_viewport_size({"width": 390, "height": 844})
         self.recarregar()
@@ -4117,6 +4121,67 @@ if (tipo !== 'consumivel') {
             const cs = b && getComputedStyle(b);
             return !!cs && cs.backgroundColor === 'rgb(200, 60, 10)' && cs.color === 'rgb(255, 255, 255)'; }""")
 
+    def test_1_138_pular_a_ronda_que_vence_hoje(self):
+        """1.138.0 (o dono: "ter a opção de pular uma ronda quando ela vence no dia de hoje"): o Pular só no cômodo que vence
+        hoje; pulado, o cômodo diz «pulada hoje» e o botão some."""
+        from datetime import datetime, timedelta
+        from tests.test_rondas import AppDaRonda, ferr, COM_COMODO
+        a = AppDaRonda("InventarIA", [ferr("resumo"), ferr("buscar_itens", COM_COMODO)],
+                       {"resumo": {"comodos": [{"nome": "Sala"}, {"nome": "Cozinha"}], "opcoes": {"consumiveis": False}}, "buscar_itens": "2 itens."})
+        self.addCleanup(a.fechar)
+        a.publicar(S.SHARE_DIR, "inventario")
+        self.addCleanup(lambda: os.path.exists(S.RONDAS_ARQ) and os.remove(S.RONDAS_ARQ))
+        self.addCleanup(lambda: os.path.exists(S.PULOS_ARQ) and os.remove(S.PULOS_ARQ))
+        self.addCleanup(S.ESTADO.update, {"rondas_atrasadas": None})
+        S.salvar_config({"ronda_prazo": {"ronda": "casa", "dias": 30}})
+        for onde, d in (("Sala", 30), ("Cozinha", 3)):
+            with mock.patch.object(S, "agora_iso", lambda d=d: (datetime.now() - timedelta(days=d)).isoformat(timespec="seconds")):
+                S.anotar_ronda("casa", onde, {"nome": "Ana"}, 3)
+        self.abrir()
+        self.pg.click('[data-a="rondas"]')
+        self.pg.wait_for_selector("#esc-casa .ch-ronda-onde .btn")
+        pular = self.pg.locator('#esc-casa [data-a="ronda-pular"]')
+        self.assertEqual(pular.inner_text().strip(), "Pular Sala desta vez")
+        pular.click()
+        self.pg.wait_for_selector("text=Pulada: vence de novo em 30 dias")
+        self.pg.wait_for_selector('#esc-casa [data-a="ronda-pular"]', state="detached")
+        self.assertIn("pulada hoje", self.pg.locator('#esc-casa [data-onde="Sala"]').inner_text())
+        self.assertIn("feita há 3 dias", self.pg.locator('#esc-casa [data-onde="Cozinha"]').inner_text())
+        self.assertEqual(self.erros, [])
+
+    def test_1_138_o_correria_no_adicionar(self):
+        """1.138.0 (o dono: "faltou no adicionar no correria o proprio correria, faltou adicionar quadro e adicionar ronda"): o
+        CorrerIA primeiro no menu, com o Quadro e a Ronda, que abrem o Novo quadro e a Nova ronda."""
+        self.apps_do_adicionar()
+        antes = {k: S.ler_config()[k] for k in ("rondas_on", "ia_on")}
+        self.addCleanup(S.salvar_config, antes)
+        S.salvar_config({"rondas_on": True, "ia_on": True})  # as Rondas ligadas: a Ronda no menu
+        self.abrir_adicionar(1280, 800)
+        bt = self.pg.locator('#app .cab-bts [data-a="adicionar"]')
+        bt.click()
+        self.pg.wait_for_selector("#nv-menu .nv-caixa")
+        self.assertEqual(" ".join(self.pg.locator("#nv-menu .nv-app").first.inner_text().split()), "CorrerIA")
+        self.pg.hover('#nv-menu .nv-app[data-v="correria"]')
+        sub = self.pg.locator("#nv-sub-correria")
+        sub.wait_for()
+        ops = sub.locator(".nv-op").all_inner_texts()
+        self.assertEqual(ops, ["Quadro", "Ronda"])
+        sub.locator(".nv-op", has_text="Quadro").click()
+        self.pg.wait_for_selector("#qd-editor")
+        self.assertEqual(self.pg.locator("#nv-menu .nv-caixa").count(), 0, "o menu fechou")
+        self.assertEqual(self.pg.evaluate("history.state && history.state.tela"), "quadros", "a tela Quadros no lugar da entrada do menu")
+        if "Ronda" in ops:
+            # de volta à Conversa (em Quadros, o Adicionar abre direto o Novo quadro, sem o menu)
+            self.pg.reload()
+            self.pg.wait_for_selector("#ch-txt")
+            bt.click()
+            self.pg.hover('#nv-menu .nv-app[data-v="correria"]')
+            self.pg.locator('#nv-sub-correria .nv-op', has_text="Ronda").click()
+            self.pg.wait_for_selector("#janela .jn-cab h2")
+            self.assertEqual(self.pg.locator("#janela .jn-cab h2").inner_text().strip(), "Nova ronda")
+            self.assertEqual(self.pg.locator("#nv-menu .nv-caixa").count(), 0, "o menu fechou")
+        self.assertEqual(self.erros, [])
+
     def test_1_86_o_menu_do_adicionar(self):
         """O Adicionar ao lado do Tela cheia, em laranja e com o nome no computador; o menu com os apps da família (os que podem
         criar, habilitados; os outros apagados, com o porquê); passar o mouse num app mostra ao lado o que dá para criar nele; o
@@ -4139,10 +4204,10 @@ if (tipo !== 'consumivel') {
         self.assertTrue(self.pg.evaluate("history.state && history.state.painel"), "o menu ocupa uma entrada (o Voltar fecha)")
         apps_ = self.pg.locator("#nv-menu .nv-app")
         self.assertEqual([" ".join(t.split()) for t in apps_.all_inner_texts()],
-                         ["InventarIA", "ResolvIA", "CronologIA Integração desligada", "EconomIA Abra pelo Home Assistant",
+                         ["CorrerIA", "InventarIA", "ResolvIA", "CronologIA Integração desligada", "EconomIA Abra pelo Home Assistant",
                           "GerencIA Integração desligada", "MemorIA Atualize o app", "OdisseIA Integração desligada"],
-                         "os que podem criar primeiro; os outros apagados, na ordem da família, com o porquê")
-        self.assertEqual(apps_.evaluate_all("bs => bs.map(b => b.disabled)"), [False, False, True, True, True, True, True])
+                         "1.138.0: o próprio CorrerIA primeiro; depois os que podem criar; os outros apagados, na ordem da família, com o porquê")
+        self.assertEqual(apps_.evaluate_all("bs => bs.map(b => b.disabled)"), [False, False, False, True, True, True, True, True])
         caixa = self.pg.locator("#nv-menu .nv-caixa").bounding_box()
         self.assertGreaterEqual(caixa["y"], b["y"] + b["height"])
         self.assertAlmostEqual(caixa["x"] + caixa["width"], b["x"] + b["width"], delta=2, msg="embaixo do botão, alinhado pela direita")
@@ -4174,8 +4239,11 @@ if (tipo !== 'consumivel') {
         # o teclado: o Enter abre no primeiro app; para cima e para baixo, os apps (o teclas.js); para o lado, entra e sai do
         # que criar nele
         self.pg.keyboard.press("Enter")
-        self.pg.wait_for_selector("#nv-sub-inventario:not([hidden])")
+        self.pg.wait_for_selector("#nv-sub-correria:not([hidden])")
         ativo = lambda: self.pg.evaluate("[document.activeElement.dataset.a, document.activeElement.dataset.v]")
+        self.assertEqual(ativo(), ["nv-app", "correria"], "1.138.0: o primeiro é o próprio CorrerIA")
+        self.pg.keyboard.press("ArrowDown")
+        self.pg.wait_for_selector("#nv-sub-inventario:not([hidden])")
         self.assertEqual(ativo(), ["nv-app", "inventario"])
         self.pg.keyboard.press("ArrowDown")
         self.assertEqual(ativo(), ["nv-app", "resolvia"])

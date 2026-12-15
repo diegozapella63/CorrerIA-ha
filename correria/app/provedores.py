@@ -458,27 +458,117 @@ def recusa(r):
     return "O Claude não quis responder a este pedido" + (f" ({cat})." if cat else ".")
 
 
-def gerar_claude(chave, modelo, instrucoes, estrutura=None, anexos=(), timeout=150):
-    """O generate_data pelo Claude: (data: texto, ou o objeto quando há estrutura; uso; o modelo que respondeu)."""
+# 1.138.0: a busca na web do Claude (a Conversa do CorrerIA e a IA de pesquisar dos apps pela central)
+BUSCA_WEB = {"type": "web_search_20260318", "name": "web_search", "max_uses": 3, "user_location": {"type": "approximate", "country": "BR"}}
+SO_JSON = "Responda só com um objeto JSON válido, sem texto em volta."
+PAUSAS = 3  # o pause_turn do servidor (uma busca longa): até 3 voltas
+
+
+def _no_texto(instrucoes, s):
+    """O formato escrito no pedido (com a busca na web, o Claude e o Gemini não aceitam o formato à parte)."""
+    return f"{instrucoes}\n\n{SO_JSON} Siga este JSON Schema: {json.dumps(s, ensure_ascii=False)}"
+
+
+def _texto_final(conteudo):
+    """O texto depois da última busca (o «vou pesquisar…» de antes fica de fora)."""
+    i = max((k for k, b in enumerate(conteudo) if b.get("type") == "web_search_tool_result"), default=-1)
+    return "".join(str(b.get("text") or "") for b in conteudo[i + 1:] if b.get("type") == "text").strip()
+
+
+def _claude_pausas(chave, corpo, msgs, beta, timeout):
+    """O pedido ao Claude com as voltas do pause_turn (uma busca longa): (o conteúdo de todas as voltas, o uso somado, a
+    última resposta). A recusa e a resposta cortada viram ErroProvedor 502."""
+    conteudo, uso = [], {}
+    for _ in range(PAUSAS + 1):
+        r = claude_pedir(chave, "POST", "/v1/messages", corpo, beta=beta, timeout=timeout)
+        blocos = [b for b in r.get("content") or [] if isinstance(b, dict)]
+        conteudo += blocos
+        uso = {k: uso.get(k, 0) + v for k, v in uso_claude(r).items()}
+        if r.get("stop_reason") != "pause_turn":
+            break
+        msgs.append({"role": "assistant", "content": blocos})  # o servidor parou no meio da busca: volta igual
+    if recusa(r):
+        raise ErroProvedor(502, recusa(r))
+    if r.get("stop_reason") == "max_tokens":
+        raise ErroProvedor(502, "A resposta do Claude ficou grande demais e foi cortada.")
+    return conteudo, uso, r
+
+
+def _fontes_claude(conteudo):
+    """As páginas da resposta: as citadas no texto ou, sem nenhuma citada (a resposta em JSON), as 8 primeiras que a busca
+    achou; sem repetir, só http e https, até 20."""
+    citadas, achadas = [], []
+    for b in conteudo:
+        if b.get("type") == "text":
+            citadas += [c for c in b.get("citations") or [] if isinstance(c, dict) and c.get("type") == "web_search_result_location"]
+        elif b.get("type") == "web_search_tool_result" and isinstance(b.get("content"), list):
+            achadas += [x for x in b["content"] if isinstance(x, dict) and x.get("type") == "web_search_result"]
+    fontes, vistas = [], set()
+    for f in citadas or achadas[:8]:
+        url = str(f.get("url") or "")
+        if url.startswith(("https://", "http://")) and url not in vistas:
+            vistas.add(url)
+            fontes.append({"titulo": str(f.get("title") or "")[:200], "url": url[:2000]})
+    return fontes[:20]
+
+
+def buscar_claude(chave, modelo, pergunta, instrucoes="", formato="texto", timeout=120):
+    """1.138.0 (o dono, à busca com fonte: "Claude ou Gemini"): a pergunta com a busca na web do Claude, no formato do
+    buscar do Gemini: {texto, fontes: [{titulo, url}], modelo, dados?, uso}."""
+    if formato == "json":
+        instrucoes = (instrucoes + "\n" if instrucoes else "") + SO_JSON
+    msgs = [{"role": "user", "content": [{"type": "text", "text": pergunta}]}]
+    corpo, beta = claude_corpo(modelo, msgs, tools=[dict(BUSCA_WEB)], system=instrucoes or None)
+    conteudo, uso, r = _claude_pausas(chave, corpo, msgs, beta, timeout)
+    texto = _texto_final(conteudo)
+    if not texto:
+        raise ErroProvedor(502, "O Claude não devolveu resposta.")
+    out = {"texto": texto, "fontes": _fontes_claude(conteudo), "modelo": str(r.get("model") or modelo), "uso": uso}
+    if formato == "json":
+        dados = json_do_texto(texto)
+        if isinstance(dados, dict):
+            out["dados"] = dados
+    return out
+
+
+def gerar_claude(chave, modelo, instrucoes, estrutura=None, anexos=(), timeout=150, pesquisar=False):
+    """O generate_data pelo Claude: (data: texto, ou o objeto quando há estrutura; uso; o modelo que respondeu). 1.138.0:
+    pesquisar liga a busca na web; o formato vai escrito no pedido (as citações da busca não andam com o
+    output_config.format)."""
     blocos = [{"type": "document" if a["tipo"] == "application/pdf" else "image",
                "source": {"type": "base64", "media_type": a["tipo"], "data": a["base64"]}} for a in anexos or []]
     livres, formato = [], None
     if estrutura:
         s, livres = esquema(estrutura)
-        formato = {"type": "json_schema", "schema": s}
-    corpo, beta = claude_corpo(modelo, [{"role": "user", "content": blocos + [{"type": "text", "text": instrucoes}]}], formato=formato)
-    r = claude_pedir(chave, "POST", "/v1/messages", corpo, beta=beta, timeout=timeout)
-    if recusa(r):
-        raise ErroProvedor(502, recusa(r))
-    if r.get("stop_reason") == "max_tokens":
-        raise ErroProvedor(502, "A resposta do Claude ficou grande demais e foi cortada.")
-    texto = "".join(str(b.get("text") or "") for b in r.get("content") or [] if isinstance(b, dict) and b.get("type") == "text").strip()
+        if pesquisar:
+            instrucoes = _no_texto(instrucoes, s)
+        else:
+            formato = {"type": "json_schema", "schema": s}
+    msgs = [{"role": "user", "content": blocos + [{"type": "text", "text": instrucoes}]}]
+    corpo, beta = claude_corpo(modelo, msgs, formato=formato, tools=[dict(BUSCA_WEB)] if pesquisar else None)
+    conteudo, uso, r = _claude_pausas(chave, corpo, msgs, beta, timeout)
+    texto = _texto_final(conteudo)
     if not texto:
         raise ErroProvedor(502, "O Claude não devolveu resposta.")
     usado = str(r.get("model") or modelo)
     if not estrutura:
-        return texto, uso_claude(r), usado
+        return texto, uso, usado
     dados = json_do_texto(texto)
     if not isinstance(dados, dict):
         raise ErroProvedor(502, "O Claude respondeu fora do formato pedido.")
-    return restaurar(dados, livres), uso_claude(r), usado
+    return restaurar(dados, livres), uso, usado
+
+
+def pesquisar_gemini(chave, modelo, instrucoes, estrutura=None, timeout=90):
+    """1.138.0: o generate_data com a Busca do Google (a IA de pesquisar dos apps pelo CorrerIA): (data, uso). A Busca e o
+    responseSchema juntos não estão no generateContent: o formato vai escrito no pedido."""
+    livres, extra = [], ""
+    if estrutura:
+        s, livres = esquema(estrutura)
+        extra = f"Siga este JSON Schema: {json.dumps(s, ensure_ascii=False)}"
+    r = buscar(chave, modelo, instrucoes, extra, "json" if estrutura else "texto", timeout)
+    if not estrutura:
+        return r["texto"], r["uso"]
+    if not isinstance(r.get("dados"), dict):
+        raise ErroProvedor(502, "O Gemini respondeu fora do formato pedido.")
+    return restaurar(r["dados"], livres), r["uso"]

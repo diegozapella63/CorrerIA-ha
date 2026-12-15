@@ -658,7 +658,7 @@ class TestArquivoNaRonda(Base):
 
 class TestRondas(Base):
     def test_sem_apps_nenhuma_ronda(self):
-        self.assertEqual(self.j("/api/rondas"), (200, {"ativa": None, "feitos": [], "ultimas": {}, "avisar_dias": 30, "ultimas_de": {}, "prazos": {"casa": 30}, "rondas": [], "sem_resposta": [], "atrasados": [], "atrasados_de": [], "aviso": {"pessoas": []}}))
+        self.assertEqual(self.j("/api/rondas"), (200, {"ativa": None, "feitos": [], "ultimas": {}, "avisar_dias": 30, "ultimas_de": {}, "prazos": {"casa": 30}, "pulos": {}, "rondas": [], "sem_resposta": [], "atrasados": [], "atrasados_de": [], "aviso": {"pessoas": []}}))
         self.assertIn("não está disponível", self.j("/api/ronda", {"acao": "iniciar", "ronda": "nada", "onde": "Sala"})[1]["erro"])
         st, r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "casa", "onde": "Sala"})
         self.assertEqual(st, 400)
@@ -1120,6 +1120,30 @@ class TestHistoricoEAviso(Base):
             st, r = self.j("/api/config", {"ronda_dias": ruim})
             self.assertEqual((st, r["erro"]), (400, "Escolha de 1 a 365 dias, ou nunca."), ruim)
         self.assertEqual(S.ler_config()["ronda_dias"], 0)
+
+    def test_1_138_pular_a_que_vence_hoje(self):
+        """1.138.0 (o dono: "ter a opção de pular uma ronda quando ela vence no dia de hoje"): só o que vence hoje; o prazo
+        volta a contar do pulo; o histórico fica como estava."""
+        from datetime import datetime, timedelta
+        self.addCleanup(lambda: os.path.exists(S.PULOS_ARQ) and os.remove(S.PULOS_ARQ))
+        self.casa()
+        self.anotar("Sala", 30)
+        self.anotar("Cozinha", 10)
+        st, r = self.j("/api/rondas/pular", {"ronda": "casa", "onde": ["Cozinha"]})
+        self.assertEqual((st, r["erro"]), (400, "Esta ronda não vence hoje."))
+        st, r = self.j("/api/rondas/pular", {"ronda": "casa", "onde": ["Sala", "Cozinha"]})
+        self.assertEqual((st, r["pulados"], r["volta"], r["pulos"]), (200, ["Sala"], 30, {"casa": {"Sala": 0}}))
+        self.assertEqual(self.j("/api/rondas")[1]["pulos"], {"casa": {"Sala": 0}})
+        self.assertEqual(S.ultimas_rondas(), {"Sala": 30, "Cozinha": 10}, "o histórico fica como estava")
+        casa = [{"id": "casa", "nome": "Ronda da casa", "onde": ["Sala", "Cozinha"]}]
+        self.assertEqual(S.atrasadas_todas(casa, datetime.now() + timedelta(days=1)), [], "amanhã a Sala não está atrasada")
+        self.assertEqual([(a["onde"], a["dias"]) for a in S.atrasadas_todas(casa, datetime.now() + timedelta(days=31))],
+                         [("Sala", 31), ("Cozinha", 41)], "o prazo conta do pulo")
+        self.assertEqual(self.j("/api/rondas/pular", {"ronda": "casa", "onde": ["Sala"]})[0], 400, "pulada hoje: não vence mais hoje")
+        self.j("/api/config", {"ronda_dias": 0})
+        st, r = self.j("/api/rondas/pular", {"ronda": "casa"})
+        self.assertEqual((st, r["erro"]), (400, "Esta ronda não tem prazo: não há o que pular."))
+        self.assertEqual(self.j("/api/rondas/pular", {"ronda": "nao-existe"})[0], 400)
 
     def test_comodo_que_nunca_teve_ronda(self):
         self.casa()

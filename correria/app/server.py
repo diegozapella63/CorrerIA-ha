@@ -95,6 +95,7 @@ CANAL = threading.local()  # o canal da pergunta que está na IA agora (whatsapp
 CONVERSAS_ARQ = os.path.join(DATA_DIR, "conversas.json")
 MCP_ARQ = os.path.join(DATA_DIR, "mcp.json")
 RONDAS_ARQ = os.path.join(DATA_DIR, "rondas.json")  # 1.19.0: o histórico das rondas (as últimas 500)
+PULOS_ARQ = os.path.join(DATA_DIR, "ronda_pulos.json")  # 1.138.0: {ronda: {cômodo, ou "": quando foi pulada}}
 PENDENTE_VALE = 30 * 60       # uma mudança proposta espera o "sim" por até 30 minutos
 MAX_MCP = 1024 * 1024
 MAX_CORPO = 3 * 1024 * 1024   # a Meta manda até 3 MB
@@ -2048,7 +2049,10 @@ class ServidorWebhook(ThreadingHTTPServer):
 # Com Sensores ligado (Configurações › Integrações; vem desligado): quantos dias faltam para o certificado de /ssl vencer (o
 # Duck DNS renova sozinho; um que não renovou para o WhatsApp e o conector) e se o WhatsApp está conectado (a conta
 # conferida na Meta a cada 30 minutos). Publicados quando mudam e a cada 15 minutos; desligado, saem do Home Assistant.
-SENSORES = ("sensor.correria_certificado", "binary_sensor.correria_whatsapp")
+# 1.138.0 (o dono, à revisão dos sensores: "pode seguir em todas sim"): os da casa, que o CorrerIA junta dos apps
+SENSORES = ("sensor.correria_certificado", "binary_sensor.correria_whatsapp", "sensor.correria_hoje_nos_apps",
+            "sensor.correria_saude_da_casa", "sensor.correria_rondas_atrasadas", "sensor.correria_resumo_do_dia")
+CONFERIR_SENSORES = 5 * 60  # 1.138.0: a cada 5 minutos, se o Home Assistant reiniciou (o sensor sumiu), manda tudo de novo
 CONFERIR_A_CADA = 30 * 60
 _sensores = {"sig": None, "em": 0.0, "erro": False}
 _sensores_trava = threading.Lock()
@@ -2068,7 +2072,48 @@ def sensores_validos(c):
     """1.56.0 (o dono: "sensor de whats não pode aparecer aqui se a integração whats era desligada"): o do WhatsApp só com o
     WhatsApp ligado; o do certificado com o WhatsApp ou o conector MCP (os dois usam a porta pública, com o certificado)."""
     wa = wa_ligado(c)
-    return [x for x, vale in (("sensor.correria_certificado", wa or c["mcp"]), ("binary_sensor.correria_whatsapp", wa)) if vale]
+    # 1.138.0: os da casa com algum app ligado ao CorrerIA; o das rondas com as Rondas; o do resumo com o Resumo do dia
+    tem_app = bool(APPS.lista())
+    return [x for x, vale in (("sensor.correria_certificado", wa or c["mcp"]), ("binary_sensor.correria_whatsapp", wa),
+                              ("sensor.correria_hoje_nos_apps", tem_app), ("sensor.correria_saude_da_casa", tem_app),
+                              ("sensor.correria_rondas_atrasadas", tem_app and rondas_ligadas()),
+                              ("sensor.correria_resumo_do_dia", bool(c["resumo"] and c["ia_on"]))) if vale]
+
+
+def sensores_da_casa(c, validos):
+    """1.138.0 (sensores.md, SE-CO1 a SE-CO4): o Hoje nos apps (o que pede atenção hoje: atrasado ou de hoje), a Saúde da
+    casa (a nota de 0 a 100), as rondas atrasadas e o Resumo do dia (a hora do último, com o texto). Só os que valem."""
+    out = {}
+    if "sensor.correria_hoje_nos_apps" in validos:
+        nomes = {a["app"]: a["nome"] for a in APPS.lista()}
+        linhas = [dict(l, app=nomes.get(app, app)) for app, v in (quadro_apps() or {}).items() if not app.startswith(("casa:", "correria:"))
+                  for l in (v or {}).get("linhas") or [] if l.get("tom") in ("atrasado", "hoje")]
+        por_app = {}
+        for l in linhas:
+            por_app[l["app"]] = por_app.get(l["app"], 0) + 1
+        out["sensor.correria_hoje_nos_apps"] = {"state": len(linhas), "attributes": {
+            "friendly_name": "CorrerIA: hoje nos apps", "unit_of_measurement": "itens", "state_class": "measurement", "icon": "mdi:calendar-alert",
+            "atrasadas": sum(1 for l in linhas if l["tom"] == "atrasado"), "por_app": por_app,
+            "itens": [{"app": l["app"], "texto": l["texto"], "detalhe": l.get("detalhe") or "", "tom": l["tom"]} for l in linhas[:20]]}}
+    if "sensor.correria_saude_da_casa" in validos:
+        t = quadro_casa(esperar=True) or {}
+        s = indicadores.saude(t.get("apps") or []) if isinstance(t, dict) else None
+        out["sensor.correria_saude_da_casa"] = {"state": s["nota"] if s else "unknown", "attributes": {
+            "friendly_name": "CorrerIA: saúde da casa", "unit_of_measurement": "%", "state_class": "measurement", "icon": "mdi:home-heart",
+            "frase": s["frase"] if s else None, "piores": [{"app": x["nome"], "titulo": x["titulo"], "valor": x["valor"]} for x in (s or {}).get("linhas") or []],
+            "por_app": {p["nome"]: p["ruins"] for p in (s or {}).get("apps") or []}}}
+    if "sensor.correria_rondas_atrasadas" in validos:
+        atras = ESTADO.get("rondas_atrasadas") or []
+        out["sensor.correria_rondas_atrasadas"] = {"state": len(atras), "attributes": {
+            "friendly_name": "CorrerIA: rondas atrasadas", "unit_of_measurement": "rondas", "state_class": "measurement", "icon": "mdi:compass-outline",
+            "itens": [{"ronda": a.get("nome") or rondas.RONDAS.get(a.get("ronda", "casa"), {}).get("nome") or "Ronda", "onde": a.get("onde") or "",
+                       "dias": a.get("dias"), "prazo": a.get("prazo")} for a in atras[:30]]}}
+    if "sensor.correria_resumo_do_dia" in validos:
+        r = ler_json(RESUMOS_ARQ)
+        out["sensor.correria_resumo_do_dia"] = {"state": r.get("em") or "unknown", "attributes": {
+            "friendly_name": "CorrerIA: resumo do dia", "device_class": "timestamp", "icon": "mdi:text-box-outline",
+            "texto": (r.get("texto") or "")[:2000] or None}}
+    return out
 
 
 def estados_sensores(agora=None):
@@ -2090,7 +2135,8 @@ def estados_sensores(agora=None):
         "nome": (ESTADO["conta"] or {}).get("nome") or None, "respondendo": on and c["ligado"], "erro": erro or None,
         "conferido_em": ESTADO["conta_em"], "ultima_mensagem": ESTADO["ultimo_webhook"]}}
     validos = sensores_validos(c)
-    return {k: v for k, v in (("sensor.correria_certificado", cert), ("binary_sensor.correria_whatsapp", wpp)) if k in validos}
+    return {**{k: v for k, v in (("sensor.correria_certificado", cert), ("binary_sensor.correria_whatsapp", wpp)) if k in validos},
+            **sensores_da_casa(c, validos)}
 
 
 def publicar_sensores(forcar=False):
@@ -2158,7 +2204,19 @@ def rodada_sensores(agora=None):
             conferir_conta()
         except (whatsapp.ErroWhatsApp, urllib.error.URLError, OSError, ValueError) as e:
             ESTADO.update(conta=None, conta_erro=str(e) or "Sem resposta da Meta.", conta_em=agora_iso())
-    publicar_sensores()
+    # 1.138.0 (sensores.md, SE-VA2): o Home Assistant que reiniciou esquece os sensores; a cada 5 minutos, um deles sumido
+    # (404) manda todos de novo na hora, sem esperar os 15 minutos
+    forcar = False
+    pub = _sensores.get("pub") or set()
+    if TOKEN and pub and agora - _sensores.get("visto", 0.0) >= CONFERIR_SENSORES:
+        _sensores["visto"] = agora
+        try:
+            ha_get("/states/" + sorted(pub)[0])
+        except urllib.error.HTTPError as e:
+            forcar = e.code == 404
+        except (urllib.error.URLError, OSError, ValueError):
+            pass  # fora do ar: a volta seguinte vê
+    publicar_sensores(forcar)
 
 
 def laco_sensores():
@@ -3284,23 +3342,60 @@ def ultimas_de_todas(agora=None):
     return out
 
 
+def pulos_rondas(agora=None):
+    """1.138.0: {ronda: {cômodo, ou "" numa ronda sem cômodo: há quantos dias foi pulada}}."""
+    out = {}
+    for rid, v in (ler_json(PULOS_ARQ) or {}).items():
+        dias = {str(k): d for k, d in ((k, _dias_desde(x, agora)) for k, x in (v if isinstance(v, dict) else {}).items()) if d is not None}
+        if dias:
+            out[rid] = dias
+    return out
+
+
+def _com_pulo(d, p):
+    """Os dias que contam para o prazo: os da última vez feita ou, mais recente, os do pulo."""
+    return p if d is None or (p is not None and p < d) else d
+
+
+def pular_ronda(corpo, agora=None):
+    """1.138.0 (o dono: "ter a opção de pular uma ronda quando ela vence no dia de hoje"): a ronda (ou os cômodos dela) que
+    vence hoje passa a contar o prazo de hoje, sem ser feita; o histórico e o «feita há…» ficam como estão."""
+    rid = str(corpo.get("ronda") or "")
+    prazo = ler_config()["ronda_prazos"].get(rid, 0)
+    if rid not in rondas.RONDAS or not prazo:
+        raise ValueError("Esta ronda não tem prazo: não há o que pular.")
+    onde = corpo.get("onde") if isinstance(corpo.get("onde"), list) else [""]
+    ult, pul = ultimas_de_todas(agora).get(rid, {}), pulos_rondas(agora).get(rid, {})
+    vencem = [o for o in onde[:50] if isinstance(o, str) and _com_pulo(ult.get(o), pul.get(o)) == prazo]
+    if not vencem:
+        raise ValueError("Esta ronda não vence hoje.")
+    quando = (agora or datetime.now()).isoformat(timespec="seconds")
+    tudo = ler_json(PULOS_ARQ) or {}
+    tudo.setdefault(rid, {}).update({o: quando for o in vencem})
+    tudo = {r: {k: x for k, x in v.items() if (_dias_desde(x, agora) or 0) <= 400} for r, v in tudo.items() if isinstance(v, dict)}
+    gravar_arquivo(PULOS_ARQ, json.dumps({r: v for r, v in tudo.items() if v}, ensure_ascii=False))
+    return {"ok": True, "pulados": vencem, "volta": prazo, "pulos": pulos_rondas(agora)}
+
+
 def atrasadas_todas(disps, agora=None):
     """1.32.0: cada ronda tem o seu prazo. [{ronda, nome, onde, dias, prazo}]: numa ronda por cômodo, os cômodos sem ronda há
     mais do que o prazo dela (um que nunca teve só conta depois da primeira vez dessa ronda); numa sem cômodo, a própria ronda
-    (onde ""), também quando nunca foi feita: o aviso dela só existe porque a pessoa ligou."""
-    prazos, out = ler_config()["ronda_prazos"], []
+    (onde ""), também quando nunca foi feita: o aviso dela só existe porque a pessoa ligou. 1.138.0: a pulada conta do pulo."""
+    prazos, out, pulos = ler_config()["ronda_prazos"], [], pulos_rondas(agora)
     for x in disps or []:
         limite = prazos.get(x["id"], 0)
         if not limite:
             continue
+        pul = pulos.get(x["id"], {})
         if x.get("sem_onde"):
-            d = ultima_ronda(x["id"], agora)
+            d = _com_pulo(ultima_ronda(x["id"], agora), pul.get(""))
             if d is None or d > limite:
                 out.append({"ronda": x["id"], "nome": x["nome"], "onde": "", "dias": d, "prazo": limite})
         else:
             ult = ultimas_rondas(x["id"], agora)
-            out += [{"ronda": x["id"], "nome": x["nome"], "onde": c, "dias": ult.get(c), "prazo": limite}
-                    for c in (x.get("onde") or []) if ult and (ult.get(c) is None or ult[c] > limite)]
+            dias = {c: _com_pulo(ult.get(c), pul.get(c)) for c in (x.get("onde") or [])}
+            out += [{"ronda": x["id"], "nome": x["nome"], "onde": c, "dias": d, "prazo": limite}
+                    for c, d in dias.items() if ult and (d is None or d > limite)]
     return out
 
 
@@ -4480,13 +4575,16 @@ def avisar_resumo(agora=None):
     ESTADO["resumo_dia"] = hoje
     if ler_json(RESUMOS_ARQ).get("dia") == hoje:  # o app reiniciou depois de mandar
         return None
-    gravar_arquivo(RESUMOS_ARQ, json.dumps({"dia": hoje}))
+    gravar_arquivo(RESUMOS_ARQ, json.dumps({**ler_json(RESUMOS_ARQ), "dia": hoje}))
     gente = [p for p in pessoas_com_celular(True) if p["id"] in c["resumo_para"]]
     n = 0
     for tipo in tipos:
         texto = gerar_resumo(tipo) if gente else None
         if texto:
             n += entregar_resumo(tipo, texto, gente)
+            if tipo == "dia":  # 1.138.0: o sensor do Resumo do dia (a hora e o texto)
+                gravar_arquivo(RESUMOS_ARQ, json.dumps({"dia": hoje, "em": datetime.now().astimezone().isoformat(timespec="seconds"), "texto": texto}))
+                threading.Thread(target=publicar_sensores, daemon=True).start()
     return n
 
 
@@ -4617,7 +4715,7 @@ def rondas_estado(chave, pessoa=None, listar=False):
     ult = ultimas_rondas()
     c = ler_config()
     out = {"ativa": ativa, "feitos": [c_ for c_, d in ult.items() if d == 0], "ultimas": ult, "avisar_dias": c["ronda_dias"],
-           "ultimas_de": ultimas_de_todas(), "prazos": c["ronda_prazos"]}  # 1.32.0: de cada ronda
+           "ultimas_de": ultimas_de_todas(), "prazos": c["ronda_prazos"], "pulos": pulos_rondas()}  # 1.32.0: de cada ronda; 1.138.0: os pulos
     if listar:
         out["rondas"] = rondas_disponiveis(pessoa) if FERR.tem() else []
         out["sem_resposta"] = apps_sem_resposta()
@@ -4990,6 +5088,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, {"lembrancas": lembrancas(), "max": MAX_LEMBRANCAS})
             if p == "/api/rondas/editor":  # 1.30.0: salvar, apagar, voltar ao original, o modo avançado
                 return self.enviar(200, editar_rondas(c))
+            if p == "/api/rondas/pular":  # 1.138.0: a ronda que vence hoje, sem fazer
+                return self.enviar(200, pular_ronda(c))
             if p == "/api/quadro/previa":  # 1.83.0: a Prévia da janela do quadro (uma lista só, sem gravar)
                 return self.enviar(200, quadro_previa(c.get("lista"), pessoa_da_tela(self.headers)[0]))
             if p == "/api/resumo/testar":  # 1.42.0: o resumo de hoje, agora, só para quem está na tela

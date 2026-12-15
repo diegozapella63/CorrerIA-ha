@@ -1881,7 +1881,7 @@ class TestTela(Base):
         cab = {"X-Remote-User-Id": "u-beto", "X-Remote-User-Display-Name": "Beto"}
         self.addCleanup(S._gravar_tela, "u-beto", [])
         st, r = pedir(self.url + "/api/conversa", cab=cab)
-        self.assertEqual(json.loads(r), {"mensagens": [], "pessoa": "Beto", "ola": "Beto", "conversa": None, "ronda": {"ativa": None, "feitos": [], "ultimas": {}, "avisar_dias": 30, "ultimas_de": {}, "prazos": {"casa": 30}}})
+        self.assertEqual(json.loads(r), {"mensagens": [], "pessoa": "Beto", "ola": "Beto", "conversa": None, "ronda": {"ativa": None, "feitos": [], "ultimas": {}, "avisar_dias": 30, "ultimas_de": {}, "prazos": {"casa": 30}, "pulos": {}}})
         st, r = pedir(self.url + "/api/conversa", "POST", {"texto": "Quanto gastei?"}, cab)
         self.assertEqual((st, json.loads(r)["mensagens"][-1]["app"]), (200, "GerencIA"))
         st, r = pedir(self.url + "/api/conversa/limpar", "POST", {}, cab)
@@ -2438,6 +2438,64 @@ class TestSensores(Base):
         log.assert_not_called()
         self.assertEqual(S._sensores["pub"], set(S.SENSORES))
         self.assertEqual(set(self.enviados()), set(S.SENSORES))
+
+    def test_1_138_sensores_da_casa(self):
+        """1.138.0 (o dono, à revisão dos sensores: "pode seguir em todas sim"): o Hoje nos apps, a Saúde da casa, as rondas
+        atrasadas e o Resumo do dia, com algum app ligado (o das rondas com as Rondas; o do resumo com o Resumo do dia)."""
+        apps_ = [{"app": "resolvia", "nome": "ResolvIA"}, {"app": "gerencia", "nome": "GerencIA"}]
+        hoje = {"resolvia": {"linhas": [{"texto": "Trocar o filtro", "detalhe": "atrasada há 2 dias", "tom": "atrasado"},
+                                        {"texto": "Regar as plantas", "tom": "hoje"}, {"texto": "Pagar o IPTU"}], "total": 3},
+                "gerencia": {"linhas": [{"texto": "Conta de luz", "detalhe": "vence hoje", "tom": "hoje"}], "total": 1},
+                "correria:rondas": {"linhas": [{"texto": "não conta", "tom": "atrasado"}]}}
+        casa = {"apps": [{"app": "resolvia", "nome": "ResolvIA", "itens": [
+            {"titulo": "Atrasadas", "valor": 5, "unidade": "", "sinal": "ruim", "detalhe": ""},
+            {"titulo": "Vencem hoje", "valor": 1, "unidade": "", "sinal": "neutro", "detalhe": ""}]}]}
+        c = dict(S.ler_config(), resumo=True, ia_on=True)
+        with mock.patch.object(S.APPS, "lista", return_value=apps_), mock.patch.object(S, "rondas_ligadas", return_value=True), \
+                mock.patch.object(S, "quadro_apps", return_value=hoje), mock.patch.object(S, "quadro_casa", return_value=casa), \
+                mock.patch.dict(S.ESTADO, {"rondas_atrasadas": [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Cozinha", "dias": 9, "prazo": 7}]}):
+            validos = S.sensores_validos(c)
+            self.assertEqual(validos[-4:], ["sensor.correria_hoje_nos_apps", "sensor.correria_saude_da_casa", "sensor.correria_rondas_atrasadas",
+                                            "sensor.correria_resumo_do_dia"])
+            S.gravar_arquivo(S.RESUMOS_ARQ, json.dumps({"dia": "2026-12-15", "em": "2026-12-15T08:00:00-03:00", "texto": "Bom dia, Ana."}))
+            out = S.sensores_da_casa(c, validos)
+        h = out["sensor.correria_hoje_nos_apps"]
+        self.assertEqual((h["state"], h["attributes"]["atrasadas"], h["attributes"]["por_app"]), (3, 1, {"ResolvIA": 2, "GerencIA": 1}))
+        self.assertEqual(h["attributes"]["itens"][0], {"app": "ResolvIA", "texto": "Trocar o filtro", "detalhe": "atrasada há 2 dias", "tom": "atrasado"})
+        self.assertEqual((h["attributes"]["unit_of_measurement"], h["attributes"]["state_class"]), ("itens", "measurement"))
+        s = out["sensor.correria_saude_da_casa"]
+        self.assertEqual((s["state"], s["attributes"]["unit_of_measurement"], s["attributes"]["por_app"]), (50, "%", {"ResolvIA": 1}))
+        self.assertEqual(s["attributes"]["piores"], [{"app": "ResolvIA", "titulo": "Atrasadas", "valor": "5"}])
+        r = out["sensor.correria_rondas_atrasadas"]
+        self.assertEqual((r["state"], r["attributes"]["itens"]), (1, [{"ronda": "Ronda da casa", "onde": "Cozinha", "dias": 9, "prazo": 7}]))
+        d = out["sensor.correria_resumo_do_dia"]
+        self.assertEqual((d["state"], d["attributes"]["texto"], d["attributes"]["device_class"]), ("2026-12-15T08:00:00-03:00", "Bom dia, Ana.", "timestamp"))
+        with mock.patch.object(S.APPS, "lista", return_value=apps_), mock.patch.object(S, "rondas_ligadas", return_value=False), \
+                mock.patch.object(S, "quadro_apps", return_value={}), mock.patch.object(S, "quadro_casa", return_value=None):
+            validos = S.sensores_validos(dict(c, resumo=False))
+            out = S.sensores_da_casa(c, validos)
+        self.assertEqual(sorted(out), ["sensor.correria_hoje_nos_apps", "sensor.correria_saude_da_casa"], "sem as Rondas e sem o Resumo do dia")
+        self.assertEqual((out["sensor.correria_hoje_nos_apps"]["state"], out["sensor.correria_saude_da_casa"]["state"]), (0, "unknown"))
+        with mock.patch.object(S.APPS, "lista", return_value=[]):
+            self.assertEqual(S.sensores_validos(dict(c, resumo=False)), [], "sem app ligado, nenhum da casa")
+
+    def test_1_138_volta_depois_do_reinicio(self):
+        """1.138.0 (sensores.md, SE-VA2): a cada 5 minutos, um sensor sumido (o Home Assistant reiniciou) manda todos na hora."""
+        S.salvar_config({"sensores": True})
+        S._sensores.update(pub={"sensor.correria_certificado"}, visto=0.0)
+        erro = S.urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        with mock.patch.object(S, "ha_get", side_effect=erro) as get, mock.patch.object(S, "publicar_sensores") as pub:
+            S.rodada_sensores(agora=1000.0)
+            pub.assert_called_once_with(True)
+            S.rodada_sensores(agora=1100.0)  # antes dos 5 minutos: nem pergunta
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(pub.call_args, mock.call(False))
+        with mock.patch.object(S, "ha_get", return_value={}), mock.patch.object(S, "publicar_sensores") as pub:
+            S.rodada_sensores(agora=1400.0)
+            pub.assert_called_once_with(False)
+        with mock.patch.object(S, "ha_get", side_effect=OSError("fora")), mock.patch.object(S, "publicar_sensores") as pub:
+            S.rodada_sensores(agora=1800.0)
+            pub.assert_called_once_with(False)
 
     def test_home_assistant_fora_avisa_uma_vez(self):
         S.salvar_config({"sensores": True, "mcp": True})

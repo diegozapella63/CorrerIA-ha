@@ -1,5 +1,19 @@
 # Mudanças
 
+## 1.138.0
+
+- **Sensores no Home Assistant**: quatro sensores novos, com os apps ligados. **Hoje nos apps** conta o que vence hoje e
+  o que está atrasado em todos os apps; **Saúde da casa** dá a nota da casa; **Rondas atrasadas** conta as rondas
+  passadas do prazo; **Resumo do dia** traz o último resumo. Depois que o Home Assistant reinicia, os sensores voltam
+  sozinhos em até 5 minutos.
+- **Roteiros**: a ronda que vence hoje ganha o **Pular esta vez**. O prazo volta a contar de hoje, sem fazer a ronda; o
+  cômodo diz «pulada hoje». Numa ronda por cômodo, o botão pula os cômodos que vencem hoje.
+- **Adicionar**: o próprio CorrerIA entrou no menu, com **Quadro** e **Ronda**.
+- **Prévia** do quadro: o **Como mostrar** e o **Colunas** ficam em cima, e a prévia embaixo.
+- **Tela cheia**: o Voltar do celular ou do navegador não sai mais da Tela cheia.
+- **Chaves para os apps**: os outros apps podem pesquisar na internet com o Claude ou o Gemini daqui, e a busca com
+  fonte também funciona com o Claude.
+
 ## 1.137.1
 
 - **Textos mais claros** nas Configurações, na revisão com as regras novas da skill de textos:
