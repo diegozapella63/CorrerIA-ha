@@ -140,44 +140,48 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
 
 - **Gemini**: crie a chave no [Google AI Studio](https://aistudio.google.com/apikey) (**Criar chave de API**), cole e
   toque em **Salvar e testar** (faz uma chamada pequena antes de guardar). Escolha o modelo: **Gemini 3.8 Flash** (o
-  padrão) ou **Gemini 4 Carbon** (o mais capaz, mais caro). No plano gratuito do Gemini, o Google pode usar os textos para
-  melhorar os produtos; com o faturamento ligado, não. A busca com fonte do Google só funciona com o faturamento ligado.
+  padrão) ou **Gemini 4 Carbon** (o mais capaz, mais caro). Para a pesquisa na internet funcionar e o Google não usar os
+  textos, ligue o faturamento do projeto (o passo 3).
 - **Claude**: crie a chave no [Claude Console](https://platform.claude.com/settings/keys) (**API Keys › Create Key**; a
   conta é separada da do claude.ai), cole e toque em **Salvar e testar** (lê a lista de modelos, que não gasta). Escolha o
   modelo: **Claude Opus 5.5** (o padrão, US$ 4 por milhão de tokens de entrada e 20 de saída), **Claude Sonnet 5.5** (2 e
-  10) ou **Claude Haiku 5.5** (0,10 e 0,50). A API do Claude é cobrada à parte da assinatura do claude.ai: ponha um limite
-  de gasto no Console (**Limits**). As mensagens vão para a Anthropic.
+  10) ou **Claude Haiku 5.5** (0,10 e 0,50).
 - Só o fim da chave aparece depois (••••1234); **Apagar** tira a chave. Os passos com os links ficam abertos sem a chave e
   na dobra **Como criar outra chave** com ela.
-- **Chaves para os apps** (aparece com uma das chaves): **Os apps podem usar estas chaves** (ligada de início) deixa os
-  outros apps usarem as duas: comparar pelo sentido (o EconomIA acha o mesmo produto com nomes diferentes), buscar com
-  fonte (o InventarIA acha o manual e a garantia na internet) e a IA direta, que aparece nas caixas de seleção das IAs de
-  cada app como **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**. Os limites de cada app: **IA direta** 200 pedidos
-  por dia, **Busca com fonte** 30 por dia e **Comparar pelo sentido** 600 textos por minuto; embaixo, quem usou e quando.
-  Desligada, os apps voltam às IAs do Home Assistant. Ela não muda a IA do próprio CorrerIA (abaixo).
+- **Chaves para os apps** (aparece com uma das chaves): **Os apps podem usar estas chaves** (ligada de início): os outros
+  apps usam o Claude e o Gemini sem você colar a chave em cada um. Eles usam para achar parecidos (o EconomIA acha o mesmo
+  produto com nomes diferentes), pesquisar na internet (o InventarIA acha o manual e a garantia) e fazer perguntas à IA,
+  que aparece nas caixas de seleção das IAs de cada app como **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**. Os
+  limites de cada app: **Perguntas à IA** 200 por dia, **Pesquisas na internet** 30 por dia e **Achar parecidos** 600
+  textos por minuto; embaixo, quem usou e quando. Desligada, os apps voltam às IAs do Home Assistant. Ela não muda a IA do
+  próprio CorrerIA (abaixo).
 - **Quem responde na Conversa** (1.132.0, no cartão **IA**, aparece com a chave do Claude): **IA do Home Assistant** (o
-  padrão, como antes) ou **Claude direto**, com o modelo escolhido no cartão **Claude**. Vale para a Conversa e para o
-  WhatsApp. O Claude recebe a conversa e as ferramentas de todos os apps ligados e procura a que precisa; ler é na hora, e
-  mudar algo continua esperando o **Sim**, como sempre. Se o Claude não responder (fora do ar, sem crédito, limite), aquela
-  mensagem vai pela IA do Home Assistant e o registro diz por quê. Na Conversa da tela, ele pesquisa na internet quando a
-  pergunta pede (até 3 buscas por mensagem, US$ 10 por mil buscas) e as fontes aparecem em links embaixo da resposta; no
-  WhatsApp, não (a regra do WhatsApp). No **Uso da IA**: «Conversa (Claude direto)» e «WhatsApp (Claude direto)», com os
-  tokens, o cache e as buscas. Sem a chave do Claude, volta sozinho para a IA do Home Assistant.
+  padrão, como antes) ou **Claude direto**, com o modelo escolhido no cartão **Claude**. Vale para a Conversa, para o
+  WhatsApp e, desde a 1.135.0, para o Resumo. O Claude recebe a conversa e as ferramentas de todos os apps ligados e
+  procura a que precisa; ler é na hora, e mudar algo continua esperando o **Sim**, como sempre. Com ele escolhido, os
+  campos **Para conversar** e **Para pesquisar na internet** somem: a IA do Home Assistant não entra no lugar dele. Se o
+  Claude não responder (fora do ar, sem crédito, limite), a Conversa diz isso, e o registro diz por quê. Na Conversa da
+  tela, ele pesquisa na internet sozinho quando a pergunta pede (até 3 buscas por mensagem, US$ 10 por mil buscas) e as
+  fontes aparecem em links embaixo da resposta; no WhatsApp, não (a regra do WhatsApp). No **Uso da IA**: «Conversa
+  (Claude direto)», «WhatsApp (Claude direto)» e «Resumo (Claude direto)», com os tokens, o cache e as buscas. Sem a chave
+  do Claude, volta sozinho para a IA do Home Assistant.
 - **Gemini direto** (1.133.0, aparece com a chave do Gemini): o mesmo, com o modelo do cartão **Gemini**. As ferramentas que
-  vão a cada pergunta são as que a pergunta cita, o básico, as que a resposta anterior usou e as 12 de sentido mais perto
+  vão a cada pergunta são as que a pergunta cita, o básico, as que a resposta anterior usou e as 12 de assunto mais perto
   da pergunta (o Google faz o vetor de cada ferramenta uma vez, guardado no app, e o da pergunta a cada mensagem; IMEI,
-  série e telefone saem antes). Na tela, a pesquisa na internet vai pela Busca do Google numa chamada à parte (US$ 14 por
-  mil buscas, depois das 5.000 grátis do mês) e as fontes aparecem em links; no WhatsApp, não. Se o Gemini falhar, aquela
-  mensagem vai pela IA do Home Assistant.
-- **Escolher as ferramentas pelo sentido (a pergunta vai ao Google)** (1.134.0, no cartão **IA**, com a chave do Gemini e a
-  **IA do Home Assistant** respondendo): o mesmo jeito do Gemini direto de escolher as ferramentas, para a IA do Home
-  Assistant. De início, ligada só se a IA que conversa já é do Google (o nome dela tem Google ou Gemini); desligada, nada
-  vai ao Google. Se o Google não responder em 3 segundos, ou os vetores das ferramentas ainda não estiverem prontos (eles
-  ficam prontos em segundo plano), a pergunta vai só com as ferramentas escolhidas pelas palavras. O registro mostra o
-  tamanho do pedido antes e depois.
-- No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: comparar pelo sentido», «InventarIA: busca com
-  fonte», «GerencIA: IA direta (Claude)»), com os tokens e o custo estimado (pela tabela de preços de 2026-11; o Gemini
-  3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da Anthropic e do Google AI Studio.
+  série e telefone saem antes). Na tela, ele pesquisa na internet pela Busca do Google (US$ 14 por mil buscas, depois das
+  5.000 grátis do mês; só com o faturamento ligado) e as fontes aparecem em links; no WhatsApp, não. Se o Gemini falhar, a
+  Conversa diz isso.
+- **Usar o Gemini para achar o app certo** (1.134.0, no cartão **IA**, com a chave do Gemini e a **IA do Home Assistant**
+  respondendo): a cada pergunta, a IA do Home Assistant recebe só parte das ações dos apps; ligada, a pergunta passa pelo
+  Gemini, que junta as ações de assunto mais perto, e a IA acerta mais qual app usar. Cada pergunta também vai para o
+  Google. De início, ligada só se a IA que conversa já é do Google (o nome dela tem Google ou Gemini). Se o Google não
+  responder em 3 segundos, ou os vetores das ações ainda não estiverem prontos (eles ficam prontos em segundo plano), a
+  pergunta vai sem essa ajuda. O registro mostra o tamanho do pedido antes e depois. Com o Claude ou o Gemini direto, ela
+  some (eles já fazem isso).
+- No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: achar parecidos», «InventarIA: pesquisa na
+  internet», «GerencIA: perguntas à IA (Claude)») e o «Achar o app certo (Gemini)», com os tokens e o custo estimado (pela
+  tabela de preços de 2026-11; o Gemini 3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da
+  Anthropic e do Google AI Studio.
 - O IMEI, o número de série e o telefone saem de todo texto antes de ir para o Google ou para a Anthropic; uma busca com
   um deles na pergunta não vai.
 

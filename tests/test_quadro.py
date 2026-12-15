@@ -42,7 +42,7 @@ class TestQuadros172(unittest.TestCase):
         e = [{"entity_id": "media_player.tv_sala", "state": "playing", "attributes": {"friendly_name": "TV da sala", "media_title": "Um filme", "app_name": "Streaming"}},
              {"entity_id": "media_player.caixa", "state": "idle", "attributes": {"friendly_name": "Caixa"}},
              {"entity_id": "media_player.velha", "state": "unavailable", "attributes": {}}]
-        self.assertEqual(self.L("tocando", e), [{"nome": "Tocando", "valor": "1 de 2", "destaque": True}, {"nome": "TV da sala", "valor": "Um filme · Streaming"}])
+        self.assertEqual(self.L("tocando", e), [{"nome": "Tocando", "valor": "1 de 2", "destaque": True}, {"nome": "TV da sala", "valor": "Um filme · Streaming", "tom": "tocando"}])
         self.assertEqual(self.L("tocando", e[1:])[0]["valor"], "nada agora")
         self.assertEqual(self.L("tocando", []), [], "sem tocadores, sem a página")
 
@@ -70,7 +70,7 @@ class TestQuadros172(unittest.TestCase):
         e = [{"entity_id": "light.x", "state": "unavailable", "attributes": {"friendly_name": "Luz da cozinha"}},
              {"entity_id": "button.reiniciar", "state": "unavailable", "attributes": {}},
              {"entity_id": "sensor.ok", "state": "3", "attributes": {}}]
-        self.assertEqual(self.L("sem_resposta", e), [{"nome": "Sem resposta", "valor": "1", "destaque": True}, {"nome": "Luz da cozinha", "valor": "Cozinha"}])
+        self.assertEqual(self.L("sem_resposta", e), [{"nome": "Sem resposta", "valor": "1", "destaque": True}, {"nome": "Luz da cozinha", "valor": "Cozinha", "tom": "atrasado"}])
         self.assertEqual(self.L("sem_resposta", e[2:])[0]["valor"], "tudo respondendo")
 
     def test_casa_em_dia(self):
@@ -256,8 +256,8 @@ class TestQuadrosProntos(unittest.TestCase):
         self.assertEqual(L("aberturas"), [{"nome": "Abertas agora", "valor": "2", "destaque": True},
                                           {"nome": "Porta da frente", "valor": "Entrada · aberta"}, {"nome": "Fechadura dos fundos", "valor": "destrancada"}])
         self.assertEqual(L("baterias"), [{"nome": "Fracas", "valor": "2", "destaque": True},
-                                         {"nome": "Detector de fumaça", "valor": "fraca", "cartao": {"ic": "bateria", "grande": "fraca"}},
-                                         {"nome": "Controle", "valor": "12%", "cartao": {"ic": "bateria", "grande": "12%"}}])
+                                         {"nome": "Detector de fumaça", "valor": "fraca", "cartao": {"ic": "bateria", "grande": "fraca"}, "tom": "atrasado"},
+                                         {"nome": "Controle", "valor": "12%", "cartao": {"ic": "bateria", "grande": "12%"}, "tom": "atrasado", "n": 12.0, "de": 100}])
         self.assertEqual(Q.linhas_modelo("luzes", [], {}), [], "sem nenhuma luz, sem o quadro")
         fechado = [dict(s, state="off") if s["entity_id"] == "binary_sensor.porta" else dict(s, state="locked") if s["entity_id"] == "lock.fundos" else s for s in self.CASA]
         self.assertEqual(Q.linhas_modelo("aberturas", fechado, {}), [{"nome": "Abertas agora", "valor": "tudo fechado", "destaque": True}])
@@ -1112,7 +1112,7 @@ class TestQuadros177(unittest.TestCase):
         for t in ("presenca", "movimento", "ligados", "aspirador", "despertadores", "energia_hoje"):
             self.assertEqual(Q.linhas_modelo(t, [], {}, {}), [], f"{t}: sem nada na casa, sem página")
         self.assertEqual(Q.linhas_modelo("energia_hoje", [], {}, {"casa:energia_hoje": [{"nome": "Casa toda", "hoje": 8.4, "antes": 11.2, "un": "kWh"}]}),
-                         [{"nome": "Casa toda", "valor": "8,4 kWh · ontem 11,2", "n": 8.4}])
+                         [{"nome": "Casa toda", "valor": "8,4 kWh · ontem 11,2", "n": 8.4, "ref": 11.2}])
 
     def test_os_dos_apps(self):
         import json
@@ -1133,7 +1133,7 @@ class TestQuadros177(unittest.TestCase):
         self.assertEqual(Q._investimentos(inv), [{"nome": "Patrimônio", "valor": "R$ 50.000,00", "destaque": True}, {"nome": "Tesouro", "valor": "R$ 9.000,50", "n": 9000.5},
                                                  {"nome": "CDB", "valor": "R$ 1.000,00", "n": 1000.0}])
         lista = "Lista de compras (2 itens).\n- 2 × Arroz: mais barato no Mercado Bom, R$ 25,90 (Outro R$ 27,00); comprado 1 vez\n- Leite: sem preço na última busca"
-        self.assertEqual(Q._lista_compras(lista), [{"nome": "2 × Arroz", "valor": "R$ 25,90 no Mercado Bom", "cartao": {"ic": "compras"}}, {"nome": "Leite", "valor": "", "cartao": {"ic": "compras"}}])
+        self.assertEqual(Q._lista_compras(lista), [{"nome": "2 × Arroz", "valor": "R$ 25,90 · Mercado Bom", "cartao": {"ic": "compras"}}, {"nome": "Leite", "valor": "", "cartao": {"ic": "compras"}}])
         self.assertEqual(Q._lista_compras("A lista de compras está vazia."), [{"nome": "A lista está vazia", "valor": "", "nada": True}])
         resumo = "3 títulos (Séries: 1 vendo).\nSéries em andamento:\n- s1 | Série Boa (2024) · série · vendo · parou em T2E3 · faltam 5\nEpisódios que saem nos próximos 14 dias:\n- 01/12: Outra"
         self.assertEqual(Q._continuar(resumo), [{"nome": "Série Boa", "valor": "parou em T2E3 · faltam 5", "cartao": {"ic": "serie"}}])
@@ -1211,9 +1211,9 @@ class TestQuadros179(unittest.TestCase):
         self.assertEqual(Q.linhas_modelo("internet", self.CASA, {}),
                          [{"nome": "Download", "valor": "512 Mbit/s"}, {"nome": "Upload", "valor": "8,4 Mbit/s"}, {"nome": "Ping", "valor": "12 ms"}])
         self.assertEqual(Q.linhas_modelo("celulares", self.CASA, {}),
-                         [{"nome": "Ana", "valor": "15%", "n": 15.0, "tom": "atrasado"}, {"nome": "Beto", "valor": "80% · carregando", "n": 80.0}])
+                         [{"nome": "Ana", "valor": "15%", "n": 15.0, "de": 100, "tom": "atrasado"}, {"nome": "Beto", "valor": "80% · carregando", "n": 80.0, "de": 100}])
         self.assertEqual(Q.linhas_modelo("plantas", self.CASA, {}),
-                         [{"nome": "Pedem água", "valor": "1 de 2", "destaque": True}, {"nome": "Samambaia", "valor": "18% · regar", "tom": "atrasado"}, {"nome": "Cacto", "valor": "40%"}])
+                         [{"nome": "Pedem água", "valor": "1 de 2", "destaque": True}, {"nome": "Samambaia", "valor": "18% · regar", "n": 18.0, "de": 100, "tom": "atrasado"}, {"nome": "Cacto", "valor": "40%", "n": 40.0, "de": 100}])
         self.assertEqual(Q._campainha(self.CASA, {}, self.AGORA), [{"nome": "Campainha do portão", "valor": "hoje 20:30"}])
         self.assertEqual(Q._sol(self.CASA, {}, self.AGORA), [{"nome": "Agora", "valor": "de noite", "destaque": True}, {"nome": "Nasce", "valor": "amanhã 05:05"},
                                                              {"nome": "Põe", "valor": "amanhã 19:40"}])
@@ -1222,7 +1222,7 @@ class TestQuadros179(unittest.TestCase):
         self.assertEqual(Q.linhas_modelo("energia_mes", [], {}, {"casa:energia_mes": [{"nome": "Casa toda", "mes": 212.4, "un": "kWh", "reais": 201.78}]}),
                          [{"nome": "Casa toda", "valor": "212 kWh · R$ 201,78", "n": 212.4}])
         self.assertEqual(Q.linhas_modelo("agua_hoje", [], {}, {"casa:agua_hoje": [{"nome": "Hidrômetro", "hoje": 312.0, "antes": 405.0, "un": "L"}]}),
-                         [{"nome": "Hidrômetro", "valor": "312 L · ontem 405", "n": 312.0}])
+                         [{"nome": "Hidrômetro", "valor": "312 L · ontem 405", "n": 312.0, "ref": 405.0}])
 
     def test_os_dos_apps(self):
         import json
@@ -1247,7 +1247,7 @@ class TestQuadros179(unittest.TestCase):
         self.assertEqual(Q._assinaturas(ass), [{"nome": "Por mês", "valor": "R$ 89,80", "destaque": True}, {"nome": "Filmes Mais · Família", "valor": "R$ 49,90 · dia 12", "n": 49.9},
                                                {"nome": "Música", "valor": "R$ 39,90", "n": 39.9}])
         promo = json.dumps({"itens": [{"produto": "Arroz 5 kg", "loja": "Mercado Bom", "preco": 22.9, "preco_normal": 27.5}]})
-        self.assertEqual(Q._promocoes(promo), [{"nome": "Arroz 5 kg", "valor": "R$ 22,90 no Mercado Bom · era R$ 27,50", "cartao": {"ic": "compras"}}])
+        self.assertEqual(Q._promocoes(promo), [{"nome": "Arroz 5 kg", "valor": "R$ 22,90 · Mercado Bom · era R$ 27,50 (−17%)", "cartao": {"ic": "compras"}}])
         pessoas = json.dumps({"pessoas": [{"nome": "Ana", "pendentes": 7, "atrasadas": 2, "hoje": 1}, {"nome": "Beto", "pendentes": 1, "atrasadas": 0}],
                               "da_casa": {"pendentes": 10, "atrasadas": 0}})
         self.assertEqual(Q._por_pessoa(pessoas), [{"nome": "Ana", "valor": "7 pendentes · 2 atrasadas", "n": 7, "tom": "atrasado"},
@@ -1276,7 +1276,7 @@ class TestQuadros181(unittest.TestCase):
 
     def test_os_da_casa_e_as_rondas(self):
         self.assertEqual(Q.linhas_modelo("gas_hoje", [], {}, {"casa:gas_hoje": [{"nome": "Medidor de gás", "hoje": 0.42, "antes": 0.55, "un": "m³"}]}),
-                         [{"nome": "Medidor de gás", "valor": "0,4 m³ · ontem 0,6", "n": 0.42}])
+                         [{"nome": "Medidor de gás", "valor": "0,4 m³ · ontem 0,6", "n": 0.42, "ref": 0.55}])
         self.assertEqual(Q.linhas_modelo("solar", [], {}, {"casa:solar": {"gerado": 18.4, "para_rede": 6.1, "da_rede": 4.3, "un": "kWh"}}),
                          [{"nome": "Gerado hoje", "valor": "18,4 kWh", "destaque": True}, {"nome": "Usado do sol", "valor": "12,3 kWh", "n": 12.3},
                           {"nome": "Foi para a rede", "valor": "6,1 kWh", "n": 6.1}, {"nome": "Veio da rede", "valor": "4,3 kWh", "n": 4.3}])

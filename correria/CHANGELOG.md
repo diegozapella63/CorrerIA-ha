@@ -1,5 +1,26 @@
 # Mudanças
 
+## 1.135.0
+
+- **Quadros, no desenho Próprio** (o que aparece nos Gráficos, na Prévia e na Tela cheia):
+  - **Baterias fracas**, **Plantas** e **Celulares da casa** com a barra de 0 a 100%, vermelha nas fracas e nas que pedem água.
+  - **Energia**, **Água** e **Gás de hoje** com a marca de ontem na barra; um medidor só não enche mais a barra toda.
+  - Nos quadros de estado, verde para o que está seguro (trancado, fechado, armado, em casa) e vermelho para o alerta e
+    para o aparelho sem resposta; o nome da música no **Tocando agora** não vira mais alerta.
+  - Um cartão sozinho (a **Campainha**, o **Aspirador**) ocupa a largura toda; o resumo «Tudo certo» fica verde.
+  - **Promoções** e **Lista de compras** com o preço à direita; nas promoções, quanto caiu.
+  - Nenhum texto cortado com «…»: ele quebra a linha.
+- **IA**: com o **Claude direto** ou o **Gemini direto**, tudo vai por ele: a Conversa, o WhatsApp e o Resumo. Os campos
+  **Para conversar** e **Para pesquisar na internet** somem, e, se ele falhar, a Conversa diz isso (antes, a mensagem ia
+  pela IA do Home Assistant).
+- Textos mais simples nos cartões **IA**, **Gemini**, **Claude** e **Chaves para os apps**, sem as notas que não ajudavam.
+  «Escolher as ferramentas pelo sentido» agora se chama **Usar o Gemini para achar o app certo**.
+- **Uso da IA**: as linhas do consumo do Gemini e do Claude vêm antes das **Últimas chamadas**. Nos cartões Gemini e
+  Claude, o **Como criar outra chave** fica depois do **Modelo**.
+- **Tela cheia**: o **Conversar** abre sempre o chat (antes, mostrava a última tela aberta no painel, como o Relatório de
+  rondas). Sair da tela toda do vídeo do YouTube (o botão do player ou o Esc) não tira mais da Tela cheia; depois do Esc,
+  um toque volta ao monitor todo.
+
 ## 1.134.2
 
 - A **Prévia** do quadro volta a mostrar o exemplo (a casa inventada) quando o quadro só diz que não há nada agora, como «Nenhuma promoção agora», «Tudo em dia» ou «Nada à venda agora». Antes, o exemplo só aparecia quando o app nem respondia.

@@ -1666,6 +1666,14 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator('#app [data-a="adicionar"]').count(), 0, "sem o + na Conversa da Tela cheia")
         self.frame_do_painel().evaluate("parent.postMessage({painel: 'conversa'}, location.origin)")
         self.pg.wait_for_selector("body.cheia.recolhida", state="attached")
+        # 1.135.0 (o dono: "no tela cheia quando clico em conversar ele aparece isso, deve sempre aparecer o chat"): a tela que
+        # ficou no painel (o Mais, o Relatório) não volta no Conversar, recolhida ou aberta
+        for aberta in (False, True):
+            self.pg.evaluate(f"() => {{ const T = window.CORRERIA_TESTE; T.S.tela = 'mais'; T.S.aberta = {str(aberta).lower()}; T.render(); }}")
+            self.frame_do_painel().evaluate("parent.postMessage({painel: 'conversa'}, location.origin)")
+            self.pg.wait_for_function("() => window.CORRERIA_TESTE.S.tela === '' && !!document.querySelector('body.cheia:not(.recolhida) #ch-txt')")
+        self.frame_do_painel().evaluate("parent.postMessage({painel: 'conversa'}, location.origin)")
+        self.pg.wait_for_selector("body.cheia.recolhida", state="attached")
         # saindo da Tela cheia com o menu aberto (o Sair do painel, pela mensagem), ele some
         self.pg.frame_locator("#painel").locator("#add").click()
         self.pg.wait_for_selector("#nv-menu .nv-caixa")
@@ -4969,6 +4977,41 @@ def _yt_csp(self):
     self.assertEqual(erros, [])
 
 
+def _yt_sair_da_tela_toda_do_video(self):
+    """1.135.0 (o dono: "se eu entro em tela cheia no youtube quando aperto para sair da tela cheia ou aperto esc ele sai da
+    tela cheia do correria"): a saída da tela toda do vídeo (o botão do player ou o Esc, que tira as duas no navegador) não
+    sai da Tela cheia: o monitor todo volta na hora ou, sem o toque, no próximo toque; a saída de verdade continua saindo."""
+    _yt_preparar(self)
+    fr = _yt_cheia(self)
+    fr.wait_for_function("() => window.__c.at(-1).youtube === true")
+    self.pg.frame_locator("#painel").locator("#yt").click()
+    self.pg.wait_for_selector("body.yt-on:not(.espera-lugar) #yt-q")
+    passos = self.pg.evaluate("""async () => {
+      let fs = document.documentElement, nega = false;
+      window.__rf = 0;
+      Element.prototype.requestFullscreen = function () { window.__rf++; return nega ? Promise.reject(new Error('sem toque')) : Promise.resolve(); };
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fs });
+      const ev = () => document.dispatchEvent(new Event('fullscreenchange'));
+      const vez = () => new Promise(r => setTimeout(r, 30));
+      const out = [];
+      ev();                                                  // a Tela cheia no monitor todo
+      fs = document.querySelector('#yt-q'); ev();            // o vídeo em tela toda
+      fs = null; ev(); await vez();                          // o botão do player: volta na hora
+      out.push([document.body.classList.contains('cheia'), window.__rf]);
+      fs = document.documentElement; ev();
+      fs = document.querySelector('#yt-q'); ev();
+      nega = true; fs = null; ev(); await vez();             // o Esc: o navegador não deixa sem um toque
+      out.push([document.body.classList.contains('cheia'), window.__rf]);
+      nega = false; document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await vez();
+      out.push(window.__rf);                                 // o próximo toque volta ao monitor todo
+      fs = document.documentElement; ev();
+      fs = null; ev(); await vez();                          // a saída da Tela cheia de verdade (o Esc dela)
+      out.push(document.body.classList.contains('cheia'));
+      return out;
+    }""")
+    self.assertEqual(passos, [[True, 1], [True, 2], 3, False])
+
+
 def _yt_tela_toda_do_player(self):
     """O botão de tela toda do player dentro do quadro do Home Assistant (a mesma origem, sem allow, como o painel do app
     no Home Assistant): o quadro deixa (o padrão 'self'), o player ganha o allowfullscreen e a tela toda funciona. Num quadro
@@ -5007,7 +5050,8 @@ for _n, _f in (("test_1_120_youtube_embutido", _yt_embutido), ("test_1_120_youtu
                ("test_1_120_youtube_cronologia_de_antes_e_a_ia", _yt_cronologia_de_antes_e_a_ia),
                ("test_1_122_youtube_chrome_virtual", _yt_chrome_virtual), ("test_1_122_youtube_chrome_virtual_que_nao_liga", _yt_chrome_virtual_que_nao_liga),
                ("test_1_120_youtube_opcoes_e_chave", _yt_opcoes_e_chave), ("test_1_120_youtube_com_a_csp", _yt_csp),
-               ("test_1_120_youtube_tela_toda_do_player", _yt_tela_toda_do_player)):
+               ("test_1_120_youtube_tela_toda_do_player", _yt_tela_toda_do_player),
+               ("test_1_135_youtube_sair_da_tela_toda_do_video", _yt_sair_da_tela_toda_do_video)):
     setattr(Tela, _n, _f)
 
 
@@ -5375,10 +5419,9 @@ def _central_cartoes(self):
     self.assertEqual(ordem[ordem.index("ch-gemini") + 1], "ch-claude", "o Claude logo depois do Gemini")
     self.assertEqual(self.pg.locator("#central").count(), 0, "sem chave nenhuma, sem as Chaves para os apps")
     self.assertEqual(self.pg.locator("#ch-gemini .status, #ch-gemini .ch-como, #ch-gemini select").count(), 0, "sem a chave, os passos abertos")
-    self.assertIn("plano gratuito do Gemini, o Google pode usar os textos", self.texto("#ch-gemini .uso-nota"))
+    self.assertEqual(self.pg.locator("#ch-gemini .uso-nota, #ch-claude .uso-nota").count(), 0, "sem as notas que não ajudam (1.135.0)")
     links = self.pg.eval_on_selector_all("#ch-gemini .yt-saiba a", "els => els.map(a => [a.textContent, a.href, a.target])")
     self.assertEqual(links[0], ["Google AI Studio", "https://aistudio.google.com/apikey", "_blank"])
-    self.assertIn("cobrada à parte da assinatura do claude.ai", self.texto("#ch-claude .uso-nota"))
     self.assertIn(["API Keys", "https://platform.claude.com/settings/keys", "_blank"],
                   self.pg.eval_on_selector_all("#ch-claude .yt-saiba a", "els => els.map(a => [a.textContent, a.href, a.target])"))
     # a errada não fica
@@ -5417,9 +5460,9 @@ def _central_cartoes(self):
     self.assertEqual(S.CENTRAL.atender("/api/central/buscar", cab, {"pergunta": "preço do café"}, S.ler_config())[0], 200)
     self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
     self.pg.wait_for_function("() => document.querySelector('#central .ch-usado').textContent.includes('EconomIA')")
-    self.assertIn("EconomIA · busca com fonte", self.texto("#central .ch-usado"))
+    self.assertIn("EconomIA · pesquisa na internet", self.texto("#central .ch-usado"))
     self.assertIn("1 hoje", self.texto("#central .ch-usado"))
-    self.assertIn("EconomIA: busca com fonte", self.texto("#uso"))
+    self.assertIn("EconomIA: pesquisa na internet", self.texto("#uso"))
     self.assertIn("Custo estimado das chamadas diretas", self.texto("#uso"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     conteudo = self.pg.content()
@@ -5466,8 +5509,9 @@ def _claude_na_conversa(self):
     self.aviso("Quem responde na Conversa: Claude direto")
     self.assertEqual(S.ler_config()["conversa_ia"], "claude")
     self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Claude direto')")
-    self.assertIn("Se falhar, a mensagem vai pela IA do Home Assistant.", self.texto("#ia .status"))
-    self.assertIn("a Conversa também, com o Claude direto", self.texto("#ch-claude .lead"))
+    self.assertNotIn("IA do Home Assistant", self.texto("#ia .status"), "1.135.0: sem reserva")
+    self.assertEqual(self.pg.locator("#f-ia, #f-ia-pesquisa").count(), 0, "1.135.0: com o Claude direto, o Para conversar e o Para pesquisar somem")
+    self.assertIn("o Claude pode responder na Conversa", self.texto("#ch-claude .lead"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.assertNotIn(TC.CLAUDE, self.pg.content(), "a chave nunca volta para a tela")
     self.pg.locator("#ia").screenshot(path=_yt_print("correria-ia-quem-responde.png"))
@@ -5500,7 +5544,7 @@ def _gemini_na_conversa(self):
     self.aviso("Quem responde na Conversa: Gemini direto")
     self.assertEqual(S.ler_config()["conversa_ia"], "gemini")
     self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Gemini direto, com o Gemini 3.8 Flash')")
-    self.assertIn("a Conversa também, com o Gemini direto", self.texto("#ch-gemini .lead"))
+    self.assertIn("o Gemini pode responder na Conversa", self.texto("#ch-gemini .lead"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     conteudo = self.pg.content()
     self.assertNotIn(TC.GEMINI, conteudo, "a chave nunca volta para a tela")
@@ -5522,9 +5566,9 @@ def _sentido_na_ia_do_ha(self):
     S.salvar_config({"gemini_chave": TC.GEMINI})
     self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
     self.pg.wait_for_selector('#ia-sentido [data-a="ia-sentido"][aria-checked="false"]')
-    self.assertIn("Escolher as ferramentas pelo sentido (a pergunta vai ao Google)", self.texto("#ia-sentido"))
+    self.assertIn("Usar o Gemini para achar o app certo", self.texto("#ia-sentido"))
     self.pg.click('[data-a="ia-sentido"]')
-    self.aviso("Ferramentas pelo sentido")
+    self.aviso("Gemini ligado para achar o app")
     self.assertTrue(S.ler_config()["sentido"])
     self.pg.wait_for_selector('#ia-sentido [aria-checked="true"]')
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")

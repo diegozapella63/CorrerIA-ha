@@ -434,9 +434,9 @@
         ${QO.map(o => `<option value="${esc(o.id)}"${o.id === (Q.escolhida || 'ha') ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : '';
     // 1.134.0: na IA do Home Assistant, com a chave do Gemini: escolher as ferramentas pelo sentido (a pergunta vai ao Google)
     const SN = Q.sentido || {};
-    const swSentido = SN.pode && !quem ? `<div class="linha-sw" id="ia-sentido"><div>${tituloLinha('gauge', 'Escolher as ferramentas pelo sentido (a pergunta vai ao Google)')}<span>Junta às ferramentas da pergunta as de sentido mais perto, pelo Gemini. Sem resposta em 3 segundos, vai sem elas.</span></div>
-        <button class="sw${SN.ligado ? ' on' : ''}" data-a="ia-sentido" role="switch" aria-checked="${!!SN.ligado}" aria-label="Escolher as ferramentas pelo sentido"></button></div>` : '';
-    const stQuem = quem ? `<div class="status"><span><b>Pronta para conversar</b> · ${esc(quem.nome)}${quem.modelo ? `, com o ${esc(quem.modelo)}` : ''}. Se falhar, a mensagem vai pela IA do Home Assistant.</span></div>` : '';
+    const swSentido = SN.pode && !quem ? `<div class="linha-sw" id="ia-sentido"><div>${tituloLinha('gauge', 'Usar o Gemini para achar o app certo')}<span>A IA acerta mais qual app usar em cada pedido. Cada pergunta também vai para o Google.</span></div>
+        <button class="sw${SN.ligado ? ' on' : ''}" data-a="ia-sentido" role="switch" aria-checked="${!!SN.ligado}" aria-label="Usar o Gemini para achar o app certo"></button></div>` : '';
+    const stQuem = quem ? `<div class="status"><span><b>Pronta para conversar</b> · ${esc(quem.nome)}${quem.modelo ? `, com o ${esc(quem.modelo)}` : ''}.</span></div>` : '';
     const opts = (v) => L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
     // 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"): a chave
     // Usar IA; desligada, some o resto deste cartão, a Memória da IA, o Falar, o Uso da IA, o Resumo, as Rondas e a Conversa
@@ -447,7 +447,7 @@
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
     return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}${selQuem}${swSentido}
-      ${L.length ? `<div class="campo">${rotulo('f-ia', 'chat', 'Para conversar')}<select id="f-ia" class="inp" data-ia-ent aria-label="IA para conversar">
+      ${L.length && !quem ? `<div class="campo">${rotulo('f-ia', 'chat', 'Para conversar')}<select id="f-ia" class="inp" data-ia-ent aria-label="IA para conversar">
         <option value=""${sel ? '' : ' selected'}>Padrão do Home Assistant</option>${opts(sel)}</select></div>
       <div class="campo">${rotulo('f-ia-pesquisa', 'globe', 'Para pesquisar na internet')}<select id="f-ia-pesquisa" class="inp" data-ia-pesq aria-label="IA para pesquisar na internet">
         <option value=""${pesq ? '' : ' selected'}>Igual à de conversar</option>${opts(pesq)}</select></div>` : ''}
@@ -461,15 +461,15 @@
      recolhidos com ela), o modelo numa caixa de seleção e a nota do provedor. E Chaves para os apps: a chave «Os apps podem
      usar estas chaves», os limites de cada app e quem usou. */
   const CH = {
-    gemini: { nome: 'Gemini', ic: 'sparkles', lead: 'Os apps comparam pelo sentido, buscam com fonte e usam o Gemini por aqui, sem receber a chave, e a Conversa também, com o Gemini direto.',
-      nota: 'No plano gratuito do Gemini, o Google pode usar os textos para melhorar os produtos; com o faturamento ligado, não. A busca com fonte do Google só funciona com o faturamento ligado.',
+    gemini: { nome: 'Gemini', ic: 'sparkles', lead: 'Com a chave, o Gemini pode responder na Conversa. Os outros apps também o usam por aqui, para pesquisar na internet e achar parecidos.',
+      nota: '',
       passos: () => `<div class="yt-saiba"><ol>
         <li>Entre no ${site('https://aistudio.google.com/apikey', 'Google AI Studio')} com a sua conta do Google.</li>
         <li>Toque em <b>Criar chave de API</b> e escolha um projeto (ou crie um).</li>
-        <li>Para o Google não usar os textos e ter a busca com fonte, ligue o faturamento do projeto em ${site('https://aistudio.google.com/billing', 'Billing')}.</li>
+        <li>Para o Google não usar os textos e a pesquisa na internet funcionar, ligue o faturamento do projeto em ${site('https://aistudio.google.com/billing', 'Billing')}.</li>
         <li>Copie a chave (começa com AIza), cole aqui e toque em <b>Salvar e testar</b>.</li></ol></div>` },
-    claude: { nome: 'Claude', ic: 'spark', lead: 'Os apps usam o Claude por aqui, sem receber a chave, e a Conversa também, com o Claude direto. As mensagens vão para a Anthropic.',
-      nota: 'A API do Claude é cobrada à parte da assinatura do claude.ai. Ponha um limite de gasto no Console.',
+    claude: { nome: 'Claude', ic: 'spark', lead: 'Com a chave, o Claude pode responder na Conversa. Os outros apps também o usam por aqui.',
+      nota: '',
       passos: () => `<div class="yt-saiba"><ol>
         <li>Entre no ${site('https://platform.claude.com/', 'Claude Console')} (a conta é separada da do claude.ai).</li>
         <li>Em ${site('https://platform.claude.com/settings/billing', 'Billing')}, ponha créditos; em ${site('https://platform.claude.com/settings/limits', 'Limits')}, um limite de gasto por mês.</li>
@@ -483,12 +483,12 @@
       ${C.chave ? `<div class="status">Chave ${esc(C.chave)} · funcionando</div>` : ''}
       <div class="campo">${rotulo('f-ch-' + prov, 'key', 'Chave da API')}
         <input id="f-ch-${prov}" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${C.chave ? esc(C.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
-      ${C.chave ? `<details class="uso-ult ch-como" data-v="${prov}"${(S.chComo || {})[prov] ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('key', 'ic-s')}Como criar outra chave</summary>${X.passos()}</details>` : X.passos()}
       ${C.chave && M.length ? `<div class="campo">${rotulo('f-ch-' + prov + '-modelo', X.ic, 'Modelo')}<select id="f-ch-${prov}-modelo" class="inp" data-ch-modelo="${prov}" aria-label="Modelo do ${X.nome}">${ops}</select></div>` : ''}
-      <p class="uso-nota">${X.nota}</p>
+      ${C.chave ? `<details class="uso-ult ch-como" data-v="${prov}"${(S.chComo || {})[prov] ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('key', 'ic-s')}Como criar outra chave</summary>${X.passos()}</details>` : X.passos()}
+      ${X.nota ? `<p class="uso-nota">${X.nota}</p>` : ''}
       <div class="dados-acoes${C.chave ? ' dois' : ''}">${C.chave ? `<button class="btn perigo" data-a="ch-apagar" data-v="${prov}">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="ch-salvar" data-v="${prov}">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
-  const CH_SERV = { gerar: 'IA direta', buscar: 'busca com fonte', embeddings: 'comparar pelo sentido' };
+  const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'achar parecidos' };
   function cardCentral(e) {
     const C = e.central || {};
     if (!(C.gemini || {}).chave && !(C.claude || {}).chave) return '';  // sem chave nenhuma, não há o que dar aos apps
@@ -496,9 +496,9 @@
     const sel = (k, titulo, icone, un) => `<div class="campo">${rotulo('f-lim-' + k, icone, titulo)}<select id="f-lim-${k}" class="inp" data-ch-limite="${k}" aria-label="${titulo}">${(O[k] || []).map(n => `<option value="${n}"${n === L[k] ? ' selected' : ''}>${n} ${un}</option>`).join('')}</select></div>`;
     const usados = (C.usado || []).map(u => `<li><b>${esc(u.nome)}</b> · ${CH_SERV[u.servico] || esc(u.servico)}<span class="t">${esc(quando(u.quando))}${u.hoje ? ` · ${u.hoje} hoje` : ''}</span></li>`).join('');
     return `<section class="card" id="central">${cab('plug', 'Chaves para os apps')}
-      <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Os apps podem usar estas chaves')}<span>Os outros apps comparam pelo sentido, buscam com fonte e usam o Claude ou o Gemini daqui, sem receber as chaves.</span></div>
+      <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Os apps podem usar estas chaves')}<span>Os outros apps usam o Claude e o Gemini sem você colar a chave em cada um.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Os apps podem usar estas chaves"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box">${sel('gerar', 'IA direta, por dia, de cada app', 'spark', 'pedidos')}${sel('buscar', 'Busca com fonte, por dia, de cada app', 'globe', 'buscas')}${sel('embeddings', 'Comparar pelo sentido, por minuto, de cada app', 'gauge', 'textos')}
+      ${on ? `<div class="sub-op"><div class="sub-box">${sel('gerar', 'Perguntas à IA, por dia, de cada app', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas na internet, por dia, de cada app', 'globe', 'pesquisas')}${sel('embeddings', 'Achar parecidos, por minuto, de cada app', 'gauge', 'textos')}
         <div class="como">${tituloLinha('clock', 'Quem usou')}</div><ul class="ch-usado">${usados || '<li>Nenhum app usou ainda.</li>'}</ul></div></div>` : ''}
     </section>`;
   }
@@ -726,7 +726,8 @@
   }
   const naAgora = () => !!S.e && (S.tela === 'agora' || (!S.tela && !iaOn(S.e)));
   const icApp = id => ((PRODUTOS.find(p => p[1].toLowerCase().startsWith(id)) || [])[2]) || 'layers';
-  const barra = (n, max) => (n != null && max > 0 ? `<span class="ag-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round((n / max) * 100))}%"></i></span>` : '');
+  // 1.135.0: de, a escala da linha (a bateria e a umidade vão de 0 a 100), em vez do maior do quadro
+  const barra = (n, max, de) => { const t = de > 0 ? de : max; return n != null && t > 0 ? `<span class="ag-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.min(100, Math.round((n / t) * 100)))}%"></i></span>` : ''; };
   // 1.53.0 (o dono: "faltou ícones… o ícone da lista de compras, ícone do remédio"): o que é cada linha (o tipo que o app
   // manda no agora) vira o ícone; sem o tipo (um app de antes), o ícone do app
   const TIPO_IC = { remedio: 'pill', rotina: 'spray-can', conta: 'receipt', manutencao: 'wrench', evento: 'calendar', tarefa: 'list-checks',
@@ -823,7 +824,7 @@
     if (p.estilo === 'cartoes' || (p.estilo === 'proprio' && p.vis === 'cartoes')) return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${cartoesQd(p)}</section>`;  // 1.73.0
     if (p.estilo === 'proprio' && VIS_DESENHO[p.vis]) return `<section class="card ag-pag vis-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}${VIS_DESENHO[p.vis](p)}</section>`;  // 1.97.0
     return `<section class="card ag-pag" id="ag-${esc(p.id)}">${cab(icone, esc(p.titulo))}
-      <dl class="ag-qd${p.colunas > 1 ? ' cols' : ''}" style="--c:${p.colunas || 1}">${p.linhas.map(l => `<div class="${l.destaque ? 'big' : ''}"><dt>${esc(l.nome)}</dt><dd>${valorQd(l)}</dd>${barra(l.n, max)}</div>`).join('')}</dl></section>`;
+      <dl class="ag-qd${p.colunas > 1 ? ' cols' : ''}" style="--c:${p.colunas || 1}">${p.linhas.map(l => `<div class="${l.destaque ? 'big' : ''}"><dt>${esc(l.nome)}</dt><dd>${valorQd(l)}</dd>${barra(l.n, max, l.de)}</div>`).join('')}</dl></section>`;
   }
   /* 1.71.0 (o dono: "colocar ícones ali na temperatura e ícones na umidade"): a linha com partes (o Clima da casa) leva o
      ícone de cada uma (PARTE_IC); sem partes, o valor em texto */
@@ -854,6 +855,9 @@
      faixa da cor do prazo; capas: os filmes, as séries, os jogos e os livros. A linha em destaque é o resumo, em cima. O mesmo
      desenho na Tela cheia (o _pnProprio da CronologIA). */
   const VIS_ALERTA = /destrancad|abert[ao]|desarmad|vazamento|fumaça|monóxido|sem resposta|regar|fraca|atrasad/i;
+  // 1.135.0 (o dono: "uns tão bonitos, outros tão podres"): o que está seguro ou em paz fica verde (trancado, fechado,
+  // armado, em casa, nenhum); destrancado e desarmado não entram (a letra antes)
+  const VIS_OK = /(^|[^\p{L}])(trancad|fechad|armad|em casa|tudo certo|nenhum)/iu;
   const visSegs = v => String(v || '').split(' · ').map(x => x.trim()).filter(Boolean);
   const visResumo = p => p.linhas.filter(l => l.destaque).map(l => `<p class="vis-hero"><span>${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`).join('');
   const visIc = (l, p) => { const k = (l.cartao && CARTAO_IC[l.cartao.ic]) ? l.cartao.ic : p.ic; return CARTAO_IC[k] || 'gauge'; };
@@ -875,16 +879,22 @@
       const k = Math.min(40, Math.floor(190 / Math.max(4, ...grandes.map(g => g.length))));
       return `<div class="vis-num" style="--k:${k}">${p.linhas.map(um).join('')}</div>`;
     },
+    /* 1.135.0: de, a escala da linha (a bateria, a umidade: de 0 a 100); ref, a marca de outro dia (o de ontem dos medidores),
+       que entra na escala: um medidor só não enche mais a barra toda */
     barras: p => {
-      const ls = p.linhas.filter(l => !l.destaque), ns = ls.filter(l => typeof l.n === 'number').map(l => l.n), max = ns.length ? Math.max(...ns) : 0;
-      return `${visResumo(p)}<ul class="vis-bar">${ls.map((l, k) => { const sg = visSegs(l.valor);
+      const num = v => typeof v === 'number' && v >= 0;
+      const ls = p.linhas.filter(l => !l.destaque), ns = ls.filter(l => num(l.n)).map(l => Math.max(l.n, num(l.ref) ? l.ref : 0)), max = ns.length ? Math.max(...ns) : 0;
+      const pc = (v, t) => Math.min(100, Math.round((v / t) * 100));
+      return `${visResumo(p)}<ul class="vis-bar">${ls.map((l, k) => { const sg = visSegs(l.valor), t = l.de > 0 ? l.de : max;
         return `<li class="${l.tom || ''}"><span class="vis-b-l"><span>${esc(l.nome)}</span><b>${esc(sg[0] || '')}</b></span>${sg.length > 1 ? `<small>${esc(sg.slice(1).join(' · '))}</small>` : ''}
-          ${typeof l.n === 'number' && max > 0 ? `<span class="vis-b-t" aria-hidden="true"><i style="--c:${l.tom === 'atrasado' ? 'var(--danger)' : EN_CORES[k % EN_CORES.length].fill};width:${Math.max(2, Math.round((l.n / max) * 100))}%"></i></span>` : ''}</li>`; }).join('')}</ul>`;
+          ${num(l.n) && t > 0 ? `<span class="vis-b-t" aria-hidden="true"><i style="--c:${l.tom === 'atrasado' ? 'var(--danger)' : EN_CORES[k % EN_CORES.length].fill};width:${Math.max(2, pc(l.n, t))}%"></i>${num(l.ref) ? `<u style="left:${pc(l.ref, t)}%"></u>` : ''}</span>` : ''}</li>`; }).join('')}</ul>`;
     },
     estado: p => {
       const ls = p.linhas.filter(l => !l.destaque);
-      const um = l => { const alerta = l.tom === 'atrasado' || VIS_ALERTA.test(`${l.nome} ${l.valor}`);
-        return `<li class="${alerta ? 'alerta' : l.tom === 'hoje' ? 'ok' : ''}"><i class="vis-dot" aria-hidden="true"></i><span><b>${esc(l.nome)}</b>${l.valor ? `<small>${esc(l.valor)}</small>` : ''}</span></li>`; };
+      // 1.135.0: o tom que o servidor manda decide (o Tocando agora manda o dele: o nome da música não é alerta); sem ele, as
+      // palavras: o alerta em vermelho, o seguro em verde, o resto na cor do app
+      const um = l => { const tom = l.tom || (VIS_ALERTA.test(`${l.nome} ${l.valor}`) ? 'atrasado' : VIS_OK.test(l.valor) ? 'hoje' : '');
+        return `<li class="${tom === 'atrasado' ? 'alerta' : tom === 'hoje' ? 'ok' : ''}"><i class="vis-dot" aria-hidden="true"></i><span><b>${esc(l.nome)}</b>${l.valor ? `<small>${esc(l.valor)}</small>` : ''}</span></li>`; };
       const resumo = p.linhas.filter(l => l.destaque).map(l => { const alerta = VIS_ALERTA.test(l.valor) && !/tudo|nenhum|em dia/i.test(l.valor);
         return `<p class="vis-hero${ls.length ? '' : ' so'}${alerta ? ' alerta' : ''}"><span>${ls.length ? '' : ic(alerta ? 'alert' : 'check', 'ic-s')}${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`; }).join('');
       return `${resumo}${ls.length ? `<ul class="vis-est">${ls.map(um).join('')}</ul>` : ''}`;
@@ -1255,15 +1265,15 @@
   const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo',
     'conversa:claude': 'Conversa (Claude direto)', 'whatsapp:claude': 'WhatsApp (Claude direto)',  // 1.132.0
     'conversa:gemini': 'Conversa (Gemini direto)', 'whatsapp:gemini': 'WhatsApp (Gemini direto)',  // 1.133.0
-    'pesquisa:gemini': 'Pesquisa na internet (Gemini direto)', 'ferramentas:sentido': 'Ferramentas pelo sentido' };
-  // 1.131.0: os apps que usam a central daqui: «EconomIA: comparar pelo sentido», «InventarIA: busca com fonte», «GerencIA: IA direta (Claude)»
+    'pesquisa:gemini': 'Pesquisa na internet (Gemini direto)', 'resumo:claude': 'Resumo (Claude direto)', 'resumo:gemini': 'Resumo (Gemini direto)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
+  // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
   function nomeUso(k) {
     if (TIPO_USO[k]) return TIPO_USO[k];
     const m = /^(sentido|busca|direta):([a-z0-9]+)(?::(claude|gemini))?$/.exec(String(k || ''));
     if (!m) return String(k || '');
     const a = APP_NOME[m[2]] || m[2];
-    return m[1] === 'sentido' ? `${a}: comparar pelo sentido` : m[1] === 'busca' ? `${a}: busca com fonte` : `${a}: IA direta (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})`;
+    return m[1] === 'sentido' ? `${a}: achar parecidos` : m[1] === 'busca' ? `${a}: pesquisa na internet` : `${a}: perguntas à IA (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})`;
   }
   // o custo estimado das chamadas diretas (os tokens de verdade, pelos preços da tabela do app)
   function custoUso(c, mil) {
@@ -1312,6 +1322,7 @@
     const tipos = Object.entries(u.semana.tipos || {}).sort((a, b) => b[1] - a[1]);
     const ult = (u.ultimas || []).map(c => `<li><b>${esc(nomeUso(c.tipo))}</b>${RES_USO[c.resultado] ? `<span class="r-erro">${RES_USO[c.resultado]}</span>` : ''}
         <span class="t">${c.ia ? `${esc(c.ia)} · ` : ''}${String(c.segundos).replace('.', ',')} s · ≈ ${mil(c.tokens)} tokens · ${esc(quandoCurto(c.quando))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
+    // 1.135.0 (o dono: «últimas chamadas deixa abaixo do claude: consumo»): as notas do Gemini e do Claude antes das Últimas chamadas
     return `<section class="card" id="uso">${cab('chart', 'Uso da IA')}<p class="lead">As chamadas do app para a IA. Os tokens são estimados.</p>
       <div class="uso-ts">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
       <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">${barras}</div>
@@ -1319,8 +1330,8 @@
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
       ${tipos.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(nomeUso(k))} <b>${n}</b></li>`).join('')}</ul>` : ''}
       ${custoUso(e.custo_ia, mil)}${pedidoUso(e.uso_pedido, mil)}
-      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas chamadas${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
       ${provedoresIA(e)}
+      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas chamadas${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
     </section>`;
   }
   // 1.126.0: o tamanho dos últimos pedidos à IA (vão só as ferramentas dos apps da pergunta), desde que o app ligou
@@ -2576,6 +2587,7 @@
   }
   function alternarConversa() {
     if (!S.cheia) return;
+    if (S.aberta && S.tela) { abrirTela(''); armarRecolher(); return; }  // 1.135.0: aberta noutra tela, o Conversar mostra o chat
     if (S.aberta) recolher(); else abrirConversa();
   }
   window.addEventListener('message', ev => {
@@ -2616,6 +2628,10 @@
   function abrirConversa() {
     const tinhaLugar = !!(S.cheia && YT.aberto);  // 1.120.0: o YouTube já tem o lugar
     if (tinhaLugar && !ytFixo()) ytFechar();
+    // 1.135.0 (o dono, com o print do Relatório de rondas: "no tela cheia quando clico em conversar ele aparece isso, deve
+    // sempre aparecer o chat"): a tela que ficou aberta no painel (o Mais, o Relatório, as Configurações) sai pelo abrirTela,
+    // que acerta o histórico
+    if (S.tela) abrirTela('');
     S.aberta = true;
     S.ch.novidade = false;
     if (!tinhaLugar) esperarLugar();
@@ -2899,9 +2915,45 @@
   ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, ev => { if (S.cheia && S.aberta && ev.target && ev.target.closest && ev.target.closest('#app')) armarRecolher(); }, { passive: true }));
   window.addEventListener('scroll', () => { if (S.cheia && S.aberta) armarRecolher(); }, { passive: true });
   let fsDoc = null, fsLigada = false;
+  /* 1.135.0 (o dono: "se eu entro em tela cheia no youtube quando aperto para sair da tela cheia ou aperto esc ele sai da
+     tela cheia do correria"): o vídeo em tela toda (o botão do próprio player) fica por cima da Tela cheia; o Esc do navegador
+     tira as duas. ytTodaEm: -1 com o player em tela toda; ao sair, a hora; logo depois, a saída é a do vídeo, e a Tela cheia
+     fica: o monitor todo volta na hora (o toque no botão do player vale) ou no próximo toque (o Esc não vale como toque) */
+  let ytTodaEm = 0;
+  document.addEventListener('fullscreenchange', () => {
+    const f = document.fullscreenElement, y = $('#yt');
+    if (f && y && y.contains(f)) ytTodaEm = -1;
+    else if (ytTodaEm === -1) ytTodaEm = Date.now();
+  });
+  const ytSaiuDaTelaToda = () => ytTodaEm === -1 || (ytTodaEm > 0 && Date.now() - ytTodaEm < 1500);
   function aoTelaCheiaDoNavegador() {  // saiu da tela cheia do navegador (o Esc dele): sai daqui também
-    if (fsDoc && fsDoc.fullscreenElement) fsLigada = true;
-    else if (fsLigada) { fsLigada = false; if (S.cheia) cheia(false); }
+    if (fsDoc && fsDoc.fullscreenElement) { fsLigada = true; return; }
+    if (!fsLigada) return;
+    fsLigada = false;
+    if (!S.cheia) return;
+    if (ytSaiuDaTelaToda()) { ytTodaEm = 0; monitorTodo(true, true); return; }
+    cheia(false);
+  }
+  // o quadro do Home Assistant (a mesma origem) ocupa o monitor todo, quando o navegador deixa
+  function monitorTodo(on, deNovo) {
+    let el = document.documentElement;
+    try { if (window.frameElement) el = window.frameElement; } catch (err) { /* outra origem: só esta página */ }
+    const doc = el.ownerDocument;
+    if (fsDoc !== doc) {
+      if (fsDoc) fsDoc.removeEventListener('fullscreenchange', aoTelaCheiaDoNavegador);
+      fsDoc = doc;
+      doc.addEventListener('fullscreenchange', aoTelaCheiaDoNavegador);
+    }
+    try {
+      if (on && !doc.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {
+          if (!deNovo) return;  // a volta depois do vídeo sem um toque: no próximo toque nesta página
+          const deVolta = () => { if (S.cheia && !doc.fullscreenElement) monitorTodo(true); };
+          document.addEventListener('pointerdown', deVolta, { once: true, capture: true });
+        });
+      }
+      if (!on && doc.fullscreenElement && doc.exitFullscreen) doc.exitFullscreen().catch(() => {});
+    } catch (err) { /* o navegador não deixa: o painel e a conversa, sem o monitor todo */ }
   }
   function cheia(on, voltou) {
     if (!!S.cheia === on || (on && !podeCheia(S.e))) return;
@@ -2932,19 +2984,7 @@
     } else if (!on && quadro) quadro.remove();
     if (on) history.pushState({ ...(history.state || {}), cheia: 1 }, '');
     else if (!voltou && history.state && history.state.cheia) history.go(amplo && history.state.ytAmplo ? -2 : -1);
-    // o quadro do Home Assistant (a mesma origem) ocupa o monitor todo, quando o navegador deixa
-    let el = document.documentElement;
-    try { if (window.frameElement) el = window.frameElement; } catch (err) { /* outra origem: só esta página */ }
-    const doc = el.ownerDocument;
-    if (fsDoc !== doc) {
-      if (fsDoc) fsDoc.removeEventListener('fullscreenchange', aoTelaCheiaDoNavegador);
-      fsDoc = doc;
-      doc.addEventListener('fullscreenchange', aoTelaCheiaDoNavegador);
-    }
-    try {
-      if (on && !doc.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
-      if (!on && doc.fullscreenElement && doc.exitFullscreen) doc.exitFullscreen().catch(() => {});
-    } catch (err) { /* o navegador não deixa: o painel e a conversa, sem o monitor todo */ }
+    monitorTodo(on);
     render();
   }
   if (LARGA) {
@@ -4072,7 +4112,7 @@
       await acao('central/chave', { provedor: el.dataset.v, chave: '' }, `Chave do ${CH[el.dataset.v].nome} apagada`);
     } else if (a === 'ia-sentido') {  // 1.134.0
       const on = !!(((S.e.conversa_ia || {}).sentido || {}).ligado);
-      await acao('config', { sentido: !on }, on ? 'Ferramentas pelas palavras da pergunta' : 'Ferramentas pelo sentido');
+      await acao('config', { sentido: !on }, on ? 'Gemini desligado para achar o app' : 'Gemini ligado para achar o app');
     } else if (a === 'central-ligar') {
       const on = !!(S.e.central && S.e.central.apps !== false);
       await acao('config', { central_apps: !on }, on ? 'Os apps não usam mais estas chaves' : 'Os apps podem usar estas chaves');

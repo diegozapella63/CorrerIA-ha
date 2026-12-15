@@ -1502,7 +1502,7 @@ def quem_responde(c=None):
 def motor_conversa(canal, c=None):
     """1.132.0: o motor da Conversa (o Claude direto, com a chave e o modelo daqui) ou None (a IA do Home Assistant)."""
     c = c or ler_config()
-    tipo = ("whatsapp" if canal == "whatsapp" else "conversa") + ":"
+    tipo = ("whatsapp" if canal == "whatsapp" else "resumo" if canal == "resumo" else "conversa") + ":"  # 1.135.0: e o Resumo
     q = quem_responde(c)
     if q == "claude":
         return direto.Claude(c["claude_chave"], c["claude_modelo"], registrar=registrar_direta, log=log, tipo=tipo + "claude")
@@ -1529,19 +1529,23 @@ def sentido_ha(c):
             if sentido_ligado(c) else None)
 
 
+class ErroDireto(ia.ErroIA):
+    """1.135.0: o Claude ou o Gemini direto não respondeu; a frase vai para a pessoa como está."""
+
+
 def agente_responder(hist, pessoa, canal, cliente, info, **kw):
-    """1.132.0: a pergunta pelo motor escolhido; se ele falhar (a rede, o provedor depois das tentativas, a chave), a mesma
-    mensagem vai pela IA do Home Assistant, com uma linha no registro. Nada foi feito antes: o que muda espera o sim, e o
-    que vai na hora encerra a resposta."""
+    """1.132.0: a pergunta pelo motor escolhido. 1.135.0 (o dono: «elas não podem ficar de reserva, se eu digo que uso
+    direto, então elas devem sumir»): se ele falhar (a rede, o provedor depois das tentativas, a chave), a mensagem não vai
+    mais pela IA do Home Assistant: o erro dele volta para a pessoa (ErroDireto)."""
     motor = motor_conversa(canal)
     if motor:
         try:
             r = AGENTE.responder(hist, pessoa, canal, cliente, info=info, motor=motor, **kw)
-            CANAL.fontes = motor.fontes
-            return r
         except provedores.ErroProvedor as e:
-            log(f"IA: {motor.nome} não respondeu ({e}); esta mensagem vai pela IA do Home Assistant.")
-            info.clear()
+            log(f"IA: {motor.nome} não respondeu ({e}).")
+            raise ErroDireto(f"{motor.nome[0].upper()}{motor.nome[1:]} não respondeu agora ({str(e).rstrip('.')}). Tente de novo daqui a pouco.") from e
+        CANAL.fontes = motor.fontes
+        return r
     return AGENTE.responder(hist, pessoa, canal, cliente, info=info, sentido=sentido_ha(ler_config()), **kw)
 
 
@@ -1601,6 +1605,8 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
     except ia.ErroIA as e:
         anotar_pedido(info)
         log("IA:", e)
+        if isinstance(e, ErroDireto):  # 1.135.0: o Claude ou o Gemini direto, sem reserva: a frase dele
+            return str(e), [], False
         # 1.16.2: fora do ar, sobrecarregada ou sem cota: a mesma IA não responde pelo app; diz logo, numa frase
         passageiro = apps.erro_cru(str(e)) or "fora do ar ou sobrecarregada" in str(e) or uso.resultado(str(e)) == "cota"
         if passageiro:
@@ -4437,10 +4443,11 @@ def gerar_resumo(tipo):
     CANAL.tipo = "resumo"
     try:
         info = {}
+        motor = motor_conversa("resumo")  # 1.135.0: com o Claude ou o Gemini direto, o Resumo também vai por ele
         r = AGENTE.responder([{"papel": "eu", "texto": PEDIDOS_RESUMO[tipo]}], {"id": "", "nome": "a casa"}, "correria", "CorrerIA",
-                             foco=RESUMO_APPS, info=info)
+                             foco=RESUMO_APPS, info=info, **({"motor": motor} if motor else {}))
         anotar_pedido(info)
-    except ia.ErroIA as e:
+    except (ia.ErroIA, provedores.ErroProvedor) as e:
         log(f"Resumo ({tipo}): a IA não respondeu:", e)
         return None
     texto = whatsapp.para_whatsapp(str(r.get("resposta") or "")).strip()

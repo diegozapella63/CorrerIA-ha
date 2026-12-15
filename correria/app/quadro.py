@@ -652,7 +652,8 @@ def _baterias(estados):
         return []
     fracas.sort(key=lambda x: x[0])
     return [{"nome": "Fracas", "valor": str(len(fracas)) if fracas else f"todas acima de {BATERIA_FRACA}%", "destaque": True}] + \
-        [{"nome": _nome_de(s), "valor": v, "cartao": {"ic": "bateria", "grande": v}} for _, s, v in fracas[:MAX_SENSORES - 1]]  # 1.73.0
+        [{"nome": _nome_de(s), "valor": v, "cartao": {"ic": "bateria", "grande": v}, "tom": "atrasado",  # 1.73.0
+          **({"n": round(n, 1), "de": 100} if n >= 0 else {})} for n, s, v in fracas[:MAX_SENSORES - 1]]  # 1.135.0: a barra de 0 a 100
 
 
 def _corta(t, n=40):
@@ -675,7 +676,7 @@ def _tocando(estados, mapa):
         a = s.get("attributes") or {}
         return _corta(" · ".join(str(x) for x in (a.get("media_title"), a.get("media_artist") or a.get("media_series_title") or a.get("app_name")) if x)) or "tocando"
     return [{"nome": "Tocando", "valor": f"{len(tocando)} de {len(tocadores)}" if tocando else "nada agora", "destaque": True}] + \
-        [{"nome": _nome_de(s), "valor": oque(s)} for s in tocando[:MAX_SENSORES - 1]]
+        [{"nome": _nome_de(s), "valor": oque(s), "tom": "tocando"} for s in tocando[:MAX_SENSORES - 1]]  # 1.135.0: o título não vira alerta
 
 
 MODO_AR = {"cool": "esfriando", "heat": "aquecendo", "heat_cool": "automático", "auto": "automático", "dry": "secando", "fan_only": "ventilando"}
@@ -734,7 +735,7 @@ def _sem_resposta(estados, mapa):
     mudos = sorted((s for s in estados if s.get("state") == "unavailable" and str(s.get("entity_id") or "").split(".")[0] not in SEM_RESPOSTA_FORA),
                    key=lambda s: (dobrar(mapa.get(s["entity_id"]) or "~"), dobrar(_nome_de(s))))
     return [{"nome": "Sem resposta", "valor": str(len(mudos)) if mudos else "tudo respondendo", "destaque": True}] + \
-        [{"nome": _nome_de(s), "valor": mapa.get(s["entity_id"]) or ""} for s in mudos[:MAX_SENSORES - 1]]
+        [{"nome": _nome_de(s), "valor": mapa.get(s["entity_id"]) or "", "tom": "atrasado"} for s in mudos[:MAX_SENSORES - 1]]  # 1.135.0: em vermelho
 
 
 def _casa_em_dia(estados, agora=None):
@@ -924,7 +925,8 @@ def _energia_hoje(dados):
     if not isinstance(dados, list) or not dados:
         return []
     return [{"nome": d["nome"], "valor": f"{_br(d['hoje'], 1)} {d['un']}" + (f" · ontem {_br(d['antes'], 1)}" if d.get("antes") is not None else ""),
-             "n": round(d["hoje"], 2)} for d in dados if isinstance(d, dict) and d.get("nome") and isinstance(d.get("hoje"), (int, float))][:MAX_SENSORES]
+             "n": round(d["hoje"], 2), **({"ref": round(d["antes"], 2)} if isinstance(d.get("antes"), (int, float)) else {})}  # 1.135.0: a marca de ontem
+            for d in dados if isinstance(d, dict) and d.get("nome") and isinstance(d.get("hoje"), (int, float))][:MAX_SENSORES]
 
 
 def _json_de(texto):
@@ -1064,7 +1066,7 @@ def _lista_compras(texto):
         if not m:
             continue
         b = BARATO_RE.search(m.group(3))
-        out.append({"nome": (f"{m.group(1)} × " if m.group(1) else "") + m.group(2).strip(), "valor": f"{b.group(2)} no {b.group(1).strip()}" if b else "",
+        out.append({"nome": (f"{m.group(1)} × " if m.group(1) else "") + m.group(2).strip(), "valor": f"{b.group(2)} · {b.group(1).strip()}" if b else "",  # 1.135.0: o preço primeiro
                     "cartao": {"ic": "compras"}})
     falta = len(out) - MAX_SENSORES
     return out[:MAX_SENSORES - 1] + [{"nome": f"E mais {falta + 1}", "valor": ""}] if falta > 0 else out
@@ -1202,7 +1204,7 @@ def _celulares(estados, mapa):
             if b is None:
                 continue
             carga = str((por_id.get(f"sensor.{slug}_battery_state") or {}).get("state") or "").lower() in ("charging", "full")
-            out.append({"nome": _nome_de(p), "valor": f"{int(b)}%" + (" · carregando" if carga else ""), "n": round(b, 1),
+            out.append({"nome": _nome_de(p), "valor": f"{int(b)}%" + (" · carregando" if carga else ""), "n": round(b, 1), "de": 100,
                         **({"tom": "atrasado"} if b <= BATERIA_FRACA and not carga else {})})
             break
     return out[:MAX_SENSORES]
@@ -1221,7 +1223,7 @@ def _plantas(estados, mapa):
     linhas = [{"nome": "Pedem água", "valor": f"{len(secas)} de {len(sens)}" if secas else "nenhuma", "destaque": True}]
     for s in sorted(sens, key=lambda s: _num(s["state"])):
         v = _num(s["state"])
-        linhas.append({"nome": _nome_de(s), "valor": f"{_br(v, 0)}%" + (" · regar" if v < SECA else ""),
+        linhas.append({"nome": _nome_de(s), "valor": f"{_br(v, 0)}%" + (" · regar" if v < SECA else ""), "n": round(v, 1), "de": 100,  # 1.135.0
                        **({"tom": "atrasado"} if v < SECA else {})})
     return linhas[:MAX_SENSORES]
 
@@ -1371,8 +1373,11 @@ def _promocoes(texto):
     its = [i for i in d["itens"] if isinstance(i, dict) and i.get("produto") and _num(i.get("preco")) is not None]
     if not its:
         return [_nada("Nenhuma promoção agora")]
-    return [{"nome": str(i["produto"]), "valor": f"{_reais(i['preco'])}" + (f" no {i['loja']}" if i.get("loja") else "")
-             + (f" · era {_reais(i['preco_normal'])}" if _num(i.get("preco_normal")) else ""), "cartao": {"ic": "compras"}} for i in its][:MAX_SENSORES]
+    def era(i):  # 1.135.0: o preço de antes e quanto caiu
+        p, a = _num(i.get("preco")), _num(i.get("preco_normal"))
+        return f"era {_reais(a)}" + (f" (−{round((1 - p / a) * 100)}%)" if a and a > p else "") if a else ""
+    return [{"nome": str(i["produto"]), "valor": " · ".join(x for x in (_reais(i["preco"]), str(i.get("loja") or "").strip(), era(i)) if x),
+             "cartao": {"ic": "compras"}} for i in its][:MAX_SENSORES]
 
 
 def _por_pessoa(texto):

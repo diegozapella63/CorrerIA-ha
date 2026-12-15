@@ -301,7 +301,8 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(S.quem_responde(), "ha")
         self.assertIsNone(S.motor_conversa("correria"))
 
-    def test_o_claude_fora_do_ar_manda_a_mensagem_pela_ia_do_home_assistant(self):
+    def test_o_claude_fora_do_ar_diz_o_erro_sem_a_ia_do_home_assistant(self):
+        """1.135.0 (o dono: «elas não podem ficar de reserva, se eu digo que uso direto, então elas devem sumir»)."""
         S.salvar_config({"claude_chave": CHAVE, "conversa_ia": "claude"})
         vistos = []
 
@@ -309,17 +310,40 @@ class TestServidor(unittest.TestCase):
             def responder(self, hist, pessoa, canal, cliente, info=None, motor=None, **kw):
                 vistos.append(motor)
                 if motor:
-                    info["letras"] = [1]
                     raise P.ErroProvedor(503, "A Anthropic não respondeu agora.")
                 return {"resposta": "pela IA do Home Assistant", "pendente": [], "apps": []}
-        info = {}
-        with mock.patch.object(S, "AGENTE", Agente()), mock.patch.object(S, "log") as log:
-            r = S.agente_responder([{"papel": "eu", "texto": "oi"}], ANA, "correria", "CorrerIA", info)
-        self.assertEqual(r["resposta"], "pela IA do Home Assistant")
-        self.assertIsInstance(vistos[0], D.Claude)
-        self.assertIsNone(vistos[1])
-        self.assertEqual(info, {})
-        self.assertIn("vai pela IA do Home Assistant", log.call_args[0][0])
+        with mock.patch.object(S, "AGENTE", Agente()), mock.patch.object(S, "log"):
+            with self.assertRaises(S.ErroDireto) as cm:
+                S.agente_responder([{"papel": "eu", "texto": "oi"}], ANA, "correria", "CorrerIA", {})
+            self.assertEqual(str(cm.exception), "O Claude direto não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
+            self.assertEqual(len(vistos), 1, "a IA do Home Assistant não é chamada")
+            self.assertIsInstance(vistos[0], D.Claude)
+            with mock.patch.object(S.FERR, "tem", return_value=True), mock.patch.object(S, "fotos_de", return_value=[]):
+                r = S.responder_ia("tela:x", "oi", [], ANA, "correria", "CorrerIA")
+        self.assertEqual(r[0], "O Claude direto não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
+
+    def test_o_resumo_vai_pelo_direto(self):
+        S.salvar_config({"claude_chave": CHAVE, "conversa_ia": "claude"})
+        vistos = []
+
+        class Agente:
+            def responder(self, hist, pessoa, canal, cliente, info=None, motor=None, **kw):
+                vistos.append(motor)
+                return {"resposta": "Hoje: nada atrasado.", "pendente": [], "apps": []}
+        with mock.patch.object(S, "AGENTE", Agente()), mock.patch.object(S.FERR, "tem", return_value=True):
+            S.gerar_resumo(next(iter(S.PEDIDOS_RESUMO)))
+            self.assertIsInstance(vistos[0], D.Claude)
+            self.assertEqual(vistos[0].tipo, "resumo:claude", "o Uso da IA: Resumo (Claude direto)")
+            S.salvar_config({"conversa_ia": "ha"})
+            S.gerar_resumo(next(iter(S.PEDIDOS_RESUMO)))
+            self.assertIsNone(vistos[1], "com a IA do Home Assistant, sem motor")
+
+            class Cai(Agente):
+                def responder(self, *a, **kw):
+                    raise P.ErroProvedor(503, "fora")
+            S.salvar_config({"conversa_ia": "claude"})
+            with mock.patch.object(S, "AGENTE", Cai()), mock.patch.object(S, "log"):
+                self.assertIsNone(S.gerar_resumo(next(iter(S.PEDIDOS_RESUMO))), "o direto fora do ar: sem resumo, sem erro")
 
     def test_as_fontes_ficam_no_canal(self):
         S.salvar_config({"claude_chave": CHAVE, "conversa_ia": "claude"})
