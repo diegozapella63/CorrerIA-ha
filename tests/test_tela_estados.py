@@ -203,7 +203,7 @@ class Configuracoes(Base):
         self.aba("apps")
         apps = self.ve("#apps", "Lê e muda; recebe fotos.", "Lê; recebe PDF.", "Responde.", "Recebe fotos.", "Não respondeu", "Desligados (1)")
         self.assertIn("Ligue no app", apps)
-        self.ve("#ia", "Nenhuma IA")
+        self.ve("#ia", "Nenhuma IA", "Cole a chave do Gemini ou do Claude mais abaixo")
         self.ve("#falar", "Transcreve com a fala para texto do Home Assistant", "O escolhido não foi encontrado", "Áudios do WhatsApp")
         self.assertEqual(self.pg.inner_text("#f-fala option[value='']"), "Automático: Whisper")
 
@@ -216,7 +216,7 @@ class Configuracoes(Base):
         self.com_estado(saiu)
         self.aba("apps")
         self.ve("#apps", "Nenhum app ligado", "Desligados (1)")
-        self.ve("#ia", "A IA escolhida saiu do Home Assistant")
+        self.ve("#ia", "A IA escolhida não está mais no Home Assistant", "Escolha outra abaixo.")
         self.ve("#falar", "Sem fala para texto", "Como configurar")
 
         def respondeu(e):
@@ -232,6 +232,67 @@ class Configuracoes(Base):
         self.com_estado(sem_nada)
         self.aba("apps")
         self.assertEqual(self.pg.locator("#ia").count(), 0, "sem app com ferramentas e sem IA, sem o cartão")
+
+    def test_numero_de_rondas_atrasadas_no_menu(self):
+        """1.137.1 (o dono, com o print do menu: "deixa igual ao agora do resolvia que mostra a quantidade, dai voce mostra a
+        quantidade de rondas atrasadas"): no computador, o número fica no fim da linha Roteiros (antes Minhas rondas), no lugar do ponto."""
+        def antes(pg):
+            self.trocar("**/api/estado", lambda e: e.update(rondas={**(e.get("rondas") or {}), "ligado": True, "atrasados": ["Sala", "Quarto"],
+                                                                    "atrasados_de": [{"ronda": "casa", "onde": "Sala"}, {"ronda": "casa", "onde": "Quarto"}]}), pg)
+        self.publicar_app()
+        self.abrir(largura=1280, altura=900, antes=antes)
+        lk = '.side-link[data-a="rondas-lado"]'
+        self.pg.wait_for_selector(lk + " .n-atras")
+        self.assertEqual(self.pg.inner_text(lk + " .n-atras"), "2")
+        self.assertEqual(self.pg.get_attribute(lk, "aria-label"), "Roteiros: 2 rondas atrasadas")
+        fim = self.pg.eval_on_selector(lk, """b => { const a = b.getBoundingClientRect(), n = b.querySelector('.n-atras').getBoundingClientRect();
+            return [Math.round(a.right - n.right), Math.round(n.top + n.height / 2 - (a.top + a.height / 2))]; }""")
+        self.assertLess(fim[0], 20, "no fim da linha")
+        self.assertLessEqual(abs(fim[1]), 1, "no meio da altura")
+        self.assertEqual(self.pg.locator(lk + " .n-atras").count(), 1, "um número só, sem o ponto de antes")
+        self.pg.locator("#lado").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-rondas-atrasadas-menu.png"))
+
+    def test_uso_da_ia_organizado(self):
+        """1.137.1 (o dono, com o print do Uso da IA: "organizar isso aqui, olha a zona"): cada parte com o título dela, na
+        ordem: os números, as barras, Em 7 dias, Custo do Claude API e do Gemini API (os três quadros e a lista do mês em
+        linhas), as notas dos sites e, no fim, os Últimos pedidos."""
+        dias = [{"dia": f"2026-12-{d:02d}", "chamadas": c} for d, c in zip(range(9, 16), (9, 3, 2, 7, 5, 9, 8))]
+
+        def uso(e):
+            e["ias"] = {"lista": [{"id": "ai_task.gemini", "nome": "Google Gemini"}], "escolhida": "ai_task.gemini", "pesquisa": ""}
+            e["ia"] = {"ok": None}
+            e["uso_ia"] = {"hoje": {"chamadas": 8, "tokens": 176800}, "semana": {"chamadas": 49, "erros": 1, "tipos": {
+                "resumo": 23, "conversa": 22, "conversa:claude": 2, "direta:resolvia:gemini": 1, "direta:memoria:gemini": 1}},
+                "mes": {"chamadas": 162, "erros": 1}, "dias": dias,
+                "ultimas": [{"tipo": "conversa:claude", "resultado": "ok", "ia": "Claude Opus 5.5", "segundos": 4.2, "tokens": 13600, "quando": "2026-12-15T17:44:00-03:00"}]}
+            e["custo_ia"] = {"hoje": 0.09, "semana": 0.09, "mes": 0.09, "precos_de": "2026-11", "tipos": [
+                {"tipo": "conversa:claude", "usd": 0.08, "entrada": 25000, "saida": 2300, "cache_lida": 0, "cache_gravada": 0, "buscas": 0},
+                {"tipo": "direta:memoria:gemini", "usd": 0.004, "entrada": 1700, "saida": 200, "cache_lida": 0, "cache_gravada": 0, "buscas": 0},
+                {"tipo": "direta:resolvia:gemini", "usd": 0.004, "entrada": 1800, "saida": 200, "cache_lida": 0, "cache_gravada": 0, "buscas": 0}]}
+            e["uso_pedido"] = {"perguntas": 12, "rodadas": 1.5, "letras": 18400, "tokens": 4600, "ferramentas": 31, "todas": 214}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
+        self.aba("apps")
+        self.pg.wait_for_selector("#uso .uso-custo")
+        ordem = self.pg.eval_on_selector("#uso", """s => [...s.children].map(x => x.matches('.como') ? 'titulo:' + x.textContent.trim()
+            : x.className.split(' ')[0] || x.tagName.toLowerCase()).filter(c => !['card-cab', 'cab', 'lead'].includes(c))""")
+        self.assertEqual([c for c in ordem if c.startswith("titulo:")], ["titulo:Em 7 dias", "titulo:Custo do Claude API e do Gemini API"])
+        self.assertLess(ordem.index("titulo:Em 7 dias"), ordem.index("titulo:Custo do Claude API e do Gemini API"))
+        self.assertEqual(ordem[-1], "uso-ult", "os Últimos pedidos no fim")
+        self.assertEqual(self.pg.locator("#uso .uso-ts").count(), 2, "os quadros de cima e os do custo")
+        self.assertEqual(self.pg.locator("#uso .uso-ts").nth(1).inner_text().split(), ["HOJE", "US$", "0,09", "7", "DIAS", "US$", "0,09", "ESTE", "MÊS", "US$", "0,09"])
+        linhas = self.pg.locator("#uso .uso-custo li")
+        self.assertEqual(linhas.count(), 3)
+        self.assertEqual(linhas.nth(0).locator("b").inner_text(), "Conversa (Claude API)")
+        self.assertEqual(linhas.nth(1).locator(".v").inner_text(), "menos de US$ 0,01")
+        self.ve("#uso", "A lista é deste mês. Estimado com os preços de novembro de 2026.", "Cada pergunta gasta, em média",
+                "Gemini: o consumo e o limite ficam no Google AI Studio")
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+        pasta = os.environ.get("CORRERIA_PRINTS", "/tmp")
+        self.pg.locator("#uso").screenshot(path=os.path.join(pasta, "correria-uso-organizado-390.png"))
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#uso .uso-custo')")
+        self.pg.wait_for_timeout(400)  # a troca de tamanho desenha a tela de novo mais de uma vez
+        self.pg.locator("#uso").screenshot(path=os.path.join(pasta, "correria-uso-organizado-1280.png"))
 
     def test_uso_da_ia_em_cada_estado(self):
         """O Uso da IA com chamadas sem cota e com erro, os tipos dos últimos 7 dias e o provedor de cada IA em uso."""
@@ -266,7 +327,7 @@ class Configuracoes(Base):
             e["uso_pedido"] = {"perguntas": 1, "rodadas": 1, "letras": 3000, "tokens": 750, "ferramentas": 20, "todas": 214}
         self.com_estado(um_provedor)
         self.aba("apps")
-        self.ve("#uso", "Claude: consumo e custo", "1 recusado pelo limite")
+        self.ve("#uso", "Claude: o consumo e o custo", "1 recusado pelo limite")
         self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
                          "Cada pergunta gasta, em média, ≈ 750 tokens.")
         self.assertIn("Nenhum pedido ainda.", self.pg.text_content("#uso details"))
@@ -1667,14 +1728,12 @@ class Rondas2(Base):
         self.api("**/api/ronda/testar", post={"ok": True}, pg=pg)
 
     def test_comecar_pelo_mais_e_o_aviso_de_cada_ronda(self):
-        """Mais › Rondas: o Começar de uma ronda por cômodo abre a escolha e, escolhido o cômodo, a Conversa com a ronda; a
-        chave do aviso de uma ronda desliga e liga de novo com o prazo de antes."""
+        """As rondas: escolhido o cômodo, a Conversa com a ronda (1.137.1: o Começar de Mais › Rondas saiu, começa-se pelas
+        rondas); em Mais › Rondas, a chave do aviso de uma ronda desliga e liga de novo com o prazo de antes."""
         self.publicar_app()
         S.gravar_config({"rondas_on": True})
         self.abrir(antes=self.antes)
-        self.pg.click('.cab-bts [data-a="mais"]')
-        self.pg.click('.mais-menu [data-a="tela-rondas"]')
-        self.pg.click('[data-a="ronda-comecar"][data-v="casa"]')
+        self.pg.click('.cab-bts [data-a="rondas"]')
         self.pg.wait_for_selector('[data-a="ronda-ir"][data-onde="Sala"]')
         self.pg.click('[data-a="ronda-ir"][data-onde="Sala"]')
         self.pg.wait_for_selector(".ch-ronda")
@@ -2300,19 +2359,15 @@ class BotoesComEstadoVazio(Base):
             self.api("**/api/config", post={}, pg=pg)
         self.abrir(antes=abrir)
         self.estado("S.ch.enviando = true; S.rondas = null;")
-        self.tocar("ronda-comecar", v="r9")  # enviando: a ronda espera
+        self.tocar("ronda-ir", v="r9", sem="1")  # enviando: a ronda espera
         self.estado("S.ch.enviando = false;")
-        self.tocar("ronda-comecar", espera=600, v="r9")  # nenhuma com esse nome: «Ronda»; a resposta sem nada
+        self.tocar("ronda-ir", espera=600, v="r9", sem="1")  # nenhuma com esse nome: «Ronda»; a resposta sem nada
         self.assertEqual(self.S("ch.msgs"), [])
         self.estado("S.e.rondas = undefined;")
         self.tocar("ronda-sair", espera=600)  # a resposta com a ronda e o que mudou, sem as rondas no estado
         self.assertEqual(self.S("ch.rondaAtrasados"), ["r1"])
-        self.tocar("ronda-comecar", v="r9", escolher="1")  # a escolha do cômodo, sem a lista lida
-        self.assertEqual(self.S("tela"), "ronda-escolha")
         self.tocar("ronda-ir", v="r9")  # sem o cômodo escrito
         self.viu("Escreva o cômodo.")
-        self.pg.go_back()
-        self.pg.wait_for_timeout(300)
         self.tocar("lembrar-nova")  # sem o campo: vazio; a resposta sem a lista
         self.viu("A IA vai lembrar")
         self.estado("S.ch.editando = { lista: ['Quanto falta?', ''] };")

@@ -256,26 +256,26 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     _e("remedios_levar", "Remédios", "Para a viagem", "economia", "EconomIA", "economia_por_na_lista", "Precisa comprar algum desses remédios antes de viajar?",
        "Use cronologia_cadastros e conte só os remédios (o nome e a dose de cada um).", se_tem=True, tambem=("cronologia_cadastros",)),
     _e("lista_viagem", "Viagem", "Compras", "economia", "EconomIA", "economia_por_na_lista", "Precisa comprar algo para a viagem?"),
-    _e("ligado", "Ligados", "Ligado ou aberto", "casa", "Casa", "casa_estado", "Quer mexer em algum desses?",
+    _e("ligado", "Ligados", "Ligado ou aberto", "casa", "Home Assistant", "casa_estado", "Quer mexer em algum desses?",
        "Use casa_estado com ligados true{do_comodo} e conte o que está ligado ou aberto (o nome e o estado; até 8).", se_tem=True),
     # 1.38.0 (o dono: "cria mais para a casa, energia, cores da luz talvez, temperatura cômodos?"; "a MemorIA parece que
     # tem poucas etapas"; "Casa e OdisseIA também"; "o ResolvIA também parece que tem pouco"; "do MemorIA poderia ter pra
     # revisar horários"): as visões prontas do casa_estado (tipo) e mais etapas de cada app, com as ferramentas que eles têm
-    _e("energia", "Energia", "O que gasta agora", "casa", "Casa", "casa_estado", "Quer desligar algum desses?",
+    _e("energia", "Energia", "O que gasta agora", "casa", "Home Assistant", "casa_estado", "Quer desligar algum desses?",
        "Use casa_estado com tipo energia{do_comodo} e conte o que mais gasta agora (o nome, os watts e o cômodo; até 8).", se_tem=True),
-    _e("luzes", "Luzes", "Acesas e cores", "casa", "Casa", "casa_estado", "Quer mudar alguma luz?",
+    _e("luzes", "Luzes", "Acesas e cores", "casa", "Home Assistant", "casa_estado", "Quer mudar alguma luz?",
        "Use casa_estado com tipo luzes{do_comodo} e conte as luzes acesas (o nome, o brilho, a cor e o cômodo; até 8).", se_tem=True),
-    _e("temperatura", "Clima", "Temperatura dos cômodos", "casa", "Casa", "casa_estado", "Quer mudar a temperatura do ar?",
+    _e("temperatura", "Clima", "Temperatura dos cômodos", "casa", "Home Assistant", "casa_estado", "Quer mudar a temperatura do ar?",
        "Use casa_estado com tipo temperatura{do_comodo} e conte a temperatura e a umidade de cada cômodo (e o ar ligado, com o alvo).", se_tem=True),
-    _e("seguranca", "Segurança", "Portas e fechaduras", "casa", "Casa", "casa_estado", "Quer trancar alguma porta?",
+    _e("seguranca", "Segurança", "Portas e fechaduras", "casa", "Home Assistant", "casa_estado", "Quer trancar alguma porta?",
        "Use casa_estado com tipo seguranca{do_comodo} e conte as fechaduras, as portas e janelas abertas e o alarme (o nome e o estado).", se_tem=True),
-    _e("baterias", "Baterias", "Fracas", "casa", "Casa", "casa_estado", "Quer anotar alguma dessas para trocar?",
+    _e("baterias", "Baterias", "Fracas", "casa", "Home Assistant", "casa_estado", "Quer anotar alguma dessas para trocar?",
        "Use casa_estado com tipo baterias{do_comodo} e conte as baterias fracas (o nome, a carga e o cômodo; até 10).", se_tem=True),
-    _e("sem_resposta", "Aparelhos", "Sem resposta", "casa", "Casa", "casa_estado", "Algum desses precisa de atenção?",
+    _e("sem_resposta", "Aparelhos", "Sem resposta", "casa", "Home Assistant", "casa_estado", "Algum desses precisa de atenção?",
        "Use casa_estado com tipo sem_resposta{do_comodo} e conte o que o Home Assistant não alcança (o nome e o cômodo; até 10).", se_tem=True),
-    _e("aspirador", "Limpeza", "Aspirador", "casa", "Casa", "casa_comando", "Quer ligar o aspirador?",
+    _e("aspirador", "Limpeza", "Aspirador", "casa", "Home Assistant", "casa_comando", "Quer ligar o aspirador?",
        "Use casa_estado com busca aspirador e conte cada aspirador (o nome e o estado; se não houver nenhum, diga).", se_tem=True, tambem=("casa_estado",)),
-    _e("cenas", "Cenas", "Ligar uma cena", "casa", "Casa", "casa_comando", "Quer ligar alguma cena?",
+    _e("cenas", "Cenas", "Ligar uma cena", "casa", "Home Assistant", "casa_comando", "Quer ligar alguma cena?",
        "Use casa_estado com busca cena e conte as cenas da casa (o nome de cada uma; até 10).", se_tem=True, tambem=("casa_estado",)),
     _e("listas", "Listas", "Conferir", "resolvia", "ResolvIA", "resolvia_editar_lista", "Alguma lista precisa mudar?",
        "Use resolvia_resumo e conte as listas (o nome e quantas tarefas pendentes cada uma tem).", se_tem=True, tambem=("resolvia_resumo",)),
@@ -349,7 +349,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        so_com="consumiveis", se_tem=True, tambem=("economia_reposicao", "inventario_buscar_itens")),
     _e("sai_hoje", "Estreias de hoje", "Sai hoje", "odisseia", "OdisseIA", "odisseia_resumo", "Quer ver algum desses hoje?",
        "Use odisseia_resumo e conte só os episódios e os jogos que saem hoje (o nome e o episódio; o TOTAL é só o dos de hoje).", se_tem=True),
-    _e("energia_ontem", "Consumo", "Energia de ontem", "casa", "Casa", "casa_historico", "Quer ver a que horas algum desses ficou ligado?",
+    _e("energia_ontem", "Consumo", "Energia de ontem", "casa", "Home Assistant", "casa_historico", "Quer ver a que horas algum desses ficou ligado?",
        "Use casa_historico com tipo energia e dia ontem e conte o consumo de ontem de cada medidor, com o do dia anterior (até 8; do maior para o menor).", se_tem=True),
     _e("dicas", "Dicas", "Dicas de economia", "gerencia", "GerencIA", "gerencia_dicas", "Quer seguir alguma dessas dicas?",
        "Use gerencia_dicas e conte as dicas de economia (a assinatura e quanto sobra por ano; até 6; o TOTAL é só o das dicas).", se_tem=True),
@@ -359,10 +359,10 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     # 1.41.0 (o dono, às etapas que faltavam: "pode seguir em todas" e "pode adicionar esses também"): com as ferramentas novas da
     # casa (casa_tempo, casa_manutencao), a correria_lembrancas e as dos apps (GerencIA 1.96.0, EconomIA 1.59.0, ResolvIA 2.100.0,
     # InventarIA 1.113.0 e OdisseIA 0.15.0); cada uma no seu grupo
-    _e("tempo_hoje", "Tempo", "Tempo de hoje", "casa", "Casa", "casa_tempo", "Quer mudar algum compromisso por causa do tempo?",
+    _e("tempo_hoje", "Tempo", "Tempo de hoje", "casa", "Home Assistant", "casa_tempo", "Quer mudar algum compromisso por causa do tempo?",
        "Use casa_tempo com dias 2 e conte o tempo de agora e a previsão de hoje e de amanhã. O TOTAL é 1 se a previsão de hoje tem chuva forte, "
        "tempestade, granizo ou mais de 60% de chance de chuva e 0 se não.", se_tem=True, tambem=("cronologia_editar_compromisso",)),
-    _e("casa_em_dia", "Casa em dia", "Casa em dia", "casa", "Casa", "casa_manutencao", "Quer criar uma tarefa para cuidar de algum desses?",
+    _e("casa_em_dia", "Casa em dia", "Casa em dia", "casa", "Home Assistant", "casa_manutencao", "Quer criar uma tarefa para cuidar de algum desses?",
        "Use casa_manutencao e conte as atualizações pendentes (com a versão), as automações desligadas e o último backup. O TOTAL é o das "
        "atualizações mais o das automações desligadas, mais 1 se o backup tem mais de uma semana.", se_tem=True, tambem=("resolvia_criar_tarefa",)),
     # 1.42.0 (o dono, ao «Algo estranho»: "faz primeiro o lote 1"): o GerencIA 1.97.0 faz a conta, sem a IA dele

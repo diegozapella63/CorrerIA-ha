@@ -553,9 +553,22 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 /* 1.14.0: onde ver o consumo e o saldo de cada IA em uso (uma linha por provedor) */
 .uso-nota { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .uso-nota + .uso-nota { margin-top: 4px; }
+/* 1.137.1 (o dono: "organizar isso aqui, olha a zona"): cada parte do Uso da IA com o título dela, o custo em quadros como os
+   de cima e a lista do mês em linhas, como os Últimos pedidos */
+#uso .como { margin: 16px 0 8px; }
+#uso .uso-tipos { margin-bottom: 0; }
+.uso-t.din b { font-size: 20px; white-space: nowrap; }
+.uso-custo { list-style: none; margin: 0; padding: 0; }
+.uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
+.uso-custo li .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+#uso .uso-ult { margin-top: 10px; }
 /* 1.131.0: quem usou a central (Chaves para os apps) */
-.ch-usado { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
-.ch-usado .t { display: block; font-size: 12.5px; color: var(--muted); }
+/* 1.137.1 (o dono: «perceba o espaçamento errado entre o campo da chave do youtube e o como criar outra chave»): o
+   recolhido logo depois de um campo fica com o texto a 16 px do campo e a 16 px dos botões: um vão só */
+.campo + .uso-ult { margin-top: -6px; }
+.uso-ult + .dados-acoes { margin-top: 10px; }
 .uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
 .uso-ult summary::-webkit-details-marker { display: none; }
 .uso-ult summary .ic-s { transition: transform .15s; }
@@ -807,8 +820,14 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .ch-ronda-onde .btn small { font-size: 11.5px; font-weight: 500; color: var(--muted); }
 .ch-ronda-onde .btn.atrasado { border-style: dashed; }
 .bt-icone.aviso { position: relative; }
-.side-link.aviso::after { content: ""; margin-left: auto; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
-.bt-icone.aviso::after { content: ""; position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+/* 1.137.1 (o dono: "deixa igual ao agora do resolvia que mostra a quantidade"): o número de rondas atrasadas, como o do
+   Agora do ResolvIA, no menu do lado, no botão de cima e no cartão da ronda */
+.n-atras { flex: none; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--on-accent);
+  font: 600 13px/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; box-sizing: border-box; }
+.side-link .n-atras { margin-left: auto; }
+.rot .n-atras + .dobra-ic { margin-left: 0; }
+.rot h2 + .n-atras { margin-left: auto; }
+.bt-icone .n-atras { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11.5px; line-height: 16px; border: 1px solid var(--bg); }
 .ronda-hist li { display: flex; justify-content: space-between; gap: 10px; }
 .ronda-hist li span { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
 /* 1.20.0: a tela Rondas (Mais › Rondas) e a escolha de uma ronda sem cômodo */
@@ -1118,7 +1137,6 @@ body.com-novo { overflow: hidden; }
 /* 1.83.0 (o dono: "deveria ter no lado direito uma pré-visualização, não do quadro inteiro, mas do item ali"): a Prévia da
    janela do quadro, o cartão como nos Gráficos. No celular, o primeiro campo da janela; no computador, a janela mais larga e a
    Prévia na coluna da direita, parada enquanto os campos rolam (o Salvar embaixo, na largura toda) */
-.janela:has(> .qd-editor.com-previa) { overflow-anchor: none; }  /* a rolagem quando a Prévia muda de altura é a do pintarPrevia */
 .qd-previa .qp-corpo > .card { margin: 0; }
 .qd-previa .qp-corpo { transition: opacity .12s ease; }
 .qd-previa .qp-corpo.lendo { opacity: .55; transition-delay: .15s; }  /* só esmaece quando a resposta demora */
@@ -1129,18 +1147,17 @@ body.com-novo { overflow: hidden; }
 .qd-previa .qp-exemplo { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }  /* 1.89.0: o «Exemplo.» dos quadros que só a Tela cheia desenha */
 .qd-previa .qp-exemplo .ic-s { color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { .qd-previa .qp-corpo { transition: none; } }
-@media (min-width: 1000px) {
-  .janela:has(> .qd-editor.com-previa) { max-width: min(1280px, calc(100vw - var(--side-w, 0px) - 48px)); padding: 20px 24px 24px; }
-  .qd-editor.com-previa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); column-gap: 28px; align-items: start; }
-  .qd-editor.com-previa > .qd-campos { grid-column: 1; grid-row: 1; min-width: 0; }
-  .qd-editor.com-previa > .qd-previa { grid-column: 2; grid-row: 1; position: sticky; top: 4px; margin: 0; max-height: calc(86vh - 56px); overflow: auto; }
-  .qd-editor.com-previa > :not(.qd-campos):not(.qd-previa) { grid-column: 1 / -1; }
-  /* 1.112.0 (o dono, com o print da Prévia no computador: "ter opção de retrair a prévia"): fechada, ela vira uma linha em
-     cima dos campos, e os campos ficam com a largura toda */
-  .qd-editor.com-previa:has(> .qd-previa.fechado) { grid-template-columns: minmax(0, 1fr); }
-  .qd-editor.com-previa:has(> .qd-previa.fechado) > * { grid-column: 1 / -1; grid-row: auto; }
-  .qd-editor.com-previa > .qd-previa.fechado { position: static; max-height: none; overflow: visible; }
-}
+/* 1.137.1 (o dono, com o print do Novo quadro: "nao gostei da previa ao lado ali, coloca em cada botão do quadro no lado
+   direito a opção de abrir a prévia e dai abre uma telinha com a prévia"): o olho à direita de cada opção de O que mostrar
+   e a janelinha por cima do editor, com a Prévia e o Como mostrar */
+.qd-pr-op { position: relative; min-width: 0; display: grid; }
+.qd-pr-op > .btn.rd-pronta { padding-right: 52px; }
+.qd-pr-op > .qd-ver-ic { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); color: var(--accent-text); }
+.qd-ver-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.qd-ver-caixa { width: 100%; max-width: 560px; max-height: calc(100dvh - 40px); overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+.qd-ver-caixa .jn-cab { margin-bottom: 12px; }
+.qd-ver-caixa .qd-previa { margin: 0; }
+.qd-ver-caixa .campo { margin: 16px 0 0; }
 /* Exportar: uma linha por formato, como nos outros apps */
 .exp-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .exp-linha > div { flex: 1 1 200px; min-width: 0; display: grid; }
@@ -1274,14 +1291,9 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
   body.lado .ch-ronda-esc.tela > .ch-ronda-op.com-onde { grid-column: 1 / -1; }
   body.lado .ronda-cols .dados-acoes.dois { grid-template-columns: 1fr 1fr; justify-content: stretch; }
   body.lado .ronda-cols .ronda-card .acoes .btn { width: 100%; }
-  /* 1.64.0 (o dono: "deixa os botões e o avisar sem esta ronda sempre ancorado na parte de baixo, para que entre as linhas os
-     botões fiquem alinhados"): o cartão da ronda em coluna, com o Editar, o Começar e o aviso embaixo */
-  body.lado .ronda-cols > .ronda-card:not(.fechada) { display: flex; flex-direction: column; }
-  body.lado .ronda-cols > .ronda-card > .dados-acoes { margin-top: auto; }
-  /* 1.69.2 (o dono, na escolha da ronda: "alinhar os botões lá de baixo no rodapé para que os botões não fiquem desalinhados
-     nas linhas"): o mesmo na escolha, o Começar (ou os cômodos) embaixo do cartão */
-  body.lado .ch-ronda-esc.tela > .ch-ronda-op:not(.fechada) { display: flex; flex-direction: column; }
-  body.lado .ch-ronda-esc.tela > .ch-ronda-op > .ch-ronda-onde, body.lado .ch-ronda-esc.tela > .ch-ronda-op > .ch-ed-nova { margin-top: auto; }
+  /* 1.137.1 (o dono, com o print da Ronda do mês ao lado de uma mais alta: "não deve ficar ancorado embaixo, deve ficar
+     anchorado em cima, só aumentando a borda mesmo"): o cartão mais baixo da linha só estica a borda; o Editar, o Começar e
+     o aviso (e, na escolha, o Começar ou os cômodos) ficam logo depois do texto. Saíram as âncoras da 1.64.0 e da 1.69.2. */
   /* o Verificar de novo e o Conferir com a Meta (o padrão do Adicionar na memória): numa linha embaixo, à direita, 280 px */
   #ia .btn.larga, #falar .btn.larga, #whatsapp .btn.larga { display: flex; width: 280px; margin-left: auto; }
 }

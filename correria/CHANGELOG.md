@@ -1,5 +1,28 @@
 # Mudanças
 
+## 1.137.1
+
+- **Textos mais claros** nas Configurações, na revisão com as regras novas da skill de textos:
+  - **IA**: sem IA, o cartão diz para colar a chave do Gemini ou do Claude mais abaixo; com o **Quem responde na
+    Conversa**, o campo de baixo se chama **Qual IA do Home Assistant**; a IA que sumiu diz para escolher outra.
+  - **Claude**: o **Modelo** diz **o mais capaz** e **o mais barato**, no lugar do preço por milhão de tokens.
+  - **Chaves para os apps**: a chave é **Dividir com os outros apps**; os limites ficam em **Limite de cada app**; o
+    **Quem usou** fica recolhido, como o **Como criar outra chave**, e diz «1 vez hoje».
+  - **Falar**, **Casa**, **Conversas**, **Chrome virtual** e **Gemini Notebook** com frases mais curtas e sem palavras de
+    dentro; o erro do Falar diz o que fazer.
+- O espaço entre o campo da chave e o **Como criar outra chave** ficou igual ao espaço até os botões.
+- **Rondas** no computador: no cartão mais baixo da linha, o **Editar** e o aviso ficam logo depois do texto; só a borda
+  estica até a altura do vizinho. Na escolha da ronda, o mesmo.
+- **Uso da IA** organizado: cada parte tem o seu título, **Em 7 dias** e **Custo do Claude API e do Gemini API**. O custo
+  ganhou três quadros, Hoje, 7 dias e Este mês, e a lista do mês em linhas. As notas do Gemini e do Claude falam do mesmo
+  jeito, e os **Últimos pedidos** ficam no fim.
+- **Roteiros**: o **Minhas rondas** da barra lateral agora se chama **Roteiros**. O ponto laranja virou o número de rondas
+  atrasadas, como no Agora do ResolvIA. O número também aparece no botão das Rondas e no cartão da ronda atrasada.
+- **Mais › Rondas**: o **Começar** saiu dos cartões. Para começar uma ronda, use **Roteiros** ou o botão das Rondas.
+- Nas etapas prontas das rondas, o grupo **Casa** agora se chama **Home Assistant**.
+- **Quadros**: a Prévia saiu da coluna do lado. Cada opção de **O que mostrar** tem um olho à direita, que abre a Prévia
+  numa janela pequena, com o **Como mostrar** e as **Colunas**. Num quadro que já existe, toque em **Ver prévia**.
+
 ## 1.137.0
 
 - **Relatório de rondas** no computador: os gráficos (por ronda, por cômodo, por pessoa e os da casa) ficam em duas

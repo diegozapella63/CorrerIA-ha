@@ -287,7 +287,7 @@ class TestEditor(Base):
         por_app = {}
         for c in rondas.catalogo():
             por_app[c["nome_app"]] = por_app.get(c["nome_app"], 0) + 1
-        for app, n in (("Casa", 9), ("MemorIA", 10), ("OdisseIA", 12), ("ResolvIA", 14)):
+        for app, n in (("Home Assistant", 9), ("MemorIA", 10), ("OdisseIA", 12), ("ResolvIA", 14)):  # 1.137.1: «Casa» virou «Home Assistant»
             self.assertGreaterEqual(por_app[app], n, app)
         ap = rondas.PADRAO["aparelhos"]
         self.assertEqual((ap["nome"], ap["onde"], [e["id"] for e in ap["etapas"]]),
@@ -296,7 +296,7 @@ class TestEditor(Base):
         self.assertIn("Use memoria_resumo e conte os blocos que abrem sozinhos", rondas.etapa_de("anotacoes", "horarios")["pedido"])
         self.assertEqual(rondas.precisa_todas(rondas.etapa_de("aparelhos", "aspirador")), ("casa_comando", "casa_estado"))
         self.assertEqual((rondas.vazio("aparelhos", "baterias", 0), rondas.vazio("aparelhos", "luzes", 2), rondas.vazio("anotacoes", "horarios", 0)),
-                         ("Nenhuma bateria fraca.", "2 luzes acesas no Casa.", "Nenhum bloco encontrado."))
+                         ("Nenhuma bateria fraca.", "2 luzes acesas no Home Assistant.", "Nenhum bloco encontrado."))
         # só com a ferramenta que a etapa usa: sem o casa_comando (a casa desligada), o aspirador sai; os pontos, só com eles no ResolvIA
         self.casa()
         self.ligar("resolvia", "ResolvIA", [ferr("resumo"), ferr("tarefas"), ferr("editar_lista", True)], {"resumo": "TOTAL: 2"})

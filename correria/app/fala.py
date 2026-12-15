@@ -73,10 +73,12 @@ class Fala:
             st, corpo = self._pedir("GET", "/states")
             estados = json.loads(corpo) if st == 200 else []
         except (OSError, http.client.HTTPException, ValueError) as e:
-            return {"lista": [], "motivo": f"Não consegui falar com o Home Assistant ({e})."}
+            if self.log:  # 1.137.1: o erro técnico no registro; a tela diz o que fazer
+                self.log(f"Fala para texto: não consegui falar com o Home Assistant ({e}).")
+            return {"lista": [], "motivo": "Não consegui falar com o Home Assistant. Toque em Verificar de novo."}
         ents = [e for e in estados if isinstance(e, dict) and str(e.get("entity_id", "")).startswith("stt.")]
         if not ents:
-            return {"lista": [], "motivo": "O Home Assistant não tem fala para texto (Configurações › Assistentes de voz)."}
+            return {"lista": [], "sem_motor": True, "motivo": "O Home Assistant não tem fala para texto (Configurações › Assistentes de voz)."}
         ents.sort(key=lambda e: (e["entity_id"] not in PREFERIDOS, e["entity_id"]))
         nomes, lista = [], []
         for e in ents:

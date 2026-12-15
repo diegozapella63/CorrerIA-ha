@@ -424,8 +424,8 @@
     // como nos outros apps: o estado (verde quando está tudo certo), a caixa de seleção da IA e o Verificar de novo
     const saiu = sel && !L.some(x => x.id === sel), nome = i.nome || (L.find(x => x.id === sel) || {}).nome || (!sel && L.length === 1 ? L[0].nome : '');
     const st = i.ok === false ? `<div class="status erro"><span><b>Não respondeu</b> · ${esc(i.erro)}</span></div>`
-        : !L.length ? '<div class="status manual"><span><b>Nenhuma IA</b> · Adicione no Home Assistant uma integração com tarefas de IA (Anthropic, Google Gemini, OpenAI ou Ollama).</span></div>'
-          : saiu ? '<div class="status manual"><span><b>A IA escolhida saiu do Home Assistant</b> · Usando a padrão.</span></div>'
+        : !L.length ? '<div class="status manual"><span><b>Nenhuma IA</b> · Cole a chave do Gemini ou do Claude mais abaixo, ou adicione uma IA no Home Assistant.</span></div>'
+          : saiu ? '<div class="status manual"><span><b>A IA escolhida não está mais no Home Assistant</b> · Usando a padrão. Escolha outra abaixo.</span></div>'
             : `<div class="status"><span><b>Pronta para conversar</b> · ${nome ? `Usando ${esc(nome)}` : 'Usando a IA padrão do Home Assistant'}${i.simulada ? ' (simulada, fora do Home Assistant)' : i.ok ? `, que respondeu ${quando(i.em)}` : ''}.</span></div>`;
     /* 1.132.0 (o dono: «Claude direto e Gemini direto»; «tem que ter como configurar os dois»): quem responde na Conversa (aqui e
        no WhatsApp): a IA do Home Assistant ou o Claude direto, que só aparece com a chave dele; se ele falhar, a mensagem vai
@@ -448,7 +448,7 @@
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
     return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}${selQuem}${swSentido}
-      ${L.length && !quem ? `<div class="campo">${rotulo('f-ia', 'chat', 'Para conversar')}<select id="f-ia" class="inp" data-ia-ent aria-label="IA para conversar">
+      ${L.length && !quem ? `<div class="campo">${rotulo('f-ia', 'chat', QO.length > 1 ? 'Qual IA do Home Assistant' : 'Para conversar')}<select id="f-ia" class="inp" data-ia-ent aria-label="IA para conversar">
         <option value=""${sel ? '' : ' selected'}>Padrão do Home Assistant</option>${opts(sel)}</select></div>
       <div class="campo">${rotulo('f-ia-pesquisa', 'globe', 'Para pesquisar na internet')}<select id="f-ia-pesquisa" class="inp" data-ia-pesq aria-label="IA para pesquisar na internet">
         <option value=""${pesq ? '' : ' selected'}>Igual à de conversar</option>${opts(pesq)}</select></div>` : ''}
@@ -479,7 +479,7 @@
   };
   function cardChave(e, prov) {
     const C = (e.central || {})[prov] || {}, X = CH[prov], M = C.modelos || [];
-    const ops = M.map((m, i) => `<option value="${esc(m.id)}"${m.id === C.modelo ? ' selected' : ''}>${esc(m.nome)}${m.preco ? ` · ${esc(m.preco)} por milhão de tokens` : ''}${i ? '' : ' (padrão)'}</option>`).join('');
+    const ops = M.map((m, i) => `<option value="${esc(m.id)}"${m.id === C.modelo ? ' selected' : ''}>${esc(m.nome)}${i ? '' : ' (padrão)'}${CLAUDE_COMPARA[m.id] ? ` · ${CLAUDE_COMPARA[m.id]}` : ''}</option>`).join('');
     return `<section class="card" id="ch-${prov}">${cab(X.ic, X.nome)}<p class="lead">${X.lead}</p>
       ${C.chave ? `<div class="status">Chave ${esc(C.chave)} · funcionando</div>` : ''}
       <div class="campo">${rotulo('f-ch-' + prov, 'key', 'Chave da API')}
@@ -490,17 +490,19 @@
       <div class="dados-acoes${C.chave ? ' dois' : ''}">${C.chave ? `<button class="btn perigo" data-a="ch-apagar" data-v="${prov}">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="ch-salvar" data-v="${prov}">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
   const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'achar parecidos' };
+  // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara, como no Gemini, no lugar do preço por milhão de tokens
+  const CLAUDE_COMPARA = { 'claude-opus-5-5': 'o mais capaz', 'claude-haiku-5-5': 'o mais barato' };
   function cardCentral(e) {
     const C = e.central || {};
     if (!(C.gemini || {}).chave && !(C.claude || {}).chave) return '';  // sem chave nenhuma, não há o que dar aos apps
     const on = C.apps !== false, L = C.limites || {}, O = C.opcoes || {};
     const sel = (k, titulo, icone, un) => `<div class="campo">${rotulo('f-lim-' + k, icone, titulo)}<select id="f-lim-${k}" class="inp" data-ch-limite="${k}" aria-label="${titulo}">${(O[k] || []).map(n => `<option value="${n}"${n === L[k] ? ' selected' : ''}>${n} ${un}</option>`).join('')}</select></div>`;
-    const usados = (C.usado || []).map(u => `<li><b>${esc(u.nome)}</b> · ${CH_SERV[u.servico] || esc(u.servico)}<span class="t">${esc(quando(u.quando))}${u.hoje ? ` · ${u.hoje} hoje` : ''}</span></li>`).join('');
+    const U = C.usado || [], usados = U.map(u => `<li><b>${esc(u.nome)}</b><span>${CH_SERV[u.servico] || esc(u.servico)}</span><span class="t">${esc(quando(u.quando))}${u.hoje ? ` · ${u.hoje} ${u.hoje === 1 ? 'vez' : 'vezes'} hoje` : ''}</span></li>`).join('');
     return `<section class="card" id="central">${cab('plug', 'Chaves para os apps')}
-      <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Os apps podem usar estas chaves')}<span>Os outros apps usam o Claude e o Gemini sem você colar a chave em cada um.</span></div>
-        <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Os apps podem usar estas chaves"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box">${sel('gerar', 'Perguntas à IA, por dia, de cada app', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas na internet, por dia, de cada app', 'globe', 'pesquisas')}${sel('embeddings', 'Achar parecidos, por minuto, de cada app', 'gauge', 'textos')}
-        <div class="como">${tituloLinha('clock', 'Quem usou')}</div><ul class="ch-usado">${usados || '<li>Nenhum app usou ainda.</li>'}</ul></div></div>` : ''}
+      <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Dividir com os outros apps')}<span>Eles usam o Claude e o Gemini daqui, sem colar a chave em cada um.</span></div>
+        <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Dividir com os outros apps"></button></div>
+      ${on ? `<div class="sub-op"><div class="sub-box"><div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('embeddings', 'Achar parecidos por minuto', 'gauge', 'vezes')}
+        <details class="uso-ult ch-usado"${S.chUsado ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Quem usou${U.length ? ` (${U.length})` : ''}</summary><ul>${usados || '<li>Nenhum app usou ainda.</li>'}</ul></details></div></div>` : ''}
     </section>`;
   }
 
@@ -510,7 +512,7 @@
   function cardFalar(e) {
     const f = e.fala_tela || {}, w = e.fala || {}, escolha = e.fala_escolha || '', ops = f.opcoes || [];
     const st = f.pronta ? ['', 'Pronto para ouvir', `Transcreve com ${esc(f.nome || 'a fala para texto do Home Assistant')}.${f.escolha_sumiu ? ' O escolhido não foi encontrado: usando o automático.' : ''}`]
-      : ['erro', 'Sem fala para texto', esc(f.motivo || '')];
+      : ['erro', 'Sem fala para texto', f.sem_motor ? 'Veja abaixo como ligar.' : esc(f.motivo || '')];
     // os áudios do WhatsApp (OGG) podem não servir no motor do microfone: só diz quando o WhatsApp está ligado e não dá
     const wa = (e.config || {}).whatsapp && f.pronta && w.pronta === false ? `<div class="status manual"><span><b>Áudios do WhatsApp</b> · ${esc(w.motivo || '')}</span></div>` : '';
     const auto = f.automatico ? `: ${esc(f.automatico)}` : '';
@@ -522,7 +524,7 @@
       <button class="btn out larga" data-a="fala-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button>
       ${f.pronta ? '' : `<div class="como">${tituloLinha('info', 'Como configurar')}</div><ol class="passos">
         <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
-        <li>Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.</li>
+        <li>Sem ele, instale o app Whisper, que é de graça e roda em casa, e aceite a integração que o Home Assistant oferecer.</li>
         <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol>`}
     </section>`;
   }
@@ -625,7 +627,7 @@
     // 1.68.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em
     // todos os apps"): com a barra lateral à vista (lateral(), que o DESK desenha de novo), os Gráficos ficam só nela. 1.73.0 (o
     // dono: "renomear para minhas rondas, e acho que você tirou da tela mais a aba rondas, que é onde configura as rondas"): a
-    // linha da barra lateral é a escolha da ronda (Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
+    // linha da barra lateral é a escolha da ronda (Roteiros; 1.137.1, antes Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
     const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
     return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
       <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório de rondas', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
@@ -1163,7 +1165,7 @@
     let el = document.getElementById('janela');
     const j = S.e ? janelaConteudo(e) : null;
     document.body.classList.toggle('com-janela', !!j);
-    if (!j) { if (el) el.remove(); return; }
+    if (!j) { S.qdVer = false; if (el) el.remove(); return; }
     const novo = !el;
     if (novo) { el = document.createElement('div'); el.id = 'janela'; el.className = 'jn-fundo'; document.body.appendChild(el); }
     const corpo = el.querySelector('.janela'), topo = corpo ? corpo.scrollTop : 0;
@@ -1179,6 +1181,7 @@
     if (window.dobrarTudo) window.dobrarTudo.rotular(document);
     el.querySelector('.janela').scrollTop = topo;
     if (S.sair && mudouEditor()) el.insertAdjacentHTML('beforeend', perguntaSair()); else S.sair = false;  // 1.60.0
+    if (S.qdVer && S.qd && !S.sair) el.insertAdjacentHTML('beforeend', previaJanela()); else if (!S.qd) S.qdVer = false;  // 1.137.1
     if (foco) voltarFoco(el, foco);
     else if (novo && teclado()) el.querySelector('.janela').focus({ preventScroll: true });  // 1.63.0: o Tab começa na janela
   }
@@ -1292,20 +1295,27 @@
     return m[1] === 'sentido' ? `${a}: achar parecidos` : m[1] === 'busca' ? `${a}: pesquisa na internet` : `${a}: perguntas à IA (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})`;
   }
   // o custo estimado das chamadas diretas (os tokens de verdade, pelos preços da tabela do app)
+  const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function custoUso(c, mil) {
     if (!c || !(c.tipos || []).length) return '';
     const usd = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
-    return `<p class="uso-nota">Custo estimado do Claude API e do Gemini API: hoje <b>${usd(c.hoje)}</b> · 7 dias <b>${usd(c.semana)}</b> · este mês <b>${usd(c.mes)}</b> (preços de ${esc(c.precos_de || '')}).</p>
-      <ul class="uso-tipos" aria-label="Custo neste mês">${c.tipos.map(t => `<li>${esc(nomeUso(t.tipo))} <b>${usd(t.usd)}</b> · ${mil((t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0))} tokens${t.buscas ? ` · ${t.buscas} ${t.buscas === 1 ? 'busca' : 'buscas'}` : ''}</li>`).join('')}</ul>`;
+    // 1.137.1 (o dono, com o print do Uso da IA: "organizar isso aqui, olha a zona"): um título, os três quadros como os de
+    // cima e a lista do mês em linhas, no lugar da frase comprida e das etiquetas coladas nela
+    const tile = (k, n) => `<div class="uso-t din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? '<b>US$ 0</b><span class="s">menos de 1 centavo</span>' : `<b>${usd(n)}</b>`}</div>`;
+    const [ano, mes] = String(c.precos_de || '').split('-'), quando = MES_NOME[+mes - 1] ? `${MES_NOME[+mes - 1]} de ${ano}` : esc(c.precos_de || '');
+    return `<div class="como">${tituloLinha('wallet', 'Custo do Claude API e do Gemini API')}</div>
+      <div class="uso-ts">${tile('Hoje', c.hoje)}${tile('7 dias', c.semana)}${tile('Este mês', c.mes)}</div>
+      <ul class="uso-custo" aria-label="Custo neste mês">${c.tipos.map(t => `<li><b>${esc(nomeUso(t.tipo))}</b><span class="v">${usd(t.usd)}</span><span class="t">${mil((t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0))} tokens${t.buscas ? ` · ${t.buscas} ${t.buscas === 1 ? 'busca' : 'buscas'}` : ''}</span></li>`).join('')}</ul>
+      <p class="uso-nota">A lista é deste mês. Estimado com os preços de ${quando}.</p>`;
   }
-  const RES_USO = { cota: 'recusado pelo limite', formato: 'resposta fora do formato', erro: 'erro' };
+  const RES_USO = { cota: 'recusado pelo limite', formato: 'resposta que não deu para ler', erro: 'erro' };
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const chamadas = n => `${n} ${n === 1 ? 'pedido' : 'pedidos'}`;  // 1.137.0: «chamada» vira «pedido»
   // 1.14.0: onde ver o consumo e o saldo de cada IA em uso (a de conversar e a de pesquisar), como nos outros apps
   const PROVEDORES = [
     [/google|gemini/, () => `Gemini: o consumo e o limite ficam no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage; o saldo, em Billing.`],
-    [/openai|chatgpt|gpt/, () => `OpenAI: consumo e custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
-    [/anthropic|claude/, () => `Claude: consumo e custo no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo dos créditos, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
+    [/openai|chatgpt|gpt/, () => `OpenAI: o consumo e o custo ficam em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
+    [/anthropic|claude/, () => `Claude: o consumo e o custo ficam no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
   ];
   function provedoresIA(e) {
     const I = e.ias || {}, L = I.lista || [], de = id => { const x = L.find(y => y.id === id); return x ? `${x.id} ${x.nome}` : (id || ''); };
@@ -1344,8 +1354,8 @@
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.dias.map(d => `<span>${nomeDia(d.dia)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
-      ${tipos.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(nomeUso(k))} <b>${n}</b></li>`).join('')}</ul>` : ''}
-      ${custoUso(e.custo_ia, mil)}${pedidoUso(e.uso_pedido, mil)}
+      ${tipos.length ? `<div class="como">${tituloLinha('layers', 'Em 7 dias')}</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(nomeUso(k))} <b>${n}</b></li>`).join('')}</ul>` : ''}
+      ${pedidoUso(e.uso_pedido, mil)}${custoUso(e.custo_ia, mil)}
       ${provedoresIA(e)}
       <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido ainda.</li>'}</ul></details>
     </section>`;
@@ -1371,8 +1381,8 @@
     // 1.50.0 (o dono: "não precisa dessa info do preço kWh"): o preço é o da Conta de luz do GerencIA e não aparece aqui
     // 1.108.0 (o dono: "parece que elas se justificam"): o lead e a frase dizem o que a pessoa ganha; o «Cada mudança espera o
     // seu sim» estava errado desde a 1.69.0 (a casa faz na hora; só trancas, alarme e portões esperam, 1.74.0)
-    return `<section class="card" id="casa">${cab('casa', 'Casa')}<p class="lead">A IA mexe nas luzes, tomadas, cortinas, ar e cenas pelo Assist do Home Assistant.</p>
-      <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : 'Você pede pela Conversa ou pelo WhatsApp, como "liga a luz da entrada", e a IA faz na hora.'}</span></div>
+    return `<section class="card" id="casa">${cab('casa', 'Casa')}
+      <div class="linha-sw"><div>${tituloLinha('luz', 'Mexer na casa')}<span>${!c.disponivel ? 'Só dentro do Home Assistant.' : 'Peça pela Conversa ou pelo WhatsApp, como "liga a luz da entrada": luzes, tomadas, cortinas, ar e cenas.'}</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="casa" role="switch" aria-checked="${on}" aria-label="Mexer na casa"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box"><p class="lead">Só o que está exposto ao Assist (no Home Assistant, <b>Configurações › Assistentes de voz › Expor</b>). Trancas, alarme e portões esperam o seu <b>sim</b>.</p></div></div>` : ''}</section>`;
   }
@@ -1386,12 +1396,12 @@
     // 1.108.0 (o dono: "não entendi esse comentário lá embaixo, não é melhor dizer acima qual a função da opção?"): o que a
     // opção faz vai no lead, em cima do campo; embaixo, nada
     return `<section class="card" id="conversas-velhas">${cab('conversas', 'Conversas')}
-      <p class="lead">Apaga sozinho as conversas paradas, as da tela e as do WhatsApp, para não guardar tudo para sempre.</p>
+      <p class="lead">Apaga sozinho as conversas paradas, da tela e do WhatsApp.</p>
       <div class="campo">${tituloLinha('clock', 'Guardar as conversas por')}
         <div class="chips-tempo" role="radiogroup" aria-label="Guardar as conversas por">${APAGAR_DIAS.map(n => `<button role="radio" aria-checked="${d === n}" class="chip${d === n ? ' on' : ''}" data-a="apagar-dias" data-v="${n}">${ic(n ? 'calendar' : 'check', 'ic-s')}${n ? n + ' dias' : 'Sempre'}</button>`).join('')}</div></div></section>`;
   }
   /* ---------- Mais › Rondas (1.20.0; o dono: "como teremos várias rondas, cria uma aba chamada rondas que deve ficar junto de
-     configurações e sobre"): um cartão por ronda (o Começar leva à Conversa), o aviso de cômodo sem ronda (uma chave, como
+     configurações e sobre"): um cartão por ronda (1.137.1, o dono: "tirar o botão começar daqui, para isto tem a outra aba": só o Editar; começar é em Roteiros), o aviso de cômodo sem ronda (uma chave, como
      nos outros apps, com o prazo num quadro embaixo: 15, 30, 45 ou Outro) e as últimas rondas */
   const RONDA_DIAS = [15, 30, 45];
   function carregarRondas() {
@@ -1541,8 +1551,7 @@
       : L.map(r => `<section class="card ronda-card" id="ronda-${esc(r.id)}"${bqAttr('rondas', r.nome, r.resumo || '', r.etapas.map(x => `${x.grupo} ${x.titulo || ''}`).join(' '))}>${cab('ronda', esc(r.nome))}
           ${r.resumo ? `<p class="lead">${esc(r.resumo)}</p>` : ''}
           <p class="ronda-grupos">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
-          <div class="dados-acoes dois"><button class="btn out" data-a="rd-editar" data-v="${esc(r.id)}">${ic('nova', 'ic-s')}Editar</button>
-            <button class="btn pri" data-a="ronda-comecar" data-v="${esc(r.id)}"${r.sem_onde ? '' : ' data-escolher="1"'}>${ic('chev', 'ic-s')}Começar</button></div>
+          <div class="dados-acoes"><button class="btn out" data-a="rd-editar" data-v="${esc(r.id)}">${ic('nova', 'ic-s')}Editar</button></div>
           ${r.livre ? '' : aviso(r)}</section>`).join('');
     // 1.30.0: criar uma ronda (o modo avançado foi para Configurações › Opções, 1.36.0)
     // 1.61.1 (o dono: "gostei do padrão do ResolvIA, considera ele como o padrão"): a Nova ronda no fim da lista, com contorno
@@ -1621,7 +1630,7 @@
   function opChrome(c) {
     if (!c.disponivel) return '';
     const on = !!c.ligado;
-    return `<div class="linha-sw" id="chrome-op"><div>${tituloLinha('chrome', 'Chrome virtual')}<span>Um Chrome inteiro no servidor, com a sua conta do Google: o YouTube de verdade e qualquer site.</span></div>
+    return `<div class="linha-sw" id="chrome-op"><div>${tituloLinha('chrome', 'Chrome virtual')}<span>Veja o YouTube com a sua conta, as inscrições e o histórico, e qualquer outro site.</span></div>
       <button class="sw${on ? ' on' : ''}" data-a="chrome-ligar" role="switch" aria-checked="${on}" aria-label="Chrome virtual"></button></div>`;
   }
   /* 1.120.0: Configurações › Integrações › YouTube (com o YouTube da Tela cheia ligado): a chave grátis da YouTube Data API v3,
@@ -1639,7 +1648,7 @@
      vai"): Configurações › Integrações › Gemini Notebook, desligado de início. Só manda: o Resumo do mês, o que a pessoa pede
      na Conversa e o que os apps deixam na pasta deles. O login é com o cliente do Google Cloud do próprio dono; do cliente só
      volta o fim (••••.com), e nenhum token. */
-  const NB_ESTADO = { enviado: 'Enviado', repetido: 'Já estava', erro: 'Não foi' };
+  const NB_ESTADO = { enviado: 'Enviado', repetido: 'Já estava', erro: 'Não enviado' };
   const NB_ORIGEM = o => (o === 'resumo' ? 'Resumo do mês' : String(o || '').startsWith('conversa') ? 'Conversa' : String(o || '').split('/')[0]);
   const NB_PASSOS = () => `<div class="yt-saiba"><p>Uma vez só, com a sua conta pessoal do Google:</p><ol>
       <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>
@@ -1663,14 +1672,14 @@
         <div class="dados-acoes"><button class="btn pri" data-a="nb-cliente">${ic('check', 'ic-s')}Salvar</button></div>`;
     }
     if (!n.conectado) {
-      return `<div class="status manual">Cliente ${esc(n.cliente)} · falta entrar com o Google</div>
+      return `<div class="status manual">Falta entrar com o Google</div>
         <div class="yt-saiba"><ol><li>Toque em <b>Entrar com o Google</b>, escolha a conta e toque em <b>Continuar</b>.</li>
           <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol>
-          <p>Se aparecer <b>redirect_uri_mismatch</b>: o cliente não é do tipo App para computador. Toque em <b>Apagar o cliente</b>, crie outro ID do cliente, do tipo <b>App para computador</b>, e cole o ID e a chave novos.</p></div>
-        <div class="campo">${rotulo('f-nb-end', 'link', 'Endereço do fim')}<input id="f-nb-end" class="inp" type="text" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1…"></div>
+          <p>Se aparecer <b>redirect_uri_mismatch</b>: o cliente não é do tipo App para computador. Toque em <b>Apagar o ID do cliente</b>, crie outro, do tipo <b>App para computador</b>, e cole o ID e a chave novos.</p></div>
+        <div class="campo">${rotulo('f-nb-end', 'link', 'Endereço copiado')}<input id="f-nb-end" class="inp" type="text" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1…"></div>
         ${n.erro ? `<div class="status erro">${esc(n.erro)}</div>` : ''}
         <div class="dados-acoes dois"><button class="btn out" data-a="nb-login">${ic('external-link', 'ic-s')}Entrar com o Google</button><button class="btn pri" data-a="nb-concluir">${ic('check', 'ic-s')}Concluir</button></div>
-        <div class="dados-acoes"><button class="btn perigo" data-a="nb-esquecer">${ic('trash', 'ic-s')}Apagar o cliente</button></div>`;
+        <div class="dados-acoes"><button class="btn perigo" data-a="nb-esquecer">${ic('trash', 'ic-s')}Apagar o ID do cliente</button></div>`;
     }
     const nb = n.notebook || {};
     const lista = S.nbLista ? `<div class="campo" id="nb-lista">${tituloLinha('notebook', 'Escolha o notebook')}
@@ -1678,7 +1687,7 @@
         ${S.nbLista.length ? '' : '<p class="uso-nota">Nenhum notebook seu ainda.</p>'}</div>` : '';
     if (!nb.id) {
       return `<div class="status">Conectado · escolha o notebook</div>${lista}
-        <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('refresh', 'ic-s')}Ver os meus</button><button class="btn nova" data-a="nb-criar" data-v="Casa">${ic('plus', 'ic-s')}Criar notebook</button></div>`;
+        <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('refresh', 'ic-s')}Ver meus notebooks</button><button class="btn nova" data-a="nb-criar" data-v="Casa">${ic('plus', 'ic-s')}Criar notebook</button></div>`;
     }
     const sw = (k, icone, t, sub) => `<div class="linha-sw" id="nb-${k}"><div>${tituloLinha(icone, t)}<span>${sub}</span></div>
         <button class="sw${n.enviar && n.enviar[k] ? ' on' : ''}" data-a="nb-enviar" data-v="${k}" role="switch" aria-checked="${!!(n.enviar && n.enviar[k])}" aria-label="${t}"></button></div>`;
@@ -1868,7 +1877,7 @@
       S.qdPrev = { de: qd, sig, pagina: r.pagina || null, exemplo: !!r.exemplo, vazio: r.vazio || '', erro: r.erro || '' };
       pintarPrevia();
       clearTimeout(previaViva);
-      previaViva = setTimeout(() => { if (S.qd === qd && S.qdPrev && S.qdPrev.de === qd && S.qdPrev.sig === sig) { S.qdPrev.sig = ''; agendarPrevia(); } }, PREVIA_VIVA_MS);
+      previaViva = setTimeout(() => { if (S.qdVer && S.qd === qd && S.qdPrev && S.qdPrev.de === qd && S.qdPrev.sig === sig) { S.qdPrev.sig = ''; agendarPrevia(); } }, PREVIA_VIVA_MS);
     }, P ? PREVIA_MS : 0);
   }
   function cartaoPrevia(p) {
@@ -1901,13 +1910,32 @@
     box.classList.toggle('exemplo', previaExemplo());
     if (acima && box.offsetHeight !== antes) jn.scrollTop += box.offsetHeight - antes;
   }
-  // o campo Prévia (o corpo é inert: só para ver; o Tab e o toque passam por ele)
-  const campoPrevia = () => `<div class="campo qd-previa" id="qd-previa" data-sem-valor>${tituloLinha('eye', 'Prévia')}
-      <div class="qp-corpo${previaLendo() ? ' lendo' : ''}${previaExemplo() ? ' exemplo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div>`;
+  // 1.137.1: a janelinha da Prévia, por cima do editor (o corpo é inert: só para ver; o Tab e o toque passam por ele), com
+  // Como mostrar, Colunas e Tamanho; o olho de cada opção de O que mostrar abre (e escolhe a opção), o X, o Esc, o Voltar e
+  // o toque fora fecham
+  const olhoQd = (v, nome) => `<button type="button" class="bt-icone qd-ver-ic" data-a="qd-ver" data-v="${esc(v)}" aria-label="Prévia de ${esc(nome)}" title="Prévia">${ic('eye', 'ic-s')}</button>`;
+  const previaJanela = () => `<div class="qd-ver-fundo" id="qd-ver" data-a="qd-ver-fora"><div class="qd-ver-caixa" role="dialog" aria-modal="true" aria-labelledby="qd-ver-t" tabindex="-1">
+      <div class="jn-cab"><span class="rot-ic">${ic('eye')}</span><h2 id="qd-ver-t">Prévia</h2><button class="bt-icone" data-a="qd-ver-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
+      <div class="qd-previa" id="qd-previa"><div class="qp-corpo${previaLendo() ? ' lendo' : ''}${previaExemplo() ? ' exemplo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div>
+      ${visuaisQd(S.qd, 'qd-ver-')}</div></div>`;
+  /* 1.137.1 (o dono, com o print do Novo quadro: "nao gostei da previa ao lado ali, coloca em cada botão do quadro no lado
+     direito a opção de abrir a prévia e dai abre uma telinha com a prévia (lembrar de ter nessa telinha a opção 'Como
+     Mostrar'…)"; "não transferida, mas digo, deve aparecer lá também"): Como mostrar, Colunas e Tamanho, no editor (p = 'qd-')
+     e na janelinha da Prévia (p = 'qd-ver-'); os dois mudam o mesmo quadro */
+  function visuaisQd(qd, p) {
+    const pronta = qd.pronta || '';
+    return `${SEM_ESTILO.includes(pronta) ? '' : `<div class="campo" id="${p}estilo">${tituloLinha('layers', 'Como mostrar')}
+          <div class="chips-tempo${proprios().includes(pronta) ? ' tres' : ''}" role="radiogroup" aria-label="Como mostrar">${[...(proprios().includes(pronta) ? [['proprio', 'Próprio', 'sparkles']] : []), ['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div></div>
+        ${qd.estilo === 'proprio' && pronta !== 'ar' ? '' : `<div class="campo" id="${p}colunas">${tituloLinha('colunas', 'Colunas')}
+          <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}`}
+        ${pronta === 'placar' ? `<div class="campo" id="${p}tamanho">${tituloLinha('layers', 'Tamanho')}
+          <div class="chips-tempo" role="radiogroup" aria-label="Tamanho">${[['conforto', 'Confortável', 'list-checks'], ['compacto', 'Compacto', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${(qd.tamanho || 'conforto') === v}" class="chip${(qd.tamanho || 'conforto') === v ? ' on' : ''}" data-a="qd-tamanho" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
+          <span class="dica">O compacto cabe num quadro menor.</span></div>` : ''}`;
+  }
   // 1.54.0: o editor de uma lista do Quadro, na janela
   function editorQuadro(e) {
     const Q = e.quadro, qd = S.qd, blocos = comBlocos(e);
-    agendarPrevia();  // 1.83.0
+    if (S.qdVer) agendarPrevia();  // 1.83.0; 1.137.1: só com a janelinha da Prévia aberta
       const modelo = modeloDe(qd.pronta);
       const pronta = qd.pronta || '', auto = pronta && pronta !== 'placar' && !modelo && qd.modo !== 'escolher', teto = pronta ? Q.max_pronta : Q.max_sensores;
       // 1.68.0: no Novo quadro, primeiro o que mostrar: um quadro pronto (os que ainda não estão no quadro; o de um app só com
@@ -1915,29 +1943,22 @@
       const livres = (Q.modelos || []).filter(m => !Q.listas.some(l => l.pronta === m.tipo));
       const escolha = !qd.id && livres.length ? `<div class="campo" id="qd-pronto">${tituloLinha('sparkles', 'O que mostrar')}
           <div class="qd-prontos" role="radiogroup" aria-label="O que mostrar">
-            <button role="radio" aria-checked="${!modelo}" class="btn out rd-pronta${!modelo ? ' on' : ''}" data-a="qd-modelo" data-v="">${ic('gauge', 'ic-s')}<span>Meus sensores<small>Os sensores que você escolher.</small></span></button>
-            ${livres.map(m => `<button role="radio" aria-checked="${qd.pronta === m.tipo}" class="btn out rd-pronta${qd.pronta === m.tipo ? ' on' : ''}" data-a="qd-modelo" data-v="${m.tipo}"${m.disponivel ? '' : ' disabled'}>${ic(IC_MODELO[m.tipo] || 'gauge', 'ic-s')}<span>${esc(m.nome)}<small>${esc(m.disponivel ? m.sub : m.porque || 'Ligue a opção CorrerIA no app.')}</small></span></button>`).join('')}
+            <div class="qd-pr-op"><button role="radio" aria-checked="${!modelo}" class="btn out rd-pronta${!modelo ? ' on' : ''}" data-a="qd-modelo" data-v="">${ic('gauge', 'ic-s')}<span>Meus sensores<small>Os sensores que você escolher.</small></span></button>${olhoQd('', 'Meus sensores')}</div>
+            ${livres.map(m => `<div class="qd-pr-op"><button role="radio" aria-checked="${qd.pronta === m.tipo}" class="btn out rd-pronta${qd.pronta === m.tipo ? ' on' : ''}" data-a="qd-modelo" data-v="${m.tipo}"${m.disponivel ? '' : ' disabled'}>${ic(IC_MODELO[m.tipo] || 'gauge', 'ic-s')}<span>${esc(m.nome)}<small>${esc(m.disponivel ? m.sub : m.porque || 'Ligue a opção CorrerIA no app.')}</small></span></button>${m.disponivel ? olhoQd(m.tipo, m.nome) : ''}</div>`).join('')}
           </div></div>` : '';
       const achados = (S.qdAchados || []).filter(s => !qd.sensores.some(x => x.id === s.id));
       const lista = xs => `<ul class="qd-esc">${xs.map((s, i) => `<li data-ordem="${i}"><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc([s.valor, s.area].filter(Boolean).join(' · ') || s.id)}</small></span>
             ${auto ? '' : `${xs.length > 1 ? alca('qds', s.nome || s.rotulo || s.id) : ''}
             <button class="bt-icone" data-a="qd-tirar" data-v="${i}" aria-label="Tirar">${ic('x')}</button>`}</li>`).join('')}</ul>`;
       const autoLista = S.qdAuto || [];
-      return `<div class="qd-editor com-previa" id="qd-editor">
-        ${campoPrevia()}
+      return `<div class="qd-editor" id="qd-editor">
         <div class="qd-campos">
-        ${escolha}
+        ${escolha || `<div class="campo qd-ver-linha"><button class="btn out" data-a="qd-ver">${ic('eye', 'ic-s')}Ver prévia</button></div>`}
         ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" aria-required="true"${qd.falta ? ' aria-invalid="true"' : ''} autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
           <div class="sub-op"><div class="sub-box"><div class="qd-grade" role="radiogroup" aria-label="Bloco na Tela cheia">${[['cima', 'Em cima'], ['meio', 'No meio'], ['baixo', 'Embaixo']].map(([r, rn]) => `<span class="qd-grade-l">${rn}</span>
             <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('colunas', 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div></div></div>` : ''}
-        ${SEM_ESTILO.includes(pronta) ? '' : `<div class="campo" id="qd-estilo">${tituloLinha('layers', 'Como mostrar')}
-          <div class="chips-tempo${proprios().includes(pronta) ? ' tres' : ''}" role="radiogroup" aria-label="Como mostrar">${[...(proprios().includes(pronta) ? [['proprio', 'Próprio', 'sparkles']] : []), ['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div></div>
-        ${qd.estilo === 'proprio' && pronta !== 'ar' ? '' : `<div class="campo" id="qd-colunas">${tituloLinha('colunas', 'Colunas')}
-          <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}`}
-        ${pronta === 'placar' ? `<div class="campo" id="qd-tamanho">${tituloLinha('layers', 'Tamanho')}
-          <div class="chips-tempo" role="radiogroup" aria-label="Tamanho">${[['conforto', 'Confortável', 'list-checks'], ['compacto', 'Compacto', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${(qd.tamanho || 'conforto') === v}" class="chip${(qd.tamanho || 'conforto') === v ? ' on' : ''}" data-a="qd-tamanho" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
-          <span class="dica">O compacto cabe num quadro menor.</span></div>` : ''}
+        ${visuaisQd(qd, 'qd-')}
         ${pronta === 'placar' || pronta === 'tempo' || FIXOS_CR.includes(pronta) || modelo ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
           <div class="chips-tempo" role="radiogroup" aria-label="Sensores">${[['auto', 'Automático'], ['escolher', 'Escolher']].map(([m, t]) => `<button role="radio" aria-checked="${(m === 'auto') === !!auto}" class="chip${(m === 'auto') === !!auto ? ' on' : ''}" data-a="qd-modo" data-v="${m}">${ic(m === 'auto' ? 'zap' : 'check', 'ic-s')}${t}</button>`).join('')}</div>
           ${auto ? `<span class="dica">${autoLista.length ? 'Os aparelhos da Energia do Home Assistant, os mesmos do Energy flow:' : 'Todos os sensores de potência (a Energia do Home Assistant não tem aparelhos com potência).'}</span>${autoLista.length ? lista(autoLista) : ''}` : ''}</div>` : ''}
@@ -2062,7 +2083,7 @@
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
   const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
-  const ICONE_TELA = { Quadros: 'gauge', Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', 'Gráficos': 'chart', 'Minhas rondas': 'ronda', 'Relatório de rondas': 'relatorio' };
+  const ICONE_TELA = { Quadros: 'gauge', Rondas: 'ronda', 'Editar ronda': 'nova', 'Nova ronda': 'plus', 'Configurações': 'gear', Mais: 'mais', Sobre: 'info', Conversas: 'conversas', Conversa: 'chat', 'Gráficos': 'chart', Roteiros: 'ronda', 'Relatório de rondas': 'relatorio' };
   // 1.57.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o raio no quadrado inclinado), na cor do app
   const ICONE_APP = '<svg class="app-ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="13" transform="rotate(-8 32 32)" fill="var(--accent)"/><path d="M35 14 19 35h12l-2 15 16-21H33l2-15z" fill="#1a1206" stroke="#1a1206" stroke-width="2" stroke-linejoin="round"/></svg>';
   const tituloTela = titulo => `${ICONE_TELA[titulo] ? `<span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>` : ''}${titulo}`;
@@ -2218,7 +2239,7 @@
     return `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
-          ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}</button>` : ''}
+          ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}${nAtrasB(nAtras(e))}</button>` : ''}
           ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
       ${pendentes(e)}
       <div class="ch-lista" id="ch-lista" data-rolagem="fim">${corpo}</div>
@@ -2705,8 +2726,7 @@
       <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, toque em <b>Criar credenciais › Chave de API</b>.</li>
       <li>Em <b>Editar chave de API › Restrições de API</b>, escolha só a <b>YouTube Data API v3</b> e salve. A restrição de aplicativo não precisa.</li>
       <li>${aqui ? 'Cole aqui e toque em <b>Salvar e testar</b>.' : 'Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia, e toque em <b>Salvar e testar</b>.'}</li></ol></div>`,
-    nv: () => `<div class="yt-saiba"><p>O Chrome virtual é um Chrome inteiro no servidor do Home Assistant, dentro do CorrerIA,
-      com o YouTube de verdade (a sua conta, as inscrições, o mouse e o teclado daqui).</p><ol>
+    nv: () => `<div class="yt-saiba"><p>O Chrome virtual é um navegador completo, com a sua conta do Google, as inscrições, o mouse e o teclado daqui.</p><ol>
       <li>Fora da Tela cheia, abra <b>Configurações › Opções › Tela cheia</b>.</li>
       <li>Ligue <b>Chrome virtual</b>, embaixo do YouTube. Ele só roda quando você abre e desliga sozinho depois de 20 minutos sem ninguém.</li>
       <li>Volte aqui: o botão do Chrome virtual aparece no alto do YouTube.</li></ol>
@@ -3226,7 +3246,7 @@
     // 1.62.0 (o dono: "no caso do correria o ronda que é para deixar na lateral em telas grandes é esse aqui", a escolha da ronda)
     const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
     // 1.63.2 (o dono: "No modo grande já aparece na barra lateral a rondas então pode tirar do topo da tela na direita"): o ponto dos atrasados vem para cá
-    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Minhas rondas: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'atrasada' : 'atrasadas'}"` : ''}>${ic('ronda')}<span>Minhas rondas</span></button>` : '';
+    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Roteiros: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'ronda atrasada' : 'rondas atrasadas'}"` : ''}>${ic('ronda')}<span>Roteiros</span>${nAtrasB(nAtras(S.e))}</button>` : '';
     const rel = comRondas ? link('relatorio', 'Relatório', 'relatorio', t === 'relatorio') : '';
     // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
@@ -3492,6 +3512,14 @@
       pedirFecharNovo();
       return;
     }
+    // 1.137.1: com a Prévia do quadro aberta, o Voltar fecha só ela (a entrada do editor volta, como na pergunta de salvar)
+    if (S.qdVer && S.qd && !VOLTANDO && !(history.state && history.state.painel)) {
+      S.qdVer = false;
+      PULAR = true;
+      history.forward();
+      setTimeout(() => { if (PULAR) { PULAR = false; render(); } }, 800);
+      return;
+    }
     const st0 = history.state || {};
     if (!VOLTANDO && mudouEditor() && (S.tela === 'ronda-editor' ? st0.tela !== 'ronda-editor' : !st0.painel)) {
       // 1.60.0: saiu do editor com mudanças: volta para a entrada dele e pergunta; 1.66.0 (o dono: "O voltar deve fechar a
@@ -3535,6 +3563,9 @@
      abre a escolha (a ronda e o cômodo); em andamento, a faixa em cima da caixa diz a etapa e tem Voltar, Próxima e Sair.
      Cada etapa chega como uma mensagem da IA, que leu o app e faz a pergunta; a resposta segue pela Conversa de sempre. */
   const nAtras = e => ((e.rondas || {}).atrasados || []).length;
+  // 1.137.1 (o dono: "deixa igual ao agora do resolvia que mostra a quantidade, dai voce mostra a quantidade de rondas
+  // atrasadas"): o número no lugar do ponto, no menu, no botão de cima e no cartão de cada ronda atrasada
+  const nAtrasB = n => n ? `<span class="n-atras" aria-hidden="true">${n > 99 ? '99+' : n}</span>` : '';
   /* 1.50.0 (o dono: "não gostei da ideia da ronda abrir na mesma tela do chat, acho que deveria abrir uma tela e daí sim ao
      selecionar a ronda voltar para o chat"): a escolha da ronda é uma tela (Rondas, com o Voltar para a Conversa); escolhida a
      ronda (ou o cômodo), a Conversa, com a ronda começando. */
@@ -3547,7 +3578,7 @@
     S.tela = '';
   }
   function telaEscolhaRonda() {
-    return `${topoTela(S.rondaDoLado && lateral() ? 'Minhas rondas' : 'Rondas', S.rondaDoLado && lateral() ? '' : S.rondaDaConversa ? 'Conversa' : 'Rondas')}${S.ch.rondas ? blocoRondas(true) : ''}`;
+    return `${topoTela(S.rondaDoLado && lateral() ? 'Roteiros' : 'Rondas', S.rondaDoLado && lateral() ? '' : S.rondaDaConversa ? 'Conversa' : 'Rondas')}${S.ch.rondas ? blocoRondas(true) : ''}`;
   }
   async function abrirRondas(de) {
     const c = S.ch;
@@ -3625,7 +3656,7 @@
     // 1.66.1 (o dono: "Cadê a opção de abrir e fechar tudo?"): ao lado da busca; sem ela, no fim de uma linha
     const dobrar = dobrarTudoB('.ch-ronda-op > .rot', '.ch-ronda-esc.tela');
     return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${tela && nOps > 3 ? campoBusca('escolha', 'Procurar ronda ou cômodo', 'Nenhuma ronda ou cômodo com esse nome.', dobrar) : tela ? `<div class="dobrar-linha">${dobrar}</div>` : ''}${R.lista.map(r => `<section class="card ch-ronda-op${r.sem_onde || r.livre ? '' : ' com-onde'}" id="esc-${esc(r.id)}" data-bq-grupo="escolha">
-        ${cab('ronda', esc(r.nome))}${r.resumo ? `<p class="lead ch-ronda-obj">${esc(r.resumo)}</p>` : ''}<p class="ch-ronda-res">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
+        ${(n => cab('ronda', esc(r.nome), n ? `<span class="n-atras" role="img" aria-label="${r.sem_onde ? 'Atrasada' : `${n} ${n === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}`}" title="${r.sem_onde ? 'Atrasada' : `${n} ${n === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}`}">${n}</span>` : '', esc(r.nome)))((E.atrasados_de || []).filter(a => a.ronda === r.id).length)}${r.resumo ? `<p class="lead ch-ronda-obj">${esc(r.resumo)}</p>` : ''}<p class="ch-ronda-res">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
         ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1"${bqAttr('escolha', r.nome, r.resumo || '')}>${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
           : r.livre ? `<div class="ch-ed-nova"${bqAttr('escolha', r.nome)}><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">
             <button class="btn pri" data-a="ronda-ir" data-v="${esc(r.id)}">${ic('check', 'ic-s')}Começar</button></div>`
@@ -3934,9 +3965,13 @@
       S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
       render();
       if (S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo' && !FIXOS_CR.includes(S.qd.pronta)) buscarSensores('');
-    } else if (a === 'qd-modelo') {  // 1.68.0: no Novo quadro, um quadro pronto ou Meus sensores
+    } else if (a === 'qd-modelo' || (a === 'qd-ver' && el.dataset.v !== undefined && S.qd && el.dataset.v !== (S.qd.pronta || ''))) {  // 1.68.0: no Novo quadro, um quadro pronto ou Meus sensores
       const m = modeloDe(el.dataset.v);
-      if (S.qd) { S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; [S.qd.estilo, S.qd.colunas] = estiloDe({ pronta: S.qd.pronta }); render(); }
+      if (S.qd) { S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; [S.qd.estilo, S.qd.colunas] = estiloDe({ pronta: S.qd.pronta }); if (a === 'qd-ver') S.qdVer = true; render(); }
+    } else if (a === 'qd-ver') {  // 1.137.1: a janelinha da Prévia
+      if (S.qd) { S.qdVer = true; render(); }
+    } else if (a === 'qd-ver-fechar' || (a === 'qd-ver-fora' && ev.target === el)) {
+      S.qdVer = false; render();
     } else if (a === 'qd-cancelar') {
       S.qd = null; S.confirma = null; render();
     } else if (a === 'qd-por') {
@@ -4032,17 +4067,6 @@
       if (p) p.focus();
     } else if (a === 'ad-novo') {
       adNovo(el.dataset.v, !!el.dataset.solo);
-    } else if (a === 'ronda-comecar') {  // da tela Rondas: vai para a Conversa e começa (ou abre a escolha do cômodo)
-      const id = el.dataset.v, escolher = !!el.dataset.escolher, r = (S.rondas || []).find(x => x.id === id);
-      if (escolher) {  // 1.50.0: a escolha do cômodo numa tela dela; escolhido, a Conversa
-        S.rondaDoLado = false;
-        abrirTela('ronda-escolha');
-        S.ch.rondas = { aberto: true, lista: (S.rondas || []).filter(x => x.id === id), livre: '' };
-        render();
-      } else {
-        abrirTela('');
-        rondaPasso({ acao: 'iniciar', ronda: id, onde: '', rotulo: r ? r.nome : 'Ronda' });
-      }
     } else if (a === 'apagar-dias') {  // 1.7.0
       const n = Number(el.dataset.v);
       await acao('config', { apagar_dias: n }, n ? `As conversas sem uso por ${n} dias saem sozinhas` : 'As conversas ficam guardadas');
@@ -4145,10 +4169,10 @@
       await acao('central/chave', { provedor: el.dataset.v, chave: '' }, `Chave do ${CH[el.dataset.v].nome} apagada`);
     } else if (a === 'ia-sentido') {  // 1.134.0
       const on = !!(((S.e.conversa_ia || {}).sentido || {}).ligado);
-      await acao('config', { sentido: !on }, on ? 'Gemini desligado para achar o app' : 'Gemini ligado para achar o app');
+      await acao('config', { sentido: !on }, on ? 'Ajuda do Gemini desligada' : 'Ajuda do Gemini ligada');
     } else if (a === 'central-ligar') {
       const on = !!(S.e.central && S.e.central.apps !== false);
-      await acao('config', { central_apps: !on }, on ? 'Os apps não usam mais estas chaves' : 'Os apps podem usar estas chaves');
+      await acao('config', { central_apps: !on }, on ? 'Os outros apps não usam mais as chaves daqui' : 'Os outros apps usam as chaves daqui');
     } else if (a === 'nb-ligar') {  // 1.123.0: o Gemini Notebook
       const on = !!(S.e.notebook && S.e.notebook.ligado);
       S.nbLista = null;
@@ -4156,7 +4180,7 @@
     } else if (a === 'nb-cliente') {
       const id = (($('#f-nb-id') || {}).value || '').trim(), seg = (($('#f-nb-seg') || {}).value || '').trim();
       if (!id || !seg) { toast('Cole o ID e a chave secreta do cliente.'); return; }
-      await acao('notebook/cliente', { client_id: id, client_secret: seg }, 'Cliente salvo');
+      await acao('notebook/cliente', { client_id: id, client_secret: seg }, 'ID do cliente salvo');
     } else if (a === 'nb-login') {
       const w = window.open('', '_blank');  // já no toque (depois de esperar o servidor, o navegador barraria a aba)
       try {
@@ -4165,7 +4189,7 @@
       } catch (err) { if (w) w.close(); toast(err.message); }
     } else if (a === 'nb-concluir') {
       const v = (($('#f-nb-end') || {}).value || '').trim();
-      if (!v) { toast('Cole o endereço do fim.'); return; }
+      if (!v) { toast('Cole o endereço que você copiou da barra.'); return; }
       el.disabled = true;
       if (!(await acao('notebook/concluir', { endereco: v }, 'Gemini Notebook conectado'))) el.disabled = false;
     } else if (a === 'nb-esquecer') {
@@ -4468,6 +4492,7 @@
     else if (ev.target.classList.contains('nb-ult')) S.nbAberto = ev.target.open;  // 1.123.0: os Últimos envios do Gemini Notebook
     else if (ev.target.classList.contains('yt-como')) S.ytComoAberto = ev.target.open;  // 1.130.0: o Como criar outra chave do YouTube
     else if (ev.target.classList.contains('ch-como')) (S.chComo = S.chComo || {})[ev.target.dataset.v] = ev.target.open;  // 1.131.0
+    else if (ev.target.classList.contains('ch-usado')) S.chUsado = ev.target.open;  // 1.137.1: o Quem usou, recolhido como o Como criar outra chave
     else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
   }, true);
   document.addEventListener('input', ev => {
@@ -4483,7 +4508,7 @@
     if (el.dataset.f) S.form[el.dataset.f] = el.value;
     if (el.id === 'ch-ed-txt' && S.ch.editando) S.ch.editando.rascunho = el.value;
     if (S.qd && el.id === 'qd-nome') { S.qd.nome = el.value; S.qd.falta = false; }  // 1.47.0: a lista do Quadro que se edita
-    if (S.qd && el.id === 'qd-nome') { agendarPrevia(); pintarPrevia(); }  // 1.83.0: e a Prévia (o nome é o título dela)
+    if (S.qd && el.id === 'qd-nome' && S.qdVer) { agendarPrevia(); pintarPrevia(); }  // 1.83.0: e a Prévia (o nome é o título dela), se aberta
     if (S.qd && el.id === 'qd-busca') { S.qdBusca = el.value; buscarSensores(el.value); }
     if (S.ed) {  // 1.30.0: o editor das rondas guarda o que se escreve (a tela é refeita a cada toque)
       if (el.id === 'rd-nome') { S.ed.nome = el.value; S.ed.falta = false; }
@@ -4528,7 +4553,7 @@
     // com a pergunta de salvar aberta, fecha só a pergunta (continua editando)
     if (ev.key === 'Escape' && document.getElementById('janela') && !CAM && !(window.__selectSheet && window.__selectSheet.isOpen && window.__selectSheet.isOpen())) {
       ev.preventDefault();
-      if (S.sair) { S.sair = false; render(); } else fecharJanela();
+      if (S.sair) { S.sair = false; render(); } else if (S.qdVer) { S.qdVer = false; render(); } else fecharJanela();  // 1.137.1: a Prévia primeiro
       return;
     }
     // Tela cheia: o Esc sai (a câmera e o menu do anexo fecham antes, pelo Esc deles)

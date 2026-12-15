@@ -77,7 +77,7 @@ class Tab(unittest.TestCase):
             self.assertIn(b, APP)
 
     def test_o_esc_fecha_a_janela(self):
-        self.assertRegex(APP, r"if \(ev\.key === 'Escape' && document\.getElementById\('janela'\) && !CAM[^\n]*\) \{\s*ev\.preventDefault\(\);\s*if \(S\.sair\) \{ S\.sair = false; render\(\); \} else fecharJanela\(\);")
+        self.assertRegex(APP, r"if \(ev\.key === 'Escape' && document\.getElementById\('janela'\) && !CAM[^\n]*\) \{\s*ev\.preventDefault\(\);\s*if \(S\.sair\) \{ S\.sair = false; render\(\); \} else if \(S\.qdVer\) \{ S\.qdVer = false; render\(\); \} else fecharJanela\(\);")
 
     @unittest.skipUnless(shutil.which("node"), "sem o Node")
     def test_o_abrir_tudo_e_o_fechar_tudo(self):

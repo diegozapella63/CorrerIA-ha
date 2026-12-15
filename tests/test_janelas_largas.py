@@ -22,7 +22,9 @@ class TestJanelasLargas(unittest.TestCase):
         self.assertIn(".janela { width: 100%; max-width: 640px;", CSS)
 
     def test_a_janela_do_quadro_com_a_previa_tambem(self):
-        self.assertIn(".janela:has(> .qd-editor.com-previa) { " + LARGA, CSS)
+        # 1.137.1 (o dono: "nao gostei da previa ao lado ali"): a Prévia saiu do lado e abre na janelinha do olho
+        self.assertNotIn("com-previa", CSS)
+        self.assertIn(".qd-ver-caixa", CSS)
         self.assertNotIn("1120px", CSS)
 
     def test_so_as_de_editar_sao_largas(self):

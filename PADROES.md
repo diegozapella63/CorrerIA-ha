@@ -79,7 +79,8 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   "veja o espaço vazio do lado do energia agora… inteligente para saber como montar"; "os bens cabiam abaixo ali no lado
   esquerdo, pq ele foi para o final?"): cada cartão entra na coluna mais curta, sem buraco embaixo de um cartão baixo, e no
   fim o último de cada coluna estica até o mais comprido (o dono: "sempre respeitando quem é maior para deixar mais
-  harmonioso"), com os botões ancorados embaixo (o dono: "para que entre as linhas os botões fiquem alinhados"); um
+  harmonioso"), com o conteúdo ancorado em cima: só a borda cresce (o dono, antes "para que entre as linhas os botões fiquem
+  alinhados", depois: "não deve ficar ancorado embaixo, deve ficar anchorado em cima, só aumentando a borda mesmo"); um
   fechado fica só com o título; um cartão sozinho (a busca que deixou um) usa a largura toda. As rondas e os cartões de cada aba das **Configurações** (o
   dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config.") ficam em linhas de dois, na ordem de
   sempre (o dono: "deixar os cards sempre alinhados igual fizemos no ronda lá e no agora onde os cards nunca ficam
