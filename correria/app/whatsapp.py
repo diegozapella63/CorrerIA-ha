@@ -193,7 +193,7 @@ class WhatsApp:
         if not url:
             raise ErroWhatsApp("A Meta não deu o arquivo.")
         if int(info.get("file_size") or 0) > MAX_MIDIA:
-            raise ErroWhatsApp("O arquivo é grande demais (até 20 MB).")
+            raise ErroWhatsApp("O arquivo passa de 20 MB: mande um menor.")
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token}"})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -201,7 +201,7 @@ class WhatsApp:
         except (urllib.error.URLError, OSError) as e:
             raise ErroWhatsApp(f"Não consegui baixar o arquivo da Meta ({getattr(e, 'reason', e)}).") from None
         if len(dados) > MAX_MIDIA:
-            raise ErroWhatsApp("O arquivo é grande demais (até 20 MB).")
+            raise ErroWhatsApp("O arquivo passa de 20 MB: mande um menor.")
         return dados, tipo
 
     def conferir(self):

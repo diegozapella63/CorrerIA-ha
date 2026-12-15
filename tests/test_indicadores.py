@@ -242,20 +242,20 @@ class TestGraficosDaCasa(unittest.TestCase):
         self.assertIsNone(I.acaba([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]))
 
     def test_a_tela_diz_por_que_falta(self):
-        t = {"apps": self.apps()[1:2], "faltam": [{"app": "inventario", "nome": "InventarIA", "porque": "O InventarIA ainda não manda os números (atualize-o)."}]}
+        t = {"apps": self.apps()[1:2], "faltam": [{"app": "inventario", "nome": "InventarIA", "porque": "Atualize o InventarIA para ver os números dele."}]}
         gs = I.tela(t, {"cronologia": ("/app/a1_cronologia", "CronologIA")})
         self.assertEqual([g["id"] for g in gs], ["saude_da_casa", "carga_por_pessoa", "o_que_piorou", "acaba_14_dias"], "sem o GerencIA, sem o orçamento")
-        self.assertEqual(gs[0]["faltam"], ["O InventarIA ainda não manda os números (atualize-o)."])
+        self.assertEqual(gs[0]["faltam"], ["Atualize o InventarIA para ver os números dele."])
         self.assertEqual(gs[0]["link"], {"href": "/app/a1_cronologia", "texto": "Abrir a CronologIA"})
-        self.assertEqual(gs[3]["faltam"], ["O InventarIA ainda não manda os números (atualize-o)."])
-        t = {"apps": [], "faltam": [{"app": "inventario", "nome": "InventarIA", "velho": True, "porque": "O InventarIA ainda não manda os números (atualize-o)."},
+        self.assertEqual(gs[3]["faltam"], ["Atualize o InventarIA para ver os números dele."])
+        t = {"apps": [], "faltam": [{"app": "inventario", "nome": "InventarIA", "velho": True, "porque": "Atualize o InventarIA para ver os números dele."},
                                     {"app": "cronologia", "nome": "CronologIA", "porque": "A CronologIA não respondeu agora."}]}
         self.assertEqual(I.tela(t), [{"id": "graficos_da_casa", "titulo": "Gráficos da casa", "sinal": "neutro",
-                                      "vazio": ["O InventarIA ainda não manda os números (atualize-o)."]}],
+                                      "vazio": ["Atualize o InventarIA para ver os números dele."]}],
                          "nenhum app manda os números: um cartão só, com os que precisam de atualização")
         self.assertEqual(I.tela({"apps": [], "faltam": t["faltam"][1:]}), [], "só fora do ar: nenhum cartão (o Hoje nos apps já diz)")
         t = {"apps": [I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"})],
-             "faltam": [{"app": "inventario", "nome": "InventarIA", "porque": "O InventarIA ainda não manda os números (atualize-o)."}]}
+             "faltam": [{"app": "inventario", "nome": "InventarIA", "porque": "Atualize o InventarIA para ver os números dele."}]}
         gs = I.tela(t)
         self.assertEqual([(g["id"], g.get("vazio")) for g in gs], [("saude_da_casa", None), ("o_que_piorou", None), ("orcamento_realizado", None),
                                                                    ("acaba_14_dias", None)])
@@ -264,10 +264,10 @@ class TestGraficosDaCasa(unittest.TestCase):
         gs = I.tela(t)
         self.assertEqual([(g["id"], g.get("vazio")) for g in gs],
                          [("saude_da_casa", None), ("o_que_piorou", ["Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico.",
-                                                                     "O InventarIA ainda não manda os números (atualize-o)."]),
+                                                                     "Atualize o InventarIA para ver os números dele."]),
                           ("orcamento_realizado", ["Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."]),
                           ("acaba_14_dias", ["Os apps ainda não mandam o que acontece nos próximos dias.",
-                                             "O InventarIA ainda não manda os números (atualize-o)."])])
+                                             "Atualize o InventarIA para ver os números dele."])])
         t = {"apps": [I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})], "faltam": []}
         self.assertEqual([(g["id"], g.get("vazio")) for g in I.tela(t)],
                          [("saude_da_casa", None), ("carga_por_pessoa", None),
@@ -296,7 +296,7 @@ class TestIndicadores(unittest.TestCase):
         t = self.ind.todos()
         self.assertEqual([a["app"] for a in t["apps"]], ["cronologia", "gerencia"])
         self.assertEqual(sorted(f["porque"] for f in t["faltam"]),
-                         ["O InventarIA ainda não manda os números (atualize-o).", "O MemorIA mandou os números num formato que não conheço."])
+                         ["Atualize o InventarIA para ver os números dele.", "O MemorIA mandou os números num formato que não conheço."])
         self.assertEqual(g.feitos[-1]["argumentos"], {})
         self.assertEqual(g.feitos[-1]["cliente"], "CorrerIA")
         self.ind.todos(graficos=True)
@@ -384,7 +384,7 @@ class TestIndicadores(unittest.TestCase):
         d["rota"] = "/api/ia"
         with open(os.path.join(self.share, "resolvia", "correria.json"), "w", encoding="utf-8") as f:
             json.dump(d, f)
-        self.assertEqual(self.ind.todos()["faltam"], [{"app": "resolvia", "nome": "ResolvIA", "velho": True, "porque": "O ResolvIA ainda não manda os números (atualize-o)."}])
+        self.assertEqual(self.ind.todos()["faltam"], [{"app": "resolvia", "nome": "ResolvIA", "velho": True, "porque": "Atualize o ResolvIA para ver os números dele."}])
 
     def test_para_ia_cabe_em_20_kb(self):
         grande = gerencia()
@@ -430,7 +430,7 @@ class TestNoServidor(RBase):
         self.assertFalse(erro)
         j = json.loads(txt)
         self.assertEqual([a["app"] for a in j["apps"]], ["cronologia", "gerencia"])
-        self.assertEqual(j["sem_os_numeros"], ["O InventarIA ainda não manda os números (atualize-o)."])
+        self.assertEqual(j["sem_os_numeros"], ["Atualize o InventarIA para ver os números dele."])
         self.assertEqual(self.g.feitos[-1]["argumentos"], {"graficos": True})
         self.assertLessEqual(len(txt.encode()), I.MAX_IA)
         self.assertEqual(ia.cortado(txt, f["max_resultado"]), txt, "a Conversa recebe tudo (até 20 KB)")
@@ -452,7 +452,7 @@ class TestNoServidor(RBase):
         self.assertEqual(st, 200)
         self.assertEqual([g["id"] for g in r["graficos"]], ["saude_da_casa", "carga_por_pessoa", "o_que_piorou", "orcamento_realizado", "acaba_14_dias"])
         self.assertEqual(r["graficos"][0]["link"], {"href": "/app/a1b2_gerencia", "texto": "Abrir o GerencIA"})
-        self.assertEqual(r["graficos"][0]["faltam"], ["O InventarIA ainda não manda os números (atualize-o)."])
+        self.assertEqual(r["graficos"][0]["faltam"], ["Atualize o InventarIA para ver os números dele."])
         self.assertEqual(self.g.feitos[-1]["argumentos"], {}, "a tela não pede os gráficos dos apps")
         n = len(self.g.feitos)
         self.j("/api/casa/graficos")

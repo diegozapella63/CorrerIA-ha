@@ -147,7 +147,7 @@ class Indicadores:
                 continue
             if not a.get("ferramentas"):
                 faltam.append({"app": a["app"], "nome": a["nome"], "velho": True,
-                               "porque": f"{o_app(a, True)} ainda não manda os números (atualize-{o_app(a)[0]})."})
+                               "porque": f"Atualize {o_app(a)} para ver os números {'dela' if o_app(a)[0] == 'a' else 'dele'}."})
                 continue
             try:
                 lista = self.apps.ferramentas(a)["ferramentas"]
@@ -157,7 +157,7 @@ class Indicadores:
             f = next((x for x in lista if x["nome"] == FERRAMENTA), None)
             if f is None:
                 faltam.append({"app": a["app"], "nome": a["nome"], "velho": True,
-                               "porque": f"{o_app(a, True)} ainda não manda os números (atualize-{o_app(a)[0]})."})
+                               "porque": f"Atualize {o_app(a)} para ver os números {'dela' if o_app(a)[0] == 'a' else 'dele'}."})
             elif A.recurso_ligado([a], f"{a['app']}.{f['so_com']}" if f.get("so_com") else ""):
                 com.append(a)
         return com, faltam

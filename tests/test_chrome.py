@@ -444,7 +444,7 @@ class TestNaTela(unittest.TestCase):
         st, e = self.j("GET", "/api/estado")
         self.assertEqual((e["chrome"]["disponivel"], e["chrome"]["ligado"]), (True, False))
         self.assertEqual(self.j("POST", "/api/chrome/ligar", {}),
-                         (400, {"erro": "O Chrome virtual está desligado em Configurações › Opções › Tela cheia."}))
+                         (400, {"erro": "Ligue o Chrome virtual em Mais › Configurações › Opções › Tela cheia."}))
         self.assertFalse(self.j("GET", "/api/chrome")[1]["rodando"])
         self.assertEqual(self.neko.pedidos, [], "nada chegou no neko")
         # fora do amd64: a opção ligada também não existe

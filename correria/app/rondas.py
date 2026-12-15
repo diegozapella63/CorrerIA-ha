@@ -459,7 +459,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     # 1.117.0 (o dono, às etapas com o que entrou nos apps nesta semana: "Sim, faz"): o Procurar dos benefícios e o O mês fecha do
     # GerencIA (1.161.0 e 1.150.0), o Simular o carrinho do EconomIA e o Apagar várias do ResolvIA
     _e("beneficios_cartoes", "Benefícios", "Benefícios dos cartões", "gerencia", "GerencIA", "gerencia_procurar_beneficios",
-       "Quer que a IA procure os benefícios dos seus cartões?",
+       "Quer que eu procure os benefícios dos seus cartões?",
        depois="Para procurar, use gerencia_procurar_beneficios com grupo cartoes (sem quais, só os cartões que ainda não têm benefício). A "
               "procura roda em segundo plano: o que a IA achar fica em Mais › Benefícios do GerencIA, para conferir."),
     _e("mes_fecha", "O mês fecha", "O mês fecha", "gerencia", "GerencIA", "gerencia_mes_fecha", "O mês do caixa fecha no dia certo?",

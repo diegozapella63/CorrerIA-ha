@@ -1340,7 +1340,7 @@ class PedidosDoPainel(Base):
 
     def test_pedidos_vazio_repetido_e_que_falha(self):
         """Na Tela cheia, a linha de pedido do painel: o pedido vazio não vai; um segundo pedido antes da resposta do
-        primeiro volta com «Espere a resposta de antes.»; o pedido que o servidor recusa volta com o erro; a mensagem dos
+        primeiro volta com «Espere a resposta chegar.»; o pedido que o servidor recusa volta com o erro; a mensagem dos
         fixos sem o que mostrar não quebra nada."""
         self.publicar_app()
         os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
@@ -1368,7 +1368,7 @@ class PedidosDoPainel(Base):
           parent.postMessage({painel: 'pedir', texto: 'liga a luz'}, location.origin);""")
         fr.wait_for_function("() => window.__p.some(p => p.enviando)")
         fr.evaluate("parent.postMessage({painel: 'pedir', texto: 'e a cozinha?'}, location.origin)")
-        fr.wait_for_function("() => window.__p.some(p => p.erro === 'Espere a resposta de antes.')")
+        fr.wait_for_function("() => window.__p.some(p => p.erro === 'Espere a resposta chegar.')")
         self.pg.unroute("**/api/conversa")
         self.pg.route("**/api/conversa", lambda r: r.fulfill(status=500, json={"erro": "A IA não respondeu."}) if r.request.method == "POST" else r.continue_())
         for r in presos:
@@ -1442,7 +1442,7 @@ class RecusasEArquivos(Base):
         with self.pg.expect_file_chooser() as fc:
             self.pg.click('[data-a="ch-anexar"]')
         fc.value.set_files(files=[{"name": "nota.pdf", "mimeType": "application/pdf", "buffer": grande}], timeout=60000)
-        self.viu("O arquivo é grande demais (até 15 MB).")
+        self.viu("O arquivo passa de 15 MB: mande um menor.")
         self.pg.click('[data-a="ch-menu"]')
         with self.pg.expect_file_chooser() as fc:
             self.pg.click('[data-a="ch-anexar"]')
@@ -1456,7 +1456,7 @@ class RecusasEArquivos(Base):
         self.pg.click('[data-a="dados-backup"]')
         self.viu("Recusado: dados/backup.")
         self.pg.set_input_files("#dados-arquivo", files=[{"name": "correria.zip", "mimeType": "application/zip", "buffer": b"x" * (30 * 1024 * 1024 + 10)}], timeout=60000)
-        self.viu("O arquivo é grande demais (até 30 MB).")
+        self.viu("O arquivo passa de 30 MB, o máximo para importar.")
         self.recarregar()
         self.pg.wait_for_selector('.cab-bts [data-a="conversas"]')
         self.pg.click('.cab-bts [data-a="conversas"]')

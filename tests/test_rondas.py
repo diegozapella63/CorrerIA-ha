@@ -1920,7 +1920,7 @@ class TestOpcoes150(Base):
     def test_rondas_desligadas_somem_de_tudo(self):
         S.salvar_config({"rondas_on": False})
         st, r = self.j("/api/ronda", {"acao": "iniciar", "ronda": "casa", "onde": "Sala"})
-        self.assertEqual((st, r["erro"]), (400, "As rondas estão desligadas (Configurações › Opções › Rondas)."))
+        self.assertEqual((st, r["erro"]), (400, "As rondas estão desligadas: ligue em Mais › Configurações › Opções."))
         self.assertEqual(self.fn["rondas"]({}, None), S.RONDAS_DESLIGADAS)
         for nome, args in (("etapas_prontas", {}), ("ver_ronda", {"ronda": "casa"}), ("editar_ronda", {"acao": "apagar", "ronda": "casa"})):
             with self.assertRaisesRegex(ValueError, "As Rondas estão desligadas"):

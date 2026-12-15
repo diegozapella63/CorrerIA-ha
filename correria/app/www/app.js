@@ -548,11 +548,11 @@
         <button class="btn peq out" data-a="mcp-desconectar" data-v="${esc(c.id)}">${ic('unlink', 'ic-s')}Desconectar</button></div>`).join('');
     const w = e.webhook || {};  // 0.15.0: o endereço público e o certificado aqui também (antes: "Escreva o endereço público na aba WhatsApp")
     // 1.14.0: o endereço público do conector é dele (antes era o mesmo campo do webhook, nas duas abas)
-    const publico = `<div class="campo">${rotulo('f-endereco-mcp', 'globe', 'Endereço público do conector')}
+    const publico = `<div class="campo">${rotulo('f-endereco-mcp', 'globe', 'Endereço da casa na internet')}
         <input id="f-endereco-mcp" class="inp" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-f="endereco_mcp" value="${esc(S.form.endereco_mcp != null ? S.form.endereco_mcp : (m.endereco || ''))}" placeholder="https://correria.casa-exemplo.com.br"></div>
       ${caminhoDeFora(e, `Sem certificado: instale o app ${DUCK()} com o Let's Encrypt (as IAs só conectam por https), ou use o túnel da ${NUVEM()}.`, { mcp: true })}`;
     const endereco = m.url ? `<div class="campo">${rotulo('f-mcp', 'plug', 'Endereço do conector')}<div class="copiar"><input id="f-mcp" class="inp" readonly value="${esc(m.url)}"><button class="btn peq out" data-a="copiar" data-v="f-mcp" aria-label="Copiar o endereço do conector">${ic('copy', 'ic-s')}Copiar</button></div></div>
-      ${conexoes ? '' : `<ol class="passos"><li>Toque em <b>Copiar</b>.</li><li>Na IA, em Conectores, adicione um <b>conector personalizado</b> e cole o endereço.</li><li>Ao entrar, abre uma página com um <b>código</b>: aprove aqui o pedido com o mesmo código.</li></ol>`}`
+      ${conexoes ? '' : `<ol class="passos"><li>Toque em <b>Copiar</b>.</li><li>Na IA, em Conectores, adicione um <b>conector personalizado</b> e cole o endereço que termina em <b>/mcp</b>.</li><li>Ao entrar, abre uma página com um <b>código</b>: aprove aqui o pedido com o mesmo código.</li></ol>`}`
       : '';
     // 0.16.3: tudo o que depende do conector (os pedidos, os endereços, os conectados e as Últimas mudanças) fica num
     // quadro recuado logo abaixo de Ligar o conector, dentro do cartão dele
@@ -635,7 +635,7 @@
     return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
       <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório de rondas', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
-      <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, no chat ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
+      <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
 
   /* ---------- 1.107.0: Relatório das rondas (tela + Baixar PDF) */
@@ -699,7 +699,7 @@
       // (Por ronda, Por cômodo, Por pessoa e os da casa) na grade dos Gráficos, em duas colunas no computador (o mosaico)
       const graf = barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda) + barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)
         + (d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : '') + casaRel();
-      corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps no WhatsApp e em qualquer IA com MCP</p>
+      corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps na Conversa, no WhatsApp e em outras IAs</p>
         <h2 class="rel-tit">Relatório de rondas</h2>
         <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)} · ${quando}</p></div></header>
         <section class="card" id="rel-resumo">${cab('gauge', 'Resumo', '', 'Resumo do relatório')}<div class="rel-kpis">
@@ -934,7 +934,7 @@
   /* 1.124.0 (o dono: «Gostei de todas as sugestões, faça todas», aos gráficos que trazem o bom e o ruim): os gráficos da casa,
      no fim dos Gráficos, dos números que cada app manda (a ferramenta indicadores): a Saúde da casa, a Carga por pessoa, O que
      piorou no mês, o Orçamento × realizado e O que acaba em 14 dias. Cada um com a frase do bom ou do ruim (a bolinha na cor do
-     sinal) e o «Abrir o <app>» onde agir; sem os números, o porquê («O InventarIA ainda não manda os números (atualize-o)»). O
+     sinal) e o «Abrir o <app>» onde agir; sem os números, o porquê («Atualize o InventarIA para ver os números dele.»). O
      servidor guarda 10 minutos; a tela lê de novo a cada 5. A Saúde da casa que está nos quadros não aparece duas vezes. */
   const CASA_MS = 300000;
   let casaLendo = false;
@@ -964,7 +964,7 @@
       return `<ul class="cg-orc">${g.linhas.map(x => { const max = Math.max(x.realizado, x.orcamento);
         return `<li class="${x.acima ? 'ruim' : ''}"><span class="cg-on">${esc(x.titulo)}</span><span class="cg-ob" aria-hidden="true"><i style="width:${max ? Math.round((x.realizado / max) * 100) : 0}%"></i><u style="left:${max ? Math.round((x.orcamento / max) * 100) : 0}%"></u></span>
           <small>${esc(x.texto_realizado)} de ${esc(x.texto_orcamento)}${(x.outros || []).map(o => ` · ${esc(o.nome)}: ${esc(o.valor)}`).join('')}</small></li>`; }).join('')}</ul>
-        <p class="cg-leg"><i aria-hidden="true"></i>o que a casa gasta num mês (a média dos 3 últimos)</p>`;
+        <p class="cg-leg"><i aria-hidden="true"></i>a média do gasto da casa nos 3 últimos meses</p>`;
     },
     acaba_14_dias: g => (g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha(x, x.valor, x.sinal === 'ruim' ? 'ruim' : '')).join('')}</ul>` : ''),
   };
@@ -1496,7 +1496,7 @@
         <div class="campo">${rotulo('rd-p-' + i, 'chat', 'Pergunta')}<textarea id="rd-p-${i}" class="inp umalinha" rows="1" maxlength="${E.max.pergunta}" data-rd-p="${i}">${esc(e.pergunta)}</textarea></div>
         ${ed.onde ? `<div class="campo">${rotulo('rd-q-' + i, 'casa', 'Quando perguntar')}<textarea id="rd-q-${i}" class="inp umalinha" rows="1" maxlength="${E.max.quando || 160}" data-rd-q="${i}" placeholder="Sempre">${esc(e.quando || '')}</textarea>
           <small class="dica rd-q-diz" data-rd-diz="${i}">${esc(quandoDiz(e.quando, E.comodos))}</small></div>` : ''}
-        ${av ? `<div class="campo">${rotulo('rd-l-' + i, 'book', 'O que a IA lê')}<textarea id="rd-l-${i}" class="inp" rows="2" maxlength="${E.max.pedido}" data-rd-l="${i}" placeholder="${e.ferramenta ? 'O que contar do que ler' : 'Vazio: como na etapa pronta'}">${esc(e.pedido || '')}</textarea></div>` : ''}</li>`).join('');
+        ${av ? `<div class="campo">${rotulo('rd-l-' + i, 'book', 'O que a IA lê')}<textarea id="rd-l-${i}" class="inp" rows="2" maxlength="${E.max.pedido}" data-rd-l="${i}" placeholder="${e.ferramenta ? 'O que a IA deve contar' : 'Em branco: o mesmo da etapa pronta'}">${esc(e.pedido || '')}</textarea></div>` : ''}</li>`).join('');
     // 1.59.3 (o dono: "sumir com as listas do app que está desativado a integração para não ocupar espaço se ninguém usa"):
     // só as etapas que valem agora (o app ligado e a opção ligada nele)
     const porApp = {};  // um laço, não o Object.groupBy: num WebView antigo ele não existe e a tela ficava em branco
@@ -2060,12 +2060,12 @@
   // da casa com algum app ligado (o das rondas com as Rondas; o do resumo com o Resumo do dia)
   const SENSOR_DIZ = {
     'sensor.correria_certificado': 'os dias até o certificado vencer',
-    'binary_sensor.correria_whatsapp': 'ligado com o WhatsApp conectado, com o nome e o erro',
+    'binary_sensor.correria_whatsapp': 'se o WhatsApp está conectado',
     // 1.138.0: os da casa
-    'sensor.correria_hoje_nos_apps': 'quantas coisas dos apps pedem atenção hoje, com a lista',
-    'sensor.correria_saude_da_casa': 'a nota da casa, de 0 a 100, com o que mais pesa',
-    'sensor.correria_rondas_atrasadas': 'quantas rondas passaram do prazo, com o cômodo e os dias',
-    'sensor.correria_resumo_do_dia': 'a hora do último Resumo do dia, com o texto',
+    'sensor.correria_hoje_nos_apps': 'quantas coisas dos apps pedem atenção hoje',
+    'sensor.correria_saude_da_casa': 'a nota da casa, de 0 a 100',
+    'sensor.correria_rondas_atrasadas': 'quantas rondas passaram do prazo',
+    'sensor.correria_resumo_do_dia': 'a hora do último Resumo do dia',
   };
   function cardSensores(e) {
     const on = !!(e.sensores && e.sensores.ligado);
@@ -2088,7 +2088,7 @@
     ['EconomIA', 'economia-ha', 'receipt', 'Lista de compras com o melhor preço perto de casa.'],
     ['MemorIA', 'memoria-ha', 'book-open', 'Cadernos de anotação que abrem na hora certa.'],
     ['OdisseIA', 'odisseia', 'clapperboard', 'Filmes, séries e jogos: o que ver, jogar e onde.'],
-    ['CorrerIA', 'CorrerIA-ha', 'chat', 'Pergunte e peça a qualquer app, no chat ou no WhatsApp.'],
+    ['CorrerIA', 'CorrerIA-ha', 'chat', 'Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.'],
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
   const linkFora = (href, corpo, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${corpo}</a>`;
@@ -2594,7 +2594,7 @@
     const c = S.ch;
     texto = String(texto || '').trim().slice(0, 2000);
     if (!texto || !S.cheia || !S.e || S.e.ia_on === false) return;
-    if (c.enviando) { contarPedido({ enviando: false, erro: 'Espere a resposta de antes.' }); return; }
+    if (c.enviando) { contarPedido({ enviando: false, erro: 'Espere a resposta chegar.' }); return; }
     c.enviando = true;
     c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto }]);
     const troca = c.troca;
@@ -3142,7 +3142,7 @@
     if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Não achei um microfone neste aparelho.';
     if (n === 'NotReadableError') return 'O microfone está sendo usado por outro app. Feche o outro e tente de novo.';
     if (n === 'NoApi') return window.isSecureContext === false
-      ? 'O microfone só funciona com o Home Assistant aberto por um endereço seguro (https). Neste endereço (http), o celular e o navegador não deixam usar o microfone.'
+      ? 'O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud.'
       : 'Este navegador não deixa usar o microfone aqui.';
     return `Não consegui abrir o microfone (${(err && err.message) || n || 'erro'}).`;
   }
@@ -4623,7 +4623,7 @@
   });
   async function anexarArquivos(fs) {
     for (const f of fs) {
-      if (f.size > 15 * 1024 * 1024) { toast('O arquivo é grande demais (até 15 MB).'); continue; }
+      if (f.size > 15 * 1024 * 1024) { toast('O arquivo passa de 15 MB: mande um menor.'); continue; }
       const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
       // 1.99.0: a foto da galeria vai como a da câmera, com até 1600 px (o app guarda e manda aos outros apps)
       if (!poeAnexo({ nome: f.name || 'Foto', b64: /^image\/(jpeg|png|webp)$/.test(f.type) ? await encolher(b64) : b64 })) break;
@@ -4655,7 +4655,7 @@
       const f = el.files && el.files[0];
       el.value = '';
       if (!f) return;
-      if (f.size > 30 * 1024 * 1024) return toast('O arquivo é grande demais (até 30 MB).');
+      if (f.size > 30 * 1024 * 1024) return toast('O arquivo passa de 30 MB, o máximo para importar.');
       const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
       S.importar = { nome: f.name || 'backup.zip', b64 };
       render();

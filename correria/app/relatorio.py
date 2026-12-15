@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 
 import pdf
 
-O_QUE_E = "os apps no WhatsApp e em qualquer IA com MCP"
+O_QUE_E = "os apps na Conversa, no WhatsApp e em outras IAs"
 # O raio da marca (o mesmo do Sobre e dos relatórios dos outros apps), num quadrado de 24.
 RAIO = [(13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)]
 # os ícones da tela do relatório (os mesmos do app.js), para o PDF ficar igual à tela (o dono: "nos relatórios pdf não tem
@@ -415,7 +415,7 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
             y += 19
         cabe(16)
         doc.retangulo(M + 2, y + 2, 1.6, 9, fundo=ink)
-        doc.texto(M + 10, y + 9.5, "o que a casa gasta num mês (a média dos 3 últimos)", 8.3, cor=muted)
+        doc.texto(M + 10, y + 9.5, "a média do gasto da casa nos 3 últimos meses", 8.3, cor=muted)
         y += 16
 
     def graficos_casa(graficos):

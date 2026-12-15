@@ -556,7 +556,7 @@ class TestConversaTela(Base):
         r = S.conversar({"anexo": {"nome": "x.zip", "b64": "data:application/zip;base64,UEs="}}, pessoa, chave)
         self.assertEqual(r["mensagens"][-1]["texto"], S.NAO_LE)
         with mock.patch.object(S, "MAX_ANEXO", 2):
-            with self.assertRaisesRegex(ValueError, "grande demais"):
+            with self.assertRaisesRegex(ValueError, "passa de 15 MB"):
                 S.conversar({"anexo": {"b64": "data:image/jpeg;base64,/9j/4AAQSkZJRg=="}}, pessoa, chave)
 
     def test_1_101_varios_arquivos_pela_rota(self):

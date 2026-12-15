@@ -261,7 +261,7 @@ class Chrome:
         if not self.disponivel():
             raise ValueError(SO_AMD64)
         if not self.ligado():
-            raise ValueError("O Chrome virtual está desligado em Configurações › Opções › Tela cheia.")
+            raise ValueError("Ligue o Chrome virtual em Mais › Configurações › Opções › Tela cheia.")
         with self.trava:
             self.tocar()
             if self.rodando() or self.ligando:

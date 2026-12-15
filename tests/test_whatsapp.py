@@ -157,7 +157,7 @@ class TestCliente(unittest.TestCase):
         self.assertEqual(self.wa.midia("MIDIA1"), (b"OggS", "audio/ogg"))
         self.assertEqual(self.meta.pedidos[1][2]["Authorization"], "Bearer token-teste-123", "o arquivo só abre com o token")
         self.meta.rotas["/MIDIA2"] = (200, {"url": self.meta.url + "/x", "file_size": W.MAX_MIDIA + 1})
-        with self.assertRaisesRegex(W.ErroWhatsApp, "grande demais"):
+        with self.assertRaisesRegex(W.ErroWhatsApp, "passa de 20 MB"):
             self.wa.midia("MIDIA2")
         self.meta.rotas["/MIDIA3"] = (200, {"mime_type": "image/jpeg"})
         with self.assertRaisesRegex(W.ErroWhatsApp, "A Meta não deu o arquivo."):
@@ -167,7 +167,7 @@ class TestCliente(unittest.TestCase):
             self.wa.midia("MIDIA4")
         with unittest.mock.patch.object(W, "MAX_MIDIA", 2):
             self.meta.rotas["/MIDIA5"] = (200, {"url": self.meta.url + "/arquivo/MIDIA1"})
-            with self.assertRaisesRegex(W.ErroWhatsApp, "grande demais"):
+            with self.assertRaisesRegex(W.ErroWhatsApp, "passa de 20 MB"):
                 self.wa.midia("MIDIA5")
 
     def test_sem_configurar_e_sem_rede(self):

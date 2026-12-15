@@ -322,7 +322,7 @@ class Notebook:
                     self.mudar(access_token="", expira=0)
                     raise ErroNotebook("O Google recusou o acesso: entre com o Google de novo.") from e
                 if e.code == 403 and "WORKSPACE_ACCOUNT_NOT_SUPPORTED" in txt:
-                    raise ErroNotebook("Contas do Google Workspace (de empresa ou escola) ainda não usam a API do Gemini Notebook: entre com uma conta pessoal.") from e
+                    raise ErroNotebook("Conta do Google de empresa ou de escola não funciona com o Gemini Notebook: entre com uma conta pessoal.") from e
                 if e.code == 403:
                     raise ErroNotebook("O Google negou: confira se a API do Gemini Notebook está ativada no projeto do Google Cloud.") from e
                 if e.code == 404 and "account not found" in txt.lower():

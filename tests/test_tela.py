@@ -560,7 +560,7 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.input_value("#f-endereco-mcp"), "https://casa-exemplo.duckdns.org:8443")
         self.assertEqual(self.pg.input_value("#f-mcp"), "https://casa-exemplo.duckdns.org:8443/mcp")
         # 1.14.0: o endereço do conector é dele: o do webhook não muda junto (e o contrário)
-        self.assertEqual(self.texto('label[for="f-endereco-mcp"]'), "Endereço público do conector")
+        self.assertEqual(self.texto('label[for="f-endereco-mcp"]'), "Endereço da casa na internet")
         self.pg.click('.abas [data-v="whatsapp"]')
         self.assertEqual(self.pg.input_value("#f-endereco"), "", "o do webhook é outro campo")
         self.pg.fill("#f-endereco", "outra-casa.duckdns.org:8443")
@@ -574,7 +574,7 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.input_value("#f-endereco-mcp"), "https://casa-exemplo.duckdns.org:8443")
         self.assertEqual(self.pg.input_value("#f-mcp"), "https://casa-exemplo.duckdns.org:8443/mcp")
         self.assertEqual((S.ler_config()["endereco"], S.ler_config()["endereco_mcp"]), ("https://outra-casa.duckdns.org:8443", "https://casa-exemplo.duckdns.org:8443"))
-        self.assertEqual(self.texto("#mcp .passos"), "Toque em Copiar.\nNa IA, em Conectores, adicione um conector personalizado e cole o endereço.\n"
+        self.assertEqual(self.texto("#mcp .passos"), "Toque em Copiar.\nNa IA, em Conectores, adicione um conector personalizado e cole o endereço que termina em /mcp.\n"
                          "Ao entrar, abre uma página com um código: aprove aqui o pedido com o mesmo código.")
         self.assertNotRegex(self.texto("#mcp"), "Claude|Gemini|ChatGPT")
         cli, v, p = self.pedido()
@@ -2669,7 +2669,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector(".rel-cab")
         self.assertEqual(self.texto(".cab-tela h1"), "Relatório de rondas")
         self.assertEqual(self.pg.locator(".rel-cab .app-ic").count(), 1, "o ícone do app")
-        self.assertEqual(self.texto(".rel-app"), "CorrerIA · os apps no WhatsApp e em qualquer IA com MCP")
+        self.assertEqual(self.texto(".rel-app"), "CorrerIA · os apps na Conversa, no WhatsApp e em outras IAs")
         self.assertEqual(self.texto(".rel-tit"), "Relatório de rondas")
         self.assertRegex(self.texto(".rel-meta"), r"^2 rondas feitas · \d\d/\d\d/\d{4} a \d\d/\d\d/\d{4} · \d\d/\d\d/\d{4} às \d\d:\d\d$")
         faixa = self.pg.evaluate("getComputedStyle(document.querySelector('.rel-cab')).borderLeftWidth")
@@ -3359,7 +3359,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual([a.split("\n")[0].replace("Este app · v" + S.VERSAO, "").strip() for a in apps],
                          ["CronologIA", "ResolvIA", "GerencIA", "InventarIA", "EconomIA", "MemorIA", "OdisseIA", "CorrerIA"])
         self.assertEqual(self.texto(".sb-app.aqui .sb-aqui"), "Este app · v" + S.VERSAO)
-        self.assertEqual(self.pg.locator(".sb-app.aqui .mb > span").inner_text().strip(), "Pergunte e peça a qualquer app, no chat ou no WhatsApp.",
+        self.assertEqual(self.pg.locator(".sb-app.aqui .mb > span").inner_text().strip(), "Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.",
                          "0.7.2: o chat com qualquer app, não só o WhatsApp")
         self.assertEqual(self.pg.get_attribute(".sb-app.aqui", "href"), "https://github.com/diegozapella63/CorrerIA-ha")
         self.assertEqual(self.pg.get_attribute(".sb-github", "target"), "_blank")
@@ -5353,7 +5353,7 @@ def _casa_graficos(self):
                      self.pg.evaluate("getComputedStyle(document.querySelector('#cg-saude_da_casa li.ruim .cg-v')).color"), "a bolinha do neutro não é a do ruim")
     self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#cg-saude_da_casa .cg-lin .cg-t b").all_inner_texts()],
                      ["Renda comprometida", "Fim do mês", "Rotinas atrasadas"])
-    self.assertEqual(self.texto("#cg-saude_da_casa .cg-falta"), "O InventarIA ainda não manda os números (atualize-o).")
+    self.assertEqual(self.texto("#cg-saude_da_casa .cg-falta"), "Atualize o InventarIA para ver os números dele.")
     self.assertEqual((self.pg.get_attribute("#cg-saude_da_casa .cg-abrir", "href"), self.texto("#cg-saude_da_casa .cg-abrir")),
                      ("/app/abc_gerencia", "Abrir o GerencIA"))
     self.assertEqual(self.texto("#cg-carga_por_pessoa .cg-frase"), "Ana fez 83% do que foi feito em 30 dias: dá para dividir melhor.")
@@ -5363,7 +5363,7 @@ def _casa_graficos(self):
     self.assertEqual(self.pg.get_attribute("#cg-orcamento_realizado .cg-orc li:first-child", "class"), "ruim")
     self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$ 1.300 de R$ 950")
     self.assertEqual(self.texto("#cg-acaba_14_dias .cg-frase"), "2 coisas acontecem nos próximos 14 dias.")
-    self.assertEqual(self.texto("#cg-acaba_14_dias .cg-falta"), "O InventarIA ainda não manda os números (atualize-o).")
+    self.assertEqual(self.texto("#cg-acaba_14_dias .cg-falta"), "Atualize o InventarIA para ver os números dele.")
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.pg.locator("#cg-saude_da_casa").screenshot(path=_yt_print("correria-casa-saude.png"))
     self.pg.screenshot(path=_yt_print("correria-graficos-casa.png"), full_page=True)
@@ -5387,8 +5387,8 @@ def _casa_sem_numeros(self):
     self.abrir(espera="#cg-graficos_da_casa")
     self.assertEqual(self.pg.locator(".ag-casa").count(), 1)
     self.assertEqual(self.pg.locator("#cg-graficos_da_casa .cg-vazio").all_inner_texts(),
-                     ["A CronologIA ainda não manda os números (atualize-a).", "O GerencIA ainda não manda os números (atualize-o).",
-                      "O InventarIA ainda não manda os números (atualize-o).", "O OdisseIA ainda não manda os números (atualize-o)."])
+                     ["Atualize a CronologIA para ver os números dela.", "Atualize o GerencIA para ver os números dele.",
+                      "Atualize o InventarIA para ver os números dele.", "Atualize o OdisseIA para ver os números dele."])
     self.pg.locator("#cg-graficos_da_casa").screenshot(path=_yt_print("correria-casa-sem-numeros.png"))
     _casa_preparar(self)
     q = S.ler_config()["quadro"]

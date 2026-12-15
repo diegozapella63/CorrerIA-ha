@@ -1,5 +1,23 @@
 # Mudanças
 
+## 1.138.1
+
+- Os textos das telas foram revistos (o dono: «Sim, começa», a revisão completa com a skill de textos):
+  - O app se apresenta como «Pergunte e peça a qualquer app, na **Conversa** ou no WhatsApp», no Mais e no Sobre. O
+    relatório de rondas diz «os apps na Conversa, no WhatsApp e em outras IAs».
+  - Nos Gráficos da casa, quando um app está desatualizado, aparece «Atualize o InventarIA para ver os números dele».
+  - A legenda do gráfico de gastos ficou «a média do gasto da casa nos 3 últimos meses».
+  - O arquivo grande demais diz o limite e o que fazer: «O arquivo passa de 15 MB: mande um menor.»
+  - Na Conversa, quem manda outra mensagem antes da resposta vê «Espere a resposta chegar».
+  - No microfone sem endereço seguro, o aviso ficou mais curto e diz como resolver.
+  - No editor da ronda, o campo «O que a IA lê» diz «Em branco: o mesmo da etapa pronta».
+  - A lista de sensores diz só o que cada um conta.
+  - Os avisos de rondas e do Chrome virtual desligados dizem onde ligar.
+  - A ronda pergunta «Quer que eu procure os benefícios dos seus cartões?».
+- **Conector MCP**: o campo do endereço da casa se chama **Endereço da casa na internet**, para não confundir com o
+  **Endereço do conector**. O passo a passo diz para colar o endereço que termina em **/mcp** (o dono colou o outro no
+  Claude).
+
 ## 1.138.0
 
 - **Sensores no Home Assistant**: quatro sensores novos, com os apps ligados. **Hoje nos apps** conta o que vence hoje e

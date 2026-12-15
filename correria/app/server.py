@@ -3074,7 +3074,7 @@ def _conversar(corpo, pessoa, chave):
         m = re.match(r"^data:([\w.+-]+/[\w.+-]+);base64,", b64)
         t = (m.group(1) if m else str(a.get("tipo") or "")).lower()
         if len(b64) * 3 // 4 > MAX_ANEXO:
-            raise ValueError("O arquivo é grande demais (até 15 MB).")
+            raise ValueError("O arquivo passa de 15 MB: mande um menor.")
         mini = str(a.get("mini") or "")  # 1.26.0: a miniatura que a tela fez (uns 96 px), para ver qual foto foi
         if MINI_RE.match(mini) and len(mini) <= 16000:
             minis.append(mini)
@@ -4732,7 +4732,7 @@ def ronda_passo(corpo, pessoa, chave):
         return {"mensagens": conversa_tela(chave)[-MAX_TELA:], "conversa": conversa_aberta(chave), "ronda": rondas_estado(chave)}
     if acao == "iniciar":
         if not rondas_ligadas():
-            raise ValueError("As rondas estão desligadas (Configurações › Opções › Rondas).")
+            raise ValueError("As rondas estão desligadas: ligue em Mais › Configurações › Opções.")
         rid = str(corpo.get("ronda") or "")
         onde = " ".join(str(corpo.get("onde") or "").split())[:60]
         disp = next((x for x in rondas_disponiveis(pessoa) if x["id"] == rid), None) if FERR.tem() else None

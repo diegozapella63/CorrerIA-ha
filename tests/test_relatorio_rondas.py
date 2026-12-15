@@ -72,7 +72,7 @@ class TestRelatorioRondas(unittest.TestCase):
         self.assertIn("Relatório de rondas", so)
         self.assertIn("Correr", so)
         self.assertIn("IA", so)
-        self.assertIn("· os apps no WhatsApp e em qualquer IA com MCP", so)
+        self.assertIn("· os apps na Conversa, no WhatsApp e em outras IAs", so)
         self.assertIn("90 rondas feitas · 09/11/2026 a 08/12/2026 · 08/12/2026 às 20:00", so)
         self.assertFalse(any("RELATÓRIO DE RONDAS" in s or s == "CorrerIA Code · CorrerIA" for s in so))
         n = so.count("DESENVOLVIMENTO DE SOFTWARES")
@@ -128,7 +128,7 @@ class TestGraficosDaCasaNoPdf(unittest.TestCase):
         import indicadores as I
         apps = [I.limpar(TI.gerencia(), {"app": "gerencia", "nome": "GerencIA"}), I.limpar(TI.cronologia(), {"app": "cronologia", "nome": "CronologIA"}),
                 I.limpar(TI.odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]
-        faltam = [{"app": "inventario", "nome": "InventarIA", "porque": "O InventarIA ainda não manda os números (atualize-o).", "velho": True}]
+        faltam = [{"app": "inventario", "nome": "InventarIA", "porque": "Atualize o InventarIA para ver os números dele.", "velho": True}]
         casa = I.tela({"apps": apps, "faltam": faltam})
         self.assertEqual([g["id"] for g in casa], ["saude_da_casa", "carga_por_pessoa", "o_que_piorou", "orcamento_realizado", "acaba_14_dias"])
         textos, icones, _, _ = self.textos(casa)
@@ -136,12 +136,12 @@ class TestGraficosDaCasaNoPdf(unittest.TestCase):
         cor = dict(textos)
         for t in ("Gráficos da casa", "Saúde da casa", "Carga por pessoa", "O que piorou no mês", "Orçamento × realizado",
                   "O que acontece em 14 dias", "62", "de 100", "Renda comprometida", "Ana", "Beto", "Carla", "Davi", "de 62% para 70%", "Mercado",
-                  "o que a casa gasta num mês (a média dos 3 últimos)", "Caixa negativo"):
+                  "a média do gasto da casa nos 3 últimos meses", "Caixa negativo"):
             self.assertIn(t, so, t)
         self.assertFalse(any("o período e a ronda" in s for s in so), "1.137.0: sem a nota dos gráficos da casa")
         self.assertIn("A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.", " ".join(so))
         self.assertTrue(any(s.startswith("R$ 1.300 de R$ 950") for s in so), "o realizado contra a média")
-        self.assertEqual(so.count("O InventarIA ainda não manda os números (atualize-o)."), 3, "o porquê na Saúde, no O que piorou e no O que acaba")
+        self.assertEqual(so.count("Atualize o InventarIA para ver os números dele."), 3, "o porquê na Saúde, no O que piorou e no O que acaba")
         self.assertEqual(cor["de 62% para 70%"], relatorio.pdf.cor_rgb("#C62828"), "o que piorou em vermelho")
         for ic in ("activity", "users", "trending-up", "wallet", "hourglass"):
             self.assertIn(relatorio.ICONES[ic], icones, ic)
