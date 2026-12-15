@@ -362,12 +362,12 @@ class TestResumoEDescoberta(Base):
 
     def test_o_google_liberou_coisas_novas(self):
         self.assertEqual(self.nb.descobrir(), [])
-        self.assertEqual(self.nb.publico()["aviso_novidade"], "")
+        self.assertNotIn("aviso_novidade", self.nb.publico(), "1.137.0: o recado para quem programa saiu da tela")
         self.g.metodos = sorted(N.CONHECIDOS | {"notebooks.query", "notebooks.sources.delete"})
         self.assertEqual(self.nb.descobrir(), [], "uma vez por dia")
         self.t[0] += 86401
         self.assertEqual(self.nb.descobrir(), ["notebooks.query", "notebooks.sources.delete"])
-        self.assertEqual(self.nb.publico()["aviso_novidade"], N.NOVIDADE)
+        self.assertEqual(self.nb.publico()["novidades"], ["notebooks.query", "notebooks.sources.delete"], "os métodos novos ficam no estado e no registro")
 
     def test_o_guardar_da_conversa(self):
         self.conectar()

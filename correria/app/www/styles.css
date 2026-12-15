@@ -889,10 +889,7 @@ ul.ag-linhas > li.atrasado .ag-l-ic { color: var(--danger); }
 ul.ag-linhas small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.ag-linhas > li.atrasado small { color: var(--danger); }
 /* 1.105.0: o Adicionar de uma linha (as Horas do GerencIA), embaixo do detalhe */
-ul.ag-linhas .ag-l-bt { justify-self: start; margin-top: 6px; padding: 0 18px; }
 .ag-mais { margin: 2px 0 0 56px; color: var(--muted); font-size: 13.5px; }
-.ag-em-dia { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
-#ag-apps > .ag-em-dia:nth-child(2) { margin-top: 0; padding-top: 0; border-top: 0; }
 /* 1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): no computador, o Hoje nos apps na largura toda da
    grade e os apps em duas colunas; a linha em pé no app da esquerda (o sozinho na última linha não tem) e a linha de cima do
    sozinho segue sobre a coluna vazia */
@@ -946,19 +943,37 @@ dl.ag-qd dd .qd-p .ic-s { width: 16px; height: 16px; color: var(--accent-text); 
 .ag-bar { grid-column: 1 / -1; display: block; height: 6px; margin-top: 5px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
 .ag-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .ag-sub { flex: none; color: var(--muted); font-size: 14px; }
-ul.ag-placar { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-ul.ag-placar > li { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-ul.ag-placar .ag-pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ul.ag-placar .ag-bar { grid-column: auto; margin: 0; height: 10px; }
-ul.ag-placar b { font: 600 22px/1 var(--font-d); min-width: 2ch; text-align: right; }
-ul.ag-placar > li.lider .ag-pn { font-weight: 600; }
-/* 1.76.0: o Placar compacto (cabe num quadro menor): as linhas mais baixas e os pontos menores */
-.ag-pag.compacto ul.ag-placar { gap: 6px; }
-.ag-pag.compacto ul.ag-placar > li { gap: 8px; font-size: 14px; }
-.ag-pag.compacto ul.ag-placar .ag-bar { height: 6px; }
-.ag-pag.compacto ul.ag-placar b { font-size: 17px; }
-.ag-pag.compacto .ag-lider { margin-top: 6px; font-size: 13px; }
-.ag-lider, .ag-premio { margin: 12px 0 0; color: var(--text-2); font-size: 14.5px; }
+/* 1.137.0 (o dono: "deixa o placar naquele modelo padrão bonitão"): o placar no desenho do da CronologIA: o duelo de duas
+   pessoas (a inicial, a coroa, os pontos grandes, o cabo de guerra) ou o ranking; a cor de cada um no --c; 1.76.0: o
+   compacto (cabe num quadro menor), as linhas mais baixas */
+.pl-duelo { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-top: 18px; }
+.pl-lado { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.pl-av { position: relative; flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 22%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--text)); font: 700 14px/1 var(--font-d); }
+.pl-av.xl { width: 56px; height: 56px; font-size: 24px; }
+.pl-coroa { position: absolute; top: -15px; left: 50%; display: flex; color: #e8a317; transform: translateX(-50%) rotate(-8deg); }
+.pl-coroa .ic { width: 20px; height: 20px; }
+.pl-nome { max-width: 100%; margin-top: 6px; font-size: 16px; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.pl-lado .pl-pts { font: 700 46px/1 var(--font-d); font-variant-numeric: tabular-nums; }
+.pl-x { padding: 0 6px; color: var(--muted); font: 22px/1 var(--font-d); }
+.pl-cabo { position: relative; height: 10px; margin: 16px 0 0; border-radius: 6px; background: var(--b); overflow: hidden; }
+.pl-cabo > span { position: absolute; inset: 0 auto 0 0; background: var(--a); border-right: 3px solid var(--card); }
+ul.pl-rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+ul.pl-rank > li { display: flex; align-items: center; gap: 10px; }
+.pl-n { width: 18px; flex: none; text-align: center; color: var(--muted); font: 700 16px/1 var(--font-d); }
+.pl-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pl-m b { font-weight: 500; overflow-wrap: anywhere; }
+ul.pl-rank > li.lider .pl-m b { font-weight: 600; }
+.pl-bar { height: 8px; border-radius: 5px; background: var(--card-2); overflow: hidden; }
+.pl-bar i { display: block; height: 100%; border-radius: 5px; background: var(--c); }
+ul.pl-rank .pl-pts { min-width: 40px; text-align: right; font: 700 22px/1 var(--font-d); font-variant-numeric: tabular-nums; }
+.ag-pag.compacto ul.pl-rank { gap: 6px; }
+.ag-pag.compacto ul.pl-rank > li { gap: 8px; font-size: 14px; }
+.ag-pag.compacto .pl-bar { height: 6px; }
+.ag-pag.compacto ul.pl-rank .pl-pts { font-size: 17px; }
+.pl-pe { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 0; color: var(--text-2); font-size: 14.5px; }
+.pl-pe .ic-s { color: #e8a317; }
+.ag-premio { margin: 12px 0 0; color: var(--text-2); font-size: 14.5px; }
 .ag-premio { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .ag-grade { display: grid; gap: 18px; margin-bottom: 18px; }
 .ag-grade > .card { margin: 0; }
@@ -1451,9 +1466,6 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .rel-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
 /* no fim, a marca da CorrerIA Code como no Sobre */
 /* 1.127.0: os gráficos da casa no Relatório: o título do grupo, com o que eles são */
-.rel-casa-nota { display: flex; align-items: flex-start; gap: 8px; margin: 22px 4px 10px; color: var(--muted); font-size: 13px; line-height: 1.4; }
-.rel-casa-nota .ic-s { flex: none; margin-top: 2px; }
-.rel-casa-nota b { display: block; color: var(--text); font-size: 15px; margin-bottom: 2px; }
 .rel-marca { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
 .rel-raio { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 11px; background: var(--accent); color: var(--on-accent); transform: rotate(-8deg); }
 .rel-raio .ic { width: 19px; height: 19px; fill: currentColor; stroke-width: 1.4; }
@@ -1553,8 +1565,6 @@ body.cheia.cab-painel.espera-lugar #yt { visibility: hidden; }
 .yt-tit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yt-cab .bt-icone { width: 40px; height: 40px; flex: none; background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--accent-text); border: 0; }
 .yt-cab .bt-icone.on { background: var(--accent); color: var(--on-accent); }
-.yt-modos:not(:empty) { flex: none; padding: 0 16px 12px; }
-.yt-modos .chips-tempo { margin-top: 0; }
 .yt-tela { flex: 1 1 auto; min-height: 0; position: relative; background: #000; }
 .yt-tela[hidden] { display: none; }
 .yt-tela iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
@@ -1590,7 +1600,7 @@ body.cheia.cab-painel.espera-lugar #yt { visibility: hidden; }
 .yt-carrega .ch-pensando { background: none; padding: 0; }
 .yt-voltar { display: none; }
 body.cheia.cab-painel.yt-on.yt-amplo #yt, body.cheia.cab-painel.yt-on.yt-junto.yt-amplo:not(.recolhida) #yt { left: 0; top: 0; width: 100%; height: 100%; border: 0; border-radius: 0; z-index: 30; background: #000; box-shadow: none; }
-body.yt-amplo .yt-cab, body.yt-amplo .yt-modos { display: none; }
+body.yt-amplo .yt-cab { display: none; }
 body.yt-amplo .yt-voltar {
   display: inline-flex; align-items: center; gap: 8px; position: absolute; top: 16px; left: 16px; z-index: 2; padding: 10px 16px 10px 12px;
   border: 0; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; font: 600 15px/1 var(--font); opacity: .3; transition: opacity .25s; cursor: pointer;

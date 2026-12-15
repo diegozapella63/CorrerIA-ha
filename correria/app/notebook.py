@@ -54,7 +54,6 @@ MAX_ULTIMOS = 30
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 # a regra do InventarIA vale aqui: nunca o IMEI, o número de série nem o telefone
 SENSIVEL_RE = re.compile(r"(imei|n[uú]mero de s[eé]rie|\bserial\b|\bs/?n\b|telefone|celular\s*:|whats(app)?\s*:|\+?55\s?\(?\d{2}\)?\s?9?\d{4}-?\d{4}|\(\d{2}\)\s?9?\d{4}-?\d{4})", re.I)
-NOVIDADE = "O Google liberou coisas novas no Gemini Notebook: peça para ligar a leitura."
 CHEIO = "O notebook está cheio: apague fontes antigas em notebook.google.com ou crie um notebook novo."
 
 
@@ -195,7 +194,7 @@ class Notebook:
                 "fontes": usadas, "cheio": bool(cheio_em), "cheio_em": cheio_em,
                 "enviar": {k: self.enviar_on(k, d) for k in ("resumo", "guardar", "pasta")},
                 "ultimos": (d.get("ultimos") or [])[:10], "erro": d.get("erro") or "",
-                "novidades": sorted(d.get("novidades") or []), "aviso_novidade": NOVIDADE if d.get("novidades") else ""}
+                "novidades": sorted(d.get("novidades") or [])}  # 1.137.0: os métodos novos só no registro (era um recado para quem programa)
 
     # ---- o login
     def salvar_cliente(self, client_id, client_secret):

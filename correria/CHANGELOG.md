@@ -1,10 +1,34 @@
 # Mudanças
 
+## 1.137.0
+
+- **Relatório de rondas** no computador: os gráficos (por ronda, por cômodo, por pessoa e os da casa) ficam em duas
+  colunas, como nos Gráficos. Saiu a nota «Gráficos da casa» que ficava em cima deles, também no PDF.
+- **Gráficos**:
+  - **O que acaba em 14 dias** virou **O que acontece em 14 dias**: compromissos, lembretes e contas que se repetem
+    não acabam.
+  - **O que piorou no mês** não conta mais a MemorIA, que é feita para mexer pouco.
+  - **Hoje nos apps** só mostra: saíram o botão **Adicionar** das linhas e a linha «Em dia».
+  - O **Placar** tem o desenho do placar da CronologIA: as iniciais, a coroa em quem está na frente, os pontos grandes
+    e a barra entre os dois. Com mais de duas pessoas, cada uma numa linha, em ordem.
+- **YouTube** na Tela cheia: o **Chrome virtual** é um botão no alto, ao lado da lupa, do alfinete e do Ampliar. O X
+  virou o mesmo botão de recolher da Conversa.
+- **Uso da IA**: **chamada** virou **pedido** e **cota** virou **limite** («Hoje: 2 pedidos, 1 recusado pelo limite»,
+  **Últimos pedidos**), como nos outros apps. O tamanho do pedido diz só quanto cada pergunta gasta, em média.
+- **Claude API** e **Gemini API** são os novos nomes de «Claude direto» e «Gemini direto», no **Quem responde** e no
+  Uso da IA.
+- **Chrome virtual**: nos computadores em que ele não funciona, a linha some das Opções.
+- **Testar no meu celular** apagado: o motivo aparece embaixo do botão, também no celular.
+- **Verificar de novo** (IA e Falar): o aviso diz o resultado, como **Pronta para conversar**.
+- **Textos mais curtos** nas Configurações: a Memória da IA, o Falar, o Uso da IA, os Sensores, o YouTube, o Conector
+  MCP, o Webhook, as Versões anteriores, o Começar do zero, as Rondas e os passos do Claude, do Gemini e do Gemini
+  Notebook. Saíram a frase sobre os servidores do Google e o aviso de novidades do Gemini Notebook.
+
 ## 1.136.0
 
 - **Chrome virtual** na Tela cheia: ocupa o lugar inteiro, sem as faixas pretas. A tela dele fica no formato do lugar
-  (em pé ao lado do painel, deitada no **Ampliar**) e muda junto quando o lugar muda. A barra do neko no alto saiu, e o
-  Chrome não pergunta mais «Restaurar páginas?» depois de desligar sozinho.
+  (em pé ao lado do painel, deitada no **Ampliar**) e muda junto quando o lugar muda. A barra de cima do Chrome virtual
+  saiu, e ele não pergunta mais «Restaurar páginas?» depois de desligar sozinho.
 - **F3**: aperte de novo e a Conversa fecha. Na Tela cheia, a coluna recolhe; fora dela, volta para a tela onde você estava.
 
 ## 1.135.0

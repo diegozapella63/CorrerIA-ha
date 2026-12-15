@@ -34,7 +34,6 @@ ICONES = {
 # 1.127.0: o ícone de cada gráfico da casa (o CASA_IC do app.js)
 CASA_IC = {"saude_da_casa": "activity", "carga_por_pessoa": "users", "o_que_piorou": "trending-up", "orcamento_realizado": "wallet",
            "acaba_14_dias": "hourglass"}
-CASA_NOTA = "Os números de agora de cada app: o período e a ronda não mudam estes gráficos."
 
 
 def anel_svg(feitos, total):
@@ -423,10 +422,7 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         nonlocal y
         if not graficos:
             return
-        secao("Gráficos da casa", "gauge")
-        cabe(16)
-        doc.texto(M, y + 6, CASA_NOTA, 8.8, cor=muted)
-        y += 18
+        secao("Gráficos da casa", "gauge")  # 1.137.0: sem a nota de baixo (o dono: "trirar esse texto perdido")
         for g in graficos:
             cabe(64)
             doc.icone_quadro(M, y, 17, ICONES[CASA_IC.get(g["id"], "gauge")], T, claro)

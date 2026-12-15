@@ -105,6 +105,7 @@
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
     gauge: '<path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
+    coroa: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
     trofeu: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
     colunas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>',
     calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
@@ -352,7 +353,7 @@
     else out.push(`<div class="status">Certificado ${w.cert_nome ? 'de ' + esc(w.cert_nome) : esc(w.certificado)} · porta ${w.porta}</div>`);
     let u = null;
     try { u = end ? new URL(end) : null; } catch (_) { u = null; }
-    if (u && !u.port && Number(w.porta) !== 443) out.push(`<div class="status manual" data-porta><span>Sem <b>:${w.porta}</b> no fim do endereço, só chega aqui se o roteador mandar a porta 443 para a ${w.porta}.</span></div>`);
+    if (u && !u.port && Number(w.porta) !== 443) out.push(`<div class="status manual" data-porta><span>No roteador, mande a porta 443 para a ${w.porta}: o endereço não tem o <b>:${w.porta}</b> no fim.</span></div>`);
     // 1.13.0: o Claude (e outras IAs) só conectam na porta 443: com outra porta no endereço, o conector não abre
     if (mcp && u && u.port && u.port !== '443') out.push(`<div class="status erro" data-porta><span><b>As IAs só conectam na porta 443</b> · Tire o :${esc(u.port)} do endereço e, no roteador, mande a 443 para a ${w.porta} (ou use o túnel da ${NUVEM()}).</span></div>`);
     if (end && w.https) out.push(!f.em ? `<div class="status manual" data-fora><span><b>Nenhuma conexão de fora desde que o app abriu</b> · Pelo 5G, abra o endereço do conector.</span></div>`
@@ -368,7 +369,7 @@
       : w.verificado_em ? `<div class="status">A Meta confirmou o endereço ${quando(w.verificado_em)}.</div>`
         : '<div class="status manual">A Meta ainda não chamou.</div>';
     return `<section class="card" id="webhook">${cab('link', 'Webhook na Meta')}
-      <p class="lead">O endereço pelo qual a ${site(META, 'Meta')} entrega as mensagens, como o do ${DUCK()}. No roteador, a porta ${w.porta} vai para o Home Assistant.</p>
+      <p class="lead">O endereço que recebe as mensagens da ${site(META, 'Meta')}, como o do ${DUCK()}. No roteador, mande a porta ${w.porta} para o Home Assistant.</p>
       <div class="campo">${rotulo('f-endereco', 'globe', 'Endereço público')}
         <input id="f-endereco" class="inp" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-f="endereco" value="${esc(S.form.endereco != null ? S.form.endereco : c.endereco)}" placeholder="https://casa-exemplo.duckdns.org:${w.porta}"></div>
       ${c.webhook ? `<ol class="passos"><li>Na ${site(META, 'Meta')}, em WhatsApp › Configuração › <b>Webhook</b>, toque em Editar.</li><li>Cole a <b>URL de retorno</b> e o <b>Token de verificação</b> abaixo e toque em Verificar e salvar.</li><li>Em Campos do webhook, assine <b>messages</b>.</li></ol>
@@ -443,7 +444,7 @@
     const on = e.ia_on !== false;
     // 1.108.0 (o dono: "não seria melhor explicar os benefícios de ativar as opções?… parece que elas se justificam"): cada
     // frase embaixo de uma chave diz o que a pessoa ganha ao ligar, como no ResolvIA
-    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas. O conector MCP e a Tela cheia funcionam sem ela.</span></div>
+    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
     return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}${selQuem}${swSentido}
@@ -461,18 +462,18 @@
      recolhidos com ela), o modelo numa caixa de seleção e a nota do provedor. E Chaves para os apps: a chave «Os apps podem
      usar estas chaves», os limites de cada app e quem usou. */
   const CH = {
-    gemini: { nome: 'Gemini', ic: 'sparkles', lead: 'Com a chave, o Gemini pode responder na Conversa. Os outros apps também o usam por aqui, para pesquisar na internet e achar parecidos.',
+    gemini: { nome: 'Gemini', ic: 'sparkles', lead: 'Com a chave, o Gemini pode responder na Conversa.',
       nota: '',
       passos: () => `<div class="yt-saiba"><ol>
         <li>Entre no ${site('https://aistudio.google.com/apikey', 'Google AI Studio')} com a sua conta do Google.</li>
         <li>Toque em <b>Criar chave de API</b> e escolha um projeto (ou crie um).</li>
-        <li>Para o Google não usar os textos e a pesquisa na internet funcionar, ligue o faturamento do projeto em ${site('https://aistudio.google.com/billing', 'Billing')}.</li>
+        <li>Ligue o faturamento do projeto em ${site('https://aistudio.google.com/billing', 'Billing')}: sem ele, a pesquisa na internet não funciona.</li>
         <li>Copie a chave (começa com AIza), cole aqui e toque em <b>Salvar e testar</b>.</li></ol></div>` },
-    claude: { nome: 'Claude', ic: 'spark', lead: 'Com a chave, o Claude pode responder na Conversa. Os outros apps também o usam por aqui.',
+    claude: { nome: 'Claude', ic: 'spark', lead: 'Com a chave, o Claude pode responder na Conversa.',
       nota: '',
       passos: () => `<div class="yt-saiba"><ol>
-        <li>Entre no ${site('https://platform.claude.com/', 'Claude Console')} (a conta é separada da do claude.ai).</li>
-        <li>Em ${site('https://platform.claude.com/settings/billing', 'Billing')}, ponha créditos; em ${site('https://platform.claude.com/settings/limits', 'Limits')}, um limite de gasto por mês.</li>
+        <li>Entre no ${site('https://platform.claude.com/', 'Claude Console')}.</li>
+        <li>Em ${site('https://platform.claude.com/settings/billing', 'Billing')}, ponha créditos.</li>
         <li>Em ${site('https://platform.claude.com/settings/keys', 'API Keys')}, toque em <b>Create Key</b>.</li>
         <li>Copie a chave (começa com sk-ant-), cole aqui e toque em <b>Salvar e testar</b>.</li></ol></div>` },
   };
@@ -514,7 +515,7 @@
     const wa = (e.config || {}).whatsapp && f.pronta && w.pronta === false ? `<div class="status manual"><span><b>Áudios do WhatsApp</b> · ${esc(w.motivo || '')}</span></div>` : '';
     const auto = f.automatico ? `: ${esc(f.automatico)}` : '';
     return `<section class="card" id="falar">${cab('mic', 'Falar')}
-      <p class="lead">Quem transforma a fala em texto, no microfone da Conversa e nos áudios do WhatsApp. Não muda o assistente de voz do Home Assistant.</p>
+      <p class="lead">Quem transforma a fala em texto, no microfone da Conversa e nos áudios do WhatsApp.</p>
       <div class="status ${st[0]}"><span><b>${st[1]}</b>${st[2] ? ` · ${st[2]}` : ''}</span></div>${wa}
       ${ops.length ? `<div class="campo">${rotulo('f-fala', 'mic', 'Fala para texto')}<select id="f-fala" class="inp" data-fala aria-label="Fala para texto">
         <option value=""${escolha ? '' : ' selected'}>Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
@@ -567,7 +568,7 @@
     const mudancas = `<details class="uso-ult mudancas" id="mudancas"${S.mudAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas mudanças (${R.length})</summary>
       ${listaMsgs(R, 'Nenhuma mudança ainda.')}${R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="mcp">${ic('trash', 'ic-s')}Limpar</button>` : ''}</details>`;
     return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
-      <p class="lead">${lead} O endereço, como o do ${DUCK()}, tem que abrir de fora na porta 443: no roteador, a 443 vai para a ${w.porta}, ou pelo túnel da ${NUVEM()}.</p>${sw}
+      <p class="lead">${lead} O endereço, como o do ${DUCK()}, precisa abrir de fora, na porta 443. No roteador, mande a 443 para a ${w.porta}, ou ligue o túnel da ${NUVEM()}.</p>${sw}
       <div class="sub-op"><div class="sub-box">${pedidos}${publico}${tunel}${endereco}
         ${conexoes ? `<div class="lbl">${ic('users', 'ic-s')}Conectados</div>${conexoes}` : ''}
         ${mudancas}</div></div>
@@ -658,7 +659,8 @@
   /* 1.127.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): os gráficos da casa também no Relatório (e no PDF),
      os mesmos dos Gráficos (a mesma leitura, api/casa/graficos, guardada 10 minutos), os cinco, depois do Por pessoa; são os
      números de agora, e o período e a ronda não mudam eles */
-  const casaRel = () => ((S.casaG || []).length ? `<p class="rel-casa-nota" id="rel-casa">${ic('gauge', 'ic-s')}<span><b>Gráficos da casa</b>Os números de agora de cada app: o período e a ronda não mudam estes gráficos.</span></p>${S.casaG.map(cardCasaG).join('')}` : '');
+  // 1.137.0 (o dono, com o print: "trirar esse texto perdido aqui"): sem a nota «Gráficos da casa» em cima
+  const casaRel = () => (S.casaG || []).map(cardCasaG).join('');
   function telaRelatorio() {
     if (S.casaG === undefined && S.e && S.e.apps.length) { S.casaG = null; carregarCasa(); }
     const d = S.rel.dados, opcoes = (d && d.opcoes) || [], qs = relatorioQuery();
@@ -688,6 +690,10 @@
       const agora = new Date(), dd = n => String(n).padStart(2, '0');
       const quando = `${dd(agora.getDate())}/${dd(agora.getMonth() + 1)}/${agora.getFullYear()} às ${dd(agora.getHours())}:${dd(agora.getMinutes())}`;
       const contagem = `${r.feitas} ${r.feitas === 1 ? 'ronda feita' : 'rondas feitas'}`;
+      // 1.137.0 (o dono, com o print do Relatório: "não está otimizado para 2 colunas igual os outros apps"): os gráficos
+      // (Por ronda, Por cômodo, Por pessoa e os da casa) na grade dos Gráficos, em duas colunas no computador (o mosaico)
+      const graf = barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda) + barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)
+        + (d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : '') + casaRel();
       corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps no WhatsApp e em qualquer IA com MCP</p>
         <h2 class="rel-tit">Relatório de rondas</h2>
         <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)} · ${quando}</p></div></header>
@@ -698,10 +704,7 @@
           <div class="rel-kpi"><span class="rel-kpi-ic">${ic('casa', 'ic-s')}</span><span>Cômodos</span><b>${r.comodos}</b><small>checados no período</small></div>
         </div></section>
         ${d.atrasadas.length ? `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} dias</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>` : ''}
-        ${barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda)}
-        ${barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)}
-        ${d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : ''}
-        ${casaRel()}
+        ${graf ? `<div class="ag-grade" id="rel-graficos">${graf}</div>` : ''}
         ${!relHist() ? '' : d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
         <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
       // cada bloco do relatório de antes (o cabeçalho, os cartões e a marca, filhos do #app) com o .lendo e o aria-busy
@@ -734,31 +737,44 @@
     lista: 'list-checks', compras: 'cart', repor: 'refresh', consumivel: 'package', garantia: 'shield', fatura: 'mail', aviso: 'alert',
     beneficio: 'gift', oportunidade: 'chart', saldo: 'wallet', bloco: 'book-open', serie: 'tv', filme: 'clapperboard', jogo: 'gamepad', livro: 'book',
     horas: 'clock' };
-  /* 1.105.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): a linha com o novo (o tipo
-     de um cadastro do Adicionar daquele app) ganha o Adicionar, que abre a janela do próprio app (adNovo, sem voltar ao menu) */
-  function botaoLinha(a, l) {
-    const A = l.novo && adApps(S.e).find(x => x.app === a.app), n = A && adPode(A) && A.novos.find(x => x.tipo === l.novo);
-    return n ? `<button class="btn nova ag-l-bt" data-a="ad-novo" data-v="${esc(a.app)}:${esc(n.tipo)}" data-solo="1" aria-label="Adicionar ${esc(n.nome.toLowerCase())} no ${esc(a.nome)}">${ic('plus')}Adicionar</button>` : '';
-  }
+  /* 1.137.0 (o dono, com o print do Adicionar nas Horas de dezembro: "gráfico só deve mostrar e não dar opção de alterar
+     algo"): a linha do Hoje nos apps sem o Adicionar da 1.105.0, e sem o Em dia (o dono: "pode tirar essa info daqui") */
   function cardHojeApps(A) {
     const app = a => `<div class="ag-app" data-app="${esc(a.app)}"><div class="ag-app-h"><span class="rot-ic">${ic(icApp(a.app))}</span><b>${marcaNome(a.nome)}</b>
         ${a.abrir ? `<a class="ag-abrir" data-a="abrir-app" href="${esc(a.abrir)}" target="_top">Abrir${ic('chev', 'ic-s')}</a>` : ''}</div>
-      <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-l-ic" aria-hidden="true">${ic(TIPO_IC[l.tipo] || icApp(a.app))}</span><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}${botaoLinha(a, l)}</li>`).join('')}</ul>
+      <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-l-ic" aria-hidden="true">${ic(TIPO_IC[l.tipo] || icApp(a.app))}</span><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}</li>`).join('')}</ul>
       ${a.total > a.linhas.length ? `<p class="ag-mais">e mais ${a.total - a.linhas.length}</p>` : ''}</div>`;
     // 1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): os apps na .ag-apps-cols (.duas com dois
     // ou mais), que o CSS põe em duas colunas no computador
     return `<section class="card" id="ag-apps">${cab('layers', 'Hoje nos apps')}
-      ${A.apps.length ? `<div class="ag-apps-cols${A.apps.length > 1 ? ' duas' : ''}">${A.apps.map(app).join('')}</div>` : ''}
-      ${A.em_dia.length ? `<p class="ag-em-dia">${ic('check', 'ic-s')}Em dia: ${A.em_dia.map(esc).join(', ')}.</p>` : ''}</section>`;
+      <div class="ag-apps-cols${A.apps.length > 1 ? ' duas' : ''}">${A.apps.map(app).join('')}</div></section>`;
   }
+  /* 1.137.0 (o dono: "nos gráficos do correria deixa o placar naquele modelo padrão bonitão"): o desenho do placar da
+     CronologIA (o _renderPlacarNow): com duas pessoas, o duelo (a inicial na bolinha, a coroa em quem está na frente, os pontos
+     grandes e a barra de cabo de guerra); com mais, o ranking; embaixo, quem está na frente e por quantos pontos. As cores são
+     as do CorrerIA, uma por pessoa, na ordem da CronologIA. 1.76.0: o compacto (o dono: "para se eu quiser usar em um quadro
+     menor, ele caber"): o ranking, sem a linha de baixo nem o prêmio */
+  const COR_PESSOA = ['var(--accent)', '#5b8def', '#3fbf8f', '#b07cf0', '#e86f9a', '#4fb3d9', '#d9a441', '#8a94a2'];
   function cardPlacarAgora(p) {
-    const P = p.placar, max = Math.max(0, ...P.pessoas.map(x => x.pontos));
-    const lider = P.lider === 'empate' ? 'Empate' : /^ningu/i.test(P.lider) ? 'Ninguém pontuou ainda' : P.lider ? `Na frente: ${esc(P.lider)}` : '';
-    // 1.76.0: compacto (o dono: "para se eu quiser usar em um quadro menor, ele caber"): as linhas mais baixas, sem o prêmio
-    const comp = p.tamanho === 'compacto';
+    const P = p.placar, comp = p.tamanho === 'compacto', cor = i => COR_PESSOA[i % COR_PESSOA.length];
+    const gente = P.pessoas.map((x, i) => ({ ...x, i })), ord = [...gente].sort((a, b) => b.pontos - a.pontos);
+    const lider = /^(empate|ningu)/i.test(P.lider || '') ? '' : P.lider || '';
+    const av = (x, grande) => `<span class="pl-av${grande ? ' xl' : ''}" aria-hidden="true">${esc((x.nome.trim()[0] || '?').toUpperCase())}${grande && x.nome === lider ? `<span class="pl-coroa">${ic('coroa')}</span>` : ''}</span>`;
+    let corpo;
+    if (!comp && gente.length === 2) {
+      const [a, b] = gente, lo = Math.min(0, a.pontos, b.pontos), vao = a.pontos - lo + (b.pontos - lo), parte = vao ? (a.pontos - lo) / vao : 0.5;
+      const lado = x => `<div class="pl-lado${x.nome === lider ? ' lider' : ''}" style="--c:${cor(x.i)}">${av(x, true)}<b class="pl-nome">${esc(x.nome)}</b><span class="pl-pts">${esc(String(x.pontos))}</span></div>`;
+      corpo = `<div class="pl-duelo">${lado(a)}<span class="pl-x" aria-hidden="true">×</span>${lado(b)}</div>
+        <div class="pl-cabo" style="--a:${cor(0)};--b:${cor(1)}" role="img" aria-label="${esc(a.nome)} ${a.pontos} pontos, ${esc(b.nome)} ${b.pontos} pontos"><span style="width:${(parte * 100).toFixed(1)}%"></span></div>`;
+    } else {
+      const max = Math.max(1, ...gente.map(x => x.pontos));
+      corpo = `<ul class="pl-rank">${ord.map((x, n) => `<li${x.nome === lider ? ' class="lider"' : ''} style="--c:${cor(x.i)}"><span class="pl-n">${n + 1}</span>${av(x)}<span class="pl-m"><b>${esc(x.nome)}</b><span class="pl-bar" aria-hidden="true"><i style="width:${Math.max(0, (x.pontos / max) * 100).toFixed(1)}%"></i></span></span><span class="pl-pts">${esc(String(x.pontos))}</span></li>`).join('')}</ul>`;
+    }
+    const dif = ord[1] ? ord[0].pontos - ord[1].pontos : 0;
+    const pe = comp ? '' : lider ? `${ic('coroa', 'ic-s')}<span><b>${esc(lider)}</b> na frente${dif > 0 ? ` por ${dif} ${dif === 1 ? 'ponto' : 'pontos'}` : ''}</span>`
+      : /^empate/i.test(P.lider || '') ? '<span>Empatados</span>' : /^ningu/i.test(P.lider || '') ? '<span>Ninguém pontuou ainda</span>' : '';
     return `<section class="card ag-pag${comp ? ' compacto' : ''}" id="ag-${esc(p.id)}">${cab('trofeu', esc(p.titulo), P.periodo ? `<small class="ag-sub">${esc(P.periodo)}</small>` : '')}
-      <ul class="ag-placar">${P.pessoas.map(x => `<li${P.lider === x.nome ? ' class="lider"' : ''}><span class="ag-pn">${esc(x.nome)}</span>${barra(x.pontos, max) || '<span class="ag-bar"></span>'}<b>${esc(String(x.pontos))}</b></li>`).join('')}</ul>
-      ${lider ? `<p class="ag-lider">${lider}</p>` : ''}${P.premio && !comp ? `<p class="ag-premio">${ic('trofeu', 'ic-s')}${esc(P.premio)}</p>` : ''}</section>`;
+      ${corpo}${pe ? `<p class="pl-pe">${pe}</p>` : ''}${P.premio && !comp ? `<p class="ag-premio">${ic('trofeu', 'ic-s')}${esc(P.premio)}</p>` : ''}</section>`;
   }
   // 1.53.0 (o dono: "deixa com cara de previsão do tempo mesmo"): a condição do Home Assistant vira o ícone; de noite, o
   // céu limpo é a lua
@@ -966,7 +982,7 @@
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
-    const base = (A.apps.length || A.em_dia.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
+    const base = (A.apps.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
     // 1.124.0: os gráficos da casa, no fim; só os porquês (nenhum gráfico com números) não tiram o caminho para os Quadros
     const cards = base + (e.apps.length && (base || (S.casaG || []).some(g => !g.vazio)) ? cardsCasa(A) : '');
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1078,7 +1094,7 @@
           : `<div class="dados-acoes"><button class="btn out" data-a="dados-escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}
         <input type="file" id="dados-arquivo" accept=".zip,application/zip" hidden></section>
       <section class="card" id="versoes">${cab('archive-restore', 'Versões anteriores')}
-        <p class="lead">Uma cópia do CorrerIA a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.</p>
+        <p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
         <div class="dados-acoes"><button class="btn out" data-a="janela" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div></section>
       <section class="card" id="onde">${cab('database', 'Onde ficam os dados')}
         <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
@@ -1086,7 +1102,7 @@
           <li><code>mcp.json</code>: as IAs conectadas, com os tokens só em código.</li><li><code>rondas.json</code> e <code>uso_ia.json</code>: as rondas e o Uso da IA.</li></ul>
         <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
       <section class="card" id="zerar">${cab('trash', 'Começar do zero')}
-        <p class="lead">Apaga tudo, menos as configurações e as IAs conectadas: as conversas, as rondas feitas e as que você criou ou mudou e o Uso da IA. Uma cópia fica em Versões anteriores.</p>
+        <p class="lead">Apaga as conversas, as rondas feitas, as que você criou ou mudou e o Uso da IA. As configurações e as IAs conectadas ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
         ${S.confirma === 'zerar' ? confirma('dados-zerar', 'Apagar tudo, menos as configurações?', 'trash', 'Apagar tudo')
           : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}</section>`;
   }
@@ -1263,9 +1279,9 @@
   /* ---------- Configurações › Integrações › Uso da IA: as chamadas da IA do WhatsApp e da conversa da tela (tokens estimados), no
      padrão dos outros apps (0.15.0): Hoje, 7 dias e Este mês; uma barra por dia (tocar mostra o dia); os tipos; Últimas chamadas recolhidas */
   const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo',
-    'conversa:claude': 'Conversa (Claude direto)', 'whatsapp:claude': 'WhatsApp (Claude direto)',  // 1.132.0
-    'conversa:gemini': 'Conversa (Gemini direto)', 'whatsapp:gemini': 'WhatsApp (Gemini direto)',  // 1.133.0
-    'pesquisa:gemini': 'Pesquisa na internet (Gemini direto)', 'resumo:claude': 'Resumo (Claude direto)', 'resumo:gemini': 'Resumo (Gemini direto)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
+    'conversa:claude': 'Conversa (Claude API)', 'whatsapp:claude': 'WhatsApp (Claude API)',  // 1.132.0
+    'conversa:gemini': 'Conversa (Gemini API)', 'whatsapp:gemini': 'WhatsApp (Gemini API)',  // 1.133.0
+    'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'resumo:claude': 'Resumo (Claude API)', 'resumo:gemini': 'Resumo (Gemini API)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
   // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
   function nomeUso(k) {
@@ -1279,15 +1295,15 @@
   function custoUso(c, mil) {
     if (!c || !(c.tipos || []).length) return '';
     const usd = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
-    return `<p class="uso-nota">Custo estimado das chamadas diretas ao Claude e ao Gemini: hoje <b>${usd(c.hoje)}</b> · 7 dias <b>${usd(c.semana)}</b> · este mês <b>${usd(c.mes)}</b> (preços de ${esc(c.precos_de || '')}).</p>
+    return `<p class="uso-nota">Custo estimado do Claude API e do Gemini API: hoje <b>${usd(c.hoje)}</b> · 7 dias <b>${usd(c.semana)}</b> · este mês <b>${usd(c.mes)}</b> (preços de ${esc(c.precos_de || '')}).</p>
       <ul class="uso-tipos" aria-label="Custo neste mês">${c.tipos.map(t => `<li>${esc(nomeUso(t.tipo))} <b>${usd(t.usd)}</b> · ${mil((t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0))} tokens${t.buscas ? ` · ${t.buscas} ${t.buscas === 1 ? 'busca' : 'buscas'}` : ''}</li>`).join('')}</ul>`;
   }
-  const RES_USO = { cota: 'sem cota', formato: 'resposta fora do formato', erro: 'erro' };
+  const RES_USO = { cota: 'recusado pelo limite', formato: 'resposta fora do formato', erro: 'erro' };
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  const chamadas = n => `${n} ${n === 1 ? 'chamada' : 'chamadas'}`;
+  const chamadas = n => `${n} ${n === 1 ? 'pedido' : 'pedidos'}`;  // 1.137.0: «chamada» vira «pedido»
   // 1.14.0: onde ver o consumo e o saldo de cada IA em uso (a de conversar e a de pesquisar), como nos outros apps
   const PROVEDORES = [
-    [/google|gemini/, () => `Gemini: consumo e cota no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
+    [/google|gemini/, () => `Gemini: o consumo e o limite ficam no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage; o saldo, em Billing.`],
     [/openai|chatgpt|gpt/, () => `OpenAI: consumo e custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
     [/anthropic|claude/, () => `Claude: consumo e custo no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo dos créditos, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
   ];
@@ -1299,21 +1315,21 @@
       const todos = new Set(L.flatMap(x => acha(`${x.id} ${x.nome}`)));
       if (todos.size === 1) achados = [...todos];
     }
-    return achados.length ? achados.map(([, nota]) => `<p class="uso-nota">${nota()}</p>`).join('') : '<p class="uso-nota">O consumo exato fica no painel do provedor da IA.</p>';
+    return achados.length ? achados.map(([, nota]) => `<p class="uso-nota">${nota()}</p>`).join('') : '';  // 1.137.0 (T5): sem a nota que não diz onde
   }
 
   function cardUso(e) {
     const u = e.uso_ia;
     if (!u || !u.hoje || !(u.dias || []).length) return '';
     const mil = n => n >= 1000 ? `${String(Math.round(n / 100) / 10).replace('.', ',')} mil` : String(Math.round(n || 0));
-    const sub = t => t.cota ? `<span class="s alerta">${t.cota} ${t.cota > 1 ? 'vezes' : 'vez'} sem cota</span>` : t.erros ? `<span class="s alerta">${t.erros} com erro</span>` : `<span class="s">≈ ${mil(t.tokens)} tokens</span>`;
+    const sub = t => t.cota ? `<span class="s alerta">${t.cota} ${t.cota > 1 ? 'recusados' : 'recusado'} pelo limite</span>` : t.erros ? `<span class="s alerta">${t.erros} com erro</span>` : `<span class="s">≈ ${mil(t.tokens)} tokens</span>`;
     const tile = (k, t) => `<div class="uso-t"><span class="k">${k}</span><b>${t.chamadas || 0}</b>${sub(t)}</div>`;
     const max = Math.max(1, ...u.dias.map(d => d.chamadas || 0));
     const hoje = u.dias[u.dias.length - 1].dia;
     if (!S.usoDia || !u.dias.some(d => d.dia === S.usoDia)) S.usoDia = hoje;
     const nomeDia = d => d === hoje ? 'hoje' : SEM[new Date(d + 'T12:00:00').getDay()];
     const diaLongo = d => d === hoje ? 'Hoje' : `${nomeDia(d)[0].toUpperCase() + nomeDia(d).slice(1)}, ${d.slice(8, 10)}/${d.slice(5, 7)}`;
-    const resto = d => `${d.erros ? `, ${d.erros} com erro` : ''}${d.cota ? `, ${d.cota} sem cota` : ''}`;
+    const resto = d => `${d.erros ? `, ${d.erros} com erro` : ''}${d.cota ? `, ${d.cota} ${d.cota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}`;
     const barras = u.dias.map(d => {
       const lab = `${diaLongo(d.dia)}: ${chamadas(d.chamadas || 0)}${resto(d)}`;
       return `<button class="uso-bar" data-a="uso-dia" data-v="${esc(d.dia)}" aria-pressed="${d.dia === S.usoDia}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${d.chamadas ? Math.max(4, Math.round(d.chamadas / max * 100)) : 0}%"></i></button>`;
@@ -1323,23 +1339,22 @@
     const ult = (u.ultimas || []).map(c => `<li><b>${esc(nomeUso(c.tipo))}</b>${RES_USO[c.resultado] ? `<span class="r-erro">${RES_USO[c.resultado]}</span>` : ''}
         <span class="t">${c.ia ? `${esc(c.ia)} · ` : ''}${String(c.segundos).replace('.', ',')} s · ≈ ${mil(c.tokens)} tokens · ${esc(quandoCurto(c.quando))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
     // 1.135.0 (o dono: «últimas chamadas deixa abaixo do claude: consumo»): as notas do Gemini e do Claude antes das Últimas chamadas
-    return `<section class="card" id="uso">${cab('chart', 'Uso da IA')}<p class="lead">As chamadas do app para a IA. Os tokens são estimados.</p>
+    return `<section class="card" id="uso">${cab('chart', 'Uso da IA')}<p class="lead">Quantas vezes o app usou a IA, dia a dia.</p>
       <div class="uso-ts">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
-      <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">${barras}</div>
+      <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.dias.map(d => `<span>${nomeDia(d.dia)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
       ${tipos.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(nomeUso(k))} <b>${n}</b></li>`).join('')}</ul>` : ''}
       ${custoUso(e.custo_ia, mil)}${pedidoUso(e.uso_pedido, mil)}
       ${provedoresIA(e)}
-      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas chamadas${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
+      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido ainda.</li>'}</ul></details>
     </section>`;
   }
   // 1.126.0: o tamanho dos últimos pedidos à IA (vão só as ferramentas dos apps da pergunta), desde que o app ligou
   function pedidoUso(p, mil) {
     if (!p || !p.perguntas) return '';
-    const quais = p.perguntas === 1 ? 'a última pergunta' : `as últimas ${p.perguntas} perguntas`;
-    const rod = `${String(p.rodadas).replace('.', ',')} ${p.rodadas === 1 ? 'rodada' : 'rodadas'}`;
-    return `<p class="uso-nota uso-pedido">Tamanho do pedido (${quais}): ≈ ${mil(p.tokens)} tokens por rodada, ${rod} por pergunta, com ${p.ferramentas} de ${p.todas} ferramentas.</p>`;
+    // 1.137.0 (CO2 da revisão de textos): sem as rodadas e as ferramentas, que são por dentro (o registro mostra)
+    return `<p class="uso-nota uso-pedido">Cada pergunta gasta, em média, ≈ ${mil(p.tokens * (p.rodadas || 1))} tokens.</p>`;
   }
   // 14:32 hoje; 11/11 14:32 nos outros dias (como nos outros apps)
   function quandoCurto(iso) {
@@ -1388,7 +1403,7 @@
   function quemRecebe(R, aPessoa = 'ronda-pessoa', aTestar = 'ronda-testar') {
     const P = S.avisoPessoas, para = new Set(R.para || []);
     const eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
-    const porque = !P || !P.pessoas ? (P && P.erro) || '' : !eu ? 'Você não é uma pessoa da casa no Home Assistant.' : !eu.celular ? 'Sem celular ligado a você no Home Assistant.' : '';
+    const porque = !P || !P.pessoas ? (P && P.erro) || '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : !eu.celular ? 'Nenhum celular ligado a você no Home Assistant.' : '';
     let h = `<div class="campo">${tituloLinha('users', 'Quem recebe')}`;
     if (P === undefined) h += '<span class="dica">Procurando as pessoas da casa…</span>';
     else if (!P || !P.pessoas) h += `<span class="dica">${esc((P && P.erro) || 'Não consegui ver as pessoas da casa.')}</span>`;
@@ -1398,7 +1413,7 @@
       const sem = P.pessoas.filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
       if (sem.length) h += `<span class="dica">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant.</span>`;
     }
-    return h + `</div><button class="btn out op-testar" data-a="${aTestar}"${eu && eu.celular ? '' : ' disabled'}${porque ? ` title="${esc(porque)}"` : ''}>${ic('send', 'ic-s')}Testar no meu celular</button>`;
+    return h + `</div><button class="btn out op-testar" data-a="${aTestar}"${eu && eu.celular ? '' : ' disabled'}>${ic('send', 'ic-s')}Testar no meu celular</button>${porque ? `<p class="dica op-porque">${esc(porque)}</p>` : ''}`;  // 1.137.0: o porquê na tela (no celular o title não aparece)
   }
   // 1.28.0 (o dono: "deve ficar dentro das opções, nas seções de integrações, chamando de Memória da IA"): o cartão em
   // Configurações › Integrações, depois do IA: o que a casa pediu para a IA lembrar, em toda conversa e em todos os apps
@@ -1410,7 +1425,7 @@
     const L = S.lembrancas;
     // 1.60.0 (o dono: "busca rápida de memórias cadastradas vale para todos os apps"): o campo no alto da lista filtra as frases
     return `<section class="card" id="memoria-ia">${cab('book', 'Memória da IA')}
-        <p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
+        <p class="lead">O que você escreve aqui a IA lembra em toda conversa, em todos os apps.</p>
         <div class="campo">${rotulo('lembrar-texto', 'nova', 'O que lembrar')}
           <textarea id="lembrar-texto" class="inp" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></div>
         <div class="dados-acoes mem-acoes"><button class="btn nova" data-a="lembrar-nova">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
@@ -1572,7 +1587,7 @@
         <button class="sw${R.escolha ? ' on' : ''}" data-a="rondas-ligar" role="switch" aria-checked="${!!R.escolha}" aria-label="Usar as Rondas"></button></div>`;
     if (!R.ligado) return `<section class="card" id="rondas">${cab('ronda', 'Rondas')}${chave}</section>`;
     return `<section class="card" id="rondas">${cab('ronda', 'Rondas')}${chave}
-      <div class="linha-sw rd-av"><div>${tituloLinha('sparkles', 'Modo avançado')}<span>Você escreve o que a IA lê em cada etapa e cria etapas livres. Uma instrução mal escrita faz a IA ler a coisa errada ou inventar.</span></div>
+      <div class="linha-sw rd-av"><div>${tituloLinha('sparkles', 'Modo avançado')}<span>Você escreve o que a IA lê em cada etapa e cria etapas livres.</span></div>
         <button class="sw${av ? ' on' : ''}" data-a="rd-avancado" role="switch" aria-checked="${av}" aria-label="Modo avançado"></button></div>
       <div class="linha-sw" id="ronda-celular"><div>${tituloLinha('bell', 'Avisar no celular')}<span>Quando uma ronda passa do prazo dela, avisa quem você escolher.</span></div>
         <button class="sw${R.celular ? ' on' : ''}" data-a="ronda-celular" role="switch" aria-checked="${!!R.celular}" aria-label="Avisar no celular"></button></div>
@@ -1601,19 +1616,19 @@
         ${e.painel_cabecalho && yt ? opChrome(e.chrome || {}) : ''}</div></div>` : ''}</section>`;
   }
   /* 1.122.0 (o dono: «2 tudo dentro do correria»): o Chrome virtual, embaixo do YouTube. Desligado (o padrão), nada dele
-     roda; fora do amd64 não existe (a imagem do neko é só Intel/AMD): a linha diz o porquê, sem a chave. */
+     roda; fora do amd64 não existe (a imagem do neko é só Intel/AMD). 1.137.0 (o dono, à revisão ux-copy: «ok, pode
+     seguir»): aí a linha some, em vez de dizer o porquê (que fica no registro e na Documentação). */
   function opChrome(c) {
+    if (!c.disponivel) return '';
     const on = !!c.ligado;
-    return `<div class="linha-sw" id="chrome-op"><div>${tituloLinha('chrome', 'Chrome virtual')}<span>${c.disponivel
-      ? 'Um Chrome inteiro no servidor, com a sua conta do Google: o YouTube de verdade e qualquer site.'
-      : esc(c.motivo || 'O Chrome virtual só existe em computadores Intel/AMD.')}</span></div>
-      ${c.disponivel ? `<button class="sw${on ? ' on' : ''}" data-a="chrome-ligar" role="switch" aria-checked="${on}" aria-label="Chrome virtual"></button>` : ''}</div>`;
+    return `<div class="linha-sw" id="chrome-op"><div>${tituloLinha('chrome', 'Chrome virtual')}<span>Um Chrome inteiro no servidor, com a sua conta do Google: o YouTube de verdade e qualquer site.</span></div>
+      <button class="sw${on ? ' on' : ''}" data-a="chrome-ligar" role="switch" aria-checked="${on}" aria-label="Chrome virtual"></button></div>`;
   }
   /* 1.120.0: Configurações › Integrações › YouTube (com o YouTube da Tela cheia ligado): a chave grátis da YouTube Data API v3,
      para procurar pelo nome. Só o fim dela volta para a tela; Salvar e testar confere com o YouTube antes de guardar. */
   function cardYouTube(e) {
     const y = e.youtube || {};
-    return `<section class="card" id="youtube">${cab('youtube', 'YouTube')}<p class="lead">Para procurar vídeos pelo nome na Tela cheia. Sem a chave, colar o link funciona do mesmo jeito.</p>
+    return `<section class="card" id="youtube">${cab('youtube', 'YouTube')}<p class="lead">Para procurar vídeos pelo nome na Tela cheia. Sem a chave, cole o link do vídeo.</p>
       ${y.chave ? `<div class="status">Chave ${esc(y.chave)} · funcionando</div>` : ''}
       <div class="campo">${rotulo('f-yt-chave', 'key', 'Chave da API do YouTube')}
         <input id="f-yt-chave" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${y.chave ? esc(y.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
@@ -1630,14 +1645,13 @@
       <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>
       <li>No ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')}, crie um projeto e ative a <b>API do Gemini Notebook</b> nele.</li>
       <li>Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b> (sem verificar, para uso próprio). Em <b>Teste</b>, o Google desliga o acesso em 7 dias.</li>
-      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> do tipo <b>App para computador</b> (não <b>Aplicativo da Web</b>: com ele o Google responde redirect_uri_mismatch); um cliente novo, não o do Home Assistant. Cole aqui o ID e a chave secreta.</li></ol>
-      <p>Se aparecer <b>redirect_uri_mismatch</b>: crie outro ID do cliente, do tipo <b>App para computador</b>, e cole o ID e a chave novos.</p></div>`;
+      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> novo, do tipo <b>App para computador</b>. Cole aqui o ID e a chave secreta.</li></ol></div>`;
   function cardNotebook(e) {
     const n = e.notebook || {}, on = !!n.ligado;
     // 1.124.0: o aberto de agora, na hora de redesenhar (o toggle chega depois: redesenhar antes dele fechava os Últimos envios)
     const ult = document.querySelector('#notebook .nb-ult');
     if (ult) S.nbAberto = ult.open;
-    const chave = `<div class="linha-sw" id="nb-chave"><div>${tituloLinha('notebook', 'Usar o Gemini Notebook')}<span>Manda o resumo do mês e o que você pedir para um notebook seu no Google. O que vai fica nos servidores do Google.</span></div>
+    const chave = `<div class="linha-sw" id="nb-chave"><div>${tituloLinha('notebook', 'Usar o Gemini Notebook')}<span>Um notebook seu do Google recebe o resumo do mês e o que você pedir.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="nb-ligar" role="switch" aria-checked="${on}" aria-label="Usar o Gemini Notebook"></button></div>`;
     return `<section class="card" id="notebook">${cab('notebook', 'Gemini Notebook')}${chave}${on ? `<div class="sub-op"><div class="sub-box">${corpoNotebook(n)}</div></div>` : ''}</section>`;
   }
@@ -1675,11 +1689,10 @@
        Google; quem diz que está cheio é o Google, e o cartão diz com quantas fontes foi */
     return `<div class="status">Conectado · ${esc(nb.nome)} · ${n.fontes} ${n.fontes === 1 ? 'fonte' : 'fontes'}</div>
       ${n.cheio ? `<div class="status erro">O notebook está cheio com ${n.cheio_em} ${n.cheio_em === 1 ? 'fonte' : 'fontes'}: apague fontes antigas em notebook.google.com ou crie um notebook novo.</div>` : ''}
-      ${n.aviso_novidade ? `<div class="status manual" id="nb-novidade">${esc(n.aviso_novidade)}</div>` : ''}
       ${n.erro ? `<div class="status erro">${esc(n.erro)}</div>` : ''}
       ${n.cheio ? `<div class="dados-acoes"><button class="btn nova" data-a="nb-criar" data-v="${esc(novo)}">${ic('plus', 'ic-s')}Criar notebook novo</button></div>` : ''}
       ${lista}
-      ${sw('resumo', 'calendar-days', 'Resumo do mês', 'No dia 1, às 6 h, uma fonte com o mês que passou nos apps ligados.')}
+      ${sw('resumo', 'calendar-days', 'Resumo do mês', 'Todo dia 1, manda o que aconteceu no mês nos apps.')}
       ${sw('guardar', 'chat', 'Guardar pela Conversa', 'Quando você pede, como "guarda isso no notebook".')}
       ${sw('pasta', 'inbox', 'O que os apps mandam', 'O que você manda ao notebook dentro de cada app, como os blocos do MemorIA.')}
       <details class="uso-ult nb-ult"${S.nbAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos envios${(n.ultimos || []).length ? ` (${n.ultimos.length})` : ''}</summary><ul>${ult || '<li>Nada enviado ainda.</li>'}</ul></details>
@@ -2029,7 +2042,7 @@
     const ids = (e.sensores && e.sensores.lista) || Object.keys(SENSOR_DIZ);
     if (!ids.length) return '';
     const lista = ids.filter(id => SENSOR_DIZ[id]).map(id => [id, SENSOR_DIZ[id]]);
-    return `<section class="card" id="sensores">${cab('gauge', 'Sensores no Home Assistant')}<p class="lead">Para usar em painéis e automações do Home Assistant.</p>
+    return `<section class="card" id="sensores">${cab('gauge', 'Sensores no Home Assistant')}
       <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>Os números do CorrerIA viram sensores no Home Assistant, para usar em painéis e automações.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div></div>` : ''}</section>`;
@@ -2686,7 +2699,7 @@
   const SAIBA = {
     /* 1.130.0 (o dono: «colocar aqui igual os outros, orientações e links para criação da chave»): os mesmos passos no cartão
        (aqui) e no Saiba mais da Tela cheia */
-    chave: aqui => `<div class="yt-saiba"><p>A chave é grátis. A cota é de 10.000 unidades por dia e cada busca gasta 100: umas 100 buscas por dia.</p><ol>
+    chave: aqui => `<div class="yt-saiba"><p>A chave é grátis e vale até 100 buscas por dia.</p><ol>
       <li>Entre no ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')} com a sua conta do Google e crie um projeto (qualquer nome; pode ser o mesmo do Gemini Notebook).</li>
       <li>Ative a ${site('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3')} nele.</li>
       <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, toque em <b>Criar credenciais › Chave de API</b>.</li>
@@ -2696,7 +2709,7 @@
       com o YouTube de verdade (a sua conta, as inscrições, o mouse e o teclado daqui).</p><ol>
       <li>Fora da Tela cheia, abra <b>Configurações › Opções › Tela cheia</b>.</li>
       <li>Ligue <b>Chrome virtual</b>, embaixo do YouTube. Ele só roda quando você abre e desliga sozinho depois de 20 minutos sem ninguém.</li>
-      <li>Volte aqui: aparece a escolha <b>Embutido</b> ou <b>Chrome virtual</b>.</li></ol>
+      <li>Volte aqui: o botão do Chrome virtual aparece no alto do YouTube.</li></ol>
       <p>Só na rede de casa. Netflix, Prime Video e Disney+ não tocam nele.</p></div>`,
   };
   function ytEl() {
@@ -2705,7 +2718,7 @@
       el = document.createElement('section');
       el.id = 'yt';
       el.setAttribute('aria-label', 'YouTube');
-      el.innerHTML = `<div class="yt-cab"></div><div class="yt-modos"></div><div class="yt-tela" hidden><div class="yt-erro" hidden></div></div>
+      el.innerHTML = `<div class="yt-cab"></div><div class="yt-tela" hidden><div class="yt-erro" hidden></div></div>
         <div class="yt-escolha"></div><button type="button" class="yt-voltar" data-a="yt-amplo" aria-label="Voltar" title="Voltar">${ic('voltar', 'ic-s')}<span>Voltar</span></button>`;
       el.addEventListener('mousemove', ytVoltarMostra, { passive: true });
       document.body.insertBefore(el, $('#app'));
@@ -2745,16 +2758,17 @@
     const chrome = ytChrome(), src = chrome ? (YT.nv && YT.nv.fase === 'pronto' ? YT.nv.tela : '') : YT.video ? ytSrc(YT.video) : '';
     const tit = chrome ? 'Chrome virtual' : YT.video ? YT.video.titulo : 'YouTube', f = ytFixo(), tf = f ? 'Soltar o YouTube' : 'Fixar o YouTube aberto';
     const cab0 = el.querySelector('.yt-cab');
+    // 1.137.0 (o dono, com o print do alto do YouTube: "botão embuttido ou chrome deixa no cabeçalho ao lado do pin, da tela
+    // cheia e do pesquisar, o botão X troca pelo mesmo botão de retrair do conversar"): o Chrome virtual é um botão do alto,
+    // aceso quando está nele (o Embutido e o Chrome virtual de baixo saíram), e o fechar tem o ícone do Recolher a Conversa
+    const nv = ytNv(), tnv = chrome ? 'Voltar ao player do YouTube' : 'Assistir no Chrome virtual';
     const hCab = `<h2 class="yt-tit">${ic('youtube')}<span>${esc(tit || 'YouTube')}</span></h2>
+      ${nv ? `<button type="button" class="bt-icone${chrome ? ' on' : ''}" data-a="yt-modo" data-v="${chrome ? 'embutido' : 'chrome'}" aria-pressed="${chrome}" aria-label="${tnv}" title="${tnv}">${ic('chrome')}</button>` : ''}
       ${!chrome && YT.video ? `<button type="button" class="bt-icone" data-a="yt-outro" aria-label="Outro vídeo" title="Outro vídeo">${ic('busca')}</button>` : ''}
       <button type="button" class="bt-icone${f ? ' on' : ''}" data-a="yt-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>
       ${src ? `<button type="button" class="bt-icone" data-a="yt-amplo" aria-label="Ampliar" title="Ampliar">${ic('maximize')}</button>` : ''}
-      <button type="button" class="bt-icone" data-a="yt-fechar" aria-label="Fechar o YouTube" title="Fechar o YouTube">${ic('x')}</button>`;
+      <button type="button" class="bt-icone" data-a="yt-fechar" aria-label="Recolher o YouTube" title="Recolher o YouTube">${ic('recolher')}</button>`;
     if (cab0._h !== hCab) { cab0.innerHTML = hCab; cab0._h = hCab; }
-    const modos = el.querySelector('.yt-modos');
-    const hModos = ytNv() ? `<div class="chips-tempo" role="radiogroup" aria-label="Como assistir">${[['embutido', 'Embutido', 'youtube'], ['chrome', 'Chrome virtual', 'chrome']]
-      .map(([k, n, i]) => `<button type="button" role="radio" aria-checked="${YT.modo === k}" class="chip${YT.modo === k ? ' on' : ''}" data-a="yt-modo" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>` : '';
-    if (modos._h !== hModos) { modos.innerHTML = hModos; modos._h = hModos; }
     const tela = el.querySelector('.yt-tela');
     let q = tela.querySelector('iframe');
     if (q && q.dataset.src !== src) { q.remove(); q = null; }
@@ -3857,9 +3871,9 @@
     } else if (a === 'mcp') {
       await acao('config', { mcp: !S.e.mcp.ligado }, S.e.mcp.ligado ? 'Conector desligado' : 'Conector ligado');
     } else if (a === 'ia-verificar') {  // a lista das IAs de novo e esquece o erro da última chamada
-      await acao('ia/verificar', {}, 'Verificado');
+      if (await acao('ia/verificar', {})) toast((($('#ia .status b') || {}).textContent || 'Pronta para conversar').trim());  // 1.137.0: o resultado, não «Verificado»
     } else if (a === 'fala-verificar') {  // 1.38.0: os motores de fala para texto de novo
-      await acao('fala/verificar', {}, 'Verificado');
+      if (await acao('fala/verificar', {})) toast((($('#falar .status b') || {}).textContent || 'Pronto para ouvir').trim());
     } else if (a === 'casa') {
       const on = !!(S.e.casa && S.e.casa.ligado);
       await acao('config', { casa: !on }, on ? 'Casa desligada' : 'Casa ligada');

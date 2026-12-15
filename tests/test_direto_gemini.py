@@ -278,7 +278,7 @@ class TestServidor(unittest.TestCase):
         S.salvar_config({"gemini_chave": GEMINI, "conversa_ia": "gemini"})
         e = S.estado()["conversa_ia"]
         self.assertEqual(e["escolhida"], "gemini")
-        self.assertIn({"id": "gemini", "nome": "Gemini direto", "modelo": "Gemini 3.8 Flash"}, e["opcoes"])
+        self.assertIn({"id": "gemini", "nome": "Gemini API", "modelo": "Gemini 3.8 Flash"}, e["opcoes"])
         m = S.motor_conversa("whatsapp")
         self.assertIsInstance(m, D.Gemini)
         self.assertEqual(m.tipo, "whatsapp:gemini")

@@ -248,15 +248,15 @@ class Configuracoes(Base):
             e["uso_pedido"] = {"perguntas": 12, "rodadas": 1.5, "letras": 18400, "tokens": 4600, "ferramentas": 31, "todas": 214}
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
         self.aba("apps")
-        t = self.ve("#uso", "2 vezes sem cota", "1 com erro", "1234,6 mil", "Conversa", "nova")
+        t = self.ve("#uso", "2 recusados pelo limite", "1 com erro", "1234,6 mil", "Conversa", "nova")
         self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
-                         "Tamanho do pedido (as últimas 12 perguntas): ≈ 4,6 mil tokens por rodada, 1,5 rodadas por pergunta, com 31 de 214 ferramentas.")
-        self.assertIn("Sem cota", self.pg.text_content("#uso details"), "o porquê, nas Últimas chamadas")
+                         "Cada pergunta gasta, em média, ≈ 6,9 mil tokens.")
+        self.assertIn("Sem cota", self.pg.text_content("#uso details"), "o porquê, nos Últimos pedidos")
         self.assertNotIn("OpenAI", t, "duas IAs de provedores diferentes, nenhuma escolhida: o painel do provedor")
         self.pg.click('[data-a="uso-dia"][data-v="2026-11-26"]')
         self.ve(".uso-cap", "1 com erro")
         self.pg.click('[data-a="uso-dia"][data-v="2026-11-27"]')
-        self.ve(".uso-cap", "2 sem cota")
+        self.ve(".uso-cap", "2 recusados pelo limite")
 
         def um_provedor(e):
             uso(e)
@@ -266,10 +266,10 @@ class Configuracoes(Base):
             e["uso_pedido"] = {"perguntas": 1, "rodadas": 1, "letras": 3000, "tokens": 750, "ferramentas": 20, "todas": 214}
         self.com_estado(um_provedor)
         self.aba("apps")
-        self.ve("#uso", "Claude: consumo e custo", "1 vez sem cota")
+        self.ve("#uso", "Claude: consumo e custo", "1 recusado pelo limite")
         self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
-                         "Tamanho do pedido (a última pergunta): ≈ 750 tokens por rodada, 1 rodada por pergunta, com 20 de 214 ferramentas.")
-        self.assertIn("Nenhuma chamada ainda.", self.pg.text_content("#uso details"))
+                         "Cada pergunta gasta, em média, ≈ 750 tokens.")
+        self.assertIn("Nenhum pedido ainda.", self.pg.text_content("#uso details"))
 
 
 AGORA_RICO = {
@@ -317,13 +317,15 @@ class Graficos(Base):
         condição que o app não conhece, a leitura que faltou), a energia (com os Outros), as colunas, os cartões e as partes."""
         self.abrir(antes=lambda pg: self.responder("**/api/agora*", AGORA_RICO, pg))
         self.graficos()
-        self.ve("#ag-apps", "Conta de luz", "R$ 120,00", "e mais 3", "Em dia: ResolvIA, MemorIA.", "OutroIA")
+        t = self.ve("#ag-apps", "Conta de luz", "R$ 120,00", "e mais 3", "OutroIA")
+        self.assertNotIn("Em dia", t, "1.137.0: a linha Em dia saiu")
         self.assertEqual(self.pg.get_attribute("#ag-apps .ag-abrir", "href"), "/app/abc_gerencia")
-        self.ve("#ag-placar", "Na frente: Ana", "Sorvete", "Esta semana")
-        t = self.ve("#ag-placar2", "Empate")
+        self.ve("#ag-placar", "Ana na frente por 7 pontos", "Sorvete", "Esta semana")  # 1.137.0: o desenho da CronologIA
+        t = self.ve("#ag-placar2 .pl-rank", "Ana", "Beto")
+        self.assertEqual(self.pg.locator("#ag-placar2 .pl-pe").count(), 0, "o compacto não tem a linha de baixo")
         self.assertNotIn("Pizza", t, "o compacto não tem o prêmio")
         self.ve("#ag-placar3", "Ninguém pontuou ainda")
-        self.assertEqual(self.pg.locator("#ag-placar4 .ag-lider").count(), 0, "sem líder, sem a linha")
+        self.assertEqual(self.pg.locator("#ag-placar4 .pl-pe").count(), 0, "sem líder, sem a linha")
         self.ve("#ag-tempo", "Sensação de 27°", "Umidade 60%", "Vento 10 km/h", "30°", "60%")
         self.ve("#ag-tempo2", "–", "Vento 3 m/s")
         self.ve("#ag-energia", "Ar", "Geladeira", "Outros", "3", "kW")
@@ -870,7 +872,8 @@ class Rondas(Base):
         self.opcoes("opcoes")
         self.pg.wait_for_selector("#ronda-aviso .quem-p")
         self.ve("#ronda-aviso", "Sem celular para Beto")
-        self.assertEqual(self.pg.get_attribute("#ronda-aviso .op-testar", "title"), "Sem celular ligado a você no Home Assistant.")
+        self.assertEqual(self.pg.text_content("#ronda-aviso .op-porque"), "Nenhum celular ligado a você no Home Assistant.", "1.137.0: o porquê na tela")
+        self.assertIsNone(self.pg.get_attribute("#ronda-aviso .op-testar", "title"))
         self.assertTrue(self.pg.is_disabled("#ronda-aviso .op-testar"))
         self.assertIn("sumiu", self.pg.text_content(".ronda-ult"), "uma ronda que saiu: o id")
         self.assertNotIn("Escolha quem recebe", self.pg.text_content("#resumo-aviso"))
@@ -1981,12 +1984,13 @@ class ConfiguracoesComPouco(Base):
             e["casa"] = {**(e.get("casa") or {}), "ligado": True, "disponivel": False}
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
         self.aba("apps")
-        self.ve("#uso", "Hoje: 0 chamadas.", "O consumo exato fica no painel do provedor da IA.")
-        self.assertNotIn("Últimas chamadas (", self.pg.inner_text("#uso"))
+        self.ve("#uso", "Hoje: 0 pedidos.")
+        self.assertNotIn("Últimos pedidos (", self.pg.inner_text("#uso"))
+        self.assertNotIn("O consumo exato", self.pg.inner_text("#uso"))
         self.assertEqual(self.pg.locator("#apps .app-l small.le").count(), 0, "o app que não faz nada: sem a linha")
         if self.pg.locator("#casa").count():
             self.ve("#casa", "Só dentro do Home Assistant.")
-        self.pg.fill("#busca-config", "chamadas")
+        self.pg.fill("#busca-config", "pedidos")  # 1.137.0: «chamada» virou «pedido»
         self.pg.wait_for_selector("#uso")
         self.pg.fill("#busca-config", "")
 

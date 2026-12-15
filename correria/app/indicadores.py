@@ -320,11 +320,16 @@ def _meses_fechados(mensal):
     return ms[-2:] if len(ms) >= 2 else None
 
 
+# 1.137.0 (o dono, com o print das Edições da MemorIA no O que piorou: "no memoria pode tirar do que piorou, o objetivo do
+# memoria é nem precisar mexer muito mesmo"): os apps que não entram no O que piorou
+FORA_DO_PIOROU = {"memoria"}
+
+
 def piorou(apps_):
     """O que ficou pior no último mês fechado contra o anterior (pelo menos 10% e 1 a mais ou a menos)."""
     linhas, com_meses = [], False
     for a in apps_:
-        dois = _meses_fechados(a["mensal"])
+        dois = _meses_fechados(a["mensal"]) if a["app"] not in FORA_DO_PIOROU else None
         if not dois:
             continue
         com_meses = True
@@ -379,7 +384,8 @@ def orcamento(apps_):
 
 
 def acaba(apps_):
-    """O que acaba ou vence nos próximos 14 dias: os números `*_14_dias` e `*_7_dias` dos apps (as contas e os compromissos da
+    """O que acontece nos próximos 14 dias (1.137.0, o dono: "o pilates nunca acaba… o acaba deve virar 'acontecem em 14 dias'";
+    até a 1.136.0, O que acaba em 14 dias): os números `*_14_dias` e `*_7_dias` dos apps (as contas e os compromissos da
     CronologIA, os lembretes do MemorIA, as garantias de 30 dias e os consumíveis do
     InventarIA, os prazos do ResolvIA…) e o dia em que o caixa do GerencIA fica negativo."""
     linhas = []
@@ -398,9 +404,9 @@ def acaba(apps_):
     # 1.127.0: com um número de 30 dias (as garantias do InventarIA), a frase diz 30 dias
     longos = [x for a in apps_ for x in a["itens"] if x["id"].endswith("_30_dias") and _vence(x["id"])]
     janela = 30 if any(x["valor"] for x in longos) or (longos and not linhas) else 14
-    frase = (f"{len(linhas)} {'coisa acaba ou vence' if len(linhas) == 1 else 'coisas acabam ou vencem'} nos próximos {janela} dias."
-             if linhas else f"Nada acaba nem vence nos próximos {janela} dias.")
-    return {"id": "acaba_14_dias", "titulo": "O que acaba em 14 dias", "sinal": "ruim" if any(x["sinal"] == "ruim" for x in linhas) else
+    frase = (f"{len(linhas)} {'coisa acontece' if len(linhas) == 1 else 'coisas acontecem'} nos próximos {janela} dias."
+             if linhas else f"Nada nos próximos {janela} dias.")
+    return {"id": "acaba_14_dias", "titulo": "O que acontece em 14 dias", "sinal": "ruim" if any(x["sinal"] == "ruim" for x in linhas) else
             "neutro" if linhas else "bom", "frase": frase, "linhas": linhas[:10], **({"abrir": linhas[0]["app"]} if linhas else {})}
 
 
@@ -410,8 +416,8 @@ CASA = (("saude_da_casa", "Saúde da casa", saude, None, "Os apps ainda não man
         ("o_que_piorou", "O que piorou no mês", piorou, None, "Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico."),
         ("orcamento_realizado", "Orçamento × realizado", orcamento, ("gerencia",),
          "Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."),
-        ("acaba_14_dias", "O que acaba em 14 dias", acaba, ("inventario", "cronologia", "resolvia", "gerencia", "memoria"),
-         "Os apps ainda não mandam o que acaba ou vence nos próximos dias."))
+        ("acaba_14_dias", "O que acontece em 14 dias", acaba, ("inventario", "cronologia", "resolvia", "gerencia", "memoria"),
+         "Os apps ainda não mandam o que acontece nos próximos dias."))
 
 
 def graficos_da_casa(apps_):

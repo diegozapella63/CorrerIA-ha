@@ -134,10 +134,11 @@ class TestGraficosDaCasaNoPdf(unittest.TestCase):
         textos, icones, _, _ = self.textos(casa)
         so = [s for s, _ in textos]
         cor = dict(textos)
-        for t in ("Gráficos da casa", relatorio.CASA_NOTA, "Saúde da casa", "Carga por pessoa", "O que piorou no mês", "Orçamento × realizado",
-                  "O que acaba em 14 dias", "62", "de 100", "Renda comprometida", "Ana", "Beto", "Carla", "Davi", "de 62% para 70%", "Mercado",
+        for t in ("Gráficos da casa", "Saúde da casa", "Carga por pessoa", "O que piorou no mês", "Orçamento × realizado",
+                  "O que acontece em 14 dias", "62", "de 100", "Renda comprometida", "Ana", "Beto", "Carla", "Davi", "de 62% para 70%", "Mercado",
                   "o que a casa gasta num mês (a média dos 3 últimos)", "Caixa negativo"):
             self.assertIn(t, so, t)
+        self.assertFalse(any("o período e a ronda" in s for s in so), "1.137.0: sem a nota dos gráficos da casa")
         self.assertIn("A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.", " ".join(so))
         self.assertTrue(any(s.startswith("R$ 1.300 de R$ 950") for s in so), "o realizado contra a média")
         self.assertEqual(so.count("O InventarIA ainda não manda os números (atualize-o)."), 3, "o porquê na Saúde, no O que piorou e no O que acaba")

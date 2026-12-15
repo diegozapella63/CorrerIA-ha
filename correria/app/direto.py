@@ -125,7 +125,7 @@ def mensagens(historico, nota, trocar=lambda t: t):
 
 class Claude:
     """O motor do ia.Agente para o Claude direto. comecar() uma vez por mensagem; rodada() a cada ida e volta."""
-    nome = "o Claude direto"
+    nome = "o Claude API"  # 1.137.0: o nome da tela (o dono: «Renomeia para Claude API e Gemini API»)
 
     def __init__(self, chave, modelo, registrar=None, log=print, tipo="conversa:claude"):
         self.chave, self.modelo, self.tipo = chave, modelo, tipo
@@ -425,7 +425,7 @@ class Gemini(Claude):
     pelo sentido (o Sentido). A Busca do Google e as functionDeclarations juntas na mesma chamada só estão documentadas
     na Interactions API (aistudio.google.com/docs/tool-combination), não no generateContent: a pesquisa na internet vai
     pela internet_pesquisar, com o buscar do provedores.py (o mesmo da central), numa chamada à parte."""
-    nome = "o Gemini direto"
+    nome = "o Gemini API"
     sobre_ferramentas = ia.DIRETO_GEMINI
 
     def __init__(self, chave, modelo, sentido=None, registrar=None, log=print, tipo="conversa:gemini"):

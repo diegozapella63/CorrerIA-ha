@@ -164,11 +164,11 @@ class TestGraficosDaCasa(unittest.TestCase):
         g = I.acaba([a])
         self.assertEqual([(x["titulo"], x["valor"]) for x in g["linhas"]], [("Garantias que acabam em 30 dias", "1")],
                          "o de 90 dias e o feitas_30_dias (mais é melhor) ficam de fora")
-        self.assertEqual(g["frase"], "1 coisa acaba ou vence nos próximos 30 dias.")
+        self.assertEqual(g["frase"], "1 coisa acontece nos próximos 30 dias.")
         a["itens"][0]["valor"] = 0
-        self.assertEqual(I.acaba([a])["frase"], "Nada acaba nem vence nos próximos 30 dias.")
+        self.assertEqual(I.acaba([a])["frase"], "Nada nos próximos 30 dias.")
         c = I.limpar(cronologia(), {"app": "cronologia", "nome": "CronologIA"})
-        self.assertEqual(I.acaba([c, a])["frase"], "1 coisa acaba ou vence nos próximos 14 dias.", "a garantia em zero: só os 14 dias")
+        self.assertEqual(I.acaba([c, a])["frase"], "1 coisa acontece nos próximos 14 dias.", "a garantia em zero: só os 14 dias")
         p = {x["id"]: x for x in I.piorou([a])["linhas"]}
         self.assertEqual((p["consumo_mes"]["antes"], p["consumo_mes"]["agora"]), ("8", "12"), "uma contagem, sem R$")
         self.assertEqual(p["garantias_30_dias"]["titulo"], "Garantias que acabam em 30 dias")
@@ -202,6 +202,14 @@ class TestGraficosDaCasa(unittest.TestCase):
         g = I.piorou([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
         self.assertEqual((g["sinal"], g["frase"], g["linhas"]), ("bom", "Nada piorou no último mês contra o anterior.", []))
         self.assertIsNone(I.piorou([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]), "sem 2 meses fechados")
+        # 1.137.0 (o dono: "no memoria pode tirar do que piorou, o objetivo do memoria é nem precisar mexer muito mesmo"): as
+        # edições que caíram na MemorIA não entram; sozinha, ela nem conta como fonte
+        m = {"app": "memoria", "em": "2026-12-14", "itens": [{"id": "edicoes", "titulo": "Edições", "valor": 1, "unidade": ""}],
+             "mensal": [{"mes": "2026-10", "edicoes": 7, "checks_feitos": 9}, {"mes": "2026-11", "edicoes": 1, "checks_feitos": 2},
+                        {"mes": "2026-12", "parcial": True, "edicoes": 0}]}
+        mem = I.limpar(m, {"app": "memoria", "nome": "MemorIA"})
+        self.assertIsNone(I.piorou([mem]))
+        self.assertEqual(I.piorou(self.apps() + [mem])["linhas"], I.piorou(self.apps())["linhas"])
 
     def test_orcamento_x_realizado(self):
         g = I.orcamento(self.apps())
@@ -223,14 +231,14 @@ class TestGraficosDaCasa(unittest.TestCase):
         g = I.acaba(self.apps())
         self.assertEqual([(x["nome"], x["titulo"], x["valor"], x["detalhe"]) for x in g["linhas"]],
                          [("GerencIA", "Caixa negativo", "−R$ 120", "no dia 20/12"), ("CronologIA", "Contas nos próximos 14 dias", "3", "Luz, Água, Internet")])
-        self.assertEqual((g["sinal"], g["frase"], g["abrir"]), ("ruim", "2 coisas acabam ou vencem nos próximos 14 dias.", "gerencia"))
+        self.assertEqual((g["sinal"], g["frase"], g["abrir"]), ("ruim", "2 coisas acontecem nos próximos 14 dias.", "gerencia"))
         c = cronologia()
         c["itens"][2]["valor"] = 0
         g = I.acaba([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
-        self.assertEqual((g["sinal"], g["frase"]), ("bom", "Nada acaba nem vence nos próximos 14 dias."))
+        self.assertEqual((g["sinal"], g["frase"]), ("bom", "Nada nos próximos 14 dias."))
         c["itens"][2]["valor"] = 1
         g = I.acaba([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
-        self.assertEqual((g["sinal"], g["frase"]), ("neutro", "1 coisa acaba ou vence nos próximos 14 dias."))
+        self.assertEqual((g["sinal"], g["frase"]), ("neutro", "1 coisa acontece nos próximos 14 dias."))
         self.assertIsNone(I.acaba([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]))
 
     def test_a_tela_diz_por_que_falta(self):
@@ -258,7 +266,7 @@ class TestGraficosDaCasa(unittest.TestCase):
                          [("saude_da_casa", None), ("o_que_piorou", ["Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico.",
                                                                      "O InventarIA ainda não manda os números (atualize-o)."]),
                           ("orcamento_realizado", ["Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."]),
-                          ("acaba_14_dias", ["Os apps ainda não mandam o que acaba ou vence nos próximos dias.",
+                          ("acaba_14_dias", ["Os apps ainda não mandam o que acontece nos próximos dias.",
                                              "O InventarIA ainda não manda os números (atualize-o)."])])
         t = {"apps": [I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})], "faltam": []}
         self.assertEqual([(g["id"], g.get("vazio")) for g in I.tela(t)],

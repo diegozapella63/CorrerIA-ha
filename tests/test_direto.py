@@ -294,7 +294,7 @@ class TestServidor(unittest.TestCase):
         S.salvar_config({"claude_chave": CHAVE, "conversa_ia": "claude"})
         e = S.estado()["conversa_ia"]
         self.assertEqual(e["escolhida"], "claude")
-        self.assertEqual(e["opcoes"][1], {"id": "claude", "nome": "Claude direto", "modelo": "Claude Opus 5.5"})
+        self.assertEqual(e["opcoes"][1], {"id": "claude", "nome": "Claude API", "modelo": "Claude Opus 5.5"})
         self.assertIsInstance(S.motor_conversa("whatsapp"), D.Claude)
         self.assertEqual(S.motor_conversa("whatsapp").tipo, "whatsapp:claude")
         S.salvar_config({"claude_chave": ""})  # sem a chave, volta para a IA do Home Assistant
@@ -315,12 +315,12 @@ class TestServidor(unittest.TestCase):
         with mock.patch.object(S, "AGENTE", Agente()), mock.patch.object(S, "log"):
             with self.assertRaises(S.ErroDireto) as cm:
                 S.agente_responder([{"papel": "eu", "texto": "oi"}], ANA, "correria", "CorrerIA", {})
-            self.assertEqual(str(cm.exception), "O Claude direto não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
+            self.assertEqual(str(cm.exception), "O Claude API não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
             self.assertEqual(len(vistos), 1, "a IA do Home Assistant não é chamada")
             self.assertIsInstance(vistos[0], D.Claude)
             with mock.patch.object(S.FERR, "tem", return_value=True), mock.patch.object(S, "fotos_de", return_value=[]):
                 r = S.responder_ia("tela:x", "oi", [], ANA, "correria", "CorrerIA")
-        self.assertEqual(r[0], "O Claude direto não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
+        self.assertEqual(r[0], "O Claude API não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
 
     def test_o_resumo_vai_pelo_direto(self):
         S.salvar_config({"claude_chave": CHAVE, "conversa_ia": "claude"})
@@ -333,7 +333,7 @@ class TestServidor(unittest.TestCase):
         with mock.patch.object(S, "AGENTE", Agente()), mock.patch.object(S.FERR, "tem", return_value=True):
             S.gerar_resumo(next(iter(S.PEDIDOS_RESUMO)))
             self.assertIsInstance(vistos[0], D.Claude)
-            self.assertEqual(vistos[0].tipo, "resumo:claude", "o Uso da IA: Resumo (Claude direto)")
+            self.assertEqual(vistos[0].tipo, "resumo:claude", "o Uso da IA: Resumo (Claude API)")
             S.salvar_config({"conversa_ia": "ha"})
             S.gerar_resumo(next(iter(S.PEDIDOS_RESUMO)))
             self.assertIsNone(vistos[1], "com a IA do Home Assistant, sem motor")

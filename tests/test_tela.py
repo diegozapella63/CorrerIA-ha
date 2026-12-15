@@ -342,7 +342,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("document.querySelector('#falar .status') && document.querySelector('#falar .status').textContent.includes('Outra fala simulada')")
         self.assertEqual(S.ler_config()["fala"], "stt.outra_simulada")
         self.pg.locator("#falar [data-a='fala-verificar']").click()
-        self.aviso("Verificado")
+        self.aviso("Pronto para ouvir")  # 1.137.0: o aviso diz o resultado
         S.salvar_config({"fala": ""})
 
     # ---- 0.16.0: a IA para conversar, como nos outros apps (fora do Home Assistant, duas de exemplo)
@@ -472,7 +472,7 @@ class Tela(unittest.TestCase):
             self.opcoes("mcp")
             t = self.texto("#mcp")
             self.assertIn("O certificado é de outra-casa.duckdns.org · No app Duck DNS, confira o domínio; depois reinicie o CorrerIA.", t)
-            self.assertIn("Sem :8443 no fim do endereço, só chega aqui se o roteador mandar a porta 443 para a 8443.", t)
+            self.assertIn("No roteador, mande a porta 443 para a 8443: o endereço não tem o :8443 no fim.", t)
             self.assertIn("Nenhuma conexão de fora desde que o app abriu · Pelo 5G, abra o endereço do conector.", t)
             self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
         S.salvar_config({"endereco": "https://casa-exemplo.duckdns.org:8443", "endereco_mcp": "https://casa-exemplo.duckdns.org:8443"})
@@ -482,7 +482,7 @@ class Tela(unittest.TestCase):
             self.opcoes("mcp")
             t = self.texto("#mcp")
             self.assertIn("Certificado de casa-exemplo.duckdns.org · porta 8443", t)
-            self.assertNotIn("Sem :8443", t)
+            self.assertNotIn(":8443 no fim", t)
             self.assertRegex(self.texto("#mcp [data-fora]"), r"^Chegou de fora hoje às \d\d:\d\d, mas não abriu · o aparelho recusou o certificado\.$")
             S.FORA.update(ok=True, erro="")
             self.recarregar()
@@ -550,7 +550,7 @@ class Tela(unittest.TestCase):
         # 0.15.0: o endereço público e o certificado na própria aba (antes: "Escreva o endereço público na aba WhatsApp")
         self.assertNotIn("aba WhatsApp", self.texto("#mcp"))
         self.assertEqual(self.texto("#mcp .status"), "Sem certificado: instale o app Duck DNS com o Let's Encrypt (as IAs só conectam por https), ou use o túnel da Cloudflare.")
-        self.assertIn("O endereço, como o do Duck DNS, tem que abrir de fora na porta 443: no roteador, a 443 vai para a 8443, ou pelo túnel da Cloudflare.", self.texto("#mcp .lead"))
+        self.assertIn("O endereço, como o do Duck DNS, precisa abrir de fora, na porta 443. No roteador, mande a 443 para a 8443, ou ligue o túnel da Cloudflare.", self.texto("#mcp .lead"))
         self.assertEqual(self.pg.locator("#f-mcp").count(), 0)
         self.pg.fill("#f-endereco-mcp", "casa-exemplo.duckdns.org:8443")
         self.pg.press("#f-endereco-mcp", "Tab")
@@ -943,7 +943,8 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.get_attribute("body", "data-tela"), "agora")
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#ag-apps .ag-linhas li").all_inner_texts()], ["Vitamina D", "Tirar o lixo", "Dentista"])
         self.assertEqual(self.pg.get_attribute("#ag-apps .ag-linhas li:first-child", "class"), "atrasado")
-        self.assertEqual((self.texto("#ag-apps .ag-mais"), self.texto("#ag-apps .ag-em-dia")), ("e mais 2", "Em dia: GerencIA."))
+        self.assertEqual(self.texto("#ag-apps .ag-mais"), "e mais 2")
+        self.assertEqual(self.pg.locator("#ag-apps .ag-em-dia").count(), 0, "1.137.0: sem o Em dia")
         self.assertEqual(self.pg.get_attribute("#ag-apps .ag-abrir", "href"), "/app/abc_cronologia")
         self.assertEqual([self.texto(f"#ag-{i} .rot h2") for i in ("tempo", "energia", "comodos", "placar")], ["Tempo", "Energia agora", "Energia por cômodo", "Placar"])
         # 1.53.0: o ícone de cada linha pelo tipo (sem o tipo, o do app); o Tempo com cara de previsão
@@ -970,8 +971,15 @@ class Tela(unittest.TestCase):
         cores = self.pg.evaluate("[...document.querySelectorAll('#ag-energia .en-leg li > i')].map(i => getComputedStyle(i).backgroundColor)")
         self.assertEqual(len(set(cores)), len(cores), "uma cor por parte")
         self.pg.locator("#ag-energia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-energia.png"))
-        self.assertEqual([t.replace("\n", " ") for t in self.pg.locator("#ag-placar .ag-placar li").all_inner_texts()], ["Ana 42", "Beto 30"])
-        self.assertEqual((self.texto("#ag-placar .ag-lider"), self.texto("#ag-placar .ag-premio")), ("Na frente: Ana", "Pizza no sábado"))
+        # 1.137.0 (o dono: "deixa o placar naquele modelo padrão bonitão"): o duelo da CronologIA, a coroa em quem está na frente
+        self.assertEqual(self.pg.locator("#ag-placar .pl-nome").all_inner_texts(), ["Ana", "Beto"])
+        self.assertEqual(self.pg.locator("#ag-placar .pl-lado .pl-pts").all_inner_texts(), ["42", "30"])
+        self.assertEqual(self.pg.locator("#ag-placar .pl-lado.lider .pl-coroa").count(), 1)
+        self.assertEqual(self.texto("#ag-placar .pl-lado.lider .pl-nome"), "Ana")
+        self.assertEqual(self.pg.get_attribute("#ag-placar .pl-cabo", "aria-label"), "Ana 42 pontos, Beto 30 pontos")
+        self.assertEqual(self.pg.get_attribute("#ag-placar .pl-cabo > span", "style"), "width:58.3%")
+        self.assertEqual((self.texto("#ag-placar .pl-pe"), self.texto("#ag-placar .ag-premio")), ("Ana na frente por 12 pontos", "Pizza no sábado"))
+        self.pg.locator("#ag-placar").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-placar.png"))
         for larg in (390, 320):
             self.pg.set_viewport_size({"width": larg, "height": 900})
             self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{larg} px: nada sai da tela")
@@ -1202,11 +1210,14 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("!document.getElementById('janela')")
         # o Placar, pela CronologIA: Confortável e Compacto
         self.pg.click('.qd-lista[data-qd="placar"] [data-a="qd-editar"]')
-        self.pg.wait_for_selector("#qd-previa .ag-placar li")
-        self.assertEqual(([t.replace("\n", " ") for t in self.pg.locator("#qd-previa .ag-placar li").all_inner_texts()], self.texto("#qd-previa .ag-premio")), (["Ana 42", "Beto 30"], "Pizza no sábado"))
+        self.pg.wait_for_selector("#qd-previa .pl-duelo")
+        self.assertEqual((self.pg.locator("#qd-previa .pl-nome").all_inner_texts(), self.texto("#qd-previa .ag-premio")), (["Ana", "Beto"], "Pizza no sábado"))
         self.pg.click('#qd-tamanho [data-v="compacto"]')
         self.pg.wait_for_selector("#qd-previa .ag-pag.compacto")
         self.assertEqual(self.pg.locator("#qd-previa .ag-premio").count(), 0, "o compacto sem o prêmio")
+        self.assertEqual((self.pg.locator("#qd-previa .pl-rank .pl-m b").all_inner_texts(), self.pg.locator("#qd-previa .pl-rank .pl-pts").all_inner_texts()),
+                         (["Ana", "Beto"], ["42", "30"]), "o compacto: o ranking")
+        self.assertEqual(self.pg.locator("#qd-previa .pl-pe").count(), 0, "o compacto sem a linha de baixo")
         self.pg.click('#janela [data-a="janela-fechar"]')
         self.pg.click('[data-a="sair-descartar"]')
         self.pg.wait_for_function("!document.getElementById('janela')")
@@ -1832,7 +1843,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             self.pg.locator("[data-a='opcoes']").click()
             self.pg.locator("[data-a='aba'][data-v='opcoes']").click()
             self.pg.wait_for_selector("#rondas [data-a='rd-avancado']")
-            self.assertIn("Uma instrução mal escrita faz a IA ler a coisa errada ou inventar.", self.pg.locator("#rondas .rd-av").inner_text())
+            self.assertNotIn("Uma instrução mal escrita", self.pg.locator("#rondas .rd-av").inner_text(), "1.137.0: o aviso óbvio saiu")
             self.assertEqual(self.pg.locator("[data-a='rd-avancado']").get_attribute("aria-checked"), "false" if ligado else "true")
             self.pg.locator("[data-a='rd-avancado']").click()
             self.pg.wait_for_function(f"document.querySelector(\"[data-a='rd-avancado']\").getAttribute('aria-checked') === '{'true' if ligado else 'false'}'")
@@ -2827,7 +2838,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertFalse(self.pg.locator("#rondas .ronda-ult").evaluate("d => d.open"), "recolhidas de início")
         self.pg.click("#rondas .ronda-ult summary")
         self.assertEqual(self.pg.locator("#rondas .ronda-ult li b").all_inner_texts(), ["Cozinha", "Sala"], "a mais nova primeiro")
-        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#rondas .ronda-ult li')).fontSize"), "14px", "o tamanho das Últimas chamadas")
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#rondas .ronda-ult li')).fontSize"), "14px", "o tamanho dos Últimos pedidos")
         self.assertTrue(self.pg.evaluate("[...document.querySelectorAll('#app section.card')].every(c => c.firstElementChild.querySelector('svg') && c.firstElementChild.querySelector('h2'))"), "todo cartão com o ícone no título")
         self.assertEqual(self.pg.locator("#ronda-aviso .campo > b, #ronda-aviso .campo > label").all_inner_texts(), ["Horário", "Quem recebe"])
         self.assertEqual(self.pg.evaluate("[document.querySelector('#ronda-hora').value, document.querySelector('#ronda-hora').options.length, document.querySelector('#ronda-hora').options[19].value]"), ["09:00", 48, "09:30"])
@@ -3743,27 +3754,27 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
     def test_uso_da_ia(self):
         self.abrir()
         self.opcoes("apps")
-        self.assertEqual(self.pg.eval_on_selector("#uso .uso-ult li", "e => e.textContent"), "Nenhuma chamada ainda.")
-        self.assertEqual(self.texto("#uso .lead"), "As chamadas do app para a IA. Os tokens são estimados.", "1.14.1: o texto dos outros apps")
-        self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 0 chamadas.")
+        self.assertEqual(self.pg.eval_on_selector("#uso .uso-ult li", "e => e.textContent"), "Nenhum pedido ainda.")
+        self.assertEqual(self.texto("#uso .lead"), "Quantas vezes o app usou a IA, dia a dia.", "1.14.1: o texto dos outros apps")
+        self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 0 pedidos.")
         S.USO.registrar("whatsapp", 4000, 400, 3.2)
         S.USO.registrar("conversa", 800, 0, 1.0, "HTTP 429 Too Many Requests")
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
         self.pg.wait_for_selector("#uso .uso-tipos")
         tiles = [" ".join(t.split()) for t in self.pg.locator("#uso .uso-t").all_inner_texts()]
-        self.assertEqual(tiles[0], "HOJE 2 1 vez sem cota")
+        self.assertEqual(tiles[0], "HOJE 2 1 recusado pelo limite")
         # 0.15.0: no padrão dos outros apps: uma barra por dia que mostra o dia, os tipos em etiquetas e as Últimas chamadas recolhidas
         self.assertEqual(self.pg.locator("#uso .uso-bar").count(), 7)
-        self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 2 chamadas, 1 sem cota.")
+        self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 2 pedidos, 1 recusado pelo limite.")
         self.pg.click("#uso .uso-bar >> nth=0")
-        self.assertRegex(self.texto("#uso .uso-cap"), r"^[A-Z][a-zá]{2}, \d\d/\d\d: 0 chamadas\.$")
+        self.assertRegex(self.texto("#uso .uso-cap"), r"^[A-Z][a-zá]{2}, \d\d/\d\d: 0 pedidos\.$")
         self.assertEqual(self.pg.locator('#uso .uso-bar[aria-pressed="true"]').count(), 1)
         self.assertEqual(self.pg.locator("#uso .uso-tipos li").all_inner_texts(), ["WhatsApp 1", "Conversa 1"])
-        self.assertFalse(self.pg.eval_on_selector("#uso .uso-ult", "d => d.open"), "Últimas chamadas começa recolhida")
-        self.assertEqual(self.texto("#uso .uso-ult summary"), "Últimas chamadas (2)", "0.17.1: com quantas são (Nome (n))")
+        self.assertFalse(self.pg.eval_on_selector("#uso .uso-ult", "d => d.open"), "Últimos pedidos começa recolhido")
+        self.assertEqual(self.texto("#uso .uso-ult summary"), "Últimos pedidos (2)", "0.17.1: com quantas são (Nome (n))")
         self.pg.click("#uso .uso-ult summary")
         ult = self.pg.locator("#uso .uso-ult li").all_inner_texts()
-        self.assertTrue(ult[0].startswith("Conversa") and "sem cota" in ult[0] and ult[1].startswith("WhatsApp"), ult)
+        self.assertTrue(ult[0].startswith("Conversa") and "recusado pelo limite" in ult[0] and ult[1].startswith("WhatsApp"), ult)
         self.assertIn("HTTP 429 Too Many Requests", ult[0], "o motivo embaixo")
         self.assertRegex(ult[1], r"3,2 s · ≈ 1,1 mil tokens · hoje \d\d:\d\d$")
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
@@ -3780,7 +3791,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.abrir()
             self.opcoes("apps")
             notas = self.pg.locator("#uso .uso-nota")
-            self.assertEqual(notas.all_inner_texts(), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.",
+            self.assertEqual(notas.all_inner_texts(), ["Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing.",
                                                       "Claude: consumo e custo no Claude Console; o saldo dos créditos, em Billing."])
             links = self.pg.eval_on_selector_all("#uso .uso-nota a", "els => els.map(a => [a.textContent, a.href, a.target, a.rel])")
             self.assertEqual(links, [["Google AI Studio", "https://aistudio.google.com/", "_blank", "noopener noreferrer"],
@@ -3789,14 +3800,14 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
             S.salvar_config({"ia_entidade": "ai_task.casa", "ia_pesquisa": ""})
             self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
-            self.pg.wait_for_function("document.querySelectorAll('#uso .uso-nota').length === 1")
-            self.assertEqual(self.texto("#uso .uso-nota"), "O consumo exato fica no painel do provedor da IA.")
+            self.pg.wait_for_function("document.querySelectorAll('#uso .uso-nota').length === 0")
+            self.assertNotIn("O consumo exato", self.texto("#uso"), "1.137.0 (T5): sem a nota que não diz onde")
         # na padrão do Home Assistant, com as IAs de lá de um provedor só: o dele
         with mock.patch.object(S, "ias_ha", return_value=ias[:1]):
             S.salvar_config({"ia_entidade": ""})
             self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
             self.pg.wait_for_function("document.querySelector('#uso .uso-nota a')")
-            self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing."])
+            self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing."])
 
     def test_os_sites_abrem_num_toque(self):
         """1.14.0: onde a tela fala de um site (o painel da Meta, a Cloudflare), o nome abre o site."""
@@ -3809,7 +3820,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.assertEqual(self.pg.eval_on_selector_all("#whatsapp .lead a, #webhook .passos a", "els => els.map(a => [a.textContent, a.href, a.target])"),
                          [["painel da Meta", meta, "_blank"], ["Meta", meta, "_blank"]])
         # 1.14.2: o texto de cima do Webhook também (a Meta e o Duck DNS), e os avisos de sem certificado
-        self.assertEqual(self.texto("#webhook .lead"), "O endereço pelo qual a Meta entrega as mensagens, como o do Duck DNS. No roteador, a porta 8443 vai para o Home Assistant.")
+        self.assertEqual(self.texto("#webhook .lead"), "O endereço que recebe as mensagens da Meta, como o do Duck DNS. No roteador, mande a porta 8443 para o Home Assistant.")
         self.assertEqual(self.pg.eval_on_selector_all("#webhook .lead a", "els => els.map(a => [a.textContent, a.href, a.target])"), [["Meta", meta, "_blank"], duck])
         self.assertEqual(self.pg.eval_on_selector_all("#webhook .status a", "els => els.map(a => [a.textContent, a.href, a.target])"), [duck, ["Meta", meta, "_blank"]], "sem certificado: o Duck DNS e a Meta")
         self.pg.click('.abas [data-v="mcp"]')
@@ -4355,8 +4366,8 @@ if (tipo !== 'consumivel') {
 
     def test_1_105_o_adicionar_numa_linha_do_hoje_nos_apps(self):
         """1.105.0 (o dono: "também criar no agora do correria a opção de colocar as horas trabalhadas"): a linha do Hoje nos apps
-        com o novo (as Horas do GerencIA) ganha o Adicionar, que abre a janela do próprio app; fechada sem salvar, não abre o
-        menu do Adicionar; salva, o Agora lê os apps de novo. Sem o cadastro nos novos do app, sem o botão."""
+        com o novo (as Horas do GerencIA) ganhava o Adicionar; 1.137.0 (o dono: "gráfico só deve mostrar e não dar opção de
+        alterar algo"): a linha fica, sem o botão."""
         from tests.test_rondas import AppDaRonda, ferr
         linhas = {"agora": {"linhas": [{"texto": "Horas de dezembro", "detalhe": "hoje sem horas · 30 h lançadas", "tom": "hoje", "tipo": "horas", "novo": "horas"},
                                        {"texto": "Luz", "detalhe": "vence amanhã", "tipo": "conta", "novo": "despesa"}]}}
@@ -4374,31 +4385,10 @@ if (tipo !== 'consumivel') {
         S.salvar_config({"ia_on": False})
         self.abrir_adicionar(390, 844, espera=None)
         self.pg.wait_for_selector("#ag-apps .ag-app")
-        bts = self.pg.locator("#ag-apps .ag-l-bt")
-        self.assertEqual(bts.count(), 1, "só a linha com um cadastro que o app tem")
-        self.assertEqual((bts.get_attribute("data-v"), bts.get_attribute("aria-label"), bts.inner_text()),
-                         ("gerencia:horas", "Adicionar horas trabalhadas no GerencIA", "Adicionar"))
-        self.assertEqual(round(bts.bounding_box()["height"]), 50)
+        # 1.137.0 (o dono: "gráfico só deve mostrar e não dar opção de alterar algo"): a linha fica, sem o Adicionar
+        self.assertEqual(self.pg.locator("#ag-apps .ag-l-bt").count(), 0)
+        self.assertEqual(self.pg.locator("#ag-apps .ag-linhas li").first.inner_text().split("\n")[0], "Horas de dezembro")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
-        self.pg.screenshot(path=self.prints("agora-horas.png"), full_page=True)
-        bts.click()
-        self.assertEqual(self.pg.get_attribute("#nv-janela iframe", "src"), "/api/hassio_ingress/Ger_TOKEN-1/?novo=horas&janela=1")
-        self.janela_do_app().click("#x")
-        self.pg.wait_for_selector("#nv-janela", state="detached")
-        self.assertEqual(self.pg.locator("#nv-menu").count(), 0, "aberta pela linha: não volta ao menu")
-        pedidos = len(g.feitos)
-        self.pg.click("#ag-apps .ag-l-bt")
-        fr = self.janela_do_app()
-        fr.fill("#nome", "8")
-        fr.click("#salvar")
-        self.pg.wait_for_selector("#nv-janela", state="detached")
-        self.aviso("Salvo no GerencIA")
-        self.pg.wait_for_function("n => window.CORRERIA_TESTE.S.agEm && true", arg=pedidos)
-        for _ in range(50):
-            if len(g.feitos) > pedidos:
-                break
-            self.pg.wait_for_timeout(100)
-        self.assertGreater(len(g.feitos), pedidos, "o Agora lê de novo")
 
     def test_1_86_no_celular_e_sem_a_tela(self):
         """No celular: sem nenhum app ligado, sem o Adicionar; com eles, só o ícone no alto (também sem a Tela cheia), o menu
@@ -4636,7 +4626,7 @@ def _yt_embutido(self):
                      "a CronologIA nova abre o lugar com o youtube_aberto (a Conversa continua fechada)")
     self.assertEqual(self.pg.get_attribute("#yt-q", "placeholder"), "Cole o link do vídeo")
     self.assertEqual(self.texto("#yt-ir-n"), "Abrir")
-    self.assertEqual(self.pg.locator("#yt .yt-modos > *").count(), 0, "com o Chrome virtual desligado, sem a escolha")
+    self.assertEqual(self.pg.locator('#yt [data-a="yt-modo"]').count(), 0, "com o Chrome virtual desligado, sem o botão dele")
     self.assertEqual(self.texto("#yt .yt-escolha > .vazio"), "Os vídeos que você abrir aqui ficam em Recentes.")
     # o Saiba mais da chave e o do Chrome virtual
     self.pg.click('#yt [data-a="yt-saiba"][data-v="chave"]')
@@ -4825,9 +4815,18 @@ def _yt_chrome_virtual(self):
     _yt_preparar(self, chrome_on=True, chrome_abrir=abrir)
     _yt_cheia(self)
     self.pg.frame_locator("#painel").locator("#yt").click()
-    self.pg.wait_for_selector('#yt .yt-modos [data-v="chrome"]')
-    self.assertEqual(self.pg.locator("#yt .yt-modos .chip").all_inner_texts(), ["Embutido", "Chrome virtual"])
-    self.assertEqual(self.pg.locator("#yt .yt-modos .chip.on").inner_text(), "Embutido")
+    # 1.137.0 (o dono: "botão embuttido ou chrome deixa no cabeçalho ao lado do pin, da tela cheia e do pesquisar, o botão X
+    # troca pelo mesmo botão de retrair do conversar"): um botão no alto, ao lado do alfinete, e o fechar com o ícone do recolher
+    bt = self.pg.locator('#yt .yt-cab [data-a="yt-modo"]')
+    bt.wait_for()
+    self.assertEqual((bt.get_attribute("data-v"), bt.get_attribute("aria-pressed"), bt.get_attribute("aria-label")),
+                     ("chrome", "false", "Assistir no Chrome virtual"))
+    bs = self.pg.locator("#yt .yt-cab .bt-icone").evaluate_all("bs => bs.map(b => b.dataset.a)")
+    self.assertEqual((bs[0], bs[-1]), ("yt-modo", "yt-fechar"), bs)
+    self.assertIn("yt-fixar", bs)
+    self.assertEqual(self.pg.locator("#yt .chips-tempo").count(), 0, "sem o Embutido e o Chrome virtual de baixo")
+    self.assertEqual(self.pg.get_attribute('#yt [data-a="yt-fechar"]', "aria-label"), "Recolher o YouTube")
+    self.assertIn('d="m8 9 3 3-3 3"', self.pg.locator('#yt [data-a="yt-fechar"] svg').inner_html(), "o ícone do Recolher a Conversa")
     self.assertEqual(self.pg.locator("#yt .yt-nv-dica").count(), 0, "ligado: sem o Saiba mais dele")
     self.pg.click('#yt [data-v="chrome"]')
     self.pg.wait_for_selector("#yt .yt-carrega")
@@ -4927,8 +4926,8 @@ def _yt_opcoes_e_chave(self):
     self.recarregar()
     self.pg.wait_for_selector("#ch-txt")
     self.opcoes("opcoes")
-    self.pg.wait_for_selector("#chrome-op")
-    self.assertEqual(self.texto("#chrome-op span"), "O Chrome virtual só existe em computadores Intel/AMD.")
+    self.pg.wait_for_selector("#yt-op")
+    self.assertEqual(self.pg.locator("#chrome-op").count(), 0, "1.137.0 (o dono: «ok, pode seguir»): onde nunca funciona, a linha some")
     self.assertEqual(self.pg.locator("#chrome-op .sw").count(), 0)
     self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 390)
     self.pg.locator("#tela-cheia").screenshot(path=_yt_print("correria-opcoes-chrome-390.png"))
@@ -4955,7 +4954,7 @@ def _yt_opcoes_e_chave(self):
     self.assertFalse(self.pg.eval_on_selector("#youtube .yt-como", "d => d.open"), "fechada com a chave")
     self.pg.click("#youtube .yt-como summary")
     passos = self.texto("#youtube .yt-como .yt-saiba")
-    for t in ("10.000 unidades por dia", "cada busca gasta 100", "o mesmo do Gemini Notebook", "Criar credenciais › Chave de API",
+    for t in ("vale até 100 buscas por dia", "o mesmo do Gemini Notebook", "Criar credenciais › Chave de API",
               "Editar chave de API › Restrições de API", "A restrição de aplicativo não precisa.", "Cole aqui e toque em Salvar e testar."):
         self.assertIn(t, passos)
     links = self.pg.eval_on_selector_all("#youtube .yt-como a", "els => els.map(a => [a.textContent, a.href, a.target])")
@@ -5109,14 +5108,14 @@ def _nb_cartao(self):
     self.opcoes()
     self.pg.wait_for_selector('#notebook [data-a="nb-ligar"][aria-checked="false"]')
     self.assertEqual(self.pg.locator("#notebook .sub-op").count(), 0, "desligado de início")
-    self.assertIn("O que vai fica nos servidores do Google.", self.texto("#nb-chave"))
+    self.assertNotIn("servidores do Google", self.texto("#nb-chave"), "1.137.0 (o dono: \"info inutil, tirar\")")
     self.pg.click('[data-a="nb-ligar"]')
     self.aviso("Gemini Notebook ligado")
     self.pg.wait_for_selector("#f-nb-id")
     passos = self.texto("#notebook .yt-saiba")
-    for t in ("notebook.google.com", "Em produção", "7 dias", "App para computador", "não Aplicativo da Web", "não o do Home Assistant",
-              "Se aparecer redirect_uri_mismatch: crie outro ID do cliente, do tipo App para computador, e cole o ID e a chave novos."):
-        self.assertIn(t, passos)  # 1.127.0: o cliente da Web dá «Erro 400: redirect_uri_mismatch»
+    for t in ("notebook.google.com", "Em produção", "7 dias", "um ID do cliente OAuth novo, do tipo App para computador"):
+        self.assertIn(t, passos)
+    self.assertNotIn("redirect_uri_mismatch", passos, "1.137.0 (CO4): o aviso do erro só nos passos de entrar")  # 1.127.0: o cliente da Web dá «Erro 400: redirect_uri_mismatch»
     self.pg.click('[data-a="nb-cliente"]')
     self.aviso("Cole o ID e a chave secreta do cliente.")
     self.pg.fill("#f-nb-id", CID)
@@ -5166,7 +5165,7 @@ def _nb_cartao(self):
     self.assertEqual(self.texto("#notebook .status.erro"),
                      "O notebook está cheio com 50 fontes: apague fontes antigas em notebook.google.com ou crie um notebook novo.")
     self.assertEqual(self.texto("#notebook .status"), "Conectado · Casa · 50 fontes")
-    self.assertEqual(self.texto("#nb-novidade"), N.NOVIDADE)
+    self.assertEqual(self.pg.locator("#nb-novidade").count(), 0, "1.137.0: os métodos novos só no registro")
     self.pg.click("#notebook .nb-ult summary")
     self.assertIn("Ideias para o fim de semana", self.texto("#notebook .nb-ult li"))
     self.assertIn("memoria", self.texto("#notebook .nb-ult li"))
@@ -5288,7 +5287,7 @@ def _casa_graficos(self):
     self.assertIn("62% → 70%", self.texto("#cg-o_que_piorou"))
     self.assertEqual(self.pg.get_attribute("#cg-orcamento_realizado .cg-orc li:first-child", "class"), "ruim")
     self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$ 1.300 de R$ 950")
-    self.assertEqual(self.texto("#cg-acaba_14_dias .cg-frase"), "2 coisas acabam ou vencem nos próximos 14 dias.")
+    self.assertEqual(self.texto("#cg-acaba_14_dias .cg-frase"), "2 coisas acontecem nos próximos 14 dias.")
     self.assertEqual(self.texto("#cg-acaba_14_dias .cg-falta"), "O InventarIA ainda não manda os números (atualize-o).")
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.pg.locator("#cg-saude_da_casa").screenshot(path=_yt_print("correria-casa-saude.png"))
@@ -5376,17 +5375,19 @@ def _relatorio_casa(self):
     self.abrir()
     self.pg.click('.cab-bts [data-a="mais"]')
     self.pg.click('.mais-menu [data-a="tela-relatorio"]')
-    self.pg.wait_for_selector("#rel-casa")
-    self.pg.wait_for_selector("#cg-acaba_14_dias")
+    self.pg.wait_for_selector("#rel-graficos #cg-acaba_14_dias")
     ids = self.pg.evaluate("[...document.querySelectorAll('.ag-casa')].map(c => c.id)")
     self.assertEqual(ids, ["cg-saude_da_casa", "cg-carga_por_pessoa", "cg-o_que_piorou", "cg-orcamento_realizado", "cg-acaba_14_dias"], "os cinco")
-    self.assertEqual(self.texto("#rel-casa b"), "Gráficos da casa")
-    self.assertIn("o período e a ronda não mudam estes gráficos", self.texto("#rel-casa"))
+    # 1.137.0 (o dono: "trirar esse texto perdido aqui"): sem a nota «Gráficos da casa»
+    self.assertEqual(self.pg.locator("#rel-casa").count(), 0)
+    self.assertNotIn("o período e a ronda", self.texto("#app"))
     self.assertEqual(self.texto("#cg-saude_da_casa .cg-nota b"), "62")
     self.assertIn("62% → 70%", self.texto("#cg-o_que_piorou"))
     self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$ 1.300 de R$ 950")
-    ordem = self.pg.evaluate("[...document.querySelectorAll('#rel-resumo, #rel-casa, .ag-casa, .rel-marca')].map(e => e.id || e.className)")
-    self.assertEqual((ordem[0], ordem[1], ordem[-1]), ("rel-resumo", "rel-casa", "rel-marca"))
+    ordem = self.pg.evaluate("[...document.querySelectorAll('#rel-resumo, #rel-graficos, #rel-graficos > .card, .rel-marca')].map(e => e.id || e.className)")
+    self.assertEqual((ordem[0], ordem[1], ordem[-1]), ("rel-resumo", "rel-graficos", "rel-marca"))
+    self.assertEqual(self.pg.locator("#rel-graficos > .ag-casa").count(), 5, "os da casa na grade")
+    self.assertEqual(self.pg.locator("#app > #rel-rondas, #app > #rel-comodos, #app > #rel-pessoas").count(), 0, "os do Relatório também")
     lidos = []
     self.pg.on("request", lambda r: lidos.append(r.url) if "casa/graficos" in r.url else None)
     with self.pg.expect_response(lambda r: "/api/relatorio?" in r.url):
@@ -5395,6 +5396,10 @@ def _relatorio_casa(self):
     self.assertEqual((lidos, self.pg.locator(".ag-casa").count()), ([], 5), "trocar o período não lê de novo os gráficos da casa")
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.pg.screenshot(path=_yt_print("correria-relatorio-casa.png"), full_page=True)
+    # 1.137.0 (o dono: "não está otimizado para 2 colunas igual os outros apps"): no computador, em duas colunas
+    self.pg.set_viewport_size({"width": 1280, "height": 900})
+    self.pg.wait_for_function("new Set([...document.querySelectorAll('#rel-graficos > .card')].map(c => Math.round(c.getBoundingClientRect().left))).size === 2")
+    self.pg.screenshot(path=_yt_print("correria-relatorio-1280.png"), full_page=True)
 
 
 Tela.test_1_127_relatorio_com_os_graficos_da_casa = _relatorio_casa
@@ -5495,7 +5500,7 @@ def _central_cartoes(self):
     self.assertIn("EconomIA · pesquisa na internet", self.texto("#central .ch-usado"))
     self.assertIn("1 hoje", self.texto("#central .ch-usado"))
     self.assertIn("EconomIA: pesquisa na internet", self.texto("#uso"))
-    self.assertIn("Custo estimado das chamadas diretas", self.texto("#uso"))
+    self.assertIn("Custo estimado do Claude API e do Gemini API", self.texto("#uso"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     conteudo = self.pg.content()
     self.assertNotIn(TC.GEMINI, conteudo, "a chave nunca volta para a tela")
@@ -5536,13 +5541,13 @@ def _claude_na_conversa(self):
     self.assertEqual(self.pg.locator("select#f-ia-quem.inp").count(), 1, "uma caixa de seleção de verdade (o selectsheet)")
     self.assertEqual(self.texto('label[for="f-ia-quem"]'), "Quem responde na Conversa")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ia-quem option", "os => os.map(o => o.textContent.trim())"),
-                     ["IA do Home Assistant", "Claude direto"])
+                     ["IA do Home Assistant", "Claude API"])
     self.pg.select_option("#f-ia-quem", "claude")
-    self.aviso("Quem responde na Conversa: Claude direto")
+    self.aviso("Quem responde na Conversa: Claude API")
     self.assertEqual(S.ler_config()["conversa_ia"], "claude")
-    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Claude direto')")
+    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Claude API')")
     self.assertNotIn("IA do Home Assistant", self.texto("#ia .status"), "1.135.0: sem reserva")
-    self.assertEqual(self.pg.locator("#f-ia, #f-ia-pesquisa").count(), 0, "1.135.0: com o Claude direto, o Para conversar e o Para pesquisar somem")
+    self.assertEqual(self.pg.locator("#f-ia, #f-ia-pesquisa").count(), 0, "1.135.0: com o Claude API, o Para conversar e o Para pesquisar somem")
     self.assertIn("o Claude pode responder na Conversa", self.texto("#ch-claude .lead"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.assertNotIn(TC.CLAUDE, self.pg.content(), "a chave nunca volta para a tela")
@@ -5571,11 +5576,11 @@ def _gemini_na_conversa(self):
     self.opcoes()
     self.pg.wait_for_selector("#f-ia-quem")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ia-quem option", "os => os.map(o => o.textContent.trim())"),
-                     ["IA do Home Assistant", "Claude direto", "Gemini direto"])
+                     ["IA do Home Assistant", "Claude API", "Gemini API"])
     self.pg.select_option("#f-ia-quem", "gemini")
-    self.aviso("Quem responde na Conversa: Gemini direto")
+    self.aviso("Quem responde na Conversa: Gemini API")
     self.assertEqual(S.ler_config()["conversa_ia"], "gemini")
-    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Gemini direto, com o Gemini 3.8 Flash')")
+    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Gemini API, com o Gemini 3.8 Flash')")
     self.assertIn("o Gemini pode responder na Conversa", self.texto("#ch-gemini .lead"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     conteudo = self.pg.content()
@@ -5606,7 +5611,7 @@ def _sentido_na_ia_do_ha(self):
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.pg.locator("#ia").screenshot(path=_yt_print("correria-ia-sentido.png"))
     self.pg.select_option("#f-ia-quem", "gemini")
-    self.aviso("Quem responde na Conversa: Gemini direto")
+    self.aviso("Quem responde na Conversa: Gemini API")
     self.pg.wait_for_selector("#ia-sentido", state="detached")
 
 

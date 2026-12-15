@@ -298,7 +298,7 @@ _VERIF_TRAVA = threading.Lock()
 
 
 IA_RE = re.compile(r"^(ai_task\.[a-z0-9_]+)?$")
-QUEM_RESPONDE = {"ha": "IA do Home Assistant", "claude": "Claude direto", "gemini": "Gemini direto"}  # 1.133.0: o Gemini  # 1.132.0: «Quem responde na Conversa»
+QUEM_RESPONDE = {"ha": "IA do Home Assistant", "claude": "Claude API", "gemini": "Gemini API"}  # 1.137.0: o dono: «Renomeia para Claude API e Gemini API»;  # 1.133.0: o Gemini  # 1.132.0: «Quem responde na Conversa»
 GEMINI_CHAVE_RE = re.compile(r"^[A-Za-z0-9._-]{30,200}$")  # 1.131.0: a do Google AI Studio (AIza…, 39 letras)
 CLAUDE_CHAVE_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,250}$")  # e a do Claude Console (sk-ant-api03-…)
 STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80})?$")
