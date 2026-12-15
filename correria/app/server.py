@@ -4071,7 +4071,9 @@ def quadro_previa(lista, pessoa):
     if p and p.get("placar"):
         placar = agora_apps(pessoa, placar=True, so="cronologia")[1]
         p = dict(p, placar=placar) if placar else None
-    return {"pagina": p} if p else _previa_ou_nada(l, lid)
+    # 1.134.2 (o dono, com o print da Prévia das Promoções: "e os exemplos que combinamos de quando não ter nada mostrar?"):
+    # a página que só diz que não há nada (Nenhuma promoção agora, Tudo em dia…) também mostra o exemplo
+    return {"pagina": p} if p and not quadro.so_nada(p) else _previa_ou_nada(l, lid)
 
 
 def _previa_ou_nada(l, lid):

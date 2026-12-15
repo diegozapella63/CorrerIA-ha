@@ -459,7 +459,7 @@ class TestNoServidor(RBase):
         self.assertEqual(linhas[0], {"nome": "Nota da casa", "valor": "33 de 100", "destaque": True})
         self.assertEqual(linhas[1], {"nome": "Renda comprometida · GerencIA", "valor": "74%", "tom": "atrasado", "cartao": {"ic": "aviso"}})
         self.assertEqual(Q._saude({"nota": 100, "linhas": []}), [{"nome": "Nota da casa", "valor": "100 de 100", "destaque": True},
-                                                                 {"nome": "Nada pede atenção agora", "valor": ""}])
+                                                                 {"nome": "Nada pede atenção agora", "valor": "", "nada": True}])
         self.assertEqual(Q._saude(None), [])
         self.casa_com_numeros()
         self.assertIsNone(S.quadro_saude(esperar=False), "a primeira vez busca num fio; o quadro não espera os apps")

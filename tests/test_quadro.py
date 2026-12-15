@@ -92,7 +92,7 @@ class TestQuadros172(unittest.TestCase):
         self.assertEqual(self.L("remedios", apps=apps), [{"nome": "Losartana", "valor": "8:00", "tom": "atrasado", "cartao": {"ic": "remedio"}}])
         self.assertEqual(self.L("atrasadas", apps=apps), [{"nome": "Trocar o filtro", "valor": "há 2 dias", "tom": "atrasado"}])
         self.assertEqual(self.L("episodios", apps=apps), [{"nome": "Série X", "valor": "T2E3", "cartao": {"ic": "serie"}}])
-        self.assertEqual(self.L("remedios", apps={"cronologia": {"linhas": [{"texto": "Regar", "tipo": "rotina"}], "total": 1}}), [{"nome": "Nenhum remédio agora", "valor": ""}])
+        self.assertEqual(self.L("remedios", apps={"cronologia": {"linhas": [{"texto": "Regar", "tipo": "rotina"}], "total": 1}}), [{"nome": "Nenhum remédio agora", "valor": "", "nada": True}])
         self.assertEqual(self.L("remedios", apps={}), [], "o app fora: sem a página")
 
     def test_combustivel(self):
@@ -102,7 +102,7 @@ class TestQuadros172(unittest.TestCase):
         self.assertEqual(self.L("combustivel", apps={"economia:combustivel": txt}),
                          [{"nome": "Gasolina", "valor": "R$ 6,190 · menor R$ 5,990"}, {"nome": "Etanol", "valor": "R$ 4,390 · menor R$ 4,390"}])
         self.assertEqual(self.L("combustivel", apps={"economia:combustivel": "Estou buscando os preços dos postos na ANP (o arquivo é grande)."}),
-                         [{"nome": "Buscando os preços na ANP", "valor": ""}])
+                         [{"nome": "Buscando os preços na ANP", "valor": "", "nada": True}])
         self.assertEqual(self.L("combustivel", apps={}), [])
 
     def test_saldo(self):
@@ -267,7 +267,7 @@ class TestQuadrosProntos(unittest.TestCase):
                 "gerencia": {"linhas": [], "total": 0},
                 "economia": {"linhas": [{"texto": f"Item {i}"} for i in range(8)], "total": 11}}
         self.assertEqual(Q.linhas_modelo("tarefas", [], {}, apps), [{"nome": "Trocar o filtro", "valor": "atrasada", "tom": "atrasado"}])
-        self.assertEqual(Q.linhas_modelo("contas", [], {}, apps), [{"nome": "Tudo em dia", "valor": ""}])
+        self.assertEqual(Q.linhas_modelo("contas", [], {}, apps), [{"nome": "Tudo em dia", "valor": "", "nada": True}])
         compras = Q.linhas_modelo("compras", [], {}, apps)
         self.assertEqual((len(compras), compras[-1]["nome"]), (8, "E mais 4"))
         self.assertEqual(Q.linhas_modelo("agenda", [], {}, apps), [], "o app fora: sem o quadro")
@@ -1120,7 +1120,7 @@ class TestQuadros177(unittest.TestCase):
         agenda = json.dumps({"eventos": [{"titulo": "Aniversário da Ana", "data": "2026-11-30"}, {"titulo": "Aniversário do Beto", "data": "2026-12-03"}]})
         self.assertEqual(Q._aniversarios(agenda, hoje), [{"nome": "Aniversário da Ana", "valor": "hoje", "tom": "hoje", "cartao": {"ic": "evento"}},
                                                          {"nome": "Aniversário do Beto", "valor": "qui 03/12", "cartao": {"ic": "evento"}}])
-        self.assertEqual(Q._aniversarios(json.dumps({"eventos": []}), hoje), [{"nome": "Nenhum aniversário nesta semana", "valor": ""}])
+        self.assertEqual(Q._aniversarios(json.dumps({"eventos": []}), hoje), [{"nome": "Nenhum aniversário nesta semana", "valor": "", "nada": True}])
         contas = json.dumps({"contas": [{"tipo": "fatura", "descricao": "Cartão Azul", "valor": 1234.5, "vencimento": "2026-12-01", "situacao": "a pagar"},
                                         {"tipo": "fatura", "descricao": "Cartão Verde", "valor": 80, "vencimento": "2026-11-28", "situacao": "atrasada"},
                                         {"tipo": "fixo", "descricao": "Internet", "valor": 99, "vencimento": "2026-12-02", "situacao": "a pagar"},
@@ -1134,10 +1134,10 @@ class TestQuadros177(unittest.TestCase):
                                                  {"nome": "CDB", "valor": "R$ 1.000,00", "n": 1000.0}])
         lista = "Lista de compras (2 itens).\n- 2 × Arroz: mais barato no Mercado Bom, R$ 25,90 (Outro R$ 27,00); comprado 1 vez\n- Leite: sem preço na última busca"
         self.assertEqual(Q._lista_compras(lista), [{"nome": "2 × Arroz", "valor": "R$ 25,90 no Mercado Bom", "cartao": {"ic": "compras"}}, {"nome": "Leite", "valor": "", "cartao": {"ic": "compras"}}])
-        self.assertEqual(Q._lista_compras("A lista de compras está vazia."), [{"nome": "A lista está vazia", "valor": ""}])
+        self.assertEqual(Q._lista_compras("A lista de compras está vazia."), [{"nome": "A lista está vazia", "valor": "", "nada": True}])
         resumo = "3 títulos (Séries: 1 vendo).\nSéries em andamento:\n- s1 | Série Boa (2024) · série · vendo · parou em T2E3 · faltam 5\nEpisódios que saem nos próximos 14 dias:\n- 01/12: Outra"
         self.assertEqual(Q._continuar(resumo), [{"nome": "Série Boa", "valor": "parou em T2E3 · faltam 5", "cartao": {"ic": "serie"}}])
-        self.assertEqual(Q._continuar("A lista da casa está vazia."), [{"nome": "Nenhuma série em andamento", "valor": ""}])
+        self.assertEqual(Q._continuar("A lista da casa está vazia."), [{"nome": "Nenhuma série em andamento", "valor": "", "nada": True}])
         for fn in (Q._aniversarios, Q._faturas, Q._investimentos, Q._lista_compras, Q._continuar):
             self.assertEqual(fn(None), [], "o app fora: sem página")
         # pelos tipos do agora (FILTRO): as manutenções da CronologIA e as garantias do InventarIA
@@ -1172,7 +1172,7 @@ class TestMetas178(unittest.TestCase):
             {"nome": "Ouro · Voa Mais", "valor": "faltam 2000 qualificáveis", "n": 90.0},
             {"nome": "Sala VIP", "valor": "faltam R$ 30.000,00", "n": 40.0},
             {"nome": "4 telas", "valor": "R$ 15,00 a mais por mês"}])
-        self.assertEqual(Q._metas(json.dumps({"metas": []})), [{"nome": "Nenhuma meta", "valor": ""}])
+        self.assertEqual(Q._metas(json.dumps({"metas": []})), [{"nome": "Nenhuma meta", "valor": "", "nada": True}])
         self.assertEqual(Q._metas(None), [], "o GerencIA fora, ou de antes (sem a ferramenta): sem página")
         self.assertEqual(Q.linhas_modelo("metas", [], {}, {"gerencia:metas": t})[0]["nome"], "Anuidade grátis")
         self.assertEqual(Q.EXTRAS["metas"], (("gerencia", "metas", {}),))
@@ -1294,7 +1294,7 @@ class TestQuadros181(unittest.TestCase):
                          [{"nome": "Ronda da semana", "valor": "nunca feita", "tom": "atrasado", "cartao": {"ic": "tarefa"}},
                           {"nome": "Ronda da casa · Cozinha", "valor": "há 34 dias", "tom": "atrasado", "cartao": {"ic": "tarefa"}},
                           {"nome": "Ronda da casa · Sala", "valor": "há 1 dia", "tom": "atrasado", "cartao": {"ic": "tarefa"}}])
-        self.assertEqual(Q._rondas([]), [{"nome": "Nenhuma ronda atrasada", "valor": ""}])
+        self.assertEqual(Q._rondas([]), [{"nome": "Nenhuma ronda atrasada", "valor": "", "nada": True}])
         self.assertEqual(Q._rondas(None), [], "as Rondas desligadas: sem página")
 
     def test_os_dos_apps(self):
@@ -1304,19 +1304,19 @@ class TestQuadros181(unittest.TestCase):
         self.assertEqual(Q._beneficios(ben), [{"nome": "Crédito", "valor": "sobra R$ 30,00 de R$ 50,00, até 10/12/2026", "cartao": {"ic": "beneficio"}},
                                               {"nome": "Cashback", "valor": "sobra R$ 5,00 de R$ 10,00, até 01/11/2026", "tom": "atrasado", "cartao": {"ic": "beneficio"}}])
         self.assertEqual(Q._beneficios("Milhas (programa | de quem | saldo | nível | vencem | trocas que já dão):\nProg | Ana | 1.000 | - | - | -"),
-                         [{"nome": "Nenhum benefício", "valor": ""}], "só milhas")
+                         [{"nome": "Nenhum benefício", "valor": "", "nada": True}], "só milhas")
         fora = ("Fora do padrão nos gastos de novembro de 2026 (até o dia 30): 3.\nMais caro que o costume (1):\n"
                 "- Mercado: R$ 980,00 (a média de 3 meses é R$ 700,00; +R$ 280,00, +40%)\nParece repetido (1):\n- Padaria: Centro: 2 vezes de R$ 18,50 em 28/11/2026\n"
                 "Compra grande, fora do costume (1):\n- Geladeira: R$ 4.000,00 em 20/11/2026 (uma compra de costume fica perto de R$ 80,00)")
         self.assertEqual(Q._fora_padrao(fora), [{"nome": "Mercado", "valor": "R$ 980,00 · +40%", "cartao": {"ic": "aviso"}},
                                                 {"nome": "Padaria: Centro", "valor": "2 vezes de R$ 18,50 em 28/11/2026", "cartao": {"ic": "aviso"}},
                                                 {"nome": "Geladeira", "valor": "R$ 4.000,00 em 20/11/2026", "cartao": {"ic": "aviso"}}])
-        self.assertEqual(Q._fora_padrao("Nada fora do padrão nos gastos de novembro de 2026 (até o dia 30)."), [{"nome": "Nada fora do padrão", "valor": ""}])
+        self.assertEqual(Q._fora_padrao("Nada fora do padrão nos gastos de novembro de 2026 (até o dia 30)."), [{"nome": "Nada fora do padrão", "valor": "", "nada": True}])
         cup = ("Cupons válidos:\n- Loja Exemplo: R$ 20 de desconto (código BEMVINDO20) (Acima de R$ 200) até 15/12/2026\n"
                "- Outra Loja: Frete grátis, guardado pela pessoa")
         self.assertEqual(Q._cupons(cup), [{"nome": "Loja Exemplo · R$ 20 de desconto", "valor": "BEMVINDO20 · até 15/12", "cartao": {"ic": "beneficio"}},
                                           {"nome": "Outra Loja · Frete grátis", "valor": "", "cartao": {"ic": "beneficio"}}])
-        self.assertEqual(Q._cupons("Nenhum cupom válido nas lojas acompanhadas."), [{"nome": "Nenhum cupom válido", "valor": ""}])
+        self.assertEqual(Q._cupons("Nenhum cupom válido nas lojas acompanhadas."), [{"nome": "Nenhum cupom válido", "valor": "", "nada": True}])
         com = "Comece por aqui (escolhidas pela IA hoje):\n- Trocar o filtro (da cozinha) (Casa; id todo.casa:1): atrasada\n- Regar (Jardim; id todo.j:2)"
         self.assertEqual(Q._comece(com), [{"nome": "Trocar o filtro (da cozinha)", "valor": "Casa", "cartao": {"ic": "tarefa"}},
                                           {"nome": "Regar", "valor": "Jardim", "cartao": {"ic": "tarefa"}}])
@@ -1334,12 +1334,12 @@ class TestQuadros181(unittest.TestCase):
         self.assertEqual(Q._semana(sem, hoje), [{"nome": "Aniversário da Ana", "valor": "amanhã", "cartao": {"ic": "evento"}},
                                                 {"nome": "Dentista", "valor": "qua 02/12 · 09:30", "cartao": {"ic": "evento"}},
                                                 {"nome": "Conta de luz", "valor": "sáb 05/12", "cartao": {"ic": "evento"}}])
-        self.assertEqual(Q._semana(json.dumps({"eventos": []}), hoje), [{"nome": "Nada marcado nos próximos dias", "valor": ""}])
+        self.assertEqual(Q._semana(json.dumps({"eventos": []}), hoje), [{"nome": "Nada marcado nos próximos dias", "valor": "", "nada": True}])
         od = ("3 títulos:\n- j1 | Jogo Exemplo (2025) · jogo · quero jogar\n- f1 | Filme (2024) · filme · quero ver\n"
               "- l1 | Livro Exemplo (2023) · livro · quero ler · Autora Exemplo")
         self.assertEqual(Q.linhas_modelo("quero_jogar", [], {}, {"odisseia:buscar_jogos": od}), [{"nome": "Jogo Exemplo", "valor": "2025", "cartao": {"ic": "jogo"}}])
         self.assertEqual(Q.linhas_modelo("quero_ler", [], {}, {"odisseia:buscar_livros": od}), [{"nome": "Livro Exemplo", "valor": "Autora Exemplo", "cartao": {"ic": "livro"}}])
-        self.assertEqual(Q.linhas_modelo("quero_ler", [], {}, {"odisseia:buscar_livros": "0 títulos."}), [{"nome": "Nada em Quero ler", "valor": ""}])
+        self.assertEqual(Q.linhas_modelo("quero_ler", [], {}, {"odisseia:buscar_livros": "0 títulos."}), [{"nome": "Nada em Quero ler", "valor": "", "nada": True}])
         for fn in (Q._beneficios, Q._fora_padrao, Q._cupons, Q._comece, Q._semana, Q._quero("jogo", "x")):
             self.assertEqual(fn(None), [], "o app fora, ou de antes (sem a ferramenta): sem página")
 
@@ -1483,6 +1483,24 @@ class TestPrevia183(Base):
         st, r = self.previa({"pronta": "clima"})
         self.assertNotIn("exemplo", r, "com o que mostrar, a casa de verdade")
 
+    def test_1_134_2_so_o_nada_tambem_mostra_o_exemplo(self):
+        """1.134.2 (o dono, com o print da Prévia das Promoções: "e os exemplos que combinamos de quando não ter nada mostrar?
+        agora do nada não mostra mais nada"): o quadro que só diz que não há nada (Nenhuma promoção agora) mostra o exemplo."""
+        from unittest import mock
+        nada = lambda t: [{"id": t, "titulo": "X", "bloco": 1, "linhas": [Q._nada("Nenhuma promoção agora")]}]  # noqa: E731
+        for t in [m[0] for m in Q.MODELOS] + [p[0] for p in Q.PRONTAS]:
+            with mock.patch.object(S, "_quadro_de", return_value=nada(t)):
+                st, r = self.previa({"nome": "X", "pronta": t})
+            self.assertEqual((st, r.get("exemplo")), (200, True), t)
+            self.assertFalse(Q.so_nada(r["pagina"]), f"{t}: o exemplo tem o que mostrar")
+        self.assertEqual(Q._promocoes(json.dumps({"itens": []})), [{"nome": "Nenhuma promoção agora", "valor": "", "nada": True}])
+        meio = [{"id": "saude", "titulo": "X", "bloco": 1, "linhas": Q._saude({"nota": 90, "linhas": []})}]
+        with mock.patch.object(S, "_quadro_de", return_value=meio):
+            st, r = self.previa({"nome": "X", "pronta": "saude"})
+        self.assertNotIn("exemplo", r, "com a nota de verdade e o nada: a casa de verdade")
+        self.assertEqual(r["pagina"]["linhas"][0]["valor"], "90 de 100")
+        self.assertFalse(Q.so_nada({"linhas": []}) or Q.so_nada(None) or Q.so_nada({"linhas": [Q._nada("x")], "placar": {"a": 1}}))
+
 
 class TestQuadros1117(unittest.TestCase):
     """1.117.0 (o dono, aos quadros com o que entrou nos apps nesta semana: "Sim, faz"): Horas do mês (o gerencia_horas) e Contas
@@ -1532,7 +1550,7 @@ class TestQuadros1117(unittest.TestCase):
         ontem = {"contas": [{"tipo": "conta", "descricao": "Gás Exemplo", "valor": 50, "vencimento": "2026-12-12", "situacao": "a pagar"}]}
         self.assertEqual(Q._contas_hoje(json.dumps(ontem), hoje=Q.datetime.date(2026, 12, 13)),
                          [{"nome": "Gás Exemplo", "valor": "R$ 50,00 · atrasada", "tom": "atrasado", "cartao": {"ic": "conta"}}], "venceu ontem: atrasada")
-        self.assertEqual(Q._contas_hoje(json.dumps({"hoje": "x", "contas": []})), [{"nome": "Nenhuma conta para hoje ou amanhã", "valor": ""}])
+        self.assertEqual(Q._contas_hoje(json.dumps({"hoje": "x", "contas": []})), [{"nome": "Nenhuma conta para hoje ou amanhã", "valor": "", "nada": True}])
         muitas = {"hoje": "2026-12-13", "contas": [{"tipo": "conta", "descricao": f"Conta {i}", "valor": i, "vencimento": "2026-12-13",
                                                     "situacao": "a pagar"} for i in range(1, Q.MAX_SENSORES + 3)]}
         ls = Q._contas_hoje(json.dumps(muitas))
@@ -1575,13 +1593,13 @@ class TestQuadros1125(unittest.TestCase):
         vazio = {"correria:casa": {"apps": [{"app": "resolvia", "nome": "ResolvIA", "itens": [{"id": "atrasados", "titulo": "Atrasadas", "valor": 0, "sinal": "bom"}], "mensal": []}]},
                  "cronologia:rotinas_esquecidas": "Nenhuma rotina esquecida, nem pulada em 80% ou mais das vezes nos últimos 120 dias.",
                  "odisseia:novidades": "Novidades dos jogos: conferir só quando eu pedir; sem aviso no celular.\nNenhum jogo acompanhado."}
-        self.assertEqual(self.linhas("piorou", vazio), [{"nome": "Nada piorou no último mês", "valor": ""}])
-        self.assertEqual(self.linhas("acaba", vazio), [{"nome": "Nada acaba nos próximos 14 dias", "valor": ""}])
-        self.assertEqual(self.linhas("orcamento", vazio), [{"nome": "Sem os gastos dos meses no GerencIA", "valor": ""}])
-        self.assertEqual(self.linhas("pendencias", vazio), [{"nome": "Atrasadas", "valor": "0"}, {"nome": "Nada atrasado", "valor": ""}])
+        self.assertEqual(self.linhas("piorou", vazio), [{"nome": "Nada piorou no último mês", "valor": "", "nada": True}])
+        self.assertEqual(self.linhas("acaba", vazio), [{"nome": "Nada acaba nos próximos 14 dias", "valor": "", "nada": True}])
+        self.assertEqual(self.linhas("orcamento", vazio), [{"nome": "Sem os gastos dos meses no GerencIA", "valor": "", "nada": True}])
+        self.assertEqual(self.linhas("pendencias", vazio), [{"nome": "Atrasadas", "valor": "0"}, {"nome": "Nada atrasado", "valor": "", "nada": True}])
         self.assertEqual(self.linhas("paradas_mem", vazio), [], "sem o MemorIA, nada")
-        self.assertEqual(self.linhas("puladas", vazio), [{"nome": "Nenhuma rotina esquecida", "valor": ""}])
-        self.assertEqual(self.linhas("novidades_jogos", vazio), [{"nome": "Nada novo dos jogos", "valor": ""}])
+        self.assertEqual(self.linhas("puladas", vazio), [{"nome": "Nenhuma rotina esquecida", "valor": "", "nada": True}])
+        self.assertEqual(self.linhas("novidades_jogos", vazio), [{"nome": "Nada novo dos jogos", "valor": "", "nada": True}])
 
     def test_desligado_some(self):
         from unittest import mock
@@ -1643,9 +1661,9 @@ class TestQuadros1128(unittest.TestCase):
         nenhuma = ("Gastos de novembro de 2026: R$ 900,00; de outubro de 2026: R$ 1.000,00, −10%.\nNenhuma categoria subiu.\nCaíram (1):\n"
                    "- Lazer: R$ 100,00 (antes R$ 200,00; −R$ 100,00)")
         self.assertEqual(Q._subiram(nenhuma), [{"nome": "Este mês", "valor": "R$ 900,00 · −10%", "destaque": True},
-                                               {"nome": "Nenhuma categoria subiu", "valor": ""}])
+                                               {"nome": "Nenhuma categoria subiu", "valor": "", "nada": True}])
         sem = "Gastos de dezembro de 2026 (até o dia 2): R$ 0,00; de novembro de 2026 (até o dia 2): R$ 0,00. Nenhum gasto nos dois."
-        self.assertEqual(Q._subiram(sem), [{"nome": "Nenhum gasto nos dois meses", "valor": ""}])
+        self.assertEqual(Q._subiram(sem), [{"nome": "Nenhum gasto nos dois meses", "valor": "", "nada": True}])
         self.assertEqual((Q._subiram(None), Q._subiram(""), Q._subiram("mes: um mês, AAAA-MM.")), ([], [], []))
 
     def test_preco_subiu_ou_caiu(self):
@@ -1678,10 +1696,10 @@ class TestQuadros1128(unittest.TestCase):
             {"nome": "Detergente", "valor": "volta 21/12", "cartao": {"ic": "repor"}}])
         so_uma = "Lojas acompanhadas: Mercado Sol (1,2 km).\nTotal da lista em cada loja física (de 3 itens):\n- Mercado Sol: 3 itens, R$ 30,00"
         self.assertEqual(Q._compras_semana("A Reposição está vazia.", so_uma, self.hoje),
-                         [{"nome": "Mais barato: Mercado Sol", "valor": "R$ 30,00", "destaque": True}, {"nome": "Nada para repor nesta semana", "valor": ""}],
+                         [{"nome": "Mais barato: Mercado Sol", "valor": "R$ 30,00", "destaque": True}, {"nome": "Nada para repor nesta semana", "valor": "", "nada": True}],
                          "uma loja só: sem a economia")
-        self.assertEqual(Q._compras_semana("", "Nenhuma loja acompanhada ainda.", self.hoje), [{"nome": "Nada para comprar nesta semana", "valor": ""}])
-        self.assertEqual(Q._compras_semana("- Errado: a cada 2 dias; volta em 99/99/2026", "", self.hoje), [{"nome": "Nada para repor nesta semana", "valor": ""}])
+        self.assertEqual(Q._compras_semana("", "Nenhuma loja acompanhada ainda.", self.hoje), [{"nome": "Nada para comprar nesta semana", "valor": "", "nada": True}])
+        self.assertEqual(Q._compras_semana("- Errado: a cada 2 dias; volta em 99/99/2026", "", self.hoje), [{"nome": "Nada para repor nesta semana", "valor": "", "nada": True}])
         self.assertEqual(Q._compras_semana(None, None), [])
         self.assertEqual(Q.linhas_modelo("compras_semana", [], {}, S.QUADRO_EXTRAS_EXEMPLO)[0]["nome"], "Mais barato: Mercado Sol")
 
@@ -1696,8 +1714,8 @@ class TestQuadros1128(unittest.TestCase):
             {"nome": "Tiradentes", "valor": "qua 21/04 · no meio da semana", "cartao": {"ic": "evento"}},
             {"nome": "Corpus Christi", "valor": "qui 27/05 · ponte na sexta", "tom": "hoje", "cartao": {"ic": "evento"}}])
         self.assertEqual(Q._feriados("2026-12-15 (terça): Amanhã Exemplo", self.hoje)[0]["valor"], "amanhã · ponte na segunda")
-        self.assertEqual(Q._feriados("Nenhum feriado nacional nesse período.", self.hoje), [{"nome": "Nenhum feriado nacional à vista", "valor": ""}])
-        self.assertEqual(Q._feriados("2026-13-40 (x): Errado", self.hoje), [{"nome": "Nenhum feriado nacional à vista", "valor": ""}])
+        self.assertEqual(Q._feriados("Nenhum feriado nacional nesse período.", self.hoje), [{"nome": "Nenhum feriado nacional à vista", "valor": "", "nada": True}])
+        self.assertEqual(Q._feriados("2026-13-40 (x): Errado", self.hoje), [{"nome": "Nenhum feriado nacional à vista", "valor": "", "nada": True}])
         self.assertEqual((Q._feriados(None), Q._feriados("")), ([], []))
         self.assertEqual(len(Q.linhas_modelo("feriados", [], {}, S.QUADRO_EXTRAS_EXEMPLO)), 4)
 

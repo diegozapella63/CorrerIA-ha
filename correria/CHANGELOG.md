@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.134.2
+
+- A **Prévia** do quadro volta a mostrar o exemplo (a casa inventada) quando o quadro só diz que não há nada agora, como «Nenhuma promoção agora», «Tudo em dia» ou «Nada à venda agora». Antes, o exemplo só aparecia quando o app nem respondia.
+
 ## 1.134.1
 
 - A **Memória da IA** não perde frase quando vários apps gravam ao mesmo tempo no Windows. A vez de gravar que outro app acabava de soltar dava «Acesso negado», e o app gravava sem esperar a vez; agora ele espera (até 30 segundos, com vários apps na fila) e, se outro app está lendo o arquivo naquele instante, tenta de novo.
