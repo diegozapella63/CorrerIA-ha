@@ -956,7 +956,7 @@ class Tela(unittest.TestCase):
         ids = lambda: self.pg.evaluate("[...document.querySelectorAll('.janela .gr-linha')].map(l => l.dataset.cartao)").__getitem__(slice(0, 5))  # noqa: E731
         self.assertEqual(ids(), ["hoje", "q:tempo", "q:energia", "q:comodos", "q:placar"])
         self.assertEqual(self.pg.locator(".janela .gr-linha .grip[data-arrasta=gr]").count(), self.pg.locator(".janela .gr-linha").count(), "uma alça por cartão")
-        self.assertEqual(self.pg.locator(".janela .gr-voltar").count(), 0, "na ordem de sempre, sem o Voltar")
+        self.assertTrue(self.pg.is_disabled(".janela .gr-voltar"), "1.140.2: na ordem de sempre, o Voltar à vista e apagado")
         # arrastar o Placar para o alto: a ordem vale para a casa toda (no config) e a aba muda
         self.arrastar(".janela .gr-linha[data-cartao='q:placar'] .grip", ".janela .gr-linha[data-cartao='hoje']")
         self.pg.wait_for_function("() => document.querySelector('.janela .gr-linha').dataset.cartao === 'q:placar'")
@@ -973,11 +973,12 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("() => !document.querySelector('#ag-tempo')")
         self.assertEqual(self.pg.get_attribute(".janela .gr-linha[data-cartao='q:tempo'] .sw", "aria-checked"), "false")
         # Voltar à ordem de sempre
+        self.assertTrue(self.pg.is_enabled(".janela .gr-voltar"))
         self.pg.click(".janela .gr-voltar")
         self.pg.wait_for_function("() => document.querySelector('.janela .gr-linha').dataset.cartao === 'hoje'")
         self.assertEqual(S.ler_config()["graficos_ordem"], [])
         self.assertEqual(cards()[:3], ["ag-energia", "ag-comodos", "ag-placar"], "sem os escondidos, na ordem de sempre")
-        self.assertEqual(self.pg.locator(".janela .gr-voltar").count(), 0)
+        self.pg.wait_for_selector(".janela .gr-voltar[disabled]")
         self.pg.locator(".janela").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-ordem-cartoes.png"))
         self.pg.click(".janela [data-a='janela-fechar']")
         self.pg.wait_for_selector(".janela", state="detached")

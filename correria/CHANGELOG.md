@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.140.2
+
+- **Ordem dos cartões**: o botão **Voltar à ordem de sempre** fica sempre à vista. Na ordem de sempre, ele aparece apagado.
+
 ## 1.140.1
 
 - **Gráficos**: um quadro novo aparece na hora, antes de entrar na **Ordem dos cartões**. Na 1.140.0, ele podia sumir até a tela atualizar.

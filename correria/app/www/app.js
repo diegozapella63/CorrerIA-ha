@@ -1185,7 +1185,9 @@
         ${S.ag ? '' : '<p class="vazio">Abrindo…</p>'}<ol class="gr-ordem">${rows.map((r, i) => `<li class="gr-linha${r.off || r.sub ? ' off' : ''}" data-ordem="${i}" data-cartao="${esc(r.id)}"><span class="rot-ic">${ic(r.ic)}</span>
           <div class="gr-nome"><b>${esc(r.nome)}</b>${r.sub ? `<small>${r.sub}</small>` : ''}</div>${rows.length > 1 ? alca('gr', r.nome) : ''}
           <button class="sw${r.off ? '' : ' on'}" data-a="gr-mostrar" data-v="${esc(r.id)}" role="switch" aria-checked="${!r.off}" aria-label="Mostrar ${esc(r.nome)}"></button></li>`).join('')}</ol>
-        ${G.ordem.length ? `<button class="btn out gr-voltar" data-a="gr-ordem-voltar">${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button>` : ''}` };
+        <button class="btn out gr-voltar" data-a="gr-ordem-voltar"${G.ordem.length ? '' : ' disabled'}>${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button>` };
+      // 1.140.2 (o dono: «E em todos os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o
+      // mesmo do resolvia»): o Voltar sempre à vista; na ordem de sempre, apagado
     }
     if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Nenhum backup. Toque em Criar backup.</p>') };
     if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>') };
