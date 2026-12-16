@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.140.0
+
+- **Gráficos**: no fim da aba, o botão **Ordem dos cartões**, como nos outros apps. Nele, arraste um cartão pela alça para mudar a ordem e use a chave para mostrar ou esconder. A ordem vale para todos da casa. **Voltar à ordem de sempre** desfaz.
+- **Quadros**: sem a Tela cheia, a lista dos Gráficos não tem mais a alça. A ordem fica no botão **Ordem dos cartões**, no fim dos Gráficos.
+
 ## 1.139.1
 
 - Textos iguais em todos os apps da família:

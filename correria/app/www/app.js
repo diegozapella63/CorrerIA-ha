@@ -62,6 +62,9 @@
     subir: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
     // 1.68.0: a alça de arrastar (a do ResolvIA)
     'grip-vertical': '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
+    // 1.140.0: a Ordem dos cartões (os do ResolvIA)
+    'sliders-horizontal': '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+    'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
     nova: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     conversas: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -1000,7 +1003,35 @@
   }
   // 1.125.0: o gráfico da casa que também é um quadro ligado (Saúde, O que piorou, O que acaba, Orçamento) aparece uma vez só
   const CASA_QUADRO = { saude_da_casa: 'saude', o_que_piorou: 'piorou', acaba_14_dias: 'acaba', orcamento_realizado: 'orcamento' };
-  const cardsCasa = A => (S.casaG || []).filter(g => !A.paginas.some(p => p.id === CASA_QUADRO[g.id])).map(cardCasaG).join('');
+  /* 1.140.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
+     ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»; à pergunta se o CorrerIA também ganha: «sim»): a Ordem dos
+     cartões no fim dos Gráficos, como a do ResolvIA. Os cartões (Hoje nos apps, os quadros e os gráficos da casa) vêm na
+     ordem guardada (graficos.ordem, a mesma para a casa toda; vazia, a de sempre; um cartão novo entra no lugar de sempre).
+     A chave Mostrar de um quadro é a dele nos Quadros (ligada); a de Hoje nos apps e a de um gráfico da casa,
+     graficos.ocultos. */
+  function ordenarCartoes(rows, salvo) {
+    const pos = new Map(salvo.map((id, i) => [id, i]));
+    const out = rows.filter(r => pos.has(r.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id));
+    rows.forEach((r, i) => { if (!pos.has(r.id)) out.splice(Math.min(i, out.length), 0, r); });
+    return out;
+  }
+  function cartoesGraficos(e, A) {
+    const G = e.graficos || { ordem: [], ocultos: [] }, oc = new Set(G.ocultos), rows = [];
+    if (A.apps.length) rows.push({ id: 'hoje', ic: 'layers', nome: 'Hoje nos apps', off: oc.has('hoje'), html: () => cardHojeApps(A) });
+    const pags = new Map(A.paginas.filter(p => !p.fixo).map(p => [p.id, p]));
+    if (quadrosOn(e)) e.quadro.listas.filter(l => !FIXOS_CR.includes(l.pronta)).forEach(l => {
+      const p = pags.get(l.id);
+      rows.push({ id: 'q:' + l.id, ic: icLista(l), nome: l.nome, off: !l.ligada, sub: l.ligada && !p ? 'Sem nada agora' : '',
+        html: p ? () => (p.placar ? cardPlacarAgora(p) : cardPagina(p)) : null });
+    });
+    // 1.124.0: os da casa, no fim (de início); só os porquês (nenhum gráfico com números) não tiram o caminho para os Quadros
+    if (e.apps.length && (A.apps.length || pags.size || (S.casaG || []).some(g => !g.vazio))) {
+      (S.casaG || []).filter(g => !A.paginas.some(p => p.id === CASA_QUADRO[g.id])).forEach(g => {
+        rows.push({ id: 'casa:' + g.id, ic: CASA_IC[g.id] || 'chart', nome: g.titulo, off: oc.has('casa:' + g.id), html: () => cardCasaG(g) });
+      });
+    }
+    return ordenarCartoes(rows, G.ordem);
+  }
   function telaAgora(e, inicio) {
     if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
     if (S.casaG === undefined && e.apps.length) { S.casaG = null; carregarCasa(); }  // 1.124.0
@@ -1011,13 +1042,13 @@
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
     if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
-    const base = (A.apps.length ? cardHojeApps(A) : '') + A.paginas.filter(p => !p.fixo).map(p => (p.placar ? cardPlacarAgora(p) : cardPagina(p))).join('');  // 1.76.0: os da CronologIA só na Tela cheia
-    // 1.124.0: os gráficos da casa, no fim; só os porquês (nenhum gráfico com números) não tiram o caminho para os Quadros
-    const cards = base + (e.apps.length && (base || (S.casaG || []).some(g => !g.vazio)) ? cardsCasa(A) : '');
+    // 1.76.0: os da CronologIA só na Tela cheia; 1.140.0: na Ordem dos cartões, sem os escondidos
+    const rows = cartoesGraficos(e, A), cards = rows.filter(r => r.html && !r.off).map(r => r.html()).join('');
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
     return `${topo}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
-      ${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}`;
+      ${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}
+      ${rows.length ? `<button type="button" class="ordem-fim" data-a="gr-ordem-abrir">${ic('sliders-horizontal')}Ordem dos cartões</button>` : ''}`;
   }
   setInterval(() => {
     if (naAgora() && !document.hidden && Date.now() - (S.agEm || 0) >= AGORA_MS) carregarAgora();
@@ -1145,6 +1176,14 @@
     const cabJ = (icone, titulo, dobrar = '') => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2>${dobrar.replace('class="dobrar-tudo"', 'class="dobrar-tudo dt-cab"')}<button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
     if (S.tela === 'ronda-editor' && S.ed) return { larga: true, titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda', dobrarTudoB('.rot, .rd-app-h, .dobra-campo', '#janela .janela')) + telaEditor(true) };
     if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', dobrarTudoB('.rot, .dobra-campo', '#janela .janela')) + editorQuadro(e) };
+    if (S.janela === 'gr-ordem') {  // 1.140.0: a Ordem dos cartões dos Gráficos
+      const rows = S.ag ? cartoesGraficos(e, S.ag) : [], G = e.graficos || { ordem: [] };
+      return { titulo: 'Ordem dos cartões', html: cabJ('grip-vertical', 'Ordem dos cartões') + `<p class="lead gr-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p>
+        ${S.ag ? '' : '<p class="vazio">Abrindo…</p>'}<ol class="gr-ordem">${rows.map((r, i) => `<li class="gr-linha${r.off || r.sub ? ' off' : ''}" data-ordem="${i}" data-cartao="${esc(r.id)}"><span class="rot-ic">${ic(r.ic)}</span>
+          <div class="gr-nome"><b>${esc(r.nome)}</b>${r.sub ? `<small>${r.sub}</small>` : ''}</div>${rows.length > 1 ? alca('gr', r.nome) : ''}
+          <button class="sw${r.off ? '' : ' on'}" data-a="gr-mostrar" data-v="${esc(r.id)}" role="switch" aria-checked="${!r.off}" aria-label="Mostrar ${esc(r.nome)}"></button></li>`).join('')}</ol>
+        ${G.ordem.length ? `<button class="btn out gr-voltar" data-a="gr-ordem-voltar">${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button>` : ''}` };
+    }
     if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Nenhum backup. Toque em Criar backup.</p>') };
     if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>') };
     return null;
@@ -1844,7 +1883,7 @@
     const abre = blocos || (l.pronta !== 'tempo' && !FIXOS_CR.includes(l.pronta));
     const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span${porque ? ' class="qd-porque"' : ''}>${sub}</span>`;
     return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}"${bqAttr('quadros', l.nome, sub)}>${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
-        ${alca('qd', l.nome)}
+        ${blocos ? alca('qd', l.nome) : ''}${/* 1.140.0: sem os blocos, a ordem fica na Ordem dos cartões dos Gráficos */ ''}
         <span class="abre-sep${abre ? '' : ' oculto'}" aria-hidden="true"></span>
         <button class="sw${l.ligada ? ' on' : ''}" data-a="qd-lista" data-v="${esc(l.id)}" role="switch" aria-checked="${!!l.ligada}" aria-label="Mostrar ${esc(l.nome)}"></button></div>`;
   }
@@ -3940,6 +3979,12 @@
       await acao('config', { quadro: q }, 'Salvo');
     } else if (g === 'qds' && S.qd) { moverEm(S.qd.sensores, de, para); render(); }  // os sensores do quadro na janela
     else if (g === 'rd' && S.ed) { moverEm(S.ed.etapas, de, para); render(); }  // as etapas da ronda no editor
+    else if (g === 'gr' && S.ag) {  // 1.140.0: a Ordem dos cartões dos Gráficos
+      const rows = cartoesGraficos(S.e, S.ag);
+      if (!rows[de] || !rows[para]) return;
+      moverEm(rows, de, para);
+      await acao('config', { graficos_ordem: rows.map(r => r.id) }, 'Salvo');
+    }
   }
   document.addEventListener('pointerdown', ev => {
     const g = ev.target && ev.target.closest && ev.target.closest('.grip[data-arrasta]');
@@ -4020,6 +4065,21 @@
         if (S.qd.modo === 'escolher' && !S.qd.sensores.length) S.qd.sensores = (S.qdAuto || []).map(s => ({ id: s.id, rotulo: s.nome, valor: s.valor, area: s.area }));
         render();
       }
+    } else if (a === 'gr-ordem-abrir') {  // 1.140.0
+      S.janela = 'gr-ordem'; S.confirma = '';
+      render();
+    } else if (a === 'gr-mostrar') {
+      const id = el.dataset.v;
+      if (id.startsWith('q:')) {  // o quadro: a mesma chave dos Quadros
+        const q = quadroDe(), l = q.listas.find(x => x.id === id.slice(2));
+        if (l) { l.ligada = !l.ligada; await acao('config', { quadro: q }, l.ligada ? 'À vista' : 'Escondido'); }
+      } else {
+        const oc = new Set(((S.e && S.e.graficos) || {}).ocultos || []), vai = !oc.has(id);
+        if (vai) oc.add(id); else oc.delete(id);
+        await acao('config', { graficos_ocultos: [...oc] }, vai ? 'Escondido' : 'À vista');
+      }
+    } else if (a === 'gr-ordem-voltar') {
+      await acao('config', { graficos_ordem: [] }, 'Ordem de sempre');
     } else if (a === 'qd-lista') {
       const q = quadroDe(), l = q.listas.find(x => x.id === el.dataset.v);
       if (l) { l.ligada = !l.ligada; await acao('config', { quadro: q }, l.ligada ? 'No quadro' : 'Fora do quadro'); }

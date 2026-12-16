@@ -929,6 +929,64 @@ class Tela(unittest.TestCase):
         if len(cols) == 2:
             self.assertLessEqual(abs(cols[0] - cols[1]), 2, "as duas colunas terminam juntas")
 
+    def test_1_140_a_ordem_dos_cartoes(self):
+        """1.140.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
+        ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»; à pergunta se o CorrerIA também ganha: «sim»): no fim dos
+        Gráficos, o botão Ordem dos cartões; a janela com a alça e a chave de cada cartão, a ordem para a casa toda."""
+        from tests.test_rondas import AppDaRonda, com_painel, ferr
+        a = AppDaRonda("CronologIA", [ferr("agora"), ferr("placar")], {
+            "agora": {"linhas": [{"texto": "Tirar o lixo", "detalhe": "rotina · até 20:00", "tom": "hoje", "tipo": "rotina"}], "total": 1,
+                      "placar": {"periodo": {"nome": "23 a 29 de nov"}, "pontos": {"Ana": 42, "Beto": 30}, "lider": "Ana", "premio": "Pizza"}}})
+        self.addCleanup(a.fechar)
+        a.publicar(S.SHARE_DIR, "cronologia")
+        com_painel("cronologia", "/app/abc_cronologia")
+        S._agora_cache.update(t=0.0, v=None)
+        self.addCleanup(S._agora_cache.update, t=0.0, v=None)
+        self.addCleanup(S.APPS._ferr.clear)
+        S.salvar_config({"ia_on": False})
+        self.abrir(espera="#ag-apps .ag-app")
+        cards = lambda: self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .card')].map(c => c.id).filter(i => !i.startsWith('cg-'))")  # noqa: E731
+        self.assertEqual(cards(), ["ag-apps", "ag-tempo", "ag-energia", "ag-comodos", "ag-placar"], "a ordem de sempre")
+        ultimo = self.pg.evaluate("(() => { const b = document.querySelector('.ordem-fim'); return b && !b.nextElementSibling && b.textContent.trim(); })()")
+        self.assertEqual(ultimo, "Ordem dos cartões", "o botão é o último da aba")
+        self.pg.click(".ordem-fim")
+        self.pg.wait_for_selector(".janela .gr-ordem")
+        self.assertEqual(self.texto(".janela .jn-cab h2"), "Ordem dos cartões")
+        self.assertIn("A ordem dos Gráficos e quais cartões aparecem, para todos da casa.", self.texto(".janela"))
+        ids = lambda: self.pg.evaluate("[...document.querySelectorAll('.janela .gr-linha')].map(l => l.dataset.cartao)").__getitem__(slice(0, 5))  # noqa: E731
+        self.assertEqual(ids(), ["hoje", "q:tempo", "q:energia", "q:comodos", "q:placar"])
+        self.assertEqual(self.pg.locator(".janela .gr-linha .grip[data-arrasta=gr]").count(), self.pg.locator(".janela .gr-linha").count(), "uma alça por cartão")
+        self.assertEqual(self.pg.locator(".janela .gr-voltar").count(), 0, "na ordem de sempre, sem o Voltar")
+        # arrastar o Placar para o alto: a ordem vale para a casa toda (no config) e a aba muda
+        self.arrastar(".janela .gr-linha[data-cartao='q:placar'] .grip", ".janela .gr-linha[data-cartao='hoje']")
+        self.pg.wait_for_function("() => document.querySelector('.janela .gr-linha').dataset.cartao === 'q:placar'")
+        self.assertEqual(S.ler_config()["graficos_ordem"][:2], ["q:placar", "hoje"])
+        self.pg.wait_for_function("() => document.querySelector('.ag-grade > .card').id === 'ag-placar'")
+        # a chave de Hoje nos apps esconde só nos Gráficos; a de um quadro é a dele nos Quadros
+        self.pg.click(".janela .gr-linha[data-cartao='hoje'] .sw")
+        self.pg.wait_for_selector(".janela .gr-linha[data-cartao='hoje'].off")
+        self.assertEqual(S.ler_config()["graficos_ocultos"], ["hoje"])
+        self.assertEqual(self.pg.locator("#ag-apps").count(), 0)
+        self.pg.click(".janela .gr-linha[data-cartao='q:tempo'] .sw")
+        self.pg.wait_for_selector(".janela .gr-linha[data-cartao='q:tempo'].off")
+        self.assertFalse(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "tempo")["ligada"])
+        self.pg.wait_for_function("() => !document.querySelector('#ag-tempo')")
+        self.assertEqual(self.pg.get_attribute(".janela .gr-linha[data-cartao='q:tempo'] .sw", "aria-checked"), "false")
+        # Voltar à ordem de sempre
+        self.pg.click(".janela .gr-voltar")
+        self.pg.wait_for_function("() => document.querySelector('.janela .gr-linha').dataset.cartao === 'hoje'")
+        self.assertEqual(S.ler_config()["graficos_ordem"], [])
+        self.assertEqual(cards()[:3], ["ag-energia", "ag-comodos", "ag-placar"], "sem os escondidos, na ordem de sempre")
+        self.assertEqual(self.pg.locator(".janela .gr-voltar").count(), 0)
+        self.pg.locator(".janela").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-ordem-cartoes.png"))
+        self.pg.click(".janela [data-a='janela-fechar']")
+        self.pg.wait_for_selector(".janela", state="detached")
+        # de volta: o Hoje nos apps e o Tempo à vista
+        self.pg.click(".ordem-fim")
+        self.pg.click(".janela .gr-linha[data-cartao='hoje'] .sw")
+        self.pg.wait_for_selector("#ag-apps")
+        self.assertEqual(S.ler_config()["graficos_ocultos"], [])
+
     def test_1_52_a_tela_agora(self):
         """1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da
         tela cheia, para que o correria vire uma centralzinha de infos"): sem a IA, o app abre no Agora (sem a Conversa e sem o

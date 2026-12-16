@@ -88,6 +88,21 @@ class Base(unittest.TestCase):
 
 # ---------------------------------------------------------------------------------------------------------------
 class TestConfig(Base):
+    def test_1_140_a_ordem_dos_cartoes_dos_graficos(self):
+        # 1.140.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): a ordem e os escondidos dos Gráficos, para a casa toda
+        self.assertEqual(S.estado()["graficos"], {"ordem": [], "ocultos": []}, "de início, a ordem de sempre")
+        S.salvar_config({"graficos_ordem": ["q:placar", "hoje", "casa:saude_da_casa"], "graficos_ocultos": ["hoje"]})
+        self.assertEqual(S.estado()["graficos"], {"ordem": ["q:placar", "hoje", "casa:saude_da_casa"], "ocultos": ["hoje"]})
+        for ruim in ("hoje", ["hoje", "hoje"], ["outro"], ["q:"], [1], ["q:x"] * (S.MAX_CARTOES + 1)):
+            with self.subTest(ruim=str(ruim)[:40]), self.assertRaisesRegex(ValueError, "ordem dos cartões"):
+                S.salvar_config({"graficos_ordem": ruim})
+        self.assertEqual(S.ler_config()["graficos_ordem"], ["q:placar", "hoje", "casa:saude_da_casa"], "o que não vale não muda nada")
+        # o config.json mexido à mão: só os que valem, sem repetir
+        self.assertEqual(S.cartoes(["hoje", "hoje", "q:x", 3, "lixo", "casa:o_que_piorou"]), ["hoje", "q:x", "casa:o_que_piorou"])
+        self.assertEqual(S.cartoes(None), [])
+        S.salvar_config({"graficos_ordem": []})
+        self.assertEqual(S.ler_config()["graficos_ordem"], [], "Voltar à ordem de sempre")
+
     def test_atalho_no_celular(self):
         # o caminho do app no Home Assistant, pelo nome do contêiner; fora dele, nada
         self.assertEqual(S.atalho("a1b2c3d4-correria"), "/app/a1b2c3d4_correria")

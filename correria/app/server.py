@@ -243,6 +243,9 @@ def ler_config():
            # 1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA"): o Gemini Notebook, desligado de início; o login
            # e os tokens ficam no notebook.json (/data, 600), fora do config e do backup
            "notebook_on": c.get("notebook_on") is True,
+           # 1.140.0: a ordem dos Gráficos (vazia: a de sempre) e os cartões escondidos (Hoje nos apps e os da casa; o de um
+           # quadro se esconde pela chave dele nos Quadros)
+           "graficos_ordem": cartoes(c.get("graficos_ordem")), "graficos_ocultos": cartoes(c.get("graficos_ocultos")),
            # 1.131.0 (o dono: «Claude direto e Gemini direto»; «o correria seja a central dessa configuração»): as chaves do
            # Gemini e do Claude só aqui (na tela, só o fim), o modelo de cada um e a central dos outros apps (ligada de início:
            # «Os apps podem usar estas chaves»), com os limites de cada app
@@ -304,6 +307,20 @@ GEMINI_CHAVE_RE = re.compile(r"^[A-Za-z0-9._-]{30,200}$")  # 1.131.0: a do Googl
 CLAUDE_CHAVE_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,250}$")  # e a do Claude Console (sk-ant-api03-…)
 STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80})?$")
 RECOLHER = (1, 3, 5, 10)
+# 1.140.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
+# ordem dos cards»; à pergunta se o CorrerIA também ganha: «sim»): a Ordem dos cartões dos Gráficos, para a casa toda. Os
+# cartões: hoje (Hoje nos apps), q:<id> (um quadro) e casa:<id> (um gráfico da casa)
+CARTAO_RE = re.compile(r"^(hoje|q:[A-Za-z0-9_-]{1,80}|casa:[a-z0-9_]{1,60})$")
+MAX_CARTOES = 200
+
+
+def cartoes(v):
+    """A lista de cartões dos Gráficos guardada: só os ids que valem, sem repetir, até MAX_CARTOES."""
+    out = []
+    for x in v if isinstance(v, list) else []:
+        if isinstance(x, str) and CARTAO_RE.match(x) and x not in out:
+            out.append(x)
+    return out[:MAX_CARTOES]
 APAGAR_DIAS = (7, 30, 90, 0)  # 1.7.0: Apagar as conversas paradas há mais de (0: nunca)
 def wa_ligado(c):
     """0.17.0: o WhatsApp ligado no CorrerIA: o que a pessoa escolheu ou, sem escolha, ligado se já está configurado."""
@@ -387,6 +404,11 @@ def salvar_config(corpo):
             if corpo.get("apagar_dias") not in APAGAR_DIAS or isinstance(corpo.get("apagar_dias"), bool):
                 raise ValueError("Escolha 7, 30 ou 90 dias, ou nunca.")
             c["apagar_dias"] = corpo.get("apagar_dias")
+        for k in ("graficos_ordem", "graficos_ocultos"):  # 1.140.0: a Ordem dos cartões dos Gráficos
+            if k in corpo:
+                if not isinstance(corpo[k], list) or len(corpo[k]) > MAX_CARTOES or cartoes(corpo[k]) != corpo[k]:
+                    raise ValueError("Essa ordem dos cartões não vale.")
+                c[k] = corpo[k]
         for k in ("resumo", "resumo_semana"):  # 1.42.0
             if k in corpo:
                 if not isinstance(corpo.get(k), bool):
@@ -2713,6 +2735,7 @@ def estado():
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
         # 1.120.0: o YouTube da Tela cheia (ligado) e a chave da busca (só o fim, ••••1234)
         "youtube": {"ligado": c["youtube_on"], "chave": _fim(c["youtube_chave"])},
+        "graficos": {"ordem": c["graficos_ordem"], "ocultos": c["graficos_ocultos"]},  # 1.140.0
         # 1.122.0: o Chrome virtual (disponivel: só no amd64; motivo: o porquê, fora dele)
         "chrome": CHROME.estado(),
         # 1.123.0: o Gemini Notebook (o cliente só pelo fim; nenhum token volta)

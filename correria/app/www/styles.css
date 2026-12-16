@@ -1663,3 +1663,19 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
 
 /* 1.138.0: o Pular da ronda que vence hoje, embaixo dos cômodos */
 .ronda-pular { margin-top: 10px; }
+
+/* 1.140.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): a Ordem dos cartões no fim dos Gráficos, a linha do fim
+   como a do Agora do ResolvIA (o .now-order), e a lista da janela: o ícone, o nome, a alça e a chave, a linha fina entre um
+   cartão e outro */
+.ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin: 4px 0 0; padding: 10px 4px 14px;
+  border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ordem-fim .ic { width: 18px; height: 18px; }
+.gr-nota { margin: 0 0 6px; }
+.gr-ordem { list-style: none; margin: 0; padding: 0; }
+.gr-linha { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.gr-linha:first-child { border-top: 0; }
+.gr-nome { flex: 1; min-width: 0; }
+.gr-nome b { display: block; font-size: 16px; font-weight: 600; }
+.gr-nome small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.gr-linha.off .gr-nome b { color: var(--muted); }
+.gr-voltar { width: 100%; margin-top: 14px; justify-content: center; }
