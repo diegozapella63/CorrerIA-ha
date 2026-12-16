@@ -796,7 +796,7 @@ def central_estado(c):
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
 ROTULO = {"image": "foto", "document": "arquivo", "audio": "áudio"}
-SEM_APP = "Ainda não há app ligado por aqui. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA."
+SEM_APP = "Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA."
 CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, lambda m: ha_texto("/template", {"template": m}),
                  recado=lambda para, msg, pessoa: mandar_recado(para, msg, pessoa),
                  preco_kwh=lambda: kwh_do_gerencia(), expostos=lambda: assist_expostos())

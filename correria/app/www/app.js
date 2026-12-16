@@ -392,7 +392,7 @@
       ? `<div class="status erro" data-assinatura><span><b>Chegou uma mensagem, mas a assinatura não confere</b> · Copie de novo a chave secreta na ${site(META, 'Meta')}, em Configurações do app › Básico.</span></div>`
       : w.ultimo ? `<div class="status">Última mensagem da Meta ${quando(w.ultimo)}.</div>`
       : w.verificado_em ? `<div class="status">A Meta confirmou o endereço ${quando(w.verificado_em)}.</div>`
-        : '<div class="status manual">A Meta ainda não chamou.</div>';
+        : '<div class="status manual">A Meta não confirmou o endereço.</div>';
     return `<section class="card" id="webhook">${cab('link', 'Webhook na Meta')}
       <p class="lead">${pelaNuvem(e, false) ? `O endereço que recebe as mensagens da ${site(META, 'Meta')}. Elas chegam pelo túnel da ${NUVEM()}, como as do conector.`
         : `O endereço que recebe as mensagens da ${site(META, 'Meta')}, como o do ${DUCK()}. No roteador, mande a porta ${w.porta} para o Home Assistant.`}</p>
@@ -528,7 +528,7 @@
       <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Dividir com os outros apps')}<span>Eles usam o Claude e o Gemini daqui, sem colar a chave em cada um.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Dividir com os outros apps"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('embeddings', 'Achar parecidos por minuto', 'gauge', 'vezes')}
-        <details class="uso-ult ch-usado"${S.chUsado ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Quem usou${U.length ? ` (${U.length})` : ''}</summary><ul>${usados || '<li>Nenhum app usou ainda.</li>'}</ul></details></div></div>` : ''}
+        <details class="uso-ult ch-usado"${S.chUsado ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Quem usou${U.length ? ` (${U.length})` : ''}</summary><ul>${usados || '<li>Nenhum app usou.</li>'}</ul></details></div></div>` : ''}
     </section>`;
   }
 
@@ -595,7 +595,7 @@
         <button class="btn peq out" data-a="copiar" data-v="f-tunel" aria-label="Copiar a configuração do túnel">${ic('copy', 'ic-s')}Copiar</button></div></div></div>` : ''}`;
     const R = e.registro_mcp || [];
     const mudancas = `<details class="uso-ult mudancas" id="mudancas"${S.mudAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas mudanças (${R.length})</summary>
-      ${listaMsgs(R, 'Nenhuma mudança ainda.')}${R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="mcp">${ic('trash', 'ic-s')}Limpar</button>` : ''}</details>`;
+      ${listaMsgs(R, 'Nenhuma mudança.')}${R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="mcp">${ic('trash', 'ic-s')}Limpar</button>` : ''}</details>`;
     return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
       <p class="lead">${lead} O endereço, como o do ${DUCK()}, precisa abrir de fora, na porta 443. No roteador, mande a 443 para a ${w.porta}, ou ligue o túnel da ${NUVEM()}.</p>${sw}
       <div class="sub-op"><div class="sub-box">${pedidos}${publico}${tunel}${endereco}
@@ -617,7 +617,7 @@
   function cardMensagens(e) {
     const R = e.registro || [];
     return `<section class="card" id="mensagens">${cab('inbox', 'Últimas mensagens', R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="whatsapp">${ic('trash', 'ic-s')}Limpar</button>` : '')}
-      ${listaMsgs(R, 'Nenhuma mensagem ainda.')}
+      ${listaMsgs(R, 'Nenhuma mensagem.')}
     </section>`;
   }
 
@@ -801,7 +801,7 @@
     }
     const dif = ord[1] ? ord[0].pontos - ord[1].pontos : 0;
     const pe = comp ? '' : lider ? `${ic('coroa', 'ic-s')}<span><b>${esc(lider)}</b> na frente${dif > 0 ? ` por ${dif} ${dif === 1 ? 'ponto' : 'pontos'}` : ''}</span>`
-      : /^empate/i.test(P.lider || '') ? '<span>Empatados</span>' : /^ningu/i.test(P.lider || '') ? '<span>Ninguém pontuou ainda</span>' : '';
+      : /^empate/i.test(P.lider || '') ? '<span>Empatados</span>' : /^ningu/i.test(P.lider || '') ? '<span>Ninguém pontuou</span>' : '';
     return `<section class="card ag-pag${comp ? ' compacto' : ''}" id="ag-${esc(p.id)}">${cab('trofeu', esc(p.titulo), P.periodo ? `<small class="ag-sub">${esc(P.periodo)}</small>` : '')}
       ${corpo}${pe ? `<p class="pl-pe">${pe}</p>` : ''}${P.premio && !comp ? `<p class="ag-premio">${ic('trofeu', 'ic-s')}${esc(P.premio)}</p>` : ''}</section>`;
   }
@@ -1015,7 +1015,7 @@
     // 1.124.0: os gráficos da casa, no fim; só os porquês (nenhum gráfico com números) não tiram o caminho para os Quadros
     const cards = base + (e.apps.length && (base || (S.casaG || []).some(g => !g.vazio)) ? cardsCasa(A) : '');
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
-    return `${topo}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar ainda. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar ainda.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
+    return `${topo}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
       ${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}`;
   }
@@ -1145,8 +1145,8 @@
     const cabJ = (icone, titulo, dobrar = '') => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2>${dobrar.replace('class="dobrar-tudo"', 'class="dobrar-tudo dt-cab"')}<button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
     if (S.tela === 'ronda-editor' && S.ed) return { larga: true, titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda', dobrarTudoB('.rot, .rd-app-h, .dobra-campo', '#janela .janela')) + telaEditor(true) };
     if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', dobrarTudoB('.rot, .dobra-campo', '#janela .janela')) + editorQuadro(e) };
-    if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Ainda não há backups.</p>') };
-    if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Ainda não há versões anteriores.</p>') };
+    if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Nenhum backup. Toque em Criar backup.</p>') };
+    if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>') };
     return null;
   }
   /* 1.60.0 (o dono: "vale para todos os apps, se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo
@@ -1346,9 +1346,9 @@
   const chamadas = n => `${n} ${n === 1 ? 'pedido' : 'pedidos'}`;  // 1.137.0: «chamada» vira «pedido»
   // 1.14.0: onde ver o consumo e o saldo de cada IA em uso (a de conversar e a de pesquisar), como nos outros apps
   const PROVEDORES = [
-    [/google|gemini/, () => `Gemini: o consumo e o limite ficam no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage; o saldo, em Billing.`],
-    [/openai|chatgpt|gpt/, () => `OpenAI: o consumo e o custo ficam em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
-    [/anthropic|claude/, () => `Claude: o consumo e o custo ficam no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
+    [/google|gemini/, () => `Gemini: veja o consumo e o limite no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage. O saldo fica em Billing.`],
+    [/openai|chatgpt|gpt/, () => `OpenAI: veja o consumo e o custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
+    [/anthropic|claude/, () => `Claude: veja o consumo e o custo no ${site('https://platform.claude.com/usage', 'Claude Console')}. O saldo fica em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
   ];
   function provedoresIA(e) {
     const I = e.ias || {}, L = I.lista || [], de = id => { const x = L.find(y => y.id === id); return x ? `${x.id} ${x.nome}` : (id || ''); };
@@ -1390,7 +1390,7 @@
       ${tipos.length ? `<div class="como">${tituloLinha('layers', 'Em 7 dias')}</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(nomeUso(k))} <b>${n}</b></li>`).join('')}</ul>` : ''}
       ${pedidoUso(e.uso_pedido, mil)}${custoUso(e.custo_ia, mil)}
       ${provedoresIA(e)}
-      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido ainda.</li>'}</ul></details>
+      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details>
     </section>`;
   }
   // 1.126.0: o tamanho dos últimos pedidos à IA (vão só as ferramentas dos apps da pergunta), desde que o app ligou
@@ -1557,7 +1557,7 @@
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
       <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`)}
         ${n > 1 ? campoBusca('etapas', 'Procurar etapa', 'Nenhuma etapa com esse nome.') : ''}
-        <ul class="rd-etapas">${etapas || '<li class="vazio">Nenhuma etapa ainda.</li>'}</ul>
+        <ul class="rd-etapas">${etapas || '<li class="vazio">Nenhuma etapa.</li>'}</ul>
         ${ed.add ? '' : `<div class="dados-acoes"><button class="btn nova" data-a="rd-abrir-add">${ic('plus', 'ic-s')}Adicionar etapa</button></div>`}</section>
       ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', 'Nenhuma etapa com esse nome.', dobrarTudoB('.rd-app-h', '#rd-catalogo')) : ''}${catalogo}${livre}</section>` : ''}
       <div class="rd-acoes" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps
@@ -1636,7 +1636,7 @@
       ${R.celular ? `<div class="sub-op"><div class="sub-box" id="ronda-aviso">${algum ? '' : `<p class="dica ronda-sem-aviso">${ic('alert', 'ic-s')}O prazo de cada ronda liga em Mais › Rondas.</p>`}
         <div class="campo">${rotulo('ronda-hora', 'clock', 'Horário')}<select id="ronda-hora" class="inp" data-ronda-hora aria-label="Horário do aviso">${HORAS.map(h => `<option value="${h}"${h === R.hora ? ' selected' : ''}>${h}</option>`).join('')}</select></div>
         ${quemRecebe(R)}</div></div>` : ''}
-      <details class="uso-ult ronda-ult"${S.rondaUltAberta ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas rondas${H.length ? ` (${H.length})` : ''}</summary><ul>${ult || '<li>Nenhuma ronda ainda.</li>'}</ul></details>
+      <details class="uso-ult ronda-ult"${S.rondaUltAberta ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas rondas${H.length ? ` (${H.length})` : ''}</summary><ul>${ult || '<li>Nenhuma ronda.</li>'}</ul></details>
     </section>`;
   }
   const dataCurta = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : ''; };
@@ -1717,7 +1717,7 @@
     const nb = n.notebook || {};
     const lista = S.nbLista ? `<div class="campo" id="nb-lista">${tituloLinha('notebook', 'Escolha o notebook')}
         <div class="chips-tempo" role="radiogroup" aria-label="Escolha o notebook">${S.nbLista.map(x => `<button role="radio" aria-checked="${x.id === nb.id}" class="chip${x.id === nb.id ? ' on' : ''}" data-a="nb-escolher" data-v="${esc(x.id)}">${ic('notebook', 'ic-s')}${esc(x.nome)}</button>`).join('')}</div>
-        ${S.nbLista.length ? '' : '<p class="uso-nota">Nenhum notebook seu ainda.</p>'}</div>` : '';
+        ${S.nbLista.length ? '' : '<p class="uso-nota">Nenhum notebook seu.</p>'}</div>` : '';
     if (!nb.id) {
       return `<div class="status">Conectado · escolha o notebook</div>${lista}
         <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('refresh', 'ic-s')}Ver meus notebooks</button><button class="btn nova" data-a="nb-criar" data-v="Casa">${ic('plus', 'ic-s')}Criar notebook</button></div>`;
@@ -1737,7 +1737,7 @@
       ${sw('resumo', 'calendar-days', 'Resumo do mês', 'Todo dia 1, manda o que aconteceu no mês nos apps.')}
       ${sw('guardar', 'chat', 'Guardar pela Conversa', 'Quando você pede, como "guarda isso no notebook".')}
       ${sw('pasta', 'inbox', 'O que os apps mandam', 'O que você manda ao notebook dentro de cada app, como os blocos do MemorIA.')}
-      <details class="uso-ult nb-ult"${S.nbAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos envios${(n.ultimos || []).length ? ` (${n.ultimos.length})` : ''}</summary><ul>${ult || '<li>Nada enviado ainda.</li>'}</ul></details>
+      <details class="uso-ult nb-ult"${S.nbAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos envios${(n.ultimos || []).length ? ` (${n.ultimos.length})` : ''}</summary><ul>${ult || '<li>Nada enviado.</li>'}</ul></details>
       <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('notebook', 'ic-s')}Trocar notebook</button><button class="btn perigo" data-a="nb-desconectar">${ic('unlink', 'ic-s')}Desconectar</button></div>`;
   }
   // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
@@ -1997,7 +1997,7 @@
           <div class="chips-tempo" role="radiogroup" aria-label="Sensores">${[['auto', 'Automático'], ['escolher', 'Escolher']].map(([m, t]) => `<button role="radio" aria-checked="${(m === 'auto') === !!auto}" class="chip${(m === 'auto') === !!auto ? ' on' : ''}" data-a="qd-modo" data-v="${m}">${ic(m === 'auto' ? 'zap' : 'check', 'ic-s')}${t}</button>`).join('')}</div>
           ${auto ? `<span class="dica">${autoLista.length ? 'Os aparelhos da Energia do Home Assistant, os mesmos do Energy flow:' : 'Todos os sensores de potência (a Energia do Home Assistant não tem aparelhos com potência).'}</span>${autoLista.length ? lista(autoLista) : ''}` : ''}</div>` : ''}
         ${auto ? '' : `<div class="campo">${tituloLinha('layers', `Sensores (${qd.sensores.length} de ${teto})`)}
-          ${qd.sensores.length ? lista(qd.sensores) : '<p class="vazio">Nenhum sensor ainda.</p>'}</div>
+          ${qd.sensores.length ? lista(qd.sensores) : '<p class="vazio">Nenhum sensor.</p>'}</div>
         ${qd.sensores.length < teto ? `<div class="campo">${rotulo('qd-busca', 'plus', 'Adicionar sensor')}<input id="qd-busca" class="inp" maxlength="80" autocomplete="off" placeholder="Nome, cômodo ou sensor" value="${esc(S.qdBusca || '')}">
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
         </div>
@@ -2104,7 +2104,7 @@
     if (!ids.length) return '';
     const lista = ids.filter(id => SENSOR_DIZ[id]).map(id => [id, SENSOR_DIZ[id]]);
     return `<section class="card" id="sensores">${cab('gauge', 'Sensores no Home Assistant')}
-      <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>Os números do CorrerIA viram sensores no Home Assistant, para usar em painéis e automações.</span></div>
+      <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>O que o CorrerIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div></div>` : ''}</section>`;
   }
@@ -3238,7 +3238,7 @@
       if (!achadas.length) return '<p class="vazio">Nenhuma conversa com isso.</p>';
     }
     const L = achadas || S.ch.lista;
-    return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length ? '<p class="vazio">Nenhuma conversa ainda.</p>'
+    return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length ? '<p class="vazio">Nenhuma conversa.</p>'
       : `<ul class="conv-lista">${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
           <b>${esc(x.titulo)}</b>${x.trecho ? `<i class="conv-trecho">${esc(x.trecho)}</i>` : ''}<span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
           <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
@@ -3322,7 +3322,7 @@
     if (q && !achadas.length) return '<p class="side-vazio">Nenhuma conversa com isso.</p>';
     const L = achadas || S.ch.lista;
     if (L === undefined) return '<p class="side-vazio">Carregando…</p>';
-    if (!L.length) return '<p class="side-vazio">Nenhuma conversa ainda.</p>';
+    if (!L.length) return '<p class="side-vazio">Nenhuma conversa.</p>';
     const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}" data-caminho="/conversa/${esc(encodeURIComponent(x.id))}"${on ? ' aria-current="page"' : ''}>
           <span class="sl-nome">${esc(x.titulo)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
           <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('');

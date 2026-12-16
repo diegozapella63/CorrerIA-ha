@@ -97,7 +97,7 @@ class Base(unittest.TestCase):
 
     def ve(self, sel, *textos):
         """Os textos na parte da tela. A lista e a janela se desenham depois do aviso: espera até 5 s eles chegarem (sem
-        esperar, o Falhas às vezes lia a lista ainda sem o «Nenhuma conversa ainda.»)."""
+        esperar, o Falhas às vezes lia a lista ainda sem o «Nenhuma conversa.»)."""
         try:
             self.pg.wait_for_function("([s, ts]) => { const e = document.querySelector(s); return !!e && ts.every(t => e.innerText.includes(t)); }",
                                       arg=[sel, list(textos)], timeout=5000)
@@ -138,7 +138,7 @@ class Configuracoes(Base):
         self.aba("whatsapp")
         self.ve("#webhook", "A Meta confirmou o endereço", "Certificado fullchain.pem", "Chegou uma conexão de fora")
         self.ve("#pessoas", "Nenhuma pessoa no Home Assistant.")
-        self.ve("#mensagens", "Nenhuma mensagem ainda.")
+        self.ve("#mensagens", "Nenhuma mensagem.")
 
     def test_conector_pelo_tunel_e_pela_porta(self):
         """O conector ligado em cada caminho: o túnel com a porta fechada, sem nada que chegou e com uma conexão; sem o túnel,
@@ -180,7 +180,7 @@ class Configuracoes(Base):
         self.com_estado(torto)
         self.aba("mcp")
         self.assertIn("correria.seu-dominio.com.br", self.pg.input_value("#f-tunel"), "o endereço torto não entra no túnel")
-        self.assertIn("Nenhuma mudança ainda.", self.pg.text_content("#mudancas"))
+        self.assertIn("Nenhuma mudança.", self.pg.text_content("#mudancas"))
 
     def test_apps_ia_e_falar_em_cada_estado(self):
         """Os apps que recebem só fotos, só PDF, que só respondem e o que deu erro; a IA sem nenhuma no Home Assistant, a
@@ -285,7 +285,7 @@ class Configuracoes(Base):
         self.assertEqual(linhas.nth(0).locator("b").inner_text(), "Conversa (Claude API)")
         self.assertEqual(linhas.nth(1).locator(".v").inner_text(), "menos de US$ 0,01")
         self.ve("#uso", "A lista é deste mês. Estimado com os preços de novembro de 2026.", "Cada pergunta gasta, em média",
-                "Gemini: o consumo e o limite ficam no Google AI Studio")
+                "Gemini: veja o consumo e o limite no Google AI Studio")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
         pasta = os.environ.get("CORRERIA_PRINTS", "/tmp")
         self.pg.locator("#uso").screenshot(path=os.path.join(pasta, "correria-uso-organizado-390.png"))
@@ -327,10 +327,10 @@ class Configuracoes(Base):
             e["uso_pedido"] = {"perguntas": 1, "rodadas": 1, "letras": 3000, "tokens": 750, "ferramentas": 20, "todas": 214}
         self.com_estado(um_provedor)
         self.aba("apps")
-        self.ve("#uso", "Claude: o consumo e o custo", "1 recusado pelo limite")
+        self.ve("#uso", "Claude: veja o consumo e o custo", "1 recusado pelo limite")
         self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
                          "Cada pergunta gasta, em média, ≈ 750 tokens.")
-        self.assertIn("Nenhum pedido ainda.", self.pg.text_content("#uso details"))
+        self.assertIn("Nenhum pedido.", self.pg.text_content("#uso details"))
 
 
 AGORA_RICO = {
@@ -385,7 +385,7 @@ class Graficos(Base):
         t = self.ve("#ag-placar2 .pl-rank", "Ana", "Beto")
         self.assertEqual(self.pg.locator("#ag-placar2 .pl-pe").count(), 0, "o compacto não tem a linha de baixo")
         self.assertNotIn("Pizza", t, "o compacto não tem o prêmio")
-        self.ve("#ag-placar3", "Ninguém pontuou ainda")
+        self.ve("#ag-placar3", "Ninguém pontuou")
         self.assertEqual(self.pg.locator("#ag-placar4 .pl-pe").count(), 0, "sem líder, sem a linha")
         self.ve("#ag-tempo", "Sensação de 27°", "Umidade 60%", "Vento 10 km/h", "30°", "60%")
         self.ve("#ag-tempo2", "–", "Vento 3 m/s")
@@ -414,12 +414,12 @@ class Graficos(Base):
         self.ve(".ag-vazio", "Escolha os quadros em Mais › Quadros.")
         self.pg.click('.ag-vazio [data-a="ir-quadro"]')
         self.pg.wait_for_selector("#quadro-listas")
-        # os Quadros desligados: «Nada para mostrar ainda.» e o botão leva às Configurações › Opções
+        # os Quadros desligados: «Nada para mostrar.» e o botão leva às Configurações › Opções
         S.gravar_config({"quadros_on": False})
         self.recarregar()
         self.pg.wait_for_selector("#ch-txt")
         self.graficos_vazio()
-        self.assertEqual(self.texto(".ag-vazio p"), "Nada para mostrar ainda.")
+        self.assertEqual(self.texto(".ag-vazio p"), "Nada para mostrar.")
         self.pg.click('.ag-vazio [data-a="ir-quadro"]')
         self.pg.wait_for_selector('.abas [data-v="opcoes"].on')
         self.ve("#quadro", "Usar os Quadros")
@@ -456,7 +456,7 @@ class Falhas(Base):
         self.falhar("**/api/conversas", "Falhou a lista.")
         self.pg.click('.cab-bts [data-a="conversas"]')
         self.viu("Falhou a lista.")
-        self.ve("#app", "Nenhuma conversa ainda.")
+        self.ve("#app", "Nenhuma conversa.")
         self.pg.click('[data-a="voltar"]')
         self.falhar("**/api/dados", "Falhou os dados.")
         self.falhar("**/api/lembrancas", "Falhou a memória.")
@@ -465,7 +465,7 @@ class Falhas(Base):
         self.pg.click('.abas [data-v="dados"]')
         self.viu("Falhou os dados.")
         self.pg.click('[data-a="janela"][data-v="backups"]')
-        self.ve("#janela", "Ainda não há backups.")
+        self.ve("#janela", "Nenhum backup. Toque em Criar backup.")
         self.pg.click('[data-a="janela-fechar"]')
         self.falhar("**/api/rondas", "Falhou as rondas.")
         self.falhar("**/api/rondas/editor", "Falhou o editor.")

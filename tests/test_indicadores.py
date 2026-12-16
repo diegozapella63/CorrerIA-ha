@@ -263,15 +263,15 @@ class TestGraficosDaCasa(unittest.TestCase):
         t["apps"][0].pop("saldo_previsto")
         gs = I.tela(t)
         self.assertEqual([(g["id"], g.get("vazio")) for g in gs],
-                         [("saude_da_casa", None), ("o_que_piorou", ["Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico.",
+                         [("saude_da_casa", None), ("o_que_piorou", ["O gráfico aparece com 2 meses fechados de histórico.",
                                                                      "Atualize o InventarIA para ver os números dele."]),
-                          ("orcamento_realizado", ["Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."]),
-                          ("acaba_14_dias", ["Os apps ainda não mandam o que acontece nos próximos dias.",
+                          ("orcamento_realizado", ["O gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."]),
+                          ("acaba_14_dias", ["Os apps não mandam o que acontece nos próximos dias.",
                                              "Atualize o InventarIA para ver os números dele."])])
         t = {"apps": [I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})], "faltam": []}
         self.assertEqual([(g["id"], g.get("vazio")) for g in I.tela(t)],
                          [("saude_da_casa", None), ("carga_por_pessoa", None),
-                          ("o_que_piorou", ["Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico."])])
+                          ("o_que_piorou", ["O gráfico aparece com 2 meses fechados de histórico."])])
         self.assertEqual(I.tela({"apps": [], "faltam": []}), [])
 
 

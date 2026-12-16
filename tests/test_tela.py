@@ -236,7 +236,7 @@ class Tela(unittest.TestCase):
         self.pg.click('[data-a="copiar"][data-v="f-url"]')
         self.pg.wait_for_function("['Copiado', 'Toque e segure no texto para copiar'].includes(document.querySelector('#toast').textContent)")
         self.assertIn("Sem certificado", self.texto("#webhook"))
-        self.assertIn("A Meta ainda não chamou.", self.texto("#webhook"))
+        self.assertIn("A Meta não confirmou o endereço.", self.texto("#webhook"))
         self.pg.fill("#f-endereco", "https:// nada")
         self.pg.press("#f-endereco", "Tab")
         self.aviso("Endereço inválido. Ex.: https://casa-exemplo.duckdns.org:8443")
@@ -3055,7 +3055,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.abrir_conversa()
         self.pg.click('.cab-bts [data-a="conversas"]')
         # depois do Carregando…; 1.74.1: o Procurar fica à vista também sem conversas, com o «Nada encontrado.» escondido antes
-        self.pg.wait_for_function("() => (document.querySelector('.vazio:not([hidden])') || {}).textContent === 'Nenhuma conversa ainda.'")
+        self.pg.wait_for_function("() => (document.querySelector('.vazio:not([hidden])') || {}).textContent === 'Nenhuma conversa.'")
         self.assertTrue(self.pg.is_visible("#busca-conv"), "o Procurar sempre à vista")
         self.assertEqual(self.texto(".cab-tela h1"), "Conversas")
         self.pg.go_back()
@@ -3401,7 +3401,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('.abas [data-v="whatsapp"]')
         ids = self.pg.evaluate("[...document.querySelectorAll('.card')].map(c => c.id)")
         self.assertEqual(ids[-2:], ["pessoas", "mensagens"], "depois de Quem conversa")
-        self.assertEqual(self.texto("#mensagens .vazio"), "Nenhuma mensagem ainda.")
+        self.assertEqual(self.texto("#mensagens .vazio"), "Nenhuma mensagem.")
         S.registrar("bloqueada", "Desconhecido", "Olá")
         S.registrar("recebida", "Ana", "Quanto gastei?")
         S.registrar("enviada", "Ana", "Você gastou *R$ 123,45*.")
@@ -3417,7 +3417,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator("#mensagens .msg").count(), 4, "a mudança de uma IA não entra nas mensagens do WhatsApp")
         self.pg.click('#mensagens [data-a="limpar"]')
         self.aviso("Mensagens apagadas")
-        self.assertEqual(self.texto("#mensagens .vazio"), "Nenhuma mensagem ainda.")
+        self.assertEqual(self.texto("#mensagens .vazio"), "Nenhuma mensagem.")
         self.pg.click('.abas [data-v="mcp"]')
         self.assertEqual(self.pg.locator("#mudancas").count(), 0, "0.16.3: com o conector desligado, nada dele (as Últimas mudanças dependem dele)")
         S.salvar_config({"mcp": True})
@@ -3431,7 +3431,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
                          [["Claude · Ana", "Lançado: Feira · R$ 12 · GerencIA"]])
         self.pg.click('#mcp [data-a="limpar"]')
         self.aviso("Mudanças apagadas")
-        self.assertEqual(self.texto("#mcp .sub-box .vazio"), "Nenhuma mudança ainda.")
+        self.assertEqual(self.texto("#mcp .sub-box .vazio"), "Nenhuma mudança.")
         S.salvar_config({"mcp": False})
 
     def test_tudo_pronto(self):
@@ -3791,7 +3791,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
     def test_uso_da_ia(self):
         self.abrir()
         self.opcoes("apps")
-        self.assertEqual(self.pg.eval_on_selector("#uso .uso-ult li", "e => e.textContent"), "Nenhum pedido ainda.")
+        self.assertEqual(self.pg.eval_on_selector("#uso .uso-ult li", "e => e.textContent"), "Nenhum pedido.")
         self.assertEqual(self.texto("#uso .lead"), "Quantas vezes o app usou a IA, dia a dia.", "1.14.1: o texto dos outros apps")
         self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 0 pedidos.")
         S.USO.registrar("whatsapp", 4000, 400, 3.2)
@@ -3828,8 +3828,8 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.abrir()
             self.opcoes("apps")
             notas = self.pg.locator("#uso .uso-nota")
-            self.assertEqual(notas.all_inner_texts(), ["Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing.",
-                                                      "Claude: o consumo e o custo ficam no Claude Console; o saldo, em Billing."])
+            self.assertEqual(notas.all_inner_texts(), ["Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing.",
+                                                      "Claude: veja o consumo e o custo no Claude Console. O saldo fica em Billing."])
             links = self.pg.eval_on_selector_all("#uso .uso-nota a", "els => els.map(a => [a.textContent, a.href, a.target, a.rel])")
             self.assertEqual(links, [["Google AI Studio", "https://aistudio.google.com/", "_blank", "noopener noreferrer"],
                                      ["Claude Console", "https://platform.claude.com/usage", "_blank", "noopener noreferrer"],
@@ -3844,7 +3844,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             S.salvar_config({"ia_entidade": ""})
             self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
             self.pg.wait_for_function("document.querySelector('#uso .uso-nota a')")
-            self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing."])
+            self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."])
 
     def test_1_139_o_endereco_e_a_assinatura(self):
         """1.139.0: o caminho de fora avisa do app Duck DNS e do endereço que leva a outro IP; o laranja da porta some
@@ -3930,7 +3930,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.opcoes("apps")
         ids = self.pg.evaluate("[...document.querySelectorAll('.card')].map(c => c.id)")
         self.assertEqual(ids[-1], "sensores", ids)
-        self.assertIn("Os números do CorrerIA viram sensores no Home Assistant, para usar em painéis e automações.", self.texto("#sensores"))
+        self.assertIn("O que o CorrerIA acompanha aparece no Home Assistant, para usar em painéis e automações.", self.texto("#sensores"))
         self.pg.click('#sensores [data-a="sensores"]')
         self.pg.wait_for_selector('#sensores .sw.on')
         self.assertTrue(S.ler_config()["sensores"])
@@ -5360,7 +5360,7 @@ def _nb_sem_notebook(self):
     self.assertEqual(self.texto("#notebook .status"), "Conectado · escolha o notebook")
     self.pg.click('#notebook [data-a="nb-lista"]')
     self.pg.wait_for_selector("#nb-lista .uso-nota")
-    self.assertEqual(self.texto("#nb-lista .uso-nota"), "Nenhum notebook seu ainda.")
+    self.assertEqual(self.texto("#nb-lista .uso-nota"), "Nenhum notebook seu.")
     g.erros = [(404, {"error": {"message": "Account not found"}})]
     self.pg.click('[data-a="nb-criar"]')
     self.aviso("Abra o notebook.google.com uma vez com essa conta do Google e tente de novo.")
@@ -5626,7 +5626,7 @@ def _central_cartoes(self):
     self.assertEqual(self.texto("#central .ch-usado summary"), "Quem usou")
     self.assertEqual(self.texto("#central .sub-box .como"), "Limite de cada app")
     self.pg.click("#central .ch-usado summary")
-    self.assertIn("Nenhum app usou ainda.", self.texto("#central .ch-usado"))
+    self.assertIn("Nenhum app usou.", self.texto("#central .ch-usado"))
     os.makedirs(os.path.join(S.SHARE_DIR, "economia"), exist_ok=True)
     with open(os.path.join(S.SHARE_DIR, "economia", "correria.json"), "w") as arq:
         json.dump({"app": "economia", "nome": "EconomIA", "url": "http://127.0.0.1:9", "chave": TC.CHAVE_APP}, arq)

@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.139.1
+
+- Textos iguais em todos os apps da família:
+  - **Sensores no Home Assistant**: a frase de **Criar sensores** é a mesma dos outros apps.
+  - **Uso da IA**: onde ver o consumo do Gemini, da OpenAI e do Claude, em frases curtas.
+  - Listas vazias sem «ainda», como «Nenhum pedido.», «Nenhuma conversa.» e «Nenhuma mensagem.».
+  - **Ver backups** e **Versões anteriores**, vazios, dizem o que fazer.
+- Nos **Gráficos**, os gráficos da casa sem dados dizem quando aparecem, sem o «Ainda juntando dados».
+
 ## 1.139.0
 
 - **Webhook na Meta**: quando chega uma mensagem com a assinatura errada, o cartão avisa e diz onde copiar a chave

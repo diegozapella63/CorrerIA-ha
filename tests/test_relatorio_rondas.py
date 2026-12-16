@@ -152,7 +152,7 @@ class TestGraficosDaCasaNoPdf(unittest.TestCase):
                                                                                     "unidade": "", "sinal": "bom", "detalhe": ""}], "mensal": []}], "faltam": []})
         textos, _, _, _ = self.textos(casa)
         so = [s for s, _ in textos]
-        self.assertIn("Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico.", " ".join(so), "o porquê, como na tela")
+        self.assertIn("O gráfico aparece com 2 meses fechados de histórico.", " ".join(so), "o porquê, como na tela")
         textos, _, _, _ = self.textos(None)
         self.assertNotIn("Gráficos da casa", [s for s, _ in textos], "sem os apps, sem a seção")
 

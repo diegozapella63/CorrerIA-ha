@@ -410,14 +410,14 @@ def acaba(apps_):
             "neutro" if linhas else "bom", "frase": frase, "linhas": linhas[:10], **({"abrir": linhas[0]["app"]} if linhas else {})}
 
 
-CASA = (("saude_da_casa", "Saúde da casa", saude, None, "Os apps ainda não mandaram nenhum número."),
+CASA = (("saude_da_casa", "Saúde da casa", saude, None, "Os apps não mandaram nenhum número."),
         ("carga_por_pessoa", "Carga por pessoa", carga, ("cronologia", "resolvia", "odisseia"),
-         "Os apps ainda não dizem quem fez o quê (só com mais de uma pessoa)."),
-        ("o_que_piorou", "O que piorou no mês", piorou, None, "Ainda juntando dados: o gráfico aparece com 2 meses fechados de histórico."),
+         "Os apps não dizem quem fez o quê. O gráfico aparece com mais de uma pessoa."),
+        ("o_que_piorou", "O que piorou no mês", piorou, None, "O gráfico aparece com 2 meses fechados de histórico."),
         ("orcamento_realizado", "Orçamento × realizado", orcamento, ("gerencia",),
-         "Ainda juntando dados: o gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."),
+         "O gráfico aparece com um mês fechado de gastos de mercado, farmácia ou combustível no GerencIA."),
         ("acaba_14_dias", "O que acontece em 14 dias", acaba, ("inventario", "cronologia", "resolvia", "gerencia", "memoria"),
-         "Os apps ainda não mandam o que acontece nos próximos dias."))
+         "Os apps não mandam o que acontece nos próximos dias."))
 
 
 def graficos_da_casa(apps_):
