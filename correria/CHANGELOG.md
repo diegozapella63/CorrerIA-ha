@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.142.2
+
+- **Relatório**: o PDF baixado também se chama só **Relatório**, como o alto da tela.
+
 ## 1.142.1
 
 - **MCP › Pelo túnel da Cloudflare**: depois de uma atualização, o cartão mostra a hora da última conexão pelo túnel, em verde, em vez de «Nada chegou pelo túnel desde que o app abriu».

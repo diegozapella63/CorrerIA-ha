@@ -198,7 +198,7 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
 
     T = tuple(c * 0.62 for c in cor_rgb)  # o IA do nome, um tom mais escuro da cor do app
 
-    doc = pdf.Documento(titulo="Relatório de rondas · CorrerIA", autor="CorrerIA")
+    doc = pdf.Documento(titulo="Relatório · CorrerIA", autor="CorrerIA")  # 1.142.2: só «Relatório», como no alto
     M = 42.0
     W = doc.largura_pagina - 2 * M
     BOTTOM = doc.altura_pagina - 64

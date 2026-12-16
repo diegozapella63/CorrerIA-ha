@@ -40,6 +40,9 @@ class TestRelatorioRondas(unittest.TestCase):
         self.assertEqual(d_noite["resumo"]["atrasadas"], 0)
 
         pdf_bytes = relatorio.gerar_pdf(d, cor="#FF5A4F", agora=agora)
+        # 1.142.2 (o dono: «nesses titulos chamar só de Relatório, vale para todos os apps»): o título do arquivo também
+        self.assertIn(b"(Relat", pdf_bytes)
+        self.assertNotIn(b"rondas \\267 CorrerIA", pdf_bytes)
         self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
         self.assertGreater(len(pdf_bytes), 500)
 
