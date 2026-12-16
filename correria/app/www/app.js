@@ -1738,6 +1738,7 @@
     const y = e.youtube || {};
     return `<section class="card" id="youtube">${cab('youtube', 'YouTube')}<p class="lead">Para procurar vídeos pelo nome na Tela cheia. Sem a chave, cole o link do vídeo.</p>
       ${y.chave ? `<div class="status">Chave ${esc(y.chave)} · funcionando</div>` : ''}
+      ${y.chave && y.cota ? `<p class="lead" style="margin:0 0 10px">Usado hoje: ${y.cota.usadas} de ${y.cota.limite} buscas (restam ${y.cota.restam}).</p>` : ''}
       <div class="campo">${rotulo('f-yt-chave', 'key', 'Chave da API do YouTube')}
         <input id="f-yt-chave" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${y.chave ? esc(y.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
       ${y.chave ? `<details class="uso-ult yt-como"${S.ytComoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('key', 'ic-s')}Como criar outra chave</summary>${SAIBA.chave(true)}</details>` : SAIBA.chave(true)}

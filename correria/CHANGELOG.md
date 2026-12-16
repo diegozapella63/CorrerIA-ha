@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.143.0
+
+- **YouTube**: o cartão em **Configurações › Integrações** mostra quantas buscas da cota diária (100 buscas/dia) já foram usadas hoje.
+- **Cotas das integrações no chat**: nova ferramenta `correria_cotas` que reúne em uma só resposta quanto da cota gratuita das APIs configuradas em todos os apps já foi usado.
+
 ## 1.142.4
 
 - **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.

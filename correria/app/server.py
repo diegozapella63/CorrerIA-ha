@@ -952,6 +952,39 @@ INDICADORES_F = {"nome": "indicadores_da_casa", "titulo": "Indicadores da casa",
                               "pedidos de análise: «como estamos», «o que piorou», «resumo do mês», «como está a casa». Cite os números, diga "
                               "o que está bom e o que está ruim pelo sinal e em qual app agir; os apps em sem_os_numeros ficaram de fora "
                               "(diga isso). Para um app só, a ferramenta indicadores dele."}
+COTAS_F = {"nome": "cotas", "titulo": "Cotas das integrações", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
+           "descricao": "Quanto da cota gratuita das APIs configuradas em todos os apps já foi usado (YouTube no CorrerIA, SerpApi, Brave Search "
+                        "e Google no EconomIA, Google Cloud Vision e SerpApi no InventarIA, Google Books no OdisseIA e brapi.dev no GerencIA). "
+                        "Use quando a pessoa perguntar quanto falta de cota, limite ou saldo das integrações."}
+
+
+def texto_cotas() -> str:
+    """Reúne as cotas das APIs gratuitas do CorrerIA e dos apps ligados que têm a ferramenta cotas (sem chaves)."""
+    grupos = []
+    if ler_config().get("youtube_chave"):
+        c = YT.cota_hoje()
+        grupos.append({"app": "CorrerIA", "apis": [{"nome": "YouTube", "periodo": "dia", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False}]})
+    for app in APPS.lista():
+        if not app.get("ferramentas"):
+            continue
+        try:
+            fs = APPS.ferramentas(app).get("ferramentas") or []
+        except A.ErroApp:
+            continue
+        if not any(f.get("nome") == "cotas" for f in fs):
+            continue
+        try:
+            bruto = APPS.usar(app, "cotas", {}, None, "CorrerIA", timeout=10)
+            dado = json.loads(bruto)
+            if isinstance(dado, dict) and dado.get("apis"):
+                grupos.append({"app": dado.get("app") or app["nome"], "apis": dado["apis"]})
+        except (A.ErroApp, A.ErroFerramenta, ValueError):
+            continue
+    return json.dumps({"apps": grupos,
+                       "nota": "Claude e Gemini não têm API para saldo restante de créditos; veja a estimativa em Uso da IA e o saldo no Billing."},
+                      ensure_ascii=False, separators=(",", ":"))
+
+
 FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN and ler_config()["casa"]) else None,
                                youtube=lambda: (YT, ler_config()["youtube_chave"], agora_iso()) if youtube_ligado() else None,
                                # 1.121.0: o terceiro item diz se a ferramenta aparece agora (a IA e o MCP só veem o que está ligado;
@@ -967,6 +1000,7 @@ FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN an
                                          (EDITAR_RONDA_F, lambda args, pessoa: editar_ronda(args), lambda: rondas_ligadas()),
                                          (BACKUP_F, lambda args, pessoa: f"Backup salvo em share/correria/backups/{fazer_backup()}."),
                                          (INDICADORES_F, lambda args, pessoa: json.dumps(IND.para_ia(), ensure_ascii=False, separators=(",", ":"))),
+                                         (COTAS_F, lambda args, pessoa: texto_cotas()),
                                          (NOTEBOOK_F, lambda args, pessoa: NB.guardar(args.get("titulo"), args.get("texto"), str((pessoa or {}).get("nome") or "")),
                                           lambda: notebook_ligado() and NB.enviar_on("guardar"))])  # o APPS de agora (os testes trocam)
 SIM_RE = re.compile(r"^\s*(sim|s|ss|pode|pode sim|pode fazer|ok|okay|confirmo|confirma|confirmado|isso|isso mesmo|manda|faz|faça|beleza|blz|certo|claro|bora|fechado)\s*[.!]*\s*$", re.I)
@@ -2888,7 +2922,8 @@ def estado():
                  "kwh_gerencia": any(a["app"] == "gerencia" for a in APPS.lista())},
         "recolher": c["recolher"], "apagar_dias": c["apagar_dias"], "cheia": c["cheia"], "ia_on": c["ia_on"],
         # 1.120.0: o YouTube da Tela cheia (ligado) e a chave da busca (só o fim, ••••1234)
-        "youtube": {"ligado": c["youtube_on"], "chave": _fim(c["youtube_chave"])},
+        "youtube": dict({"ligado": c["youtube_on"], "chave": _fim(c["youtube_chave"])},
+                        **({"cota": YT.cota_hoje(agora_iso()[:10])} if c["youtube_chave"] else {})),
         "graficos": {"ordem": c["graficos_ordem"], "ocultos": c["graficos_ocultos"]},  # 1.140.0
         # 1.122.0: o Chrome virtual (disponivel: só no amd64; motivo: o porquê, fora dele)
         "chrome": CHROME.estado(),
@@ -2957,7 +2992,9 @@ def youtube_get(p, qs):
     if p == "/api/youtube":  # os Recentes, se há a chave da busca e o Chrome virtual (1.122.0: dentro do CorrerIA)
         return {"recentes": YT.recentes(), "chave": bool(c["youtube_chave"]), "chrome": CHROME.estado()}
     if p == "/api/youtube/buscar":
-        return {"resultados": youtube.buscar(c["youtube_chave"], (qs.get("q") or [""])[0])}
+        res = youtube.buscar(c["youtube_chave"], (qs.get("q") or [""])[0])
+        YT.contar_busca(agora_iso()[:10])
+        return {"resultados": res}
     if p == "/api/youtube/pedido":  # o que a IA pôs para tocar (o youtube_tocar); a Tela cheia pergunta a cada 3 segundos
         return YT.pedido_de()
     raise LookupError("Não achei.")

@@ -23,6 +23,7 @@ CHAVE_RE = re.compile(r"^[A-Za-z0-9_-]{20,80}$")
 HOSTS = ("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com")
 MAX_RECENTES = 20
 MAX_RESULTADOS = 12
+LIMITE_BUSCAS_DIA = 100
 PEDIDO_VALE = 120  # o pedido da IA espera a Tela cheia abrir por até 2 minutos
 TESTE_ID = "M7lc1UVf-VE"  # o vídeo de exemplo da própria API do YouTube (videos.list custa 1 da cota; a busca, 100)
 
@@ -209,18 +210,39 @@ class YouTube:
                             "canal": _texto(x.get("canal")), "em": str(x.get("em") or "")[:19]})
         return out[:MAX_RECENTES]
 
+    def _gravar_dados(self, d):
+        self._gravar(self.arquivo, json.dumps(d, ensure_ascii=False, indent=1))
+
+    def cota_hoje(self, dia):
+        c = (self._ler().get("cota") or {})
+        usadas = int(c.get("usadas") or 0) if isinstance(c, dict) and c.get("dia") == dia else 0
+        return {"usadas": usadas, "limite": LIMITE_BUSCAS_DIA, "restam": max(0, LIMITE_BUSCAS_DIA - usadas)}
+
+    def contar_busca(self, dia):
+        with self.trava:
+            d = self._ler()
+            c = d.get("cota") if isinstance(d.get("cota"), dict) and d["cota"].get("dia") == dia else {"dia": dia, "usadas": 0}
+            c["usadas"] = int(c.get("usadas") or 0) + 1
+            d["cota"] = c
+            self._gravar_dados(d)
+            return {"usadas": c["usadas"], "limite": LIMITE_BUSCAS_DIA, "restam": max(0, LIMITE_BUSCAS_DIA - c["usadas"])}
+
     def lembrar(self, v, agora_iso):
         """Põe o vídeo no alto dos Recentes (sem repetir)."""
         with self.trava:
+            d = self._ler()
             lista = [x for x in self.recentes() if (x["id"], x["lista"]) != (v["id"], v.get("lista", ""))]
             lista.insert(0, {"id": v["id"], "lista": v.get("lista", ""), "titulo": v.get("titulo") or "", "canal": v.get("canal") or "", "em": agora_iso})
-            self._gravar(self.arquivo, json.dumps({"recentes": lista[:MAX_RECENTES]}, ensure_ascii=False, indent=1))
+            d["recentes"] = lista[:MAX_RECENTES]
+            self._gravar_dados(d)
         return lista[:MAX_RECENTES]
 
     def esquecer(self, vid, lista=""):
         with self.trava:
+            d = self._ler()
             ficam = [x for x in self.recentes() if (x["id"], x["lista"]) != (str(vid or ""), str(lista or ""))]
-            self._gravar(self.arquivo, json.dumps({"recentes": ficam}, ensure_ascii=False, indent=1))
+            d["recentes"] = ficam
+            self._gravar_dados(d)
         return ficam
 
     def abrir(self, corpo, agora_iso):
@@ -266,6 +288,7 @@ class YouTube:
                 raise ErroYouTube(str(e)) from None
         elif busca:
             achados = buscar(chave, busca, limite=3)
+            self.contar_busca(str(agora_iso or "")[:10])
             if not achados:
                 raise ErroYouTube(f"Não achei nada no YouTube com «{busca[:80]}».")
             a = achados[0]
