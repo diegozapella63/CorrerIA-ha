@@ -630,7 +630,8 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
 - **Todos ou os que faltam** (o dono: "tirar o escolher quais, deve valer somente Todas as novidades e os que faltam"; "ou
   é todos, ou é os que faltam."; "essas opções de escolher quais pode tirar fora de todas as abas"): numa lista que a IA
   confere um por um (as Novidades, os Recursos, os Benefícios), o **Vários de uma vez** tem só **Todos** e **Os que
-  faltam**, de contorno e do mesmo tamanho; nunca o Escolher quais.
+  faltam**, lado a lado, do mesmo tamanho e na largura toda do cartão (o dono: "fazer os botoes todos e os que faltam
+  ocupar a largura inteira do card"); nunca o Escolher quais.
 
 ## Os apps conversam
 
