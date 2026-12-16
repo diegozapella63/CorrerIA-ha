@@ -3867,6 +3867,18 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.click("#uso .uso-bar >> nth=0")
         self.assertRegex(self.texto("#uso .uso-cap"), r"^[A-Z][a-zá]{2}, \d\d/\d\d: 0 pedidos\.$")
         self.assertEqual(self.pg.locator('#uso .uso-bar[aria-pressed="true"]').count(), 1)
+        # 1.142.3 (o Uso da IA no visual do InventarIA): os quadros com a borda e no tom do cartão; as barras cinza, a do dia
+        # escolhido na cor do app, sem transparência
+        vis = self.pg.evaluate("""() => { const t = getComputedStyle(document.querySelector('#uso .uso-t')), c = getComputedStyle(document.querySelector('#uso'));
+            const b = [...document.querySelectorAll('#uso .uso-bar')].map(x => [x.getAttribute('aria-pressed'), getComputedStyle(x.querySelector('i')).backgroundColor, getComputedStyle(x.querySelector('i')).opacity]);
+            const ac = document.createElement('i'); ac.style.color = 'var(--accent)'; document.querySelector('#uso').append(ac); const cor = getComputedStyle(ac).color; ac.remove();
+            return [t.borderTopWidth, t.backgroundColor === c.backgroundColor, b, cor]; }""")
+        self.assertEqual(vis[:2], ["1px", True], "o quadro com a borda, no tom do cartão")
+        escolhida = [x for x in vis[2] if x[0] == "true"][0]
+        outras = {x[1] for x in vis[2] if x[0] != "true"}
+        self.assertEqual((escolhida[1], escolhida[2]), (vis[3], "1"), "a escolhida na cor do app")
+        self.assertEqual(len(outras), 1, "as outras, todas do mesmo cinza")
+        self.assertNotIn(vis[3], outras)
         self.assertEqual(self.pg.locator("#uso .uso-tipos li").all_inner_texts(), ["WhatsApp 1", "Conversa 1"])
         self.assertFalse(self.pg.eval_on_selector("#uso .uso-ult", "d => d.open"), "Últimos pedidos começa recolhido")
         self.assertEqual(self.texto("#uso .uso-ult summary"), "Últimos pedidos (2)", "0.17.1: com quantas são (Nome (n))")

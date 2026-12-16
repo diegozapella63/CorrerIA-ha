@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.142.3
+
+- **Uso da IA** no visual dos outros apps: os quadros com a borda, as barras em cinza e a do dia escolhido na cor do app.
+
 ## 1.142.2
 
 - **Relatório**: o PDF baixado também se chama só **Relatório**, como o alto da tela.

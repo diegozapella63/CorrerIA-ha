@@ -532,15 +532,16 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 
 /* ---------- Configurações › Apps › Uso da IA */
 .uso-ts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
-.uso-t { background: var(--card-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* 1.142.3 (o dono: o Uso da IA no visual do InventarIA): os quadros com a borda, as barras cinza e o dia escolhido na cor do app */
+.uso-t { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .uso-t .k { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .uso-t b { font: 700 30px/1.05 var(--font-d); font-variant-numeric: tabular-nums; }
 .uso-t .s { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
 .uso-t .s.alerta { color: var(--danger); font-weight: 600; }
 .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; padding-top: 6px; border-bottom: 1px solid var(--line); }
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
-.uso-bar i { display: block; width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .45; transition: opacity .15s; }
-.uso-bar[aria-pressed="true"] i { opacity: 1; }
+.uso-bar i { display: block; width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--card) 62%, var(--text)); transition: background .15s; }
+.uso-bar[aria-pressed="true"] i { background: var(--accent); }
 .uso-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
