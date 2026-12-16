@@ -376,6 +376,7 @@ class TestServicos(Base):
         self.assertEqual(r["data"], {"nome": "Furadeira", "itens": [{"qual": {"a": 1}}], "ok": True})
         self.assertEqual((r["ia"], r["modelo"], r["uso"]["entrada"], r["uso"]["saida"]), ("correria.claude", "claude-opus-5-5", 1000, 200))
         self.assertAlmostEqual(r["uso"]["custo_usd"], (1000 * 4 + 200 * 20) / 1e6)
+        self.assertEqual(r["uso"]["precos_de"], P.PRECOS_DE, "1.141.0: o mês da tabela de preços, para a nota do custo dos apps")
         _, _, cab, corpo = self.f.pedidos("claude", "/v1/messages")[-1]
         self.assertEqual((cab["Anthropic-Beta"], corpo["fallbacks"], corpo["max_tokens"]), ("server-side-fallback-2026-07-01", "default", 16000))
         for proibido in ("temperature", "top_p", "top_k", "thinking", "tool_choice"):

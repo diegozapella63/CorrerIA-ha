@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.141.0
+
+- **Uso da IA nos outros apps**: o CorrerIA manda junto o mês da tabela de preços. Assim, a nota do custo de cada app diz com os preços de que mês o custo foi estimado.
+
 ## 1.140.2
 
 - **Ordem dos cartões**: o botão **Voltar à ordem de sempre** fica sempre à vista. Na ordem de sempre, ele aparece apagado.

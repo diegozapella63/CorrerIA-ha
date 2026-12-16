@@ -299,7 +299,9 @@ class Central:
         u = usado["uso"]
         return {"data": dados, "ia": p["ia"], "modelo": usado.get("modelo") or modelo,
                 "uso": {"entrada": u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0), "saida": u.get("saida", 0),
-                        "custo_usd": P.custo(usado.get("modelo") or modelo, u)}}
+                        "custo_usd": P.custo(usado.get("modelo") or modelo, u),
+                        # 1.141.0 (o dono, sobre a nota do custo nos outros apps: «Pode colocar o mês»): o mês da tabela de preços
+                        "precos_de": P.PRECOS_DE}}
 
 
 class Custos:
