@@ -465,7 +465,6 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .boot { color: var(--muted); padding: 40px 0; text-align: center; }
 
 /* Conversas: a lista das conversas com a IA (a aberta marcada) */
-.conv-pag .btn.larga { margin: 4px 0 16px; }
 .conv-lista { list-style: none; margin: 0; padding: 0; }
 .conv { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
 .conv-abrir { flex: 1; min-width: 0; text-align: left; padding: 13px 4px; }
@@ -553,6 +552,8 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 /* 1.14.0: onde ver o consumo e o saldo de cada IA em uso (uma linha por provedor) */
 .uso-nota { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .uso-nota + .uso-nota { margin-top: 4px; }
+/* 1.142.0: a nota da pesquisa embaixo das escolhas da IA, como nos outros apps */
+.ia-nota { display: block; margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 /* 1.137.1 (o dono: "organizar isso aqui, olha a zona"): cada parte do Uso da IA com o título dela, o custo em quadros como os
    de cima e a lista do mês em linhas, como os Últimos pedidos */
 #uso .como { margin: 16px 0 8px; }

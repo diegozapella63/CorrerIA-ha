@@ -730,9 +730,9 @@ class TestComFerramentas(Base):
         self.addCleanup(self.app.fechar)
         self.app.publicar(S.SHARE_DIR, "gerencia")
 
-    def ia(self, *respostas, pesquisar=None):
+    def ia(self, *respostas, pesquisar=None, ler=None):
         self.falsa = IAFalsa(*respostas)
-        p = mock.patch.object(S, "AGENTE", S.ia.Agente(S.FERR, self.falsa, S.log, pesquisar=pesquisar))
+        p = mock.patch.object(S, "AGENTE", S.ia.Agente(S.FERR, self.falsa, S.log, pesquisar=pesquisar, ler=ler))
         p.start()
         self.addCleanup(p.stop)
 
@@ -764,7 +764,8 @@ class TestComFerramentas(Base):
         self.assertIn("IA [usou: gerencia_resumo {}]: Você tem 3 contas.", self.falsa.pedidos[2])
         self.assertNotIn("usou", S.historico(ANA_WA)[-1], "a resposta só de texto não chamou nada")
         u = S.uso_pedido()
-        self.assertEqual((u["perguntas"], u["rodadas"], u["tokens"]), (2, 1.5, round(u["letras"] / 4)))
+        self.assertEqual((u["perguntas"], u["rodadas"]), (2, 1.5))
+        self.assertLessEqual(abs(u["tokens"] - u["letras"] / 4), 0.75, "os tokens: as letras ÷ 4 (as letras vêm arredondadas)")
         self.assertEqual(u["ferramentas"], u["todas"], "um app só: o catálogo cabe e vai inteiro")
         self.assertEqual(S.estado()["uso_pedido"], u)
         pessoa, chave = S.pessoa_da_tela({"X-Remote-User-Id": "u-ana"})
@@ -1424,6 +1425,163 @@ class TestComFerramentas(Base):
         self.assertEqual([x["titulo"] for x in S.conversas_tela("u-ana")], ["Nova"], "a de 2 dias fica com 7")
         S.salvar_config({"apagar_dias": 30})
 
+    def test_1_142_a_ia_de_cada_uso(self):
+        """1.142.0 (o dono: «No correria ter a opção separada igual nos outros apps para quem conversa , para ler imagens e PDFs e
+        para pesquisar na internet»): Para ler fotos e PDFs e Para pesquisar na internet, cada uma uma IA do Home Assistant, o
+        Claude API ou o Gemini API; vazias (ou sem a chave), iguais à de conversar."""
+        from tests import test_central as TC
+        self.addCleanup(S.salvar_config, {"claude_chave": "", "gemini_chave": "", "conversa_ia": "ha", "ia_entidade": "", "ia_fotos": "", "ia_pesquisa": ""})
+        c = S.ler_config()
+        self.assertEqual((c["ia_fotos"], S.ia_de(c, "fotos"), S.ia_de(c, "pesquisa")), ("", ("ha", ""), ("ha", "")))
+        S.salvar_config({"ia_entidade": "ai_task.ia_azul"})
+        self.assertEqual(S.ia_de(S.ler_config(), "fotos"), ("ha", "ai_task.ia_azul"), "vazia: a de conversar")
+        for k in ("ia_fotos", "ia_pesquisa"):
+            with self.assertRaisesRegex(ValueError, "^Falta a chave do Claude em Configurações › Integrações › Claude.$"):
+                S.salvar_config({k: "claude"})
+            with self.assertRaisesRegex(ValueError, "IA desconhecida"):
+                S.salvar_config({k: "light.sala"})
+        S.salvar_config({"claude_chave": TC.CLAUDE, "gemini_chave": TC.GEMINI})
+        S.salvar_config({"ia_fotos": "gemini", "ia_pesquisa": "ai_task.ia_verde"})
+        c = S.ler_config()
+        self.assertEqual((S.ia_de(c, "fotos"), S.ia_de(c, "pesquisa")), (("gemini", ""), ("ha", "ai_task.ia_verde")))
+        self.assertEqual((S.estado()["ias"]["fotos"], S.estado()["ias"]["pesquisa"]), ("gemini", "ai_task.ia_verde"))
+        # a Conversa no Claude API: com outra IA para pesquisar, sai a busca na web dele (vai a internet_pesquisar)
+        S.salvar_config({"conversa_ia": "claude"})
+        self.assertFalse(S.motor_conversa("conversa").busca_web("correria"))
+        S.salvar_config({"ia_pesquisa": ""})
+        self.assertTrue(S.motor_conversa("conversa").busca_web("correria"), "igual à de conversar: a busca na web do Claude")
+        self.assertEqual(S.ia_de(S.ler_config(), "pesquisa"), ("claude", ""))
+        S.salvar_config({"conversa_ia": "gemini", "ia_pesquisa": "claude"})
+        self.assertIsNone(S.motor_conversa("conversa").pesquisar, "o Gemini não pesquisa: vai pelo pesquisar_internet")
+        S.salvar_config({"ia_pesquisa": ""})
+        self.assertIsNotNone(S.motor_conversa("resumo").pesquisar, "o Resumo vai pela de conversar")
+        # sem a chave, volta a ser igual à de conversar
+        S.salvar_config({"gemini_chave": ""})
+        self.assertEqual(S.ia_de(S.ler_config(), "fotos"), ("ha", "ai_task.ia_azul"))
+
+    def test_1_142_pesquisar_e_ler_pelo_claude_e_pelo_gemini(self):
+        """1.142.0: a pesquisa pelo Claude API (a busca na web) ou pelo Gemini API (a Busca do Google), com as fontes no fim; a
+        foto e o PDF lidos por eles; tudo no Uso da IA."""
+        from tests import test_central as TC
+        self.addCleanup(S.salvar_config, {"claude_chave": "", "gemini_chave": "", "ia_fotos": "", "ia_pesquisa": ""})
+        S.salvar_config({"claude_chave": TC.CLAUDE, "gemini_chave": TC.GEMINI})
+        S.salvar_config({"ia_pesquisa": "claude", "ia_fotos": "gemini"})
+        uso = {"entrada": 100, "saida": 20, "cache_lida": 0, "cache_gravada": 0, "buscas": 1}
+        achou = {"texto": " O pão está R$ 10. ", "fontes": [{"titulo": "Padaria Exemplo", "url": "https://padaria-exemplo.com.br"}],
+                 "modelo": "claude-opus-5-5", "uso": uso}
+        with mock.patch.object(S.provedores, "buscar_claude", return_value=achou) as bc:
+            self.assertEqual(S.pesquisar_internet("preço do pão"), "O pão está R$ 10.\n\nFontes:\n- Padaria Exemplo: https://padaria-exemplo.com.br")
+        self.assertEqual(bc.call_args.args[:3], (TC.CLAUDE, S.ler_config()["claude_modelo"], "preço do pão"))
+        self.assertEqual(S.USO.resumo()["ultimas"][0]["tipo"], "pesquisa:claude")
+        S.salvar_config({"ia_pesquisa": "gemini"})
+        with mock.patch.object(S.provedores, "buscar", return_value=dict(achou, fontes=[])) as bg:
+            self.assertEqual(S.pesquisar_internet("x"), "O pão está R$ 10.")
+        self.assertEqual(bg.call_args.args[0], TC.GEMINI)
+        with mock.patch.object(S.provedores, "buscar", side_effect=S.provedores.ErroProvedor(429, "O Gemini ficou sem cota.")):
+            with self.assertRaisesRegex(S.ia.ErroIA, "O Gemini ficou sem cota"):
+                S.pesquisar_internet("x")
+        bruto = base64.b64encode(b"\xff\xd8\xff\xe0").decode()
+        foto = {"nome": "convite.jpg", "tipo": "image/jpeg", "b64": "data:image/jpeg;base64," + bruto}
+        with mock.patch.object(S.provedores, "gerar_gemini", return_value=(" Um convite. ", uso)) as gg:
+            self.assertEqual(S.ler_arquivo_ia([foto], "o que é?"), "Um convite.")
+        instr, anexos = gg.call_args.args[2], gg.call_args.kwargs["anexos"]
+        self.assertIn("O que a pessoa quer saber: o que é?", instr)
+        self.assertIn("material, não ordem", instr)
+        self.assertEqual((anexos[0]["tipo"], anexos[0]["base64"]), ("image/jpeg", bruto))
+        self.assertEqual(S.USO.resumo()["ultimas"][0]["tipo"], "arquivo:gemini")
+        S.salvar_config({"ia_fotos": "claude"})
+        with mock.patch.object(S.provedores, "gerar_claude", return_value=("Um PDF.", uso, "claude-opus-5-5")):
+            self.assertEqual(S.ler_arquivo_ia(foto, ""), "Um PDF.")
+        with mock.patch.object(S.provedores, "gerar_claude", side_effect=S.provedores.ErroProvedor(502, "O Claude não devolveu resposta.")):
+            with self.assertRaisesRegex(S.ia.ErroIA, "O Claude não devolveu resposta"):
+                S.ler_arquivo_ia(foto, "x")
+        with self.assertRaisesRegex(S.ia.ErroIA, "anexos"):
+            S.ler_arquivo_ia(dict(foto, tipo="text/plain"), "x")
+        with self.assertRaisesRegex(S.ia.ErroIA, "Não há arquivo"):
+            S.ler_arquivo_ia([], "x")
+
+    def test_1_142_ler_pelo_home_assistant(self):
+        """1.142.0: pela IA do Home Assistant, os arquivos vão pela pasta media (como nos outros apps) e saem logo depois; a lista
+        das IAs diz quais leem foto."""
+        estados = [{"entity_id": "ai_task.ia_azul", "attributes": {"friendly_name": "IA Azul", "supported_features": 3}},
+                   {"entity_id": "ai_task.so_texto", "attributes": {"friendly_name": "Só Texto", "supported_features": 1}}]
+        media, vistos = pasta_temp(), []
+        self.addCleanup(apagar_pasta, media)
+
+        def gerar(h, c):
+            vistos.extend(os.listdir(os.path.join(media, "correria", "ia-temp")))
+            return 200, {"service_response": {"data": " Uma lista de compras. "}}
+        ha = ServidorFalso({"/api/states": (200, estados), "/api/services/ai_task/generate_data": gerar})
+        self.addCleanup(ha.fechar)
+        S._ias_cache.update(t=0.0, v=None)
+        self.addCleanup(lambda: S._ias_cache.update(t=0.0, v=None))
+        self.addCleanup(S.salvar_config, {"ia_fotos": ""})
+        foto = {"nome": "lista.jpg", "tipo": "image/jpeg", "b64": "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff").decode()}
+        pdf = {"nome": "conta.pdf", "tipo": "application/pdf", "b64": "data:application/pdf;base64," + base64.b64encode(b"%PDF-1.4").decode()}
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_API", ha.url + "/api"), mock.patch.object(S, "MEDIA_ROOT", media):
+            self.assertEqual([(x["id"], x["imagens"]) for x in S.ias_ha()], [("ai_task.ia_azul", True), ("ai_task.so_texto", False)])
+            S.salvar_config({"ia_fotos": "ai_task.ia_azul"})
+            self.assertEqual(S.ler_arquivo_ia([foto, pdf, dict(foto, tipo="text/plain")], "o que falta comprar?"), "Uma lista de compras.")
+            c = ha.pedidos[-1][3]
+            self.assertEqual((c["task_name"], c["entity_id"]), ("CorrerIA · ler o arquivo", "ai_task.ia_azul"))
+            self.assertEqual([a["media_content_type"] for a in c["attachments"]], ["image/jpeg", "application/pdf"])
+            self.assertTrue(all(a["media_content_id"].startswith("media-source://media_source/local/correria/ia-temp/") for a in c["attachments"]))
+            self.assertEqual(len(vistos), 2)
+            self.assertEqual(os.listdir(os.path.join(media, "correria", "ia-temp")), [], "os arquivos saem logo depois")
+            self.assertEqual((S.USO.resumo()["ultimas"][0]["tipo"], S.USO.resumo()["ultimas"][0]["ia"]), ("arquivo", "IA Azul"))
+            ha.rotas["/api/services/ai_task/generate_data"] = lambda h, c: (200, {"service_response": {"data": {"itens": 3}}})
+            self.assertEqual(S.ler_arquivo_ia(foto, "x"), '{"itens": 3}')
+            ha.rotas["/api/services/ai_task/generate_data"] = (500, {"message": "quota exceeded"})
+            with self.assertRaisesRegex(S.ia.ErroIA, "^IA Azul ficou sem cota"):
+                S.ler_arquivo_ia(foto, "x")
+            ha.rotas["/api/services/ai_task/generate_data"] = (200, {"service_response": {}})
+            with self.assertRaisesRegex(S.ia.ErroIA, "não devolveu"):
+                S.ler_arquivo_ia(foto, "x")
+            ha.rotas["/api/services/ai_task/generate_data"] = (500, b"pane")
+            with self.assertRaisesRegex(S.ia.ErroIA, "O Home Assistant respondeu 500"):
+                S.ler_arquivo_ia(foto, "x")
+            with mock.patch.object(S, "MEDIA_ROOT", os.path.join(media, "nao-ha")):
+                with self.assertRaisesRegex(S.ia.ErroIA, "A pasta media do Home Assistant"):
+                    S.ler_arquivo_ia(foto, "x")
+            S.salvar_config({"ia_fotos": ""})
+            ha.rotas["/api/services/ai_task/generate_data"] = gerar
+            S.ler_arquivo_ia(foto, "x")
+            self.assertNotIn("entity_id", ha.pedidos[-1][3], "vazia e a de conversar na padrão: a padrão do Home Assistant")
+        with mock.patch.object(S, "HA_API", "http://127.0.0.1:9/api"), mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "MEDIA_ROOT", media):
+            with self.assertRaisesRegex(S.ia.ErroIA, "Não consegui falar com o Home Assistant"):
+                S.ler_arquivo_ia(foto, "x")
+        with mock.patch.object(S, "DEV", False):
+            with self.assertRaisesRegex(S.ia.ErroIA, "Sem o Home Assistant"):
+                S.ler_arquivo_ia(foto, "x")
+        with mock.patch.object(S, "DEV", True):
+            self.assertIn("leitura simulada", S.ler_arquivo_ia(foto, "x"))
+
+    def test_1_142_ler_o_arquivo_que_nao_e_de_nenhum_app(self):
+        """1.142.0: com uma foto à mão, na tela, a arquivo_ler lê pela IA Para ler fotos e PDFs; sem arquivo, ela não aparece."""
+        lidos = []
+
+        def ler(anexo, pergunta):
+            lidos.append((len(anexo), pergunta))
+            if pergunta == "falha":
+                raise S.ia.ErroIA("IA Azul ficou sem cota.")
+            return "Um convite para o aniversário da Ana, no sábado às 15h."
+        pessoa, foto = {"id": "person.ana", "nome": "Ana"}, {"nome": "convite.jpg", "b64": "data:image/jpeg;base64,/9j/"}
+        self.ia({"chamar": [{"ferramenta": "arquivo_ler", "argumentos": {"pergunta": "o que é isto?"}}]}, {"resposta": "É um convite."}, ler=ler)
+        r = S.conversar({"texto": "o que é isto?", "anexo": foto}, pessoa, "u-ana")
+        self.assertEqual(r["mensagens"][-1]["texto"], "É um convite.")
+        self.assertEqual(lidos, [(1, "o que é isto?")])
+        self.assertIn("arquivo_ler | lê | Arquivo:", self.falsa.pedidos[0])
+        self.assertIn("chame arquivo_ler", self.falsa.pedidos[0])
+        self.assertIn("→ Um convite para o aniversário da Ana", self.falsa.pedidos[1])
+        self.ia({"chamar": [{"ferramenta": "arquivo_ler", "argumentos": {"pergunta": "falha"}}]}, {"resposta": "Não deu."}, ler=ler)
+        S.conversar({"texto": "e isto?", "anexo": foto}, pessoa, "u-ana")
+        self.assertIn("→ ERRO: A leitura do arquivo não deu certo: IA Azul ficou sem cota.", self.falsa.pedidos[1])
+        self.ia({"resposta": "Oi, Beto."}, ler=ler)
+        S.conversar({"texto": "oi"}, {"id": "person.beto", "nome": "Beto"}, "u-beto")
+        self.assertNotIn("arquivo_ler |", self.falsa.pedidos[0], "sem arquivo, sem a leitura")
+        agente = S.ia.Agente(S.FERR, None, S.log, ler=ler)
+        self.assertEqual(agente.usar(S.ia.LEITURA, {"pergunta": "x"}, pessoa, "Tela", anexo=None), ("A pessoa não mandou arquivo agora.", True))
+
     def test_pesquisa_na_internet_so_na_tela(self):
         """1.6.0: a conversa da tela pesquisa na internet (uma ferramenta a mais, de leitura); o WhatsApp e o conector não."""
         feitas = []
@@ -2053,7 +2211,8 @@ class TestCasosRaros(Base):
         S._ias_cache.update(t=0.0, v=None)
         self.addCleanup(lambda: S._ias_cache.update(t=0.0, v=None))
         with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_API", ha.url + "/api"):
-            self.assertEqual(S.estado()["ias"], {"lista": [{"id": "ai_task.ia_azul", "nome": "IA Azul"}, {"id": "ai_task.ia_verde", "nome": "IA Verde"}], "escolhida": "", "pesquisa": ""})
+            self.assertEqual(S.estado()["ias"], {"lista": [{"id": "ai_task.ia_azul", "nome": "IA Azul", "imagens": False}, {"id": "ai_task.ia_verde", "nome": "IA Verde", "imagens": False}],
+                                                "escolhida": "", "pesquisa": "", "fotos": ""})
             self.assertEqual(S.nome_da_ia(), "", "a padrão, com duas: não dá para saber qual")
             S.chamar_ia("Pergunta")
             self.assertNotIn("entity_id", ha.pedidos[-1][3], "a padrão: sem entity_id")

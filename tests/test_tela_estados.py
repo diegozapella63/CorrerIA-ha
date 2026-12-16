@@ -2400,7 +2400,7 @@ class BotoesComEstadoVazio(Base):
         self.estado("S.e.fala_tela = undefined; S.e.ias = undefined;")
         self.mudar("select", {"data-fala": "1"}, "stt.outra")
         self.viu("Fala para texto: automático")
-        self.mudar("select", {"data-ia-ent": "1"}, "ai_task.outra")
+        self.mudar("select", {"data-ia-conversa": "1"}, "ai_task.outra")
         self.viu("IA para conversar: a padrão do Home Assistant")
         self.mudar("select", {"data-ia-pesq": "1"}, "ai_task.outra")
         self.viu("IA para pesquisar na internet: igual à de conversar")

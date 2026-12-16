@@ -16,7 +16,7 @@ import apps as A
 import ferramentas as F
 
 NUCLEO = ("correria_indicadores_da_casa", "correria_lembrar", "cronologia_agenda", "resolvia_tarefas")
-NUCLEO_APPS = ("internet",)  # a pesquisa; do CorrerIA («correria»), as de ler (DAQUI_LE) e as do NUCLEO
+NUCLEO_APPS = ("internet", "arquivo")  # a pesquisa e (1.142.0) a leitura do arquivo; do CorrerIA («correria»), as de ler (DAQUI_LE) e as do NUCLEO
 DAQUI = "correria"
 INDICE = ("resumo", "lista", "agora")   # a leitura curta de cada app (a primeira que ele tiver), para a pergunta larga
 CABE_TUDO = 16000  # letras do catálogo inteiro (uns 4 mil tokens): até isso, vai tudo

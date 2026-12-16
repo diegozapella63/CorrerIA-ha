@@ -1,5 +1,5 @@
 name: CorrerIA
-version: "1.141.0"
+version: "1.142.0"
 slug: correria
 description: Os apps no WhatsApp (API oficial da Meta) e em qualquer IA com MCP. Pergunte, lance e marque como feito, com a IA.
 url: https://github.com/diegozapella63/CorrerIA-ha
@@ -31,6 +31,9 @@ map:
     read_only: false
   - type: ssl
     read_only: true
+  # 1.142.0: a pasta media, para a IA do Home Assistant ler as fotos e os PDFs da Conversa (como nos outros apps)
+  - type: media
+    read_only: false
 watchdog: "tcp://[HOST]:[PORT:8099]"
 # 1.122.0: o perfil do Chrome virtual (o login do Google) entra no backup; o cache dele, não
 backup_exclude:

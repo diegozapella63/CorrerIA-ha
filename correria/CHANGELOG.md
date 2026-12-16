@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.142.0
+
+- **Integrações › IA**: três escolhas, como nos outros apps: **Para conversar**, **Para ler fotos e PDFs** e **Para pesquisar na internet**. Em cada uma, uma IA do Home Assistant, o **Claude API** ou o **Gemini API** (estes dois com a chave). O **Quem responde na Conversa** entrou no **Para conversar**.
+- **O Resumo** usa a IA de **Para conversar**.
+- **Para ler fotos e PDFs**: na Conversa, uma foto ou um PDF que não é de nenhum app agora é lido. Pergunte «o que é isto?», «o que diz este papel?» ou «resuma este PDF». A foto para um app continua indo para ele.
+- **Para pesquisar na internet**: a pesquisa pode ir por outra IA, diferente da que conversa. Exemplo: conversar com o Gemini API e pesquisar com o Claude API.
+- **Relatório**: os cartões não fecham mais. Saiu a seta do canto.
+- **Conversas**: saiu o botão **Nova conversa** do alto da lista. O **+** do alto começa uma conversa nova.
+
 ## 1.141.0
 
 - **Uso da IA nos outros apps**: o CorrerIA manda junto o mês da tabela de preços. Assim, a nota do custo de cada app diz com os preços de que mês o custo foi estimado.

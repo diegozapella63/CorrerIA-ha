@@ -360,7 +360,11 @@ class Tela(unittest.TestCase):
         self.assertEqual(ordem.index("ia"), ordem.index("apps") + 1, f"logo depois dos apps, como nos outros: {ordem}")
         self.assertEqual(self.pg.evaluate("[getComputedStyle(document.querySelector('#ia .status'), '::before').backgroundColor, getComputedStyle(document.documentElement).getPropertyValue('--good').trim()]")[0] != "", True)
         self.assertEqual(self.pg.get_attribute("#ia .status", "class"), "status", "verde: tudo certo")
-        self.assertEqual([t.strip() for t in self.pg.locator("#ia .campo > label").all_inner_texts()], ["Para conversar", "Para pesquisar na internet"])
+        self.assertEqual([t.strip() for t in self.pg.locator("#ia .campo > label").all_inner_texts()], ["Para conversar", "Para ler fotos e PDFs", "Para pesquisar na internet"])
+        # 1.142.0: a de fotos só com as que leem foto (as outras, apagadas); a nota da pesquisa pela IA do Home Assistant
+        self.assertEqual([t.strip() for t in self.pg.locator("#f-ia-fotos option").all_inner_texts()], ["Igual à de conversar", "IA de exemplo", "Outra IA (só texto)"])
+        self.assertTrue(self.pg.locator('#f-ia-fotos option[value="ai_task.outra_ia"]').is_disabled())
+        self.assertIn("Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.", self.texto("#ia"))
         self.assertEqual([t.strip() for t in self.pg.locator("#f-ia-pesquisa option").all_inner_texts()], ["Igual à de conversar", "IA de exemplo", "Outra IA"])
         self.assertEqual([t.strip() for t in self.pg.locator("#f-ia option").all_inner_texts()], ["Padrão do Home Assistant", "IA de exemplo", "Outra IA"])
         self.assertEqual(self.pg.locator("#f-ia").evaluate("s => getComputedStyle(s).pointerEvents"), "none", "a janela do celular não abre: a do app")
@@ -2775,16 +2779,13 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             a = k.querySelector(':scope > .anel').getBoundingClientRect(), t = k.querySelector(':scope > span:not(.rel-kpi-ic, .anel)').getBoundingClientRect();
             return [a.left > b.left, a.top >= t.bottom - 1, getComputedStyle(k.querySelector('.anel b')).fontSize]; }""")
         self.assertEqual(cx, [True, True, "13px"], "o anel ao lado do número, abaixo do nome, com a letra dele")
-        # 1.110.0 (o dono: "adicionar num grupo 'resumo' igual nos outros apps e deixar ser retraivel"): os números no cartão
-        # Resumo, que fecha, com a chave dele (o Resumo do Agora fica como está)
+        # 1.110.0 (o dono: "adicionar num grupo 'resumo' igual nos outros apps"): os números no cartão Resumo. 1.142.0 (o dono:
+        # «Tirar opção de retrair, relatório não deve ter essa opção»): nenhum cartão do Relatório fecha, nem o que estava fechado
         self.assertEqual(self.pg.locator("#rel-resumo > .rot h2").inner_text(), "Resumo")
         self.assertEqual(self.pg.locator("#rel-resumo .rel-kpi").count(), 4)
+        self.assertEqual(self.pg.locator("#app section.card > .rot[data-dobra], #app section.card .dobra-ic, #app section.card.fechada").count(), 0, "o Relatório sem a seta")
         self.pg.click("#rel-resumo > .rot")
-        self.pg.wait_for_selector("#rel-resumo.fechada")
-        self.assertFalse(self.pg.locator("#rel-resumo .rel-kpis").is_visible(), "fechado, só o título")
-        self.assertIn("Resumo do relatório", self.pg.evaluate("localStorage.getItem('correria-fechadas') || ''"))
-        self.pg.click("#rel-resumo > .rot")
-        self.pg.wait_for_selector("#rel-resumo:not(.fechada)")
+        self.assertTrue(self.pg.locator("#rel-resumo .rel-kpis").is_visible(), "o toque no título não fecha")
         # 1.110.0 (o dono: "opção de mostrar histórico, desmarcado por padrão"): a chave em botão ao lado do Baixar PDF;
         # desligada, a tela e o PDF sem o Histórico
         sw = self.pg.locator('.rel-tools [data-a="rel-hist"]')
@@ -3154,7 +3155,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="conv-apagar-todas"]')
         self.aviso("Conversas apagadas")
         self.assertEqual((self.pg.locator(".conv-abrir").count(), self.pg.locator(".conv-todas").count()), (0, 0), "nenhuma conversa, e sem o botão")
-        self.pg.click('.conv-pag [data-a="ch-nova"]')
+        self.assertEqual(self.pg.locator('.conv-pag [data-a="ch-nova"]').count(), 0, "1.142.0: sem o botão Nova conversa; o + do alto faz")
+        self.pg.click('#app [data-a="adicionar"][data-aqui="ch-nova"]')
         self.pg.wait_for_selector(".ch-vazio")
         self.assertEqual(self.pg.evaluate("history.state"), None)
 
@@ -5731,24 +5733,34 @@ def _claude_na_conversa(self):
     self.abrir()
     self.opcoes()
     self.pg.wait_for_selector("#ia")
-    self.assertEqual(self.pg.locator("#f-ia-quem").count(), 0, "sem a chave do Claude, sem a escolha")
+    self.assertNotIn("Claude API", self.pg.eval_on_selector_all("#f-ia option", "os => os.map(o => o.textContent.trim())"), "sem a chave do Claude, sem ele na escolha")
     S.salvar_config({"claude_chave": TC.CLAUDE})
     self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
-    self.pg.wait_for_selector("#f-ia-quem")
-    self.assertEqual(self.pg.locator("select#f-ia-quem.inp").count(), 1, "uma caixa de seleção de verdade (o selectsheet)")
-    self.assertEqual(self.texto('label[for="f-ia-quem"]'), "Quem responde na Conversa")
-    self.assertEqual(self.pg.eval_on_selector_all("#f-ia-quem option", "os => os.map(o => o.textContent.trim())"),
-                     ["IA do Home Assistant", "Claude API"])
-    self.pg.select_option("#f-ia-quem", "claude")
-    self.aviso("Quem responde na Conversa: Claude API")
+    self.pg.wait_for_selector('#f-ia option[value="claude"]', state="attached")
+    # 1.142.0 (o dono: «Primeiro vamos separar em conversas, imagens, internet igual dos outros apps»): o Claude API nas três escolhas
+    self.assertEqual(self.pg.locator("select#f-ia.inp").count(), 1, "uma caixa de seleção de verdade (o selectsheet)")
+    self.assertEqual(self.texto('label[for="f-ia"]'), "Para conversar")
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ia option", "os => os.map(o => o.textContent.trim())"), ["Padrão do Home Assistant", "IA de exemplo", "Outra IA", "Claude API"])
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ia-fotos option", "os => os.map(o => o.textContent.trim())"), ["Igual à de conversar", "IA de exemplo", "Outra IA (só texto)", "Claude API"])
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ia-pesquisa option", "os => os.map(o => o.textContent.trim())"), ["Igual à de conversar", "IA de exemplo", "Outra IA", "Claude API"])
+    self.pg.select_option("#f-ia", "claude")
+    self.aviso("IA para conversar: Claude API")
     self.assertEqual(S.ler_config()["conversa_ia"], "claude")
     self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Claude API')")
     self.assertNotIn("IA do Home Assistant", self.texto("#ia .status"), "1.135.0: sem reserva")
-    self.assertEqual(self.pg.locator("#f-ia, #f-ia-pesquisa").count(), 0, "1.135.0: com o Claude API, o Para conversar e o Para pesquisar somem")
+    self.assertEqual(self.pg.locator("#f-ia-fotos, #f-ia-pesquisa").count(), 2, "1.142.0: as três escolhas ficam, como nos outros apps")
+    self.assertNotIn("busca na web ligada", self.texto("#ia"), "a pesquisa igual à de conversar, pelo Claude: sem a nota do Home Assistant")
+    self.pg.select_option("#f-ia-fotos", "claude")
+    self.aviso("IA para ler fotos e PDFs: Claude API")
+    self.pg.select_option("#f-ia-pesquisa", "ai_task.ia_de_exemplo")
+    self.aviso("IA para pesquisar na internet: IA de exemplo")
+    self.assertEqual((S.ler_config()["ia_fotos"], S.ler_config()["ia_pesquisa"]), ("claude", "ai_task.ia_de_exemplo"))
+    self.pg.wait_for_function("() => document.querySelector('#ia').textContent.includes('busca na web ligada')")
     self.assertIn("o Claude pode responder na Conversa", self.texto("#ch-claude .lead"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.assertNotIn(TC.CLAUDE, self.pg.content(), "a chave nunca volta para a tela")
     self.pg.locator("#ia").screenshot(path=_yt_print("correria-ia-quem-responde.png"))
+    S.salvar_config({"ia_fotos": "", "ia_pesquisa": ""})
     # as fontes da busca na web, embaixo da resposta, em links que abrem fora
     S._gravar_tela("_", [{"papel": "eu", "texto": "Quanto está o pão na Padaria Exemplo?", "em": S.agora_iso()},
                          {"papel": "ia", "texto": "Está R$ 10,00.", "em": S.agora_iso(), "app": "CorrerIA",
@@ -5771,11 +5783,11 @@ def _gemini_na_conversa(self):
     self.publicar_app()
     self.abrir()
     self.opcoes()
-    self.pg.wait_for_selector("#f-ia-quem")
-    self.assertEqual(self.pg.eval_on_selector_all("#f-ia-quem option", "os => os.map(o => o.textContent.trim())"),
-                     ["IA do Home Assistant", "Claude API", "Gemini API"])
-    self.pg.select_option("#f-ia-quem", "gemini")
-    self.aviso("Quem responde na Conversa: Gemini API")
+    self.pg.wait_for_selector('#f-ia option[value="gemini"]', state="attached")
+    self.assertEqual(self.pg.eval_on_selector_all("#f-ia option", "os => os.map(o => o.textContent.trim())"),
+                     ["Padrão do Home Assistant", "IA de exemplo", "Outra IA", "Claude API", "Gemini API"])
+    self.pg.select_option("#f-ia", "gemini")
+    self.aviso("IA para conversar: Gemini API")
     self.assertEqual(S.ler_config()["conversa_ia"], "gemini")
     self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Gemini API, com o Gemini 3.8 Flash')")
     self.assertIn("o Gemini pode responder na Conversa", self.texto("#ch-gemini .lead"))
@@ -5807,8 +5819,8 @@ def _sentido_na_ia_do_ha(self):
     self.pg.wait_for_selector('#ia-sentido [aria-checked="true"]')
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.pg.locator("#ia").screenshot(path=_yt_print("correria-ia-sentido.png"))
-    self.pg.select_option("#f-ia-quem", "gemini")
-    self.aviso("Quem responde na Conversa: Gemini API")
+    self.pg.select_option("#f-ia", "gemini")
+    self.aviso("IA para conversar: Gemini API")
     self.pg.wait_for_selector("#ia-sentido", state="detached")
 
 

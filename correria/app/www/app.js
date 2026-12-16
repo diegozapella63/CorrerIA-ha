@@ -460,14 +460,25 @@
        no WhatsApp): a IA do Home Assistant ou o Claude direto, que só aparece com a chave dele; se ele falhar, a mensagem vai
        pela IA do Home Assistant */
     const Q = e.conversa_ia || {}, QO = Q.opcoes || [], quem = QO.find(o => o.id === Q.escolhida && o.id !== 'ha');
-    const selQuem = QO.length > 1 ? `<div class="campo">${rotulo('f-ia-quem', 'spark', 'Quem responde na Conversa')}<select id="f-ia-quem" class="inp" data-ia-quem aria-label="Quem responde na Conversa">
-        ${QO.map(o => `<option value="${esc(o.id)}"${o.id === (Q.escolhida || 'ha') ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : '';
     // 1.134.0: na IA do Home Assistant, com a chave do Gemini: escolher as ferramentas pelo sentido (a pergunta vai ao Google)
     const SN = Q.sentido || {};
     const swSentido = SN.pode && !quem ? `<div class="linha-sw" id="ia-sentido"><div>${tituloLinha('gauge', 'Usar o Gemini para achar o app certo')}<span>A IA acerta mais qual app usar em cada pedido. Cada pergunta também vai para o Google.</span></div>
         <button class="sw${SN.ligado ? ' on' : ''}" data-a="ia-sentido" role="switch" aria-checked="${!!SN.ligado}" aria-label="Usar o Gemini para achar o app certo"></button></div>` : '';
     const stQuem = quem ? `<div class="status"><span><b>Pronta para conversar</b> · ${esc(quem.nome)}${quem.modelo ? `, com o ${esc(quem.modelo)}` : ''}.</span></div>` : '';
-    const opts = (v) => L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
+    /* 1.142.0 (o dono: «No correria ter a opção separada igual nos outros apps para quem conversa , para ler imagens e PDFs e
+       para pesquisar na internet»): as três escolhas dos outros apps. Para conversar: as IAs do Home Assistant e, com a chave,
+       o Claude API e o Gemini API (o Resumo e as Rondas vão por ela). Para ler fotos e PDFs e Para pesquisar na internet:
+       vazias, iguais à de conversar; a de fotos só com as que leem foto. */
+    const diretas = QO.filter(o => o.id !== 'ha'), fotos = (e.ias || {}).fotos || '', conv = quem ? quem.id : sel;
+    const opD = v => diretas.map(o => `<option value="${esc(o.id)}"${o.id === v ? ' selected' : ''}>${esc(o.nome)}</option>`).join('');
+    const opH = (v, soImagem) => L.map(x => {
+      const nao = soImagem && x.imagens === false;
+      return `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}${nao ? ' disabled' : ''}>${esc(x.nome)}${nao ? ' (só texto)' : ''}</option>`;
+    }).join('');
+    const caixa = (id, icone, rot, attr, primeira, v, soImagem) => `<div class="campo">${rotulo(id, icone, rot)}<select id="${id}" class="inp" ${attr} aria-label="IA ${rot[0].toLowerCase() + rot.slice(1)}">
+        <option value=""${v ? '' : ' selected'}>${primeira}</option>${opH(v, soImagem)}${opD(v)}</select></div>`;
+    // como nos outros apps: a pesquisa pela IA do Home Assistant precisa da busca na web ligada lá
+    const pesqHA = pesq ? pesq.startsWith('ai_task.') : !quem;
     // 1.50.0 (o dono: "ter opção de desligar a IA do CorrerIA e, claro, desativar o que não funcionar mais sem a IA"): a chave
     // Usar IA; desligada, some o resto deste cartão, a Memória da IA, o Falar, o Uso da IA, o Resumo, as Rondas e a Conversa
     const on = e.ia_on !== false;
@@ -476,13 +487,19 @@
     const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
-    return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}${selQuem}${swSentido}
-      ${L.length && !quem ? `<div class="campo">${rotulo('f-ia', 'chat', QO.length > 1 ? 'Qual IA do Home Assistant' : 'Para conversar')}<select id="f-ia" class="inp" data-ia-ent aria-label="IA para conversar">
-        <option value=""${sel ? '' : ' selected'}>Padrão do Home Assistant</option>${opts(sel)}</select></div>
-      <div class="campo">${rotulo('f-ia-pesquisa', 'globe', 'Para pesquisar na internet')}<select id="f-ia-pesquisa" class="inp" data-ia-pesq aria-label="IA para pesquisar na internet">
-        <option value=""${pesq ? '' : ' selected'}>Igual à de conversar</option>${opts(pesq)}</select></div>` : ''}
+    return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}
+      ${L.length || diretas.length ? caixa('f-ia', 'chat', 'Para conversar', 'data-ia-conversa', 'Padrão do Home Assistant', conv) + swSentido
+        + caixa('f-ia-fotos', 'image', 'Para ler fotos e PDFs', 'data-ia-fotos', 'Igual à de conversar', fotos, true)
+        + caixa('f-ia-pesquisa', 'globe', 'Para pesquisar na internet', 'data-ia-pesq', 'Igual à de conversar', pesq)
+        + (pesqHA ? '<small class="ia-nota">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</small>' : '') : swSentido}
       </div></div>
       <div class="dados-acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div></section>`;
+  }
+
+  // 1.142.0: o nome de uma escolha de IA (uma do Home Assistant, o Claude API ou o Gemini API); "" na padrão
+  function nomeIA(v) {
+    const x = ((S.e.conversa_ia || {}).opcoes || []).find(o => o.id === v && v !== 'ha') || ((S.e.ias || {}).lista || []).find(o => o.id === v);
+    return x ? x.nome : '';
   }
 
   /* 1.131.0 (o dono: «Claude direto e Gemini direto»; «tem que ter como configurar os dois e em todos os apps… lá nas caixas de
@@ -693,7 +710,10 @@
      números de agora, e o período e a ronda não mudam eles */
   // 1.137.0 (o dono, com o print: "trirar esse texto perdido aqui"): sem a nota «Gráficos da casa» em cima
   const casaRel = () => (S.casaG || []).map(cardCasaG).join('');
-  function telaRelatorio() {
+  // 1.142.0 (o dono, com o print do Relatório: «Tirar opção de retrair, relatório não deve ter essa opção»): os cartões do
+  // Relatório sem a seta, como na Prévia do quadro (o semDobra)
+  function telaRelatorio() { semDobra = true; try { return telaRelatorioCorpo(); } finally { semDobra = false; } }
+  function telaRelatorioCorpo() {
     if (S.casaG === undefined && S.e && S.e.apps.length) { S.casaG = null; carregarCasa(); }
     const d = S.rel.dados, opcoes = (d && d.opcoes) || [], qs = relatorioQuery();
     const filtros = `<section class="card"><div class="rel-tools">
@@ -1361,7 +1381,9 @@
   const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo',
     'conversa:claude': 'Conversa (Claude API)', 'whatsapp:claude': 'WhatsApp (Claude API)',  // 1.132.0
     'conversa:gemini': 'Conversa (Gemini API)', 'whatsapp:gemini': 'WhatsApp (Gemini API)',  // 1.133.0
-    'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'resumo:claude': 'Resumo (Claude API)', 'resumo:gemini': 'Resumo (Gemini API)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
+    'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'pesquisa:claude': 'Pesquisa na internet (Claude API)',
+    arquivo: 'Ler fotos e PDFs', 'arquivo:claude': 'Ler fotos e PDFs (Claude API)', 'arquivo:gemini': 'Ler fotos e PDFs (Gemini API)',  // 1.142.0
+    'resumo:claude': 'Resumo (Claude API)', 'resumo:gemini': 'Resumo (Gemini API)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
   // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
   function nomeUso(k) {
@@ -2387,6 +2409,8 @@
      quadro (enquanto cabe mais um); nas outras telas, o menu dos apps. O `data-aqui` leva a ação (o clique e o F2). */
   function addAqui(e) {
     if (S.tela === 'rondas') return { a: 'rd-editar', nome: 'Nova ronda' };
+    // 1.142.0 (o dono, com o print das Conversas: «Tirar o botão nova conversa»): o + do alto faz a Nova conversa
+    if (S.tela === 'conversas') return { a: 'ch-nova', nome: 'Nova conversa' };
     const Q = e && e.quadro;
     if (S.tela === 'quadros' && Q && Q.disponivel && Q.listas.length < Q.max_listas) return { a: 'qd-nova', nome: 'Novo quadro' };
     return null;
@@ -3295,7 +3319,6 @@
     const L = S.ch.lista, q = semAcento(buscaTxt('conv'));
     if (q && !(S.convAchadas && S.convAchadas.q === q)) setTimeout(procurarConversas, 0);  // voltou à tela com algo escrito
     return `${topoTela('Conversas', 'Conversa')}<div class="conv-pag">
-      <button class="btn nova larga" data-a="ch-nova">${ic('nova', 'ic-s')}Nova conversa</button>
       ${L && !lateral() ? campoBusca('conv', 'Procurar nas conversas') : ''}<div id="conv-corpo">${listaConversas()}</div></div>`;
   }
   // 1.61.0: só a lista é desenhada de novo (o campo da busca fica, com o teclado aberto)
@@ -4779,19 +4802,17 @@
       await acao('config', { central_limites: { [el.dataset.chLimite]: Number(el.value) } }, 'Limite salvo');
       return;
     }
-    if (el.matches('[data-ia-quem]')) {  // 1.132.0: quem responde na Conversa
-      const x = ((S.e.conversa_ia || {}).opcoes || []).find(o => o.id === el.value);
-      await acao('config', { conversa_ia: el.value }, 'Quem responde na Conversa: ' + (x ? x.nome : 'IA do Home Assistant'));
+    if (el.matches('[data-ia-conversa]')) {  // 0.16.0: a IA para conversar; 1.142.0: também o Claude API e o Gemini API
+      const direta = el.value === 'claude' || el.value === 'gemini';
+      await acao('config', direta ? { conversa_ia: el.value } : { conversa_ia: 'ha', ia_entidade: el.value }, 'IA para conversar: ' + (nomeIA(el.value) || 'a padrão do Home Assistant'));
       return;
     }
-    if (el.matches('[data-ia-ent]')) {  // 0.16.0: a IA para conversar
-      const x = ((S.e.ias || {}).lista || []).find(o => o.id === el.value);
-      await acao('config', { ia_entidade: el.value }, 'IA para conversar: ' + (x ? x.nome : 'a padrão do Home Assistant'));
+    if (el.matches('[data-ia-fotos]')) {  // 1.142.0: a IA para ler fotos e PDFs
+      await acao('config', { ia_fotos: el.value }, 'IA para ler fotos e PDFs: ' + (nomeIA(el.value) || 'igual à de conversar'));
       return;
     }
     if (el.matches('[data-ia-pesq]')) {  // 1.6.0: a IA para pesquisar na internet
-      const x = ((S.e.ias || {}).lista || []).find(o => o.id === el.value);
-      await acao('config', { ia_pesquisa: el.value }, 'IA para pesquisar na internet: ' + (x ? x.nome : 'igual à de conversar'));
+      await acao('config', { ia_pesquisa: el.value }, 'IA para pesquisar na internet: ' + (nomeIA(el.value) || 'igual à de conversar'));
       return;
     }
     if (['numero_id', 'token', 'segredo'].includes(el.dataset.f)) {  // 0.17.0: salva ao sair do campo (sem o botão Salvar)

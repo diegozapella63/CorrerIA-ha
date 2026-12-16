@@ -53,6 +53,17 @@ PESQUISA = {"id": "internet_pesquisar", "nome": "pesquisar", "titulo": "Pesquisa
                         "required": ["pesquisa"], "additionalProperties": False},
             "grava": False, "apaga": False}
 
+# 1.142.0 (o dono: «No correria ter a opção separada igual nos outros apps para quem conversa , para ler imagens e PDFs e para pesquisar na internet»; «Primeiro vamos separar em conversas, imagens, internet igual dos outros apps»):
+# ler a foto ou o PDF que a pessoa mandou pela IA «Para ler fotos e PDFs», quando ele não é de nenhum app (o que é isto, o que diz
+# este papel). Só na tela, como a pesquisa (no WhatsApp a IA fica nos apps).
+LEITURA = {"id": "arquivo_ler", "nome": "ler", "titulo": "Ler o arquivo",
+           "app": {"app": "arquivo", "nome": "Arquivo", "assunto": "a foto ou o PDF que a pessoa mandou"},
+           "descricao": "Lê a foto ou o PDF que a pessoa mandou e diz o que há nele. Use quando o arquivo não é de nenhum app; para "
+                        "um app, use a ferramenta de ler o arquivo dele. Escreva o que a pessoa quer saber do arquivo.",
+           "entrada": {"type": "object", "properties": {"pergunta": {"type": "string", "description": "O que a pessoa quer saber do arquivo."}},
+                       "required": ["pergunta"], "additionalProperties": False},
+           "anexo": ["image/jpeg", "image/png", "image/webp", "application/pdf"], "grava": False, "apaga": False}
+
 # 1.126.0: só vão as ferramentas dos apps prováveis (escopo.py); esta traz as de um app que não veio, para a rodada seguinte
 MAIS_ID = "correria_mais_ferramentas"
 
@@ -336,10 +347,11 @@ def argumentos_de(v):
 
 
 class Agente:
-    def __init__(self, ferramentas, chamar_ia, log, simulada=False, pesquisar=None, lembrancas=None):
+    def __init__(self, ferramentas, chamar_ia, log, simulada=False, pesquisar=None, lembrancas=None, ler=None):
         self.ferr, self.chamar_ia, self.log, self.simulada = ferramentas, chamar_ia, log, simulada
         self.lembrancas = lembrancas  # 1.27.0: lembrancas() -> as frases que a casa pediu para lembrar; None: sem lembranças
         self.pesquisar = pesquisar  # 1.6.0: pesquisar(texto) -> o que achou (levanta ErroIA); None: sem pesquisa
+        self.ler = ler  # 1.142.0: ler(anexo, pergunta) -> o que há no arquivo (levanta ErroIA); None: sem a leitura daqui
 
     def usar(self, f, args, pessoa, cliente, anexo=None, pesquisar=None):
         if f is LEMBRAR:  # só grava depois do sim (server.executar); como leitura, não existe
@@ -352,6 +364,13 @@ class Agente:
                 return (pesquisar or self.pesquisar)(q), False
             except ErroIA as e:
                 return f"A pesquisa na internet não deu certo: {e}", True
+        if f is LEITURA:  # 1.142.0
+            if not anexo:
+                return "A pessoa não mandou arquivo agora.", True
+            try:
+                return self.ler(anexo, str(args.get("pergunta") or "").strip()[:500]), False
+            except ErroIA as e:
+                return f"A leitura do arquivo não deu certo: {e}", True
         return self.ferr.usar(f, args, pessoa, cliente, **({"anexo": anexo} if f.get("anexo") and anexo else {}))
 
     def _regras(self, lista, ids, existem, foto="", lido=None):
@@ -368,6 +387,9 @@ class Agente:
             out.append((True, "Para o que não está nos apps e muda com o tempo (preços, lojas, níveis e benefícios de bancos e cartões, "
                           "novidades, notícias, horários), chame internet_pesquisar e responda pelo que ela achar. Não responda de "
                           "memória: o que você lembra pode estar velho."))
+        if foto and any(f is LEITURA for f in lista):  # 1.142.0
+            out.append((False, "Para saber o que há no arquivo quando ele não é de nenhum app (o que é isto, o que diz este papel, "
+                               "traduza, resuma), chame arquivo_ler com o que a pessoa quer saber e responda pelo que ela devolver."))
         if foto:  # 1.17.0: o arquivo que chegou há pouco, para a ferramenta que o recebe. 1.24.0: foto, imagem ou PDF, e também para ler
             out.append((False, f"A pessoa mandou um arquivo há pouco ({foto}). Você não vê o arquivo e não pode adivinhar o que há nele. "
                           "Só as ferramentas marcadas «recebe o arquivo» o recebem, e só as do tipo dele. Para saber o que há nele (uma "
@@ -503,6 +525,8 @@ class Agente:
         pesq = getattr(motor, "pesquisar", None) if nativo else None  # 1.133.0: o Gemini direto pesquisa pelo buscar do Google
         if (pesq or self.pesquisar) and canal != "whatsapp" and not (nativo and motor.busca_web(canal)):  # o Claude direto pesquisa sozinho
             todas = todas + [PESQUISA]
+        if self.ler and anexo and canal != "whatsapp":  # 1.142.0: a leitura da foto ou do PDF, só com um arquivo à mão
+            todas = todas + [LEITURA]
         if self.lembrancas is not None:
             todas = todas + [LEMBRAR]
         # 1.132.0: o motor escolhe (o Claude direto recebe todas: as escondidas ele acha pela busca de ferramentas)
