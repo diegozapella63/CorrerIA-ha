@@ -139,6 +139,25 @@ class TestCliente(unittest.TestCase):
         self.assertEqual(self.wa.conferir(), {"numero": "+55 11 4000-0000", "nome": "CorrerIA Code"})
         self.assertEqual(self.meta.pedidos[0][1], f"/{MetaFalsa.NUMERO_ID}?fields=display_phone_number,verified_name")
 
+    def test_1_139_conferir_tambem_a_chave_secreta(self):
+        """1.139.0: com a chave secreta, o Conferir manda o appsecret_proof (HMAC-SHA256 do token com a chave); a Meta
+        recusa quando a chave não é a do app do token, e o erro diz onde copiar a certa."""
+        prova = hmac.new(b"segredo-do-app", self.wa.token.encode(), hashlib.sha256).hexdigest()
+        self.wa.conferir("segredo-do-app")
+        self.assertEqual(self.meta.pedidos[-1][1], f"/{MetaFalsa.NUMERO_ID}?fields=display_phone_number,verified_name&appsecret_proof={prova}")
+        self.meta.rotas[f"/{MetaFalsa.NUMERO_ID}"] = (400, {"error": {"message": "Invalid appsecret_proof provided in the API argument", "code": 100}})
+        with self.assertRaises(W.ErroWhatsApp) as e:
+            self.wa.conferir("outra-chave")
+        self.assertEqual((str(e.exception), e.exception.codigo), (W.SEGREDO_ERRADO, 100))
+
+    def test_1_139_conta_travada_em_portugues(self):
+        """1.139.0: o 131031 (a Meta travou a conta), no envio e no aviso de mensagem que não chegou."""
+        self.meta.rotas[f"/{MetaFalsa.NUMERO_ID}/messages"] = (400, {"error": {"message": "Business Account locked", "code": 131031}})
+        with self.assertRaisesRegex(W.ErroWhatsApp, "^A Meta travou a conta do WhatsApp Business. No WhatsApp Manager, faça o que o aviso da conta pede"):
+            self.wa.texto(ANA_WA, "oi")
+        st = [{"status": "failed", "recipient_id": ANA_WA, "errors": [{"code": 131031, "title": "Business Account locked"}]}]
+        self.assertEqual(list(W.falhas(entrega(statuses=st))), [(ANA_WA, W.ERROS[131031])])
+
     def test_erros_da_meta_em_portugues(self):
         self.meta.rotas[f"/{MetaFalsa.NUMERO_ID}/messages"] = (401, {"error": {"message": "Error validating access token", "code": 190}})
         with self.assertRaises(W.ErroWhatsApp) as e:

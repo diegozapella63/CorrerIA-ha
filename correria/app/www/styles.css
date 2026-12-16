@@ -1151,8 +1151,8 @@ body.com-novo { overflow: hidden; }
    direito a opção de abrir a prévia e dai abre uma telinha com a prévia"): o olho à direita de cada opção de O que mostrar
    e a janelinha por cima do editor, com a Prévia e o Como mostrar */
 .qd-pr-op { position: relative; min-width: 0; display: grid; }
-.qd-pr-op > .btn.rd-pronta { padding-right: 52px; }
-.qd-pr-op > .qd-ver-ic { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); color: var(--accent-text); }
+.qd-pr-op > .btn.rd-pronta { padding-right: 60px; min-height: 62px; }  /* 1.139.0 (o dono: "As bordas do olho ali ficaram muito próximas a borda do card, colocar tamanho mínimo do card"): 9 px em volta do olho */
+.qd-pr-op > .qd-ver-ic { position: absolute; top: 50%; right: 9px; transform: translateY(-50%); color: var(--accent-text); }
 .qd-ver-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .qd-ver-caixa { width: 100%; max-width: 560px; max-height: calc(100dvh - 40px); overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .qd-ver-caixa .jn-cab { margin-bottom: 12px; }

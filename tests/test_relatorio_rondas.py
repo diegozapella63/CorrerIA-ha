@@ -69,7 +69,7 @@ class TestRelatorioRondas(unittest.TestCase):
         finally:
             relatorio.pdf.Documento.texto, relatorio.pdf.Documento.poligono = orig_texto, orig_pol
         so = [s for _, s in textos]
-        self.assertIn("Relatório de rondas", so)
+        self.assertIn("Relatório", so)
         self.assertIn("Correr", so)
         self.assertIn("IA", so)
         self.assertIn("· os apps na Conversa, no WhatsApp e em outras IAs", so)

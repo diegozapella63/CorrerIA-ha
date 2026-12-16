@@ -29,9 +29,15 @@ ERROS = {
     131047: "Passaram mais de 24 horas da última mensagem da pessoa: o WhatsApp só deixa responder dentro desse prazo.",
     131026: "A mensagem não chegou: o número não tem WhatsApp ou não aceitou.",
     131056: "Muitas mensagens para o mesmo número em pouco tempo. Espere um pouco.",
+    # 1.139.0: a conta travada pela Meta (o dono, ao configurar, 16/12: «Business Account locked», em inglês)
+    131031: "A Meta travou a conta do WhatsApp Business. No WhatsApp Manager, faça o que o aviso da conta pede: verificar a empresa ou pedir uma análise.",
     368: "A Meta bloqueou o envio temporariamente por violar as regras. Confira o painel da Meta.",
     80007: "Limite de envios da Meta atingido. Espere um pouco.",
 }
+
+# 1.139.0: a chave secreta que não é a do app do token. Com ela, a Meta manda as mensagens, mas a assinatura não confere e
+# o CorrerIA não responde; o Conferir com a Meta manda o appsecret_proof, que a Meta recusa com esta chave
+SEGREDO_ERRADO = "A chave secreta não é a do app do token. Copie de novo na Meta, em Configurações do app › Básico."
 
 
 def assinatura_ok(segredo, corpo, cabecalho):
@@ -154,6 +160,8 @@ class WhatsApp:
             except ValueError:
                 erro = {}
             codigo = erro.get("code")
+            if "appsecret_proof" in str(erro.get("message") or ""):
+                raise ErroWhatsApp(SEGREDO_ERRADO, codigo) from None
             raise ErroWhatsApp(ERROS.get(codigo) or erro.get("message") or f"A Meta respondeu {e.code}.", codigo) from None
         except (urllib.error.URLError, OSError) as e:
             raise ErroWhatsApp(f"Não consegui falar com a Meta ({getattr(e, 'reason', e)}).") from None
@@ -204,7 +212,9 @@ class WhatsApp:
             raise ErroWhatsApp("O arquivo passa de 20 MB: mande um menor.")
         return dados, tipo
 
-    def conferir(self):
-        """O número e o nome que aparecem no WhatsApp (confere o ID e o token)."""
-        r = self._pedir("GET", f"{self.numero_id}?fields=display_phone_number,verified_name")
+    def conferir(self, segredo=""):
+        """O número e o nome que aparecem no WhatsApp (confere o ID e o token). Com a chave secreta, ela também (1.139.0):
+        o appsecret_proof (HMAC-SHA256 do token com a chave), que a Meta recusa quando a chave não é a do app do token."""
+        prova = f"&appsecret_proof={hmac.new(segredo.encode(), self.token.encode(), hashlib.sha256).hexdigest()}" if segredo else ""
+        r = self._pedir("GET", f"{self.numero_id}?fields=display_phone_number,verified_name{prova}")
         return {"numero": r.get("display_phone_number") or "", "nome": r.get("verified_name") or ""}

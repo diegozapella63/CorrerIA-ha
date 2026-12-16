@@ -107,7 +107,7 @@ PESSOA_RE = re.compile(r"^person\.[a-z0-9_]+$")
 TRAVA = threading.Lock()
 # uma pergunta de cada vez por pessoa (a conversa fica na ordem); RLock: o álbum fecha dentro do tratar quando ALBUM_SEG é 0
 _travas_numero = defaultdict(threading.RLock)
-ESTADO = {"ultimo_webhook": None, "verificado_em": None, "conta": None, "conta_em": None, "conta_erro": "", "ia": None}
+ESTADO = {"ultimo_webhook": None, "assinatura_errada": None, "verificado_em": None, "conta": None, "conta_em": None, "conta_erro": "", "ia": None}
 
 
 def log(*a):
@@ -349,6 +349,8 @@ def salvar_config(corpo):
             if v:  # vazio: fica o que estava (a tela nunca recebe o valor de volta)
                 if len(v) < 8 or " " in v:
                     raise ValueError("Esse token parece incompleto." if k == "token" else "Essa chave secreta parece incompleta.")
+                if k == "segredo" and v != c[k]:
+                    ESTADO["assinatura_errada"] = None  # 1.139.0: a chave nova; o aviso volta só se a próxima mensagem não conferir
                 c[k] = v
         if "endereco" in corpo:
             c["endereco"] = limpar_endereco(corpo.get("endereco"))
@@ -521,9 +523,10 @@ def conta(c=None):
 
 
 def conferir_conta():
-    """Confere o ID e o token na Meta: o número e o nome que aparecem no WhatsApp."""
+    """Confere o ID, o token e a chave secreta na Meta: o número e o nome que aparecem no WhatsApp."""
+    c = ler_config()
     try:
-        r = conta().conferir()
+        r = conta(c).conferir(c["segredo"])
     except whatsapp.ErroWhatsApp as e:
         ESTADO.update(conta=None, conta_erro=str(e), conta_em=agora_iso())
         raise
@@ -2467,6 +2470,10 @@ class Webhook(BaseHTTPRequestHandler):
         c = ler_config()
         if not whatsapp.assinatura_ok(c["segredo"], corpo, self.headers.get("X-Hub-Signature-256")):
             log("Webhook: assinatura inválida" + ("" if c["segredo"] else " (falta a chave secreta do aplicativo)"))
+            # 1.139.0: a Meta assina toda mensagem; assinada, mas sem conferir, a chave secreta não é a do app (o cartão do
+            # Webhook avisa). Sem o cabeçalho, é outro alguém batendo no endereço: só o registro
+            if str(self.headers.get("X-Hub-Signature-256") or "").startswith("sha256="):
+                ESTADO["assinatura_errada"] = agora_iso()
             return self.responder(401)
         try:
             dados = json.loads(corpo)
@@ -2522,6 +2529,146 @@ def versao_tupla(v):
     """"1.97.0" → (1, 97, 0); o que não é versão, (0,)."""
     m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(v).strip())
     return tuple(int(x) for x in m.groups()) if m else (0,)
+
+
+# 1.139.0 (o dono: «sim», depois de o Duck DNS ficar 3 semanas sem atualizar, com o domínio vazio, e o cartão só dizer
+# «Nenhuma conexão de fora»): a saúde do endereço de fora. O app Duck DNS (parado, sem domínio ou com outro), se o nome
+# existe e se leva ao IP da casa na internet. Conferida numa linha à parte, a cada 10 min, para a tela não esperar
+IP_DE_FORA = os.environ.get("CORRERIA_IP_DE_FORA", "https://1.1.1.1/cdn-cgi/trace")  # devolve "ip=<o IP de quem pediu>"
+DUCK_SLUG = "core_duckdns"
+SAUDE_SEG = 600
+_saude = {}
+_saude_trava = threading.Lock()
+_ip_ha = {"v": "", "ate": 0.0}
+# as redes de dentro de casa (o is_private do Python inclui as de exemplo da documentação, que valem nos testes)
+REDES_DE_CASA = tuple(ipaddress.ip_network(r) for r in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16"))
+
+
+def supervisor_get(caminho, timeout=4):
+    """O "data" de um GET no Supervisor (o papel padrão do app lê os /…/info)."""
+    req = urllib.request.Request(f"{SUPERVISOR}{caminho}", headers={"Authorization": f"Bearer {TOKEN}"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        d = json.loads(r.read() or b"{}")
+    return d.get("data") if isinstance(d, dict) and isinstance(d.get("data"), dict) else {}
+
+
+def ip_ha():
+    """O IP do Home Assistant na rede de casa (a interface principal no /network/info), para o texto do app Cloudflared;
+    guardado 1 hora (10 min quando não veio)."""
+    agora = time.time()
+    if not TOKEN or agora < _ip_ha["ate"]:
+        return _ip_ha["v"] if TOKEN else ""
+    ip = ""
+    try:
+        for i in supervisor_get("/network/info").get("interfaces") or []:
+            if i.get("primary"):
+                ip = next((x for x in (str(a).split("/")[0] for a in ((i.get("ipv4") or {}).get("address") or [])) if chrome.ip_valido(x)), "")
+                break
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        log("Não consegui o IP do Home Assistant no Supervisor:", e)
+    _ip_ha.update(v=ip, ate=agora + (3600 if ip else 600))
+    return ip
+
+
+def ip_de_fora():
+    """O IP da casa na internet (IPv4), como os outros sites a veem; "" quando não veio."""
+    with urllib.request.urlopen(IP_DE_FORA, timeout=4) as r:
+        for linha in r.read(4096).decode("ascii", "replace").splitlines():
+            if linha.startswith("ip="):
+                ip = linha[3:].strip()
+                return ip if chrome.ip_valido(ip) else ""
+    return ""
+
+
+def duck_dns(host):
+    """O app Duck DNS do Home Assistant para este nome: "parado", "sem_dominio", "outro_dominio" ou "" (certo, não
+    instalado ou sem como saber). Os domínios só quando o Supervisor mostra as opções do app (o token dele não sai daqui)."""
+    try:
+        d = supervisor_get(f"/addons/{DUCK_SLUG}/info")
+    except urllib.error.HTTPError as e:
+        e.close()
+        return ""
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        log("Não consegui ver o app Duck DNS no Supervisor:", e)
+        return ""
+    estado_app = str(d.get("state") or "")
+    if estado_app in ("stopped", "error"):
+        return "parado"
+    op = d.get("options")
+    if estado_app != "started" or not isinstance(op, dict) or not isinstance(op.get("domains"), list):
+        return ""
+    curto = lambda x: str(x).strip().lower().removesuffix(".duckdns.org")
+    doms = {curto(x) for x in op["domains"] if str(x).strip()}
+    return "sem_dominio" if not doms else "" if curto(host) in doms else "outro_dominio"
+
+
+def conferir_endereco(host):
+    """A saúde de um endereço de fora: duck (duck_dns), existe (o nome tem IP na internet; None sem como saber), casa (o
+    IP da casa na internet) e leva (o IP do endereço, quando não é o da casa). Um nome que leva a um IP da rede de casa
+    (o DNS de casa que responde o IP de dentro) não é comparado."""
+    v = {"duck": duck_dns(host) if host.endswith(".duckdns.org") else "", "existe": None, "casa": "", "leva": ""}
+    ips = []
+    try:
+        ips = sorted({a[4][0] for a in socket.getaddrinfo(host, 443, 0, socket.SOCK_STREAM)})
+        v["existe"] = bool(ips)
+    except socket.gaierror as e:
+        if e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)):
+            v["existe"] = False
+    except OSError:
+        pass
+    v4 = [x for x in ips if chrome.ip_valido(x)]
+    if v4 and not any(any(ipaddress.ip_address(x) in r for r in REDES_DE_CASA) for x in v4):
+        try:
+            v["casa"] = ip_de_fora()
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            log("Não consegui o IP da casa na internet:", e)
+        if v["casa"] and v["casa"] not in v4:
+            v["leva"] = v4[0]
+    return v
+
+
+def _saude_rodar(host):
+    v = None
+    try:
+        v = conferir_endereco(host)
+    finally:
+        with _saude_trava:
+            _saude[host].update(v=v, indo=False)
+
+
+def saude_endereco(host):
+    """A última conferência do endereço (None antes da primeira), sem esperar: passados 10 min, outra numa linha à parte.
+    Só dentro do Home Assistant."""
+    if not TOKEN or not host:
+        return None
+    agora = time.time()
+    with _saude_trava:
+        x = _saude.setdefault(host, {"em": 0.0, "v": None, "indo": False})
+        if not x["indo"] and agora - x["em"] >= SAUDE_SEG:
+            x.update(em=agora, indo=True)
+            threading.Thread(target=_saude_rodar, args=(host,), daemon=True).start()
+        return x["v"]
+
+
+def _host(endereco):
+    try:
+        return (urllib.parse.urlsplit(endereco or "").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def saudes(c):
+    """A saúde de cada endereço de fora ligado (o do webhook e o do conector), pelo nome; o que vem pelo túnel da
+    Cloudflare fica de fora (lá, o nome e o https são dela)."""
+    tunel = _host(c["endereco_mcp"]) if c["tunel"] else ""
+    out = {}
+    for ligado, end in ((wa_ligado(c), c["endereco"]), (c["mcp"], c["endereco_mcp"])):
+        h = _host(end) if ligado else ""
+        if h and h != tunel and h not in out:
+            v = saude_endereco(h)
+            if v:
+                out[h] = v
+    return out
 
 
 def _cert_do_endereco(cc, endereco):
@@ -2586,10 +2733,12 @@ def estado():
         "conta": ESTADO["conta"],
         "webhook": {"https": bool(cc), "certificado": os.path.basename(cc[0]) if cc else "", "porta": PORTA_WEBHOOK,
                     "verificado_em": ESTADO["verificado_em"], "ultimo": ESTADO["ultimo_webhook"],
+                    "assinatura_errada": ESTADO["assinatura_errada"], "saude": saudes(c),  # 1.139.0
                     # 1.11.0: de quem é o certificado (e se é do endereço público) e a última conexão de fora
                     **_cert_do_endereco(cc, c["endereco"]), "fora": dict(FORA),
                     # 1.13.0: o túnel da Cloudflare (ligado na tela, a porta aberta e a última conexão por ele)
-                    "tunel": {"ligado": c["tunel"], "porta": PORTA_TUNEL, "aberto": bool(SERVIDOR_TUNEL["s"]), "em": TUNEL["em"]}},
+                    "tunel": {"ligado": c["tunel"], "porta": PORTA_TUNEL, "aberto": bool(SERVIDOR_TUNEL["s"]), "em": TUNEL["em"],
+                              "ip": ip_ha() if c["tunel"] else ""}},  # 1.139.0: o IP de verdade no texto do Cloudflared
         "pessoas": pessoas,
         "apps": lista,
         "apps_desligados": APPS.desligados(),  # 1.15.0: os da família sem a opção CorrerIA ligada

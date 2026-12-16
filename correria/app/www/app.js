@@ -241,7 +241,9 @@
   const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
   // 1.14.0: onde a tela fala de um site (o painel da Meta, o da Cloudflare, o do provedor da IA), o nome abre o site
   const site = (href, texto) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${texto}</a>`;
-  const META = 'https://developers.facebook.com/apps/';
+  // 1.139.0: a página de entrar da própria Meta, que depois abre os apps (o dono: o /apps/ sem entrar dizia «O link que
+  // você clicou é inválido»)
+  const META = 'https://business.facebook.com/business/loginpage/?next=https%3A%2F%2Fdevelopers.facebook.com%2Fapps%2F';
   // 1.14.2: o Duck DNS (onde se cria o endereço da casa) e a Cloudflare, em todo lugar onde a tela fala deles
   const DUCK = () => site('https://www.duckdns.org/', 'Duck DNS'), NUVEM = () => site('https://dash.cloudflare.com/', 'Cloudflare');
   const rotulo = (para, icone, titulo) => `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>`;
@@ -336,16 +338,31 @@
     </section>`;
   }
 
+  const nomeDe = x => { try { return x ? new URL(x).hostname : ''; } catch (_) { return ''; } };
+  // 1.13.0: o túnel é do conector; o webhook só passa por ele quando o endereço é o mesmo
+  const pelaNuvem = (e, mcp) => { const t = (e.webhook || {}).tunel || {}, M = e.mcp || {}, end = (e.config || {}).endereco;
+    return !!t.ligado && (mcp || (!!end && nomeDe(end) === nomeDe(M.endereco))); };
+  // 1.139.0: o app Duck DNS e o IP para onde o endereço leva (o dono: «sim», depois de o Duck DNS ficar 3 semanas parado)
+  const DUCK_AVISO = { parado: ['O app Duck DNS está parado', 'Em Configurações › Aplicativos › Duck DNS, toque em Iniciar.'],
+    sem_dominio: ['O app Duck DNS está sem domínio', 'Na Configuração do app Duck DNS, ponha o domínio deste endereço e reinicie o app.'],
+    outro_dominio: ['O app Duck DNS atualiza outro domínio', 'Na Configuração do app Duck DNS, ponha o domínio deste endereço e reinicie o app.'] };
+  function saudeDe(sd, host) {
+    const out = [], duck = host.endsWith('.duckdns.org'), erro = (t, p, a) => `<div class="status erro" ${a}><span><b>${t}</b> · ${p}</span></div>`;
+    if (DUCK_AVISO[sd.duck]) out.push(erro(...DUCK_AVISO[sd.duck], 'data-duck'));
+    if (sd.existe === false) out.push(erro('O endereço não existe na internet', duck ? 'Confira o nome aqui e no app Duck DNS.' : 'Confira o nome.', 'data-ip'));
+    else if (sd.leva) out.push(erro('O endereço leva a outro IP', `A casa está no ${esc(sd.casa)}, e o endereço leva ao ${esc(sd.leva)}. `
+      + (duck ? 'Reinicie o app Duck DNS e confira o domínio e o token dele.' : 'Confira o serviço que atualiza o endereço.'), 'data-ip'));
+    return out;
+  }
+
   // 1.11.0: o caminho de fora até aqui: de que endereço é o certificado, a porta no endereço e a última conexão de fora
   // (assim dá para saber se o que falta é o Duck DNS, o roteador ou o certificado)
   function caminhoDeFora(e, semCert, { mcp = false } = {}) {
     // 1.14.0: o conector MCP tem o endereço público dele (e.mcp.endereco); o webhook, o seu
     const w = e.webhook || {}, M = e.mcp || {}, end = (mcp ? M.endereco : (e.config || {}).endereco) || '', f = w.fora || {}, out = [], t = w.tunel || {};
     const confere = mcp ? M.cert_confere : w.cert_confere;
-    const nomeDe = x => { try { return x ? new URL(x).hostname : ''; } catch (_) { return ''; } };
     // 1.13.0: pelo túnel da Cloudflare, o https e a porta 443 são os dela: só a última conexão que chegou por ele
-    // (o túnel é do conector; o webhook só passa por ele quando o endereço é o mesmo)
-    if (t.ligado && (mcp || (end && nomeDe(end) === nomeDe(M.endereco)))) {
+    if (pelaNuvem(e, mcp)) {
       if (!t.aberto) out.push(`<div class="status erro" data-fora><span><b>A porta ${t.porta} não abriu</b> · Reinicie o CorrerIA.</span></div>`);
       else if (end) out.push(t.em ? `<div class="status" data-fora>Chegou uma conexão pelo túnel ${quando(t.em)}.</div>`
         : `<div class="status manual" data-fora><span><b>Nada chegou pelo túnel desde que o app abriu</b> · Confira o app Cloudflared e abra o endereço do conector.</span></div>`);
@@ -354,9 +371,11 @@
     if (!w.https) out.push(`<div class="status manual"><span>${semCert}</span></div>`);  // num span: a linha é flex, e os links partiriam o texto
     else if (confere === false) out.push(`<div class="status erro"><span><b>O certificado é de ${esc(w.cert_nome)}</b> · No app ${DUCK()}, confira o domínio; depois reinicie o CorrerIA.</span></div>`);
     else out.push(`<div class="status">Certificado ${w.cert_nome ? 'de ' + esc(w.cert_nome) : esc(w.certificado)} · porta ${w.porta}</div>`);
+    out.push(...saudeDe((w.saude || {})[nomeDe(end)] || {}, nomeDe(end)));
     let u = null;
     try { u = end ? new URL(end) : null; } catch (_) { u = null; }
-    if (u && !u.port && Number(w.porta) !== 443) out.push(`<div class="status manual" data-porta><span>No roteador, mande a porta 443 para a ${w.porta}: o endereço não tem o <b>:${w.porta}</b> no fim.</span></div>`);
+    // 1.139.0: com uma conexão de fora que abriu, a porta 443 já chega aqui (o aviso laranja ficava mesmo assim)
+    if (u && !u.port && Number(w.porta) !== 443 && !(f.ok && f.via !== 'tunel')) out.push(`<div class="status manual" data-porta><span>No roteador, mande a porta 443 para a ${w.porta}: o endereço não tem o <b>:${w.porta}</b> no fim.</span></div>`);
     // 1.13.0: o Claude (e outras IAs) só conectam na porta 443: com outra porta no endereço, o conector não abre
     if (mcp && u && u.port && u.port !== '443') out.push(`<div class="status erro" data-porta><span><b>As IAs só conectam na porta 443</b> · Tire o :${esc(u.port)} do endereço e, no roteador, mande a 443 para a ${w.porta} (ou use o túnel da ${NUVEM()}).</span></div>`);
     if (end && w.https) out.push(!f.em ? `<div class="status manual" data-fora><span><b>Nenhuma conexão de fora desde que o app abriu</b> · Pelo 5G, abra o endereço do conector.</span></div>`
@@ -368,11 +387,15 @@
   function cardWebhook(e) {
     const c = e.config, w = e.webhook;
     const cert = caminhoDeFora(e, `Sem certificado: instale o app ${DUCK()} com o Let's Encrypt (a ${site(META, 'Meta')} só aceita https).`);
-    const meta = w.ultimo ? `<div class="status">Última mensagem da Meta ${quando(w.ultimo)}.</div>`
+    // 1.139.0: chegou assinada, mas a assinatura não conferiu (antes, só o registro do app dizia «assinatura inválida»)
+    const meta = w.assinatura_errada && (!w.ultimo || w.assinatura_errada > w.ultimo)
+      ? `<div class="status erro" data-assinatura><span><b>Chegou uma mensagem, mas a assinatura não confere</b> · Copie de novo a chave secreta na ${site(META, 'Meta')}, em Configurações do app › Básico.</span></div>`
+      : w.ultimo ? `<div class="status">Última mensagem da Meta ${quando(w.ultimo)}.</div>`
       : w.verificado_em ? `<div class="status">A Meta confirmou o endereço ${quando(w.verificado_em)}.</div>`
         : '<div class="status manual">A Meta ainda não chamou.</div>';
     return `<section class="card" id="webhook">${cab('link', 'Webhook na Meta')}
-      <p class="lead">O endereço que recebe as mensagens da ${site(META, 'Meta')}, como o do ${DUCK()}. No roteador, mande a porta ${w.porta} para o Home Assistant.</p>
+      <p class="lead">${pelaNuvem(e, false) ? `O endereço que recebe as mensagens da ${site(META, 'Meta')}. Elas chegam pelo túnel da ${NUVEM()}, como as do conector.`
+        : `O endereço que recebe as mensagens da ${site(META, 'Meta')}, como o do ${DUCK()}. No roteador, mande a porta ${w.porta} para o Home Assistant.`}</p>
       <div class="campo">${rotulo('f-endereco', 'globe', 'Endereço público')}
         <input id="f-endereco" class="inp" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-f="endereco" value="${esc(S.form.endereco != null ? S.form.endereco : c.endereco)}" placeholder="https://casa-exemplo.duckdns.org:${w.porta}"></div>
       ${c.webhook ? `<ol class="passos"><li>Na ${site(META, 'Meta')}, em WhatsApp › Configuração › <b>Webhook</b>, toque em Editar.</li><li>Cole a <b>URL de retorno</b> e o <b>Token de verificação</b> abaixo e toque em Verificar e salvar.</li><li>Em Campos do webhook, assine <b>messages</b>.</li></ol>
@@ -559,7 +582,8 @@
     // 1.13.0: o túnel da Cloudflare (o app Cloudflared): sem abrir porta no roteador, na 443 dela (a operadora pode
     // bloquear a 443 de casa); o que vai no additional_hosts do app, pronto para copiar
     const t = w.tunel || {};
-    const ipHa = /^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname) ? location.hostname : 'IP-do-Home-Assistant';
+    // 1.139.0: o IP que o Supervisor sabe (antes, aberto pelo nome, «IP-do-Home-Assistant»)
+    const ipHa = t.ip || (/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname) ? location.hostname : 'IP-do-Home-Assistant');
     let hostPub = '';
     try { hostPub = m.endereco ? new URL(m.endereco).hostname : ''; } catch (_) { hostPub = ''; }
     const yaml = `- hostname: ${hostPub || 'correria.seu-dominio.com.br'}\n  service: http://${ipHa}:${t.porta || 8444}`;
@@ -633,7 +657,7 @@
     // linha da barra lateral é a escolha da ronda (Roteiros; 1.137.1, antes Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
     const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
     return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
-      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório de rondas', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
@@ -700,7 +724,7 @@
       const graf = barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda) + barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)
         + (d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : '') + casaRel();
       corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps na Conversa, no WhatsApp e em outras IAs</p>
-        <h2 class="rel-tit">Relatório de rondas</h2>
+        <h2 class="rel-tit">Relatório</h2>
         <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)} · ${quando}</p></div></header>
         <section class="card" id="rel-resumo">${cab('gauge', 'Resumo', '', 'Resumo do relatório')}<div class="rel-kpis">
           <div class="rel-kpi"><span class="rel-kpi-ic">${ic('ronda', 'ic-s')}</span><span>Rondas feitas</span><b>${r.feitas}</b><small>${r.perguntas} etapas</small></div>
@@ -715,7 +739,7 @@
       // cada bloco do relatório de antes (o cabeçalho, os cartões e a marca, filhos do #app) com o .lendo e o aria-busy
       if (S.rel.lendo) corpo = corpo.replace(/<(header|section|footer) class="/g, '<$1 aria-busy="true" class="lendo ');
     }
-    return `${topoTela('Relatório de rondas', lateral() ? '' : 'Mais')}${filtros}${corpo}`;
+    return `${topoTela('Relatório', lateral() ? '' : 'Mais')}${filtros}${corpo}`;  // 1.139.0: só «Relatório», como na barra
   }
 
   /* ---------- 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os
@@ -1184,7 +1208,13 @@
     if (window.dobrarTudo) window.dobrarTudo.rotular(document);
     el.querySelector('.janela').scrollTop = topo;
     if (S.sair && mudouEditor()) el.insertAdjacentHTML('beforeend', perguntaSair()); else S.sair = false;  // 1.60.0
-    if (S.qdVer && S.qd && !S.sair) el.insertAdjacentHTML('beforeend', previaJanela()); else if (!S.qd) S.qdVer = false;  // 1.137.1
+    if (S.qdVer && S.qd && !S.sair) {  // 1.137.1
+      el.insertAdjacentHTML('beforeend', previaJanela());
+      // 1.139.0 (o dono, com o print da Prévia: "A tela deve ficar no padrão de retrair e lá embaixo antes da prévia deve
+      // ter um título chamado Prévia retraível conforme padrões"): os campos dela fecham pelo título, com o Abrir tudo
+      dobrarCampos(el.querySelector('#qd-ver'));
+      if (window.dobrarTudo) window.dobrarTudo.rotular(document);
+    } else if (!S.qd) S.qdVer = false;
     if (foco) voltarFoco(el, foco);
     else if (novo && teclado()) el.querySelector('.janela').focus({ preventScroll: true });  // 1.63.0: o Tab começa na janela
   }
@@ -1238,7 +1268,7 @@
   }
   function dobrarCampos(raiz) {
     const F = camposFechados();
-    raiz.querySelectorAll('.janela .campo').forEach(c => {
+    raiz.querySelectorAll('.janela .campo, .qd-ver-caixa .campo').forEach(c => {
       const r = c.firstElementChild;
       if (!r || !r.matches('label, b') || !c.children[1] || c.closest('li') || c.querySelector('#qd-nome, #rd-nome')) return;
       const k = c.id ? '#' + c.id : r.textContent.replace(/\s*\(.*\)\s*$/, '').trim();  // com id, o do campo (dois «Sensores» na pronta)
@@ -1918,9 +1948,10 @@
   // o toque fora fecham
   const olhoQd = (v, nome) => `<button type="button" class="bt-icone qd-ver-ic" data-a="qd-ver" data-v="${esc(v)}" aria-label="Prévia de ${esc(nome)}" title="Prévia">${ic('eye', 'ic-s')}</button>`;
   const previaJanela = () => `<div class="qd-ver-fundo" id="qd-ver" data-a="qd-ver-fora"><div class="qd-ver-caixa" role="dialog" aria-modal="true" aria-labelledby="qd-ver-t" tabindex="-1">
-      <div class="jn-cab"><span class="rot-ic">${ic('eye')}</span><h2 id="qd-ver-t">Prévia</h2><button class="bt-icone" data-a="qd-ver-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
+      <div class="jn-cab"><span class="rot-ic">${ic('eye')}</span><h2 id="qd-ver-t">Prévia</h2>${dobrarTudoB('.dobra-campo', '#qd-ver .qd-ver-caixa').replace('class="dobrar-tudo"', 'class="dobrar-tudo dt-cab"')}<button class="bt-icone" data-a="qd-ver-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
       ${visuaisQd(S.qd, 'qd-ver-')}
-      <div class="qd-previa" id="qd-previa"><div class="qp-corpo${previaLendo() ? ' lendo' : ''}${previaExemplo() ? ' exemplo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div></div></div>`;
+      <div class="campo" id="qd-ver-previa" data-sem-valor>${tituloLinha('eye', 'Prévia')}
+      <div class="qd-previa" id="qd-previa"><div class="qp-corpo${previaLendo() ? ' lendo' : ''}${previaExemplo() ? ' exemplo' : ''}" id="qd-previa-corpo" inert>${previaCorpo()}</div></div></div></div></div>`;
   /* 1.137.1 (o dono, com o print do Novo quadro: "nao gostei da previa ao lado ali, coloca em cada botão do quadro no lado
      direito a opção de abrir a prévia e dai abre uma telinha com a prévia (lembrar de ter nessa telinha a opção 'Como
      Mostrar'…)"; "não transferida, mas digo, deve aparecer lá também"): Como mostrar, Colunas e Tamanho, no editor (p = 'qd-')

@@ -71,7 +71,7 @@ class Tela(unittest.TestCase):
         S.PEDIDOS_IA.clear()  # 1.126.0: o Tamanho do pedido do Uso da IA, como o arquivo do uso
         apagar_pasta(S.SHARE_DIR)
         os.makedirs(S.SHARE_DIR)
-        S.ESTADO.update(ultimo_webhook=None, verificado_em=None, conta=None, conta_em=None)
+        S.ESTADO.update(ultimo_webhook=None, assinatura_errada=None, verificado_em=None, conta=None, conta_em=None)
         S.FORA.update(em=None, ok=None, erro="", via="")
         S.TUNEL["em"] = None
         self.meta.pedidos.clear()
@@ -512,6 +512,11 @@ class Tela(unittest.TestCase):
         self.assertIsNotNone(S.SERVIDOR_TUNEL["s"], "a porta abriu")
         yaml = self.pg.input_value("#f-tunel")
         self.assertEqual(yaml, "- hostname: correria.casa-exemplo.com.br\n  service: http://127.0.0.1:8444")
+        # 1.139.0: dentro do Home Assistant, o IP que o Supervisor sabe (aberto pelo nome, era «IP-do-Home-Assistant»)
+        with mock.patch.object(S, "ip_ha", return_value="192.168.0.10"):
+            self.recarregar()
+            self.opcoes("mcp")
+            self.assertEqual(self.pg.input_value("#f-tunel"), "- hostname: correria.casa-exemplo.com.br\n  service: http://192.168.0.10:8444")
         t = self.texto("#mcp")
         self.assertIn("Nada chegou pelo túnel desde que o app abriu · Confira o app Cloudflared e abra o endereço do conector.", t)
         self.assertNotIn("Certificado", t, "pelo túnel, o certificado é o da Cloudflare")
@@ -527,10 +532,13 @@ class Tela(unittest.TestCase):
         t = self.texto("#webhook")
         self.assertNotIn("túnel", t)
         self.assertIn("Sem certificado: instale o app Duck DNS", t)
+        self.assertIn("No roteador, mande a porta 8443 para o Home Assistant.", self.texto("#webhook .lead"))
         S.salvar_config({"endereco": "https://correria.casa-exemplo.com.br"})
         self.recarregar()
         self.opcoes("whatsapp")
         self.assertRegex(self.texto("#webhook [data-fora]"), r"^Chegou uma conexão pelo túnel hoje às \d\d:\d\d\.$", "o mesmo endereço: o webhook também vem pelo túnel")
+        # 1.139.0: pelo túnel, o texto de cima não manda abrir porta no roteador
+        self.assertEqual(self.texto("#webhook .lead"), "O endereço que recebe as mensagens da Meta. Elas chegam pelo túnel da Cloudflare, como as do conector.")
         self.pg.click('.abas [data-v="mcp"]')
         self.pg.click('[data-a="tunel"]')
         self.aviso("Túnel desligado")
@@ -1121,20 +1129,38 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator('#janela [data-a="qd-salvar"]').inner_text().strip(), "Adicionar")
         caixa = lambda s: self.pg.locator(s).bounding_box()  # noqa: E731
         op, olho = caixa("#qd-pronto .qd-pr-op:first-child .rd-pronta"), caixa("#qd-pronto .qd-pr-op:first-child .qd-ver-ic")
-        self.assertLess(abs(op["x"] + op["width"] - 6 - (olho["x"] + olho["width"])), 2, "o olho à direita, dentro da opção")
+        self.assertLess(abs(op["x"] + op["width"] - 9 - (olho["x"] + olho["width"])), 2, "o olho à direita, dentro da opção")
+        # 1.139.0 (o dono: "As bordas do olho ali ficaram muito próximas a borda do card"): folga em cima e embaixo
+        self.assertGreaterEqual(min(olho["y"] - op["y"], op["y"] + op["height"] - olho["y"] - olho["height"]), 8)
         self.assertEqual(self.pg.get_attribute('#qd-pronto [data-a="qd-ver"][data-v=""]', "aria-label"), "Prévia de Meus sensores")
         self.pg.click('#qd-pronto [data-a="qd-ver"][data-v=""]')
         self.pg.wait_for_selector("#qd-ver #qd-previa-corpo.exemplo")
         self.assertEqual(self.texto("#qd-ver-t"), "Prévia")
         # 1.138.0 (o dono: "a opção como mostrar e colunas deve ficar acima e a prévia em si embaixo")
         ordem = self.pg.evaluate("[...document.querySelector('.qd-ver-caixa').children].map(c => c.id || c.className)")
-        self.assertGreater(ordem.index("qd-previa"), ordem.index("qd-ver-colunas"), ordem)
+        self.assertGreater(ordem.index("qd-ver-previa"), ordem.index("qd-ver-colunas"), ordem)
         # 1.89.0 (o dono: "você pode montar dados ficticios, para a prévia é o melhor do que só dizer que não tem nada")
         # 1.119.0 (o dono: "Tira aquele texto: exemplo ainda não há nada"): o exemplo, sem o aviso em cima
         self.assertEqual((self.pg.locator("#qd-previa .qp-exemplo").count(), self.texto("#qd-previa .rot h2")), (0, "Novo quadro"),
                          "o Novo quadro, ainda sem sensores: o exemplo, sem o aviso")
         self.assertGreater(self.pg.locator("#qd-previa dl.ag-qd dt").count(), 0, "com os sensores da casa inventada")
         self.assertEqual(self.pg.locator("#qd-ver-estilo .chip").all_inner_texts(), ["Linhas", "Cartões"], "o Como mostrar na janelinha")
+        # 1.139.0 (o dono: "A tela deve ficar no padrão de retrair e lá embaixo antes da prévia deve ter um título chamado
+        # Prévia retraível"): cada campo da janelinha fecha pelo título, a Prévia também, e o Abrir tudo e o Fechar tudo no alto
+        self.assertEqual(self.pg.locator("#qd-ver .dobra-campo").all_inner_texts(), ["Como mostrar", "Colunas", "Prévia"])
+        dt = lambda: self.pg.locator("#qd-ver .jn-cab .dt-cab .dt-l").text_content().strip()  # noqa: E731
+        self.assertEqual(dt(), "Fechar tudo")
+        self.pg.click("#qd-ver-previa > .dobra-campo")
+        self.pg.wait_for_selector("#qd-ver-previa.fechado")
+        self.assertFalse(self.pg.locator("#qd-previa-corpo").is_visible())
+        self.pg.click("#qd-ver .jn-cab .dt-cab")
+        self.pg.wait_for_function("document.querySelectorAll('#qd-ver .campo.fechado').length === 3")
+        self.assertIn("· Linhas", self.texto("#qd-ver-estilo > .dobra-campo"), "fechado, o escolhido ao lado")
+        self.pg.wait_for_function("document.querySelector('#qd-ver .dt-cab .dt-l').textContent.trim() === 'Abrir tudo'")
+        self.pg.click("#qd-ver .jn-cab .dt-cab")
+        self.pg.wait_for_function("!document.querySelector('#qd-ver .campo.fechado')")
+        self.assertTrue(self.pg.locator("#qd-previa-corpo").is_visible())
+        self.assertEqual(self.pg.locator("#qd-ver").count(), 1, "abrir e fechar não fecha a janelinha")
         # o Esc fecha só a Prévia
         self.pg.keyboard.press("Escape")
         self.pg.wait_for_selector("#qd-ver", state="detached")
@@ -1237,7 +1263,7 @@ class Tela(unittest.TestCase):
         self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-exemplo")), ("A seguir", "Exemplo. O próximo compromisso da CronologIA."))
         self.assertEqual(self.pg.locator("#qd-previa .ag-qd dt").first.inner_text(), "Dentista do Beto")
         self.assertEqual(self.pg.locator("#qd-previa .qp-nada").count(), 0)
-        self.assertEqual(self.pg.locator("#qd-ver .campo").count(), 0, "sem o Como mostrar, que esse quadro não tem")
+        self.assertEqual(self.pg.locator("#qd-ver .campo:not(#qd-ver-previa)").count(), 0, "sem o Como mostrar, que esse quadro não tem; só o da Prévia (1.139.0)")
         self.assertEqual(self.pg.locator('#janela [data-a="qd-salvar"]').inner_text().strip(), "Salvar")
         self.pg.wait_for_timeout(400)
         self.assertEqual(len(pedidos), n)
@@ -2664,13 +2690,13 @@ parent.postMessage({painel: 'pronto'}, location.origin);
                 S.anotar_ronda("casa", onde, {"nome": "Ana"}, 3)
         self.abrir()
         self.pg.click('.cab-bts [data-a="mais"]')
-        self.assertIn("Relatório de rondas", self.pg.locator(".mais-menu .linha b").all_inner_texts())
+        self.assertIn("Relatório", self.pg.locator(".mais-menu .linha b").all_inner_texts())
         self.pg.click('.mais-menu [data-a="tela-relatorio"]')
         self.pg.wait_for_selector(".rel-cab")
-        self.assertEqual(self.texto(".cab-tela h1"), "Relatório de rondas")
+        self.assertEqual(self.texto(".cab-tela h1"), "Relatório")
         self.assertEqual(self.pg.locator(".rel-cab .app-ic").count(), 1, "o ícone do app")
         self.assertEqual(self.texto(".rel-app"), "CorrerIA · os apps na Conversa, no WhatsApp e em outras IAs")
-        self.assertEqual(self.texto(".rel-tit"), "Relatório de rondas")
+        self.assertEqual(self.texto(".rel-tit"), "Relatório")
         self.assertRegex(self.texto(".rel-meta"), r"^2 rondas feitas · \d\d/\d\d/\d{4} a \d\d/\d\d/\d{4} · \d\d/\d\d/\d{4} às \d\d:\d\d$")
         faixa = self.pg.evaluate("getComputedStyle(document.querySelector('.rel-cab')).borderLeftWidth")
         self.assertEqual(faixa, "6px", "a faixa na cor do app")
@@ -2786,7 +2812,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="voltar"]')
         self.pg.wait_for_selector("#ch-txt")
         self.pg.click('[data-a="mais"]')
-        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Relatório de rondas", "Quadros", "Configurações", "Sobre"])
+        self.assertEqual(self.pg.locator(".mais-menu .linha b").all_inner_texts(), ["Gráficos", "Rondas", "Relatório", "Quadros", "Configurações", "Sobre"])
         self.pg.click('[data-a="tela-rondas"]')
         self.pg.wait_for_selector("#ronda-casa")
         self.assertEqual(self.texto("h1"), "Rondas")
@@ -3820,12 +3846,45 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.pg.wait_for_function("document.querySelector('#uso .uso-nota a')")
             self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing."])
 
+    def test_1_139_o_endereco_e_a_assinatura(self):
+        """1.139.0: o caminho de fora avisa do app Duck DNS e do endereço que leva a outro IP; o laranja da porta some
+        quando uma conexão de fora abriu; o Webhook avisa da mensagem com a assinatura que não confere."""
+        S.salvar_config({"mcp": True, "whatsapp": True, "endereco": "https://casa-exemplo.duckdns.org", "endereco_mcp": "https://casa-exemplo.duckdns.org"})
+        sd = {"casa-exemplo.duckdns.org": {"duck": "parado", "existe": True, "casa": "203.0.113.7", "leva": "198.51.100.4"}}
+        with mock.patch.object(S, "saudes", return_value=sd):
+            self.abrir()
+            self.opcoes("mcp")
+            t = self.texto("#mcp")
+            self.assertIn("O app Duck DNS está parado · Em Configurações › Aplicativos › Duck DNS, toque em Iniciar.", t)
+            self.assertIn("O endereço leva a outro IP · A casa está no 203.0.113.7, e o endereço leva ao 198.51.100.4. Reinicie o app Duck DNS e confira o domínio e o token dele.", t)
+            self.assertIn("No roteador, mande a porta 443 para a 8443", t)
+            self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+            sd["casa-exemplo.duckdns.org"] = {"duck": "sem_dominio", "existe": False, "casa": "", "leva": ""}
+            S.FORA.update(em=S.agora_iso(), ok=True, erro="", via="porta")
+            self.recarregar()
+            self.opcoes("mcp")
+            t = self.texto("#mcp")
+            self.assertIn("O app Duck DNS está sem domínio · Na Configuração do app Duck DNS, ponha o domínio deste endereço e reinicie o app.", t)
+            self.assertIn("O endereço não existe na internet · Confira o nome aqui e no app Duck DNS.", t)
+            self.assertNotIn("No roteador, mande a porta 443", t, "a conexão de fora abriu: a porta já chega")
+            self.pg.click('.abas [data-v="whatsapp"]')
+            self.assertIn("O app Duck DNS está sem domínio", self.texto("#webhook"), "o mesmo endereço no Webhook")
+        S.ESTADO.update(assinatura_errada=S.agora_iso(), ultimo_webhook=None)
+        self.recarregar()
+        self.opcoes("whatsapp")
+        self.assertEqual(self.texto("#webhook [data-assinatura]"), "Chegou uma mensagem, mas a assinatura não confere · Copie de novo a chave secreta na Meta, em Configurações do app › Básico.")
+        S.ESTADO.update(assinatura_errada="2026-01-01T08:00:00-03:00", ultimo_webhook=S.agora_iso())
+        self.recarregar()
+        self.opcoes("whatsapp")
+        self.assertEqual(self.pg.locator("#webhook [data-assinatura]").count(), 0, "depois veio uma que conferiu")
+        self.assertIn("Última mensagem da Meta", self.texto("#webhook"))
+
     def test_os_sites_abrem_num_toque(self):
         """1.14.0: onde a tela fala de um site (o painel da Meta, a Cloudflare), o nome abre o site."""
         S.salvar_config({"whatsapp": True, "mcp": True, "endereco": "casa-exemplo.duckdns.org:8443"})
         self.abrir()
         self.opcoes("whatsapp")
-        meta = "https://developers.facebook.com/apps/"
+        meta = "https://business.facebook.com/business/loginpage/?next=https%3A%2F%2Fdevelopers.facebook.com%2Fapps%2F"  # 1.139.0
         self.assertEqual(self.texto("#whatsapp .lead"), "A conta do WhatsApp Business, criada no painel da Meta.")
         duck, nuvem = ["Duck DNS", "https://www.duckdns.org/", "_blank"], ["Cloudflare", "https://dash.cloudflare.com/", "_blank"]
         self.assertEqual(self.pg.eval_on_selector_all("#whatsapp .lead a, #webhook .passos a", "els => els.map(a => [a.textContent, a.href, a.target])"),

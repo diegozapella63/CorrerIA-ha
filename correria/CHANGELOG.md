@@ -1,5 +1,25 @@
 # Mudanças
 
+## 1.139.0
+
+- **Webhook na Meta**: quando chega uma mensagem com a assinatura errada, o cartão avisa e diz onde copiar a chave
+  secreta certa. Antes, o WhatsApp só ficava mudo.
+- **Conferir com a Meta** confere também a chave secreta, não só o ID e o token.
+- Conta travada pela Meta: o erro vem em português e diz o que fazer no WhatsApp Manager.
+- Com o túnel da Cloudflare, o cartão do Webhook não manda mais abrir a porta 8443 no roteador.
+- O link do painel da Meta abre a página de entrar da Meta, que depois leva aos seus apps. Antes, sem entrar, a Meta
+  dizia que o link era inválido.
+- O endereço de fora, no Webhook e no Conector MCP, avisa quando:
+  - o app Duck DNS está parado, sem domínio ou com outro domínio;
+  - o endereço não existe na internet;
+  - o endereço leva a outro IP, e não ao da casa.
+- O aviso laranja «No roteador, mande a porta 443 para a 8443» some quando uma conexão de fora já chegou.
+- No túnel da Cloudflare, o texto para o app Cloudflared traz o IP do Home Assistant.
+- **Relatório de rondas** agora se chama só **Relatório**.
+- Quadros, janela **Prévia**: **Como mostrar**, **Colunas** e a própria **Prévia** fecham pelo título, com **Abrir tudo**
+  e **Fechar tudo** no alto.
+- Quadros, **O que mostrar**: cada opção ficou mais alta, com folga em volta do olho.
+
 ## 1.138.2
 
 - Os textos que se repetem nos 8 apps ficaram iguais e mais curtos (o dono: «sim, pode seguir»):

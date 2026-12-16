@@ -237,7 +237,7 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
     doc.texto(tx, y + 24, "Correr", 15, True, ink)
     doc.texto(tx + w1, y + 24, "IA", 15, True, T)
     doc.texto(tx + w1 + pdf.largura("IA", 15, True) + 6, y + 24, f"· {O_QUE_E}", 10, False, muted)
-    doc.texto(tx, y + 52, "Relatório de rondas", 22, True, ink)
+    doc.texto(tx, y + 52, "Relatório", 22, True, ink)  # 1.139.0: o mesmo nome da tela
     contagem = f"{feitas} {'ronda feita' if feitas == 1 else 'rondas feitas'}"
     quando = f"{per['inicio']} a {per['fim']} · {agora.strftime('%d/%m/%Y às %H:%M')}"
     sub = (f"{dados['ronda_nome']} · " if dados.get("ronda") else "") + f"{contagem} · {quando}"

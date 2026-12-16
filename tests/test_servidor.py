@@ -1707,6 +1707,22 @@ class TestWebhook(Base):
         time.sleep(0.2)
         self.assertEqual(self.meta.pedidos, [])
 
+    def test_1_139_assinatura_errada_no_cartao(self):
+        """1.139.0: a mensagem assinada com outra chave fica no estado (o cartão do Webhook avisa); sem o cabeçalho, não
+        (é outro alguém batendo no endereço). A chave nova apaga o aviso; a mesma, não."""
+        self.configurar()
+        S.ESTADO["assinatura_errada"] = None
+        self.addCleanup(S.ESTADO.update, {"assinatura_errada": None})
+        corpo, cab = self.assinado(entrega(texto("oi")), segredo="outro")
+        self.assertEqual(pedir(self.url + "/webhook", "POST", corpo, {})[0], 401)
+        self.assertIsNone(S.estado()["webhook"]["assinatura_errada"], "sem o cabeçalho: só o registro")
+        self.assertEqual(pedir(self.url + "/webhook", "POST", corpo, cab)[0], 401)
+        self.assertTrue(S.estado()["webhook"]["assinatura_errada"])
+        S.salvar_config({"segredo": SEGREDO})
+        self.assertTrue(S.ESTADO["assinatura_errada"], "a mesma chave: o aviso fica")
+        S.salvar_config({"segredo": "chave-nova-123"})
+        self.assertIsNone(S.ESTADO["assinatura_errada"])
+
     def test_sem_a_chave_secreta_nada_entra(self):
         corpo, cab = self.assinado(entrega(texto("oi")), segredo="")
         self.assertEqual(pedir(self.url + "/webhook", "POST", corpo, cab)[0], 401)
@@ -1823,6 +1839,14 @@ class TestTela(Base):
         self.meta.rotas[f"/{MetaFalsa.NUMERO_ID}"] = (401, {"error": {"code": 190, "message": "x"}})
         st, e = self.json("/api/conferir", {})
         self.assertEqual((st, e["erro"]), (400, W.ERROS[190]))
+
+    def test_1_139_conferir_com_a_chave_errada(self):
+        """1.139.0: o Conferir com a Meta confere também a chave secreta (o appsecret_proof)."""
+        S.salvar_config({"numero_id": MetaFalsa.NUMERO_ID, "token": TOKEN, "segredo": SEGREDO})
+        self.meta.rotas[f"/{MetaFalsa.NUMERO_ID}"] = (400, {"error": {"code": 100, "message": "Invalid appsecret_proof provided in the API argument"}})
+        st, e = self.json("/api/conferir", {})
+        self.assertEqual((st, e["erro"]), (400, W.SEGREDO_ERRADO))
+        self.assertIn("appsecret_proof=" + hmac.new(SEGREDO.encode(), TOKEN.encode(), hashlib.sha256).hexdigest(), self.meta.pedidos[-1][1])
 
     def test_limpar_e_rotas(self):
         S.registrar("recebida", "Ana", "oi")
@@ -2277,6 +2301,129 @@ class TestTunel(unittest.TestCase):
     def test_o_ip(self):
         self.assertTrue(S._e_ip("192.168.0.1") and S._e_ip("::1"))
         self.assertFalse(S._e_ip("correria.casa-exemplo.com.br"))
+
+
+class TestSaudeDoEndereco(unittest.TestCase):
+    """1.139.0: a saúde do endereço de fora: o app Duck DNS (parado, sem domínio, com outro), se o nome existe e se leva
+    ao IP da casa na internet; conferida numa linha à parte, a cada 10 min; e o IP do Home Assistant para o Cloudflared."""
+
+    def setUp(self):
+        self.duck = {"result": "ok", "data": {"state": "started", "options": {"domains": ["casa-exemplo"], "token": "segredo-do-duck"}}}
+        self.sup = ServidorFalso({"/addons/core_duckdns/info": lambda h, c: (200, self.duck),
+                                  "/network/info": (200, {"data": {"interfaces": [{"primary": False, "ipv4": {"address": ["10.0.0.9/24"]}},
+                                                                                  {"primary": True, "ipv4": {"address": ["fe80::1/64", "192.168.0.10/24"]}}]}})})
+        self.fora = ServidorFalso({"/cdn-cgi/trace": (200, "fl=1\nip=203.0.113.7\nts=1")})
+        self.addCleanup(self.sup.srv.shutdown)
+        self.addCleanup(self.fora.srv.shutdown)
+        for k, v in (("TOKEN", "t"), ("SUPERVISOR", self.sup.url), ("IP_DE_FORA", self.fora.url + "/cdn-cgi/trace")):
+            p = mock.patch.object(S, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        for d, v in ((S._saude, {}), (S._ip_ha, {"v": "", "ate": 0.0})):
+            p = mock.patch.dict(d, v, clear=True)
+            p.start()
+            self.addCleanup(p.stop)
+        self.dns = {"casa-exemplo.duckdns.org": ["203.0.113.7", "2001:db8::7"]}
+        self.real = socket.getaddrinfo
+        p = mock.patch.object(socket, "getaddrinfo", self.resolver)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def resolver(self, host, *a, **k):
+        if host not in self.dns:
+            return self.real(host, *a, **k)
+        if self.dns[host] is None:
+            raise socket.gaierror(socket.EAI_NONAME, "não achei")
+        return [(socket.AF_INET6 if ":" in ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443)) for ip in self.dns[host]]
+
+    def test_tudo_certo_e_o_ip_de_outro(self):
+        self.assertEqual(S.conferir_endereco("casa-exemplo.duckdns.org"), {"duck": "", "existe": True, "casa": "203.0.113.7", "leva": ""})
+        self.assertEqual(self.sup.pedidos[-1][2].get("Authorization"), "Bearer t")
+        self.dns["casa-exemplo.duckdns.org"] = ["198.51.100.4"]
+        self.assertEqual(S.conferir_endereco("casa-exemplo.duckdns.org")["leva"], "198.51.100.4", "o Duck DNS parou com o IP de antes")
+        self.dns["casa-exemplo.duckdns.org"] = ["192.168.0.10"]
+        n = len(self.fora.pedidos)
+        self.assertEqual(S.conferir_endereco("casa-exemplo.duckdns.org"), {"duck": "", "existe": True, "casa": "", "leva": ""}, "o DNS de casa responde o IP de dentro: não compara")
+        self.assertEqual(len(self.fora.pedidos), n)
+        self.dns["casa-exemplo.duckdns.org"] = None
+        self.assertEqual(S.conferir_endereco("casa-exemplo.duckdns.org"), {"duck": "", "existe": False, "casa": "", "leva": ""})
+        self.dns["correria.casa-exemplo.com.br"] = ["203.0.113.7"]
+        n = len(self.sup.pedidos)
+        self.assertEqual(S.conferir_endereco("correria.casa-exemplo.com.br")["duck"], "", "outro domínio: sem perguntar do Duck DNS")
+        self.assertEqual(len(self.sup.pedidos), n)
+        self.fora.rotas["/cdn-cgi/trace"] = (200, "ip=não")
+        self.assertEqual(S.conferir_endereco("correria.casa-exemplo.com.br"), {"duck": "", "existe": True, "casa": "", "leva": ""})
+        self.fora.rotas["/cdn-cgi/trace"] = (200, "fl=1")
+        self.assertEqual(S.ip_de_fora(), "")
+        with mock.patch.object(S, "IP_DE_FORA", "http://127.0.0.1:9/x"):
+            self.assertEqual(S.conferir_endereco("correria.casa-exemplo.com.br")["casa"], "", "sem resposta: sem comparar")
+        with mock.patch.object(socket, "getaddrinfo", side_effect=socket.gaierror(socket.EAI_AGAIN, "sem internet")):
+            self.assertIsNone(S.conferir_endereco("correria.casa-exemplo.com.br")["existe"], "sem internet: sem dizer que não existe")
+        with mock.patch.object(socket, "getaddrinfo", side_effect=OSError("x")):
+            self.assertIsNone(S.conferir_endereco("correria.casa-exemplo.com.br")["existe"])
+
+    def test_o_app_duck_dns(self):
+        casos = [({"state": "stopped"}, "parado"), ({"state": "error"}, "parado"),
+                 ({"state": "started", "options": {"domains": []}}, "sem_dominio"),
+                 ({"state": "started", "options": {"domains": ["outra-casa.duckdns.org"]}}, "outro_dominio"),
+                 ({"state": "started", "options": {"domains": ["CASA-EXEMPLO.duckdns.org "]}}, ""),
+                 ({"state": "started"}, ""), ({"state": "unknown"}, "")]
+        for data, esperado in casos:
+            self.duck = {"data": data}
+            self.assertEqual(S.duck_dns("casa-exemplo.duckdns.org"), esperado, data)
+        self.sup.rotas["/addons/core_duckdns/info"] = (400, {"result": "error"})
+        self.assertEqual(S.duck_dns("casa-exemplo.duckdns.org"), "", "não instalado")
+        with mock.patch.object(S, "SUPERVISOR", "http://127.0.0.1:9"):
+            self.assertEqual(S.duck_dns("casa-exemplo.duckdns.org"), "", "fora do ar")
+
+    def test_sem_esperar_e_a_cada_10_min(self):
+        self.assertIsNone(S.saude_endereco("casa-exemplo.duckdns.org"), "a primeira vai numa linha à parte")
+        self.assertTrue(esperar(lambda: S._saude["casa-exemplo.duckdns.org"]["v"]))
+        n = len(self.fora.pedidos)
+        self.assertEqual(S.saude_endereco("casa-exemplo.duckdns.org")["casa"], "203.0.113.7")
+        time.sleep(0.2)
+        self.assertEqual(len(self.fora.pedidos), n, "guardada por 10 min")
+        S._saude["casa-exemplo.duckdns.org"]["em"] -= S.SAUDE_SEG
+        S.saude_endereco("casa-exemplo.duckdns.org")
+        self.assertTrue(esperar(lambda: len(self.fora.pedidos) > n and not S._saude["casa-exemplo.duckdns.org"]["indo"]))
+        S._saude["casa-exemplo.duckdns.org"]["indo"] = True
+        with mock.patch.object(S, "conferir_endereco", side_effect=RuntimeError("x")):
+            with self.assertRaises(RuntimeError):
+                S._saude_rodar("casa-exemplo.duckdns.org")
+        self.assertFalse(S._saude["casa-exemplo.duckdns.org"]["indo"], "o erro não deixa a conferência presa")
+        with mock.patch.object(S, "TOKEN", None):
+            self.assertIsNone(S.saude_endereco("casa-exemplo.duckdns.org"), "fora do Home Assistant: nada")
+        self.assertIsNone(S.saude_endereco(""))
+
+    def test_quais_enderecos(self):
+        vistos = []
+        with mock.patch.object(S, "saude_endereco", lambda h: vistos.append(h) or ({"h": h} if h != "vazio.com" else None)):
+            c = {"whatsapp": True, "numero_id": "", "token": "", "mcp": True, "tunel": False,
+                 "endereco": "https://casa-exemplo.duckdns.org:8443", "endereco_mcp": "https://casa-exemplo.duckdns.org"}
+            self.assertEqual(S.saudes(c), {"casa-exemplo.duckdns.org": {"h": "casa-exemplo.duckdns.org"}})
+            self.assertEqual(vistos, ["casa-exemplo.duckdns.org"], "o mesmo nome, uma vez")
+            c.update(tunel=True, endereco_mcp="https://correria.casa-exemplo.com.br")
+            self.assertEqual(list(S.saudes(c)), ["casa-exemplo.duckdns.org"], "o do túnel fica de fora")
+            c.update(endereco="https://correria.casa-exemplo.com.br")
+            self.assertEqual(S.saudes(c), {}, "o webhook pelo túnel também")
+            c.update(tunel=False, whatsapp=False, mcp=False)
+            self.assertEqual(S.saudes(c), {}, "desligados: nada")
+            c.update(mcp=True, endereco_mcp="https://vazio.com")
+            self.assertEqual(S.saudes(c), {}, "ainda sem conferência")
+        self.assertEqual(S._host(""), "")
+        self.assertEqual(S._host("https://[::1"), "")
+
+    def test_o_ip_do_home_assistant(self):
+        self.assertEqual(S.ip_ha(), "192.168.0.10")
+        n = len(self.sup.pedidos)
+        self.assertEqual(S.ip_ha(), "192.168.0.10")
+        self.assertEqual(len(self.sup.pedidos), n, "guardado")
+        with mock.patch.object(S, "TOKEN", None):
+            self.assertEqual(S.ip_ha(), "")
+        S._ip_ha["ate"] = 0.0
+        with mock.patch.object(S, "SUPERVISOR", "http://127.0.0.1:9"):
+            self.assertEqual(S.ip_ha(), "")
+        self.assertGreater(S._ip_ha["ate"], time.time(), "sem resposta: tenta de novo em 10 min")
 
 
 class TestCaminhoDeFora(unittest.TestCase):
