@@ -550,6 +550,9 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   `#/relatorio` do InventarIA): a rota dele, com a barra lateral do computador e o alto de toda tela (o ‹ Mais), o
   **Baixar PDF** em cima e o relatório embaixo, sem sair do app nem recarregar a página; o Voltar volta para a tela de
   onde saiu, como em qualquer tela.
+- **O relatório não fecha** (o dono, com o print do Relatório do CorrerIA: "Tirar opção de retrair, relatório não
+  deve ter essa opção"): os cartões do relatório ficam sempre abertos, sem a seta e sem o **Abrir tudo**; o toque no
+  título não fecha. Vale contra o **Toda seção fecha e abre** das outras telas.
 - **Mostrar itens** (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão, igual outros
   padrões dos apps"; o modelo é o do InventarIA): onde o relatório lista cada item, a chave **Mostrar itens** fica em
   cima, ao lado do **Baixar PDF**, num botão com contorno (o nome à esquerda, a chave à direita), do mesmo tamanho dele. O
