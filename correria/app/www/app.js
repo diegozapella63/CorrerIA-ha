@@ -1019,11 +1019,14 @@
     const G = e.graficos || { ordem: [], ocultos: [] }, oc = new Set(G.ocultos), rows = [];
     if (A.apps.length) rows.push({ id: 'hoje', ic: 'layers', nome: 'Hoje nos apps', off: oc.has('hoje'), html: () => cardHojeApps(A) });
     const pags = new Map(A.paginas.filter(p => !p.fixo).map(p => [p.id, p]));
-    if (quadrosOn(e)) e.quadro.listas.filter(l => !FIXOS_CR.includes(l.pronta)).forEach(l => {
+    const pag = p => () => (p.placar ? cardPlacarAgora(p) : cardPagina(p));
+    const listas = quadrosOn(e) ? e.quadro.listas.filter(l => !FIXOS_CR.includes(l.pronta)) : [];
+    listas.forEach(l => {
       const p = pags.get(l.id);
-      rows.push({ id: 'q:' + l.id, ic: icLista(l), nome: l.nome, off: !l.ligada, sub: l.ligada && !p ? 'Sem nada agora' : '',
-        html: p ? () => (p.placar ? cardPlacarAgora(p) : cardPagina(p)) : null });
+      rows.push({ id: 'q:' + l.id, ic: icLista(l), nome: l.nome, off: !l.ligada, sub: l.ligada && !p ? 'Sem nada agora' : '', html: p ? pag(p) : null });
     });
+    // 1.140.1: a página que ainda não está nas listas (a leitura do Agora chegou antes do config) aparece, depois dos quadros
+    pags.forEach(p => { if (!listas.some(l => l.id === p.id)) rows.push({ id: 'q:' + p.id, ic: IC_MODELO[p.id] || 'gauge', nome: p.titulo, off: false, sub: '', html: pag(p) }); });
     // 1.124.0: os da casa, no fim (de início); só os porquês (nenhum gráfico com números) não tiram o caminho para os Quadros
     if (e.apps.length && (A.apps.length || pags.size || (S.casaG || []).some(g => !g.vazio))) {
       (S.casaG || []).filter(g => !A.paginas.some(p => p.id === CASA_QUADRO[g.id])).forEach(g => {

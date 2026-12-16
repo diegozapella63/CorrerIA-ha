@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.140.1
+
+- **Gráficos**: um quadro novo aparece na hora, antes de entrar na **Ordem dos cartões**. Na 1.140.0, ele podia sumir até a tela atualizar.
+
 ## 1.140.0
 
 - **Gráficos**: no fim da aba, o botão **Ordem dos cartões**, como nos outros apps. Nele, arraste um cartão pela alça para mudar a ordem e use a chave para mostrar ou esconder. A ordem vale para todos da casa. **Voltar à ordem de sempre** desfaz.
