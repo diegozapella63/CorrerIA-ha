@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.142.4
+
+- **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.
+
 ## 1.142.3
 
 - **Uso da IA** no visual dos outros apps: os quadros com a borda, as barras em cinza e a do dia escolhido na cor do app.
