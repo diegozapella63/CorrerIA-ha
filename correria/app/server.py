@@ -2130,6 +2130,20 @@ def certificado():
 # caminho até aqui (o roteador, o Duck DNS) ou o certificado
 FORA = {"em": None, "ok": None, "erro": "", "via": ""}  # via: porta (a pública) ou tunel (o da Cloudflare)
 TUNEL = {"em": None}  # 1.13.0: a última conexão que chegou pelo túnel
+# 1.143.0 (o dono, com o print: «O clpudfare está funcionando, preciso do duckdns?»): a hora fica no /data, para não voltar
+# ao amarelo «Nada chegou pelo túnel desde que o app abriu» a cada atualização; gravada no máximo uma vez por minuto
+TUNEL_ARQ = os.path.join(DATA_DIR, "tunel.json")
+_TUNEL_DISCO = {"lido": False, "gravado": 0.0}
+
+
+def tunel_em():
+    """A última conexão pelo túnel: a desta vez ou, logo depois de abrir, a guardada no /data."""
+    if not _TUNEL_DISCO["lido"]:
+        _TUNEL_DISCO["lido"] = True
+        em = ler_json(TUNEL_ARQ).get("em")
+        if TUNEL["em"] is None and isinstance(em, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", em):
+            TUNEL["em"] = em
+    return TUNEL["em"]
 
 
 def de_fora(ip):
@@ -2159,6 +2173,13 @@ def anotar_fora(ip, ok, erro="", via="porta"):
         FORA.update(em=agora_iso(), ok=ok, erro=erro, via=via)
         if via == "tunel":
             TUNEL["em"] = FORA["em"]
+            _TUNEL_DISCO["lido"] = True
+            if time.monotonic() - _TUNEL_DISCO["gravado"] >= 60:
+                _TUNEL_DISCO["gravado"] = time.monotonic()
+                try:
+                    gravar_arquivo(TUNEL_ARQ, json.dumps({"em": TUNEL["em"]}))
+                except OSError as e:
+                    log(f"túnel: não gravei a hora da última conexão ({e})")
 
 
 def certificado_confere(endereco, nome):
@@ -2893,7 +2914,7 @@ def estado():
                     # 1.11.0: de quem é o certificado (e se é do endereço público) e a última conexão de fora
                     **_cert_do_endereco(cc, c["endereco"]), "fora": dict(FORA),
                     # 1.13.0: o túnel da Cloudflare (ligado na tela, a porta aberta e a última conexão por ele)
-                    "tunel": {"ligado": c["tunel"], "porta": PORTA_TUNEL, "aberto": bool(SERVIDOR_TUNEL["s"]), "em": TUNEL["em"],
+                    "tunel": {"ligado": c["tunel"], "porta": PORTA_TUNEL, "aberto": bool(SERVIDOR_TUNEL["s"]), "em": tunel_em(),
                               "ip": ip_ha() if c["tunel"] else ""}},  # 1.139.0: o IP de verdade no texto do Cloudflared
         "pessoas": pessoas,
         "apps": lista,

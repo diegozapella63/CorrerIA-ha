@@ -108,7 +108,8 @@ class Fala:
         """Pronta ou o motivo; com a lista para escolher, o automático (o nome do primeiro) e se a escolhida sumiu."""
         r = self.todos(formato)
         if not r.get("lista"):
-            return {"pronta": False, "motivo": r["motivo"], "opcoes": []}
+            # sem_motor: o Home Assistant responde, mas não tem fala para texto; a tela diz «Veja abaixo como ligar.»
+            return {"pronta": False, "motivo": r["motivo"], "opcoes": [], "sem_motor": bool(r.get("sem_motor"))}
         m = self.motor(formato, escolha)
         return {"pronta": True, "nome": m["nome"], "automatico": r["lista"][0]["nome"],
                 "opcoes": [{"id": x["id"], "nome": x["nome"]} for x in r["lista"]],

@@ -2453,6 +2453,30 @@ class TestTunel(unittest.TestCase):
             self.pedir("/.well-known/oauth-authorization-server", Host="correria.casa-exemplo.com.br", **{"CF-Connecting-IP": "192.168.0.7"})
         self.assertIsNone(S.TUNEL["em"], "de dentro de casa não é de fora")
 
+    def test_a_hora_do_tunel_fica_no_disco(self):
+        """1.143.0 (o dono: «O clpudfare está funcionando, preciso do duckdns?»): depois de uma atualização, a última
+        conexão pelo túnel volta do /data (verde, com a hora), em vez do amarelo «Nada chegou pelo túnel»."""
+        arq = os.path.join(S.DATA_DIR, "tunel.json")
+        self.addCleanup(lambda: os.path.exists(arq) and os.remove(arq))
+        self.addCleanup(S._TUNEL_DISCO.update, lido=False, gravado=0.0)
+        S._TUNEL_DISCO.update(lido=False, gravado=0.0)
+        S.anotar_fora("8.8.8.8", True, via="tunel")
+        em = S.TUNEL["em"]
+        self.assertEqual(json.load(open(arq, encoding="utf-8")), {"em": em})
+        S.anotar_fora("8.8.4.4", True, via="tunel")  # de novo no mesmo minuto: não grava outra vez
+        self.assertEqual(S._TUNEL_DISCO["gravado"] > 0, True)
+        # o app reabre: a memória vazia, a hora vem do disco
+        S.TUNEL["em"] = None
+        S._TUNEL_DISCO.update(lido=False)
+        self.assertEqual(S.tunel_em(), em)
+        self.assertEqual(S.estado()["webhook"]["tunel"]["em"], em)
+        # um arquivo estragado não conta
+        with open(arq, "w", encoding="utf-8") as f:
+            f.write('{"em": "<b>"}')
+        S.TUNEL["em"] = None
+        S._TUNEL_DISCO.update(lido=False)
+        self.assertIsNone(S.tunel_em())
+
     def test_liga_e_desliga_pela_tela(self):
         with mock.patch.object(S, "gravar_config"), mock.patch.object(S, "ler_config", return_value=S.ler_config()):
             S.salvar_config({"tunel": True})

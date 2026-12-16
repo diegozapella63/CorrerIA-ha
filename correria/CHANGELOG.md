@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.142.1
+
+- **MCP › Pelo túnel da Cloudflare**: depois de uma atualização, o cartão mostra a hora da última conexão pelo túnel, em verde, em vez de «Nada chegou pelo túnel desde que o app abriu».
+- **Falar**: quando o Home Assistant não tem fala para texto, o cartão volta a dizer «Veja abaixo como ligar.», com os passos embaixo.
+
 ## 1.142.0
 
 - **Integrações › IA**: três escolhas, como nos outros apps: **Para conversar**, **Para ler fotos e PDFs** e **Para pesquisar na internet**. Em cada uma, uma IA do Home Assistant, o **Claude API** ou o **Gemini API** (estes dois com a chave). O **Quem responde na Conversa** entrou no **Para conversar**.

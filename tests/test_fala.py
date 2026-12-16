@@ -59,6 +59,9 @@ class TestFala(unittest.TestCase):
     def test_sem_fala_para_texto(self):
         self.ha.rotas["/api/states"] = (200, [{"entity_id": "light.sala"}])
         self.assertEqual(self.f.status()["motivo"], "O Home Assistant não tem fala para texto (Configurações › Assistentes de voz).")
+        # sem o motor, a tela diz «Veja abaixo como ligar.»; fora do Home Assistant ou sem resposta, o motivo
+        self.assertTrue(self.f.status()["sem_motor"])
+        self.assertFalse(F.Fala("http://x/api", None, print).status()["sem_motor"])
         self.assertIn("Fora do Home Assistant", F.Fala("http://x/api", None, print).status()["motivo"])
         self.assertIn("Não consegui falar com o Home Assistant", F.Fala(f"http://127.0.0.1:{porta_livre()}/api", "t", print).status()["motivo"])
 
