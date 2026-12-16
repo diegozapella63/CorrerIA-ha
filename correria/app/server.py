@@ -5071,7 +5071,7 @@ class Tela(BaseHTTPRequestHandler):
                     try:
                         bruto = base64.b64decode(str(c.get("zip") or "").split(",")[-1], validate=True)
                     except ValueError:
-                        raise copias.ErroDados("Não consegui abrir esse arquivo. É o .zip de um backup do CorrerIA?") from None
+                        raise copias.ErroDados(copias.INCOMPLETO) from None
                     trocar_dados(bruto, "importar")
                 elif p == "/api/dados/zerar":
                     if c.get("confirmar") is not True:

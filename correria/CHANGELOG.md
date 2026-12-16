@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.138.2
+
+- Os textos que se repetem nos 8 apps ficaram iguais e mais curtos (o dono: «sim, pode seguir»):
+  - No Importar, cada erro diz o que houve e o que fazer, como «Este arquivo não é um backup do CorrerIA. Escolha o
+    arquivo de um Exportar ou de um backup.» ou «O arquivo passa de 30 MB, o máximo para importar.»
+  - No Falar, o passo do Whisper ficou em duas frases curtas.
+  - Com o microfone bloqueado, o aviso diz onde liberar: no cadeado ao lado do endereço ou, no celular, nas permissões
+    do app.
+
 ## 1.138.1
 
 - Os textos das telas foram revistos (o dono: «Sim, começa», a revisão completa com a skill de textos):

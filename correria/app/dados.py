@@ -22,6 +22,9 @@ DO_ZERO = ("conversas.json", "rondas.json", "rondas_minhas.json", "uso_ia.json")
 MANIFESTO = "correria.json"
 MAX_ZIP = 30 * 1024 * 1024       # o arquivo que chega
 MAX_ARQUIVO = 25 * 1024 * 1024   # cada arquivo dentro dele, aberto
+# 1.138.2: os erros do Importar iguais nos 8 apps (o dono: «sim, pode seguir»; _revisao/textos-familia.md)
+NAO_E = "Este arquivo não é um backup do CorrerIA. Escolha o arquivo de um Exportar ou de um backup."
+INCOMPLETO = "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."
 MAX_BACKUPS, MAX_VERSOES = 10, 3
 NOME_RE = re.compile(r"^correria-(\d{4}-\d{2}-\d{2})-(\d{6})(?:-([a-z]+))?\.zip$")
 MOTIVOS = {"importar": "antes de importar", "restaurar": "antes de restaurar", "zero": "antes de começar do zero"}
@@ -51,31 +54,31 @@ def montar_zip(data_dir, versao, agora_iso):
 def ler_zip(dados):
     """Confere um .zip do CorrerIA e devolve ({arquivo: texto}, manifesto). ErroDados diz o que há de errado."""
     if not dados or len(dados) > MAX_ZIP:
-        raise ErroDados("Arquivo grande demais." if dados else "Escolha o arquivo do backup.")
+        raise ErroDados(f"O arquivo passa de {MAX_ZIP // 1048576} MB, o máximo para importar." if dados else "Escolha o arquivo do backup.")
     try:
         z = zipfile.ZipFile(io.BytesIO(dados))
         nomes = z.namelist()
         if MANIFESTO not in nomes:
-            raise ErroDados("Esse arquivo não é um backup do CorrerIA.")
+            raise ErroDados(NAO_E)
         man = json.loads(z.read(MANIFESTO).decode("utf-8"))
         if not isinstance(man, dict) or man.get("app") != "correria":
-            raise ErroDados("Esse arquivo não é um backup do CorrerIA.")
+            raise ErroDados(NAO_E)
         arquivos = {}
         for nome in ARQUIVOS:
             if nome not in nomes:
                 continue
             if z.getinfo(nome).file_size > MAX_ARQUIVO:
-                raise ErroDados("Arquivo grande demais.")
+                raise ErroDados(f"Um arquivo do backup passa de {MAX_ARQUIVO // 1048576} MB, o máximo para importar.")
             texto = z.read(nome).decode("utf-8")
             if not isinstance(json.loads(texto), dict):
-                raise ErroDados(f"O backup está estragado ({nome}).")
+                raise ErroDados("O arquivo está danificado. Exporte de novo e tente outra vez.")
             arquivos[nome] = texto
     except ErroDados:
         raise
     except (zipfile.BadZipFile, ValueError, KeyError, OSError, UnicodeDecodeError):
-        raise ErroDados("Não consegui abrir esse arquivo. É o .zip de um backup do CorrerIA?") from None
+        raise ErroDados(INCOMPLETO) from None
     if "config.json" not in arquivos:
-        raise ErroDados("Esse backup não tem as configurações.")
+        raise ErroDados(INCOMPLETO)
     return arquivos, man
 
 

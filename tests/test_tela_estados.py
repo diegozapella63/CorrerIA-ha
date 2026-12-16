@@ -1139,7 +1139,7 @@ class CameraEMicrofone(Base):
             pg.add_init_script(self.MIC)
             self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}, apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg"]}]), pg)
         self.abrir(antes=antes)
-        for nome, aviso in (("NotAllowedError", "O microfone está bloqueado."), ("NotFoundError", "Não achei um microfone neste aparelho."),
+        for nome, aviso in (("NotAllowedError", "O microfone está bloqueado para o Home Assistant."), ("NotFoundError", "Não achei um microfone neste aparelho."),
                             ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone (não deu)."),
                             ("sem", "Este navegador não deixa usar o microfone aqui.")):
             self.pg.evaluate("n => { window.__erro = n; window.__avisos = []; }", nome)

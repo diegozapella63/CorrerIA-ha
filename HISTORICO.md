@@ -432,3 +432,5 @@ aqui contradiz o `AGENTS.md` ou o `PADROES.md`, valem eles. A versão nova entra
   - o passo 2 diz «cole o endereço que termina em /mcp»;
   - no DOCS, o login fica em OAuth, sem cliente.
 - Testes: os textos novos em `test_tela`, `test_tela_estados`, `test_relatorio_rondas`, `test_indicadores`, `test_rondas`, `test_chrome`, `test_whatsapp` e `test_servidor`.
+
+1.138.2 (o dono: «sim, pode seguir», as decisões 15 a 18 da lista de pendências, os textos iguais nos 8 apps de `_revisao/textos-familia.md`): os erros do Importar em `dados.py` saem das constantes `NAO_E` e `INCOMPLETO` (também no `server.py`, no base64 que não abre), com o limite em MB tirado de `MAX_ZIP` e `MAX_ARQUIVO`, e sem o nome do arquivo de dentro («O backup está estragado (config.json)» → «O arquivo está danificado…»). No `app.js`, o passo do Whisper no cartão Falar em duas frases e o aviso do `NotAllowedError` do microfone mais curto. Testes: `test_dados`, `test_tela` (Falar) e `test_tela_estados` (CameraEMicrofone).

@@ -268,7 +268,7 @@ class Tela(unittest.TestCase):
             self.opcoes("apps")
             # 1.38.0: o Falar diz, no cartão dele (no dos apps, não mais), com o Como configurar; 1.137.1: só manda ver abaixo
             self.assertEqual(self.texto("#falar .status"), "Sem fala para texto · Veja abaixo como ligar.")
-            self.assertIn("instale o app Whisper, que é de graça e roda em casa", self.texto("#falar"))
+            self.assertIn("instale o app Whisper e aceite a integração", self.texto("#falar"))
             self.assertEqual(self.pg.locator("#apps .status").count(), 0)
             self.assertEqual(self.texto("#falar .como"), "Como configurar")
             self.pg.click('.abas [data-v="whatsapp"]')

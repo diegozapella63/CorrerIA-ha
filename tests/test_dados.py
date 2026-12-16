@@ -57,19 +57,19 @@ class TestZip(unittest.TestCase):
                     z.writestr(n.replace("_json", ".json"), t)
             return b.getvalue()
         man = json.dumps({"app": "correria"})
-        for dados, erro in ((b"", "Escolha o arquivo do backup."), (b"isto nao e zip", "Não consegui abrir esse arquivo"),
+        for dados, erro in ((b"", "Escolha o arquivo do backup."), (b"isto nao e zip", "incompleto ou não é um backup"),
                             (zipar(config_json="{}"), "não é um backup do CorrerIA"),
                             (zipar(correria_json=json.dumps({"app": "gerencia"}), config_json="{}"), "não é um backup do CorrerIA"),
                             (zipar(correria_json="[1]", config_json="{}"), "não é um backup do CorrerIA"),
-                            (zipar(correria_json=man, conversas_json="{}"), "não tem as configurações"),
-                            (zipar(correria_json=man, config_json="[1, 2]"), "O backup está estragado (config.json)."),
-                            (zipar(correria_json=man, config_json="{estragado"), "Não consegui abrir esse arquivo")):
+                            (zipar(correria_json=man, conversas_json="{}"), "incompleto ou não é um backup"),
+                            (zipar(correria_json=man, config_json="[1, 2]"), "O arquivo está danificado. Exporte de novo e tente outra vez."),
+                            (zipar(correria_json=man, config_json="{estragado"), "incompleto ou não é um backup")):
             with self.assertRaises(D.ErroDados) as cm:
                 D.ler_zip(dados)
             self.assertIn(erro, str(cm.exception))
-        with mock.patch.object(D, "MAX_ZIP", 10), self.assertRaisesRegex(D.ErroDados, "grande demais"):
+        with mock.patch.object(D, "MAX_ZIP", 10), self.assertRaisesRegex(D.ErroDados, "passa de 0 MB, o máximo para importar"):
             D.ler_zip(zipar(correria_json=man, config_json="{}"))
-        with mock.patch.object(D, "MAX_ARQUIVO", 1), self.assertRaisesRegex(D.ErroDados, "grande demais"):
+        with mock.patch.object(D, "MAX_ARQUIVO", 1), self.assertRaisesRegex(D.ErroDados, "Um arquivo do backup passa de"):
             D.ler_zip(zipar(correria_json=man, config_json="{}"))
         arqs, _ = D.ler_zip(zipar(correria_json=man, config_json="{}", intruso_json="{}"))
         self.assertEqual(list(arqs), ["config.json"], "um arquivo que não é do app fica de fora")
@@ -159,7 +159,7 @@ class TestPelaTela(Base):
         st, r = self.j("/api/dados/importar", {"zip": "data:application/zip;base64," + base64.b64encode(corpo).decode()})
         self.assertEqual((st, r["versoes"][0]["motivo"], minhas()), (200, "antes de importar", ["Garagem"]))
         self.assertEqual(S.ler_config()["token"], "token-inventado-1234")
-        self.assertEqual(self.j("/api/dados/importar", {"zip": "isto não é base64!"})[1]["erro"], "Não consegui abrir esse arquivo. É o .zip de um backup do CorrerIA?")
+        self.assertEqual(self.j("/api/dados/importar", {"zip": "isto não é base64!"})[1]["erro"], "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez.")
         self.assertEqual(self.j("/api/dados/importar", {"zip": base64.b64encode(b"nada").decode()})[0], 400)
         # um backup de antes da 1.31.0 traz as lembranças em /data: ao importar, vão para a memória de todos os apps
         velho = io.BytesIO()
