@@ -214,12 +214,15 @@ class TestEditor(Base):
         tem["gerencia"] += " indicadores"
         tem["economia"] += " escolher_marca"
         tem["odisseia"] += " indicadores novidades apagar"
-        tem["correria"] += " indicadores_da_casa"
+        tem["correria"] += " indicadores_da_casa cotas"
+        # 1.146.0: voos (CronologIA 1.203.0), preço de mercado e gostos (InventarIA 1.191.0/1.194.0) e cotas (CorrerIA 1.143.0)
+        tem["cronologia"] += " voos"
+        tem["inventario"] += " preco_mercado gosto_consumivel"
         for c in rondas.catalogo():
             for f in (c["precisa"], *c["tambem"]):
                 app, _, nome = f.partition("_")
                 self.assertIn(nome, tem[app].split(), c["de"])
-        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 146))
+        self.assertEqual((cat["mais.novidades"]["nome_app"], cat["mais.manut"]["grupo"], len([c for c in rondas.catalogo() if c["de"].startswith("mais.")])), ("InventarIA", "Manutenção", 150))
         for e in rondas.MAIS["mais"]["etapas"]:  # o que a IA lê também é de uma ferramenta que o app tem
             for f in re.findall(r"Use ([a-z]+)_([a-z_]+)", e["pedido"] or ""):
                 self.assertIn(f[1], tem[f[0]].split(), e["id"])
@@ -312,7 +315,7 @@ class TestEditor(Base):
         self.assertEqual(P["noite"], ["ligado", "luzes", "seguranca", "remedio_hoje", "horas_hoje", "agenda_hoje", "sai_hoje", "ver_hoje", "amanha"])
         self.assertEqual(P["financas"][:2], ["faturas_email", "atrasadas"])
         self.assertEqual(P["anotacoes"], ["blocos", "folhas", "horarios", "lembretes_hoje", "sem_horario", "sem_categoria", "parados", "diario", "abre_sem_escrita", "checklists", "arquivados"])  # 1.38.0; 1.125.0
-        self.assertEqual(P["viagem"], ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])
+        self.assertEqual(P["viagem"], ["ferias", "voos", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])
         self.assertEqual((P["compras"][:2], "cupons" in P["compras"], "reposto" in P["chegada"]), (["lista", "limpar"], True, True))
         # 1.57.3 (o dono: "rondas com uma pergunta só é sacanagem… coloca pelo menos umas 3"): as que passam pela casa no Home
         # Assistant (que está sempre lá) têm pelo menos três perguntas dela, e a do mês, duas

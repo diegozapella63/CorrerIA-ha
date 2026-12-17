@@ -541,16 +541,39 @@
   const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'achar parecidos' };
   // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara, como no Gemini, no lugar do preço por milhão de tokens
   const CLAUDE_COMPARA = { 'claude-opus-5-5': 'o mais capaz', 'claude-haiku-5-5': 'o mais barato' };
+  // 1.146.0: faixa colorida de uso/cota (mesmo visual do YouTube: verde < 70%, amarelo 70–89%, vermelho >= 90% ou cheio)
+  function faixaCota(rotulo, usado, limite, unidade, extra, tomForcado) {
+    const u = Math.max(0, Number(usado) || 0), lim = Math.max(0, Number(limite) || 0);
+    const restam = lim > 0 ? Math.max(0, lim - u) : 0;
+    const pct = tomForcado === 'erro' ? 100 : (lim > 0 ? Math.min(100, Math.round((u / lim) * 100)) : 0);
+    const tom = tomForcado ? ` ${tomForcado}` : (lim > 0 ? ((pct >= 90 || restam === 0) ? ' erro' : pct >= 70 ? ' aviso' : ' ok') : ' ok');
+    const dir = extra != null ? extra : (lim > 0 ? `restam ${restam}` : '');
+    const meio = lim > 0 ? `${u} de ${lim}` : `${u}`;
+    return `<div class="yt-cota${tom}">
+      <div class="yt-cota-top"><span class="yt-cota-k">${esc(rotulo)}</span><b class="yt-cota-v">${esc(meio)}${unidade ? ` ${esc(unidade)}` : ''}</b>${dir ? `<span class="yt-cota-r">${esc(dir)}</span>` : ''}</div>
+      <div class="yt-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    </div>`;
+  }
   function cardCentral(e) {
     const C = e.central || {};
     if (!(C.gemini || {}).chave && !(C.claude || {}).chave) return '';  // sem chave nenhuma, não há o que dar aos apps
     const on = C.apps !== false, L = C.limites || {}, O = C.opcoes || {};
     const sel = (k, titulo, icone, un) => `<div class="campo">${rotulo('f-lim-' + k, icone, titulo)}<select id="f-lim-${k}" class="inp" data-ch-limite="${k}" aria-label="${titulo}">${(O[k] || []).map(n => `<option value="${n}"${n === L[k] ? ' selected' : ''}>${n} ${un}</option>`).join('')}</select></div>`;
     const U = C.usado || [], usados = U.map(u => `<li><b>${esc(u.nome)}</b><span>${CH_SERV[u.servico] || esc(u.servico)}</span><span class="t">${esc(quando(u.quando))}${u.hoje ? ` · ${u.hoje} ${u.hoje === 1 ? 'vez' : 'vezes'} hoje` : ''}</span></li>`).join('');
+    // 1.146.0: faixas coloridas do maior uso hoje por app frente ao limite configurado (perguntas e pesquisas)
+    const cotaCentral = (srv, rot, un) => {
+      const lim = Number(L[srv]) || 0;
+      if (!lim) return '';
+      const top = U.filter(u => u.servico === srv && (u.hoje || 0) > 0).sort((a, b) => (b.hoje || 0) - (a.hoje || 0))[0];
+      const u = top ? (top.hoje || 0) : 0;
+      const unTxt = top ? `${un} (${top.nome})` : un;
+      return faixaCota(rot, u, lim, unTxt);
+    };
+    const cotas = `${cotaCentral('gerar', 'Perguntas hoje', 'perguntas')}${cotaCentral('buscar', 'Pesquisas hoje', 'pesquisas')}`;
     return `<section class="card" id="central">${cab('plug', 'Chaves para os apps')}
       <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Dividir com os outros apps')}<span>Eles usam o Claude e o Gemini daqui, sem colar a chave em cada um.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Dividir com os outros apps"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box"><div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('embeddings', 'Achar parecidos por minuto', 'gauge', 'vezes')}
+      ${on ? `<div class="sub-op"><div class="sub-box">${cotas}<div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('embeddings', 'Achar parecidos por minuto', 'gauge', 'vezes')}
         <details class="uso-ult ch-usado"${S.chUsado ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Quem usou${U.length ? ` (${U.length})` : ''}</summary><ul>${usados || '<li>Nenhum app usou.</li>'}</ul></details></div></div>` : ''}
     </section>`;
   }
@@ -1775,12 +1798,7 @@
   function cardYouTube(e) {
     const y = e.youtube || {};
     const c = y.chave && y.cota ? y.cota : null;
-    const pct = c && c.limite > 0 ? Math.min(100, Math.round(((c.usadas || 0) / c.limite) * 100)) : 0;
-    const tom = !c ? '' : (pct >= 90 || c.restam === 0) ? ' erro' : pct >= 70 ? ' aviso' : ' ok';
-    const cota = c ? `<div class="yt-cota${tom}">
-        <div class="yt-cota-top"><span class="yt-cota-k">Usado hoje</span><b class="yt-cota-v">${c.usadas} de ${c.limite} buscas</b><span class="yt-cota-r">restam ${c.restam}</span></div>
-        <div class="yt-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-      </div>` : '';
+    const cota = c ? faixaCota('Usado hoje', c.usadas || 0, c.limite, 'buscas', `restam ${c.restam}`) : '';
     return `<section class="card" id="youtube">${cab('youtube', 'YouTube')}<p class="lead">Para procurar vídeos pelo nome na Tela cheia. Sem a chave, cole o link do vídeo.</p>
       ${y.chave ? `<div class="status">Chave ${esc(y.chave)} · funcionando</div>` : ''}
       ${cota}
@@ -1840,8 +1858,14 @@
         <span class="t">${esc(NB_ORIGEM(u.origem))} · ${esc(quandoCurto(u.em))}</span>${u.estado === 'erro' && u.motivo ? `<span class="uso-motivo">${esc(u.motivo)}</span>` : ''}</li>`).join('');
     const novo = `Casa ${Math.max(2, (S.nbLista || []).length + 1)}`;
     /* 1.130.0 (o dono: «não faz sentido deixar clicar, e não faz sentido ter em forma de botão que confunde»): sem o Plano do
-       Google; quem diz que está cheio é o Google, e o cartão diz com quantas fontes foi */
+       Google; quem diz que está cheio é o Google, e o cartão diz com quantas fontes foi.
+       1.146.0: faixa colorida de fontes no notebook (mesmo visual do YouTube; usa cheio_em quando o Google informou o teto,
+       ou a referência padrão 50/300/600 conforme a quantidade de fontes já aceitas). */
+    const nbFontes = Number(n.fontes) || 0;
+    const nbLim = n.cheio_em > 0 ? n.cheio_em : (nbFontes > 300 ? 600 : nbFontes > 50 ? 300 : 50);
+    const nbCota = faixaCota('Fontes no notebook', nbFontes, nbLim, 'fontes', n.cheio ? 'cheio' : `restam ${Math.max(0, nbLim - nbFontes)}`, n.cheio ? 'erro' : '');
     return `<div class="status">Conectado · ${esc(nb.nome)} · ${n.fontes} ${n.fontes === 1 ? 'fonte' : 'fontes'}</div>
+      ${nbCota}
       ${n.cheio ? `<div class="status erro">O notebook está cheio com ${n.cheio_em} ${n.cheio_em === 1 ? 'fonte' : 'fontes'}: apague fontes antigas em notebook.google.com ou crie um notebook novo.</div>` : ''}
       ${n.erro ? `<div class="status erro">${esc(n.erro)}</div>` : ''}
       ${n.cheio ? `<div class="dados-acoes"><button class="btn nova" data-a="nb-criar" data-v="${esc(novo)}">${ic('plus', 'ic-s')}Criar notebook novo</button></div>` : ''}

@@ -961,10 +961,18 @@ COTAS_F = {"nome": "cotas", "titulo": "Cotas das integrações", "grava": False,
 
 def texto_cotas() -> str:
     """Reúne as cotas das APIs gratuitas do CorrerIA e dos apps ligados que têm a ferramenta cotas (sem chaves)."""
-    grupos = []
-    if ler_config().get("youtube_chave"):
+    grupos, apis_correria = [], []
+    cfg = ler_config()
+    if cfg.get("youtube_chave"):
         c = YT.cota_hoje()
-        grupos.append({"app": "CorrerIA", "apis": [{"nome": "YouTube", "periodo": "dia", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False}]})
+        apis_correria.append({"nome": "YouTube", "periodo": "dia", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
+    if cfg.get("notebook_on") and NOTEBOOK.pronto():
+        nb = NOTEBOOK.publico()
+        usadas = int(nb.get("fontes") or 0)
+        lim = int(nb.get("cheio_em") or 0) or (600 if usadas > 300 else 300 if usadas > 50 else 50)
+        apis_correria.append({"nome": "Gemini Notebook", "periodo": "total", "usadas": usadas, "limite": lim, "restam": 0 if nb.get("cheio") else max(0, lim - usadas), "real": bool(nb.get("cheio_em"))})
+    if apis_correria:
+        grupos.append({"app": "CorrerIA", "apis": apis_correria})
     for app in APPS.lista():
         if not app.get("ferramentas"):
             continue
@@ -3912,7 +3920,7 @@ def _quadro_de(q, est, mapa, todas=False):
     q = dict(q, listas=[dict(l, ligada=False) if l["ligada"] and quadro_desligado(l.get("pronta"), lista_apps) else l for l in q["listas"]])
     ligadas = [l for l in q["listas"] if l["ligada"]]
     usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
-    dos_apps = usa(*[m[0] for m in quadro.MODELOS if m[3] and m[0] not in quadro.EXTRAS and m[0] not in quadro.CASA_Q])
+    dos_apps = usa("atencao", *[m[0] for m in quadro.MODELOS if m[3] and m[0] not in quadro.EXTRAS and m[0] not in quadro.CASA_Q])
     apps_ = quadro_apps() if dos_apps else None
     extras = [t for t in quadro.EXTRAS if usa(t)]  # 1.72.0: o Combustível e o Saldo e mês leem outra ferramenta do app
     if extras:
@@ -4039,6 +4047,13 @@ QUADRO_EXTRAS_EXEMPLO = {
                         "terminal_partida": "1", "portao_partida": "A4", "atraso_min": 0}},
             {"id": "v2", "codigo": "LA3022", "data": (datetime.now().date() + timedelta(days=6)).isoformat(), "nota": "Volta", "status": None},
         ],
+    }, ensure_ascii=False),
+    # 1.146.0: Amados e odiados (InventarIA, na prévia; dados inventados)
+    "inventario:amados_e_odiados": json.dumps({
+        "amados": [{"nome": "Café Torrado Exemplo", "por_que": "sabor forte"}],
+        "odiados": [{"nome": "Detergente Exemplo", "por_que": "resseca as mãos"}],
+        "marcas_e_produtos_amados": [{"tipo": "marca", "nome": "Marca Boa"}],
+        "marcas_e_produtos_odiados": [{"tipo": "marca", "nome": "Marca Ruim"}],
     }, ensure_ascii=False),
 }
 
@@ -4651,6 +4666,10 @@ def previa_exemplo():
         "gerencia:cambio": f"- Dólar: R$ 5,3120 ({hoje:%d/%m})\n- Euro: R$ 6,1480 ({hoje:%d/%m})\n- Libra: R$ 7,0210 ({hoje:%d/%m})",
         "inventario:vendas": j({"a_venda": [{"nome": "Bicicleta Exemplo", "preco_pedido": 900}, {"nome": "Cadeira de escritório", "preco_pedido": 350}],
                                 "total_a_venda": 2, "soma_pedida": 1250}),
+        "inventario:amados_e_odiados": j({"amados": [{"nome": "Café Torrado Exemplo", "por_que": "sabor forte"}],
+                                          "odiados": [{"nome": "Detergente Exemplo", "por_que": "resseca as mãos"}],
+                                          "marcas_e_produtos_amados": [{"tipo": "marca", "nome": "Marca Boa"}],
+                                          "marcas_e_produtos_odiados": [{"tipo": "marca", "nome": "Marca Ruim"}]}),
         "odisseia:buscar": "2 títulos:\n- f1 | Filme Exemplo (2025) · filme · quero ver\n- s1 | Série Exemplo (2024) · série · quero ver",
         "gerencia:gastos_mes": j({"total": 4759.5, "categorias": [{"nome": "Mercado", "valor": 1820.3}, {"nome": "Casa", "valor": 1310}, {"nome": "Transporte", "valor": 640.2}]}),
         "gerencia:assinaturas": j({"total_mes": 88.7, "assinaturas": [{"nome": "Streaming Exemplo", "plano": "Padrão", "valor_mes": 44.9, "dia": 10},

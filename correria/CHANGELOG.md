@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.146.0
+
+- **Novas etapas nas Rondas**:
+  - **Voos da viagem** (CronologIA — AirLabs), já incluída na **Ronda da viagem**.
+  - **Conferir preço de mercado** (InventarIA), já incluída na **Ronda do patrimônio**.
+  - **Cotas das integrações** (CorrerIA + apps), já incluída na **Revisão do mês** (só aparece quando alguma API gratuita chegar a 80% ou mais).
+  - **Amados e odiados** (InventarIA), já incluída na **Ronda da chegada das compras**.
+- **Novos templates de Quadros**:
+  - **Atenção agora**: painel único reunindo só o que está atrasado agora (remédios, rotinas, contas e tarefas).
+  - **Amados e odiados**: lista rápida dos itens amados (em verde) e odiados (em vermelho) do InventarIA.
+- **Faixas coloridas de cota**: o mesmo visual colorido do YouTube (verde, aviso e vermelho com barra de uso) agora aparece também no cartão **Gemini Notebook** (fontes no notebook, incluído também no quadro **Cotas das integrações**) e no cartão **Chaves para os apps** (perguntas e pesquisas usadas hoje frente ao limite por app).
+
 ## 1.145.0
 
 - **Cupom fiscal (NFC-e / NF-e) pelo Chrome virtual**: novo fluxo em **Mais › Cupom fiscal (NFC-e)**, **+ Adicionar › CorrerIA** e no cabeçalho do **Chrome virtual** na Tela cheia. Leia o QR Code pela câmera, cole o link da SEFAZ (ou a chave de 44 dígitos) para abrir direto no Chrome virtual, resolva a verificação da SEFAZ na sua frente e toque em **Ler cupom aberto** (ou importe um arquivo XML/HTML). Confira os itens, marque o que vai para **Consumíveis** ou **Itens da casa** (escolhendo o cômodo) e envie direto para o **InventarIA**.

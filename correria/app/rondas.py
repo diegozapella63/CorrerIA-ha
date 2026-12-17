@@ -550,6 +550,25 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
     _e("piorou_casa", "O que piorou", "O que piorou no mês", "correria", "CorrerIA", "correria_indicadores_da_casa", "Quer fazer algo sobre algum desses?",
        "Use correria_indicadores_da_casa e compare os dois últimos meses fechados do mensal de cada app: conte o que piorou (o app, o número, "
        "antes e agora; até 6). O TOTAL é só o que piorou.", se_tem=True),
+    # 1.146.0 (o dono: "sim, pode colocar"): voos das férias (CronologIA 1.203.0), preço de mercado (InventarIA 1.194.0),
+    # cotas das integrações (CorrerIA 1.143.0 + 5 apps) e amados/odiados (InventarIA 1.191.0 / 1.194.1)
+    _e("voos", "Voos", "Voos da viagem", "cronologia", "CronologIA", "cronologia_voos", "Falta cadastrar algum voo da viagem?",
+       "Use cronologia_voos e conte os próximos voos acompanhados (o código, a rota, a data, a hora, o portão e se há atraso ou cancelamento; até 6). "
+       "O TOTAL é o dos próximos voos (ou 1 se há férias marcadas e nenhum voo cadastrado)."),
+    _e("preco_mercado", "Preço de mercado", "Conferir preço de mercado", "inventario", "InventarIA", "inventario_preco_mercado",
+       "Quer pesquisar o preço de mercado de algum desses itens?",
+       "Use inventario_vendas e conte os itens à venda (o nome e o preço pedido; até 6). Se não houver nenhum à venda, use "
+       "inventario_buscar_itens com a ordem valor e conte os 6 itens mais valiosos. O TOTAL é o dos itens contados.",
+       se_tem=True, tambem=("inventario_vendas", "inventario_buscar_itens"),
+       depois="Para consultar o preço de mercado usado, use inventario_preco_mercado com o id do item; se eu pedir para atualizar o valor, use inventario_editar_item."),
+    _e("cotas", "Cotas", "Cotas das integrações", "correria", "CorrerIA", "correria_cotas", "Alguma integração precisa de atenção na cota?",
+       "Use correria_cotas e conte só as APIs gratuitas cujo uso já chegou a 80% ou mais do limite (o app, o nome da API, quanto foi usado e o limite; até 8). "
+       "O TOTAL é só o das APIs com 80% ou mais (0 se todas estiverem folgadas).", se_tem=True),
+    _e("gostos", "Gostos", "Amados e odiados", "inventario", "InventarIA", "inventario_gosto_consumivel",
+       "Quer marcar algum produto nos seus gostos?",
+       "Use inventario_amados_e_odiados e conte quantos itens amados e quantos odiados já existem (cite até 3 amados e até 3 odiados, sem arquivados).",
+       so_com="consumiveis", tambem=("inventario_amados_e_odiados",),
+       depois="Para marcar um consumível do inventário como item amado ou odiado, use inventario_gosto_consumivel; para marcar um item ou marca de fora do inventário, use inventario_odiar_marca."),
 ]}}
 for _x in MAIS["mais"]["etapas"]:
     _x["orig"], _x["da"] = _x["id"], "mais"
@@ -563,7 +582,7 @@ def _ronda_de_mais(nome, resumo, ids):
 
 for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber quanto a casa tem e deixar os investimentos e os bens com o valor certo.",
                                                ["invest", "invest_vence", "invest_novo", "cotacoes", "oportunidades", "milhas", "bens", "bem_novo", "fipe", "valiosos", "sem_valor",
-                                                "sem_foto", "a_venda", "vendidos_lancar", "novidades", "novidades_conferir", "garantias", "recursos"])),
+                                                "sem_foto", "a_venda", "preco_mercado", "vendidos_lancar", "novidades", "novidades_conferir", "garantias", "recursos"])),
                  ("semana", _ronda_de_mais("Ronda da semana", "Planejar a semana: o que vence, o que está parado e o que precisa de atenção.",
                                            ["hoje", "comece", "semana", "paradas", "pendencias", "externos", "por_pessoa", "agenda_semana", "aniversarios", "manut", "equip_sem_manut", "remedios",
                                             "consumiveis_semana", "atrasadas", "horas_mes", "placar", "premio", "premio_entregue", "combustivel"])),
@@ -584,11 +603,11 @@ for _rid, _r in (("patrimonio", _ronda_de_mais("Ronda do patrimônio", "Saber qu
                  ("aparelhos", _ronda_de_mais("Ronda dos aparelhos", "Ver no Home Assistant o que gasta, o que ficou aberto e o que precisa de cuidado.",
                                               ["ligado", "energia", "energia_ontem", "luzes", "temperatura", "seguranca", "baterias", "sem_resposta", "casa_em_dia", "aspirador", "equip_sem_manut", "recursos"])),
                  ("viagem", _ronda_de_mais("Ronda da viagem", "Viajar tranquilo: as contas pagas, os remédios na mala e a casa fechada.",
-                                           ["ferias", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])),
+                                           ["ferias", "voos", "contas_viagem", "cambio_viagem", "remedios_levar", "lista_viagem", "combustivel", "ligado", "luzes", "seguranca", "baterias"])),
                  # 1.125.0: a Revisão do mês, dos números de todos os apps (o que os Gráficos da casa mostram), cada etapa com o que dá para fazer
                  ("revisao", _ronda_de_mais("Revisão do mês", "No começo do mês: a saúde da casa, o que piorou, o orçamento e o que acaba em 14 dias.",
                                             ["saude_casa", "piorou_casa", "caixa", "renda", "cartao", "subiu", "atrasadas_sobem", "velhas", "puladas",
-                                             "esquecidas", "remedio_atraso", "diario", "checklists", "repor_14", "consumiveis_semana", "garantias", "quero_velho"]))):
+                                             "esquecidas", "remedio_atraso", "diario", "checklists", "repor_14", "consumiveis_semana", "garantias", "quero_velho", "cotas"]))):
     RONDAS[_rid] = _r
     PADRAO[_rid] = copy.deepcopy(_r)
 
@@ -610,7 +629,9 @@ for _rid, _depois, _ids in (("casa", "rotina_sai", ["manut"]), ("casa", "manut",
                             ("semana", "paradas", ["velhas", "atrasadas_sobem"]), ("semana", "manut", ["puladas", "esquecidas"]),
                             ("semana", "remedios", ["remedio_atraso"]), ("financas", "atrasadas", ["boleto"]),
                             ("financas", "mes_fecha", ["caixa", "renda", "cartao"]), ("anotacoes", "parados", ["diario", "abre_sem_escrita", "checklists"]),
-                            ("compras", "limpar", ["sem_marca"]), ("lazer", "quero_ler", ["novidades_jogos", "parados_od", "quero_velho"])):
+                            ("compras", "limpar", ["sem_marca"]), ("lazer", "quero_ler", ["novidades_jogos", "parados_od", "quero_velho"]),
+                            # 1.146.0: amados e odiados na chegada das compras
+                            ("chegada", "consumivel", ["gostos"])):
     _por_id = {e["id"]: e for e in MAIS["mais"]["etapas"]}
     for _r in (RONDAS[_rid], PADRAO[_rid]):
         _k = next(i for i, e in enumerate(_r["etapas"]) if e["id"] == _depois) + 1
@@ -1173,7 +1194,12 @@ VAZIO = {"Tarefas": ("Nenhuma tarefa encontrada.", "tarefa", "tarefas"), "Rotina
          "Parados": ("Nada parado há muito tempo.", "título parado", "títulos parados"),
          "Quero antigo": ("Nada na lista há muito tempo.", "título antigo", "títulos antigos"),
          "Saúde da casa": ("Nada pede atenção agora.", "número pede atenção", "números pedem atenção"),
-         "O que piorou": ("Nada piorou no último mês.", "número piorou", "números pioraram")}
+         "O que piorou": ("Nada piorou no último mês.", "número piorou", "números pioraram"),
+         # 1.146.0
+         "Voos": ("Nenhum voo acompanhado.", "voo", "voos"),
+         "Preço de mercado": ("Nenhum item para pesquisar preço de mercado.", "item", "itens"),
+         "Cotas": ("Todas as cotas gratuitas estão folgadas.", "API perto do limite", "APIs perto do limite"),
+         "Gostos": ("Nenhum item amado ou odiado ainda.", "item", "itens")}
 
 
 def vazio(rid, eid, achou):

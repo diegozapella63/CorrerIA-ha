@@ -160,6 +160,9 @@ MODELOS = (
     # integração airlabs, deixa bem bonito"): cotas de todos os apps + cartão de embarque do próximo voo
     ("cotas", "Cotas das integrações", "Quanto da cota gratuita das APIs de cada app já foi usado.", ""),
     ("voo", "Próximo voo", "Quanto tempo falta para o voo, para onde vai, horário e portão (AirLabs).", "cronologia"),
+    # 1.146.0 (o dono: "sim, pode colocar"): painel único de atrasados + lista rápida de itens amados e odiados
+    ("atencao", "Atenção agora", "Só o que está atrasado agora: remédios, rotinas, contas e tarefas.", ""),
+    ("amados", "Amados e odiados", "Os itens amados e odiados do InventarIA, para acertar nas compras.", "inventario"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.121.0: o recurso do app de que cada quadro pronto depende (o recursos do correria.json): desligado no app, o quadro fica
@@ -169,7 +172,8 @@ SO_COM = {"promocoes": "economia.online", "cupons": "economia.online", "combusti
           "remedios": "cronologia.remedios", "manutencoes": "cronologia.manutencao", "placar": "cronologia.recompensas",
           "beneficios": "gerencia.beneficios", "milhas": "gerencia.beneficios", "metas": "gerencia.beneficios", "horas": "gerencia.horas",
           "por_pessoa": "resolvia.responsaveis", "pendencias": "resolvia.prazos", "novidades_jogos": "odisseia.jogos",  # 1.125.0
-          "feriados": "cronologia.feriados"}  # 1.128.0
+          "feriados": "cronologia.feriados",  # 1.128.0
+          "amados": "inventario.consumiveis"}  # 1.146.0
 # 1.72.0: os quadros prontos que são uma parte do agora do app (o filtro de cada linha e o que diz sem nenhuma)
 FILTRO = {
     "remedios": (lambda l: l.get("tipo") == "remedio", "Nenhum remédio agora"),
@@ -222,6 +226,8 @@ EXTRAS = {
     "feriados": (("cronologia", "feriados", {"quantos": 6}),),
     # 1.144.0
     "voo": (("cronologia", "voos", {}),),
+    # 1.146.0
+    "amados": (("inventario", "amados_e_odiados", {}),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -266,6 +272,9 @@ VIS = {
     # 1.144.0
     "cotas": "barras",
     "voo": "voo",
+    # 1.146.0
+    "atencao": "lista",
+    "amados": "estado",
 }
 COLUNAS = (1, 2, 3)
 SEM_ESTILO = ("placar", "tempo", "energia", "aseguir", "depois", "tarefasdia", "folha", "agora")  # desenhadas do jeito delas (o placar, a previsão, a rosca, a CronologIA)
@@ -300,7 +309,9 @@ IC_PAGINA = {"piorou": "aviso", "acaba": "consumivel", "orcamento": "saldo", "pe
              # 1.124.0
              "saude": "aviso",
              # 1.144.0
-             "cotas": "sensor", "voo": "voo"}
+             "cotas": "sensor", "voo": "voo",
+             # 1.146.0
+             "atencao": "aviso", "amados": "consumivel"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
@@ -1850,7 +1861,7 @@ def _cotas(itens):
                 continue
             nome = str(a["nome"]).strip()
             rotulo = f"{nome} · {app_nome}" if app_nome else nome
-            per = "dia" if a.get("periodo") == "dia" else "mês"
+            per = "dia" if a.get("periodo") == "dia" else ("fontes" if a.get("periodo") == "total" else "mês")
             us, lim, rest = a.get("usadas"), a.get("limite"), a.get("restam")
             if app_nome:
                 apps_com.add(app_nome)
@@ -2020,6 +2031,77 @@ def _voo(texto, agora=None):
     return out
 
 
+# ---------- 1.146.0: Atenção agora (atrasados de todos os apps) e Amados e odiados (InventarIA) ----------
+def _atencao(apps):
+    """Só o que está atrasado agora em CronologIA, GerencIA, ResolvIA e InventarIA (tom == 'atrasado')."""
+    if not isinstance(apps, dict):
+        return []
+    fontes = (("cronologia", "CronologIA"), ("gerencia", "GerencIA"), ("resolvia", "ResolvIA"), ("inventario", "InventarIA"))
+    ligados = [k for k, _ in fontes if isinstance(apps.get(k), dict)]
+    if not ligados:
+        return []
+    achados = []
+    for chave, nome_app in fontes:
+        v = apps.get(chave)
+        if not isinstance(v, dict):
+            continue
+        for l in v.get("linhas") or []:
+            if not isinstance(l, dict) or not l.get("texto") or l.get("tom") != "atrasado":
+                continue
+            det = str(l.get("detalhe") or "").strip()
+            valor_txt = f"{det} · {nome_app}" if det else nome_app
+            achados.append({
+                "nome": str(l["texto"]),
+                "valor": valor_txt,
+                "tom": "atrasado",
+                **({"cartao": {"ic": l["tipo"]}} if l.get("tipo") in IC_TIPO else {}),
+            })
+    if not achados:
+        return [_nada("Tudo em dia agora")]
+    total = len(achados)
+    linhas = [{"nome": "Pedem atenção agora", "valor": f"{total} atrasado" + ("s" if total != 1 else ""), "destaque": True, "tom": "atrasado"}]
+    linhas += achados[:MAX_SENSORES - 1]
+    if total > MAX_SENSORES - 1:
+        linhas[-1] = {"nome": f"E mais {total - (MAX_SENSORES - 2)}", "valor": "", "tom": "atrasado"}
+    return linhas
+
+
+def _amados(texto):
+    """Amados e odiados do InventarIA (inventario_amados_e_odiados em JSON): verdes os amados, vermelhos os odiados."""
+    d = _json_de(texto)
+    if d is None:
+        return []
+    amados, odiados = [], []
+    for it in d.get("amados") or []:
+        if isinstance(it, dict) and it.get("nome") and not it.get("arquivado"):
+            amados.append((str(it["nome"]), str(it.get("por_que") or "").strip()))
+    for it in d.get("marcas_e_produtos_amados") or []:
+        if isinstance(it, dict) and it.get("nome"):
+            amados.append((str(it["nome"]), str(it.get("por_que") or "").strip()))
+    for it in d.get("odiados") or []:
+        if isinstance(it, dict) and it.get("nome") and not it.get("arquivado"):
+            odiados.append((str(it["nome"]), str(it.get("por_que") or "").strip()))
+    for it in d.get("marcas_e_produtos_odiados") or []:
+        if isinstance(it, dict) and it.get("nome"):
+            odiados.append((str(it["nome"]), str(it.get("por_que") or "").strip()))
+    if not amados and not odiados:
+        return [_nada("Nenhum item amado ou odiado ainda")]
+    resumo = []
+    if amados:
+        resumo.append(f"{len(amados)} amado" + ("s" if len(amados) != 1 else ""))
+    if odiados:
+        resumo.append(f"{len(odiados)} odiado" + ("s" if len(odiados) != 1 else ""))
+    linhas = [{"nome": "Gostos da casa", "valor": " · ".join(resumo), "destaque": True}]
+    vagas = MAX_SENSORES - 1
+    n_am = min(len(amados), max(vagas - len(odiados), vagas // 2 + 1))
+    n_od = min(len(odiados), vagas - n_am)
+    for nome, por in amados[:n_am]:
+        linhas.append({"nome": nome, "valor": f"Amado · {por}" if por else "Amado", "tom": "hoje", "cartao": {"ic": "consumivel"}})
+    for nome, por in odiados[:n_od]:
+        linhas.append({"nome": nome, "valor": f"Odiado · {por}" if por else "Odiado", "tom": "atrasado", "cartao": {"ic": "aviso"}})
+    return linhas
+
+
 def linhas_modelo(tipo, estados, mapa=None, apps=None):
     """1.68.0: as linhas de um quadro pronto (MODELOS)."""
     mapa = mapa or {}
@@ -2059,6 +2141,8 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _saude((apps or {}).get("correria:saude"))
     if tipo == "cotas":  # 1.144.0
         return _cotas((apps or {}).get("correria:cotas"))
+    if tipo == "atencao":  # 1.146.0
+        return _atencao(apps)
     if tipo in CASA_Q:  # 1.125.0
         return CASA_Q[tipo]((apps or {}).get("correria:casa"))
     apps = apps or {}
@@ -2092,7 +2176,9 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
                   "subiram": ("gerencia:comparar_meses", _subiram), "precos": ("economia:historico_precos", _precos),
                   "feriados": ("cronologia:feriados", _feriados),
                   # 1.144.0
-                  "voo": ("cronologia:voos", _voo)}
+                  "voo": ("cronologia:voos", _voo),
+                  # 1.146.0
+                  "amados": ("inventario:amados_e_odiados", _amados)}
     if tipo in pelo_texto:
         chave, fn = pelo_texto[tipo]
         return fn(apps.get(chave))
