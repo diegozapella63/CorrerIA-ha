@@ -4278,7 +4278,7 @@ def nfce_destinos(pessoa=None):
     }
 
 
-def nfce_abrir(corpo):
+def nfce_abrir(corpo, tela_cheia=False):
     """Normaliza o link do QR Code (ou chave de 44 dígitos), liga o Chrome virtual e abre a página na aba."""
     alvo = nfce.normalizar_destino((corpo or {}).get("url") or (corpo or {}).get("chave"))
     st = CHROME.estado()
@@ -4289,7 +4289,7 @@ def nfce_abrir(corpo):
     if not st["pronto"]:
         st = CHROME.ligar()
         return {"aguardando": True, "url": alvo["url"], "chave": alvo["chave"], "chrome": st}
-    ab = CHROME.abrir_url(alvo["url"])
+    ab = CHROME.abrir_url(alvo["url"], tela_cheia=tela_cheia)
     return {"aguardando": False, "url": alvo["url"], "chave": alvo["chave"], "aba": ab.get("aba") or "", "chrome": CHROME.estado()}
 
 
@@ -5557,7 +5557,9 @@ class Tela(BaseHTTPRequestHandler):
             if p == "/api/central/chrome/tela":
                 return self.enviar(200, CHROME.tela(c.get("largura"), c.get("altura")))
             if p == "/api/central/chrome/abrir":
-                return self.enviar(200, {**nfce_abrir(c), "tela": tela_correria()})
+                return self.enviar(200, {**nfce_abrir(c, tela_cheia=True), "tela": tela_correria()})
+            if p == "/api/central/chrome/restaurar":
+                return self.enviar(200, CHROME.restaurar_janela(fechar_notas=nfce.eh_url_nota))
             if p == "/api/central/chrome/ler":
                 lido = CHROME.ler_html(url_preferida=str(c.get("url") or "").strip(), escolher=nfce.eh_url_nota)
                 return self.enviar(200, lido)

@@ -79,6 +79,8 @@ class _CdpFalso:
         self.url_detalhe = url_detalhe
         self.detalhe_aberta = detalhe_aberta
         self.cliques_detalhe = 0
+        self.estados_janela = []
+        self.fechadas = []
         self.abertas = []
         self.srv = socket.socket()
         self.srv.bind(("127.0.0.1", 0))
@@ -119,14 +121,21 @@ class _CdpFalso:
             linhas = cab_b.decode("latin-1").split("\r\n")
             metodo, caminho, _ = linhas[0].split(" ", 2)
             h = {k.strip().lower(): v.strip() for k, _, v in (x.partition(":") for x in linhas[1:])}
-            if caminho.startswith("/devtools/page/"):
+            if caminho.startswith("/devtools/"):
                 chave = h["sec-websocket-key"]
                 aceite = base64.b64encode(hashlib.sha1((chave + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
                 c.sendall(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {aceite}\r\n\r\n".encode())
                 buf = bytearray(resto)
                 msg = json.loads(chrome._ws_ler_mensagem(c, buf).decode("utf-8"))
                 m = msg.get("method")
-                if m == "Runtime.evaluate":
+                if m == "Browser.getWindowForTarget":
+                    resp = {"id": msg["id"], "result": {"windowId": 7}}
+                elif m == "Browser.setWindowBounds":
+                    st_w = ((msg.get("params") or {}).get("bounds") or {}).get("windowState")
+                    if st_w:
+                        self.estados_janela.append(st_w)
+                    resp = {"id": msg["id"], "result": {}}
+                elif m == "Runtime.evaluate":
                     expr = str((msg.get("params") or {}).get("expression") or "")
                     aba_id = caminho.rsplit("/", 1)[-1]
                     if "btnVerDetalhe" in expr:
@@ -153,6 +162,12 @@ class _CdpFalso:
                 if self.detalhe_aberta and self.html_detalhe:
                     lista.append({"id": "nf_det", "type": "page", "title": "NF-e Detalhada", "url": self.url_detalhe, "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/page/nf_det"})
                 corpo = json.dumps(lista).encode()
+            elif caminho == "/json/version":
+                corpo = json.dumps({"webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/browser/1"}).encode()
+            elif caminho.startswith("/json/close/"):
+                aid = caminho.rsplit("/", 1)[-1]
+                self.fechadas.append(aid)
+                corpo = b"\"Target is closing\""
             elif caminho.startswith("/json/new?"):
                 u = chrome.urllib.parse.unquote(caminho.split("?", 1)[1])
                 self.url = u
@@ -356,6 +371,25 @@ class TestChromeCdpEServer(unittest.TestCase):
                 h_ler.close()
                 self.assertEqual(r_ler.status, 200)
                 self.assertIn("MERCADO EXEMPLO LTDA", d_ler["html"])
+
+                h_ab = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                h_ab.request("POST", "/api/central/chrome/abrir", body=json.dumps({"url": "https://sat.sef.sc.gov.br/nfce/consulta?p=4226"}).encode(),
+                             headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste", "Content-Type": "application/json"})
+                r_ab = h_ab.getresponse()
+                r_ab.read()
+                h_ab.close()
+                self.assertEqual(r_ab.status, 200)
+                self.assertIn("fullscreen", cdp.estados_janela)
+
+                h_rs = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                h_rs.request("POST", "/api/central/chrome/restaurar", body=b"{}",
+                             headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste", "Content-Type": "application/json"})
+                r_rs = h_rs.getresponse()
+                d_rs = json.loads(r_rs.read())
+                h_rs.close()
+                self.assertEqual((r_rs.status, d_rs["ok"], d_rs["fechadas"]), (200, True, 1))
+                self.assertEqual(cdp.estados_janela[-1], "maximized")
+                self.assertEqual(cdp.fechadas, ["nf1"])
 
     def test_ler_html_prefere_e_abre_nfce_detalhada(self):
         html_resumo = HTML_EXEMPLO + '<a id="Body_conFooter_btnVerDetalhe">Ver NFC-e detalhada</a>'

@@ -153,7 +153,7 @@ def conf_chrome(perfil, cdp_porta=CDP_PORTA):
     args = ["/usr/bin/google-chrome", "--no-sandbox", "--disable-dev-shm-usage", "--window-position=0,0",
             "--display=%(ENV_DISPLAY)s", f"--user-data-dir={perfil}", "--no-first-run", "--no-default-browser-check",
             "--start-maximized", "--disable-gpu", "--disable-software-rasterizer", "--autoplay-policy=no-user-gesture-required",
-            "--password-store=basic", "--lang=pt-BR",
+            "--password-store=basic", "--lang=pt-BR", "--disable-features=Translate",
             f"--remote-debugging-port={cdp_porta}", "--remote-debugging-address=127.0.0.1", "--remote-allow-origins=*",
             PAGINA]
     cmd = " ".join(shlex.quote(a) if " " in a else a for a in args)
@@ -496,7 +496,64 @@ class Chrome:
             return []
         return [a for a in lista if isinstance(a, dict) and a.get("type") == "page" and a.get("webSocketDebuggerUrl")]
 
-    def abrir_url(self, url):
+    def _cdp_browser_ws(self):
+        ver = self._cdp_http("GET", "/json/version")
+        return str((ver or {}).get("webSocketDebuggerUrl") or "") if isinstance(ver, dict) else ""
+
+    def definir_tela_cheia(self, ativa=True, target_id=""):
+        """Coloca ou tira a janela do Chrome virtual da tela cheia (esconde barra de abas e endereço durante a nota fiscal)."""
+        if not (self.rodando() and self.pronto):
+            return False
+        try:
+            ws_b = self._cdp_browser_ws()
+            if not ws_b:
+                return False
+            params = {"targetId": target_id} if target_id else {}
+            win = _cdp_comando(ws_b, "Browser.getWindowForTarget", params)
+            wid = (win or {}).get("windowId")
+            if wid is None:
+                return False
+            estado = "fullscreen" if ativa else "maximized"
+            if not ativa:
+                try:
+                    _cdp_comando(ws_b, "Browser.setWindowBounds", {"windowId": wid, "bounds": {"windowState": "normal"}})
+                except (OSError, ValueError):
+                    pass
+            _cdp_comando(ws_b, "Browser.setWindowBounds", {"windowId": wid, "bounds": {"windowState": estado}})
+            return True
+        except (urllib.error.URLError, OSError, ValueError):
+            return False
+
+    def restaurar_janela(self, fechar_notas=None):
+        """Sai da tela cheia do Chrome virtual e fecha abas temporárias de nota fiscal (mantendo ao menos uma aba aberta)."""
+        if not (self.rodando() and self.pronto):
+            return {"ok": True, "fechadas": 0}
+        self.definir_tela_cheia(False)
+        fechadas = 0
+        if callable(fechar_notas):
+            try:
+                abas = self.abas()
+            except ValueError:
+                abas = []
+            notas = [a for a in abas if fechar_notas(str(a.get("url") or ""))]
+            outras = [a for a in abas if a not in notas]
+            if outras:
+                for a in notas:
+                    aid = str(a.get("id") or "")
+                    if not aid:
+                        continue
+                    try:
+                        self._cdp_http("GET", "/json/close/" + urllib.parse.quote(aid, safe=""))
+                        fechadas += 1
+                    except (urllib.error.URLError, OSError, ValueError):
+                        pass
+                try:
+                    _cdp_comando(outras[0]["webSocketDebuggerUrl"], "Page.bringToFront")
+                except (OSError, ValueError):
+                    pass
+        return {"ok": True, "fechadas": fechadas}
+
+    def abrir_url(self, url, tela_cheia=False):
         """Abre um endereço http(s) em uma nova aba do Chrome virtual (ou traz a aba existente para frente)."""
         u = str(url or "").strip()
         if not u.startswith(("http://", "https://")):
@@ -510,7 +567,10 @@ class Chrome:
                     _cdp_comando(a["webSocketDebuggerUrl"], "Page.bringToFront")
                 except OSError:
                     pass
-                return {"ok": True, "url": u, "aba": a.get("id") or ""}
+                aid = a.get("id") or ""
+                if tela_cheia:
+                    self.definir_tela_cheia(True, target_id=aid)
+                return {"ok": True, "url": u, "aba": aid}
         # cria nova aba via PUT /json/new?<url> (Chrome 111+); fallback via Page.navigate na primeira aba
         try:
             nova = self._cdp_http("PUT", "/json/new?" + urllib.parse.quote(u, safe=""))
@@ -519,14 +579,20 @@ class Chrome:
                     _cdp_comando(nova["webSocketDebuggerUrl"], "Page.bringToFront")
                 except OSError:
                     pass
-                return {"ok": True, "url": u, "aba": nova.get("id") or ""}
+                aid = nova.get("id") or ""
+                if tela_cheia:
+                    self.definir_tela_cheia(True, target_id=aid)
+                return {"ok": True, "url": u, "aba": aid}
         except (urllib.error.URLError, OSError, ValueError):
             pass
         if not abas:
             raise ValueError("Nenhuma aba aberta no Chrome virtual.")
         _cdp_comando(abas[0]["webSocketDebuggerUrl"], "Page.navigate", {"url": u})
         _cdp_comando(abas[0]["webSocketDebuggerUrl"], "Page.bringToFront")
-        return {"ok": True, "url": u, "aba": abas[0].get("id") or ""}
+        aid = abas[0].get("id") or ""
+        if tela_cheia:
+            self.definir_tela_cheia(True, target_id=aid)
+        return {"ok": True, "url": u, "aba": aid}
 
     def _ler_aba(self, aba):
         res = _cdp_comando(aba["webSocketDebuggerUrl"], "Runtime.evaluate", {"expression": _JS_LER_ABA, "returnByValue": True})

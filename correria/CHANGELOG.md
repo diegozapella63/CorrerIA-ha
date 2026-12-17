@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.147.5
+
+- **Chrome virtual (tela cheia só na aba da nota fiscal)**:
+  - Ao abrir uma nota fiscal pelo InventarIA (`/api/central/chrome/abrir`), o Chrome virtual entra automaticamente em **tela cheia** na aba da nota (ocultando a barra de abas, YouTube, barra de endereço e botão `+`) e desativa o popup de tradução automática (`--disable-features=Translate`).
+  - Nova rota `/api/central/chrome/restaurar`: ao sair ou fechar a nota no InventarIA, o Chrome virtual sai da tela cheia e fecha as abas temporárias da SEFAZ, devolvendo o navegador normal.
+
 ## 1.147.4
 
 - **Chrome virtual (leitura de NFC-e detalhada)**: ao ler uma nota aberta pelo InventarIA, o Chrome virtual agora prioriza a aba da **consulta detalhada** (`Nfe_DetalheCert.aspx` / consulta completa) e, quando só a nota resumida já está aberta (após você concluir a validação), aciona automaticamente **Ver NFC-e detalhada** para trazer os códigos de barras (EAN) dos produtos — com fallback seguro para a tela resumida se a nova aba não abrir.
