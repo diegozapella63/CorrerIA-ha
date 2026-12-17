@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.149.1
+
+- **Padrão de faixa de alerta (`PADROES.md`)**: atualizado o aviso do topo (`.aviso-topo`) e incluídas as classes de faixa de alerta e alerta retrátil da família.
+
 ## 1.149.0
 
 - **Tela cheia › Pedir algo (bipar QR Code / chave de NF-e ou NFC-e)**: ao bipar ou colar um link de QR Code da SEFAZ ou uma chave de 44 dígitos no campo **Pedir algo…** da Tela cheia, o CorrerIA abre direto a janela de **Nota fiscal** do InventarIA já carregando a nota — sem passar pela IA.
