@@ -470,3 +470,5 @@ aqui contradiz o `AGENTS.md` ou o `PADROES.md`, valem eles. A versão nova entra
 1.146.1: **Chaves para os apps** (Perguntas e Pesquisas por dia) incluídas também em `texto_cotas()` para aparecerem no quadro e nos Gráficos de **Cotas das integrações** (limite de linhas em `quadro._cotas` ampliado para 14) + ícones `atencao` e `amados` em `IC_MODELO` (`app.js`).
 
 1.146.2: corrigido o ícone do botão **Importar XML / HTML** no modal de Cupom fiscal (`doc` → `subir`) e adicionados ícones nos botões de seleção rápida da revisão.
+
+1.147.0 (o dono: "tirar do correria, ele deve ir para o inventaria, e no adicionar do correria deve aparecer dai o adicionar cupom fiscal"; "adicionar nos gráficos do correria as cotas de uso das integrações também. IGUAL FIZEMOS no quadro"): cartão **Cotas das integrações** direto em `agora_dados()` / `cartoesGraficos()` (`id: "cotas"`, sem duplicar com o quadro); Cupom fiscal removido de Mais, `+ Adicionar › CorrerIA` e do topo do Chrome virtual no CorrerIA, e exposta a ponte interna autenticada `/api/central/chrome/{estado,ligar,abrir,ler,tela}` + `share/correria/chrome.json` (com `tela` do CorrerIA) para o InventarIA 1.196.0.

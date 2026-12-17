@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.147.0
+
+- **Gráficos › Cotas das integrações**: novo cartão direto na aba **Gráficos**, igual ao quadro **Cotas das integrações** (sem duplicar se você já adicionou o quadro; configurável em **Ordem dos cartões**).
+- **Cupom fiscal (NFC-e) movido para o InventarIA**: removido dos menus do CorrerIA (agora abre pelo **InventarIA** e aparece em **+ Adicionar › InventarIA › Cupom fiscal (NFC-e)**). O CorrerIA passa a fornecer o Chrome virtual pela rede interna (`/api/central/chrome/*` e `share/correria/chrome.json`) para o InventarIA abrir e ler a nota.
+
 ## 1.146.2
 
 - **Cupom fiscal (NFC-e)**: corrigido o ícone do botão **Importar XML / HTML** (usava um nome de ícone inexistente) e adicionados ícones nos botões de seleção rápida na revisão dos itens.

@@ -318,6 +318,28 @@ class TestChromeCdpEServer(unittest.TestCase):
             self.assertEqual(st, 400)
             self.assertIn("erro", err)
 
+            # 1.147.0: ponte autenticada /api/central/chrome/* para o InventarIA
+            h_sem = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+            h_sem.request("GET", "/api/central/chrome/estado")
+            self.assertEqual(h_sem.getresponse().status, 401)
+            h_sem.close()
+
+            with mock.patch.object(S.CENTRAL, "chave_do_app", return_value="chave-inv-teste"):
+                h_ok = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                h_ok.request("GET", "/api/central/chrome/estado", headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste"})
+                r_ok = h_ok.getresponse()
+                d_ok = json.loads(r_ok.read())
+                h_ok.close()
+                self.assertEqual((r_ok.status, d_ok["ligado"]), (200, True))
+
+                h_ler = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                h_ler.request("POST", "/api/central/chrome/ler", body=b"{}", headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste", "Content-Type": "application/json"})
+                r_ler = h_ler.getresponse()
+                d_ler = json.loads(r_ler.read())
+                h_ler.close()
+                self.assertEqual(r_ler.status, 200)
+                self.assertIn("MERCADO EXEMPLO LTDA", d_ler["html"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -700,9 +700,9 @@
     // todos os apps"): com a barra lateral à vista (lateral(), que o DESK desenha de novo), os Gráficos ficam só nela. 1.73.0 (o
     // dono: "renomear para minhas rondas, e acho que você tirou da tela mais a aba rondas, que é onde configura as rondas"): a
     // linha da barra lateral é a escolha da ronda (Roteiros; 1.137.1, antes Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
-    const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e), nfceOk = !!(S.e && S.e.chrome && S.e.chrome.ligado);
+    const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
     return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
-      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${nfceOk ? linha('nfce-abrir', 'receipt', 'Cupom fiscal (NFC-e)', 'Abra a nota no Chrome virtual e leve os itens ao InventarIA.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
@@ -1113,6 +1113,9 @@
         rows.push({ id: 'casa:' + g.id, ic: CASA_IC[g.id] || 'chart', nome: g.titulo, off: oc.has('casa:' + g.id), html: () => cardCasaG(g) });
       });
     }
+    // 1.147.0 (o dono: "adicionar nos gráficos do correria as cotas de uso das integrações também. IGUAL FIZEMOS no quadro"):
+    // aparece direto nos Gráficos (sem duplicar se o quadro Cotas já estiver ligado)
+    if (A.cotas && !pags.has('cotas')) rows.push({ id: 'cotas', ic: 'gauge', nome: 'Cotas das integrações', off: oc.has('cotas'), html: () => cardPagina(A.cotas) });
     return ordenarCartoes(rows, G.ordem);
   }
   function telaAgora(e, inicio) {
@@ -2470,7 +2473,6 @@
     const Q = e.quadro, out = [];
     if (Q && Q.disponivel && (Q.listas || []).length < Q.max_listas) out.push({ a: 'qd-nova', nome: 'Quadro', ic: 'gauge' });
     if (rondasOn(e)) out.push({ a: 'rd-editar', nome: 'Ronda', ic: 'ronda' });
-    if (e.chrome && e.chrome.ligado) out.push({ a: 'nfce-abrir', nome: 'Cupom fiscal (NFC-e)', ic: 'receipt' });
     return out;
   }
   const adPode = a => !!(a.ligado && a.novos.length && (a.tela || a.painel));
@@ -2976,7 +2978,6 @@
     const nv = ytNv(), tnv = chrome ? 'Voltar ao player do YouTube' : 'Assistir no Chrome virtual';
     const hCab = `<h2 class="yt-tit">${ic('youtube')}<span>${esc(tit || 'YouTube')}</span></h2>
       ${nv ? `<button type="button" class="bt-icone${chrome ? ' on' : ''}" data-a="yt-modo" data-v="${chrome ? 'embutido' : 'chrome'}" aria-pressed="${chrome}" aria-label="${tnv}" title="${tnv}">${ic('chrome')}</button>` : ''}
-      ${chrome ? `<button type="button" class="bt-icone" data-a="nfce-abrir" data-v="chrome" aria-label="Ler cupom fiscal (NFC-e)" title="Ler cupom fiscal (NFC-e)">${ic('receipt')}</button>` : ''}
       ${!chrome && YT.video ? `<button type="button" class="bt-icone" data-a="yt-outro" aria-label="Outro vídeo" title="Outro vídeo">${ic('busca')}</button>` : ''}
       <button type="button" class="bt-icone${f ? ' on' : ''}" data-a="yt-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>
       ${src ? `<button type="button" class="bt-icone" data-a="yt-amplo" aria-label="Ampliar" title="Ampliar">${ic('maximize')}</button>` : ''}

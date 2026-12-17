@@ -128,6 +128,22 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertEqual(pags["voo"]["vis"], "voo")
         self.assertEqual(pags["voo"]["ic"], "voo")
 
+    def test_cotas_direto_nos_graficos_e_ordem_dos_cartoes(self):
+        from unittest import mock
+        import server as S  # noqa: E402
+        self.assertIsNotNone(S.CARTAO_RE.match("cotas"))
+        fake_cotas = [{"app": "CorrerIA", "apis": [{"nome": "YouTube", "periodo": "dia", "usadas": 12, "limite": 100, "restam": 88}]}]
+        with mock.patch.object(S, "quadro_cotas", return_value=fake_cotas), \
+             mock.patch.object(S, "agora_apps", return_value=([], None)), \
+             mock.patch.object(S, "quadro_estados", return_value=([], {})):
+            ag = S.agora_dados(None, forcar=True)
+        self.assertIn("cotas", ag)
+        self.assertEqual(ag["cotas"]["id"], "cotas")
+        self.assertEqual(ag["cotas"]["vis"], "barras")
+        self.assertEqual(ag["cotas"]["estilo"], "proprio")
+        self.assertEqual(ag["cotas"]["linhas"][0]["nome"], "Integrações")
+        self.assertEqual(ag["cotas"]["linhas"][1]["nome"], "YouTube · CorrerIA")
+
 
 if __name__ == "__main__":
     unittest.main()

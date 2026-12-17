@@ -314,7 +314,7 @@ RECOLHER = (1, 3, 5, 10)
 # 1.140.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
 # ordem dos cards»; à pergunta se o CorrerIA também ganha: «sim»): a Ordem dos cartões dos Gráficos, para a casa toda. Os
 # cartões: hoje (Hoje nos apps), q:<id> (um quadro) e casa:<id> (um gráfico da casa)
-CARTAO_RE = re.compile(r"^(hoje|q:[A-Za-z0-9_-]{1,80}|casa:[a-z0-9_]{1,60})$")
+CARTAO_RE = re.compile(r"^(hoje|cotas|q:[A-Za-z0-9_-]{1,80}|casa:[a-z0-9_]{1,60})$")
 MAX_CARTOES = 200
 
 
@@ -518,8 +518,10 @@ def salvar_config(corpo):
         _tentar(conferir_rondas)
     if "tunel" in corpo:  # 1.13.0: abre ou fecha a porta do túnel na hora
         ligar_tunel(c["tunel"])
-    if "chrome_on" in corpo and not c["chrome_on"]:  # 1.122.0: desligado, o Chrome virtual desliga na hora
-        CHROME.parar("a opção foi desligada: desligando")
+    if "chrome_on" in corpo:  # 1.122.0: desligado, o Chrome virtual desliga na hora; 1.147.0: atualiza chrome.json dos apps
+        if not c["chrome_on"]:
+            CHROME.parar("a opção foi desligada: desligando")
+        publicar_chrome(c)
     if "notebook_on" in corpo:  # 1.123.0: o estado.json dos apps diz na hora se o notebook vale
         NB.escrever_estado()
     return c
@@ -793,6 +795,67 @@ def endereco_interno():
 def publicar_central(c=None):
     """O share/correria/central.json, para os outros apps (sem segredo)."""
     return CENTRAL.publicar(c or ler_config(), *endereco_interno())
+
+
+# ---------- 1.147.0: ponte do Chrome virtual para o InventarIA (share/correria/chrome.json, sem segredo) ----------
+TELA_ARQ = os.path.join(DATA_DIR, "tela.txt")
+INGRESS_SELF_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]{8,128}$")
+_TELA_SELF = None
+
+
+def tela_correria():
+    """Endereço do CorrerIA no navegador (/api/hassio_ingress/<token>) para outros apps da mesma origem embutirem /chrome/."""
+    global _TELA_SELF
+    if _TELA_SELF is None:
+        try:
+            with open(TELA_ARQ, encoding="utf-8") as f:
+                t = f.read().strip().rstrip("/")
+            _TELA_SELF = t if INGRESS_SELF_RE.match(t) else ""
+        except OSError:
+            _TELA_SELF = ""
+    if not _TELA_SELF and TOKEN:
+        try:
+            u = str((sup_info("addons/self/info") or {}).get("ingress_url") or "").strip().rstrip("/")
+            if INGRESS_SELF_RE.match(u):
+                _TELA_SELF = u
+                gravar_arquivo(TELA_ARQ, u)
+        except Exception:  # noqa: BLE001
+            pass
+    return _TELA_SELF
+
+
+def notar_tela(cab):
+    global _TELA_SELF
+    t = str((cab or {}).get("X-Ingress-Path") or "").strip().rstrip("/")
+    if t and INGRESS_SELF_RE.match(t) and t != _TELA_SELF:
+        _TELA_SELF = t
+        try:
+            gravar_arquivo(TELA_ARQ, t)
+        except OSError:
+            pass
+        publicar_chrome()
+
+
+def publicar_chrome(c=None):
+    """Grava share/correria/chrome.json (sem segredo) para o InventarIA usar o Chrome virtual (cupom fiscal NFC-e)."""
+    cfg = c or ler_config()
+    url, ip_url = endereco_interno()
+    arq = os.path.join(SHARE_DIR, "correria", "chrome.json")
+    d = {
+        "versao": 1, "url": url, "ip_url": ip_url, "tela": tela_correria(),
+        "disponivel": bool(CHROME.disponivel()), "ligado": bool(cfg.get("chrome_on")),
+        "gravado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    try:
+        os.makedirs(os.path.dirname(arq), exist_ok=True)
+        tmp = f"{arq}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, arq)
+        return d
+    except OSError:
+        return None
 
 
 def central_chave(corpo):
@@ -4581,7 +4644,11 @@ def agora_dados(pessoa, forcar=False):
     lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags))
     _guardar_apps(lista_apps)  # 1.68.0: os quadros prontos dos apps aproveitam
     pags =[dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
+    cotas_lst = quadro_cotas()  # 1.147.0: cartão Cotas das integrações direto nos Gráficos (igual ao quadro)
+    cotas_pag = {"id": "cotas", "titulo": "Cotas das integrações", "linhas": quadro._cotas(cotas_lst),
+                 "estilo": "proprio", "vis": "barras", "ic": "sensor"} if cotas_lst else None
     v = {"paginas": pags, "apps": [a for a in lista_apps if a["linhas"]], "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],
+         **({"cotas": cotas_pag} if cotas_pag else {}),
          "em": datetime.now().astimezone().isoformat(timespec="seconds")}
     _agora_cache.update(t=agora, v=v)
     return v
@@ -5399,6 +5466,7 @@ class Tela(BaseHTTPRequestHandler):
 
     def permitido(self):
         if DEV or self.client_address[0].replace("::ffff:", "") in PERMITIDOS:
+            notar_tela(self.headers)
             return True
         self.send_error(403, "Use o CorrerIA pelo painel do Home Assistant.")
         return False
@@ -5473,10 +5541,35 @@ class Tela(BaseHTTPRequestHandler):
             raise ValueError("Pedido inválido.") from None
         return v if isinstance(v, dict) else {}
 
+    def central_chrome(self, p):
+        """1.147.0: ponte autenticada (X-App + Authorization) para o InventarIA usar o Chrome virtual no cupom fiscal."""
+        try:
+            CENTRAL._quem(self.headers)
+        except central.Recusa as r:
+            return self.enviar(r.status, r.corpo)
+        try:
+            if p == "/api/central/chrome/estado":
+                return self.enviar(200, {**CHROME.estado(), "tela": tela_correria()})
+            c = self.corpo_json()
+            if p == "/api/central/chrome/ligar":
+                return self.enviar(200, {**CHROME.ligar(), "tela": tela_correria()})
+            if p == "/api/central/chrome/tela":
+                return self.enviar(200, CHROME.tela(c.get("largura"), c.get("altura")))
+            if p == "/api/central/chrome/abrir":
+                return self.enviar(200, {**nfce_abrir(c), "tela": tela_correria()})
+            if p == "/api/central/chrome/ler":
+                lido = CHROME.ler_html(url_preferida=str(c.get("url") or "").strip(), escolher=nfce.eh_url_nota)
+                return self.enviar(200, lido)
+            return self.enviar(404, {"erro": "Não achei."})
+        except (ValueError, LookupError, OSError) as e:
+            return self.enviar(400, {"erro": str(e)})
+
     def do_GET(self):
+        p = self.caminho()
+        if p == "/api/central/chrome/estado":
+            return self.central_chrome(p)
         if not self.permitido():
             return
-        p = self.caminho()
         if p == "/api/estado":
             return self.enviar(200, estado())
         if p == "/api/conversa":
@@ -5599,6 +5692,8 @@ class Tela(BaseHTTPRequestHandler):
         p = self.caminho()
         if p in central.ROTAS:  # 1.131.0: os outros apps, pela rede interna, com a chave de cada um (não é o painel)
             return self.central()
+        if p.startswith("/api/central/chrome/"):  # 1.147.0: Chrome virtual para o InventarIA (cupom fiscal)
+            return self.central_chrome(p)
         if not self.permitido():
             return
         if p == "/api/fala":
@@ -5793,6 +5888,7 @@ def main():
     migrar_opcoes()  # 1.50.0: uma casa que já usava a Tela cheia ou as Rondas fica como estava
     migrar_lembrancas()  # 1.31.0: a memória é de todos os apps, na pasta share
     publicar_central(c)  # 1.131.0: o central.json dos outros apps (o endereço pode ter mudado)
+    publicar_chrome(c)  # 1.147.0: o chrome.json para o InventarIA usar o Chrome virtual no cupom fiscal
     threading.Thread(target=laco_sensores, daemon=True).start()
     threading.Thread(target=laco_notebook, daemon=True).start()  # 1.123.0
     cc = certificado()
