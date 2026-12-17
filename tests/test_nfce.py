@@ -72,9 +72,13 @@ XML_EXEMPLO = """<?xml version="1.0" encoding="UTF-8"?>
 class _CdpFalso:
     """Servidor HTTP + WebSocket RFC 6455 local simulando o --remote-debugging-port do Chrome."""
 
-    def __init__(self, html=HTML_EXEMPLO, url="https://sat.sef.sc.gov.br/nfce/consulta?p=4226"):
+    def __init__(self, html=HTML_EXEMPLO, url="https://sat.sef.sc.gov.br/nfce/consulta?p=4226", html_detalhe="", url_detalhe="https://sat.sef.sc.gov.br/tax.NET/Sat.NFe.Web/Consultas/Nfe_DetalheCert.aspx?rq=abc", detalhe_aberta=False):
         self.html = html
         self.url = url
+        self.html_detalhe = html_detalhe
+        self.url_detalhe = url_detalhe
+        self.detalhe_aberta = detalhe_aberta
+        self.cliques_detalhe = 0
         self.abertas = []
         self.srv = socket.socket()
         self.srv.bind(("127.0.0.1", 0))
@@ -123,7 +127,17 @@ class _CdpFalso:
                 msg = json.loads(chrome._ws_ler_mensagem(c, buf).decode("utf-8"))
                 m = msg.get("method")
                 if m == "Runtime.evaluate":
-                    resp = {"id": msg["id"], "result": {"result": {"type": "object", "value": {"url": self.url, "title": "NFC-e", "html": self.html}}}}
+                    expr = str((msg.get("params") or {}).get("expression") or "")
+                    aba_id = caminho.rsplit("/", 1)[-1]
+                    if "btnVerDetalhe" in expr:
+                        self.cliques_detalhe += 1
+                        if self.html_detalhe:
+                            self.detalhe_aberta = True
+                        resp = {"id": msg["id"], "result": {"result": {"type": "boolean", "value": bool(self.html_detalhe)}}}
+                    elif aba_id == "nf_det" and self.html_detalhe:
+                        resp = {"id": msg["id"], "result": {"result": {"type": "object", "value": {"url": self.url_detalhe, "title": "NF-e Detalhada", "html": self.html_detalhe}}}}
+                    else:
+                        resp = {"id": msg["id"], "result": {"result": {"type": "object", "value": {"url": self.url, "title": "NFC-e", "html": self.html}}}}
                 else:
                     if m == "Page.navigate":
                         self.url = (msg.get("params") or {}).get("url") or self.url
@@ -132,10 +146,13 @@ class _CdpFalso:
                 self._ws_enviar_srv(c, json.dumps(resp).encode("utf-8"))
                 return
             if caminho == "/json/list":
-                corpo = json.dumps([
+                lista = [
                     {"id": "yt1", "type": "page", "title": "YouTube", "url": "https://www.youtube.com/", "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/page/yt1"},
                     {"id": "nf1", "type": "page", "title": "NFCe", "url": self.url, "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/page/nf1"},
-                ]).encode()
+                ]
+                if self.detalhe_aberta and self.html_detalhe:
+                    lista.append({"id": "nf_det", "type": "page", "title": "NF-e Detalhada", "url": self.url_detalhe, "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/page/nf_det"})
+                corpo = json.dumps(lista).encode()
             elif caminho.startswith("/json/new?"):
                 u = chrome.urllib.parse.unquote(caminho.split("?", 1)[1])
                 self.url = u
@@ -339,6 +356,57 @@ class TestChromeCdpEServer(unittest.TestCase):
                 h_ler.close()
                 self.assertEqual(r_ler.status, 200)
                 self.assertIn("MERCADO EXEMPLO LTDA", d_ler["html"])
+
+    def test_ler_html_prefere_e_abre_nfce_detalhada(self):
+        html_resumo = HTML_EXEMPLO + '<a id="Body_conFooter_btnVerDetalhe">Ver NFC-e detalhada</a>'
+        html_det = '<html><body><div id="Prod"><table class="toggle box"><tr><td class="fixo-prod-serv-descricao"><span>CAFE</span></td></tr></table></div></body></html>'
+
+        class _Proc:
+            def poll(self):
+                return None
+
+        # 1) Quando a aba detalhada já está aberta junto da resumida, escolhe a detalhada direto sem clicar de novo
+        cdp1 = _CdpFalso(
+            html=html_resumo,
+            url="https://sat.sef.sc.gov.br/tax.NET/Sat.NFe.Web/NFCe/NFCe_Detalhes.aspx?rq=1",
+            html_detalhe=html_det,
+            detalhe_aberta=True,
+        )
+        self.addCleanup(cdp1.fechar)
+        c1 = chrome.Chrome(S.DATA_DIR, lambda *a: None, ligado=lambda: True, disponivel=True, cdp_porta=cdp1.porta)
+        c1.proc, c1.pronto = _Proc(), True
+        lido1 = c1.ler_html(url_preferida="https://sat.sef.sc.gov.br/nfce/consulta?p=4226", escolher=nfce.eh_url_nota, espera_detalhe=0.4, passo_detalhe=0.05)
+        self.assertIn("Nfe_DetalheCert.aspx", lido1["url"])
+        self.assertIn('id="Prod"', lido1["html"])
+        self.assertEqual(cdp1.cliques_detalhe, 0)
+
+        # 2) Quando só a resumida (já aberta pós-validação) está na tela, clica em Ver NFC-e detalhada e lê a nova aba
+        cdp2 = _CdpFalso(
+            html=html_resumo,
+            url="https://sat.sef.sc.gov.br/tax.NET/Sat.NFe.Web/NFCe/NFCe_Detalhes.aspx?rq=1",
+            html_detalhe=html_det,
+            detalhe_aberta=False,
+        )
+        self.addCleanup(cdp2.fechar)
+        c2 = chrome.Chrome(S.DATA_DIR, lambda *a: None, ligado=lambda: True, disponivel=True, cdp_porta=cdp2.porta)
+        c2.proc, c2.pronto = _Proc(), True
+        lido2 = c2.ler_html(url_preferida="https://sat.sef.sc.gov.br/nfce/consulta?p=4226", escolher=nfce.eh_url_nota, espera_detalhe=0.6, passo_detalhe=0.05)
+        self.assertEqual(cdp2.cliques_detalhe, 1)
+        self.assertIn("Nfe_DetalheCert.aspx", lido2["url"])
+        self.assertIn('id="Prod"', lido2["html"])
+
+        # 3) Se a nova aba não abrir, faz fallback seguro para o HTML resumido sem perder a nota
+        cdp3 = _CdpFalso(
+            html=html_resumo,
+            url="https://sat.sef.sc.gov.br/tax.NET/Sat.NFe.Web/NFCe/NFCe_Detalhes.aspx?rq=1",
+            html_detalhe="",
+            detalhe_aberta=False,
+        )
+        self.addCleanup(cdp3.fechar)
+        c3 = chrome.Chrome(S.DATA_DIR, lambda *a: None, ligado=lambda: True, disponivel=True, cdp_porta=cdp3.porta)
+        c3.proc, c3.pronto = _Proc(), True
+        lido3 = c3.ler_html(url_preferida="https://sat.sef.sc.gov.br/nfce/consulta?p=4226", escolher=nfce.eh_url_nota, espera_detalhe=0.25, passo_detalhe=0.05)
+        self.assertIn("MERCADO EXEMPLO LTDA", lido3["html"])
 
 
 if __name__ == "__main__":

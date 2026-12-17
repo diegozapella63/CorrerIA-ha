@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.147.4
+
+- **Chrome virtual (leitura de NFC-e detalhada)**: ao ler uma nota aberta pelo InventarIA, o Chrome virtual agora prioriza a aba da **consulta detalhada** (`Nfe_DetalheCert.aspx` / consulta completa) e, quando só a nota resumida já está aberta (após você concluir a validação), aciona automaticamente **Ver NFC-e detalhada** para trazer os códigos de barras (EAN) dos produtos — com fallback seguro para a tela resumida se a nova aba não abrir.
+
 ## 1.147.3
 
 - **Textos e limpeza (revisão `CO1–CO5`)**: trocado jargão («APIs» / «AirLabs» / «cotas gratuitas») por «integrações» e «limites» nos quadros, gráficos e rondas; removido o código morto do antigo modal de cupom fiscal em `www/app.js` (que já vive no InventarIA).

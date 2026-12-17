@@ -55,6 +55,48 @@ TELA_MIN = (320, 240)
 TELA_ERRO = "O tamanho da tela não vale."
 
 
+_DETALHE_NOTA_RE = re.compile(r"(detalhecert|nfe_detalhe|consultacompleta)", re.I)
+_JS_LER_ABA = (
+    "(function(){var hs=[document.documentElement?document.documentElement.outerHTML:''];"
+    "try{var fs=document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++){"
+    "try{var d=fs[i].contentDocument;if(d&&d.documentElement)hs.push(d.documentElement.outerHTML);}catch(e){}"
+    "}}catch(e){}"
+    "return {url:location.href||'',title:document.title||'',html:hs.join('\\n')};})()"
+)
+_JS_ABRIR_DETALHE = (
+    "(function(){if(!document.querySelector('#tabResult,table[id*=\"tabResult\"]')||document.getElementById('Prod'))return false;"
+    "var el=document.getElementById('Body_conFooter_btnVerDetalhe');"
+    "if(!el){var cs=document.querySelectorAll('a,button,input[type=\"button\"],input[type=\"submit\"]');"
+    "for(var i=0;i<cs.length;i++){var t=((cs[i].textContent||cs[i].value||'')+'').trim().toLowerCase();"
+    "if(t.indexOf('ver nfc-e detalhada')>=0||t.indexOf('ver nfce detalhada')>=0){el=cs[i];break;}}}"
+    "if(!el)return false;el.click();return true;})()"
+)
+
+
+def _escolher_aba(abas, url_preferida="", escolher=None):
+    host_pref = urllib.parse.urlparse(str(url_preferida or "")).hostname or ""
+    candidatas = []
+    if host_pref:
+        candidatas = [a for a in abas if urllib.parse.urlparse(str(a.get("url") or "")).hostname == host_pref]
+    if not candidatas and callable(escolher):
+        candidatas = [a for a in abas if escolher(str(a.get("url") or ""))]
+    if candidatas:
+        det = next((a for a in reversed(candidatas) if _DETALHE_NOTA_RE.search(str(a.get("url") or ""))), None)
+        return det or candidatas[-1]
+    return next((a for a in reversed(abas) if not str(a.get("url") or "").startswith("https://www.youtube.com")), abas[-1])
+
+
+def _tem_prod_detalhado(html):
+    return 'id="Prod"' in html or "id='Prod'" in html or "fixo-prod-serv-descricao" in html
+
+
+def _tem_botao_detalhe_nfce(html):
+    if _tem_prod_detalhado(html) or "tabResult" not in html:
+        return False
+    baixo = html.lower()
+    return "btnverdetalhe" in baixo or "ver nfc-e detalhada" in baixo or "ver nfce detalhada" in baixo
+
+
 def tamanho_tela(largura, altura, maximo=TELA_MAX):
     """O tamanho da tela virtual para um lugar de largura x altura (px da tela): o mesmo formato, o lado maior até `maximo`
     e os lados em múltiplos de 8 (o neko arredonda a largura; o H.264 quer os dois pares)."""
@@ -486,32 +528,61 @@ class Chrome:
         _cdp_comando(abas[0]["webSocketDebuggerUrl"], "Page.bringToFront")
         return {"ok": True, "url": u, "aba": abas[0].get("id") or ""}
 
-    def ler_html(self, url_preferida="", escolher=None):
+    def _ler_aba(self, aba):
+        res = _cdp_comando(aba["webSocketDebuggerUrl"], "Runtime.evaluate", {"expression": _JS_LER_ABA, "returnByValue": True})
+        val = ((res or {}).get("result") or {}).get("value")
+        if not isinstance(val, dict):
+            raise ValueError("Não consegui ler o conteúdo da aba aberta no Chrome virtual.")
+        return {"url": str(val.get("url") or aba.get("url") or ""), "titulo": str(val.get("title") or aba.get("title") or ""), "html": str(val.get("html") or "")}
+
+    def _abrir_detalhe_nfce(self, aba, lido, abas_antes, espera=5.5, passo=0.35):
+        """Quando a NFC-e resumida já está aberta (pós-verificação), abre 'Ver NFC-e detalhada' para ler os EANs."""
+        if not _tem_botao_detalhe_nfce(lido.get("html") or ""):
+            return lido
+        antes_ids = {a.get("id") for a in abas_antes if a.get("id")}
+        host_alvo = urllib.parse.urlparse(lido.get("url") or "").hostname or ""
+        try:
+            clicou = _cdp_comando(
+                aba["webSocketDebuggerUrl"],
+                "Runtime.evaluate",
+                {"expression": _JS_ABRIR_DETALHE, "returnByValue": True, "userGesture": True},
+            )
+            if not ((clicou or {}).get("result") or {}).get("value"):
+                return lido
+        except (OSError, ValueError):
+            return lido
+        fim = time.monotonic() + max(0.2, float(espera))
+        while time.monotonic() < fim:
+            time.sleep(passo)
+            try:
+                atuais = self.abas()
+            except ValueError:
+                continue
+            cand = next((a for a in reversed(atuais) if _DETALHE_NOTA_RE.search(str(a.get("url") or ""))), None)
+            if cand is None and host_alvo:
+                cand = next(
+                    (a for a in reversed(atuais) if a.get("id") not in antes_ids and urllib.parse.urlparse(str(a.get("url") or "")).hostname == host_alvo),
+                    None,
+                )
+            if cand is None:
+                continue
+            try:
+                det = self._ler_aba(cand)
+            except (OSError, ValueError):
+                continue
+            if _tem_prod_detalhado(det.get("html") or ""):
+                return det
+        return lido
+
+    def ler_html(self, url_preferida="", escolher=None, espera_detalhe=5.5, passo_detalhe=0.35):
         """Lê o HTML renderizado da aba de cupom fiscal aberta no Chrome virtual (incluindo iframes da mesma origem)."""
         self.tocar()
         abas = self.abas()
         if not abas:
             raise ValueError("Nenhuma aba aberta no Chrome virtual.")
-        alvo = None
-        host_pref = urllib.parse.urlparse(str(url_preferida or "")).hostname or ""
-        if host_pref:
-            alvo = next((a for a in abas if urllib.parse.urlparse(str(a.get("url") or "")).hostname == host_pref), None)
-        if alvo is None and callable(escolher):
-            alvo = next((a for a in abas if escolher(str(a.get("url") or ""))), None)
-        if alvo is None:
-            alvo = next((a for a in abas if not str(a.get("url") or "").startswith("https://www.youtube.com")), abas[0])
-        expr = (
-            "(function(){var hs=[document.documentElement?document.documentElement.outerHTML:''];"
-            "try{var fs=document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++){"
-            "try{var d=fs[i].contentDocument;if(d&&d.documentElement)hs.push(d.documentElement.outerHTML);}catch(e){}"
-            "}}catch(e){}"
-            "return {url:location.href||'',title:document.title||'',html:hs.join('\\n')};})()"
-        )
-        res = _cdp_comando(alvo["webSocketDebuggerUrl"], "Runtime.evaluate", {"expression": expr, "returnByValue": True})
-        val = ((res or {}).get("result") or {}).get("value")
-        if not isinstance(val, dict):
-            raise ValueError("Não consegui ler o conteúdo da aba aberta no Chrome virtual.")
-        return {"url": str(val.get("url") or alvo.get("url") or ""), "titulo": str(val.get("title") or alvo.get("title") or ""), "html": str(val.get("html") or "")}
+        alvo = _escolher_aba(abas, url_preferida=url_preferida, escolher=escolher)
+        lido = self._ler_aba(alvo)
+        return self._abrir_detalhe_nfce(alvo, lido, abas, espera=espera_detalhe, passo=passo_detalhe)
 
     def encaminhar(self, h, prefixo="/chrome"):
         """O pedido da tela (h: o BaseHTTPRequestHandler do servidor da tela) para o neko, sem o prefixo; o WebSocket fica
