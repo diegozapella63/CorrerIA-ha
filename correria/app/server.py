@@ -1017,12 +1017,13 @@ INDICADORES_F = {"nome": "indicadores_da_casa", "titulo": "Indicadores da casa",
                               "o que está bom e o que está ruim pelo sinal e em qual app agir; os apps em sem_os_numeros ficaram de fora "
                               "(diga isso). Para um app só, a ferramenta indicadores dele."}
 COTAS_F = {"nome": "cotas", "titulo": "Cotas das integrações", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
-           "descricao": "Quanto da cota gratuita das APIs configuradas em todos os apps já foi usado (YouTube no CorrerIA, SerpApi, Brave Search "
-                        "e Google no EconomIA, Google Cloud Vision e SerpApi no InventarIA, Google Books no OdisseIA e brapi.dev no GerencIA). "
+           "descricao": "Quanto da cota gratuita das APIs configuradas em todos os apps já foi usado (YouTube, Gemini Notebook e Chaves para "
+                        "os apps no CorrerIA, AirLabs na CronologIA, SerpApi, Brave Search e Google no EconomIA, Google Cloud Vision e "
+                        "SerpApi no InventarIA, Google Books no OdisseIA e brapi.dev no GerencIA). "
                         "Use quando a pessoa perguntar quanto falta de cota, limite ou saldo das integrações."}
 
 
-def texto_cotas() -> str:
+def texto_cotas(forcar=False) -> str:
     """Reúne as cotas das APIs gratuitas do CorrerIA e dos apps ligados que têm a ferramenta cotas (sem chaves)."""
     grupos, apis_correria = [], []
     cfg = ler_config()
@@ -1052,7 +1053,7 @@ def texto_cotas() -> str:
         if not app.get("ferramentas"):
             continue
         try:
-            fs = APPS.ferramentas(app).get("ferramentas") or []
+            fs = (APPS.ferramentas(app, cache=0) if forcar else APPS.ferramentas(app)).get("ferramentas") or []
         except A.ErroApp:
             continue
         if not any(f.get("nome") == "cotas" for f in fs):
@@ -4376,9 +4377,9 @@ def nfce_enviar(corpo, pessoa=None):
     return {"ok": True, "consumiveis": len(cons_lote), "itens": len(itens_lote), "mensagens": mensagens}
 
 
-def _buscar_cotas():
+def _buscar_cotas(forcar=False):
     try:
-        d = json.loads(texto_cotas())
+        d = json.loads(texto_cotas(forcar=forcar))
         _cotas_cache["v"] = d.get("apps") if isinstance(d, dict) and isinstance(d.get("apps"), list) else []
     except Exception as e:  # noqa: BLE001
         log(f"Quadro: as cotas não vieram ({e})")
@@ -4387,13 +4388,13 @@ def _buscar_cotas():
         _cotas_cache.update(t=time.time(), indo=False)
 
 
-def quadro_cotas():
+def quadro_cotas(forcar=False):
     if not TOKEN and DEV:
         return QUADRO_COTAS_EXEMPLO
     c = _cotas_cache
-    if c["v"] is None and not c["indo"]:
+    if (forcar or c["v"] is None) and not c["indo"]:
         c["indo"] = True
-        _buscar_cotas()
+        _buscar_cotas(forcar=forcar)
     elif time.time() - c["t"] >= QUADRO_EXTRAS_SEG and not c["indo"]:
         c["indo"] = True
         threading.Thread(target=_buscar_cotas, daemon=True).start()
@@ -4644,7 +4645,7 @@ def agora_dados(pessoa, forcar=False):
     lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags))
     _guardar_apps(lista_apps)  # 1.68.0: os quadros prontos dos apps aproveitam
     pags =[dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
-    cotas_lst = quadro_cotas()  # 1.147.0: cartão Cotas das integrações direto nos Gráficos (igual ao quadro)
+    cotas_lst = quadro_cotas(forcar=forcar)  # 1.147.0: cartão Cotas das integrações direto nos Gráficos (igual ao quadro)
     cotas_pag = {"id": "cotas", "titulo": "Cotas das integrações", "linhas": quadro._cotas(cotas_lst),
                  "estilo": "proprio", "vis": "barras", "ic": "sensor"} if cotas_lst else None
     v = {"paginas": pags, "apps": [a for a in lista_apps if a["linhas"]], "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],

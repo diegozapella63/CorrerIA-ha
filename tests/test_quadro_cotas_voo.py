@@ -167,6 +167,26 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertTrue(any("Perguntas" in n for n in nomes))
         self.assertTrue(any("Pesquisas (EconomIA)" in n for n in nomes))
 
+    def test_texto_cotas_inclui_airlabs_da_cronologia(self):
+        from unittest import mock
+        import server as S  # noqa: E402
+        self.assertIn("AirLabs", S.COTAS_F["descricao"])
+        self.assertIn("CronologIA", S.COTAS_F["descricao"])
+        crono_app = {"app": "cronologia", "nome": "CronologIA", "ferramentas": "/api/integracao/ferramentas"}
+        airlabs_resp = json.dumps({
+            "app": "CronologIA",
+            "apis": [{"nome": "AirLabs", "periodo": "mes", "usadas": 12, "limite": 1000, "restam": 988, "real": False}],
+        })
+        with mock.patch.object(S, "ler_config", return_value={}), \
+             mock.patch.object(S.APPS, "lista", return_value=[crono_app]), \
+             mock.patch.object(S.APPS, "ferramentas", return_value={"ferramentas": [{"nome": "cotas"}]}), \
+             mock.patch.object(S.APPS, "usar", return_value=airlabs_resp):
+            dado = json.loads(S.texto_cotas(forcar=True))
+        self.assertEqual(len(dado["apps"]), 1)
+        self.assertEqual(dado["apps"][0]["app"], "CronologIA")
+        self.assertEqual(dado["apps"][0]["apis"][0]["nome"], "AirLabs")
+        self.assertEqual(dado["apps"][0]["apis"][0]["usadas"], 12)
+
 
 if __name__ == "__main__":
     unittest.main()

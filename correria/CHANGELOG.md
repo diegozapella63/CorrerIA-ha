@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.147.2
+
+- **Cotas das integrações (AirLabs na CronologIA)**: a ferramenta `correria_cotas` agora descreve explicitamente a cota mensal da **AirLabs na CronologIA** (além de Gemini Notebook e Chaves para os apps), e atualizar os **Gráficos** força a releitura das cotas e da lista de ferramentas dos apps conectados para refletir imediatamente integrações recém-ativadas.
+
 ## 1.147.1
 
 - **Cotas das integrações (Gráficos e Quadro)**: corrigido um erro ao ler a cota do **YouTube** (`cota_hoje` sem data) e do **Gemini Notebook** (`NOTEBOOK` em vez de `NB`) que impedia o cartão **Cotas das integrações** de aparecer nos **Gráficos** e no **Quadro** quando o YouTube ou o Gemini Notebook estavam configurados.
