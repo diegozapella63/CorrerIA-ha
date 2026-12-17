@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.146.2
+
+- **Cupom fiscal (NFC-e)**: corrigido o ícone do botão **Importar XML / HTML** (usava um nome de ícone inexistente) e adicionados ícones nos botões de seleção rápida na revisão dos itens.
+
 ## 1.146.1
 
 - **Cotas das integrações (Quadro e Gráficos)**: agora inclui também os limites diários de **Chaves para os apps** (Perguntas e Pesquisas) além do **Gemini Notebook** e **YouTube**, mostrando até 14 integrações no quadro.
