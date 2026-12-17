@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.146.1
+
+- **Cotas das integrações (Quadro e Gráficos)**: agora inclui também os limites diários de **Chaves para os apps** (Perguntas e Pesquisas) além do **Gemini Notebook** e **YouTube**, mostrando até 14 integrações no quadro.
+- **Ícones dos novos quadros**: ícones próprios no seletor para **Atenção agora** e **Amados e odiados**.
+
 ## 1.146.0
 
 - **Novas etapas nas Rondas**:

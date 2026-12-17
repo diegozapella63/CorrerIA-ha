@@ -971,6 +971,18 @@ def texto_cotas() -> str:
         usadas = int(nb.get("fontes") or 0)
         lim = int(nb.get("cheio_em") or 0) or (600 if usadas > 300 else 300 if usadas > 50 else 50)
         apis_correria.append({"nome": "Gemini Notebook", "periodo": "total", "usadas": usadas, "limite": lim, "restam": 0 if nb.get("cheio") else max(0, lim - usadas), "real": bool(nb.get("cheio_em"))})
+    if cfg.get("central_apps") and (cfg.get("gemini_chave") or cfg.get("claude_chave")):
+        lim_c = central.limites(cfg.get("central_limites"))
+        us_c = CENTRAL.usado()
+        for srv_k, rot in (("gerar", "Chaves apps · Perguntas"), ("buscar", "Chaves apps · Pesquisas")):
+            lim_v = int(lim_c.get(srv_k) or 0)
+            if not lim_v:
+                continue
+            top = max((u for u in us_c if u.get("servico") == srv_k and int(u.get("hoje") or 0) > 0),
+                      key=lambda u: int(u.get("hoje") or 0), default=None)
+            u_v = int(top.get("hoje") or 0) if top else 0
+            nome_api = f"{rot} ({top['nome']})" if top else rot
+            apis_correria.append({"nome": nome_api, "periodo": "dia", "usadas": u_v, "limite": lim_v, "restam": max(0, lim_v - u_v), "real": True})
     if apis_correria:
         grupos.append({"app": "CorrerIA", "apis": apis_correria})
     for app in APPS.lista():

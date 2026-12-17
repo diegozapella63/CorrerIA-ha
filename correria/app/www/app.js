@@ -1943,8 +1943,8 @@
     puladas: 'refresh', novidades_jogos: 'gamepad',
     // 1.128.0
     subiram: 'trending-up', precos: 'tag', compras_semana: 'cart', feriados: 'calendar-days',
-    // 1.144.0
-    cotas: 'gauge', voo: 'plane' };
+    // 1.144.0 e 1.146.0
+    cotas: 'gauge', voo: 'plane', atencao: 'alert', amados: 'heart' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.',

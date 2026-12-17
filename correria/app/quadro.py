@@ -1898,7 +1898,7 @@ def _cotas(itens):
     n_apis, n_apps = len(linhas), len(apps_com)
     resumo_val = f"{perto} perto do limite" if perto else (f"{n_apis} {'API' if n_apis == 1 else 'APIs'}" + (f" em {n_apps} {'app' if n_apps == 1 else 'apps'}" if n_apps else ""))
     hero = {"nome": "Integrações", "valor": resumo_val, "destaque": True, **({"tom": "atrasado"} if perto else {})}
-    return [hero] + [x[1] for x in linhas[:MAX_SENSORES - 1]]
+    return [hero] + [x[1] for x in linhas[:14]]
 
 
 def _dt_voo(s):
