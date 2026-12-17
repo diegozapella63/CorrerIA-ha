@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.149.0
+
+- **Tela cheia › Pedir algo (bipar QR Code / chave de NF-e ou NFC-e)**: ao bipar ou colar um link de QR Code da SEFAZ ou uma chave de 44 dígitos no campo **Pedir algo…** da Tela cheia, o CorrerIA abre direto a janela de **Nota fiscal** do InventarIA já carregando a nota — sem passar pela IA.
+- **Adicionar direto sem pedir «Sim» na lista de compras**: incluído o campo `produto` na regra de criação imediata (`cria_na_hora`), para que pedidos claros como «adiciona na lista de compras: …» entrem na hora com botão **Desfazer**.
+
 ## 1.148.0
 
 - **Ponte InventarIA ↔ GerencIA para notas fiscais**: novas rotas autenticadas `/api/central/gerencia/opcoes` (lista contas, cartões e categorias de despesa do GerencIA) e `/api/central/gerencia/lancar` (lança a despesa da NF-e/NFC-e no GerencIA direto da importação no InventarIA).

@@ -2763,10 +2763,51 @@
     if (!q || !q.contentWindow) return;
     try { q.contentWindow.postMessage({ pedido: p }, location.origin); } catch (err) { /* fechou */ }
   }
+  function chaveNfceValida(ch) {
+    if (!/^\d{44}$/.test(ch)) return false;
+    const uf = Number(ch.slice(0, 2)), mes = Number(ch.slice(4, 6)), mod = ch.slice(20, 22);
+    if (uf < 11 || uf > 53 || mes < 1 || mes > 12 || (mod !== '55' && mod !== '65')) return false;
+    let soma = 0, peso = 2;
+    for (let i = 42; i >= 0; i--) {
+      soma += Number(ch[i]) * peso;
+      peso = peso === 9 ? 2 : peso + 1;
+    }
+    const resto = soma % 11;
+    return (resto < 2 ? 0 : 11 - resto) === Number(ch[43]);
+  }
+  function ehCupomNfce(texto) {
+    const t = String(texto || '').trim();
+    if (!t || /\n/.test(t)) return false;
+    if (/^https?:\/\/\S+$/i.test(t)) {
+      const m = t.match(/\d{44}/);
+      if (m && chaveNfceValida(m[0])) return true;
+      return /(?:sefaz|sef\.|fazenda|nfe|nfce|sat\.)/i.test(t) && /[?&](?:p|chNFe|chave)=/i.test(t);
+    }
+    return /^[\d\s.\-/]+$/.test(t) && chaveNfceValida(t.replace(/\D/g, ''));
+  }
   async function pedirDoPainel(texto) {
     const c = S.ch;
     texto = String(texto || '').trim().slice(0, 2000);
-    if (!texto || !S.cheia || !S.e || S.e.ia_on === false) return;
+    if (!texto || !S.cheia || !S.e) return;
+    if (ehCupomNfce(texto)) {
+      const a = adApps(S.e).find(x => x.app === 'inventario'), n = a && a.novos.find(x => x.tipo === 'cupom');
+      if (a && n && adPode(a)) {
+        contarPedido(null);
+        if (a.tela) {
+          S.add = null;
+          S.novo = { app: a.app, nome: a.nome, tipo: 'cupom', rotulo: n.nome, src: `${a.tela}/?novo=cupom&janela=1&nfce=${encodeURIComponent(texto)}`, pronto: false, volta: null };
+          pintarNovo();
+          render();
+          return;
+        }
+        const href = `${a.painel}/novo/cupom`;
+        if (!irNoHA(href)) location.href = href;
+        return;
+      }
+      contarPedido({ enviando: false, texto, erro: 'Ligue o InventarIA para lançar notas fiscais.' });
+      return;
+    }
+    if (S.e.ia_on === false) return;
     if (c.enviando) { contarPedido({ enviando: false, erro: 'Espere a resposta chegar.' }); return; }
     c.enviando = true;
     c.msgs = (c.msgs || []).concat([{ papel: 'eu', texto }]);

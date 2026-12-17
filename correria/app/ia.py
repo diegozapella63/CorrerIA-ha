@@ -191,7 +191,7 @@ PEDE_CRIAR_RE = re.compile(r"\b(?:adicion[ae]r?|acrescent[ae]r?|cri[ae]r?|coloc[
 DUVIDA_RE = re.compile(r"\?|\b(?:acho que|talvez|ser[áa] que|posso|devo|d[áa] (?:pra|para)|consegue|sugest\w*|sugir\w*|sugere|ideia|"
                        r"ver se|n[ãa]o sei)\b", re.I)
 SO_COM_SIM = {"gerencia", "casa", "correria", "internet"}  # o dinheiro e o que não é de um app que cria coisas
-CONTEUDO = {"nome", "titulo", "texto", "tarefa", "item", "itens", "descricao", "fato", "conteudo", "assunto", "nota", "notas",
+CONTEUDO = {"nome", "titulo", "texto", "tarefa", "item", "itens", "produto", "produtos", "descricao", "fato", "conteudo", "assunto", "nota", "notas",
             "observacao", "detalhe", "detalhes", "link", "url"}
 DINHEIRO_RE = re.compile(r"valor|preco|total|quantia")
 NAO_CONTA = {"para", "pelo", "pela", "pelos", "pelas", "como", "mais", "minha", "minhas", "meus", "dele", "dela", "isso", "esse",

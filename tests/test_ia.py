@@ -433,6 +433,10 @@ class TestCriarNaHora175(unittest.TestCase):
         self.assertEqual((r["pendente"], r["resposta"]), ([], "Feito!\n- Criada em Mercado: Pão."))
         r = self.pedir("nova tarefa: cancela a assinatura da revista", self.criar({"lista": "Casa", "texto": "Cancelar assinatura da revista"}))
         self.assertEqual(r["pendente"], [])
+        # 1.149.0: produto no por_na_lista do EconomIA também cria na hora quando pedido explicitamente
+        f_eco = {"grava": True, "apaga": False, "nome": "por_na_lista", "app": {"app": "economia"}}
+        self.assertTrue(I.cria_na_hora(f_eco, {"produto": "leitor qrcode sem fio USB"}, "adiciona na lista de compras: leitor qrcode sem fio USB"))
+        self.assertFalse(I.cria_na_hora(f_eco, {"produto": "leitor qrcode sem fio USB"}, "acho que devo adicionar leitor qrcode?"))
 
     def test_o_que_continua_com_o_sim(self):
         casos = [
