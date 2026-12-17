@@ -1027,10 +1027,10 @@ def texto_cotas() -> str:
     grupos, apis_correria = [], []
     cfg = ler_config()
     if cfg.get("youtube_chave"):
-        c = YT.cota_hoje()
+        c = YT.cota_hoje(agora_iso()[:10])
         apis_correria.append({"nome": "YouTube", "periodo": "dia", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
-    if cfg.get("notebook_on") and NOTEBOOK.pronto():
-        nb = NOTEBOOK.publico()
+    if cfg.get("notebook_on") and NB.pronto():
+        nb = NB.publico()
         usadas = int(nb.get("fontes") or 0)
         lim = int(nb.get("cheio_em") or 0) or (600 if usadas > 300 else 300 if usadas > 50 else 50)
         apis_correria.append({"nome": "Gemini Notebook", "periodo": "total", "usadas": usadas, "limite": lim, "restam": 0 if nb.get("cheio") else max(0, lim - usadas), "real": bool(nb.get("cheio_em"))})

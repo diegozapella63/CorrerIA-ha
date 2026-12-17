@@ -144,6 +144,29 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertEqual(ag["cotas"]["linhas"][0]["nome"], "Integrações")
         self.assertEqual(ag["cotas"]["linhas"][1]["nome"], "YouTube · CorrerIA")
 
+    def test_texto_cotas_real_com_youtube_notebook_e_chaves(self):
+        from unittest import mock
+        import server as S  # noqa: E402
+        cfg = {
+            "youtube_chave": "AIzaSyExemploChaveYoutube1234567890",
+            "notebook_on": True,
+            "central_apps": True,
+            "gemini_chave": "AIzaSyExemploChaveGemini1234567890",
+            "claude_chave": "",
+            "central_limites": {"gerar": 200, "buscar": 50, "embeddings": 60},
+        }
+        with mock.patch.object(S, "ler_config", return_value=cfg), \
+             mock.patch.object(S.NB, "pronto", return_value=True), \
+             mock.patch.object(S.NB, "publico", return_value={"fontes": 12, "cheio": False, "cheio_em": 0}), \
+             mock.patch.object(S.CENTRAL, "usado", return_value=[{"app": "economia", "nome": "EconomIA", "servico": "buscar", "hoje": 7}]), \
+             mock.patch.object(S.APPS, "lista", return_value=[]):
+            dado = json.loads(S.texto_cotas())
+        nomes = [a["nome"] for a in dado["apps"][0]["apis"]]
+        self.assertIn("YouTube", nomes)
+        self.assertIn("Gemini Notebook", nomes)
+        self.assertTrue(any("Perguntas" in n for n in nomes))
+        self.assertTrue(any("Pesquisas (EconomIA)" in n for n in nomes))
+
 
 if __name__ == "__main__":
     unittest.main()

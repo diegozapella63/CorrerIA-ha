@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.147.1
+
+- **Cotas das integrações (Gráficos e Quadro)**: corrigido um erro ao ler a cota do **YouTube** (`cota_hoje` sem data) e do **Gemini Notebook** (`NOTEBOOK` em vez de `NB`) que impedia o cartão **Cotas das integrações** de aparecer nos **Gráficos** e no **Quadro** quando o YouTube ou o Gemini Notebook estavam configurados.
+
 ## 1.147.0
 
 - **Gráficos › Cotas das integrações**: novo cartão direto na aba **Gráficos**, igual ao quadro **Cotas das integrações** (sem duplicar se você já adicionou o quadro; configurável em **Ordem dos cartões**).
