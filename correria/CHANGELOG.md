@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.144.0
+
+- **Quadro Cotas das integrações**: novo quadro pronto que reúne em barras quanto da cota gratuita das APIs de todos os apps (YouTube, SerpApi, Brave Search, AirLabs, Google Books, brapi.dev…) já foi usado, destacando em vermelho o que passou de 80%.
+- **Quadro Próximo voo**: novo quadro pronto em formato de cartão de embarque (pela integração **AirLabs** da CronologIA) mostrando quanto tempo falta para o embarque, origem e destino (código IATA e cidade), horário, terminal, portão, situação e os próximos voos acompanhados.
+- **YouTube**: a cota diária em **Configurações › Integrações** agora aparece em faixa colorida com barra de uso (verde, aviso e vermelho), igual às cotas dos outros apps.
+
 ## 1.143.0
 
 - **YouTube**: o cartão em **Configurações › Integrações** mostra quantas buscas da cota diária (100 buscas/dia) já foram usadas hoje.

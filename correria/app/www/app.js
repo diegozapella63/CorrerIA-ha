@@ -141,6 +141,7 @@
     'calendar-plus': '<path d="M8 2v4M16 2v4M3 10h18M16 19h6M19 16v6"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/>',
     car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
     'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
+    plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
     relatorio: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
   };
   IC['shopping-cart'] = IC.cart;
@@ -904,7 +905,7 @@
      giram devagar, o seco e o calor pulsam (parados com o "reduzir movimento" do aparelho). */
   const CARTAO_IC = { ...TIPO_IC, frio: 'snowflake', calor: 'sun', seco: 'droplet', vento: 'wind', auto: 'refresh', ligado: 'wind',
     temperatura: 'thermometer', umidade: 'droplet', luz: 'luz', porta: 'lock', trava: 'lock', bateria: 'battery', tocando: 'tv',
-    sem_sinal: 'unlink', atualizar: 'refresh', combustivel: 'fuel', dinheiro: 'wallet', entrada: 'entra', saida: 'sai', energia: 'zap', sensor: 'gauge' };
+    sem_sinal: 'unlink', atualizar: 'refresh', combustivel: 'fuel', dinheiro: 'wallet', entrada: 'entra', saida: 'sai', energia: 'zap', sensor: 'gauge', voo: 'plane' };
   function cartoesQd(p) {
     const destaque = p.linhas.filter(l => l.destaque), resto = p.linhas.filter(l => !l.destaque);
     const um = l => {
@@ -973,6 +974,41 @@
       return `<li class="${l.tom || ''}"><span class="vis-l-ic" aria-hidden="true">${ic(visIc(l, p), 'ic-s')}</span><span class="vis-l-t"><b>${esc(l.nome)}</b>${(direita ? sg.slice(1) : sg).length ? `<small>${esc((direita ? sg.slice(1) : sg).join(' · '))}</small>` : ''}</span>${direita ? `<b class="vis-l-v">${esc(sg[0])}</b>` : ''}</li>`; }).join('')}</ul>`,
     capas: p => `${visResumo(p)}<div class="vis-capas">${p.linhas.filter(l => !l.destaque).map(l => `<div class="vis-capa${l.tom ? ` ${l.tom}` : ''}" style="--c:${visCor(l.nome)}">
       <span class="vis-capa-arte" aria-hidden="true">${ic(visIc(l, p))}<b>${esc(visIniciais(l.nome))}</b></span><b class="vis-capa-n">${esc(l.nome)}</b>${l.valor ? `<small>${esc(l.valor)}</small>` : ''}</div>`).join('')}</div>`,
+    // 1.144.0 (o dono: "um template de quadro para o voo, quanto tempo falta para o voo e para onde, com base na integração airlabs, deixa bem bonito"):
+    // cartão de embarque com contagem regressiva em destaque, rota ORIGEM ✈ DESTINO, linha picotada e terminal/portão; demais voos abaixo
+    voo: p => {
+      const ls = p.linhas.filter(l => l.voo);
+      if (!ls.length) return `<p class="vis-hero so"><span>${ic('plane', 'ic-s')}${esc((p.linhas[0] && (p.linhas[0].valor || p.linhas[0].nome)) || 'Nenhum voo acompanhado')}</span></p>`;
+      const um = ls[0], v = um.voo, resto = ls.slice(1);
+      const cls = um.tom === 'atrasado' ? ' alerta' : um.tom === 'hoje' ? ' hoje' : '';
+      const temRota = v.origem || v.destino;
+      const meta = [
+        v.data ? ['Data', v.data] : null,
+        v.hora ? ['Partida', v.hora] : null,
+        v.terminal ? ['Terminal', v.terminal] : null,
+        v.portao ? ['Portão', v.portao, true] : null,
+      ].filter(Boolean);
+      return `<div class="vis-voo${cls}">
+        <div class="vis-voo-pass">
+          <div class="vis-voo-top">
+            <span class="vis-voo-cod">${ic('plane', 'ic-s')}<b>${esc(v.codigo)}</b>${v.nota ? `<em class="vis-voo-nota">${esc(v.nota)}</em>` : ''}</span>
+            <span class="vis-voo-st">${esc(v.situacao || 'Programado')}</span>
+          </div>
+          <div class="vis-voo-tempo">
+            <small>Embarque</small>
+            <b>${esc(v.falta)}</b>
+          </div>
+          ${temRota ? `<div class="vis-voo-rota">
+            <div class="vis-voo-pt"><b>${esc(v.origem || '—')}</b>${v.origem_nome ? `<span>${esc(v.origem_nome)}</span>` : ''}${v.hora ? `<small>${esc(v.hora)}</small>` : ''}</div>
+            <div class="vis-voo-trilha" aria-hidden="true"><i></i>${ic('plane', 'vis-voo-av')}<i></i></div>
+            <div class="vis-voo-pt dir"><b>${esc(v.destino || '—')}</b>${v.destino_nome ? `<span>${esc(v.destino_nome)}</span>` : ''}${v.chegada ? `<small>${esc(v.chegada)}</small>` : ''}</div>
+          </div>` : `<div class="vis-voo-aguarda">${ic('clock', 'ic-s')}<span>${esc(v.data ? `Voo em ${v.data} · dados ao vivo 24h antes pela AirLabs` : 'Aguardando dados da AirLabs')}</span></div>`}
+          ${meta.length ? `<div class="vis-voo-perf" aria-hidden="true"></div><div class="vis-voo-meta">${meta.map(([k, val, dest]) => `<div${dest ? ' class="dest"' : ''}><span>${esc(k)}</span><b>${esc(val)}</b></div>`).join('')}</div>` : ''}
+        </div>
+        ${resto.length ? `<ul class="vis-voo-prox">${resto.map(l => { const x = l.voo; const rt = x.origem && x.destino ? `${x.origem} → ${x.destino}` : x.destino || x.origem || x.data;
+          return `<li${l.tom ? ` class="${l.tom}"` : ''}>${ic('plane', 'ic-s')}<span class="vis-vp-t"><b>${esc(x.codigo)}${x.nota ? ` · ${esc(x.nota)}` : ''}</b>${rt ? `<small>${esc(rt)}${x.destino_nome ? ` (${esc(x.destino_nome)})` : ''}</small>` : ''}</span><b class="vis-vp-f">${esc(x.falta)}</b></li>`; }).join('')}</ul>` : ''}
+      </div>`;
+    },
   };
   function valorQd(l) {
     const ps = Array.isArray(l.partes) ? l.partes.filter(x => x && PARTE_IC[x.ic] && x.texto) : [];
@@ -1736,9 +1772,16 @@
      para procurar pelo nome. Só o fim dela volta para a tela; Salvar e testar confere com o YouTube antes de guardar. */
   function cardYouTube(e) {
     const y = e.youtube || {};
+    const c = y.chave && y.cota ? y.cota : null;
+    const pct = c && c.limite > 0 ? Math.min(100, Math.round(((c.usadas || 0) / c.limite) * 100)) : 0;
+    const tom = !c ? '' : (pct >= 90 || c.restam === 0) ? ' erro' : pct >= 70 ? ' aviso' : ' ok';
+    const cota = c ? `<div class="yt-cota${tom}">
+        <div class="yt-cota-top"><span class="yt-cota-k">Usado hoje</span><b class="yt-cota-v">${c.usadas} de ${c.limite} buscas</b><span class="yt-cota-r">restam ${c.restam}</span></div>
+        <div class="yt-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      </div>` : '';
     return `<section class="card" id="youtube">${cab('youtube', 'YouTube')}<p class="lead">Para procurar vídeos pelo nome na Tela cheia. Sem a chave, cole o link do vídeo.</p>
       ${y.chave ? `<div class="status">Chave ${esc(y.chave)} · funcionando</div>` : ''}
-      ${y.chave && y.cota ? `<p class="lead" style="margin:0 0 10px">Usado hoje: ${y.cota.usadas} de ${y.cota.limite} buscas (restam ${y.cota.restam}).</p>` : ''}
+      ${cota}
       <div class="campo">${rotulo('f-yt-chave', 'key', 'Chave da API do YouTube')}
         <input id="f-yt-chave" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${y.chave ? esc(y.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
       ${y.chave ? `<details class="uso-ult yt-como"${S.ytComoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('key', 'ic-s')}Como criar outra chave</summary>${SAIBA.chave(true)}</details>` : SAIBA.chave(true)}
@@ -1873,7 +1916,9 @@
     saude: 'activity', piorou: 'trending-up', acaba: 'hourglass', orcamento: 'wallet', pendencias: 'list-checks', paradas_mem: 'book',
     puladas: 'refresh', novidades_jogos: 'gamepad',
     // 1.128.0
-    subiram: 'trending-up', precos: 'tag', compras_semana: 'cart', feriados: 'calendar-days' };
+    subiram: 'trending-up', precos: 'tag', compras_semana: 'cart', feriados: 'calendar-days',
+    // 1.144.0
+    cotas: 'gauge', voo: 'plane' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.',

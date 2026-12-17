@@ -1,0 +1,133 @@
+"""1.144.0: quadros prontos Cotas das integrações (todos os apps) e Próximo voo (AirLabs, cartão de embarque)."""
+import datetime
+import json
+import os
+import sys
+import unittest
+
+APP = os.path.join(os.path.dirname(__file__), "..", "correria", "app")
+if APP not in sys.path:
+    sys.path.insert(0, APP)
+
+import quadro  # noqa: E402
+
+
+class TestQuadroCotasEVoo(unittest.TestCase):
+    def test_modelos_vis_e_extras(self):
+        self.assertIn("cotas", quadro.MODELO)
+        self.assertIn("voo", quadro.MODELO)
+        self.assertEqual(quadro.VIS["cotas"], "barras")
+        self.assertEqual(quadro.VIS["voo"], "voo")
+        self.assertEqual(quadro.IC_PAGINA["voo"], "voo")
+        self.assertIn("voo", quadro.EXTRAS)
+
+    def test_cotas_ordena_por_uso_e_alerta_80_por_cento(self):
+        dados = [
+            {"app": "EconomIA", "apis": [
+                {"nome": "SerpApi", "periodo": "mes", "usadas": 210, "limite": 250, "restam": 40, "real": True},
+                {"nome": "Google (Places/Routes)", "periodo": "mes", "usadas": 15, "limite": None, "restam": None, "real": False},
+            ]},
+            {"app": "CronologIA", "apis": [
+                {"nome": "AirLabs", "periodo": "mes", "usadas": 35, "limite": 1000, "restam": 965, "real": False},
+            ]},
+            {"app": "CorrerIA", "apis": [
+                {"nome": "YouTube", "periodo": "dia", "usadas": 5, "limite": 100, "restam": 95, "real": False},
+            ]},
+        ]
+        ls = quadro._cotas(dados)
+        self.assertTrue(ls[0]["destaque"])
+        self.assertEqual(ls[0]["valor"], "1 perto do limite")
+        self.assertEqual(ls[0]["tom"], "atrasado")
+        # SerpApi (84%) vem primeiro e em vermelho
+        self.assertEqual(ls[1]["nome"], "SerpApi · EconomIA")
+        self.assertEqual(ls[1]["tom"], "atrasado")
+        self.assertEqual(ls[1]["n"], 210)
+        self.assertEqual(ls[1]["de"], 250)
+        # YouTube (5%) antes de AirLabs (3.5%)
+        self.assertEqual(ls[2]["nome"], "YouTube · CorrerIA")
+        self.assertEqual(ls[3]["nome"], "AirLabs · CronologIA")
+        # Google sem limite vai no fim sem barra
+        self.assertEqual(ls[4]["nome"], "Google (Places/Routes) · EconomIA")
+        self.assertIn("15 consultas no mês", ls[4]["valor"])
+
+    def test_cotas_vazio_e_sem_consulta(self):
+        self.assertEqual(quadro._cotas([]), [quadro._nada("Nenhuma API com chave configurada")])
+        ls = quadro._cotas([{"app": "InventarIA", "apis": [{"nome": "SerpApi", "periodo": "mes", "usadas": None, "limite": None, "restam": None}]}])
+        self.assertEqual(ls[0]["valor"], "1 API em 1 app")
+        self.assertEqual(ls[1]["valor"], "Sem consulta ainda")
+
+    def test_voo_contagem_rota_atraso_e_proximos(self):
+        agora = datetime.datetime(2026, 12, 20, 11, 0)
+        bruto = json.dumps({
+            "tem_chave": True,
+            "voos": [
+                {"id": "old", "codigo": "LA1000", "data": "2026-12-10", "status": {"situacao": "landed"}},
+                {"id": "v1", "codigo": "LA3021", "data": "2026-12-20", "nota": "Ida", "status": {
+                    "situacao": "scheduled", "situacao_txt": "Programado", "origem": "JOI", "destino": "GRU",
+                    "partida_prev": "2026-12-20 14:30", "chegada_prev": "2026-12-20 15:45",
+                    "terminal_partida": "1", "portao_partida": "A4", "atraso_min": 0,
+                }},
+                {"id": "v2", "codigo": "LA3022", "data": "2026-12-26", "nota": "Volta", "status": None},
+            ],
+        })
+        ls = quadro._voo(bruto, agora=agora)
+        self.assertEqual(len(ls), 2)
+        v1 = ls[0]["voo"]
+        self.assertEqual(v1["codigo"], "LA3021")
+        self.assertEqual(v1["origem"], "JOI")
+        self.assertEqual(v1["origem_nome"], "Joinville")
+        self.assertEqual(v1["destino"], "GRU")
+        self.assertEqual(v1["destino_nome"], "São Paulo")
+        self.assertEqual(v1["falta"], "Em 3h 30min")
+        self.assertEqual(v1["portao"], "A4")
+        self.assertEqual(ls[0]["tom"], "hoje")
+        self.assertEqual(ls[1]["voo"]["falta"], "Faltam 6 dias")
+
+    def test_voo_estados_especiais(self):
+        agora = datetime.datetime(2026, 12, 20, 11, 0)
+        # Cancelado, em voo, atrasado, sem voos
+        bruto = json.dumps({
+            "tem_chave": True,
+            "voos": [
+                {"id": "c1", "codigo": "G31234", "data": "2026-12-20", "status": {
+                    "situacao": "scheduled", "origem": "FLN", "destino": "MCO",
+                    "partida_prev": "2026-12-20 11:45", "atraso_min": 25,
+                }},
+                {"id": "c2", "codigo": "AD4001", "data": "2026-12-20", "status": {
+                    "situacao": "active", "origem": "GRU", "destino": "LIS",
+                    "chegada_est": "2026-12-20 13:10",
+                }},
+                {"id": "c3", "codigo": "LA9999", "data": "2026-12-21", "status": {"situacao": "cancelled"}},
+            ],
+        })
+        ls = quadro._voo(bruto, agora=agora)
+        # Voo em andamento vem primeiro; atrasado e cancelado ficam em vermelho
+        self.assertEqual(ls[0]["voo"]["codigo"], "AD4001")
+        self.assertIn("pouso em 2h 10min", ls[0]["voo"]["falta"].lower())
+        self.assertEqual(ls[1]["voo"]["codigo"], "G31234")
+        self.assertEqual(ls[1]["tom"], "atrasado")
+        self.assertEqual(ls[1]["voo"]["situacao"], "Atrasado 25 min")
+        self.assertEqual(ls[1]["voo"]["destino_nome"], "Orlando")
+        self.assertEqual(ls[2]["voo"]["falta"], "Cancelado")
+        self.assertEqual(ls[2]["tom"], "atrasado")
+
+        vazio = quadro._voo(json.dumps({"tem_chave": False, "voos": []}), agora=agora)
+        self.assertEqual(vazio, [quadro._nada("Configure a AirLabs na CronologIA")])
+
+    def test_paginas_renderiza_cotas_e_voo(self):
+        q = {"ligado": True, "listas": [
+            {"id": "cotas", "nome": "Cotas das integrações", "pronta": "cotas", "bloco": "esq_baixo", "ligada": True, "sensores": []},
+            {"id": "voo", "nome": "Próximo voo", "pronta": "voo", "bloco": "dir_baixo", "ligada": True, "sensores": []},
+        ]}
+        apps = {
+            "correria:cotas": [{"app": "CronologIA", "apis": [{"nome": "AirLabs", "periodo": "mes", "usadas": 10, "limite": 1000, "restam": 990}]}],
+            "cronologia:voos": json.dumps({"tem_chave": True, "voos": [{"id": "v1", "codigo": "LA3021", "data": "2099-01-10", "nota": "Ida"}]}),
+        }
+        pags = {p["id"]: p for p in quadro.paginas(q, [], apps=apps)}
+        self.assertEqual(pags["cotas"]["vis"], "barras")
+        self.assertEqual(pags["voo"]["vis"], "voo")
+        self.assertEqual(pags["voo"]["ic"], "voo")
+
+
+if __name__ == "__main__":
+    unittest.main()

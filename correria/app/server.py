@@ -3930,6 +3930,8 @@ def _quadro_de(q, est, mapa, todas=False):
         apps_ = {**(apps_ or {}), "correria:rondas": quadro_rondas()}
     if usa("saude"):  # 1.124.0
         apps_ = {**(apps_ or {}), "correria:saude": quadro_saude()}
+    if usa("cotas"):  # 1.144.0: cotas das integrações de todos os apps
+        apps_ = {**(apps_ or {}), "correria:cotas": quadro_cotas()}
     if usa(*quadro.CASA_Q):  # 1.125.0: os quadros dos números dos apps, da mesma leitura guardada
         apps_ = {**(apps_ or {}), "correria:casa": quadro_casa()}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
@@ -4025,6 +4027,18 @@ QUADRO_EXTRAS_EXEMPLO = {
                                                         {"titulo": "Aniversário da Ana", "data": (datetime.now().date() + timedelta(days=4)).isoformat(), "dia_todo": True}]}),
     "odisseia:buscar_jogos": "2 títulos:\n- j1 | Jogo Exemplo (2025) · jogo · quero jogar\n- j2 | Outro Jogo (2024) · jogo · quero jogar",
     "odisseia:buscar_livros": "1 título:\n- l1 | Livro Exemplo (2023) · livro · quero ler · Autora Exemplo",
+    # 1.144.0: Próximo voo (AirLabs, na prévia; dados inventados)
+    "cronologia:voos": json.dumps({
+        "tem_chave": True,
+        "voos": [
+            {"id": "v1", "codigo": "LA3021", "data": (datetime.now() + timedelta(hours=3, minutes=20)).strftime("%Y-%m-%d"), "nota": "Ida",
+             "status": {"situacao": "scheduled", "situacao_txt": "Programado", "companhia": "LA", "origem": "JOI", "destino": "GRU",
+                        "partida_prev": (datetime.now() + timedelta(hours=3, minutes=20)).strftime("%Y-%m-%d %H:%M"),
+                        "chegada_prev": (datetime.now() + timedelta(hours=4, minutes=35)).strftime("%Y-%m-%d %H:%M"),
+                        "terminal_partida": "1", "portao_partida": "A4", "atraso_min": 0}},
+            {"id": "v2", "codigo": "LA3022", "data": (datetime.now().date() + timedelta(days=6)).isoformat(), "nota": "Volta", "status": None},
+        ],
+    }, ensure_ascii=False),
 }
 
 
@@ -4139,6 +4153,43 @@ def quadro_rondas():
     if not TOKEN and DEV and not ESTADO.get("rondas_atrasadas"):
         return QUADRO_RONDAS_EXEMPLO
     return list(ESTADO.get("rondas_atrasadas") or []) if rondas_ligadas() else None
+
+
+# 1.144.0 (o dono: "na parte de quadros do correria, adicionam a parte d ecotas (que pega as cotas das integrações de todos
+# os apps)"): chama a ferramenta `cotas` de cada app conectado que a publica, guardado QUADRO_EXTRAS_SEG
+_cotas_cache = {"t": 0.0, "v": None, "indo": False}
+QUADRO_COTAS_EXEMPLO = [
+    {"app": "EconomIA", "apis": [
+        {"nome": "SerpApi", "periodo": "mes", "usadas": 48, "limite": 250, "restam": 202, "real": True},
+        {"nome": "Brave Search", "periodo": "mes", "usadas": 180, "limite": 2000, "restam": 1820, "real": True},
+    ]},
+    {"app": "CronologIA", "apis": [{"nome": "AirLabs", "periodo": "mes", "usadas": 35, "limite": 1000, "restam": 965, "real": False}]},
+    {"app": "OdisseIA", "apis": [{"nome": "Google Books", "periodo": "dia", "usadas": 12, "limite": 1000, "restam": 988, "real": False}]},
+]
+
+
+def _buscar_cotas():
+    try:
+        d = json.loads(texto_cotas())
+        _cotas_cache["v"] = d.get("apps") if isinstance(d, dict) and isinstance(d.get("apps"), list) else []
+    except Exception as e:  # noqa: BLE001
+        log(f"Quadro: as cotas não vieram ({e})")
+        _cotas_cache["v"] = _cotas_cache["v"] if _cotas_cache["v"] is not None else []
+    finally:
+        _cotas_cache.update(t=time.time(), indo=False)
+
+
+def quadro_cotas():
+    if not TOKEN and DEV:
+        return QUADRO_COTAS_EXEMPLO
+    c = _cotas_cache
+    if c["v"] is None and not c["indo"]:
+        c["indo"] = True
+        _buscar_cotas()
+    elif time.time() - c["t"] >= QUADRO_EXTRAS_SEG and not c["indo"]:
+        c["indo"] = True
+        threading.Thread(target=_buscar_cotas, daemon=True).start()
+    return c["v"] or []
 
 
 def quadro_desligado(tipo, lista=None):
@@ -4492,7 +4543,7 @@ def previa_exemplo():
         "memoria:lembretes_hoje": j({"hoje": [{"bloco": "Receitas", "titulo": "Bolo de cenoura", "hora": "17:00"}, {"bloco": "Casa", "hora": "09:00", "passou": True}]}),
         "casa:energia_hoje": QUADRO_ENERGIA_HOJE_EXEMPLO, "casa:agua_hoje": QUADRO_AGUA_HOJE_EXEMPLO, "casa:gas_hoje": QUADRO_GAS_HOJE_EXEMPLO,
         "casa:energia_mes": QUADRO_ENERGIA_MES_EXEMPLO, "casa:solar": QUADRO_SOLAR_EXEMPLO, "correria:rondas": QUADRO_RONDAS_EXEMPLO,
-        "correria:saude": QUADRO_SAUDE_EXEMPLO, "correria:casa": QUADRO_CASA_EXEMPLO,
+        "correria:saude": QUADRO_SAUDE_EXEMPLO, "correria:casa": QUADRO_CASA_EXEMPLO, "correria:cotas": QUADRO_COTAS_EXEMPLO,
     }
     placar = limpar_placar({"periodo": {"nome": "Esta semana"}, "pontos": {"Ana": 42, "Beto": 35}, "lider": "Ana", "premio": "Pizza no sábado"})
     return est, areas, apps_, placar
