@@ -2785,28 +2785,30 @@
     }
     return /^[\d\s.\-/]+$/.test(t) && chaveNfceValida(t.replace(/\D/g, ''));
   }
+  function abrirCupomNfce(texto, daConversa) {
+    const a = adApps(S.e).find(x => x.app === 'inventario'), n = a && a.novos.find(x => x.tipo === 'cupom');
+    if (a && n && adPode(a)) {
+      contarPedido(null);
+      if (a.tela) {
+        S.add = null;
+        S.novo = { app: a.app, nome: a.nome, tipo: 'cupom', rotulo: n.nome, src: `${a.tela}/?novo=cupom&janela=1&nfce=${encodeURIComponent(texto)}`, pronto: false, volta: null };
+        pintarNovo();
+        render();
+        return true;
+      }
+      const href = `${a.painel}/novo/cupom`;
+      if (!irNoHA(href)) location.href = href;
+      return true;
+    }
+    if (daConversa) toast('Ligue o InventarIA para lançar notas fiscais.');
+    else contarPedido({ enviando: false, texto, erro: 'Ligue o InventarIA para lançar notas fiscais.' });
+    return true;
+  }
   async function pedirDoPainel(texto) {
     const c = S.ch;
     texto = String(texto || '').trim().slice(0, 2000);
     if (!texto || !S.cheia || !S.e) return;
-    if (ehCupomNfce(texto)) {
-      const a = adApps(S.e).find(x => x.app === 'inventario'), n = a && a.novos.find(x => x.tipo === 'cupom');
-      if (a && n && adPode(a)) {
-        contarPedido(null);
-        if (a.tela) {
-          S.add = null;
-          S.novo = { app: a.app, nome: a.nome, tipo: 'cupom', rotulo: n.nome, src: `${a.tela}/?novo=cupom&janela=1&nfce=${encodeURIComponent(texto)}`, pronto: false, volta: null };
-          pintarNovo();
-          render();
-          return;
-        }
-        const href = `${a.painel}/novo/cupom`;
-        if (!irNoHA(href)) location.href = href;
-        return;
-      }
-      contarPedido({ enviando: false, texto, erro: 'Ligue o InventarIA para lançar notas fiscais.' });
-      return;
-    }
+    if (ehCupomNfce(texto)) { abrirCupomNfce(texto, false); return; }
     if (S.e.ia_on === false) return;
     if (c.enviando) { contarPedido({ enviando: false, erro: 'Espere a resposta chegar.' }); return; }
     c.enviando = true;
@@ -2876,7 +2878,53 @@
     else if (d.painel === 'quadro') passarQuadro(d.bloco, d.passo);
     else if (d.painel === 'lugar') aplicarLugar(d);
     else if (d.painel === 'pedir') pedirDoPainel(d.texto);
+    else if (d.painel === 'nfce' && d.texto) {
+      const t = String(d.texto).trim();
+      if (ehCupomNfce(t)) abrirCupomNfce(t, false);
+    }
   });
+  /* 1.150.0 (o dono: "no modo tela cheia, tem como ao bipar um nfce, independente de onde estiver o foco, ele entender o
+     que foi bipado para abrir a tela da nfce"): captura global de leitor USB/Bluetooth na Tela cheia, mesmo sem campo focado */
+  (() => {
+    let buf = '', ult = 0, fimT = 0;
+    const limpa = () => { buf = ''; ult = 0; clearTimeout(fimT); fimT = 0; };
+    const dispara = () => {
+      const t = buf.trim();
+      limpa();
+      if (S.cheia && !S.novo && S.e && ehCupomNfce(t)) abrirCupomNfce(t, false);
+    };
+    window.addEventListener('keydown', ev => {
+      if (!S.cheia || S.novo || !S.e) { if (buf) limpa(); return; }
+      const el = (ev.composedPath && ev.composedPath()[0]) || ev.target;
+      if (el && el.closest && el.closest('input, textarea, select, [contenteditable]')) { if (buf) limpa(); return; }
+      if (ev.key === 'Shift' || ev.key === 'AltGraph' || ev.key === 'CapsLock' || ev.key === 'Dead') return;
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) { if (buf) limpa(); return; }
+      const agora = Date.now();
+      if (buf && agora - ult > 180) limpa();
+      if (ev.key === 'Enter' || ev.key === 'Tab') {
+        if (buf.length >= 10 && ehCupomNfce(buf)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          dispara();
+          return;
+        }
+        limpa();
+        return;
+      }
+      if (ev.key.length === 1) {
+        buf += ev.key;
+        ult = agora;
+        if (buf.length > 500) { limpa(); return; }
+        if (buf.length >= 8 && (/^https?:/i.test(buf) || /^\d{8,}$/.test(buf))) {
+          if (ev.key === ' ' || ev.key === '/') ev.preventDefault();
+        }
+        clearTimeout(fimT);
+        if (buf.length >= 44) fimT = setTimeout(dispara, 260);
+      } else {
+        limpa();
+      }
+    }, true);
+  })();
   /* 1.3.0: na Tela cheia, a Conversa começa recolhida (uma faixa fina à direita, com o botão de abrir) e o painel fica com
      quase a tela toda; aberta, recolhe sozinha depois de 5 minutos sem uso, ou no Recolher. Fixada (o alfinete, guardado
      no aparelho), fica aberta e nunca recolhe. */
@@ -4000,6 +4048,12 @@
     const c = S.ch;
     texto = String(texto == null ? c.texto : texto).trim();
     if ((!texto && !c.anexos.length) || c.enviando) return;
+    if (S.cheia && !c.anexos.length && ehCupomNfce(texto)) {
+      c.texto = '';
+      render();
+      abrirCupomNfce(texto, true);
+      return;
+    }
     const anexos = c.anexos;
     c.enviando = true;
     for (const a of anexos) if (!a.mini) a.mini = await miniatura(a.b64);

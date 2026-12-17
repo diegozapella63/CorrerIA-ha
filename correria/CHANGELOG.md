@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.150.0
+
+- **Tela cheia (bipar NF-e / NFC-e de qualquer lugar)**: agora basta bipar o QR Code ou a chave de 44 dígitos no modo **Tela cheia**, independente de onde esteja o foco na tela (agenda, relógio, cartões, *Pedir algo…* ou *Conversar*), para abrir direto a janela de **Nota fiscal** do InventarIA já carregando a nota.
+
 ## 1.149.1
 
 - **Padrão de faixa de alerta (`PADROES.md`)**: atualizado o aviso do topo (`.aviso-topo`) e incluídas as classes de faixa de alerta e alerta retrátil da família.
