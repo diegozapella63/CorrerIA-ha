@@ -1,0 +1,323 @@
+"""1.145.0: leitura de cupom fiscal (NFC-e / NF-e) pelo Chrome virtual (CDP local) ou XML/HTML e envio ao InventarIA."""
+import base64
+import hashlib
+import http.client
+from http.server import ThreadingHTTPServer
+import json
+import os
+import socket
+import struct
+import threading
+import unittest
+from unittest import mock
+
+from tests.base import importar_servidor
+S = importar_servidor()
+import chrome  # noqa: E402
+import nfce  # noqa: E402
+
+
+HTML_EXEMPLO = """<!DOCTYPE html><html><head><title>Consulta Pública de NFCe</title></head><body>
+<div class="txtCenter">
+  <div id="u20" class="txtTopo">MERCADO EXEMPLO LTDA</div>
+  <div class="text">CNPJ: 12.345.678/0001-90</div>
+</div>
+<table id="tabResult">
+  <tr id="Item + 1">
+    <td><span class="txtTit">CAFE TORRADO 500G</span><span class="RCod">(Código: 1001)</span>
+      <br><span class="Rqtd"><strong>Qtde.:</strong>1</span><span class="RUN"><strong>UN: </strong>UN</span>
+      <span class="RvlUnit"><strong>Vl. Unit.:</strong> 24,50</span></td>
+    <td><span class="valor">24,50</span></td>
+  </tr>
+  <tr id="Item + 2">
+    <td><span class="txtTit">CAFE TORRADO 500G</span><span class="RCod">(Código: 1001)</span>
+      <br><span class="Rqtd"><strong>Qtde.:</strong>1</span><span class="RUN"><strong>UN: </strong>UN</span>
+      <span class="RvlUnit"><strong>Vl. Unit.:</strong> 24,50</span></td>
+    <td><span class="valor">24,50</span></td>
+  </tr>
+  <tr id="Item + 3">
+    <td><span class="txtTit">BATATA INGLESA KG</span><span class="RCod">(Código: 2002)</span>
+      <br><span class="Rqtd"><strong>Qtde.:</strong>1,25</span><span class="RUN"><strong>UN: </strong>KG</span>
+      <span class="RvlUnit"><strong>Vl. Unit.:</strong> 6,00</span></td>
+    <td><span class="valor">7,50</span></td>
+  </tr>
+  <tr id="Item + 4">
+    <td><span class="txtTit">JARRA DE VIDRO 1L</span><span class="RCod">(Código: 3003)</span>
+      <br><span class="Rqtd"><strong>Qtde.:</strong>1</span><span class="RUN"><strong>UN: </strong>UN</span>
+      <span class="RvlUnit"><strong>Vl. Unit.:</strong> 32,90</span></td>
+    <td><span class="valor">32,90</span></td>
+  </tr>
+</table>
+<div id="totalNota">
+  <div id="linhaTotal" class="linhaShade"><label>Valor a pagar R$:</label><span class="totalNumb txtMax">89,40</span></div>
+</div>
+<div id="infos">
+  <li><strong>Número: </strong>12345<strong> Série: </strong>2<strong> Emissão: </strong>15/12/2026 10:15:00</li>
+  <li><span class="chave">4226 1212 3456 7800 0190 6500 2000 0123 4510 0012 3456</span></li>
+</div>
+</body></html>"""
+
+XML_EXEMPLO = """<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe><infNFe Id="NFe42261212345678000190650020000123451000123456" versao="4.00">
+    <ide><nNF>12345</nNF><serie>2</serie><dhEmi>2026-12-15T10:15:00-03:00</dhEmi></ide>
+    <emit><CNPJ>12345678000190</CNPJ><xNome>LOJA EXEMPLO LTDA</xNome><xFant>Loja Exemplo</xFant></emit>
+    <det nItem="1"><prod><cProd>10</cProd><cEAN>7890000000011</cEAN><xProd>DETERGENTE NEUTRO 500ML</xProd><uCom>UN</uCom><qCom>3</qCom><vUnCom>2.50</vUnCom><vProd>7.50</vProd></prod></det>
+    <det nItem="2"><prod><cProd>20</cProd><cEAN>SEM GTIN</cEAN><xProd>PANO DE PRATO ALGODAO</xProd><uCom>UN</uCom><qCom>2</qCom><vUnCom>9.00</vUnCom><vProd>18.00</vProd></prod></det>
+    <total><ICMSTot><vNF>25.50</vNF></ICMSTot></total>
+  </infNFe></NFe>
+</nfeProc>"""
+
+
+class _CdpFalso:
+    """Servidor HTTP + WebSocket RFC 6455 local simulando o --remote-debugging-port do Chrome."""
+
+    def __init__(self, html=HTML_EXEMPLO, url="https://sat.sef.sc.gov.br/nfce/consulta?p=4226"):
+        self.html = html
+        self.url = url
+        self.abertas = []
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(8)
+        self.porta = self.srv.getsockname()[1]
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def fechar(self):
+        self.srv.close()
+
+    def _loop(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._atender, args=(c,), daemon=True).start()
+
+    def _ws_enviar_srv(self, c, dados):
+        n = len(dados)
+        if n < 126:
+            cab = bytes([0x81, n])
+        elif n < 65536:
+            cab = struct.pack("!BBH", 0x81, 126, n)
+        else:
+            cab = struct.pack("!BBQ", 0x81, 127, n)
+        c.sendall(cab + dados)
+
+    def _atender(self, c):
+        with c:
+            dados = b""
+            while b"\r\n\r\n" not in dados:
+                d = c.recv(4096)
+                if not d:
+                    return
+                dados += d
+            cab_b, _, resto = dados.partition(b"\r\n\r\n")
+            linhas = cab_b.decode("latin-1").split("\r\n")
+            metodo, caminho, _ = linhas[0].split(" ", 2)
+            h = {k.strip().lower(): v.strip() for k, _, v in (x.partition(":") for x in linhas[1:])}
+            if caminho.startswith("/devtools/page/"):
+                chave = h["sec-websocket-key"]
+                aceite = base64.b64encode(hashlib.sha1((chave + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+                c.sendall(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {aceite}\r\n\r\n".encode())
+                buf = bytearray(resto)
+                msg = json.loads(chrome._ws_ler_mensagem(c, buf).decode("utf-8"))
+                m = msg.get("method")
+                if m == "Runtime.evaluate":
+                    resp = {"id": msg["id"], "result": {"result": {"type": "object", "value": {"url": self.url, "title": "NFC-e", "html": self.html}}}}
+                else:
+                    if m == "Page.navigate":
+                        self.url = (msg.get("params") or {}).get("url") or self.url
+                        self.abertas.append(self.url)
+                    resp = {"id": msg["id"], "result": {}}
+                self._ws_enviar_srv(c, json.dumps(resp).encode("utf-8"))
+                return
+            if caminho == "/json/list":
+                corpo = json.dumps([
+                    {"id": "yt1", "type": "page", "title": "YouTube", "url": "https://www.youtube.com/", "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/page/yt1"},
+                    {"id": "nf1", "type": "page", "title": "NFCe", "url": self.url, "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/page/nf1"},
+                ]).encode()
+            elif caminho.startswith("/json/new?"):
+                u = chrome.urllib.parse.unquote(caminho.split("?", 1)[1])
+                self.url = u
+                self.abertas.append(u)
+                corpo = json.dumps({"id": "nf2", "type": "page", "url": u, "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.porta}/devtools/page/nf2"}).encode()
+            else:
+                corpo = b"[]"
+            c.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(corpo)}\r\nConnection: close\r\n\r\n".encode() + corpo)
+
+
+class TestNfceParser(unittest.TestCase):
+    def test_normalizar_url_e_chave(self):
+        r = nfce.normalizar_destino("https://sat.sef.sc.gov.br/nfce/consulta?p=42261212345678000190650020000123451000123456|2|1|1|ABC")
+        self.assertTrue(r["url"].startswith("https://sat.sef.sc.gov.br/"))
+        self.assertEqual(len(r["chave"]), 44)
+        self.assertTrue(nfce.eh_url_nota(r["url"]))
+
+        # chave de 44 dígitos SC (modelo 65) e NF-e (modelo 55)
+        r_sc = nfce.normalizar_destino("4226 1212 3456 7800 0190 6500 2000 0123 4510 0012 3456")
+        self.assertEqual(r_sc["url"], "https://sat.sef.sc.gov.br/nfce/consulta")
+        r_nfe = nfce.normalizar_destino("42261212345678000190550020000123451000123456")
+        self.assertEqual(r_nfe["url"], nfce.PORTAL_NFE_NACIONAL)
+
+        # rejeita esquemas perigosos e IPs privados
+        for ruim in ("", "file:///etc/passwd", "javascript:alert(1)", "http://127.0.0.1/x", "http://192.168.1.1/nota", "texto solto"):
+            with self.assertRaises(ValueError):
+                nfce.normalizar_destino(ruim)
+
+    def test_parse_html_agrupa_e_sugere_destino(self):
+        nota = nfce.parse_conteudo(HTML_EXEMPLO)
+        self.assertEqual(nota["origem"], "html")
+        self.assertEqual(nota["emitente"], "Mercado Exemplo Ltda")
+        self.assertEqual(nota["cnpj"], "12.345.678/0001-90")
+        self.assertEqual(nota["data"], "15/12/2026")
+        self.assertEqual(nota["total"], 89.40)
+        self.assertEqual(len(nota["chave"]), 44)
+        # duas linhas iguais de CAFE (1001, UN) viram 1 linha com qtd=2 e total=49,00
+        self.assertEqual(len(nota["itens"]), 3)
+        cafe, batata, jarra = nota["itens"]
+        self.assertEqual((cafe["qtd"], cafe["preco_total"], cafe["destino"]), (2, 49.0, "consumivel"))
+        self.assertEqual((batata["qtd"], batata["un"], batata["preco_unit"], batata["preco_total"]), (1.25, "KG", 6.0, 7.5))
+        self.assertEqual((jarra["destino"], jarra["preco_total"]), ("item", 32.9))
+
+        # página ainda no CAPTCHA orienta o usuário
+        with self.assertRaisesRegex(ValueError, "verificação da SEFAZ"):
+            nfce.parse_html("<html><body><p>Marque Não sou um robô (reCAPTCHA)</p></body></html>")
+
+    def test_parse_xml_e_bloqueio_xxe(self):
+        nota = nfce.parse_conteudo(XML_EXEMPLO)
+        self.assertEqual(nota["origem"], "xml")
+        self.assertEqual(nota["emitente"], "Loja Exemplo")
+        self.assertEqual(nota["data"], "15/12/2026")
+        self.assertEqual(nota["total"], 25.50)
+        self.assertEqual(len(nota["itens"]), 2)
+        self.assertEqual(nota["itens"][0]["destino"], "consumivel")
+        self.assertEqual(nota["itens"][1]["destino"], "item")
+        with self.assertRaisesRegex(ValueError, "declarações externas"):
+            nfce.parse_xml("<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]><nfeProc/>")
+
+
+class TestChromeCdpEServer(unittest.TestCase):
+    def test_cdp_abrir_e_ler_html_e_enviar_para_inventario(self):
+        cdp = _CdpFalso()
+        self.addCleanup(cdp.fechar)
+
+        class _Proc:
+            def poll(self):
+                return None
+
+        c = chrome.Chrome(S.DATA_DIR, lambda *a: None, ligado=lambda: True, disponivel=True, cdp_porta=cdp.porta)
+        c.proc, c.pronto = _Proc(), True
+
+        ab = c.abrir_url("https://sat.sef.sc.gov.br/nfce/consulta?p=42261212345678000190650020000123451000123456")
+        self.assertTrue(ab["ok"])
+        self.assertEqual(len(cdp.abertas), 1)
+
+        lido = c.ler_html(escolher=nfce.eh_url_nota)
+        self.assertIn("MERCADO EXEMPLO LTDA", lido["html"])
+        self.assertIn("sat.sef.sc.gov.br", lido["url"])
+
+        # bloqueia CDP fora de 127.0.0.1
+        with self.assertRaises(ValueError):
+            chrome._cdp_comando("ws://192.168.1.50:9222/devtools/page/1", "Runtime.evaluate")
+
+        # testa nfce_ler e nfce_enviar no servidor
+        chamadas = []
+        f_fake = {"id": "inventario_cadastrar_itens", "app": {"app": "inventario"}, "nome": "cadastrar_itens"}
+        with mock.patch.object(S, "CHROME", c), \
+             mock.patch.object(S.FERR, "achar", return_value=f_fake), \
+             mock.patch.object(S.FERR, "usar", side_effect=lambda f, args, p, cl: (chamadas.append(args), ("Cadastrados.", False))[1]):
+            res_ler = S.nfce_ler({})
+            self.assertEqual(len(res_ler["nota"]["itens"]), 3)
+
+            res_env = S.nfce_enviar({
+                "emitente": "Mercado Exemplo",
+                "data": "15/12/2026",
+                "comodo": "Cozinha",
+                "itens": [
+                    {"nome": "Café torrado 500G", "qtd": 2, "un": "UN", "valor": 49.0, "destino": "consumivel"},
+                    {"nome": "Jarra de vidro 1L", "qtd": 1, "un": "UN", "valor": 32.9, "destino": "item"},
+                ],
+            })
+            self.assertTrue(res_env["ok"])
+            self.assertEqual((res_env["consumiveis"], res_env["itens"]), (1, 1))
+            self.assertEqual(chamadas[0]["comodo"], "Consumíveis")
+            self.assertNotIn("valor", chamadas[0]["itens"][0])  # consumíveis não aceitam valor no InventarIA
+            self.assertEqual(chamadas[1]["comodo"], "Cozinha")
+            self.assertEqual(chamadas[1]["itens"][0]["valor"], 32.9)
+
+    def test_rotas_http_nfce(self):
+        cdp = _CdpFalso()
+        self.addCleanup(cdp.fechar)
+
+        class _Proc:
+            def poll(self):
+                return None
+
+        c = chrome.Chrome(S.DATA_DIR, lambda *a: None, ligado=lambda: True, disponivel=True, cdp_porta=cdp.porta)
+        c.proc, c.pronto = _Proc(), True
+
+        chamadas = []
+        f_cad = {"id": "inventario_cadastrar_itens", "app": {"app": "inventario"}, "nome": "cadastrar_itens"}
+        f_com = {"id": "inventario_listar_comodos", "app": {"app": "inventario"}, "nome": "listar_comodos"}
+
+        def _achar(fid):
+            return {"inventario_cadastrar_itens": f_cad, "inventario_listar_comodos": f_com}.get(fid)
+
+        def _usar(f, args, p, cl):
+            if f["id"] == "inventario_listar_comodos":
+                return ("Cômodos: Cozinha, Sala, Consumíveis.", False)
+            chamadas.append(args)
+            return ("Cadastrados.", False)
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Tela)
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        porta = srv.server_address[1]
+
+        def j(metodo, caminho, corpo=None):
+            h = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+            h.request(metodo, caminho, body=json.dumps(corpo).encode() if corpo is not None else None,
+                      headers={"Content-Type": "application/json"})
+            r = h.getresponse()
+            out = (r.status, json.loads(r.read()))
+            h.close()
+            return out
+
+        with mock.patch.object(S, "CHROME", c), \
+             mock.patch.object(S.FERR, "achar", side_effect=_achar), \
+             mock.patch.object(S.FERR, "usar", side_effect=_usar), \
+             mock.patch.object(S.rondas, "_resumo_inventario", return_value={"comodos": [{"nome": "Cozinha"}, {"nome": "Sala"}], "opcoes": {"consumiveis": True}}):
+            st, dest = j("GET", "/api/nfce/destinos")
+            self.assertEqual(st, 200)
+            self.assertTrue(dest["inventario"]["ligado"])
+            self.assertIn("Cozinha", dest["inventario"]["comodos"])
+
+            st, ab = j("POST", "/api/nfce/abrir", {"url": "42261212345678000190650020000123451000123456"})
+            self.assertEqual((st, ab["aguardando"]), (200, False))
+            self.assertEqual(ab["url"], "https://sat.sef.sc.gov.br/nfce/consulta")
+
+            st, lido_chrome = j("POST", "/api/nfce/ler", {})
+            self.assertEqual((st, len(lido_chrome["nota"]["itens"])), (200, 3))
+
+            st, lido_xml = j("POST", "/api/nfce/ler", {"conteudo": XML_EXEMPLO})
+            self.assertEqual((st, lido_xml["nota"]["origem"], len(lido_xml["nota"]["itens"])), (200, "xml", 2))
+
+            st, env = j("POST", "/api/nfce/enviar", {
+                "emitente": "Loja Exemplo",
+                "data": "15/12/2026",
+                "comodo": "Cozinha",
+                "itens": [{"nome": "Detergente neutro 500ML", "qtd": 3, "un": "UN", "valor": 7.5, "destino": "consumivel"}],
+            })
+            self.assertEqual((st, env["ok"], env["consumiveis"]), (200, True, 1))
+            self.assertEqual(len(chamadas), 1)
+            self.assertEqual(chamadas[0]["comodo"], "Consumíveis")
+
+            st, err = j("POST", "/api/nfce/abrir", {"url": "http://127.0.0.1/interno"})
+            self.assertEqual(st, 400)
+            self.assertIn("erro", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

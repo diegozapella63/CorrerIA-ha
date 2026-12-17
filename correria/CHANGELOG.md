@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.145.0
+
+- **Cupom fiscal (NFC-e / NF-e) pelo Chrome virtual**: novo fluxo em **Mais › Cupom fiscal (NFC-e)**, **+ Adicionar › CorrerIA** e no cabeçalho do **Chrome virtual** na Tela cheia. Leia o QR Code pela câmera, cole o link da SEFAZ (ou a chave de 44 dígitos) para abrir direto no Chrome virtual, resolva a verificação da SEFAZ na sua frente e toque em **Ler cupom aberto** (ou importe um arquivo XML/HTML). Confira os itens, marque o que vai para **Consumíveis** ou **Itens da casa** (escolhendo o cômodo) e envie direto para o **InventarIA**.
+
 ## 1.144.0
 
 - **Quadro Cotas das integrações**: novo quadro pronto que reúne em barras quanto da cota gratuita das APIs de todos os apps (YouTube, SerpApi, Brave Search, AirLabs, Google Books, brapi.dev…) já foi usado, destacando em vermelho o que passou de 80%.

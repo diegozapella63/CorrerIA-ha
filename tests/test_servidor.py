@@ -1756,10 +1756,10 @@ class TestMcpHttp(Base):
         st, r = self.mcp(tok, "tools/list")
         # 1.121.0: as Rondas e os Quadros começam desligados: as ferramentas deles só aparecem com a chave ligada
         self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_lembrancas", "correria_esquecer", "correria_opcoes", "correria_mudar_opcoes", "correria_fazer_backup",
-                                                                  "correria_indicadores_da_casa"])  # 1.124.0
+                                                                  "correria_indicadores_da_casa", "correria_cotas"])  # 1.143.0
         S.salvar_config({"rondas_on": True, "quadros_on": True})
         st, r = self.mcp(tok, "tools/list")
-        self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_rondas", "correria_lembrancas", "correria_esquecer", "correria_quadro", "correria_mudar_quadro", "correria_opcoes", "correria_mudar_opcoes", "correria_etapas_prontas", "correria_ver_ronda", "correria_editar_ronda", "correria_fazer_backup", "correria_indicadores_da_casa"])  # 1.124.0
+        self.assertEqual([t["name"] for t in r["result"]["tools"]], ["gerencia_resumo", "gerencia_lancar", "gerencia_apagar", "correria_rondas", "correria_lembrancas", "correria_esquecer", "correria_quadro", "correria_mudar_quadro", "correria_opcoes", "correria_mudar_opcoes", "correria_etapas_prontas", "correria_ver_ronda", "correria_editar_ronda", "correria_fazer_backup", "correria_indicadores_da_casa", "correria_cotas"])  # 1.143.0
         st, r = self.mcp(tok, "tools/call", {"name": "gerencia_lancar", "arguments": {"descricao": "Feira", "valor": 12}})
         self.assertEqual(r["result"]["isError"], False)
         self.assertEqual((self.app.feitos[-1]["pessoa"]["nome"], self.app.feitos[-1]["cliente"]), ("Ana", "Claude"))

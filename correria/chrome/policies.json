@@ -9,7 +9,7 @@
   "DefaultBrowserSettingEnabled": false,
   "MetricsReportingEnabled": false,
   "DefaultNotificationsSetting": 2,
-  "DeveloperToolsAvailability": 2,
+  "DeveloperToolsAvailability": 1,
   "DownloadRestrictions": 3,
   "AllowFileSelectionDialogs": false,
   "PromptForDownloadLocation": false,

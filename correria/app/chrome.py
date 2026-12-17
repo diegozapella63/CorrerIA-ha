@@ -12,7 +12,9 @@ nome novo por vez, com a senha de usuário) e volta para ./?token=…, que o cli
 porta só (`PORTA_WEBRTC`, UDP e TCP, o mux do neko), com o endereço do servidor na rede de casa (o /network/info do
 Supervisor). As senhas do neko são aleatórias, em /data (600), e nunca aparecem. O perfil do Chrome (o login do Google, que
 a pessoa digita lá dentro) fica em /data/chrome (700). Só biblioteca padrão."""
+import base64
 import glob
+import hashlib
 import json
 import math
 import os
@@ -20,13 +22,16 @@ import re
 import secrets
 import shlex
 import socket
+import struct
 import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 NEKO = ("127.0.0.1", 48080)
+CDP_PORTA = 9222       # 1.145.0: CDP só em 127.0.0.1, para abrir link do cupom e ler a página aberta pelo usuário
 PORTA_WEBRTC = 52000   # a mesma no config.yaml (52000/udp e 52000/tcp): não mude a porta do lado do servidor
 MINUTOS = 20           # sem ninguém vendo, desliga
 ESPERA_PRONTO = 120    # segundos para o neko responder depois de ligar
@@ -100,13 +105,15 @@ def tem_vaapi(rodar=subprocess.run, achar=glob.glob):
     return ""
 
 
-def conf_chrome(perfil):
+def conf_chrome(perfil, cdp_porta=CDP_PORTA):
     """O programa do Chrome (e do openbox) no supervisord do neko: o perfil em /data/chrome, sem o sandbox (no contêiner),
-    sem o /dev/shm (pequeno), o YouTube na abertura."""
+    sem o /dev/shm (pequeno), o YouTube na abertura e CDP local em 127.0.0.1 para abrir e ler a aba de cupom fiscal."""
     args = ["/usr/bin/google-chrome", "--no-sandbox", "--disable-dev-shm-usage", "--window-position=0,0",
             "--display=%(ENV_DISPLAY)s", f"--user-data-dir={perfil}", "--no-first-run", "--no-default-browser-check",
             "--start-maximized", "--disable-gpu", "--disable-software-rasterizer", "--autoplay-policy=no-user-gesture-required",
-            "--password-store=basic", "--lang=pt-BR", PAGINA]
+            "--password-store=basic", "--lang=pt-BR",
+            f"--remote-debugging-port={cdp_porta}", "--remote-debugging-address=127.0.0.1", "--remote-allow-origins=*",
+            PAGINA]
     cmd = " ".join(shlex.quote(a) if " " in a else a for a in args)
     return f"""[program:google-chrome]
 environment=HOME="/home/%(ENV_USER)s",USER="%(ENV_USER)s",DISPLAY="%(ENV_DISPLAY)s"
@@ -136,13 +143,14 @@ redirect_stderr=true
 class Chrome:
     def __init__(self, data_dir, log, supervisor="http://supervisor", token="", ligado=None, disponivel=None, abrir=None,
                  vaapi=None, agora=time.time, neko=NEKO, conf=CONF, chrome_conf=CHROME_CONF, minutos=MINUTOS, verificar=30,
-                 preparar_perfil=None, dormir=time.sleep):
+                 preparar_perfil=None, dormir=time.sleep, cdp_porta=CDP_PORTA):
         self.data, self.log, self.sup, self.token = data_dir, log, supervisor, token
         self.ligado = ligado or (lambda: False)       # a opção «Chrome virtual» (o chrome_on do config)
         self._disp = disponivel                       # None: o neko e o supervisord na imagem (só no amd64)
         self.abrir = abrir or subprocess.Popen        # liga o supervisord (os testes trocam)
         self.vaapi = vaapi if vaapi is not None else tem_vaapi
         self.agora, self.neko, self.conf, self.chrome_conf = agora, neko, conf, chrome_conf
+        self.cdp_porta = cdp_porta
         self.minutos, self.verificar, self.dormir = minutos, verificar, dormir
         self.preparar_perfil = preparar_perfil or self._perfil
         self.proc = None
@@ -277,7 +285,7 @@ class Chrome:
             perfil = os.path.join(self.data, "chrome")
             self.preparar_perfil(perfil, vaapi_dev)
             with open(self.chrome_conf, "w", encoding="utf-8") as f:
-                f.write(conf_chrome(perfil))
+                f.write(conf_chrome(perfil, self.cdp_porta))
             env = dict(os.environ, **self.ambiente(ip, vaapi_dev))
             self.log(f"Chrome virtual: codificação: {'Intel (VAAPI, ' + vaapi_dev + ')' if vaapi_dev else 'processador'}; "
                      f"WebRTC na porta {PORTA_WEBRTC}{' (' + ip + ')' if ip else ' (sem o endereço da casa)'}; desliga depois de {self.minutos} min sem ninguém")
@@ -428,6 +436,83 @@ class Chrome:
             raise ValueError(f"o neko respondeu {st}")
         return str(json.loads(corpo).get("token") or "")
 
+    # ---- 1.145.0: controle local do Chrome virtual (CDP em 127.0.0.1) para abrir e ler a aba do cupom fiscal
+    def _cdp_http(self, metodo, caminho, timeout=8):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.cdp_porta}{caminho}", method=metodo)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read(4_000_000).decode("utf-8", "replace") or "null")
+
+    def abas(self):
+        """Lista as abas (type == 'page') abertas no Chrome virtual via CDP local."""
+        if not (self.rodando() and self.pronto):
+            raise ValueError("O Chrome virtual ainda não está pronto.")
+        try:
+            lista = self._cdp_http("GET", "/json/list")
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise ValueError("Não consegui falar com o navegador do Chrome virtual agora.") from e
+        if not isinstance(lista, list):
+            return []
+        return [a for a in lista if isinstance(a, dict) and a.get("type") == "page" and a.get("webSocketDebuggerUrl")]
+
+    def abrir_url(self, url):
+        """Abre um endereço http(s) em uma nova aba do Chrome virtual (ou traz a aba existente para frente)."""
+        u = str(url or "").strip()
+        if not u.startswith(("http://", "https://")):
+            raise ValueError("Endereço inválido.")
+        self.tocar()
+        abas = self.abas()
+        # se já houver uma aba aberta exatamente com a mesma URL, só traz para frente
+        for a in abas:
+            if str(a.get("url") or "") == u:
+                try:
+                    _cdp_comando(a["webSocketDebuggerUrl"], "Page.bringToFront")
+                except OSError:
+                    pass
+                return {"ok": True, "url": u, "aba": a.get("id") or ""}
+        # cria nova aba via PUT /json/new?<url> (Chrome 111+); fallback via Page.navigate na primeira aba
+        try:
+            nova = self._cdp_http("PUT", "/json/new?" + urllib.parse.quote(u, safe=""))
+            if isinstance(nova, dict) and nova.get("webSocketDebuggerUrl"):
+                try:
+                    _cdp_comando(nova["webSocketDebuggerUrl"], "Page.bringToFront")
+                except OSError:
+                    pass
+                return {"ok": True, "url": u, "aba": nova.get("id") or ""}
+        except (urllib.error.URLError, OSError, ValueError):
+            pass
+        if not abas:
+            raise ValueError("Nenhuma aba aberta no Chrome virtual.")
+        _cdp_comando(abas[0]["webSocketDebuggerUrl"], "Page.navigate", {"url": u})
+        _cdp_comando(abas[0]["webSocketDebuggerUrl"], "Page.bringToFront")
+        return {"ok": True, "url": u, "aba": abas[0].get("id") or ""}
+
+    def ler_html(self, url_preferida="", escolher=None):
+        """Lê o HTML renderizado da aba de cupom fiscal aberta no Chrome virtual (incluindo iframes da mesma origem)."""
+        self.tocar()
+        abas = self.abas()
+        if not abas:
+            raise ValueError("Nenhuma aba aberta no Chrome virtual.")
+        alvo = None
+        host_pref = urllib.parse.urlparse(str(url_preferida or "")).hostname or ""
+        if host_pref:
+            alvo = next((a for a in abas if urllib.parse.urlparse(str(a.get("url") or "")).hostname == host_pref), None)
+        if alvo is None and callable(escolher):
+            alvo = next((a for a in abas if escolher(str(a.get("url") or ""))), None)
+        if alvo is None:
+            alvo = next((a for a in abas if not str(a.get("url") or "").startswith("https://www.youtube.com")), abas[0])
+        expr = (
+            "(function(){var hs=[document.documentElement?document.documentElement.outerHTML:''];"
+            "try{var fs=document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++){"
+            "try{var d=fs[i].contentDocument;if(d&&d.documentElement)hs.push(d.documentElement.outerHTML);}catch(e){}"
+            "}}catch(e){}"
+            "return {url:location.href||'',title:document.title||'',html:hs.join('\\n')};})()"
+        )
+        res = _cdp_comando(alvo["webSocketDebuggerUrl"], "Runtime.evaluate", {"expression": expr, "returnByValue": True})
+        val = ((res or {}).get("result") or {}).get("value")
+        if not isinstance(val, dict):
+            raise ValueError("Não consegui ler o conteúdo da aba aberta no Chrome virtual.")
+        return {"url": str(val.get("url") or alvo.get("url") or ""), "titulo": str(val.get("title") or alvo.get("title") or ""), "html": str(val.get("html") or "")}
+
     def encaminhar(self, h, prefixo="/chrome"):
         """O pedido da tela (h: o BaseHTTPRequestHandler do servidor da tela) para o neko, sem o prefixo; o WebSocket fica
         aberto nos dois sentidos. A conexão fecha no fim (uma por pedido)."""
@@ -524,3 +609,98 @@ def _canos(h, neko):
         except OSError:
             pass
         t.join()
+
+
+def _ws_enviar(sock, opcode, dados):
+    cab = bytearray([0x80 | opcode])
+    n = len(dados)
+    if n < 126:
+        cab.append(0x80 | n)
+    elif n < 65536:
+        cab.append(0x80 | 126)
+        cab.extend(struct.pack("!H", n))
+    else:
+        cab.append(0x80 | 127)
+        cab.extend(struct.pack("!Q", n))
+    mask = secrets.token_bytes(4)
+    cab.extend(mask)
+    mascarado = bytes(b ^ mask[i & 3] for i, b in enumerate(dados))
+    sock.sendall(bytes(cab) + mascarado)
+
+
+def _ws_ler_exato(sock, n, buf):
+    while len(buf) < n:
+        pedaco = sock.recv(max(4096, n - len(buf)))
+        if not pedaco:
+            raise OSError("conexão CDP encerrada")
+        buf.extend(pedaco)
+    out = bytes(buf[:n])
+    del buf[:n]
+    return out
+
+
+def _ws_ler_mensagem(sock, buf):
+    partes = []
+    while True:
+        b1, b2 = _ws_ler_exato(sock, 2, buf)
+        fin = bool(b1 & 0x80)
+        op = b1 & 0x0F
+        masked = bool(b2 & 0x80)
+        ln = b2 & 0x7F
+        if ln == 126:
+            ln = struct.unpack("!H", _ws_ler_exato(sock, 2, buf))[0]
+        elif ln == 127:
+            ln = struct.unpack("!Q", _ws_ler_exato(sock, 8, buf))[0]
+        mask = _ws_ler_exato(sock, 4, buf) if masked else b""
+        carga = _ws_ler_exato(sock, ln, buf) if ln else b""
+        if masked:
+            carga = bytes(b ^ mask[i & 3] for i, b in enumerate(carga))
+        if op == 8:
+            raise OSError("conexão CDP fechada pelo navegador")
+        if op == 9:
+            _ws_enviar(sock, 10, carga)
+            continue
+        if op == 10:
+            continue
+        partes.append(carga)
+        if fin:
+            return b"".join(partes)
+
+
+def _cdp_comando(ws_url, metodo, params=None, timeout=12):
+    """Envia um comando CDP via WebSocket estritamente local (127.0.0.1) e devolve o campo 'result'."""
+    p = urllib.parse.urlparse(str(ws_url or ""))
+    if p.scheme != "ws" or p.hostname not in ("127.0.0.1", "localhost") or not p.port:
+        raise ValueError("Endereço CDP inválido.")
+    caminho = p.path + (f"?{p.query}" if p.query else "")
+    chave = base64.b64encode(secrets.token_bytes(16)).decode("ascii")
+    esperado = base64.b64encode(hashlib.sha1((chave + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")).digest()).decode("ascii")
+    with socket.create_connection((p.hostname, p.port), timeout=timeout) as sock:
+        sock.settimeout(timeout)
+        req = (f"GET {caminho or '/'} HTTP/1.1\r\nHost: {p.hostname}:{p.port}\r\nUpgrade: websocket\r\n"
+               f"Connection: Upgrade\r\nSec-WebSocket-Key: {chave}\r\nSec-WebSocket-Version: 13\r\n\r\n")
+        sock.sendall(req.encode("ascii"))
+        buf = bytearray()
+        while b"\r\n\r\n" not in buf:
+            d = sock.recv(4096)
+            if not d:
+                raise OSError("sem resposta no handshake CDP")
+            buf.extend(d)
+        idx = buf.index(b"\r\n\r\n")
+        cab = bytes(buf[:idx]).decode("latin-1")
+        del buf[:idx + 4]
+        if " 101 " not in cab.splitlines()[0] or esperado not in cab:
+            raise ValueError("handshake CDP recusado pelo navegador.")
+        payload = json.dumps({"id": 1, "method": metodo, "params": params or {}}).encode("utf-8")
+        _ws_enviar(sock, 1, payload)
+        for _ in range(40):
+            bruto = _ws_ler_mensagem(sock, buf)
+            try:
+                msg = json.loads(bruto.decode("utf-8", "replace"))
+            except ValueError:
+                continue
+            if isinstance(msg, dict) and msg.get("id") == 1:
+                if "error" in msg:
+                    raise ValueError(str((msg["error"] or {}).get("message") or "erro no comando do navegador"))
+                return msg.get("result")
+        raise ValueError("o navegador demorou demais para responder.")

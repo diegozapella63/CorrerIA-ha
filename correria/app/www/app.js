@@ -142,6 +142,8 @@
     car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
     'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
     plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+    receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+    qr: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/>',
     relatorio: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
   };
   IC['shopping-cart'] = IC.cart;
@@ -676,9 +678,9 @@
     // todos os apps"): com a barra lateral à vista (lateral(), que o DESK desenha de novo), os Gráficos ficam só nela. 1.73.0 (o
     // dono: "renomear para minhas rondas, e acho que você tirou da tela mais a aba rondas, que é onde configura as rondas"): a
     // linha da barra lateral é a escolha da ronda (Roteiros; 1.137.1, antes Minhas rondas); as Rondas do Mais (a configuração) ficam também no computador
-    const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e);
+    const lado = lateral(), comIA = iaOn(S.e), rondas = S.e && S.e.apps.length && rondasOn(S.e), nfceOk = !!(S.e && S.e.chrome && S.e.chrome.ligado);
     return `${topoTela('Mais', lado ? '' : comIA ? 'Conversa' : 'Gráficos')}
-      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
+      <section class="card linha-card mais-menu">${comIA && !lado ? linha('tela-agora', 'chart', 'Gráficos', 'Os apps, o tempo, a energia e os sensores.') : ''}${rondas ? linha('tela-rondas', 'ronda', 'Rondas', 'Os roteiros pelos apps e o aviso de cada um.') : ''}${rondas && !lado ? linha('tela-relatorio', 'relatorio', 'Relatório', 'Histórico das rondas, atrasos e PDF.') : ''}${quadrosOn(S.e) ? linha('tela-quadros', 'gauge', 'Quadros', 'Os sensores, o tempo e o placar dos Gráficos.') : ''}${nfceOk ? linha('nfce-abrir', 'receipt', 'Cupom fiscal (NFC-e)', 'Abra a nota no Chrome virtual e leve os itens ao InventarIA.') : ''}${linha('opcoes', 'gear', 'Configurações', 'Integrações, WhatsApp, MCP, dados e aparência.')}
         ${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
       <p class="mais-ver"><b>Correr<span class="ia">IA</span></b><small>v${esc((S.e && S.e.versao) || '')} · Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.</small></p>`;  // 1.63.1 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
@@ -2445,6 +2447,7 @@
     const Q = e.quadro, out = [];
     if (Q && Q.disponivel && (Q.listas || []).length < Q.max_listas) out.push({ a: 'qd-nova', nome: 'Quadro', ic: 'gauge' });
     if (rondasOn(e)) out.push({ a: 'rd-editar', nome: 'Ronda', ic: 'ronda' });
+    if (e.chrome && e.chrome.ligado) out.push({ a: 'nfce-abrir', nome: 'Cupom fiscal (NFC-e)', ic: 'receipt' });
     return out;
   }
   const adPode = a => !!(a.ligado && a.novos.length && (a.tela || a.painel));
@@ -2950,6 +2953,7 @@
     const nv = ytNv(), tnv = chrome ? 'Voltar ao player do YouTube' : 'Assistir no Chrome virtual';
     const hCab = `<h2 class="yt-tit">${ic('youtube')}<span>${esc(tit || 'YouTube')}</span></h2>
       ${nv ? `<button type="button" class="bt-icone${chrome ? ' on' : ''}" data-a="yt-modo" data-v="${chrome ? 'embutido' : 'chrome'}" aria-pressed="${chrome}" aria-label="${tnv}" title="${tnv}">${ic('chrome')}</button>` : ''}
+      ${chrome ? `<button type="button" class="bt-icone" data-a="nfce-abrir" data-v="chrome" aria-label="Ler cupom fiscal (NFC-e)" title="Ler cupom fiscal (NFC-e)">${ic('receipt')}</button>` : ''}
       ${!chrome && YT.video ? `<button type="button" class="bt-icone" data-a="yt-outro" aria-label="Outro vídeo" title="Outro vídeo">${ic('busca')}</button>` : ''}
       <button type="button" class="bt-icone${f ? ' on' : ''}" data-a="yt-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>
       ${src ? `<button type="button" class="bt-icone" data-a="yt-amplo" aria-label="Ampliar" title="Ampliar">${ic('maximize')}</button>` : ''}
@@ -3129,6 +3133,320 @@
     if (r.video) Object.assign(YT, { video: r.video, erro: r.video.embutivel === false ? 150 : 0, res: null, msg: '' });
     if (r.video && YT.modo === 'chrome') YT.modo = 'embutido';
     if (!YT.aberto) ytAbrir(); else { ytDesenhar(); ytCarregar(); }
+  }
+
+  /* ---------- 1.145.0: Cupom fiscal (NFC-e / NF-e) pelo Chrome virtual ou XML/HTML ---------- */
+  const NFCE = { aberto: false, passo: 'inicio', url: '', chave: '', erro: '', ocupado: '', destinos: null,
+    nota: null, itens: [], comodo: '', qrAtivo: false, qrStream: null, qrTimer: 0, chromePronto: false, chromeObs: null, resultado: null };
+  const fmtBRL = v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function nfcePararQr() {
+    if (NFCE.qrTimer) { clearInterval(NFCE.qrTimer); NFCE.qrTimer = 0; }
+    if (NFCE.qrStream) { NFCE.qrStream.getTracks().forEach(t => t.stop()); NFCE.qrStream = null; }
+    NFCE.qrAtivo = false;
+  }
+  function nfcePararObs() {
+    if (NFCE.chromeObs) { NFCE.chromeObs.disconnect(); NFCE.chromeObs = null; }
+  }
+  async function nfceAbrir(jaNoChrome) {
+    nfcePararQr(); nfcePararObs();
+    Object.assign(NFCE, { aberto: true, passo: jaNoChrome ? 'chrome' : 'inicio', erro: '', ocupado: '', nota: null, itens: [], resultado: null, chromePronto: false });
+    pintarNfce();
+    try {
+      NFCE.destinos = await fetch('api/nfce/destinos', { cache: 'no-store' }).then(ok);
+      const coms = (NFCE.destinos && NFCE.destinos.inventario && NFCE.destinos.inventario.comodos) || [];
+      if (!NFCE.comodo && coms.length) NFCE.comodo = coms.find(c => /cozinha|despensa/i.test(c)) || coms[0];
+      if (NFCE.destinos && NFCE.destinos.chrome && NFCE.destinos.chrome.pronto) NFCE.chromePronto = true;
+    } catch (err) { NFCE.erro = err.message; }
+    pintarNfce();
+    if (jaNoChrome && !NFCE.chromePronto) nfceLigarChrome();
+  }
+  function nfceFechar() {
+    nfcePararQr(); nfcePararObs();
+    NFCE.aberto = false;
+    const el = $('#nfce-modal');
+    if (el) el.remove();
+  }
+  async function nfceLigarChrome(urlParaAbrir) {
+    NFCE.erro = '';
+    NFCE.ocupado = 'Ligando o Chrome virtual…';
+    NFCE.passo = 'chrome';
+    pintarNfce();
+    try {
+      let r = urlParaAbrir ? await api.post('nfce/abrir', { url: urlParaAbrir }) : await api.post('chrome/ligar');
+      if (urlParaAbrir && r.url) NFCE.url = r.url;
+      if (urlParaAbrir && r.chave) NFCE.chave = r.chave;
+      let st = r.chrome || r;
+      const desde = Date.now();
+      while (NFCE.aberto && NFCE.passo === 'chrome' && !st.pronto) {
+        if (st.erro) throw new Error(st.erro);
+        if (Date.now() - desde > 150000) throw new Error('O Chrome virtual demorou demais para ligar.');
+        await espera(1500);
+        st = await fetch('api/chrome', { cache: 'no-store' }).then(ok);
+      }
+      if (!NFCE.aberto) return;
+      NFCE.chromePronto = true;
+      if (urlParaAbrir && r.aguardando) {
+        NFCE.ocupado = 'Abrindo a página da nota no Chrome virtual…';
+        pintarNfce();
+        await api.post('nfce/abrir', { url: NFCE.url });
+      }
+      NFCE.ocupado = '';
+    } catch (err) {
+      NFCE.ocupado = '';
+      NFCE.erro = err.message || 'Não consegui abrir o Chrome virtual.';
+    }
+    pintarNfce();
+  }
+  async function nfceAbrirLink() {
+    const v = (($('#nfce-url') || {}).value || NFCE.url || '').trim();
+    if (!v) { NFCE.erro = 'Cole o link do QR Code ou a chave de 44 dígitos.'; pintarNfce(); return; }
+    NFCE.url = v;
+    await nfceLigarChrome(v);
+  }
+  async function nfceIniciarQr() {
+    NFCE.erro = '';
+    if (typeof window.BarcodeDetector !== 'function') {
+      NFCE.erro = 'Este navegador não tem leitura direta de QR Code. Aponte a câmera do celular para o QR Code, copie o link e cole aqui — ou importe o XML/HTML.';
+      pintarNfce();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      NFCE.erro = 'A câmera só abre em endereço seguro (https). Cole o link do QR Code ou importe o XML/HTML.';
+      pintarNfce();
+      return;
+    }
+    try {
+      const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+      NFCE.qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      NFCE.qrAtivo = true;
+      pintarNfce();
+      const vid = $('#nfce-qr-vid');
+      if (vid) { vid.srcObject = NFCE.qrStream; vid.play().catch(() => {}); }
+      NFCE.qrTimer = setInterval(async () => {
+        const v = $('#nfce-qr-vid');
+        if (!v || !v.videoWidth || !NFCE.qrAtivo) return;
+        try {
+          const cods = await det.detect(v);
+          const raw = cods && cods[0] && String(cods[0].rawValue || '').trim();
+          if (raw) {
+            try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) { /* ok */ }
+            nfcePararQr();
+            NFCE.url = raw;
+            toast('QR Code lido!');
+            await nfceLigarChrome(raw);
+          }
+        } catch (_) { /* quadro sem código */ }
+      }, 280);
+    } catch (err) {
+      nfcePararQr();
+      NFCE.erro = 'Não consegui abrir a câmera para ler o QR Code. Cole o link abaixo ou importe o XML/HTML.';
+      pintarNfce();
+    }
+  }
+  async function nfceLerArquivo(arq) {
+    if (!arq) return;
+    NFCE.erro = '';
+    NFCE.ocupado = 'Lendo o arquivo da nota…';
+    pintarNfce();
+    try {
+      const txt = await arq.text();
+      const r = await api.post('nfce/ler', { conteudo: txt, url: NFCE.url });
+      nfceAplicarNota(r.nota);
+    } catch (err) {
+      NFCE.ocupado = '';
+      NFCE.erro = err.message;
+      pintarNfce();
+    }
+  }
+  async function nfceLerChrome() {
+    NFCE.erro = '';
+    NFCE.ocupado = 'Lendo os itens do cupom aberto no Chrome virtual…';
+    pintarNfce();
+    try {
+      const r = await api.post('nfce/ler', { url: NFCE.url });
+      nfceAplicarNota(r.nota);
+    } catch (err) {
+      NFCE.ocupado = '';
+      NFCE.erro = err.message;
+      pintarNfce();
+    }
+  }
+  function nfceAplicarNota(nota) {
+    NFCE.nota = nota;
+    NFCE.itens = (nota.itens || []).map((it, idx) => ({
+      id: idx, ok: true, nome: it.nome || '', qtd: it.qtd || 1, un: it.un || 'UN',
+      valor: it.preco_total || 0, preco_unit: it.preco_unit || 0, destino: it.destino === 'item' ? 'item' : 'consumivel',
+    }));
+    NFCE.ocupado = '';
+    NFCE.erro = '';
+    NFCE.passo = 'revisar';
+    pintarNfce();
+  }
+  async function nfceEnviar() {
+    const escolhidos = NFCE.itens.filter(i => i.ok && i.nome.trim());
+    if (!escolhidos.length) { NFCE.erro = 'Marque pelo menos um item para enviar.'; pintarNfce(); return; }
+    const temItem = escolhidos.some(i => i.destino === 'item');
+    if (temItem && !NFCE.comodo) { NFCE.erro = 'Escolha o cômodo para os itens da casa.'; pintarNfce(); return; }
+    NFCE.erro = '';
+    NFCE.ocupado = 'Enviando itens para o InventarIA…';
+    pintarNfce();
+    try {
+      const r = await api.post('nfce/enviar', {
+        emitente: (NFCE.nota && NFCE.nota.emitente) || '',
+        data: (NFCE.nota && NFCE.nota.data) || '',
+        comodo: NFCE.comodo,
+        itens: escolhidos.map(i => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino })),
+      });
+      NFCE.resultado = r;
+      NFCE.ocupado = '';
+      NFCE.passo = 'feito';
+      toast('Itens adicionados no InventarIA');
+    } catch (err) {
+      NFCE.ocupado = '';
+      NFCE.erro = err.message;
+    }
+    pintarNfce();
+  }
+  function pintarNfce() {
+    let el = $('#nfce-modal');
+    if (!NFCE.aberto) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'nfce-modal';
+      el.className = 'jn-fundo nfce-fundo';
+      el.innerHTML = `<div class="janela larga nfce-jn" role="dialog" aria-modal="true" aria-label="Cupom fiscal (NFC-e)">
+        <div class="jn-cab"><span class="rot-ic">${ic('receipt')}</span><h2>Cupom fiscal (NFC-e)</h2>
+          <button type="button" class="bt-icone" data-a="nfce-fechar" aria-label="Fechar">${ic('x')}</button></div>
+        <div class="nfce-corpo"></div></div>`;
+      el.addEventListener('click', ev => { if (ev.target === el) nfceFechar(); });
+      document.body.appendChild(el);
+    }
+    const corpo = el.querySelector('.nfce-corpo');
+    const stC = (NFCE.destinos && NFCE.destinos.chrome) || (S.e && S.e.chrome) || {};
+    const inv = (NFCE.destinos && NFCE.destinos.inventario) || { ligado: true, comodos: [] };
+    const erroHtml = NFCE.erro ? `<div class="status erro nfce-err">${esc(NFCE.erro)}</div>` : '';
+
+    // passo Chrome: preserva o iframe ao vivo para não reconectar o WebRTC
+    if (NFCE.passo === 'chrome') {
+      let wrap = corpo.querySelector('.nfce-chrome-wrap');
+      if (!wrap) {
+        corpo.innerHTML = `<div class="nfce-chrome-topo">
+            <p class="lead">Resolva a verificação no Chrome virtual (se a SEFAZ pedir) e, quando os itens aparecerem na tela, toque em <b>Ler cupom aberto</b>.</p>
+            <div class="nfce-acoes-topo">
+              <button type="button" class="btn pri" data-a="nfce-ler-chrome">${ic('check', 'ic-s')}Ler cupom aberto</button>
+              <button type="button" class="btn out" data-a="nfce-voltar">${ic('voltar', 'ic-s')}Voltar</button>
+            </div>
+            <div class="nfce-msg"></div>
+          </div>
+          <div class="nfce-chrome-wrap"></div>`;
+        wrap = corpo.querySelector('.nfce-chrome-wrap');
+      }
+      const msgBox = corpo.querySelector('.nfce-msg');
+      msgBox.innerHTML = erroHtml + (NFCE.ocupado ? `<p class="nfce-busy">${esc(NFCE.ocupado)}</p>` : '');
+      const btLer = corpo.querySelector('[data-a="nfce-ler-chrome"]');
+      if (btLer) btLer.disabled = !NFCE.chromePronto || !!NFCE.ocupado;
+      let ifr = wrap.querySelector('iframe');
+      if (NFCE.chromePronto) {
+        if (!ifr) {
+          wrap.innerHTML = '';
+          ifr = document.createElement('iframe');
+          ifr.src = 'chrome/?embed=1';
+          ifr.title = 'Chrome virtual — Cupom fiscal';
+          ifr.setAttribute('allow', 'autoplay; fullscreen; clipboard-read; clipboard-write');
+          wrap.appendChild(ifr);
+          nfcePararObs();
+          let ult = '', esp = null;
+          if (typeof ResizeObserver === 'function') {
+            NFCE.chromeObs = new ResizeObserver(() => {
+              clearTimeout(esp);
+              esp = setTimeout(() => {
+                const l = Math.round(ifr.clientWidth), a = Math.round(ifr.clientHeight), k = `${l}x${a}`;
+                if (!ifr.isConnected || l < 100 || a < 100 || k === ult) return;
+                ult = k;
+                api.post('chrome/tela', { largura: l, altura: a }).catch(() => { ult = ''; });
+              }, 350);
+            });
+            NFCE.chromeObs.observe(ifr);
+          }
+        }
+      } else if (!wrap.querySelector('.yt-carrega')) {
+        wrap.innerHTML = `<div class="yt-carrega" role="status"><div class="ch-pensando" aria-hidden="true"><span></span><span></span><span></span></div><p>Ligando o Chrome virtual…</p><small>Leva alguns segundos na primeira vez.</small></div>`;
+      }
+      return;
+    }
+
+    nfcePararObs();
+    if (NFCE.passo === 'inicio') {
+      const podeChrome = !!(stC.disponivel && stC.ligado);
+      corpo.innerHTML = `${erroHtml}
+        <p class="lead">Leia o QR Code da nota ou cole o link da SEFAZ para abrir no <b>Chrome virtual</b>, resolver a verificação na sua frente e levar os itens para o InventarIA.</p>
+        ${NFCE.qrAtivo ? `<div class="nfce-qr-box"><video id="nfce-qr-vid" playsinline muted autoplay></video>
+          <button type="button" class="btn out" data-a="nfce-qr-parar">${ic('x', 'ic-s')}Fechar câmera</button></div>` : ''}
+        <div class="campo">${rotulo('nfce-url', 'link', 'Link do QR Code ou chave de 44 dígitos')}
+          <input id="nfce-url" class="inp" type="text" autocomplete="off" spellcheck="false" placeholder="https://sat.sef.sc.gov.br/nfce/consulta?p=… ou 44 dígitos" value="${esc(NFCE.url)}"></div>
+        <div class="nfce-bts">
+          ${podeChrome ? `<button type="button" class="btn pri" data-a="nfce-ir-chrome"${NFCE.ocupado ? ' disabled' : ''}>${ic('chrome', 'ic-s')}Abrir no Chrome virtual</button>` : ''}
+          <button type="button" class="btn out" data-a="nfce-qr"${NFCE.ocupado ? ' disabled' : ''}>${ic('qr', 'ic-s')}Ler QR Code</button>
+          <label class="btn out nfce-arq-lbl">${ic('doc', 'ic-s')}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
+        </div>
+        ${podeChrome ? `<button type="button" class="btn ghost nfce-ja" data-a="nfce-ja-aberto">${ic('chrome', 'ic-s')}Já abri a nota no Chrome virtual</button>`
+          : `<p class="uso-nota">O Chrome virtual está desligado ou indisponível aqui. Você pode ligar em <b>Configurações › Opções › Tela cheia</b> ou importar o arquivo XML/HTML da nota.</p>`}
+        ${NFCE.ocupado ? `<p class="nfce-busy">${esc(NFCE.ocupado)}</p>` : ''}`;
+      if (NFCE.qrAtivo && NFCE.qrStream) {
+        const vid = $('#nfce-qr-vid');
+        if (vid && vid.srcObject !== NFCE.qrStream) { vid.srcObject = NFCE.qrStream; vid.play().catch(() => {}); }
+      }
+      return;
+    }
+
+    if (NFCE.passo === 'revisar' && NFCE.nota) {
+      const n = NFCE.nota, sel = NFCE.itens.filter(i => i.ok && i.nome.trim());
+      const nCons = sel.filter(i => i.destino === 'consumivel').length, nIt = sel.filter(i => i.destino === 'item').length;
+      const resumoBt = !sel.length ? 'Marque os itens'
+        : nCons && nIt ? `Adicionar ${nCons} consumíveis e ${nIt} ${nIt === 1 ? 'item' : 'itens'}`
+        : nCons ? `Adicionar ${nCons} ${nCons === 1 ? 'consumível' : 'consumíveis'}`
+        : `Adicionar ${nIt} ${nIt === 1 ? 'item' : 'itens'}`;
+      const coms = inv.comodos || [];
+      corpo.innerHTML = `${erroHtml}
+        <div class="nfce-resumo">
+          <div><b>${esc(n.emitente)}</b><small>${[n.data, `${NFCE.itens.length} ${NFCE.itens.length === 1 ? 'item' : 'itens'}`, n.cnpj].filter(Boolean).map(esc).join(' · ')}</small></div>
+          <strong class="nfce-tot">${esc(fmtBRL(n.total))}</strong>
+        </div>
+        ${!inv.ligado ? '<div class="status erro">Ligue o InventarIA nas integrações para enviar estes itens.</div>' : ''}
+        <div class="nfce-barra">
+          <button type="button" class="chip" data-a="nfce-marcar" data-v="1">Marcar todos</button>
+          <button type="button" class="chip" data-a="nfce-marcar" data-v="0">Desmarcar</button>
+          <button type="button" class="chip" data-a="nfce-dest-todos" data-v="consumivel">Todos consumíveis</button>
+          <button type="button" class="chip" data-a="nfce-dest-todos" data-v="item">Todos itens</button>
+        </div>
+        ${nIt > 0 ? `<div class="campo nfce-comodo">${rotulo('nfce-comodo', 'door-open', 'Cômodo para os itens da casa')}
+          <select id="nfce-comodo" class="inp">${coms.length ? coms.map(c => `<option value="${esc(c)}"${c === NFCE.comodo ? ' selected' : ''}>${esc(c)}</option>`).join('') : '<option value="">Nenhum cômodo encontrado</option>'}</select></div>` : ''}
+        <ul class="nfce-lista">${NFCE.itens.map((it, idx) => `<li class="nfce-li${it.ok ? '' : ' off'}">
+          <input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? ' checked' : ''} aria-label="Selecionar ${esc(it.nome)}">
+          <div class="nfce-li-c">
+            <input type="text" class="inp nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
+            <small>${esc(String(it.qtd).replace('.', ','))} ${esc(it.un)}${it.valor ? ` · ${esc(fmtBRL(it.valor))}` : ''}</small>
+          </div>
+          <button type="button" class="nfce-dest${it.destino === 'item' ? ' item' : ''}" data-a="nfce-dest" data-v="${idx}" title="Trocar entre Consumível e Item da casa">${it.destino === 'item' ? 'Item' : 'Consumível'}</button>
+        </li>`).join('')}</ul>
+        <div class="dados-acoes dois nfce-pe">
+          <button type="button" class="btn out" data-a="nfce-voltar">${ic('voltar', 'ic-s')}Outro cupom</button>
+          <button type="button" class="btn pri" data-a="nfce-enviar"${!inv.ligado || !sel.length || NFCE.ocupado ? ' disabled' : ''}>${ic('check', 'ic-s')}${esc(NFCE.ocupado || resumoBt)}</button>
+        </div>`;
+      return;
+    }
+
+    if (NFCE.passo === 'feito' && NFCE.resultado) {
+      const r = NFCE.resultado;
+      const partes = [];
+      if (r.consumiveis) partes.push(`${r.consumiveis} ${r.consumiveis === 1 ? 'consumível' : 'consumíveis'}`);
+      if (r.itens) partes.push(`${r.itens} ${r.itens === 1 ? 'item' : 'itens'} em ${NFCE.comodo}`);
+      corpo.innerHTML = `<div class="status">Adicionados no InventarIA: ${esc(partes.join(' e '))}.</div>
+        <div class="dados-acoes dois nfce-pe">
+          <button type="button" class="btn out" data-a="nfce-voltar">${ic('receipt', 'ic-s')}Ler outro cupom</button>
+          <button type="button" class="btn pri" data-a="nfce-fechar">${ic('check', 'ic-s')}Concluir</button>
+        </div>`;
+    }
   }
   // usar a Conversa (tocar, escrever, rolar) conta o tempo de novo
   ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, ev => { if (S.cheia && S.aberta && ev.target && ev.target.closest && ev.target.closest('#app')) armarRecolher(); }, { passive: true }));
@@ -4320,6 +4638,37 @@
       abrirConversa();
     } else if (a === 'conversa-recolher') {
       recolher();
+    } else if (a === 'nfce-abrir') {
+      nfceAbrir(el.dataset.v === 'chrome');
+    } else if (a === 'nfce-fechar') {
+      nfceFechar();
+    } else if (a === 'nfce-ir-chrome') {
+      nfceAbrirLink();
+    } else if (a === 'nfce-ja-aberto') {
+      nfceLigarChrome('');
+    } else if (a === 'nfce-qr') {
+      nfceIniciarQr();
+    } else if (a === 'nfce-qr-parar') {
+      nfcePararQr(); pintarNfce();
+    } else if (a === 'nfce-ler-chrome') {
+      nfceLerChrome();
+    } else if (a === 'nfce-voltar') {
+      nfcePararQr(); nfcePararObs();
+      Object.assign(NFCE, { passo: 'inicio', erro: '', ocupado: '', nota: null, itens: [], resultado: null });
+      pintarNfce();
+    } else if (a === 'nfce-marcar') {
+      const v = el.dataset.v === '1';
+      NFCE.itens.forEach(i => { i.ok = v; });
+      pintarNfce();
+    } else if (a === 'nfce-dest-todos') {
+      const d = el.dataset.v === 'item' ? 'item' : 'consumivel';
+      NFCE.itens.forEach(i => { i.destino = d; });
+      pintarNfce();
+    } else if (a === 'nfce-dest') {
+      const it = NFCE.itens[Number(el.dataset.v)];
+      if (it) { it.destino = it.destino === 'item' ? 'consumivel' : 'item'; pintarNfce(); }
+    } else if (a === 'nfce-enviar') {
+      nfceEnviar();
     } else if (a === 'yt-abrir') {  // 1.120.0: o YouTube da Tela cheia
       ytAlternar();
     } else if (a === 'yt-fechar') {
@@ -4716,6 +5065,8 @@
   }, true);
   document.addEventListener('input', ev => {
     const el = ev.target;
+    if (el.id === 'nfce-url') { NFCE.url = el.value; return; }
+    if (el.dataset.nfceNome !== undefined) { const it = NFCE.itens[Number(el.dataset.nfceNome)]; if (it) it.nome = el.value; return; }
     if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
     if (el.id === 'yt-q') {  // 1.120.0: o link ou a busca do YouTube
       YT.q = el.value;
@@ -4761,6 +5112,10 @@
   const noCelular = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
   const comTeclado = () => teclaDeVerdade || !noCelular();
   document.addEventListener('keydown', ev => {
+    if (NFCE.aberto) {
+      if (ev.key === 'Escape') { ev.preventDefault(); nfceFechar(); return; }
+      if (ev.key === 'Enter' && ev.target && ev.target.id === 'nfce-url') { ev.preventDefault(); nfceAbrirLink(); return; }
+    }
     // 1.4.0: Ctrl+Espaço abre a Conversa e, aberta, recolhe (na Tela cheia; fora dela, o cursor vai para a caixa)
     if (ev.ctrlKey && !ev.altKey && !ev.metaKey && (ev.code === 'Space' || ev.key === ' ')) {
       ev.preventDefault();
@@ -4808,6 +5163,9 @@
   });
   document.addEventListener('change', async ev => {
     const el = ev.target;
+    if (el.id === 'nfce-arq') { const f = el.files && el.files[0]; el.value = ''; if (f) await nfceLerArquivo(f); return; }
+    if (el.id === 'nfce-comodo') { NFCE.comodo = el.value; return; }
+    if (el.dataset.nfceChk !== undefined) { const it = NFCE.itens[Number(el.dataset.nfceChk)]; if (it) { it.ok = !!el.checked; pintarNfce(); } return; }
     if (el.id === 'rel-periodo') { S.rel.periodo = el.value; carregarRelatorio(true); return; }
     if (el.id === 'rel-ronda') { S.rel.ronda = el.value; carregarRelatorio(true); return; }
     if (el.id === 'ch-arquivo' || el.id === 'ch-foto' || el.id === 'ch-galeria') {  // as fotos ou o PDF da conversa
