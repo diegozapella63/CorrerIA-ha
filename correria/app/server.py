@@ -5567,10 +5567,74 @@ class Tela(BaseHTTPRequestHandler):
         except (ValueError, LookupError, OSError) as e:
             return self.enviar(400, {"erro": str(e)})
 
+    def central_gerencia(self, p):
+        """1.148.0: ponte autenticada (X-App + Authorization) para o InventarIA ler contas/categorias e lançar o gasto da nota no GerencIA."""
+        try:
+            CENTRAL._quem(self.headers)
+        except central.Recusa as r:
+            return self.enviar(r.status, r.corpo)
+        ger = next((a for a in APPS.lista() if a.get("app") == "gerencia" and a.get("ferramentas")), None)
+        if p == "/api/central/gerencia/opcoes":
+            if not ger:
+                return self.enviar(200, {"ligado": False, "contas": [], "categorias": []})
+            try:
+                bruto = APPS.usar(ger, "cadastros", {}, None, "InventarIA", timeout=10)
+                d = json.loads(bruto or "{}")
+            except (A.ErroApp, A.ErroFerramenta, ValueError):
+                return self.enviar(200, {"ligado": False, "contas": [], "categorias": []})
+            contas = [
+                {
+                    "id": str(c.get("id") or ""),
+                    "nome": str(c.get("nome") or ""),
+                    "banco": str(c.get("banco") or ""),
+                    "cartao": bool(c.get("cartao_de_credito")),
+                    "debito": c.get("cartao_de_debito") is not False,
+                }
+                for c in (d.get("contas") or []) if isinstance(c, dict) and c.get("id")
+            ]
+            categorias = [
+                {"id": str(c.get("id") or ""), "nome": str(c.get("nome") or "")}
+                for c in (d.get("categorias") or []) if isinstance(c, dict) and c.get("id") and (c.get("tipo") or "despesa") == "despesa"
+            ]
+            return self.enviar(200, {"ligado": True, "contas": contas, "categorias": categorias})
+        if p == "/api/central/gerencia/lancar":
+            if not ger:
+                return self.enviar(400, {"erro": "O GerencIA não está conectado ao CorrerIA."})
+            try:
+                c = self.corpo_json()
+                desc = " ".join(str(c.get("descricao") or "").split())[:120]
+                valor = round(float(c.get("valor") or 0), 2)
+                if not desc or valor <= 0:
+                    raise ValueError("Informe a descrição e o valor da despesa.")
+                args = {"tipo": "despesa", "descricao": desc, "valor": valor}
+                data = str(c.get("data") or "").strip()
+                if re.match(r"^\d{4}-\d{2}-\d{2}$", data):
+                    args["data"] = data
+                if str(c.get("conta") or "").strip():
+                    args["conta"] = str(c.get("conta")).strip()[:80]
+                if str(c.get("categoria") or "").strip():
+                    args["categoria"] = str(c.get("categoria")).strip()[:80]
+                if c.get("cartao") is True:
+                    args["cartao"] = True
+                    parc = int(c.get("parcelas") or 1)
+                    if 2 <= parc <= 120:
+                        args["parcelas"] = parc
+                        args["parcela_atual"] = 1
+                obs = " ".join(str(c.get("obs") or "").split())[:240]
+                if obs:
+                    args["obs"] = obs
+                txt = APPS.usar(ger, "lancar", args, None, "InventarIA", timeout=15)
+                return self.enviar(200, {"ok": True, "texto": str(txt or "")})
+            except (ValueError, TypeError, A.ErroApp, A.ErroFerramenta) as e:
+                return self.enviar(400, {"erro": str(e)})
+        return self.enviar(404, {"erro": "Não achei."})
+
     def do_GET(self):
         p = self.caminho()
         if p == "/api/central/chrome/estado":
             return self.central_chrome(p)
+        if p == "/api/central/gerencia/opcoes":
+            return self.central_gerencia(p)
         if not self.permitido():
             return
         if p == "/api/estado":
@@ -5697,6 +5761,8 @@ class Tela(BaseHTTPRequestHandler):
             return self.central()
         if p.startswith("/api/central/chrome/"):  # 1.147.0: Chrome virtual para o InventarIA (cupom fiscal)
             return self.central_chrome(p)
+        if p.startswith("/api/central/gerencia/"):  # 1.148.0: lançar gasto da nota no GerencIA pelo InventarIA
+            return self.central_gerencia(p)
         if not self.permitido():
             return
         if p == "/api/fala":

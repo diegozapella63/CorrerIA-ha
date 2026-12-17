@@ -391,6 +391,49 @@ class TestChromeCdpEServer(unittest.TestCase):
                 self.assertEqual(cdp.estados_janela[-1], "maximized")
                 self.assertEqual(cdp.fechadas, ["nf1"])
 
+                # 1.148.0: ponte autenticada /api/central/gerencia/* para o InventarIA lançar o gasto da nota
+                ger_app = {"app": "gerencia", "nome": "GerencIA", "ferramentas": True}
+                ger_chamadas = []
+
+                def _ger_usar(app, fn, args, pessoa, cliente, timeout=10):
+                    ger_chamadas.append((fn, args))
+                    if fn == "cadastros":
+                        return json.dumps({
+                            "contas": [
+                                {"id": "k-azul", "nome": "Banco Azul", "banco": "Azul", "cartao_de_debito": True, "cartao_de_credito": {"fecha_dia": 10}},
+                                {"id": "k-din", "nome": "Carteira", "banco": "", "cartao_de_debito": True},
+                            ],
+                            "categorias": [
+                                {"id": "c-merc", "nome": "Supermercado", "tipo": "despesa"},
+                                {"id": "c-sal", "nome": "Salário", "tipo": "receita"},
+                            ],
+                        })
+                    return "Lançado."
+
+                with mock.patch.object(S.APPS, "lista", return_value=[ger_app]), \
+                     mock.patch.object(S.APPS, "usar", side_effect=_ger_usar):
+                    h_op = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                    h_op.request("GET", "/api/central/gerencia/opcoes", headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste"})
+                    r_op = h_op.getresponse()
+                    d_op = json.loads(r_op.read())
+                    h_op.close()
+                    self.assertEqual((r_op.status, d_op["ligado"]), (200, True))
+                    self.assertEqual(len(d_op["contas"]), 2)
+                    self.assertTrue(d_op["contas"][0]["cartao"])
+                    self.assertEqual([x["id"] for x in d_op["categorias"]], ["c-merc"])  # só despesas
+
+                    h_ln = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                    h_ln.request("POST", "/api/central/gerencia/lancar",
+                                 body=json.dumps({"descricao": "Mercado Central", "valor": 150.5, "data": "2026-12-15", "conta": "k-azul", "categoria": "c-merc", "cartao": True, "parcelas": 2, "obs": "Nota fiscal"}).encode(),
+                                 headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste", "Content-Type": "application/json"})
+                    r_ln = h_ln.getresponse()
+                    d_ln = json.loads(r_ln.read())
+                    h_ln.close()
+                    self.assertEqual((r_ln.status, d_ln["ok"]), (200, True))
+                    self.assertEqual(ger_chamadas[-1][0], "lancar")
+                    self.assertEqual(ger_chamadas[-1][1]["cartao"], True)
+                    self.assertEqual(ger_chamadas[-1][1]["parcelas"], 2)
+
     def test_ler_html_prefere_e_abre_nfce_detalhada(self):
         html_resumo = HTML_EXEMPLO + '<a id="Body_conFooter_btnVerDetalhe">Ver NFC-e detalhada</a>'
         html_det = '<html><body><div id="Prod"><table class="toggle box"><tr><td class="fixo-prod-serv-descricao"><span>CAFE</span></td></tr></table></div></body></html>'

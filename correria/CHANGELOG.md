@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.148.0
+
+- **Ponte InventarIA ↔ GerencIA para notas fiscais**: novas rotas autenticadas `/api/central/gerencia/opcoes` (lista contas, cartões e categorias de despesa do GerencIA) e `/api/central/gerencia/lancar` (lança a despesa da NF-e/NFC-e no GerencIA direto da importação no InventarIA).
+
 ## 1.147.5
 
 - **Chrome virtual (tela cheia só na aba da nota fiscal)**:
