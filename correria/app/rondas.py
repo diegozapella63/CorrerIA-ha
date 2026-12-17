@@ -1198,7 +1198,7 @@ VAZIO = {"Tarefas": ("Nenhuma tarefa encontrada.", "tarefa", "tarefas"), "Rotina
          # 1.146.0
          "Voos": ("Nenhum voo acompanhado.", "voo", "voos"),
          "Preço de mercado": ("Nenhum item para pesquisar preço de mercado.", "item", "itens"),
-         "Cotas": ("Todas as cotas gratuitas estão folgadas.", "API perto do limite", "APIs perto do limite"),
+         "Cotas": ("Todos os limites estão folgados.", "integração perto do limite", "integrações perto do limite"),
          "Gostos": ("Nenhum item amado ou odiado ainda.", "item", "itens")}
 
 

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.147.3
+
+- **Textos e limpeza (revisão `CO1–CO5`)**: trocado jargão («APIs» / «AirLabs» / «cotas gratuitas») por «integrações» e «limites» nos quadros, gráficos e rondas; removido o código morto do antigo modal de cupom fiscal em `www/app.js` (que já vive no InventarIA).
+
 ## 1.147.2
 
 - **Cotas das integrações (AirLabs na CronologIA)**: a ferramenta `correria_cotas` agora descreve explicitamente a cota mensal da **AirLabs na CronologIA** (além de Gemini Notebook e Chaves para os apps), e atualizar os **Gráficos** força a releitura das cotas e da lista de ferramentas dos apps conectados para refletir imediatamente integrações recém-ativadas.

@@ -51,9 +51,9 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertIn("15 consultas no mês", ls[4]["valor"])
 
     def test_cotas_vazio_e_sem_consulta(self):
-        self.assertEqual(quadro._cotas([]), [quadro._nada("Nenhuma API com chave configurada")])
+        self.assertEqual(quadro._cotas([]), [quadro._nada("Nenhuma integração com chave configurada")])
         ls = quadro._cotas([{"app": "InventarIA", "apis": [{"nome": "SerpApi", "periodo": "mes", "usadas": None, "limite": None, "restam": None}]}])
-        self.assertEqual(ls[0]["valor"], "1 API em 1 app")
+        self.assertEqual(ls[0]["valor"], "1 integração em 1 app")
         self.assertEqual(ls[1]["valor"], "Sem consulta ainda")
 
     def test_voo_contagem_rota_atraso_e_proximos(self):

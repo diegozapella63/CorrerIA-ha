@@ -158,8 +158,8 @@ MODELOS = (
     # 1.144.0 (o dono: "na parte de quadros do correria, adicionam a parte d ecotas (que pega as cotas das integrações de
     # todos os apps) e também um template de quadro para o voo, quanto tempo falta para o voo e para onde, com base na
     # integração airlabs, deixa bem bonito"): cotas de todos os apps + cartão de embarque do próximo voo
-    ("cotas", "Cotas das integrações", "Quanto da cota gratuita das APIs de cada app já foi usado.", ""),
-    ("voo", "Próximo voo", "Quanto tempo falta para o voo, para onde vai, horário e portão (AirLabs).", "cronologia"),
+    ("cotas", "Cotas das integrações", "Quanto do limite gratuito das integrações de cada app já foi usado.", ""),
+    ("voo", "Próximo voo", "Quanto tempo falta para o voo, destino, horário e portão.", "cronologia"),
     # 1.146.0 (o dono: "sim, pode colocar"): painel único de atrasados + lista rápida de itens amados e odiados
     ("atencao", "Atenção agora", "Só o que está atrasado agora: remédios, rotinas, contas e tarefas.", ""),
     ("amados", "Amados e odiados", "Os itens amados e odiados do InventarIA, para acertar nas compras.", "inventario"),
@@ -1893,10 +1893,10 @@ def _cotas(itens):
                     "cartao": {"ic": "sensor", "grande": "—", "pequeno": "sem consulta"},
                 }))
     if not linhas:
-        return [_nada("Nenhuma API com chave configurada")]
+        return [_nada("Nenhuma integração com chave configurada")]
     linhas.sort(key=lambda x: (-x[0], dobrar(x[1]["nome"])))
     n_apis, n_apps = len(linhas), len(apps_com)
-    resumo_val = f"{perto} perto do limite" if perto else (f"{n_apis} {'API' if n_apis == 1 else 'APIs'}" + (f" em {n_apps} {'app' if n_apps == 1 else 'apps'}" if n_apps else ""))
+    resumo_val = f"{perto} perto do limite" if perto else (f"{n_apis} {'integração' if n_apis == 1 else 'integrações'}" + (f" em {n_apps} {'app' if n_apps == 1 else 'apps'}" if n_apps else ""))
     hero = {"nome": "Integrações", "valor": resumo_val, "destaque": True, **({"tom": "atrasado"} if perto else {})}
     return [hero] + [x[1] for x in linhas[:14]]
 

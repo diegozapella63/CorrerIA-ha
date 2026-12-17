@@ -29,7 +29,7 @@ class TestRondas146(unittest.TestCase):
         self.assertEqual(p["revisao"][-1], "cotas")
         self.assertEqual(p["chegada"][p["chegada"].index("consumivel") + 1], "gostos")
 
-        self.assertEqual(rondas.vazio("revisao", "cotas", 0), "Todas as cotas gratuitas estão folgadas.")
+        self.assertEqual(rondas.vazio("revisao", "cotas", 0), "Todos os limites estão folgados.")
         self.assertEqual(rondas.vazio("viagem", "voos", 0), "Nenhum voo acompanhado.")
         self.assertEqual(rondas.vazio("chegada", "gostos", 0), "Nenhum item amado ou odiado ainda.")
         self.assertEqual(rondas.vazio("patrimonio", "preco_mercado", 0), "Nenhum item para pesquisar preço de mercado.")
