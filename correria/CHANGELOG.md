@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.152.2
+
+- **Abrir e fechar um cartão** (nos Gráficos, no Agora e nas Configurações): o título tocado fica no mesmo lugar da tela; antes, a tela subia e o cartão sumia de vista.
+- **Gráficos › Uso da IA**: o **Tokens por tipo** fica embaixo do **Custo por app** e do **Claude e Gemini**, na largura do cartão, com o nome de cada tipo inteiro.
+
 ## 1.152.1
 
 - **Uso da IA**: nomes que dizem o que gerou o custo: «Achar parecidos» do EconomIA virou **reconhecer o mesmo produto nas lojas e ofertas**; «Achar o app certo» virou **Entender de qual app é cada pergunta**; «pedidos do app» virou **pedidos sem descrição** (os pedidos de antes desta versão, em que o app não dizia o que pedia).

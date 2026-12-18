@@ -1768,6 +1768,13 @@ ul.cg-apps small, ul.cg-pessoas small, ul.cg-orc small { grid-column: 2; color: 
 @media (min-width: 1000px) { .ag-grade > .ag-ia { grid-column: 1 / -1; } }
 .ia-ts { margin-top: 2px; }
 .ia-graf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px 28px; }  /* 1.152.1: os três lado a lado no computador (sem o Custo por dia) */
+/* 1.152.2 (o dono: "tokens por tipo deixa sozinho abaixo dos dois para não cortar os nomes"): o Tokens por tipo embaixo, na largura
+   do cartão, com o nome inteiro (numa tela estreita, em duas linhas) */
+.ia-graf { display: flex; flex-wrap: wrap; }  /* os dois de cima meio a meio (numa tela estreita, um embaixo do outro) */
+.ia-graf > .ia-b { flex: 1 1 260px; min-width: 0; }
+.ia-graf > .ia-larga { flex-basis: 100%; }
+.ia-larga ul.ia-barras > li { grid-template-columns: minmax(0, min(24em, 45%)) minmax(0, 1fr) auto; }
+.ia-larga .ia-n { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .ia-st { font-weight: 600; font-size: 15px; margin-bottom: 8px; }
 ul.ia-barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 ul.ia-barras > li { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr) auto; align-items: center; column-gap: 10px; font-size: 14px; }

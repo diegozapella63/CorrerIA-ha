@@ -1291,8 +1291,14 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("#qd-previa .qd-c-resumo")
         self.pg.wait_for_selector("#qd-previa-corpo:not(.lendo)")
         self.pg.wait_for_selector("#qd-ver .qd-ver-caixa", state="visible")  # no CI, a janelinha às vezes ainda não tinha caixa
-        self.pg.wait_for_function("(() => { const r = document.querySelector('#qd-ver .qd-ver-caixa').getBoundingClientRect(); return r.width > 0 && Math.abs(r.x + r.width / 2 - 640) < 2; })()")
-        jn, pv = caixa("#janela .janela"), caixa("#qd-ver .qd-ver-caixa")
+        # 1.152.2: no CI, a janela de trás às vezes ainda era refeita (o bounding_box dela vinha None): as duas caixas medidas de
+        # uma vez, no mesmo quadro, depois de as duas estarem na tela
+        medir = """() => { const j = document.querySelector('#janela .janela'), v = document.querySelector('#qd-ver .qd-ver-caixa');
+          if (!j || !v) return null; const a = j.getBoundingClientRect(), b = v.getBoundingClientRect();
+          if (!(a.width > 0 && b.width > 0 && Math.abs(b.x + b.width / 2 - 640) < 2)) return null;
+          return [{ x: a.x, width: a.width }, { x: b.x, width: b.width }]; }"""
+        self.pg.wait_for_function(f"({medir})()")
+        jn, pv = self.pg.evaluate(medir)
         # 1.111.0 (o PADROES.md, «Janelas largas»): até 1280 px, sem passar da tela ao lado da barra lateral (272 + 48)
         self.assertAlmostEqual(jn["width"], min(1280, 1280 - 272 - 48), delta=1, msg="a janela larga da família")
         self.assertLessEqual(pv["width"], 560)

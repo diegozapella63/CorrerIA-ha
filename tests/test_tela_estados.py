@@ -552,13 +552,19 @@ class Graficos(Base):
         self.ve("#cg-uso-ia", "179 pedidos", "7 dias: US$ 1,90", "previsão: US$")
         blocos = c.locator(".ia-b")
         # 1.152.1 (o dono, do Custo por dia: "pode tirar fora esse cara aqui")
-        self.assertEqual(blocos.locator(".ia-st").all_inner_texts(), ["Custo por app", "Tokens por tipo", "Claude e Gemini"])
+        self.assertEqual(blocos.locator(".ia-st").all_inner_texts(), ["Custo por app", "Claude e Gemini", "Tokens por tipo"])
+        # 1.152.2 (o dono: "tokens por tipo deixa sozinho abaixo dos dois para não cortar os nomes"): embaixo dos dois, na largura
+        # do cartão, e nenhum nome cortado
+        larg = self.pg.evaluate("""() => { const g = document.querySelector('#cg-uso-ia .ia-graf').getBoundingClientRect(), b = [...document.querySelectorAll('#cg-uso-ia .ia-b')].map(e => e.getBoundingClientRect());
+          return [Math.abs(b[0].top - b[1].top) < 2 && Math.abs(b[0].width - b[1].width) < 2, b[2].top >= b[0].bottom, Math.round(b[2].width) === Math.round(g.width),
+                  [...document.querySelectorAll('#cg-uso-ia .ia-larga .ia-n')].filter(n => n.scrollWidth > n.clientWidth + 1).length]; }""")
+        self.assertEqual(larg, [True, True, True, 0])
         self.assertEqual(c.locator(".ia-dias").count(), 0)
         self.assertEqual(blocos.nth(0).locator(".ia-n").all_inner_texts(), ["EconomIA", "CorrerIA", "GerencIA", "InventarIA"])
         self.assertEqual(blocos.nth(0).locator(".ia-v").all_inner_texts(), ["US$ 2,22", "US$ 1,07", "US$ 0,88", "US$ 0,25"])
-        self.assertEqual(blocos.nth(1).locator(".ia-n").all_inner_texts()[:3], ["Conversa", "Sugestões", "Pedidos sem descrição"])
-        self.assertEqual(blocos.nth(1).locator(".ia-v").first.inner_text(), "684 mil")
-        self.assertEqual(blocos.nth(2).locator(".ia-leg li").all_inner_texts(),
+        self.assertEqual(blocos.nth(2).locator(".ia-n").all_inner_texts()[:3], ["Conversa", "Sugestões", "Pedidos sem descrição"])
+        self.assertEqual(blocos.nth(2).locator(".ia-v").first.inner_text(), "684 mil")
+        self.assertEqual(blocos.nth(1).locator(".ia-leg li").all_inner_texts(),
                          ["Claude API · US$ 2,57 (58%)", "Gemini API · US$ 1,60 (36%)", "IA não anotada · US$ 0,25 (6%)"])
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
         pasta = os.environ.get("CORRERIA_PRINTS", "/tmp")
@@ -566,10 +572,37 @@ class Graficos(Base):
         self.pg.set_viewport_size({"width": 390, "height": 844})
         self.pg.wait_for_timeout(400)
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#cg-uso-ia .ia-larga .ia-n')].filter(n => n.scrollWidth > n.clientWidth + 1).length"), 0,
+                         "390 px: o nome do tipo em duas linhas, sem corte")
+        self.assertFalse(self.pg.evaluate("[...document.querySelectorAll('#cg-uso-ia .ia-larga .cg-bar')].some(b => b.getBoundingClientRect().width < 60)"),
+                         "390 px: e as barras continuam à vista")
         self.pg.locator("#cg-uso-ia").screenshot(path=os.path.join(pasta, "correria-graficos-uso-ia-390.png"))
         # a Ordem dos cartões tem o Uso da IA, que se esconde como os outros
         self.pg.click('[data-a="gr-ordem-abrir"]')
         self.ve("#janela", "Uso da IA")
+
+    def test_abrir_um_cartao_fica_no_lugar(self):
+        """1.152.2 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq? parece um
+        bug geral nos apps"): abrir e fechar um cartão dos Gráficos lá embaixo deixa o título dele no mesmo lugar da tela."""
+        from datetime import date
+        hoje = date.today()
+        dias = [{"dia": hoje.replace(day=d).isoformat(), "usd": round(0.05 * (d % 5), 2)} for d in range(1, hoje.day + 1)]
+        self.abrir(antes=lambda pg: (
+            self.trocar("**/api/estado", lambda e: Configuracoes.custo_rico(self, e, dias), pg), self.responder("**/api/agora*", AGORA_RICO, pg)))
+        self.graficos()
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#cg-uso-ia')")
+        self.pg.wait_for_timeout(400)
+        rot = '#cg-uso-ia > .rot[data-dobra]'
+        topo = lambda: self.pg.evaluate(f"document.querySelector('{rot}').getBoundingClientRect().top")  # noqa: E731
+        for vez in ("fechar", "abrir", "fechar de novo"):
+            self.pg.evaluate(f"document.querySelector('{rot}').scrollIntoView({{ block: 'end' }})")
+            self.pg.wait_for_timeout(200)
+            y0 = topo()
+            self.pg.click(rot)
+            self.pg.wait_for_timeout(400)
+            self.assertLess(abs(topo() - y0), 2, f"{vez}: o título do Uso da IA no mesmo lugar ({y0} → {topo()})")
+        self.pg.click(rot)  # aberto de novo, para os outros testes
 
     def test_sem_custo_sem_o_cartao_de_ia(self):
         """1.152.0: sem custo neste mês, os Gráficos ficam sem o Uso da IA."""

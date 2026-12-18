@@ -309,7 +309,9 @@
     const t = rot.dataset.dobra, F = fechadas(), fechar = !F.has(t);
     if (fechar) F.add(t); else F.delete(t);
     guardar('correria-fechadas', JSON.stringify([...F]));
-    render();
+    // 1.152.2 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo"): o título
+    // tocado fica no mesmo lugar da tela, aberto ou fechado
+    semPular(`.rot[data-dobra="${CSS.escape(t)}"]`, render);
   }
 
   function cardWhatsApp(e) {
@@ -1094,16 +1096,17 @@
     const tokens = c.tipos.reduce((s, t) => s + tok(t), 0), pedidos = c.tipos.reduce((s, t) => s + (t.chamadas || 0), 0);
     const tile = (k, v, s) => `<div class="uso-t din"><span class="k">${k}</span><b>${v}</b>${s ? `<span class="s">${s}</span>` : ''}</div>`;
     const barras = (rot, lin, fmt) => `<ul class="ia-barras" aria-label="${rot}">${lin.map(([k, v]) => `<li><span class="ia-n">${esc(k)}</span>${cgBarra(v, lin[0][1])}<span class="ia-v">${fmt(v)}</span></li>`).join('')}</ul>`;
-    const bloco = (titulo, corpo) => `<div class="ia-b"><div class="ia-st">${titulo}</div>${corpo}</div>`;
+    const bloco = (titulo, corpo, cls = '') => `<div class="ia-b${cls}"><div class="ia-st">${titulo}</div>${corpo}</div>`;
     const porIA = soma('ia', t => +t.usd || 0), totIA = porIA.reduce((s, [, v]) => s + v, 0) || 1;
     const corIA = k => (k === 'Claude API' ? 'ia-c' : k === 'Gemini API' ? 'ia-gem' : 'ia-o');
     return `<section class="card ag-casa ag-ia" id="cg-uso-ia">${cab('sparkles', 'Uso da IA')}
       <div class="uso-ts ia-ts">${tile('Custo do mês', usd(c.mes), `previsão: ${usd(c.mes / agora.getDate() * nDias)}`)}${tile('Tokens do mês', milT(tokens), `${pedidos} ${pedidos === 1 ? 'pedido' : 'pedidos'}`)}${tile('Hoje', usd(c.hoje), `7 dias: ${usd(c.semana)}`)}</div>
       <div class="ia-graf">
         ${bloco('Custo por app', barras('Custo por app', soma('app', t => +t.usd || 0), usd))}
-        ${bloco('Tokens por tipo', barras('Tokens por tipo', soma('tipo', tok), milT))}
         ${bloco('Claude e Gemini', `<div class="ia-div" aria-hidden="true">${porIA.map(([k, v]) => `<i class="${corIA(k)}" style="flex:${Math.max(1, Math.round(v / totIA * 100))}"></i>`).join('')}</div>
           <ul class="ia-leg">${porIA.map(([k, v]) => `<li><i class="${corIA(k)}" aria-hidden="true"></i>${esc(k)} · ${usd(v)} (${Math.round(v / totIA * 100)}%)</li>`).join('')}</ul>`)}
+        ${/* 1.152.2 (o dono: "tokens por tipo deixa sozinho abaixo dos dois para não cortar os nomes"): na largura do cartão */
+          bloco('Tokens por tipo', barras('Tokens por tipo', soma('tipo', tok), milT), ' ia-larga')}
       </div></section>`;
   }
   function cardCasaG(g) {  // 1.124.0 (o cardCasa é o da Casa nas Configurações)
