@@ -15,6 +15,7 @@ from tests.base import importar_servidor
 S = importar_servidor()
 import chrome  # noqa: E402
 import nfce  # noqa: E402
+import apps  # noqa: E402
 
 
 HTML_EXEMPLO = """<!DOCTYPE html><html><head><title>Consulta Pública de NFCe</title></head><body>
@@ -433,6 +434,22 @@ class TestChromeCdpEServer(unittest.TestCase):
                     self.assertEqual(ger_chamadas[-1][0], "lancar")
                     self.assertEqual(ger_chamadas[-1][1]["cartao"], True)
                     self.assertEqual(ger_chamadas[-1][1]["parcelas"], 2)
+
+                # 1.150.1: o GerencIA sem responder vira a resposta certa (antes, um nome errado no except dava erro 500)
+                with mock.patch.object(S.APPS, "lista", return_value=[ger_app]), \
+                     mock.patch.object(S.APPS, "usar", side_effect=apps.ErroApp("O GerencIA não respondeu a tempo.")):
+                    h_op = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                    h_op.request("GET", "/api/central/gerencia/opcoes", headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste"})
+                    r_op = h_op.getresponse()
+                    self.assertEqual((r_op.status, json.loads(r_op.read())["ligado"]), (200, False))
+                    h_op.close()
+                    h_ln = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                    h_ln.request("POST", "/api/central/gerencia/lancar",
+                                 body=json.dumps({"descricao": "Mercado Central", "valor": 10, "data": "2026-12-15", "conta": "k-azul", "categoria": "c-merc"}).encode(),
+                                 headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste", "Content-Type": "application/json"})
+                    r_ln = h_ln.getresponse()
+                    self.assertEqual((r_ln.status, json.loads(r_ln.read())["erro"]), (400, "O GerencIA não respondeu a tempo."))
+                    h_ln.close()
 
     def test_ler_html_prefere_e_abre_nfce_detalhada(self):
         html_resumo = HTML_EXEMPLO + '<a id="Body_conFooter_btnVerDetalhe">Ver NFC-e detalhada</a>'

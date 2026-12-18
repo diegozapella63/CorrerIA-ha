@@ -144,6 +144,56 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertEqual(ag["cotas"]["linhas"][0]["nome"], "Integrações")
         self.assertEqual(ag["cotas"]["linhas"][1]["nome"], "YouTube · CorrerIA")
 
+    def test_1_150_1_o_cartao_aparece_sem_cota_e_tenta_de_novo_em_1_minuto(self):
+        """O dono, com o print dos Gráficos sem o cartão: "as cotas não aparecem aqui"."""
+        from unittest import mock
+        import server as S  # noqa: E402
+        app = {"app": "odisseia", "nome": "OdisseIA", "ferramentas": "/api/integracao/ferramentas"}
+        with mock.patch.object(S, "quadro_cotas", return_value=[]), \
+             mock.patch.object(S, "agora_apps", return_value=([], None)), \
+             mock.patch.object(S, "quadro_estados", return_value=([], {})), \
+             mock.patch.object(S.APPS, "lista", return_value=[app]), \
+             mock.patch.dict(S._cotas_cache, {"t": 0.0, "v": [], "indo": False}):
+            ag = S.agora_dados(None, forcar=True)
+            self.assertEqual(ag["cotas"]["linhas"], [{"nome": "Nenhum app mandou as cotas", "valor": "", "nada": True}])
+            with mock.patch.dict(S._cotas_cache, {"v": None}):
+                self.assertEqual(S.agora_dados(None, forcar=True)["cotas"]["linhas"][0]["nome"], "Lendo as cotas dos apps…")
+        with mock.patch.object(S, "quadro_cotas", return_value=[]), \
+             mock.patch.object(S, "agora_apps", return_value=([], None)), \
+             mock.patch.object(S, "quadro_estados", return_value=([], {})), \
+             mock.patch.object(S.APPS, "lista", return_value=[]):
+            self.assertNotIn("cotas", S.agora_dados(None, forcar=True), "sem nenhum app, a tela vazia leva aos Quadros")
+        # vazio, lê de novo em 1 minuto (com cotas, em 10)
+        chamadas = []
+        with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "_buscar_cotas", side_effect=lambda forcar=False: chamadas.append(1)), \
+             mock.patch.object(S.threading, "Thread", side_effect=lambda target, daemon: mock.Mock(start=lambda: target())), \
+             mock.patch.dict(S._cotas_cache, {"t": S.time.time() - 61, "v": [], "indo": False}):
+            S.quadro_cotas()
+            self.assertEqual(len(chamadas), 1)
+        with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "_buscar_cotas", side_effect=lambda forcar=False: chamadas.append(1)), \
+             mock.patch.dict(S._cotas_cache, {"t": S.time.time() - 61, "v": [{"app": "OdisseIA", "apis": []}], "indo": False}):
+            S.quadro_cotas()
+            self.assertEqual(len(chamadas), 1, "com cotas, espera os 10 minutos")
+
+    def test_1_150_1_o_registro_diz_qual_app_nao_mandou(self):
+        from unittest import mock
+        import server as S  # noqa: E402
+        import apps as A  # noqa: E402
+        app = {"app": "odisseia", "nome": "OdisseIA", "ferramentas": "/api/integracao/ferramentas"}
+        ditos = []
+        with mock.patch.object(S, "ler_config", return_value={}), mock.patch.object(S, "log", side_effect=ditos.append), \
+             mock.patch.object(S.APPS, "lista", return_value=[app]), \
+             mock.patch.object(S.APPS, "ferramentas", side_effect=A.ErroApp("sem resposta")):
+            self.assertEqual(json.loads(S.texto_cotas())["apps"], [])
+        self.assertEqual(ditos, ["Cotas: o OdisseIA não mandou as ferramentas (sem resposta)"])
+        ditos.clear()
+        with mock.patch.object(S, "ler_config", return_value={}), mock.patch.object(S, "log", side_effect=ditos.append), \
+             mock.patch.object(S.APPS, "lista", return_value=[app]), \
+             mock.patch.object(S.APPS, "ferramentas", return_value={"ferramentas": [{"nome": "cotas"}]}), \
+             mock.patch.object(S.APPS, "usar", side_effect=A.ErroApp("demorou")):
+            S.texto_cotas()
+        self.assertEqual(ditos, ["Cotas: o OdisseIA não mandou as cotas (demorou)"])
+
     def test_texto_cotas_real_com_youtube_notebook_e_chaves(self):
         from unittest import mock
         import server as S  # noqa: E402

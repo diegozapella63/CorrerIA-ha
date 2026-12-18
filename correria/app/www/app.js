@@ -5107,8 +5107,9 @@
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
   }
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .janela, #sair .sair-caixa, #nv-menu .nv-caixa, #nv-janela .nv-quadro', grupos: '.chips-tempo, .chips, .seg, [role=radiogroup], [role=group]',
-    // F2: o Adicionar da tela (1.109.0: a Nova ronda, o Novo quadro), a Nova <coisa> do fim ou, na Conversa, a Nova conversa
-    adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app [data-a="adicionar"][data-aqui]') || v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); },
+    // F2: o Adicionar da tela (1.109.0: a Nova ronda, o Novo quadro), a Nova <coisa> do fim ou, na Conversa, a Nova conversa.
+    // 1.150.1 (o dono: "no correria o F2 deve abrir o Adicionar"): também o Adicionar dos apps (o menu da 1.86.0), que ficava de fora
+    adicionar: () => { const v = (s) => [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); const b = v('#app [data-a="adicionar"]') || v('#app .nova-fim .btn') || v('[data-a="ch-nova"]'); if (b) b.click(); },
     // 1.108.0 (o dono: "em todos os apps o F3 deve abrir a conversa"): aqui a Conversa é uma tela; na Tela cheia, a coluna.
     // 1.136.0 (o dono: "quando aperto f3 de novo ele não fecha a conversa, ajustar, para todos os apps"): aberta, o F3 fecha:
     // na Tela cheia, recolhe (noutra tela do painel, mostra o chat, como o Conversar); fora dela, volta para a tela de onde o

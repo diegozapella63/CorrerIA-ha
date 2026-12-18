@@ -1054,7 +1054,8 @@ def texto_cotas(forcar=False) -> str:
             continue
         try:
             fs = (APPS.ferramentas(app, cache=0) if forcar else APPS.ferramentas(app)).get("ferramentas") or []
-        except A.ErroApp:
+        except apps.ErroApp as e:
+            log(f"Cotas: o {app.get('nome')} não mandou as ferramentas ({e})")  # 1.150.1: o registro diz quem ficou de fora
             continue
         if not any(f.get("nome") == "cotas" for f in fs):
             continue
@@ -1063,7 +1064,8 @@ def texto_cotas(forcar=False) -> str:
             dado = json.loads(bruto)
             if isinstance(dado, dict) and dado.get("apis"):
                 grupos.append({"app": dado.get("app") or app["nome"], "apis": dado["apis"]})
-        except (A.ErroApp, A.ErroFerramenta, ValueError):
+        except (apps.ErroApp, apps.ErroFerramenta, ValueError) as e:
+            log(f"Cotas: o {app.get('nome')} não mandou as cotas ({e})")
             continue
     return json.dumps({"apps": grupos,
                        "nota": "Claude e Gemini não têm API para saldo restante de créditos; veja a estimativa em Uso da IA e o saldo no Billing."},
@@ -4388,6 +4390,9 @@ def _buscar_cotas(forcar=False):
         _cotas_cache.update(t=time.time(), indo=False)
 
 
+COTAS_VAZIO_SEG = 60  # 1.150.1: sem nenhuma cota (os apps ainda subindo junto com o CorrerIA), lê de novo em 1 minuto, não em 10
+
+
 def quadro_cotas(forcar=False):
     if not TOKEN and DEV:
         return QUADRO_COTAS_EXEMPLO
@@ -4395,7 +4400,7 @@ def quadro_cotas(forcar=False):
     if (forcar or c["v"] is None) and not c["indo"]:
         c["indo"] = True
         _buscar_cotas(forcar=forcar)
-    elif time.time() - c["t"] >= QUADRO_EXTRAS_SEG and not c["indo"]:
+    elif time.time() - c["t"] >= (QUADRO_EXTRAS_SEG if c["v"] else COTAS_VAZIO_SEG) and not c["indo"]:
         c["indo"] = True
         threading.Thread(target=_buscar_cotas, daemon=True).start()
     return c["v"] or []
@@ -4646,8 +4651,12 @@ def agora_dados(pessoa, forcar=False):
     _guardar_apps(lista_apps)  # 1.68.0: os quadros prontos dos apps aproveitam
     pags =[dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
     cotas_lst = quadro_cotas(forcar=forcar)  # 1.147.0: cartão Cotas das integrações direto nos Gráficos (igual ao quadro)
-    cotas_pag = {"id": "cotas", "titulo": "Cotas das integrações", "linhas": quadro._cotas(cotas_lst),
-                 "estilo": "proprio", "vis": "barras", "ic": "sensor"} if cotas_lst else None
+    # 1.150.1 (o dono, com o print dos Gráficos sem o cartão: "as cotas não aparecem aqui"): com algum app ligado, o cartão
+    # aparece mesmo sem nenhuma cota lida, dizendo por quê (os apps ainda não responderam, ou nenhum tem chave)
+    cotas_pag = {"id": "cotas", "titulo": "Cotas das integrações",
+                 "linhas": quadro._cotas(cotas_lst) if cotas_lst else [quadro._nada("Lendo as cotas dos apps…" if _cotas_cache["indo"] or _cotas_cache["v"] is None
+                                                                                   else "Nenhum app mandou as cotas")],
+                 "estilo": "proprio", "vis": "barras", "ic": "sensor"} if cotas_lst or lista_apps or APPS.lista() else None
     v = {"paginas": pags, "apps": [a for a in lista_apps if a["linhas"]], "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],
          **({"cotas": cotas_pag} if cotas_pag else {}),
          "em": datetime.now().astimezone().isoformat(timespec="seconds")}
@@ -5580,7 +5589,7 @@ class Tela(BaseHTTPRequestHandler):
             try:
                 bruto = APPS.usar(ger, "cadastros", {}, None, "InventarIA", timeout=10)
                 d = json.loads(bruto or "{}")
-            except (A.ErroApp, A.ErroFerramenta, ValueError):
+            except (apps.ErroApp, apps.ErroFerramenta, ValueError):
                 return self.enviar(200, {"ligado": False, "contas": [], "categorias": []})
             contas = [
                 {
@@ -5625,7 +5634,7 @@ class Tela(BaseHTTPRequestHandler):
                     args["obs"] = obs
                 txt = APPS.usar(ger, "lancar", args, None, "InventarIA", timeout=15)
                 return self.enviar(200, {"ok": True, "texto": str(txt or "")})
-            except (ValueError, TypeError, A.ErroApp, A.ErroFerramenta) as e:
+            except (ValueError, TypeError, apps.ErroApp, apps.ErroFerramenta) as e:
                 return self.enviar(400, {"erro": str(e)})
         return self.enviar(404, {"erro": "Não achei."})
 

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.150.1
+
+- **Gráficos**: o cartão **Cotas das integrações** volta a aparecer. Quando um dos apps não respondia, a leitura inteira das cotas falhava e o cartão sumia; agora o app que não responde só fica de fora. Sem nenhuma cota lida, o cartão diz por quê e tenta de novo em 1 minuto.
+- **F2**: abre o **Adicionar** em qualquer tela (antes, fora das Rondas e dos Quadros, abria a Nova conversa).
+- **Nota fiscal do InventarIA**: com o GerencIA sem responder, lançar o gasto mostra o aviso certo em vez de dar erro.
+
 ## 1.150.0
 
 - **Tela cheia (bipar NF-e / NFC-e de qualquer lugar)**: agora basta bipar o QR Code ou a chave de 44 dígitos no modo **Tela cheia**, independente de onde esteja o foco na tela (agenda, relógio, cartões, *Pedir algo…* ou *Conversar*), para abrir direto a janela de **Nota fiscal** do InventarIA já carregando a nota.

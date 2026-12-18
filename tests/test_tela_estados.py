@@ -1843,6 +1843,11 @@ class AdicionarDaTela(Base):
         self.pg.click('[data-a="voltar"]')
         self.pg.wait_for_selector(".mais-menu")
         self.assertEqual(self.botao()[:3], [None, "Adicionar", "true"])
+        # 1.150.1 (o dono: "no correria o F2 deve abrir o Adicionar"): o F2 também abre o menu dos apps
+        self.pg.keyboard.press("F2")
+        self.pg.wait_for_selector("#nv-menu .nv-caixa")
+        self.pg.keyboard.press("Escape")
+        self.pg.wait_for_selector("#nv-menu", state="detached")
 
     def test_1_109_sem_nenhuma_ronda_o_botao_do_fim_fica(self):
         S.gravar_config({"rondas_on": True})

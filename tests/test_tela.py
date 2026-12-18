@@ -950,7 +950,7 @@ class Tela(unittest.TestCase):
         S.salvar_config({"ia_on": False})
         self.abrir(espera="#ag-apps .ag-app")
         cards = lambda: self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .card')].map(c => c.id).filter(i => !i.startsWith('cg-'))")  # noqa: E731
-        self.assertEqual(cards(), ["ag-apps", "ag-tempo", "ag-energia", "ag-comodos", "ag-placar"], "a ordem de sempre")
+        self.assertEqual(cards(), ["ag-apps", "ag-tempo", "ag-energia", "ag-comodos", "ag-placar", "ag-cotas"], "a ordem de sempre (1.147.0: as Cotas no fim)")
         ultimo = self.pg.evaluate("(() => { const b = document.querySelector('.ordem-fim'); return b && !b.nextElementSibling && b.textContent.trim(); })()")
         self.assertEqual(ultimo, "Ordem dos cartões", "o botão é o último da aba")
         self.pg.click(".ordem-fim")
@@ -1095,7 +1095,8 @@ class Tela(unittest.TestCase):
         self.assertEqual((self.pg.locator("#ag-comodos .en-rosca").count(), self.pg.locator("#ag-comodos .vis-bar .vis-b-t").count() > 0), (0, True))
         # sem nada para mostrar: o caminho para o Quadro
         q = S.ler_config()["quadro"]
-        S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]])})
+        # 1.150.1: as Cotas aparecem com algum app ligado; escondidas na Ordem dos cartões, a tela fica vazia
+        S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]]), "graficos_ocultos": ["cotas"]})
         a.fechar(); b.fechar()
         S._agora_cache.update(t=0.0, v=None)
         self.recarregar()
