@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.152.3
+
+- **Uso da IA**: a **Conversa** agora se chama **Conversa por chat**.
+- **Uso da IA › Agrupar por › Tipo**: os pedidos dos apps feitos antes da 1.152.0, que não diziam o que eram, aparecem como **Pedidos antigos sem descrição**, com o nome do app (por exemplo, «Pedidos antigos sem descrição (EconomIA)»). Os pedidos novos já aparecem pelo nome de cada um, como «Achar os benefícios do clube de uma loja».
+
 ## 1.152.2
 
 - **Abrir e fechar um cartão** (nos Gráficos, no Agora e nas Configurações): o título tocado fica no mesmo lugar da tela; antes, a tela subia e o cartão sumia de vista.

@@ -196,7 +196,7 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   Claude não responder (fora do ar, sem crédito, limite), a Conversa diz isso, e o registro diz por quê. Na Conversa da
   tela, ele pesquisa na internet sozinho quando a pergunta pede (até 3 buscas por mensagem, US$ 10 por mil buscas) e as
   fontes aparecem em links embaixo da resposta; no WhatsApp, não (a regra do WhatsApp). No **Uso da IA**: «Conversa
-  (Claude API)», «WhatsApp (Claude API)» e «Resumo (Claude API)», com os tokens, o cache e as buscas. Sem a chave
+  por chat (Claude API)», «Responder no WhatsApp (Claude API)» e «Resumo do dia e da semana (Claude API)», com os tokens, o cache e as buscas. Sem a chave
   do Claude, volta sozinho para a IA do Home Assistant.
 - **Gemini API** (1.133.0, aparece com a chave do Gemini): o mesmo, com o modelo do cartão **Gemini**. As ferramentas que
   vão a cada pergunta são as que a pergunta cita, o básico, as que a resposta anterior usou e as 12 de assunto mais perto
@@ -212,7 +212,7 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   pergunta vai sem essa ajuda. O registro mostra o tamanho do pedido antes e depois. Com o Claude API ou o Gemini API, ela
   some (eles já fazem isso).
 - No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: reconhecer o mesmo produto nas lojas e ofertas», «InventarIA: pesquisa na
-  internet», «GerencIA: Ler holerite (Gemini)»; o pedido de um app que não diz o que é, «pedidos sem descrição») e o «Entender de qual app é cada pergunta (Gemini API)», com os tokens e o custo estimado (pela
+  internet», «GerencIA: Ler holerite (Gemini)»; os pedidos feitos antes de o CorrerIA guardar o que cada um era, «pedidos antigos sem descrição», com o nome do app) e o «Entender de qual app é cada pergunta (Gemini API)», com os tokens e o custo estimado (pela
   tabela de preços de 2026-11; o Gemini 3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da
   Anthropic e do Google AI Studio.
 - O IMEI, o número de série e o telefone saem de todo texto antes de ir para o Google ou para a Anthropic; uma busca com

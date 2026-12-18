@@ -1496,9 +1496,9 @@
      padrão dos outros apps (0.15.0): Hoje, 7 dias e Este mês; uma barra por dia (tocar mostra o dia); os tipos; Últimas chamadas recolhidas */
   // 1.151.0 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "IA é custo, quando o custo ficar alto
   // precisaremos saber o que mais gera custo"): o WhatsApp é o responder no WhatsApp; o Resumo, o do dia e o da semana no celular
-  const TIPO_USO = { whatsapp: 'Responder no WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
-    'conversa:claude': 'Conversa (Claude API)', 'whatsapp:claude': 'Responder no WhatsApp (Claude API)',  // 1.132.0
-    'conversa:gemini': 'Conversa (Gemini API)', 'whatsapp:gemini': 'Responder no WhatsApp (Gemini API)',  // 1.133.0
+  const TIPO_USO = { whatsapp: 'Responder no WhatsApp', conversa: 'Conversa por chat', pesquisa: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
+    'conversa:claude': 'Conversa por chat (Claude API)', 'whatsapp:claude': 'Responder no WhatsApp (Claude API)',  // 1.132.0
+    'conversa:gemini': 'Conversa por chat (Gemini API)', 'whatsapp:gemini': 'Responder no WhatsApp (Gemini API)',  // 1.133.0
     'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'pesquisa:claude': 'Pesquisa na internet (Claude API)',
     arquivo: 'Ler fotos e PDFs', 'arquivo:claude': 'Ler fotos e PDFs (Claude API)', 'arquivo:gemini': 'Ler fotos e PDFs (Gemini API)',  // 1.142.0
     'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Entender de qual app é cada pergunta (Gemini API)' };
@@ -1515,20 +1515,22 @@
     // holerite (Gemini)»); sem o nome do pedido (os de antes), «pedidos sem descrição». 1.152.1 (o dono: "precisa ser claro o
     // que é, estamos falando de custos"; "pedidos do app é igual escrever banana e mandioca"): o achar parecidos do EconomIA
     // diz o que é, «reconhecer o mesmo produto nas lojas e ofertas»
-    return m[1] === 'sentido' ? `${a}: ${m[2] === 'economia' ? 'reconhecer o mesmo produto nas lojas e ofertas' : 'comparar textos pelo sentido'}` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${q})` : ''}` : `${a}: ${m[4] ? maiuscula(m[4]) : 'pedidos sem descrição'} (${q})`;
+    return m[1] === 'sentido' ? `${a}: ${m[2] === 'economia' ? 'reconhecer o mesmo produto nas lojas e ofertas' : 'comparar textos pelo sentido'}` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${q})` : ''}` : `${a}: ${m[4] ? maiuscula(m[4]) : 'pedidos antigos sem descrição'} (${q})`;
   }
   // 1.151.0 (o dono: "criar agrupamentos, por Agente (Claude, Gemini), por Tipo e App e por Modelo Aplicado (Conversa,
   // Perguntas, Resumo)"; antes, "como saber mais detalhes sobre quem e o que está consumindo tokens"): o custo do mês por
   // app e tipo (uma linha cada, como antes), só por app (quem gasta), por IA ou só pelo tipo (o que gasta)
   const AGRUPAR_USO = [['linha', 'App e tipo', 'list-checks'], ['app', 'App', 'package'], ['ia', 'IA', 'sparkles'], ['tipo', 'Tipo', 'tag']];
-  const TIPO_GRUPO = { conversa: 'Conversa', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
-    arquivo: 'Ler fotos e PDFs', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', direta: 'Pedidos sem descrição' };
+  const TIPO_GRUPO = { conversa: 'Conversa por chat', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
+    arquivo: 'Ler fotos e PDFs', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', direta: 'Pedidos antigos sem descrição' };
   const maiuscula = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
   function grupoUso(k, por, ia) {
     const s = String(k || ''), m = /^(sentido|busca|direta):([a-z0-9]+)(?::(?:claude|gemini))?(?::(.+))?$/.exec(s);
     if (por === 'app') return m ? (APP_NOME[m[2]] || m[2]) : 'CorrerIA';
     // 1.152.0: o pedido do app pelo que ele pediu (a conversa do GerencIA junto da Conversa)
-    if (por === 'tipo') return m && m[1] === 'direta' && m[3] ? maiuscula(m[3]) : TIPO_GRUPO[s.split(':')[0]] || nomeUso(s);
+    // 1.152.3 (o dono: "os tipos do economia não deveriam aparecer no correria? já que lá tem o uso da IA de TODOS OS APPS?"): o
+    // pedido antigo, de antes de o CorrerIA guardar o nome (1.152.0), diz de qual app é
+    if (por === 'tipo') return m && m[1] === 'direta' ? (m[3] ? maiuscula(m[3]) : `Pedidos antigos sem descrição (${APP_NOME[m[2]] || m[2]})`) : TIPO_GRUPO[s.split(':')[0]] || nomeUso(s);
     if (por === 'ia') {
       const p = ia || (/:claude(:|$)/.test(s) ? 'claude' : /:gemini(:|$)/.test(s) || /^(sentido:|ferramentas:sentido$)/.test(s) ? 'gemini' : '');
       return p === 'claude' ? 'Claude API' : p === 'gemini' ? 'Gemini API' : 'IA não anotada';

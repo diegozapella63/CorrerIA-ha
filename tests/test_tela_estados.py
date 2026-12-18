@@ -287,7 +287,7 @@ class Configuracoes(Base):
         self.assertEqual(linhas.count(), 3)
         # 1.151.0 (o dono: "tem que ter sempre, tem que aparecer APP: Conversa"; "é o total de tokens agrupados isso?"): o
         # nome do app também no que é do CorrerIA, e quantos pedidos a linha do mês soma
-        self.assertEqual(linhas.nth(0).locator("b").inner_text(), "CorrerIA: Conversa (Claude API)")
+        self.assertEqual(linhas.nth(0).locator("b").inner_text(), "CorrerIA: Conversa por chat (Claude API)")
         self.assertEqual(linhas.nth(0).locator(".t").inner_text(), "27,3 mil tokens · 2 pedidos")
         self.assertEqual(linhas.nth(1).locator(".t").inner_text(), "1,9 mil tokens · 1 pedido")
         self.assertEqual(linhas.nth(2).locator(".t").inner_text(), "2 mil tokens", "sem a quantidade, sem o pedido")
@@ -302,7 +302,7 @@ class Configuracoes(Base):
         self.assertEqual(self.pg.locator("#uso .uso-custo li .t").nth(1).inner_text(), "3,9 mil tokens · 1 pedido", "as duas linhas do Gemini somadas")
         self.pg.click("#uso .uso-por button[data-v=tipo]")
         self.pg.wait_for_selector("#uso .uso-por button[data-v=tipo].on")
-        self.assertEqual(nomes(), ["Conversa", "Pedidos sem descrição"])
+        self.assertEqual((nomes()[0], sorted(nomes()[1:])), ("Conversa por chat", ["Pedidos antigos sem descrição (MemorIA)", "Pedidos antigos sem descrição (ResolvIA)"]))
         self.pg.click("#uso .uso-por button[data-v=app]")
         self.pg.wait_for_selector("#uso .uso-por button[data-v=app].on")
         self.assertEqual(nomes(), ["CorrerIA", "MemorIA", "ResolvIA"])
@@ -343,7 +343,7 @@ class Configuracoes(Base):
             dict(z, tipo="direta:economia:claude:sugestões", usd=1.5, chamadas=60, entrada=400000, saida=20000, ia="claude"),
             dict(z, tipo="direta:economia:gemini", usd=0.72, chamadas=30, entrada=180000, saida=4000, ia="gemini"),
             dict(z, tipo="direta:gerencia:gemini:ler holerite", usd=0.4, chamadas=12, entrada=150000, saida=6000, ia="gemini"),
-            dict(z, tipo="direta:gerencia:gemini:conversa", usd=0.48, chamadas=20, entrada=90000, saida=5000, ia="gemini"),
+            dict(z, tipo="direta:gerencia:gemini:conversa por chat", usd=0.48, chamadas=20, entrada=90000, saida=5000, ia="gemini"),
             dict(z, tipo="busca:inventario", usd=0.25, chamadas=3, entrada=40000, saida=1000, buscas=3),
             dict(z, tipo="sentido:economia", usd=0.001, chamadas=14, entrada=1700, saida=0, ia="gemini")]}
 
@@ -368,8 +368,8 @@ class Configuracoes(Base):
                     self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#uso .uso-custo')")
                     self.pg.wait_for_timeout(400)
                 nomes = lambda: self.pg.locator("#uso .uso-custo li b").all_inner_texts()
-                self.assertEqual(nomes()[:4], ["EconomIA: Sugestões (Claude)", "CorrerIA: Conversa (Claude API)", "EconomIA: pedidos sem descrição (Gemini)",
-                                               "GerencIA: Conversa (Gemini)"])
+                self.assertEqual(nomes()[:4], ["EconomIA: Sugestões (Claude)", "CorrerIA: Conversa por chat (Claude API)", "EconomIA: pedidos antigos sem descrição (Gemini)",
+                                               "GerencIA: Conversa por chat (Gemini)"])
                 # 1.152.1 (o dono: "acha parecidos o quê? não entendi"; "precisa ser claro o que é, estamos falando de custos")
                 self.assertIn("EconomIA: reconhecer o mesmo produto nas lojas e ofertas", nomes())
                 self.assertFalse([n for n in nomes() if "achar parecidos" in n or "pedidos do app" in n])
@@ -384,8 +384,8 @@ class Configuracoes(Base):
                     self.pg.wait_for_selector(f"#uso .uso-por button[data-v={v}].on")
                     self.assertLessEqual(abs(topo() - antes), 2, f"{largura}: o Agrupar por ficou no lugar ({v})")
                     if v == "tipo":
-                        self.assertEqual(nomes()[:2], ["Conversa", "Sugestões"], "a conversa do GerencIA junto da do CorrerIA")
-                        self.assertIn("Pedidos sem descrição", nomes(), "o pedido sem nome (os de antes)")
+                        self.assertEqual(nomes()[:2], ["Conversa por chat", "Sugestões"], "a conversa do GerencIA junto da do CorrerIA")
+                        self.assertIn("Pedidos antigos sem descrição (EconomIA)", nomes(), "1.152.3: o pedido sem nome (os de antes), com o app")
                 self.pg.click("#uso .agrupar-l")
                 self.pg.wait_for_selector("#uso .agrupar.fechado")
                 self.assertLessEqual(abs(topo() - antes), 2, f"{largura}: fechar não mexe na rolagem")
@@ -562,7 +562,7 @@ class Graficos(Base):
         self.assertEqual(c.locator(".ia-dias").count(), 0)
         self.assertEqual(blocos.nth(0).locator(".ia-n").all_inner_texts(), ["EconomIA", "CorrerIA", "GerencIA", "InventarIA"])
         self.assertEqual(blocos.nth(0).locator(".ia-v").all_inner_texts(), ["US$ 2,22", "US$ 1,07", "US$ 0,88", "US$ 0,25"])
-        self.assertEqual(blocos.nth(2).locator(".ia-n").all_inner_texts()[:3], ["Conversa", "Sugestões", "Pedidos sem descrição"])
+        self.assertEqual(blocos.nth(2).locator(".ia-n").all_inner_texts()[:3], ["Conversa por chat", "Sugestões", "Pedidos antigos sem descrição (EconomIA)"])
         self.assertEqual(blocos.nth(2).locator(".ia-v").first.inner_text(), "684 mil")
         self.assertEqual(blocos.nth(1).locator(".ia-leg li").all_inner_texts(),
                          ["Claude API · US$ 2,57 (58%)", "Gemini API · US$ 1,60 (36%)", "IA não anotada · US$ 0,25 (6%)"])
