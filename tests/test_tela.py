@@ -3859,7 +3859,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         S.USO.registrar("whatsapp", 4000, 400, 3.2)
         S.USO.registrar("conversa", 800, 0, 1.0, "HTTP 429 Too Many Requests")
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
-        self.pg.wait_for_selector("#uso .uso-tipos")
+        self.pg.wait_for_function("() => (document.querySelector('#uso .uso-cap') || {}).textContent?.startsWith('Hoje: 2 pedidos')")
         tiles = [" ".join(t.split()) for t in self.pg.locator("#uso .uso-t").all_inner_texts()]
         self.assertEqual(tiles[0], "HOJE 2 1 recusado pelo limite")
         # 0.15.0: no padrão dos outros apps: uma barra por dia que mostra o dia, os tipos em etiquetas e as Últimas chamadas recolhidas
@@ -3880,7 +3880,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.assertEqual((escolhida[1], escolhida[2]), (vis[3], "1"), "a escolhida na cor do app")
         self.assertEqual(len(outras), 1, "as outras, todas do mesmo cinza")
         self.assertNotIn(vis[3], outras)
-        self.assertEqual(self.pg.locator("#uso .uso-tipos li").all_inner_texts(), ["CorrerIA: Responder no WhatsApp 1", "CorrerIA: Conversa 1"])  # 1.151.0: com o app
+        self.assertEqual(self.pg.locator("#uso .uso-tipos").count(), 0, "1.152.0: sem o Em 7 dias (o custo e os Últimos pedidos já mostram)")
         self.assertFalse(self.pg.eval_on_selector("#uso .uso-ult", "d => d.open"), "Últimos pedidos começa recolhido")
         self.assertEqual(self.texto("#uso .uso-ult summary"), "Últimos pedidos (2)", "0.17.1: com quantas são (Nome (n))")
         self.pg.click("#uso .uso-ult summary")
@@ -3902,7 +3902,10 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             self.abrir()
             self.opcoes("apps")
             notas = self.pg.locator("#uso .uso-nota")
-            self.assertEqual(notas.all_inner_texts(), ["Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing.",
+            # 1.152.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil"): na dobra Onde ver, fechada de início
+            self.assertFalse(self.pg.eval_on_selector("#uso .uso-onde", "d => d.open"))
+            self.assertEqual(self.pg.text_content("#uso .uso-onde summary").strip(), "Onde ver o consumo e o saldo")
+            self.assertEqual(notas.all_text_contents(), ["Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing.",
                                                       "Claude: veja o consumo e o custo no Claude Console. O saldo fica em Billing."])
             links = self.pg.eval_on_selector_all("#uso .uso-nota a", "els => els.map(a => [a.textContent, a.href, a.target, a.rel])")
             self.assertEqual(links, [["Google AI Studio", "https://aistudio.google.com/", "_blank", "noopener noreferrer"],
@@ -3918,7 +3921,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
             S.salvar_config({"ia_entidade": ""})
             self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
             self.pg.wait_for_function("document.querySelector('#uso .uso-nota a')")
-            self.assertEqual(self.pg.locator("#uso .uso-nota").all_inner_texts(), ["Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."])
+            self.assertEqual(self.pg.locator("#uso .uso-nota").all_text_contents(), ["Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."])
 
     def test_1_139_o_endereco_e_a_assinatura(self):
         """1.139.0: o caminho de fora avisa do app Duck DNS e do endereço que leva a outro IP; o laranja da porta some
@@ -5712,7 +5715,7 @@ def _central_cartoes(self):
     self.assertIn("1 vez hoje", self.texto("#central .ch-usado"))
     self.assertEqual(self.texto("#central .ch-usado summary"), "Quem usou (1)")
     self.assertIn("EconomIA: pesquisa na internet", self.texto("#uso"))
-    self.assertIn("Custo do Claude API e do Gemini API", self.texto("#uso"))
+    self.assertIn("Custo do mês do Claude API e do Gemini API", self.texto("#uso"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     conteudo = self.pg.content()
     self.assertNotIn(TC.GEMINI, conteudo, "a chave nunca volta para a tela")

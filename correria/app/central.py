@@ -75,6 +75,19 @@ def _erro(status, msg, **extra):
     return Recusa(status, dict({"erro": msg}, **extra))
 
 
+def tarefa(app, nome):
+    """1.152.0 (o dono, das linhas Perguntas à IA e Conversa do custo: "não ficou claro a diferença, conversa é conversar, e
+    pergunta à IA não é conversar também?"): o que o app pediu, do task_name que ele manda ("GerencIA: ler holerite" → "ler
+    holerite"), para o Uso da IA dizer o que gasta. Sem o nome do app, sem o site ou o serviço do fim ("ofertas de x.com" e
+    "promoções do Banco Azul" → "ofertas", "promoções"), em minúsculas, só letras, números e espaços, até 40 letras. Sem nome
+    (ou só o nome do app): vazio, e a linha fica com o nome de sempre."""
+    t = re.sub(r"^[^:·]{1,30}[:·]\s*", "", str(nome or "")).strip()
+    m = re.match(r"(.+?)\s+(?:de|da|do|das|dos|na|no|em)\s+(\S.*)$", t)
+    if m and ("." in m.group(2) or m.group(2)[:1].isupper()):
+        t = m.group(1)
+    t = " ".join(re.sub(r"[\W_]+", " ", t.lower()).split())[:40].strip()
+    return "" if t.replace(" ", "") in (str(app).lower(), "") else t
+
 class Central:
     def __init__(self, arq, share_dir, log=print, registrar=None, agora=time.time):
         """arq: /data/central.json (as contas do dia de cada app e quando cada um usou); registrar(tipo, modelo, uso,
@@ -280,7 +293,7 @@ class Central:
         return {"ia": c["ia"], "task_name": str(c.get("task_name") or "")[:100], "instructions": P.limpar(instr),
                 "structure": estrutura or None, "anexos": anexos, "pesquisar": pesquisar}
 
-    def _gerar(self, app, p, cfg):
+    def _gerar(self, app, p, cfg):  # noqa: C901
         prov = IAS[p["ia"]][0]
         chave, modelo = cfg.get(f"{prov}_chave"), cfg.get(f"{prov}_modelo") or (P.CLAUDE_PADRAO if prov == "claude" else P.GEMINI_PADRAO)
         if not chave:
@@ -296,7 +309,8 @@ class Central:
                 dados, uso = P.gerar_gemini(chave, modelo, p["instructions"], p["structure"], p["anexos"])
             usado["uso"] = uso
             return dados, uso
-        dados = self._chamar(app, f"direta:{app}:{prov}", modelo, 1, "gerar", cfg, fazer)
+        t = tarefa(app, p["task_name"])
+        dados = self._chamar(app, f"direta:{app}:{prov}" + (f":{t}" if t else ""), modelo, 1, "gerar", cfg, fazer)
         u = usado["uso"]
         return {"data": dados, "ia": p["ia"], "modelo": usado.get("modelo") or modelo,
                 "uso": {"entrada": u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0), "saida": u.get("saida", 0),
@@ -348,5 +362,7 @@ class Custos:
                     x["usd"] = round(x["usd"] + float(t.get("usd") or 0), 4)
                     if t.get("ia") in ("claude", "gemini"):
                         x["ia"] = t["ia"]
+        # 1.152.0: o custo de cada dia do mês até hoje (o Custo por dia do cartão Uso da IA nos Gráficos)
+        do_mes = [hoje.replace(day=d).isoformat() for d in range(1, hoje.day + 1)]
         return {"hoje": soma([hoje.isoformat()]), "semana": soma(semana), "mes": soma(mes), "precos_de": P.PRECOS_DE,
-                "tipos": sorted(tipos.values(), key=lambda x: -x["usd"])}
+                "tipos": sorted(tipos.values(), key=lambda x: -x["usd"]), "dias": [{"dia": k, "usd": soma([k])} for k in do_mes]}

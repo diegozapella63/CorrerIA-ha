@@ -320,7 +320,7 @@ RECOLHER = (1, 3, 5, 10)
 # 1.140.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
 # ordem dos cards»; à pergunta se o CorrerIA também ganha: «sim»): a Ordem dos cartões dos Gráficos, para a casa toda. Os
 # cartões: hoje (Hoje nos apps), q:<id> (um quadro) e casa:<id> (um gráfico da casa)
-CARTAO_RE = re.compile(r"^(hoje|cotas|q:[A-Za-z0-9_-]{1,80}|casa:[a-z0-9_]{1,60})$")
+CARTAO_RE = re.compile(r"^(hoje|cotas|uso_ia|q:[A-Za-z0-9_-]{1,80}|casa:[a-z0-9_]{1,60})$")  # 1.152.0: e o Uso da IA
 MAX_CARTOES = 200
 
 

@@ -559,7 +559,6 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
-.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
 .uso-tipos b { color: var(--text); font-weight: 600; }
 .uso-ult { margin: 0; }
@@ -571,7 +570,6 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 /* 1.137.1 (o dono: "organizar isso aqui, olha a zona"): cada parte do Uso da IA com o título dela, o custo em quadros como os
    de cima e a lista do mês em linhas, como os Últimos pedidos */
 #uso .como { margin: 16px 0 8px; }
-#uso .uso-tipos { margin-bottom: 0; }
 .uso-t.din b { font-size: 20px; white-space: nowrap; }
 .uso-custo { list-style: none; margin: 0; padding: 0; }
 .uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
@@ -584,17 +582,17 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
    recolhido logo depois de um campo fica com o texto a 16 px do campo e a 16 px dos botões: um vão só */
 .campo + .uso-ult { margin-top: -6px; }
 .uso-ult + .dados-acoes { margin-top: 10px; }
-.uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
-.uso-ult summary::-webkit-details-marker { display: none; }
-.uso-ult summary .ic-s { transition: transform .15s; }
-.uso-ult[open] summary > .ic-s:first-child { transform: rotate(90deg); }
+:is(.uso-ult, .uso-onde) summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
+:is(.uso-ult, .uso-onde) summary::-webkit-details-marker { display: none; }
+:is(.uso-ult, .uso-onde) summary .ic-s { transition: transform .15s; }
+:is(.uso-ult, .uso-onde)[open] summary > .ic-s:first-child { transform: rotate(90deg); }
 .uso-ult ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .uso-ult li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-ult li b { color: var(--text); font-weight: 600; }
 .uso-ult li .r-erro { color: var(--danger); font-weight: 600; }
 .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
 .uso-ult li .uso-motivo { flex-basis: 100%; font-size: 13px; line-height: 1.35; color: var(--danger); overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .uso-bar i, .uso-ult summary .ic-s { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .uso-bar i, :is(.uso-ult, .uso-onde) summary .ic-s { transition: none; } }
 
 /* ---------- uma altura só, a mesma em todos os apps da família (50 px): botões, campos, botões de escolha (as abas de
    Configurações, o Tema). Ficam de fora os botões só com ícone, a caixa da conversa, as linhas das listas, os
@@ -621,8 +619,8 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .tela-ic .ic { width: 23px; height: 23px; }
 .btn:has(> .ic-s), .chip:has(> .ic-s) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .chip > .ic-s { flex: none; color: var(--accent-text); }
-.uso-ult summary > .ic-s:first-child { transition: transform .15s; }
-.uso-ult summary .ic-s:not(:first-child) { color: var(--accent-text); }
+:is(.uso-ult, .uso-onde) summary > .ic-s:first-child { transition: transform .15s; }
+:is(.uso-ult, .uso-onde) summary .ic-s:not(:first-child) { color: var(--accent-text); }
 /* a caixa de seleção fechada igual aos outros campos (a janela é a do selectsheet.js, como nos outros apps) */
 select.inp { appearance: none; -webkit-appearance: none; padding-right: 42px; color: var(--text); cursor: pointer;
   background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23939aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 18px; }
@@ -1766,6 +1764,26 @@ ul.cg-apps small, ul.cg-pessoas small, ul.cg-orc small { grid-column: 2; color: 
 .cg-bar { display: block; height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
 .cg-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .cg-bar.ok > i { background: var(--good); }
+/* 1.152.0: o cartão Uso da IA nos Gráficos: os três quadros, e quatro gráficos em duas colunas quando cabem; nas cores do app */
+@media (min-width: 1000px) { .ag-grade > .ag-ia { grid-column: 1 / -1; } }
+.ia-ts { margin-top: 2px; }
+.ia-graf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px 28px; }  /* dois a dois, como no exemplo */
+.ia-st { font-weight: 600; font-size: 15px; margin-bottom: 8px; }
+ul.ia-barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.ia-barras > li { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr) auto; align-items: center; column-gap: 10px; font-size: 14px; }
+.ia-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ia-v { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.ia-div { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; }
+.ia-div > i, .ia-leg i { background: var(--accent); }
+.ia-div > i.ia-gem, .ia-leg i.ia-gem { background: color-mix(in srgb, var(--accent) 40%, var(--card-2)); }
+.ia-div > i.ia-o, .ia-leg i.ia-o { background: var(--line-2); }
+ul.ia-leg { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+ul.ia-leg > li { display: flex; align-items: center; gap: 6px; }
+ul.ia-leg i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.ia-dias { display: flex; align-items: flex-end; gap: 2px; height: 90px; }
+.ia-dias > i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: var(--line-2); }
+.ia-dias > i.hj { background: var(--accent); }
+.ia-dias-l { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--muted); }
 ul.cg-lin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 ul.cg-pessoas > li.ruim small { color: var(--danger); }  /* 1.127.0: quem tem tarefas atrasadas */
 ul.cg-apps + ul.cg-lin { margin-top: 14px; }
@@ -1806,3 +1824,6 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
 .gr-nome small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
 .gr-linha.off .gr-nome b { color: var(--muted); }
 .gr-voltar { width: 100%; margin-top: 14px; justify-content: center; }
+/* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
+.uso-onde { margin: 10px 0 0; }
+.uso-onde .uso-nota:first-of-type { margin-top: 4px; }

@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.152.0
+
+- **Gráficos**: o novo cartão **Uso da IA** mostra o custo do mês (com a previsão até o fim do mês), os tokens e os pedidos do mês e o custo de hoje. Embaixo, quatro gráficos: o custo por app, os tokens por tipo, quanto foi do Claude e do Gemini e o custo de cada dia do mês. Ele entra na Ordem dos cartões e só aparece quando há custo no mês.
+- **Uso da IA**: os pedidos que os apps fazem à IA pelo CorrerIA mostram o que foi pedido, como «GerencIA: Ler holerite (Gemini)». Antes, todos se chamavam «perguntas à IA», o que parecia ser a Conversa. No Agrupar por Tipo, a conversa de outro app entra junto da Conversa. Os pedidos de antes desta versão aparecem como «pedidos do app».
+- **Uso da IA**: trocar o Agrupar por ou fechá-lo não faz mais a tela pular para o alto.
+- **Uso da IA**: saiu a parte **Em 7 dias**. O custo do mês já mostra os tokens e os pedidos de cada tipo, e os Últimos pedidos mostram os últimos.
+- **Uso da IA**: os sites onde ver o consumo e o saldo (Google AI Studio e Claude Console) ficam em **Onde ver o consumo e o saldo**, recolhido.
+- **Uso da IA**: o título do custo agora é **Custo do mês do Claude API e do Gemini API**.
+
 ## 1.151.0
 
 - **Uso da IA**: o custo do mês ganhou o **Agrupar por**: **App e tipo** (uma linha para cada, como antes), **App** (quem gasta), **IA** (Claude ou Gemini) e **Tipo** (Conversa, Perguntas à IA, Resumo e os outros). O aparelho lembra a escolha.

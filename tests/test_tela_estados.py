@@ -254,8 +254,9 @@ class Configuracoes(Base):
 
     def test_uso_da_ia_organizado(self):
         """1.137.1 (o dono, com o print do Uso da IA: "organizar isso aqui, olha a zona"): cada parte com o título dela, na
-        ordem: os números, as barras, Em 7 dias, Custo do Claude API e do Gemini API (os três quadros e a lista do mês em
-        linhas), as notas dos sites e, no fim, os Últimos pedidos."""
+        ordem: os números, as barras, Custo do mês do Claude API e do Gemini API (os três quadros e a lista do mês em linhas),
+        as notas dos sites (1.152.0: numa dobra) e, no fim, os Últimos pedidos. 1.152.0: sem o Em 7 dias (o dono: "agora que
+        tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário")."""
         dias = [{"dia": f"2026-12-{d:02d}", "chamadas": c} for d, c in zip(range(9, 16), (9, 3, 2, 7, 5, 9, 8))]
 
         def uso(e):
@@ -275,8 +276,10 @@ class Configuracoes(Base):
         self.pg.wait_for_selector("#uso .uso-custo")
         ordem = self.pg.eval_on_selector("#uso", """s => [...s.children].map(x => x.matches('.como') ? 'titulo:' + x.textContent.trim()
             : x.className.split(' ')[0] || x.tagName.toLowerCase()).filter(c => !['card-cab', 'cab', 'lead'].includes(c))""")
-        self.assertEqual([c for c in ordem if c.startswith("titulo:")], ["titulo:Em 7 dias", "titulo:Custo do Claude API e do Gemini API"])
-        self.assertLess(ordem.index("titulo:Em 7 dias"), ordem.index("titulo:Custo do Claude API e do Gemini API"))
+        self.assertEqual([c for c in ordem if c.startswith("titulo:")], ["titulo:Custo do mês do Claude API e do Gemini API"])
+        self.assertEqual(self.pg.locator("#uso .uso-tipos").count(), 0, "sem o Em 7 dias")
+        self.assertTrue(self.pg.eval_on_selector("#uso", "s => { const c = [...s.children]; return c.indexOf(s.querySelector('.uso-onde')) === c.length - 2; }"),
+                        "o Onde ver logo antes dos Últimos pedidos")
         self.assertEqual(ordem[-1], "uso-ult", "os Últimos pedidos no fim")
         self.assertEqual(self.pg.locator("#uso .uso-ts").count(), 2, "os quadros de cima e os do custo")
         self.assertEqual(self.pg.locator("#uso .uso-ts").nth(1).inner_text().split(), ["HOJE", "US$", "0,09", "7", "DIAS", "US$", "0,09", "ESTE", "MÊS", "US$", "0,09"])
@@ -299,7 +302,7 @@ class Configuracoes(Base):
         self.assertEqual(self.pg.locator("#uso .uso-custo li .t").nth(1).inner_text(), "3,9 mil tokens · 1 pedido", "as duas linhas do Gemini somadas")
         self.pg.click("#uso .uso-por button[data-v=tipo]")
         self.pg.wait_for_selector("#uso .uso-por button[data-v=tipo].on")
-        self.assertEqual(nomes(), ["Conversa", "Perguntas à IA"])
+        self.assertEqual(nomes(), ["Conversa", "Pedidos dos apps"])
         self.pg.click("#uso .uso-por button[data-v=app]")
         self.pg.wait_for_selector("#uso .uso-por button[data-v=app].on")
         self.assertEqual(nomes(), ["CorrerIA", "MemorIA", "ResolvIA"])
@@ -318,8 +321,12 @@ class Configuracoes(Base):
         self.pg.wait_for_selector("#uso .agrupar:not(.fechado) .uso-por")
         self.assertEqual(linhas.nth(1).locator(".v").inner_text(), "menos de US$ 0,01")
         self.assertNotIn("A lista é deste mês", self.pg.inner_text("#uso"), "1.151.0 (o dono: \"pode tirar fora esse comentário\")")
-        self.ve("#uso", "Cada pergunta gasta, em média",
-                "Gemini: veja o consumo e o limite no Google AI Studio")
+        # 1.152.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade")
+        self.ve("#uso", "Cada pergunta gasta, em média", "Onde ver o consumo e o saldo")
+        self.assertFalse(self.pg.locator("#uso .uso-onde").evaluate("d => d.open"), "fechada de início")
+        self.assertFalse(self.pg.locator("#uso .uso-onde .uso-nota").first.is_visible())
+        self.pg.click("#uso .uso-onde summary")
+        self.ve("#uso .uso-onde", "Gemini: veja o consumo e o limite no Google AI Studio")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
         pasta = os.environ.get("CORRERIA_PRINTS", "/tmp")
         self.pg.locator("#uso").screenshot(path=os.path.join(pasta, "correria-uso-organizado-390.png"))
@@ -327,6 +334,62 @@ class Configuracoes(Base):
         self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#uso .uso-custo')")
         self.pg.wait_for_timeout(400)  # a troca de tamanho desenha a tela de novo mais de uma vez
         self.pg.locator("#uso").screenshot(path=os.path.join(pasta, "correria-uso-organizado-1280.png"))
+
+    def custo_rico(self, e, dias=None):
+        """O custo do mês com vários apps e tipos (números inventados)."""
+        z = {"cache_lida": 0, "cache_gravada": 0, "buscas": 0}
+        e["custo_ia"] = {"hoje": 0.31, "semana": 1.9, "mes": 4.42, "precos_de": "2026-11", "dias": dias or [], "tipos": [
+            dict(z, tipo="conversa:claude", usd=1.07, chamadas=40, entrada=500000, saida=89000, ia="claude"),
+            dict(z, tipo="direta:economia:claude:sugestões", usd=1.5, chamadas=60, entrada=400000, saida=20000, ia="claude"),
+            dict(z, tipo="direta:economia:gemini", usd=0.72, chamadas=30, entrada=180000, saida=4000, ia="gemini"),
+            dict(z, tipo="direta:gerencia:gemini:ler holerite", usd=0.4, chamadas=12, entrada=150000, saida=6000, ia="gemini"),
+            dict(z, tipo="direta:gerencia:gemini:conversa", usd=0.48, chamadas=20, entrada=90000, saida=5000, ia="gemini"),
+            dict(z, tipo="busca:inventario", usd=0.25, chamadas=3, entrada=40000, saida=1000, buscas=3),
+            dict(z, tipo="sentido:economia", usd=0.001, chamadas=14, entrada=1700, saida=0, ia="gemini")]}
+
+    def test_pedido_de_cada_app_e_agrupar_sem_pular(self):
+        """1.152.0 (o dono: "conversa é conversar, e pergunta à IA não é conversar também?"): o pedido de cada app com o nome do
+        que ele pediu, e a conversa do GerencIA junto da Conversa no Tipo. E (o dono: "quando clico no agrupar por ele fica
+        mudando o scroll da tela e sobe pra cima"): trocar o agrupamento e fechar o Agrupar por não mexem na rolagem."""
+        def uso(e):
+            e["ias"] = {"lista": [{"id": "ai_task.gemini", "nome": "Google Gemini"}], "escolhida": "ai_task.gemini", "pesquisa": ""}
+            e["ia"] = {"ok": None}
+            dias = [{"dia": f"2026-12-{d:02d}", "chamadas": c} for d, c in zip(range(9, 16), (9, 3, 2, 7, 5, 9, 8))]
+            e["uso_ia"] = {"hoje": {"chamadas": 8, "tokens": 176800}, "semana": {"chamadas": 49, "erros": 0, "tipos": {"conversa": 49}},
+                           "mes": {"chamadas": 162, "erros": 0}, "dias": dias, "ultimas": []}
+            self.custo_rico(e)
+        for largura, altura in ((1280, 800), (390, 844)):
+            with self.subTest(largura=largura):
+                self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
+                self.aba("apps")
+                self.pg.wait_for_selector("#uso .uso-custo")
+                if largura != 390:
+                    self.pg.set_viewport_size({"width": largura, "height": altura})
+                    self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#uso .uso-custo')")
+                    self.pg.wait_for_timeout(400)
+                nomes = lambda: self.pg.locator("#uso .uso-custo li b").all_inner_texts()
+                self.assertEqual(nomes()[:4], ["EconomIA: Sugestões (Claude)", "CorrerIA: Conversa (Claude API)", "EconomIA: pedidos do app (Gemini)",
+                                               "GerencIA: Conversa (Gemini)"])
+                self.assertIn("GerencIA: Ler holerite (Gemini)", nomes())
+                self.pg.locator("#uso .uso-agrupar").evaluate("el => el.scrollIntoView({ block: 'center' })")
+                self.pg.wait_for_timeout(200)
+                topo = lambda: self.pg.locator("#uso .uso-agrupar").evaluate("el => Math.round(el.getBoundingClientRect().top)")
+                antes = topo()
+                self.assertGreater(self.pg.evaluate("scrollY"), 100, "a tela rolou até o Agrupar por")
+                for v in ("tipo", "ia", "app", "linha"):
+                    self.pg.click(f"#uso .uso-por button[data-v={v}]")
+                    self.pg.wait_for_selector(f"#uso .uso-por button[data-v={v}].on")
+                    self.assertLessEqual(abs(topo() - antes), 2, f"{largura}: o Agrupar por ficou no lugar ({v})")
+                    if v == "tipo":
+                        self.assertEqual(nomes()[:2], ["Conversa", "Sugestões"], "a conversa do GerencIA junto da do CorrerIA")
+                        self.assertIn("Pedidos dos apps", nomes(), "o pedido sem nome (os de antes)")
+                self.pg.click("#uso .agrupar-l")
+                self.pg.wait_for_selector("#uso .agrupar.fechado")
+                self.assertLessEqual(abs(topo() - antes), 2, f"{largura}: fechar não mexe na rolagem")
+                self.pg.click("#uso .agrupar-l")
+                self.pg.wait_for_selector("#uso .agrupar:not(.fechado)")
+                self.assertLessEqual(abs(topo() - antes), 2, f"{largura}: abrir não mexe na rolagem")
+                self.pg.close()
 
     def test_uso_da_ia_em_cada_estado(self):
         """O Uso da IA com chamadas sem cota e com erro, os tipos dos últimos 7 dias e o provedor de cada IA em uso."""
@@ -343,10 +406,10 @@ class Configuracoes(Base):
             e["uso_pedido"] = {"perguntas": 12, "rodadas": 1.5, "letras": 18400, "tokens": 4600, "ferramentas": 31, "todas": 214}
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
         self.aba("apps")
-        t = self.ve("#uso", "2 recusados pelo limite", "1 com erro", "1234,6 mil", "Conversa", "nova")
+        t = self.ve("#uso", "2 recusados pelo limite", "1 com erro", "1234,6 mil")  # 1.152.0: sem o Em 7 dias
         self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
                          "Cada pergunta gasta, em média, ≈ 6,9 mil tokens.")
-        self.assertIn("Sem cota", self.pg.text_content("#uso details"), "o porquê, nos Últimos pedidos")
+        self.assertIn("Sem cota", self.pg.text_content("#uso details.uso-ult"), "o porquê, nos Últimos pedidos")
         self.assertNotIn("OpenAI", t, "duas IAs de provedores diferentes, nenhuma escolhida: o painel do provedor")
         self.pg.click('[data-a="uso-dia"][data-v="2026-11-26"]')
         self.ve(".uso-cap", "1 com erro")
@@ -361,10 +424,11 @@ class Configuracoes(Base):
             e["uso_pedido"] = {"perguntas": 1, "rodadas": 1, "letras": 3000, "tokens": 750, "ferramentas": 20, "todas": 214}
         self.com_estado(um_provedor)
         self.aba("apps")
-        self.ve("#uso", "Claude: veja o consumo e o custo", "1 recusado pelo limite")
+        self.ve("#uso", "Onde ver o consumo e o saldo", "1 recusado pelo limite")
+        self.assertIn("Claude: veja o consumo e o custo", self.pg.text_content("#uso .uso-onde"), "1.152.0: a nota dentro da dobra")
         self.assertEqual(self.pg.text_content("#uso .uso-pedido"),
                          "Cada pergunta gasta, em média, ≈ 750 tokens.")
-        self.assertIn("Nenhum pedido.", self.pg.text_content("#uso details"))
+        self.assertIn("Nenhum pedido.", self.pg.text_content("#uso details.uso-ult"))
 
 
 AGORA_RICO = {
@@ -464,6 +528,57 @@ class Graficos(Base):
         self.pg.wait_for_selector("#ch-txt")
         self.graficos_vazio()
         self.viu("Sem os apps agora.")
+
+    def test_uso_da_ia_nos_graficos(self):
+        """1.152.0 (o dono: "nos gráficos quero um gráfico de uso das IAs também com o custo atual do mês e o total de tokens por
+        Tipo, por app, pode ser um card de gráfico com vários gráficos dentro"; ao exemplo: "show, ficou excelente, pode fazer
+        dessa maneira o card"): o cartão Uso da IA, com os três quadros, o custo por app, os tokens por tipo, o Claude e o
+        Gemini e o custo por dia (hoje na cor do app); na Ordem dos cartões, e sem custo no mês, sem o cartão."""
+        from datetime import date
+        hoje = date.today()
+        dias = [{"dia": hoje.replace(day=d).isoformat(), "usd": round(0.05 * (d % 5), 2)} for d in range(1, hoje.day + 1)]
+        self.abrir(antes=lambda pg: (
+            self.trocar("**/api/estado", lambda e: Configuracoes.custo_rico(self, e, dias), pg), self.responder("**/api/agora*", AGORA_RICO, pg)))
+        self.graficos()
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.wait_for_function("document.body.classList.contains('lado') && !!document.querySelector('#cg-uso-ia')")
+        self.pg.wait_for_timeout(400)
+        c = self.pg.locator("#cg-uso-ia")
+        self.assertEqual(c.locator(".uso-t .k").all_text_contents(), ["Custo do mês", "Tokens do mês", "Hoje"])
+        self.assertEqual(c.locator(".uso-t b").all_inner_texts(), ["US$ 4,42", "1,5 mi", "US$ 0,31"])
+        self.ve("#cg-uso-ia", "179 pedidos", "7 dias: US$ 1,90", "previsão: US$")
+        blocos = c.locator(".ia-b")
+        self.assertEqual(blocos.locator(".ia-st").all_inner_texts(), ["Custo por app", "Tokens por tipo", "Claude e Gemini", "Custo por dia"])
+        self.assertEqual(blocos.nth(0).locator(".ia-n").all_inner_texts(), ["EconomIA", "CorrerIA", "GerencIA", "InventarIA"])
+        self.assertEqual(blocos.nth(0).locator(".ia-v").all_inner_texts(), ["US$ 2,22", "US$ 1,07", "US$ 0,88", "US$ 0,25"])
+        self.assertEqual(blocos.nth(1).locator(".ia-n").all_inner_texts()[:3], ["Conversa", "Sugestões", "Pedidos dos apps"])
+        self.assertEqual(blocos.nth(1).locator(".ia-v").first.inner_text(), "684 mil")
+        self.assertEqual(blocos.nth(2).locator(".ia-leg li").all_inner_texts(),
+                         ["Claude API · US$ 2,57 (58%)", "Gemini API · US$ 1,60 (36%)", "IA não anotada · US$ 0,25 (6%)"])
+        self.assertEqual(c.locator(".ia-dias > i").count(), hoje.day, "um por dia do mês até hoje")
+        self.assertEqual(c.locator(".ia-dias > i.hj").count(), 1, "hoje destacado")
+        acc = self.pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+        self.assertTrue(acc, "o app tem a cor dele")
+        self.assertEqual(c.locator(".ia-dias > i.hj").evaluate("el => getComputedStyle(el).backgroundColor"),
+                         self.pg.evaluate("(() => { const d = document.createElement('i'); d.style.background = 'var(--accent)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()"),
+                         "hoje na cor do app, não numa cor de fora")
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+        pasta = os.environ.get("CORRERIA_PRINTS", "/tmp")
+        c.screenshot(path=os.path.join(pasta, "correria-graficos-uso-ia-1280.png"))
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        self.pg.wait_for_timeout(400)
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
+        self.pg.locator("#cg-uso-ia").screenshot(path=os.path.join(pasta, "correria-graficos-uso-ia-390.png"))
+        # a Ordem dos cartões tem o Uso da IA, que se esconde como os outros
+        self.pg.click('[data-a="gr-ordem-abrir"]')
+        self.ve("#janela", "Uso da IA")
+
+    def test_sem_custo_sem_o_cartao_de_ia(self):
+        """1.152.0: sem custo neste mês, os Gráficos ficam sem o Uso da IA."""
+        self.abrir(antes=lambda pg: (self.trocar("**/api/estado", lambda e: e.update(custo_ia={"hoje": 0, "semana": 0, "mes": 0, "tipos": [], "dias": []}), pg),
+                                     self.responder("**/api/agora*", AGORA_RICO, pg)))
+        self.graficos()
+        self.assertEqual(self.pg.locator("#cg-uso-ia").count(), 0)
 
     def test_sem_a_ia_abre_nos_graficos(self):
         """Sem a IA, o app abre nos Gráficos, com o alto da Conversa (o olá) e o botão do Mais; sem apps, o que fazer."""

@@ -397,7 +397,8 @@ class TestServicos(Base):
         _, _, cab, corpo = self.f.pedidos("claude", "/v1/messages")[-1]
         self.assertNotIn("fallbacks", corpo)
         self.assertNotIn("Anthropic-Beta", cab)
-        self.assertEqual(S.USO.resumo()["hoje"]["tipos"], {"direta:economia:claude": 2})
+        # 1.152.0: o que o app pediu (o task_name) vai junto, para o Uso da IA dizer o que gasta; sem ele, como antes
+        self.assertEqual(S.USO.resumo()["hoje"]["tipos"], {"direta:economia:claude:inventário": 1, "direta:economia:claude": 1})
 
     def test_gerar_pelo_gemini(self):
         self.chaves()
@@ -539,6 +540,40 @@ class TestErros(Base):
 
 
 class TestPartes(unittest.TestCase):
+    def test_tarefa_do_app(self):
+        """1.152.0 (o dono: "conversa é conversar, e pergunta à IA não é conversar também?"): o nome do pedido de cada app, do
+        task_name, sem o nome do app nem o site ou o serviço do fim."""
+        casos = {"GerencIA: ler holerite": "ler holerite", "GerencIA: conversa": "conversa", "GerencIA: preço do kWh": "preço do kwh",
+                 "GerencIA: ofertas de banco.exemplo.com": "ofertas", "GerencIA: promoções de Ana Serviços": "promoções",
+                 "GerencIA: promoções de parceiros": "promoções de parceiros", "CorrerIA · ler o arquivo": "ler o arquivo",
+                 "Inventário": "inventário", "GerencIA": "", "": "", None: "", "x: Achar_o-item!!": "achar o item",
+                 "App: " + "palavra " * 20: ("palavra " * 6).strip()[:40].strip()}
+        for nome, esperado in casos.items():
+            self.assertEqual(C.tarefa("gerencia", nome), esperado, nome)
+        self.assertEqual(C.tarefa("economia", "EconomIA"), "")
+
+    def test_custo_de_cada_dia(self):
+        """1.152.0: o resumo do custo traz cada dia do mês até hoje (o Custo por dia do cartão Uso da IA nos Gráficos)."""
+        from datetime import date, datetime
+        pasta = os.path.join(os.environ.get("TMPDIR") or os.environ.get("TEMP") or "/tmp", "correria-custo-dias")
+        os.makedirs(pasta, exist_ok=True)
+        arq = os.path.join(pasta, "custo.json")
+        if os.path.exists(arq):
+            os.remove(arq)
+        self.addCleanup(lambda: os.path.exists(arq) and os.remove(arq))
+        c = C.Custos(arq)
+        c.registrar("conversa:claude", "claude-opus-5-5", {"entrada": 1000, "saida": 100}, agora=datetime(2026, 12, 2, 10))
+        c.registrar("direta:gerencia:gemini:ler holerite", "gemini-3.8-flash", {"entrada": 1000}, agora=datetime(2026, 12, 4, 10))
+        c.registrar("resumo", "claude-opus-5-5", {"entrada": 1000}, agora=datetime(2026, 11, 30, 10))
+        r = c.resumo(hoje=date(2026, 12, 5))
+        self.assertEqual([d["dia"] for d in r["dias"]], [f"2026-12-0{d}" for d in range(1, 6)], "do dia 1 até hoje")
+        usd = {d["dia"]: d["usd"] for d in r["dias"]}
+        self.assertGreater(usd["2026-12-02"], 0)
+        self.assertGreater(usd["2026-12-04"], 0)
+        self.assertEqual((usd["2026-12-01"], usd["2026-12-03"], usd["2026-12-05"]), (0, 0, 0))
+        self.assertAlmostEqual(sum(usd.values()), r["mes"], places=3, msg="os dias somam o mês (o de novembro fica fora)")
+        self.assertEqual({t["tipo"]: t.get("ia") for t in r["tipos"]}, {"conversa:claude": "claude", "direta:gerencia:gemini:ler holerite": "gemini"})
+
     def test_limpar_e_sobra(self):
         casos = {"Ligue (11) 99999-1234 amanhã": "Ligue […] amanhã", "+55 11 98765-4321": "[…]", "IMEI 012345678901234": "IMEI […]",
                  "R$ 1.234,56 em 20/11": "R$ 1.234,56 em 20/11", "Série 2024 nova": "Série 2024 nova"}

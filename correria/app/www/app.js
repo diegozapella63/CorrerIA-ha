@@ -1075,6 +1075,42 @@
     },
     acaba_14_dias: g => (g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha(x, x.valor, x.sinal === 'ruim' ? 'ruim' : '')).join('')}</ul>` : ''),
   };
+  /* 1.152.0 (o dono: "no correria nos gráficos quero um gráfico de uso das IAs também com o custo atual do mês e o total de
+     tokens por Tipo, por app, pode ser um card de gráfico com vários gráficos dentro, manda um exemplo antes de sair
+     fazendo"; ao exemplo: "show, ficou excelente, pode fazer dessa maneira o card"): o cartão Uso da IA nos Gráficos. Em
+     cima, o custo do mês (com a previsão até o fim do mês), os tokens e os pedidos, e o de hoje; embaixo, o custo por app
+     (quem gasta), os tokens por tipo (o que gasta), o Claude e o Gemini e o custo por dia (hoje na cor do app). Tudo nas
+     cores do app; os nomes são os do Agrupar por do Uso da IA (grupoUso). */
+  function cardUsoIAG(c) {
+    const usd = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+    const milT = n => n >= 1e6 ? `${String(Math.round(n / 1e5) / 10).replace('.', ',')} mi` : n >= 1000 ? `${String(Math.round(n / 100) / 10).replace('.', ',')} mil` : String(Math.round(n || 0));
+    const tok = t => (t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0);
+    const soma = (por, val) => {
+      const g = {};
+      for (const t of c.tipos) { const k = grupoUso(t.tipo, por, t.ia); g[k] = (g[k] || 0) + val(t); }
+      return Object.entries(g).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    };
+    const agora = new Date(), nDias = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate();
+    const hojeK = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+    const tokens = c.tipos.reduce((s, t) => s + tok(t), 0), pedidos = c.tipos.reduce((s, t) => s + (t.chamadas || 0), 0);
+    const tile = (k, v, s) => `<div class="uso-t din"><span class="k">${k}</span><b>${v}</b>${s ? `<span class="s">${s}</span>` : ''}</div>`;
+    const barras = (rot, lin, fmt) => `<ul class="ia-barras" aria-label="${rot}">${lin.map(([k, v]) => `<li><span class="ia-n">${esc(k)}</span>${cgBarra(v, lin[0][1])}<span class="ia-v">${fmt(v)}</span></li>`).join('')}</ul>`;
+    const bloco = (titulo, corpo) => `<div class="ia-b"><div class="ia-st">${titulo}</div>${corpo}</div>`;
+    const porIA = soma('ia', t => +t.usd || 0), totIA = porIA.reduce((s, [, v]) => s + v, 0) || 1;
+    const corIA = k => (k === 'Claude API' ? 'ia-c' : k === 'Gemini API' ? 'ia-gem' : 'ia-o');
+    const dias = c.dias || [], maxD = Math.max(0, ...dias.map(d => +d.usd || 0));
+    const dm = k => `${k.slice(8, 10)}/${k.slice(5, 7)}`;
+    return `<section class="card ag-casa ag-ia" id="cg-uso-ia">${cab('sparkles', 'Uso da IA')}
+      <div class="uso-ts ia-ts">${tile('Custo do mês', usd(c.mes), `previsão: ${usd(c.mes / agora.getDate() * nDias)}`)}${tile('Tokens do mês', milT(tokens), `${pedidos} ${pedidos === 1 ? 'pedido' : 'pedidos'}`)}${tile('Hoje', usd(c.hoje), `7 dias: ${usd(c.semana)}`)}</div>
+      <div class="ia-graf">
+        ${bloco('Custo por app', barras('Custo por app', soma('app', t => +t.usd || 0), usd))}
+        ${bloco('Tokens por tipo', barras('Tokens por tipo', soma('tipo', tok), milT))}
+        ${bloco('Claude e Gemini', `<div class="ia-div" aria-hidden="true">${porIA.map(([k, v]) => `<i class="${corIA(k)}" style="flex:${Math.max(1, Math.round(v / totIA * 100))}"></i>`).join('')}</div>
+          <ul class="ia-leg">${porIA.map(([k, v]) => `<li><i class="${corIA(k)}" aria-hidden="true"></i>${esc(k)} · ${usd(v)} (${Math.round(v / totIA * 100)}%)</li>`).join('')}</ul>`)}
+        ${dias.length ? bloco('Custo por dia', `<div class="ia-dias" role="img" aria-label="Custo por dia neste mês">${dias.map(d => `<i class="${d.dia === hojeK ? 'hj' : ''}" style="height:${maxD > 0 ? Math.max(d.usd > 0 ? 4 : 1, Math.round(d.usd / maxD * 100)) : 1}%" title="${dm(d.dia)}: ${usd(+d.usd || 0)}"></i>`).join('')}</div>
+          <div class="ia-dias-l"><span>${dm(dias[0].dia)}</span><span>${dias[dias.length - 1].dia === hojeK ? 'hoje' : dm(dias[dias.length - 1].dia)}</span></div>`) : ''}
+      </div></section>`;
+  }
   function cardCasaG(g) {  // 1.124.0 (o cardCasa é o da Casa nas Configurações)
     const corpo = g.vazio ? g.vazio.map(v => `<p class="cg-vazio">${ic('info', 'ic-s')}${esc(v)}</p>`).join('') : `${cgFrase(g)}${(CASA_CORPO[g.id] || (() => ''))(g)}`;
     return `<section class="card ag-casa" id="cg-${esc(g.id)}">${cab(CASA_IC[g.id] || 'chart', esc(g.titulo))}${corpo}
@@ -1116,6 +1152,9 @@
     // 1.147.0 (o dono: "adicionar nos gráficos do correria as cotas de uso das integrações também. IGUAL FIZEMOS no quadro"):
     // aparece direto nos Gráficos (sem duplicar se o quadro Cotas já estiver ligado)
     if (A.cotas && !pags.has('cotas')) rows.push({ id: 'cotas', ic: 'gauge', nome: 'Cotas das integrações', off: oc.has('cotas'), html: () => cardPagina(A.cotas) });
+    // 1.152.0: o Uso da IA, com o custo do mês; sem custo neste mês, sem o cartão
+    const ci = e.custo_ia;
+    if (ci && ci.mes > 0 && (ci.tipos || []).length) rows.push({ id: 'uso_ia', ic: 'sparkles', nome: 'Uso da IA', off: oc.has('uso_ia'), html: () => cardUsoIAG(ci) });
     return ordenarCartoes(rows, G.ordem);
   }
   function telaAgora(e, inicio) {
@@ -1366,6 +1405,22 @@
     return '';
   }
   const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
+  /* 1.152.0 (o dono: "quando clico no agrupar por ele fica mudando o scroll da tela e sobe pra cima"): redesenha com o que foi
+     tocado no mesmo lugar da tela. Rola o que rola em volta dele (o painel da Tela cheia, a página do app ou a do Home
+     Assistant, quando é a mesma origem) só o que ele andou. */
+  function semPular(sel, fazer) {
+    const antes = document.querySelector(sel), y0 = antes ? antes.getBoundingClientRect().top : null;
+    fazer();
+    const depois = document.querySelector(sel);
+    if (y0 == null || !depois) return;
+    const d = Math.round(depois.getBoundingClientRect().top - y0);
+    if (Math.abs(d) < 2) return;
+    for (let p = depois.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) { p.scrollTop += d; return; }
+    }
+    window.scrollBy(0, d);
+  }
   function focoDe(caixa) {
     const a = document.activeElement;
     if (!a || a === document.body || !caixa.contains(a)) return null;
@@ -1455,23 +1510,27 @@
   // APP: Conversa"): o que é do próprio CorrerIA também com o nome do app na frente, como as linhas dos outros apps
   function nomeUso(k) {
     if (TIPO_USO[k]) return `CorrerIA: ${TIPO_USO[k]}`;
-    const m = /^(sentido|busca|direta):([a-z0-9]+)(?::(claude|gemini))?$/.exec(String(k || ''));
+    const m = /^(sentido|busca|direta):([a-z0-9]+)(?::(claude|gemini))?(?::(.+))?$/.exec(String(k || ''));
     if (!m) return String(k || '');
-    const a = APP_NOME[m[2]] || m[2];
-    return m[1] === 'sentido' ? `${a}: achar parecidos` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})` : ''}` : `${a}: perguntas à IA (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})`;
+    const a = APP_NOME[m[2]] || m[2], q = m[3] === 'gemini' ? 'Gemini' : 'Claude';
+    // 1.152.0 (o dono: "conversa é conversar, e pergunta à IA não é conversar também?"): o que o app pediu («GerencIA: Ler
+    // holerite (Gemini)»); sem o nome do pedido (os de antes), «pedidos do app»
+    return m[1] === 'sentido' ? `${a}: achar parecidos` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${q})` : ''}` : `${a}: ${m[4] ? maiuscula(m[4]) : 'pedidos do app'} (${q})`;
   }
   // 1.151.0 (o dono: "criar agrupamentos, por Agente (Claude, Gemini), por Tipo e App e por Modelo Aplicado (Conversa,
   // Perguntas, Resumo)"; antes, "como saber mais detalhes sobre quem e o que está consumindo tokens"): o custo do mês por
   // app e tipo (uma linha cada, como antes), só por app (quem gasta), por IA ou só pelo tipo (o que gasta)
   const AGRUPAR_USO = [['linha', 'App e tipo', 'list-checks'], ['app', 'App', 'package'], ['ia', 'IA', 'sparkles'], ['tipo', 'Tipo', 'tag']];
   const TIPO_GRUPO = { conversa: 'Conversa', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
-    arquivo: 'Ler fotos e PDFs', ferramentas: 'Achar o app certo', sentido: 'Achar parecidos', direta: 'Perguntas à IA' };
+    arquivo: 'Ler fotos e PDFs', ferramentas: 'Achar o app certo', sentido: 'Achar parecidos', direta: 'Pedidos dos apps' };
+  const maiuscula = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
   function grupoUso(k, por, ia) {
-    const s = String(k || ''), m = /^(sentido|busca|direta):([a-z0-9]+)/.exec(s);
+    const s = String(k || ''), m = /^(sentido|busca|direta):([a-z0-9]+)(?::(?:claude|gemini))?(?::(.+))?$/.exec(s);
     if (por === 'app') return m ? (APP_NOME[m[2]] || m[2]) : 'CorrerIA';
-    if (por === 'tipo') return TIPO_GRUPO[s.split(':')[0]] || nomeUso(s);
+    // 1.152.0: o pedido do app pelo que ele pediu (a conversa do GerencIA junto da Conversa)
+    if (por === 'tipo') return m && m[1] === 'direta' && m[3] ? maiuscula(m[3]) : TIPO_GRUPO[s.split(':')[0]] || nomeUso(s);
     if (por === 'ia') {
-      const p = ia || (/:claude$/.test(s) ? 'claude' : /:gemini$/.test(s) || /^(sentido:|ferramentas:sentido$)/.test(s) ? 'gemini' : '');
+      const p = ia || (/:claude(:|$)/.test(s) ? 'claude' : /:gemini(:|$)/.test(s) || /^(sentido:|ferramentas:sentido$)/.test(s) ? 'gemini' : '');
       return p === 'claude' ? 'Claude API' : p === 'gemini' ? 'Gemini API' : 'IA não anotada';
     }
     return nomeUso(s);
@@ -1497,7 +1556,8 @@
       x.buscas += t.buscas || 0;
     }
     const linhas = Object.values(grupos).sort((a, b) => b.usd - a.usd);
-    return `<div class="como">${tituloLinha('wallet', 'Custo do Claude API e do Gemini API')}</div>
+    // 1.152.0 (o dono: "renomear para Custo do mês do ...")
+    return `<div class="como">${tituloLinha('wallet', 'Custo do mês do Claude API e do Gemini API')}</div>
       <div class="uso-ts">${tile('Hoje', c.hoje)}${tile('7 dias', c.semana)}${tile('Este mês', c.mes)}</div>
       <div class="alto-card uso-agrupar"><div class="agrupar${agF ? ' fechado' : ''}"><button class="agrupar-l" id="uso-por-l" data-a="uso-por-dobra" aria-expanded="${!agF}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${agF ? `<span class="agrupar-val">· ${AGRUPAR_USO.find(([k]) => k === por)[1]}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
       <div class="chips-tempo quatro uso-por" role="radiogroup" aria-labelledby="uso-por-l"${agF ? ' hidden' : ''}>${AGRUPAR_USO.map(([k, n, i]) => `<button role="radio" aria-checked="${por === k}" class="chip${por === k ? ' on' : ''}" data-a="uso-por" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div></div>
@@ -1520,7 +1580,10 @@
       const todos = new Set(L.flatMap(x => acha(`${x.id} ${x.nome}`)));
       if (todos.size === 1) achados = [...todos];
     }
-    return achados.length ? achados.map(([, nota]) => `<p class="uso-nota">${nota()}</p>`).join('') : '';  // 1.137.0 (T5): sem a nota que não diz onde
+    // 1.137.0 (T5): sem a nota que não diz onde. 1.152.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil
+    // para não aparecer sempre sem necessidade"): numa dobra, fechada de início
+    return achados.length ? `<details class="uso-onde"${S.usoOndeAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('info', 'ic-s')}Onde ver o consumo e o saldo</summary>
+      ${achados.map(([, nota]) => `<p class="uso-nota">${nota()}</p>`).join('')}</details>` : '';
   }
 
   function cardUso(e) {
@@ -1540,7 +1603,6 @@
       return `<button class="uso-bar" data-a="uso-dia" data-v="${esc(d.dia)}" aria-pressed="${d.dia === S.usoDia}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${d.chamadas ? Math.max(4, Math.round(d.chamadas / max * 100)) : 0}%"></i></button>`;
     }).join('');
     const sel = u.dias.find(d => d.dia === S.usoDia);
-    const tipos = Object.entries(u.semana.tipos || {}).sort((a, b) => b[1] - a[1]);
     const ult = (u.ultimas || []).map(c => `<li><b>${esc(nomeUso(c.tipo))}</b>${RES_USO[c.resultado] ? `<span class="r-erro">${RES_USO[c.resultado]}</span>` : ''}
         <span class="t">${c.ia ? `${esc(c.ia)} · ` : ''}${String(c.segundos).replace('.', ',')} s · ≈ ${mil(c.tokens)} tokens · ${esc(quandoCurto(c.quando))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
     // 1.135.0 (o dono: «últimas chamadas deixa abaixo do claude: consumo»): as notas do Gemini e do Claude antes das Últimas chamadas
@@ -1549,7 +1611,6 @@
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.dias.map(d => `<span>${nomeDia(d.dia)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
-      ${tipos.length ? `<div class="como">${tituloLinha('layers', 'Em 7 dias')}</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(nomeUso(k))} <b>${n}</b></li>`).join('')}</ul>` : ''}
       ${pedidoUso(e.uso_pedido, mil)}${custoUso(e.custo_ia, mil)}
       ${provedoresIA(e)}
       <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details>
@@ -4857,9 +4918,10 @@
     } else if (a === 'uso-dia') {  // Uso da IA: o dia da barra tocada
       S.usoDia = el.dataset.v; render();
     } else if (a === 'uso-por') {  // 1.151.0: Uso da IA › Custo: o agrupamento, guardado neste aparelho
-      S.usoPor = el.dataset.v; guardar('correria-uso-por', S.usoPor); render();
+      // 1.152.0 (o dono: "quando clico no agrupar por ele fica mudando o scroll da tela e sobe pra cima"): no mesmo lugar
+      S.usoPor = el.dataset.v; guardar('correria-uso-por', S.usoPor); semPular('#uso .uso-agrupar', render);
     } else if (a === 'uso-por-dobra') {  // o Agrupar por fecha e abre; o aparelho lembra
-      guardar('correria-uso-por-fechado', guardada('correria-uso-por-fechado') === '1' ? '0' : '1'); render();
+      guardar('correria-uso-por-fechado', guardada('correria-uso-por-fechado') === '1' ? '0' : '1'); semPular('#uso .uso-agrupar', render);
     } else if (a === 'limpar') {
       await acao('registro/limpar', { canal: el.dataset.v }, el.dataset.v === 'mcp' ? 'Mudanças apagadas' : 'Mensagens apagadas');
     }
@@ -4873,6 +4935,7 @@
     else if (ev.target.classList.contains('yt-como')) S.ytComoAberto = ev.target.open;  // 1.130.0: o Como criar outra chave do YouTube
     else if (ev.target.classList.contains('ch-como')) (S.chComo = S.chComo || {})[ev.target.dataset.v] = ev.target.open;  // 1.131.0
     else if (ev.target.classList.contains('ch-usado')) S.chUsado = ev.target.open;  // 1.137.1: o Quem usou, recolhido como o Como criar outra chave
+    else if (ev.target.classList.contains('uso-onde')) S.usoOndeAberto = ev.target.open;  // 1.152.0
     else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
   }, true);
   document.addEventListener('input', ev => {
