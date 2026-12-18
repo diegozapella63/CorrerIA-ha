@@ -1800,7 +1800,7 @@
           <button class="sw${on ? ' on' : ''}" data-a="ronda-aviso" data-r="${esc(r.id)}" role="switch" aria-checked="${on}" aria-label="${nome}"></button></div>
         ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo">${tituloLinha('calendar', 'Há mais de')}
           <div class="chips-tempo" role="radiogroup" aria-label="Há mais de">${RONDA_DIAS.map(n => chip(n, n + ' dias', !outro && d === n, 'calendar')).join('')}${chip('outro', 'Outro', !!outro, 'nova')}</div>
-          ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="ronda-outro-${esc(r.id)}" class="inp" type="number" inputmode="numeric" min="1" max="365" aria-label="Dias" placeholder="Dias" value="${RONDA_DIAS.includes(d) ? '' : d}">
+          ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="ronda-outro-${esc(r.id)}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="3" autocomplete="off" aria-label="Dias" placeholder="Dias" value="${RONDA_DIAS.includes(d) ? '' : d}">
             <button class="btn pri" data-a="ronda-outro" data-r="${esc(r.id)}">${ic('check', 'ic-s')}Salvar</button></div>` : ''}</div></div></div>` : ''}`;
     };
     const H = R.historico || [];
@@ -2103,7 +2103,7 @@
         ${`<div class="qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${!outro && seg === t}" class="chip${!outro && seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}
             <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
-          ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="number" inputmode="numeric" min="5" max="3600" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
+          ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="4" autocomplete="off" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
             <button class="btn pri" data-a="qd-tempo-salvar" data-b="${b}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">Em segundos, de 5 a 3600.</span>` : ''}</div>
         ${ls.map(l => linhaQuadro(l, n, Q.listas.indexOf(l), true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div>`}</section>`;
     };
@@ -4942,6 +4942,9 @@
   }, true);
   document.addEventListener('input', ev => {
     const el = ev.target;
+    // 1.153.0 (a skill padroes-tela, «Números sem as setas do navegador»): o campo de número é o de texto, e o que não é
+    // número sai ao digitar
+    if (el.hasAttribute && el.hasAttribute('data-digitos')) { const v = el.value.replace(/\D/g, ''); if (v !== el.value) el.value = v; return; }
     if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
     if (el.id === 'yt-q') {  // 1.120.0: o link ou a busca do YouTube
       YT.q = el.value;

@@ -282,7 +282,7 @@ class Configuracoes(Base):
                         "o Onde ver logo antes dos Últimos pedidos")
         self.assertEqual(ordem[-1], "uso-ult", "os Últimos pedidos no fim")
         self.assertEqual(self.pg.locator("#uso .uso-ts").count(), 2, "os quadros de cima e os do custo")
-        self.assertEqual(self.pg.locator("#uso .uso-ts").nth(1).inner_text().split(), ["HOJE", "US$", "0,09", "7", "DIAS", "US$", "0,09", "ESTE", "MÊS", "US$", "0,09"])
+        self.assertEqual(self.pg.locator("#uso .uso-ts").nth(1).inner_text().split(), ["Hoje", "US$", "0,09", "7", "dias", "US$", "0,09", "Este", "mês", "US$", "0,09"])  # 1.153.0: sem maiúsculas
         linhas = self.pg.locator("#uso .uso-custo li")
         self.assertEqual(linhas.count(), 3)
         # 1.151.0 (o dono: "tem que ter sempre, tem que aparecer APP: Conversa"; "é o total de tokens agrupados isso?"): o
@@ -548,6 +548,9 @@ class Graficos(Base):
         self.pg.wait_for_timeout(400)
         c = self.pg.locator("#cg-uso-ia")
         self.assertEqual(c.locator(".uso-t .k").all_text_contents(), ["Custo do mês", "Tokens do mês", "Hoje"])
+        # 1.153.0 (a skill padroes-tela, «Proibido»): o nome do quadro sem maiúsculas, 13 px cinza, como no OdisseIA
+        self.assertEqual(self.pg.evaluate("""() => { const c = getComputedStyle(document.querySelector('.uso-t .k'));
+            return [c.textTransform, c.fontSize, c.letterSpacing]; }"""), ["none", "13px", "normal"])
         self.assertEqual(c.locator(".uso-t b").all_inner_texts(), ["US$ 4,42", "1,5 mi", "US$ 0,31"])
         self.ve("#cg-uso-ia", "179 pedidos", "7 dias: US$ 1,90", "previsão: US$")
         blocos = c.locator(".ia-b")
@@ -1154,6 +1157,35 @@ class Rondas(Base):
         self.pg.fill("#ronda-outro-casa", "20")
         self.pg.click('[data-a="ronda-outro"][data-r="casa"]')
         self.viu("Aviso depois de 20 dias sem ronda")
+
+    def test_rondas_no_padrao(self):
+        """1.153.0 (a skill padroes-tela; o dono: "é raio de fonte que uma hora tá de um tamanho, do nada no botão de baixo
+        de outro"): o botão de escolha dos dias em 500 14px, borda de 1,5 px e 50 px (600 o marcado); o Outro é o campo de
+        texto do app (50 px, 16px), sem as setas do navegador, e o que não é número sai ao digitar; 18 px entre um campo e
+        outro."""
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True})
+        self.abrir(antes=lambda pg: self.api("**/api/rondas", get=RONDAS, pg=pg))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.wait_for_selector("#ronda-casa")
+        self.carregou("api/rondas", "api/rondas/editor")
+        self.pg.wait_for_selector("#ronda-outro-casa")
+        med = """s => { const e = document.querySelector(s), c = getComputedStyle(e);
+            return [c.fontSize, c.fontWeight, c.borderTopWidth, Math.round(e.getBoundingClientRect().height), c.textTransform]; }"""
+        # a borda de 1,5 px: o Chromium arredonda conforme a tela, então vale a do campo do app (.inp, também 1,5 px)
+        borda = self.pg.evaluate("() => getComputedStyle(document.querySelector('#ronda-outro-casa')).borderTopWidth")
+        self.assertEqual(self.pg.evaluate(med, "#ronda-casa .chips-tempo .chip:not(.on)"), ["14px", "500", borda, 50, "none"])
+        self.assertEqual(self.pg.evaluate(med, "#ronda-casa .chips-tempo .chip.on")[:2], ["14px", "600"])
+        campo = self.pg.evaluate("""() => { const e = document.querySelector('#ronda-outro-casa'), c = getComputedStyle(e);
+            return [e.type, e.inputMode, c.fontSize, Math.round(e.getBoundingClientRect().height)]; }""")
+        self.assertEqual(campo, ["text", "numeric", "16px", 50])
+        self.pg.fill("#ronda-outro-casa", "")
+        self.pg.type("#ronda-outro-casa", "2a0")
+        self.assertEqual(self.pg.input_value("#ronda-outro-casa"), "20", "o que não é número sai ao digitar")
+        regra = """() => { for (const f of document.styleSheets) { let rs; try { rs = f.cssRules; } catch (e) { continue; }
+            for (const r of rs) if (r.selectorText === '.campo') return r.style.marginBottom; } return null; }"""
+        self.assertEqual(self.pg.evaluate(regra), "18px", "18 px entre um campo e outro")
 
 
 def editor(avancado=True):

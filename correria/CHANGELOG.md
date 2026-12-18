@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.153.0
+
+- **Mais › Rondas** e **Quadro**: os botões de escolha (os dias, o tempo de troca) ficam do tamanho e da letra dos outros botões de escolha dos apps. O **Outro** abre um campo de número sem as setinhas do navegador, com o teclado de números no celular; o que não é número sai ao digitar.
+- **Uso da IA**, **YouTube** e **Tela cheia**: os nomes pequenos (Custo do mês, Hoje, a cota do YouTube, o tempo e os dados do voo) aparecem sem letras maiúsculas.
+- **Configurações**: 18 px entre um campo e outro, como nos outros apps; o campo do número de cada pessoa tem a altura dos outros campos.
+
 ## 1.152.3
 
 - **Uso da IA**: a **Conversa** agora se chama **Conversa por chat**.

@@ -2727,7 +2727,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(len(set(v["vaos"])), 1, f"o mesmo vão do título ao campo: {v}")
         self.assertEqual(v["vaos"][0], 7)
         self.assertEqual(len(set(v["fontes"])), 1, f"os títulos com a mesma letra: {v}")
-        self.assertEqual(v["testar"], 16, f"um vão só antes do Testar: {v}")
+        self.assertEqual(v["testar"], 18, f"um vão só antes do Testar (1.153.0: 18 px, o de um campo ao outro): {v}")
         self.pg.click('#resumo-aviso [data-a="resumo-pessoa"][data-v="person.ana"]')
         self.pg.wait_for_selector("#resumo-aviso .quem-p.on")
         self.assertEqual(S.ler_config()["resumo_para"], ["person.ana"])
@@ -3869,7 +3869,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
         self.pg.wait_for_function("() => (document.querySelector('#uso .uso-cap') || {}).textContent?.startsWith('Hoje: 2 pedidos')")
         tiles = [" ".join(t.split()) for t in self.pg.locator("#uso .uso-t").all_inner_texts()]
-        self.assertEqual(tiles[0], "HOJE 2 1 recusado pelo limite")
+        self.assertEqual(tiles[0], "Hoje 2 1 recusado pelo limite")  # 1.153.0: sem maiúsculas
         # 0.15.0: no padrão dos outros apps: uma barra por dia que mostra o dia, os tipos em etiquetas e as Últimas chamadas recolhidas
         self.assertEqual(self.pg.locator("#uso .uso-bar").count(), 7)
         self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 2 pedidos, 1 recusado pelo limite.")
