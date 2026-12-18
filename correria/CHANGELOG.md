@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.153.1
+
+- **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.
+
 ## 1.153.0
 
 - **Mais › Rondas** e **Quadro**: os botões de escolha (os dias, o tempo de troca) ficam do tamanho e da letra dos outros botões de escolha dos apps. O **Outro** abre um campo de número sem as setinhas do navegador, com o teclado de números no celular; o que não é número sai ao digitar.
