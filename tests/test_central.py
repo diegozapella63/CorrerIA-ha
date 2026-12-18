@@ -552,8 +552,9 @@ class TestPartes(unittest.TestCase):
             self.assertEqual(C.tarefa("gerencia", nome), esperado, nome)
         self.assertEqual(C.tarefa("economia", "EconomIA"), "")
 
-    def test_custo_de_cada_dia(self):
-        """1.152.0: o resumo do custo traz cada dia do mês até hoje (o Custo por dia do cartão Uso da IA nos Gráficos)."""
+    def test_custo_guarda_a_ia(self):
+        """1.151.0: cada tipo do custo guarda a IA (Claude ou Gemini), pelo modelo; 1.152.1: sem o custo de cada dia (o dono,
+        do Custo por dia do cartão Uso da IA: "pode tirar fora esse cara aqui")."""
         from datetime import date, datetime
         pasta = os.path.join(os.environ.get("TMPDIR") or os.environ.get("TEMP") or "/tmp", "correria-custo-dias")
         os.makedirs(pasta, exist_ok=True)
@@ -566,12 +567,7 @@ class TestPartes(unittest.TestCase):
         c.registrar("direta:gerencia:gemini:ler holerite", "gemini-3.8-flash", {"entrada": 1000}, agora=datetime(2026, 12, 4, 10))
         c.registrar("resumo", "claude-opus-5-5", {"entrada": 1000}, agora=datetime(2026, 11, 30, 10))
         r = c.resumo(hoje=date(2026, 12, 5))
-        self.assertEqual([d["dia"] for d in r["dias"]], [f"2026-12-0{d}" for d in range(1, 6)], "do dia 1 até hoje")
-        usd = {d["dia"]: d["usd"] for d in r["dias"]}
-        self.assertGreater(usd["2026-12-02"], 0)
-        self.assertGreater(usd["2026-12-04"], 0)
-        self.assertEqual((usd["2026-12-01"], usd["2026-12-03"], usd["2026-12-05"]), (0, 0, 0))
-        self.assertAlmostEqual(sum(usd.values()), r["mes"], places=3, msg="os dias somam o mês (o de novembro fica fora)")
+        self.assertNotIn("dias", r)
         self.assertEqual({t["tipo"]: t.get("ia") for t in r["tipos"]}, {"conversa:claude": "claude", "direta:gerencia:gemini:ler holerite": "gemini"})
 
     def test_limpar_e_sobra(self):

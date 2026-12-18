@@ -1290,6 +1290,8 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-pronto [data-a="qd-ver"][data-v="saldo"]')
         self.pg.wait_for_selector("#qd-previa .qd-c-resumo")
         self.pg.wait_for_selector("#qd-previa-corpo:not(.lendo)")
+        self.pg.wait_for_selector("#qd-ver .qd-ver-caixa", state="visible")  # no CI, a janelinha às vezes ainda não tinha caixa
+        self.pg.wait_for_function("(() => { const r = document.querySelector('#qd-ver .qd-ver-caixa').getBoundingClientRect(); return r.width > 0 && Math.abs(r.x + r.width / 2 - 640) < 2; })()")
         jn, pv = caixa("#janela .janela"), caixa("#qd-ver .qd-ver-caixa")
         # 1.111.0 (o PADROES.md, «Janelas largas»): até 1280 px, sem passar da tela ao lado da barra lateral (272 + 48)
         self.assertAlmostEqual(jn["width"], min(1280, 1280 - 272 - 48), delta=1, msg="a janela larga da família")
@@ -5828,7 +5830,7 @@ def _sentido_na_ia_do_ha(self):
     S.salvar_config({"gemini_chave": TC.GEMINI})
     self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
     self.pg.wait_for_selector('#ia-sentido [data-a="ia-sentido"][aria-checked="false"]')
-    self.assertIn("Usar o Gemini para achar o app certo", self.texto("#ia-sentido"))
+    self.assertIn("Entender de qual app é cada pergunta", self.texto("#ia-sentido"))  # 1.152.1: o nome novo
     self.pg.click('[data-a="ia-sentido"]')
     self.aviso("Ajuda do Gemini ligada")
     self.assertTrue(S.ler_config()["sentido"])

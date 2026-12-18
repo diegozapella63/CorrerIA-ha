@@ -363,6 +363,5 @@ class Custos:
                     if t.get("ia") in ("claude", "gemini"):
                         x["ia"] = t["ia"]
         # 1.152.0: o custo de cada dia do mês até hoje (o Custo por dia do cartão Uso da IA nos Gráficos)
-        do_mes = [hoje.replace(day=d).isoformat() for d in range(1, hoje.day + 1)]
         return {"hoje": soma([hoje.isoformat()]), "semana": soma(semana), "mes": soma(mes), "precos_de": P.PRECOS_DE,
-                "tipos": sorted(tipos.values(), key=lambda x: -x["usd"]), "dias": [{"dia": k, "usd": soma([k])} for k in do_mes]}
+                "tipos": sorted(tipos.values(), key=lambda x: -x["usd"])}

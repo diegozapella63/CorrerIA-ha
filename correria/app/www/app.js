@@ -464,8 +464,8 @@
     const Q = e.conversa_ia || {}, QO = Q.opcoes || [], quem = QO.find(o => o.id === Q.escolhida && o.id !== 'ha');
     // 1.134.0: na IA do Home Assistant, com a chave do Gemini: escolher as ferramentas pelo sentido (a pergunta vai ao Google)
     const SN = Q.sentido || {};
-    const swSentido = SN.pode && !quem ? `<div class="linha-sw" id="ia-sentido"><div>${tituloLinha('gauge', 'Usar o Gemini para achar o app certo')}<span>A IA acerta mais qual app usar em cada pedido. Cada pergunta também vai para o Google.</span></div>
-        <button class="sw${SN.ligado ? ' on' : ''}" data-a="ia-sentido" role="switch" aria-checked="${!!SN.ligado}" aria-label="Usar o Gemini para achar o app certo"></button></div>` : '';
+    const swSentido = SN.pode && !quem ? `<div class="linha-sw" id="ia-sentido"><div>${tituloLinha('gauge', 'Entender de qual app é cada pergunta')}<span>O Gemini ajuda a IA do Home Assistant a usar o app do assunto em cada pergunta. Cada pergunta também vai para o Google.</span></div>
+        <button class="sw${SN.ligado ? ' on' : ''}" data-a="ia-sentido" role="switch" aria-checked="${!!SN.ligado}" aria-label="Entender de qual app é cada pergunta"></button></div>` : '';
     const stQuem = quem ? `<div class="status"><span><b>Pronta para conversar</b> · ${esc(quem.nome)}${quem.modelo ? `, com o ${esc(quem.modelo)}` : ''}.</span></div>` : '';
     /* 1.142.0 (o dono: «No correria ter a opção separada igual nos outros apps para quem conversa , para ler imagens e PDFs e
        para pesquisar na internet»): as três escolhas dos outros apps. Para conversar: as IAs do Home Assistant e, com a chave,
@@ -537,7 +537,7 @@
       ${X.nota ? `<p class="uso-nota">${X.nota}</p>` : ''}
       <div class="dados-acoes${C.chave ? ' dois' : ''}">${C.chave ? `<button class="btn perigo" data-a="ch-apagar" data-v="${prov}">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="ch-salvar" data-v="${prov}">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
-  const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'achar parecidos' };
+  const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'reconhecer o mesmo produto' };
   // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara, como no Gemini, no lugar do preço por milhão de tokens
   const CLAUDE_COMPARA = { 'claude-opus-5-5': 'o mais capaz', 'claude-haiku-5-5': 'o mais barato' };
   // 1.146.0: faixa colorida de uso/cota (mesmo visual do YouTube: verde < 70%, amarelo 70–89%, vermelho >= 90% ou cheio)
@@ -572,7 +572,7 @@
     return `<section class="card" id="central">${cab('plug', 'Chaves para os apps')}
       <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Dividir com os outros apps')}<span>Eles usam o Claude e o Gemini daqui, sem colar a chave em cada um.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Dividir com os outros apps"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box">${cotas}<div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('embeddings', 'Achar parecidos por minuto', 'gauge', 'vezes')}
+      ${on ? `<div class="sub-op"><div class="sub-box">${cotas}<div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('embeddings', 'Comparações de produto por minuto', 'gauge', 'vezes')}
         <details class="uso-ult ch-usado"${S.chUsado ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Quem usou${U.length ? ` (${U.length})` : ''}</summary><ul>${usados || '<li>Nenhum app usou.</li>'}</ul></details></div></div>` : ''}
     </section>`;
   }
@@ -1091,15 +1091,12 @@
       return Object.entries(g).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     };
     const agora = new Date(), nDias = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate();
-    const hojeK = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
     const tokens = c.tipos.reduce((s, t) => s + tok(t), 0), pedidos = c.tipos.reduce((s, t) => s + (t.chamadas || 0), 0);
     const tile = (k, v, s) => `<div class="uso-t din"><span class="k">${k}</span><b>${v}</b>${s ? `<span class="s">${s}</span>` : ''}</div>`;
     const barras = (rot, lin, fmt) => `<ul class="ia-barras" aria-label="${rot}">${lin.map(([k, v]) => `<li><span class="ia-n">${esc(k)}</span>${cgBarra(v, lin[0][1])}<span class="ia-v">${fmt(v)}</span></li>`).join('')}</ul>`;
     const bloco = (titulo, corpo) => `<div class="ia-b"><div class="ia-st">${titulo}</div>${corpo}</div>`;
     const porIA = soma('ia', t => +t.usd || 0), totIA = porIA.reduce((s, [, v]) => s + v, 0) || 1;
     const corIA = k => (k === 'Claude API' ? 'ia-c' : k === 'Gemini API' ? 'ia-gem' : 'ia-o');
-    const dias = c.dias || [], maxD = Math.max(0, ...dias.map(d => +d.usd || 0));
-    const dm = k => `${k.slice(8, 10)}/${k.slice(5, 7)}`;
     return `<section class="card ag-casa ag-ia" id="cg-uso-ia">${cab('sparkles', 'Uso da IA')}
       <div class="uso-ts ia-ts">${tile('Custo do mês', usd(c.mes), `previsão: ${usd(c.mes / agora.getDate() * nDias)}`)}${tile('Tokens do mês', milT(tokens), `${pedidos} ${pedidos === 1 ? 'pedido' : 'pedidos'}`)}${tile('Hoje', usd(c.hoje), `7 dias: ${usd(c.semana)}`)}</div>
       <div class="ia-graf">
@@ -1107,8 +1104,6 @@
         ${bloco('Tokens por tipo', barras('Tokens por tipo', soma('tipo', tok), milT))}
         ${bloco('Claude e Gemini', `<div class="ia-div" aria-hidden="true">${porIA.map(([k, v]) => `<i class="${corIA(k)}" style="flex:${Math.max(1, Math.round(v / totIA * 100))}"></i>`).join('')}</div>
           <ul class="ia-leg">${porIA.map(([k, v]) => `<li><i class="${corIA(k)}" aria-hidden="true"></i>${esc(k)} · ${usd(v)} (${Math.round(v / totIA * 100)}%)</li>`).join('')}</ul>`)}
-        ${dias.length ? bloco('Custo por dia', `<div class="ia-dias" role="img" aria-label="Custo por dia neste mês">${dias.map(d => `<i class="${d.dia === hojeK ? 'hj' : ''}" style="height:${maxD > 0 ? Math.max(d.usd > 0 ? 4 : 1, Math.round(d.usd / maxD * 100)) : 1}%" title="${dm(d.dia)}: ${usd(+d.usd || 0)}"></i>`).join('')}</div>
-          <div class="ia-dias-l"><span>${dm(dias[0].dia)}</span><span>${dias[dias.length - 1].dia === hojeK ? 'hoje' : dm(dias[dias.length - 1].dia)}</span></div>`) : ''}
       </div></section>`;
   }
   function cardCasaG(g) {  // 1.124.0 (o cardCasa é o da Casa nas Configurações)
@@ -1503,7 +1498,7 @@
     'conversa:gemini': 'Conversa (Gemini API)', 'whatsapp:gemini': 'Responder no WhatsApp (Gemini API)',  // 1.133.0
     'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'pesquisa:claude': 'Pesquisa na internet (Claude API)',
     arquivo: 'Ler fotos e PDFs', 'arquivo:claude': 'Ler fotos e PDFs (Claude API)', 'arquivo:gemini': 'Ler fotos e PDFs (Gemini API)',  // 1.142.0
-    'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
+    'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Entender de qual app é cada pergunta (Gemini API)' };
   // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
   // 1.151.0 (o dono, com o print do custo: "tem coisas ali sem o app que originou ela, tem que ter sempre, tem que aparecer
@@ -1514,15 +1509,17 @@
     if (!m) return String(k || '');
     const a = APP_NOME[m[2]] || m[2], q = m[3] === 'gemini' ? 'Gemini' : 'Claude';
     // 1.152.0 (o dono: "conversa é conversar, e pergunta à IA não é conversar também?"): o que o app pediu («GerencIA: Ler
-    // holerite (Gemini)»); sem o nome do pedido (os de antes), «pedidos do app»
-    return m[1] === 'sentido' ? `${a}: achar parecidos` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${q})` : ''}` : `${a}: ${m[4] ? maiuscula(m[4]) : 'pedidos do app'} (${q})`;
+    // holerite (Gemini)»); sem o nome do pedido (os de antes), «pedidos sem descrição». 1.152.1 (o dono: "precisa ser claro o
+    // que é, estamos falando de custos"; "pedidos do app é igual escrever banana e mandioca"): o achar parecidos do EconomIA
+    // diz o que é, «reconhecer o mesmo produto nas lojas e ofertas»
+    return m[1] === 'sentido' ? `${a}: ${m[2] === 'economia' ? 'reconhecer o mesmo produto nas lojas e ofertas' : 'comparar textos pelo sentido'}` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${q})` : ''}` : `${a}: ${m[4] ? maiuscula(m[4]) : 'pedidos sem descrição'} (${q})`;
   }
   // 1.151.0 (o dono: "criar agrupamentos, por Agente (Claude, Gemini), por Tipo e App e por Modelo Aplicado (Conversa,
   // Perguntas, Resumo)"; antes, "como saber mais detalhes sobre quem e o que está consumindo tokens"): o custo do mês por
   // app e tipo (uma linha cada, como antes), só por app (quem gasta), por IA ou só pelo tipo (o que gasta)
   const AGRUPAR_USO = [['linha', 'App e tipo', 'list-checks'], ['app', 'App', 'package'], ['ia', 'IA', 'sparkles'], ['tipo', 'Tipo', 'tag']];
   const TIPO_GRUPO = { conversa: 'Conversa', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
-    arquivo: 'Ler fotos e PDFs', ferramentas: 'Achar o app certo', sentido: 'Achar parecidos', direta: 'Pedidos dos apps' };
+    arquivo: 'Ler fotos e PDFs', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', direta: 'Pedidos sem descrição' };
   const maiuscula = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
   function grupoUso(k, por, ia) {
     const s = String(k || ''), m = /^(sentido|busca|direta):([a-z0-9]+)(?::(?:claude|gemini))?(?::(.+))?$/.exec(s);

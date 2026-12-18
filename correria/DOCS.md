@@ -42,7 +42,7 @@ O CorrerIA abre na **Conversa**. Numa tela grande (1100 px ou mais), com a Crono
 
 **Gráficos**: uma central do que vale agora na casa. Sem a IA do CorrerIA, é onde o app abre (a Conversa e as conversas somem); com a IA, é a primeira linha do **Mais** (e da barra lateral, no computador). No alto, **Hoje nos apps**: o que cada app ligado diz que vale hoje (remédios, rotinas, contas, tarefas…, cada um com o ícone do que é; a atrasada em vermelho, **Abrir** leva ao app). Os Gráficos só mostram: para lançar alguma coisa, use o **Adicionar** do alto. Embaixo, as listas ligadas dos **Quadros**, as mesmas da Tela cheia: o **Tempo** (com cara de previsão: agora, grande, e cinco dias lado a lado, pela previsão do Home Assistant), a energia, o **Placar** da CronologIA, no desenho do placar dela (com duas pessoas, as iniciais, a coroa em quem está na frente, os pontos grandes e a barra entre os dois; com mais, uma linha por pessoa, em ordem; embaixo, quem está na frente e por quantos pontos, e o prêmio) e as suas listas de sensores. Cada cartão fecha num toque; tudo se atualiza sozinho a cada 30 segundos, e o que você liga nas Configurações aparece na hora.
 
-**Uso da IA nos Gráficos** (1.152.0): com custo no mês, o cartão Uso da IA traz o custo do mês (e a previsão até o fim dele), os tokens e os pedidos do mês e o custo de hoje; embaixo, o custo por app, os tokens por tipo, a parte do Claude e a do Gemini e o custo de cada dia do mês (hoje na cor do app). Os nomes são os do Agrupar por do Uso da IA.
+**Uso da IA nos Gráficos** (1.152.0): com custo no mês, o cartão Uso da IA traz o custo do mês (e a previsão até o fim dele), os tokens e os pedidos do mês e o custo de hoje; embaixo, o custo por app, os tokens por tipo, e a parte do Claude e a do Gemini (1.152.1: sem o custo de cada dia), lado a lado no computador. Os nomes são os do Agrupar por do Uso da IA.
 
 **Ordem dos cartões** (1.140.0): o botão no fim dos Gráficos abre a lista dos cartões (Hoje nos apps, os quadros e os gráficos da casa). Arraste um pela alça para mudar a ordem; a chave mostra ou esconde. A ordem vale para todos da casa, e **Voltar à ordem de sempre**, sempre no fim da lista, desfaz (na ordem de sempre, ele fica apagado). A chave de um quadro é a mesma dele nos **Quadros**: escondido, ele some também da Tela cheia.
 
@@ -178,10 +178,10 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
 - Só o fim da chave aparece depois (••••1234); **Apagar** tira a chave. Os passos com os links ficam abertos sem a chave e
   na dobra **Como criar outra chave** com ela.
 - **Chaves para os apps** (aparece com uma das chaves): **Dividir com os outros apps** (ligada de início): os outros
-  apps usam o Claude e o Gemini daqui, sem você colar a chave em cada um. Eles usam para achar parecidos (o EconomIA acha o mesmo
-  produto com nomes diferentes), pesquisar na internet (o InventarIA acha o manual e a garantia) e fazer perguntas à IA,
+  apps usam o Claude e o Gemini daqui, sem você colar a chave em cada um. Eles usam para reconhecer o mesmo produto (o EconomIA acha o mesmo
+  produto com nomes diferentes nas lojas e nas ofertas), pesquisar na internet (o InventarIA acha o manual e a garantia) e fazer perguntas à IA,
   que aparece nas caixas de seleção das IAs de cada app como **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**. Os
-  **Limite de cada app**: **Perguntas por dia** 200, **Pesquisas por dia** 30 e **Achar parecidos por minuto** 600
+  **Limite de cada app**: **Perguntas por dia** 200, **Pesquisas por dia** 30 e **Comparações de produto por minuto** 600
   vezes; embaixo, recolhido, o **Quem usou** (cada app, o que usou, quando e quantas vezes hoje). Desligada, os apps voltam às IAs do Home Assistant. Ela não muda a IA do
   próprio CorrerIA (abaixo).
 - **As três escolhas da IA** (1.142.0, no cartão **IA**, como nos outros apps):
@@ -204,15 +204,15 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   série e telefone saem antes). Na tela, ele pesquisa na internet pela Busca do Google (US$ 14 por mil buscas, depois das
   5.000 grátis do mês; só com o faturamento ligado) e as fontes aparecem em links; no WhatsApp, não. Se o Gemini falhar, a
   Conversa diz isso.
-- **Usar o Gemini para achar o app certo** (1.134.0, no cartão **IA**, com a chave do Gemini e a **IA do Home Assistant**
+- **Entender de qual app é cada pergunta** (1.134.0; até a 1.152.0, «Usar o Gemini para achar o app certo»; no cartão **IA**, com a chave do Gemini e a **IA do Home Assistant**
   respondendo): a cada pergunta, a IA do Home Assistant recebe só parte das ações dos apps; ligada, a pergunta passa pelo
-  Gemini, que junta as ações de assunto mais perto, e a IA acerta mais qual app usar. Cada pergunta também vai para o
+  Gemini, que junta as ações de assunto mais perto, e a IA usa o app do assunto. Cada pergunta também vai para o
   Google. De início, ligada só se a IA que conversa já é do Google (o nome dela tem Google ou Gemini). Se o Google não
   responder em 3 segundos, ou os vetores das ações ainda não estiverem prontos (eles ficam prontos em segundo plano), a
   pergunta vai sem essa ajuda. O registro mostra o tamanho do pedido antes e depois. Com o Claude API ou o Gemini API, ela
   some (eles já fazem isso).
-- No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: achar parecidos», «InventarIA: pesquisa na
-  internet», «GerencIA: perguntas à IA (Claude)») e o «Achar o app certo (Gemini)», com os tokens e o custo estimado (pela
+- No **Uso da IA**, cada uso dos apps aparece com o nome deles («EconomIA: reconhecer o mesmo produto nas lojas e ofertas», «InventarIA: pesquisa na
+  internet», «GerencIA: Ler holerite (Gemini)»; o pedido de um app que não diz o que é, «pedidos sem descrição») e o «Entender de qual app é cada pergunta (Gemini API)», com os tokens e o custo estimado (pela
   tabela de preços de 2026-11; o Gemini 3.8 Flash dobra de preço em janeiro de 2027). O custo de verdade é o do Console da
   Anthropic e do Google AI Studio.
 - O IMEI, o número de série e o telefone saem de todo texto antes de ir para o Google ou para a Anthropic; uma busca com

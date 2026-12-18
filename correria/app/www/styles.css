@@ -1767,7 +1767,7 @@ ul.cg-apps small, ul.cg-pessoas small, ul.cg-orc small { grid-column: 2; color: 
 /* 1.152.0: o cartão Uso da IA nos Gráficos: os três quadros, e quatro gráficos em duas colunas quando cabem; nas cores do app */
 @media (min-width: 1000px) { .ag-grade > .ag-ia { grid-column: 1 / -1; } }
 .ia-ts { margin-top: 2px; }
-.ia-graf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px 28px; }  /* dois a dois, como no exemplo */
+.ia-graf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px 28px; }  /* 1.152.1: os três lado a lado no computador (sem o Custo por dia) */
 .ia-st { font-weight: 600; font-size: 15px; margin-bottom: 8px; }
 ul.ia-barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 ul.ia-barras > li { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr) auto; align-items: center; column-gap: 10px; font-size: 14px; }
@@ -1780,10 +1780,6 @@ ul.ia-barras > li { display: grid; grid-template-columns: minmax(0, 8.5em) minma
 ul.ia-leg { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
 ul.ia-leg > li { display: flex; align-items: center; gap: 6px; }
 ul.ia-leg i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-.ia-dias { display: flex; align-items: flex-end; gap: 2px; height: 90px; }
-.ia-dias > i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: var(--line-2); }
-.ia-dias > i.hj { background: var(--accent); }
-.ia-dias-l { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--muted); }
 ul.cg-lin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 ul.cg-pessoas > li.ruim small { color: var(--danger); }  /* 1.127.0: quem tem tarefas atrasadas */
 ul.cg-apps + ul.cg-lin { margin-top: 14px; }

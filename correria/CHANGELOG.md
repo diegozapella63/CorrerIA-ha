@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.152.1
+
+- **Uso da IA**: nomes que dizem o que gerou o custo: «Achar parecidos» do EconomIA virou **reconhecer o mesmo produto nas lojas e ofertas**; «Achar o app certo» virou **Entender de qual app é cada pergunta**; «pedidos do app» virou **pedidos sem descrição** (os pedidos de antes desta versão, em que o app não dizia o que pedia).
+- **Configurações › Integrações › IA**: a chave «Usar o Gemini para achar o app certo» agora se chama **Entender de qual app é cada pergunta**. Ela só aparece quando quem responde na Conversa é a IA do Home Assistant.
+- **Chaves para os apps**: o limite «Achar parecidos por minuto» agora se chama **Comparações de produto por minuto**.
+- **Gráficos › Uso da IA**: saiu o gráfico **Custo por dia**. Ficam o custo por app, os tokens por tipo e a parte do Claude e do Gemini, lado a lado no computador.
+
 ## 1.152.0
 
 - **Gráficos**: o novo cartão **Uso da IA** mostra o custo do mês (com a previsão até o fim do mês), os tokens e os pedidos do mês e o custo de hoje. Embaixo, quatro gráficos: o custo por app, os tokens por tipo, quanto foi do Claude e do Gemini e o custo de cada dia do mês. Ele entra na Ordem dos cartões e só aparece quando há custo no mês.
