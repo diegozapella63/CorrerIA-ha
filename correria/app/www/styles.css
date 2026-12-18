@@ -889,6 +889,19 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 /* 1.47.0: o Quadro da Tela cheia, em Configurações › Opções › Tela cheia: as listas (o Editar e a chave), o editor (os
    sensores escolhidos, com subir e tirar, e os achados para adicionar) */
 .chips-tempo.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 1.151.0: o Agrupar por do custo no Uso da IA, no cartão do PADROES.md («O alto das listas»): a linha que fecha e abre
+   (o ícone de 18 px na cor do app, o nome em 15 px, a seta; fechado, o escolhido em cinza) e as quatro escolhas numa barra só */
+.alto-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 4px 14px; margin: 4px 0 12px; }
+.agrupar { display: grid; gap: 4px; }
+.agrupar:not(.fechado) { padding-bottom: 11px; }
+.agrupar-l { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; color: var(--text); font: 500 15px/1.2 var(--font); text-align: left; -webkit-tap-highlight-color: transparent; }
+.agrupar-l > .ic-s:first-child { width: 18px; height: 18px; color: var(--accent-text); }
+.agrupar-l > .seta { margin-left: auto; color: var(--muted); transition: transform .2s; transform: rotate(90deg); }
+.agrupar.fechado > .agrupar-l > .seta { transform: none; }
+.agrupar-val { margin-left: -4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
+.chips-tempo.uso-por { margin: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips-tempo.uso-por[hidden] { display: none; }
+@media (max-width: 559px) { .uso-por .chip > .ic-s { display: none; } .uso-por .chip { white-space: normal; text-align: center; line-height: 1.15; font-size: 14px; padding: 8px 4px; } }
 /* 1.76.0: o bloco na Tela cheia, numa grade 3x3 (a linha: em cima, no meio, embaixo; a coluna: esquerda, meio, direita) */
 .qd-grade { display: grid; gap: 6px; }
 .qd-grade-l { font-size: 13px; color: var(--muted); margin-top: 4px; }

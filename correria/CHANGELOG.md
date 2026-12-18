@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.151.0
+
+- **Uso da IA**: o custo do mês ganhou o **Agrupar por**: **App e tipo** (uma linha para cada, como antes), **App** (quem gasta), **IA** (Claude ou Gemini) e **Tipo** (Conversa, Perguntas à IA, Resumo e os outros). O aparelho lembra a escolha.
+- **Uso da IA**: toda linha diz de qual app ela é, também as do próprio CorrerIA («CorrerIA: Conversa (Gemini API)»), e mostra quantos pedidos somou no mês. «WhatsApp» virou **Responder no WhatsApp** e «Resumo» virou **Resumo do dia e da semana**.
+- **Uso da IA**: saiu a frase «A lista é deste mês. Estimado com os preços de…» embaixo do custo.
+- **Nota fiscal do InventarIA**: o banco e a categoria do GerencIA chegam com a cor deles.
+
 ## 1.150.1
 
 - **Gráficos**: o cartão **Cotas das integrações** volta a aparecer. Quando um dos apps não respondia, a leitura inteira das cotas falhava e o cartão sumia; agora o app que não responde só fica de fora. Sem nenhuma cota lida, o cartão diz por quê e tenta de novo em 1 minuto.

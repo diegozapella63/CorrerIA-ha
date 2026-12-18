@@ -266,8 +266,8 @@ class Configuracoes(Base):
                 "mes": {"chamadas": 162, "erros": 1}, "dias": dias,
                 "ultimas": [{"tipo": "conversa:claude", "resultado": "ok", "ia": "Claude Opus 5.5", "segundos": 4.2, "tokens": 13600, "quando": "2026-12-15T17:44:00-03:00"}]}
             e["custo_ia"] = {"hoje": 0.09, "semana": 0.09, "mes": 0.09, "precos_de": "2026-11", "tipos": [
-                {"tipo": "conversa:claude", "usd": 0.08, "entrada": 25000, "saida": 2300, "cache_lida": 0, "cache_gravada": 0, "buscas": 0},
-                {"tipo": "direta:memoria:gemini", "usd": 0.004, "entrada": 1700, "saida": 200, "cache_lida": 0, "cache_gravada": 0, "buscas": 0},
+                {"tipo": "conversa:claude", "usd": 0.08, "chamadas": 2, "entrada": 25000, "saida": 2300, "cache_lida": 0, "cache_gravada": 0, "buscas": 0},
+                {"tipo": "direta:memoria:gemini", "usd": 0.004, "chamadas": 1, "entrada": 1700, "saida": 200, "cache_lida": 0, "cache_gravada": 0, "buscas": 0},
                 {"tipo": "direta:resolvia:gemini", "usd": 0.004, "entrada": 1800, "saida": 200, "cache_lida": 0, "cache_gravada": 0, "buscas": 0}]}
             e["uso_pedido"] = {"perguntas": 12, "rodadas": 1.5, "letras": 18400, "tokens": 4600, "ferramentas": 31, "todas": 214}
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
@@ -282,9 +282,43 @@ class Configuracoes(Base):
         self.assertEqual(self.pg.locator("#uso .uso-ts").nth(1).inner_text().split(), ["HOJE", "US$", "0,09", "7", "DIAS", "US$", "0,09", "ESTE", "MÊS", "US$", "0,09"])
         linhas = self.pg.locator("#uso .uso-custo li")
         self.assertEqual(linhas.count(), 3)
-        self.assertEqual(linhas.nth(0).locator("b").inner_text(), "Conversa (Claude API)")
+        # 1.151.0 (o dono: "tem que ter sempre, tem que aparecer APP: Conversa"; "é o total de tokens agrupados isso?"): o
+        # nome do app também no que é do CorrerIA, e quantos pedidos a linha do mês soma
+        self.assertEqual(linhas.nth(0).locator("b").inner_text(), "CorrerIA: Conversa (Claude API)")
+        self.assertEqual(linhas.nth(0).locator(".t").inner_text(), "27,3 mil tokens · 2 pedidos")
+        self.assertEqual(linhas.nth(1).locator(".t").inner_text(), "1,9 mil tokens · 1 pedido")
+        self.assertEqual(linhas.nth(2).locator(".t").inner_text(), "2 mil tokens", "sem a quantidade, sem o pedido")
+        # 1.151.0 (o dono: "criar agrupamentos, por Agente (Claude, Gemini), por Tipo e App e por Modelo Aplicado (Conversa,
+        # Perguntas, Resumo)"): o Agrupar por soma as linhas do mês, e o aparelho guarda a escolha
+        self.assertEqual(self.pg.locator("#uso .uso-por button").all_inner_texts(), ["App e tipo", "App", "IA", "Tipo"])
+        self.assertEqual(self.pg.locator("#uso .uso-por button.on").inner_text(), "App e tipo", "começa como antes")
+        nomes = lambda: self.pg.locator("#uso .uso-custo li b").all_inner_texts()
+        self.pg.click("#uso .uso-por button[data-v=ia]")
+        self.pg.wait_for_selector("#uso .uso-por button[data-v=ia].on")
+        self.assertEqual(nomes(), ["Claude API", "Gemini API"])
+        self.assertEqual(self.pg.locator("#uso .uso-custo li .t").nth(1).inner_text(), "3,9 mil tokens · 1 pedido", "as duas linhas do Gemini somadas")
+        self.pg.click("#uso .uso-por button[data-v=tipo]")
+        self.pg.wait_for_selector("#uso .uso-por button[data-v=tipo].on")
+        self.assertEqual(nomes(), ["Conversa", "Perguntas à IA"])
+        self.pg.click("#uso .uso-por button[data-v=app]")
+        self.pg.wait_for_selector("#uso .uso-por button[data-v=app].on")
+        self.assertEqual(nomes(), ["CorrerIA", "MemorIA", "ResolvIA"])
+        self.assertEqual(self.pg.evaluate("localStorage.getItem('correria-uso-por')"), "app")
+        self.pg.click("#uso .uso-por button[data-v=linha]")
+        self.pg.wait_for_selector("#uso .uso-por button[data-v=linha].on")
+        self.assertEqual(linhas.count(), 3)
+        # o dono: "deixa dentro de um card chamado Agrupar por, que já tem nos padrões": fecha e abre, e fechado diz o escolhido
+        self.assertEqual(self.pg.locator("#uso .alto-card .agrupar-l").inner_text().strip(), "Agrupar por")
+        self.pg.click("#uso .agrupar-l")
+        self.pg.wait_for_selector("#uso .agrupar.fechado")
+        self.assertEqual(self.pg.locator("#uso .agrupar-val").inner_text(), "· App e tipo")
+        self.assertFalse(self.pg.locator("#uso .uso-por").is_visible())
+        self.assertEqual(self.pg.evaluate("localStorage.getItem('correria-uso-por-fechado')"), "1", "o aparelho lembra")
+        self.pg.click("#uso .agrupar-l")
+        self.pg.wait_for_selector("#uso .agrupar:not(.fechado) .uso-por")
         self.assertEqual(linhas.nth(1).locator(".v").inner_text(), "menos de US$ 0,01")
-        self.ve("#uso", "A lista é deste mês. Estimado com os preços de novembro de 2026.", "Cada pergunta gasta, em média",
+        self.assertNotIn("A lista é deste mês", self.pg.inner_text("#uso"), "1.151.0 (o dono: \"pode tirar fora esse comentário\")")
+        self.ve("#uso", "Cada pergunta gasta, em média",
                 "Gemini: veja o consumo e o limite no Google AI Studio")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
         pasta = os.environ.get("CORRERIA_PRINTS", "/tmp")

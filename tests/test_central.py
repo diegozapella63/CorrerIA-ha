@@ -352,7 +352,8 @@ class TestServicos(Base):
         st, r = self.central("buscar", {"pergunta": "preço do café", "formato": "json"})
         self.assertEqual(r["dados"], {"preco": 10})
         c = S.CUSTOS.resumo()["tipos"][0]
-        self.assertEqual((c["tipo"], c["chamadas"], c["entrada"], c["saida"], c["buscas"]), ("busca:economia", 2, 200, 50, 2))
+        self.assertEqual((c["tipo"], c["chamadas"], c["entrada"], c["saida"], c["buscas"]), ("busca:economia:gemini", 2, 200, 50, 2))
+        self.assertEqual(c["ia"], "gemini", "1.151.0: a IA de cada tipo, para o Agrupar por IA")
 
     def test_busca_recusa_o_que_sobra(self):
         self.chaves()
@@ -433,7 +434,8 @@ class TestServicos(Base):
         st, r = self.central("buscar", {"pergunta": "manual da furadeira", "formato": "json", "ia": "correria.claude"})
         self.assertEqual(r["dados"], {"nome": "Furadeira", "itens": [], "ok": True})
         self.assertEqual(r["fontes"], [{"titulo": "Loja Exemplo", "url": "https://loja-exemplo.com.br/f"}])
-        c = [t for t in S.CUSTOS.resumo()["tipos"] if t["tipo"] == "busca:economia"][0]
+        c = [t for t in S.CUSTOS.resumo()["tipos"] if t["tipo"] == "busca:economia:claude"][0]
+        self.assertEqual(c["ia"], "claude")
         self.assertEqual((c["chamadas"], c["buscas"]), (2, 2))
         self.assertEqual(self.central("buscar", {"pergunta": "café", "ia": "outra"})[0], 400)
         self.assertEqual(len(self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")), 0, "o Gemini nem foi chamado")

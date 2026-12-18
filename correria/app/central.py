@@ -257,7 +257,8 @@ class Central:
         def fazer():
             r = busca(chave, modelo, p["pergunta"], p["instrucoes"], p["formato"])
             return r, r.pop("uso")
-        return self._chamar(app, f"busca:{app}", modelo, 1, "buscar", cfg, fazer)
+        # 1.151.0: com a IA no nome, para o Agrupar por IA do Uso da IA
+        return self._chamar(app, f"busca:{app}:{prov}", modelo, 1, "buscar", cfg, fazer)
 
     # gerar
     @staticmethod
@@ -322,13 +323,16 @@ class Custos:
             for k in self.CAMPOS:
                 t[k] = int(t.get(k) or 0) + (1 if k == "chamadas" else int((uso or {}).get(k) or 0))
             t["usd"] = round(float(t.get("usd") or 0) + usd, 6)
+            ia = next((p for p in ("claude", "gemini") if str(modelo or "").lower().startswith(p)), "")
+            if ia:  # 1.151.0: a IA de cada tipo (o Agrupar por IA do Uso da IA)
+                t["ia"] = ia
             for velho in sorted(dias)[:-DIAS_CUSTO]:
                 del dias[velho]
             _gravar_json(self.arq, {"dias": dias})
         return usd
 
     def resumo(self, hoje=None):
-        """{hoje, semana, mes: US$; tipos: [{tipo, chamadas, entrada, saida, cache_lida, cache_gravada, buscas, usd}] do mês}."""
+        """{hoje, semana, mes: US$; tipos: [{tipo, chamadas, entrada, saida, cache_lida, cache_gravada, buscas, usd, ia?}] do mês}."""
         hoje = hoje or date.today()
         dias = _ler_json(self.arq).get("dias") or {}
         soma = lambda ks: round(sum(float(t.get("usd") or 0) for k in ks for t in (dias.get(k) or {}).values() if isinstance(t, dict)), 4)
@@ -342,5 +346,7 @@ class Custos:
                     for c in self.CAMPOS:
                         x[c] += int(t.get(c) or 0)
                     x["usd"] = round(x["usd"] + float(t.get("usd") or 0), 4)
+                    if t.get("ia") in ("claude", "gemini"):
+                        x["ia"] = t["ia"]
         return {"hoje": soma([hoje.isoformat()]), "semana": soma(semana), "mes": soma(mes), "precos_de": P.PRECOS_DE,
                 "tipos": sorted(tipos.values(), key=lambda x: -x["usd"])}

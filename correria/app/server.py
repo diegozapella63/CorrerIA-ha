@@ -57,6 +57,12 @@ import central
 import provedores
 import direto
 
+def cor_ok(cor) -> dict:
+    """1.151.0 (o dono, com o print da Nota fiscal do InventarIA: "as categorias (e acho que até os bancos tem cores)
+    porque não usar elas aqui"): {"cor": "#rrggbb"} quando a cor do GerencIA é uma cor de verdade, senão {}."""
+    c = str(cor or "").strip()
+    return {"cor": c} if re.fullmatch(r"#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?", c) else {}
+
 def ler_versao():
     """A versão fica num lugar só, o config.yaml do app: no contêiner, ao lado do server.py (o Dockerfile copia); no
     computador, na pasta de cima."""
@@ -5598,11 +5604,12 @@ class Tela(BaseHTTPRequestHandler):
                     "banco": str(c.get("banco") or ""),
                     "cartao": bool(c.get("cartao_de_credito")),
                     "debito": c.get("cartao_de_debito") is not False,
+                    **cor_ok(c.get("cor")),
                 }
                 for c in (d.get("contas") or []) if isinstance(c, dict) and c.get("id")
             ]
             categorias = [
-                {"id": str(c.get("id") or ""), "nome": str(c.get("nome") or "")}
+                {"id": str(c.get("id") or ""), "nome": str(c.get("nome") or ""), **cor_ok(c.get("cor"))}
                 for c in (d.get("categorias") or []) if isinstance(c, dict) and c.get("id") and (c.get("tipo") or "despesa") == "despesa"
             ]
             return self.enviar(200, {"ligado": True, "contas": contas, "categorias": categorias})

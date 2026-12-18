@@ -401,11 +401,11 @@ class TestChromeCdpEServer(unittest.TestCase):
                     if fn == "cadastros":
                         return json.dumps({
                             "contas": [
-                                {"id": "k-azul", "nome": "Banco Azul", "banco": "Azul", "cartao_de_debito": True, "cartao_de_credito": {"fecha_dia": 10}},
-                                {"id": "k-din", "nome": "Carteira", "banco": "", "cartao_de_debito": True},
+                                {"id": "k-azul", "nome": "Banco Azul", "banco": "Azul", "cartao_de_debito": True, "cartao_de_credito": {"fecha_dia": 10}, "cor": "#62B5FF"},
+                                {"id": "k-din", "nome": "Carteira", "banco": "", "cartao_de_debito": True, "cor": "vermelho; x"},
                             ],
                             "categorias": [
-                                {"id": "c-merc", "nome": "Supermercado", "tipo": "despesa"},
+                                {"id": "c-merc", "nome": "Supermercado", "tipo": "despesa", "cor": "#8BD45F"},
                                 {"id": "c-sal", "nome": "Salário", "tipo": "receita"},
                             ],
                         })
@@ -422,6 +422,9 @@ class TestChromeCdpEServer(unittest.TestCase):
                     self.assertEqual(len(d_op["contas"]), 2)
                     self.assertTrue(d_op["contas"][0]["cartao"])
                     self.assertEqual([x["id"] for x in d_op["categorias"]], ["c-merc"])  # só despesas
+                    # 1.151.0: a cor do banco e da categoria passa; o que não é uma cor, não
+                    self.assertEqual([x.get("cor") for x in d_op["contas"]], ["#62B5FF", None])
+                    self.assertEqual(d_op["categorias"][0]["cor"], "#8BD45F")
 
                     h_ln = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
                     h_ln.request("POST", "/api/central/gerencia/lancar",

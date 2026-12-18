@@ -156,7 +156,7 @@
   const abasDe = () => ABAS;
   const guardada = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
-  const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto',
+  const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto', usoPor: guardada('correria-uso-por') || 'linha',
     rel: { periodo: '30d', ronda: '', dados: null, lendo: false, erro: '' },  // o Mostrar histórico: relHist()
     ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '' } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
@@ -1441,34 +1441,67 @@
 
   /* ---------- Configurações › Integrações › Uso da IA: as chamadas da IA do WhatsApp e da conversa da tela (tokens estimados), no
      padrão dos outros apps (0.15.0): Hoje, 7 dias e Este mês; uma barra por dia (tocar mostra o dia); os tipos; Últimas chamadas recolhidas */
-  const TIPO_USO = { whatsapp: 'WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo',
-    'conversa:claude': 'Conversa (Claude API)', 'whatsapp:claude': 'WhatsApp (Claude API)',  // 1.132.0
-    'conversa:gemini': 'Conversa (Gemini API)', 'whatsapp:gemini': 'WhatsApp (Gemini API)',  // 1.133.0
+  // 1.151.0 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "IA é custo, quando o custo ficar alto
+  // precisaremos saber o que mais gera custo"): o WhatsApp é o responder no WhatsApp; o Resumo, o do dia e o da semana no celular
+  const TIPO_USO = { whatsapp: 'Responder no WhatsApp', conversa: 'Conversa', pesquisa: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
+    'conversa:claude': 'Conversa (Claude API)', 'whatsapp:claude': 'Responder no WhatsApp (Claude API)',  // 1.132.0
+    'conversa:gemini': 'Conversa (Gemini API)', 'whatsapp:gemini': 'Responder no WhatsApp (Gemini API)',  // 1.133.0
     'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'pesquisa:claude': 'Pesquisa na internet (Claude API)',
     arquivo: 'Ler fotos e PDFs', 'arquivo:claude': 'Ler fotos e PDFs (Claude API)', 'arquivo:gemini': 'Ler fotos e PDFs (Gemini API)',  // 1.142.0
-    'resumo:claude': 'Resumo (Claude API)', 'resumo:gemini': 'Resumo (Gemini API)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
+    'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Achar o app certo (Gemini)' };
   // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
+  // 1.151.0 (o dono, com o print do custo: "tem coisas ali sem o app que originou ela, tem que ter sempre, tem que aparecer
+  // APP: Conversa"): o que é do próprio CorrerIA também com o nome do app na frente, como as linhas dos outros apps
   function nomeUso(k) {
-    if (TIPO_USO[k]) return TIPO_USO[k];
+    if (TIPO_USO[k]) return `CorrerIA: ${TIPO_USO[k]}`;
     const m = /^(sentido|busca|direta):([a-z0-9]+)(?::(claude|gemini))?$/.exec(String(k || ''));
     if (!m) return String(k || '');
     const a = APP_NOME[m[2]] || m[2];
-    return m[1] === 'sentido' ? `${a}: achar parecidos` : m[1] === 'busca' ? `${a}: pesquisa na internet` : `${a}: perguntas à IA (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})`;
+    return m[1] === 'sentido' ? `${a}: achar parecidos` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})` : ''}` : `${a}: perguntas à IA (${m[3] === 'gemini' ? 'Gemini' : 'Claude'})`;
+  }
+  // 1.151.0 (o dono: "criar agrupamentos, por Agente (Claude, Gemini), por Tipo e App e por Modelo Aplicado (Conversa,
+  // Perguntas, Resumo)"; antes, "como saber mais detalhes sobre quem e o que está consumindo tokens"): o custo do mês por
+  // app e tipo (uma linha cada, como antes), só por app (quem gasta), por IA ou só pelo tipo (o que gasta)
+  const AGRUPAR_USO = [['linha', 'App e tipo', 'list-checks'], ['app', 'App', 'package'], ['ia', 'IA', 'sparkles'], ['tipo', 'Tipo', 'tag']];
+  const TIPO_GRUPO = { conversa: 'Conversa', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
+    arquivo: 'Ler fotos e PDFs', ferramentas: 'Achar o app certo', sentido: 'Achar parecidos', direta: 'Perguntas à IA' };
+  function grupoUso(k, por, ia) {
+    const s = String(k || ''), m = /^(sentido|busca|direta):([a-z0-9]+)/.exec(s);
+    if (por === 'app') return m ? (APP_NOME[m[2]] || m[2]) : 'CorrerIA';
+    if (por === 'tipo') return TIPO_GRUPO[s.split(':')[0]] || nomeUso(s);
+    if (por === 'ia') {
+      const p = ia || (/:claude$/.test(s) ? 'claude' : /:gemini$/.test(s) || /^(sentido:|ferramentas:sentido$)/.test(s) ? 'gemini' : '');
+      return p === 'claude' ? 'Claude API' : p === 'gemini' ? 'Gemini API' : 'IA não anotada';
+    }
+    return nomeUso(s);
   }
   // o custo estimado das chamadas diretas (os tokens de verdade, pelos preços da tabela do app)
-  const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function custoUso(c, mil) {
     if (!c || !(c.tipos || []).length) return '';
     const usd = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
     // 1.137.1 (o dono, com o print do Uso da IA: "organizar isso aqui, olha a zona"): um título, os três quadros como os de
     // cima e a lista do mês em linhas, no lugar da frase comprida e das etiquetas coladas nela
     const tile = (k, n) => `<div class="uso-t din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? '<b>US$ 0</b><span class="s">menos de 1 centavo</span>' : `<b>${usd(n)}</b>`}</div>`;
-    const [ano, mes] = String(c.precos_de || '').split('-'), quando = MES_NOME[+mes - 1] ? `${MES_NOME[+mes - 1]} de ${ano}` : esc(c.precos_de || '');
+    // 1.151.0 (o dono, com o print: "é o total de tokens agrupados isso?"): cada linha é o mês inteiro daquele tipo; com
+    // quantos pedidos ele somou. Sem a frase «A lista é deste mês…» embaixo (o dono: "pode tirar fora esse comentário")
+    const pedidos = t => t.chamadas ? ` · ${t.chamadas} ${t.chamadas === 1 ? 'pedido' : 'pedidos'}` : '';
+    // o dono: "deixa dentro de um card chamado Agrupar por, que já tem nos padrões" (PADROES.md, «O alto das listas»):
+    // um cartão, a linha que fecha e abre (fechado, o escolhido ao lado) e as escolhas numa barra só
+    const por = AGRUPAR_USO.some(([k]) => k === S.usoPor) ? S.usoPor : 'linha', grupos = {}, agF = guardada('correria-uso-por-fechado') === '1';
+    for (const t of c.tipos) {
+      const g = grupoUso(t.tipo, por, t.ia), x = grupos[g] || (grupos[g] = { nome: g, usd: 0, tokens: 0, chamadas: 0, buscas: 0 });
+      x.usd += +t.usd || 0;
+      x.tokens += (t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0);
+      x.chamadas += t.chamadas || 0;
+      x.buscas += t.buscas || 0;
+    }
+    const linhas = Object.values(grupos).sort((a, b) => b.usd - a.usd);
     return `<div class="como">${tituloLinha('wallet', 'Custo do Claude API e do Gemini API')}</div>
       <div class="uso-ts">${tile('Hoje', c.hoje)}${tile('7 dias', c.semana)}${tile('Este mês', c.mes)}</div>
-      <ul class="uso-custo" aria-label="Custo neste mês">${c.tipos.map(t => `<li><b>${esc(nomeUso(t.tipo))}</b><span class="v">${usd(t.usd)}</span><span class="t">${mil((t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0))} tokens${t.buscas ? ` · ${t.buscas} ${t.buscas === 1 ? 'busca' : 'buscas'}` : ''}</span></li>`).join('')}</ul>
-      <p class="uso-nota">A lista é deste mês. Estimado com os preços de ${quando}.</p>`;
+      <div class="alto-card uso-agrupar"><div class="agrupar${agF ? ' fechado' : ''}"><button class="agrupar-l" id="uso-por-l" data-a="uso-por-dobra" aria-expanded="${!agF}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${agF ? `<span class="agrupar-val">· ${AGRUPAR_USO.find(([k]) => k === por)[1]}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
+      <div class="chips-tempo quatro uso-por" role="radiogroup" aria-labelledby="uso-por-l"${agF ? ' hidden' : ''}>${AGRUPAR_USO.map(([k, n, i]) => `<button role="radio" aria-checked="${por === k}" class="chip${por === k ? ' on' : ''}" data-a="uso-por" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div></div>
+      <ul class="uso-custo" aria-label="Custo neste mês">${linhas.map(t => `<li><b>${esc(t.nome)}</b><span class="v">${usd(t.usd)}</span><span class="t">${mil(t.tokens)} tokens${pedidos(t)}${t.buscas ? ` · ${t.buscas} ${t.buscas === 1 ? 'busca' : 'buscas'}` : ''}</span></li>`).join('')}</ul>`;
   }
   const RES_USO = { cota: 'recusado pelo limite', formato: 'resposta que não deu para ler', erro: 'erro' };
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -4823,6 +4856,10 @@
       const inp = $('#ch-foto'); if (inp) inp.click();
     } else if (a === 'uso-dia') {  // Uso da IA: o dia da barra tocada
       S.usoDia = el.dataset.v; render();
+    } else if (a === 'uso-por') {  // 1.151.0: Uso da IA › Custo: o agrupamento, guardado neste aparelho
+      S.usoPor = el.dataset.v; guardar('correria-uso-por', S.usoPor); render();
+    } else if (a === 'uso-por-dobra') {  // o Agrupar por fecha e abre; o aparelho lembra
+      guardar('correria-uso-por-fechado', guardada('correria-uso-por-fechado') === '1' ? '0' : '1'); render();
     } else if (a === 'limpar') {
       await acao('registro/limpar', { canal: el.dataset.v }, el.dataset.v === 'mcp' ? 'Mudanças apagadas' : 'Mensagens apagadas');
     }
