@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.154.0
+
+- **Cor das pessoas**: no **Quem recebe** (do Resumo do dia e do aviso das rondas), cada pessoa aparece na cor que tem na CronologIA, com o pontinho no botão e, escolhida, o fundo clarinho nessa cor. Quem não está na CronologIA fica como antes.
+
 ## 1.153.1
 
 - **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.

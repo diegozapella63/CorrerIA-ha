@@ -1259,6 +1259,20 @@ class TestAvisoNoCelular(Base):
                                                                        {"id": "person.beto", "nome": "Beto", "celular": True, "eu": False},
                                                                        {"id": "person.caio", "nome": "Caio", "celular": False, "eu": False}]})
 
+    def test_as_pessoas_com_a_cor_da_cronologia(self):
+        """1.154.0: a `cor` de cada pessoa vem do `pessoas` do share/cronologia/integracao.json, achada pelo nome (o inteiro ou,
+        senão, o primeiro nome que só uma tem); sem achar, sem cor."""
+        self.ha()
+        pasta = os.path.join(S.SHARE_DIR, "cronologia")
+        os.makedirs(pasta, exist_ok=True)
+        arq = os.path.join(pasta, "integracao.json")
+        antes = open(arq, encoding="utf-8").read() if os.path.exists(arq) else None
+        self.addCleanup(lambda: remover(arq) if antes is None else open(arq, "w", encoding="utf-8").write(antes))
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump({"app": "cronologia", "pessoas": [{"nome": "Ana Souza", "pet": False, "cor": "rosa"}, {"nome": "BETO", "pet": False, "cor": "azul"},
+                                                        {"nome": "Rex", "pet": True, "cor": "ouro"}]}, f)
+        self.assertEqual([p.get("cor") for p in S.pessoas_do_aviso("u-ana")["pessoas"]], ["rosa", "azul", None])
+
     def test_sem_o_modelo_vale_o_id_do_rastreador(self):
         for modelo in (None, "não é lista"):
             self.ha(modelo=modelo)

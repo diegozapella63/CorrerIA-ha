@@ -56,6 +56,7 @@ import indicadores
 import central
 import provedores
 import direto
+import pessoas_cor
 
 def cor_ok(cor) -> dict:
     """1.151.0 (o dono, com o print da Nota fiscal do InventarIA: "as categorias (e acho que até os bancos tem cores)
@@ -5330,9 +5331,13 @@ def testar_aviso_ronda(usuario):
 
 
 def pessoas_do_aviso(usuario):
-    """Para a tela: {pessoas: [{id, nome, celular, eu}]} ou {erro}."""
+    """Para a tela: {pessoas: [{id, nome, celular, eu, cor?}]} ou {erro}. 1.154.0 (o dono: "também termos cores para as
+    pessoas e pets e os botões se entenderem nessas cores em todos os apps"): a `cor` é a da CronologIA (o `pessoas` do
+    share/cronologia/integracao.json), achada pelo nome (pessoas_cor.py, o mesmo nos outros apps); sem achar, sem `cor`."""
     try:
-        return {"pessoas": [{"id": p["id"], "nome": p["nome"], "celular": bool(p["celulares"]), "eu": bool(usuario) and p["usuario"] == usuario} for p in pessoas_com_celular()]}
+        cores = pessoas_cor.ler(os.path.join(SHARE_DIR, "cronologia", "integracao.json"))
+        return {"pessoas": [dict({"id": p["id"], "nome": p["nome"], "celular": bool(p["celulares"]), "eu": bool(usuario) and p["usuario"] == usuario},
+                                 **({"cor": c} if (c := pessoas_cor.cor_de(p["nome"], cores)) else {})) for p in pessoas_com_celular()]}
     except (urllib.error.URLError, OSError, ValueError) as e:
         log("Não consegui ver os celulares das pessoas:", e)
         return {"erro": "Não consegui ver as pessoas da casa."}

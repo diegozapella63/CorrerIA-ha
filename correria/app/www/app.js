@@ -1677,7 +1677,10 @@
     else if (!P || !P.pessoas) h += `<span class="dica">${esc((P && P.erro) || 'Não consegui ver as pessoas da casa.')}</span>`;
     else if (!P.pessoas.length) h += '<span class="dica">Nenhuma pessoa da casa no Home Assistant.</span>';
     else {
-      h += `<div class="quem">${P.pessoas.map(p => `<button class="quem-p${para.has(p.id) ? ' on' : ''}" data-a="${aPessoa}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic('user', 'ic-s')}<b>${esc(p.nome)}</b>${p.celular ? '' : '<span>sem celular</span>'}</button>`).join('')}</div>`;
+      // 1.154.0: a pessoa com a cor da CronologIA (p.cor, achada pelo nome no servidor): o pontinho no lugar do ícone e,
+      // marcada, o fundo com 18% da cor e a borda na cor (.quem-p.pcor); sem cor, como antes
+      const corP = p => PALETA.find(c => c.id === p.cor);
+      h += `<div class="quem">${P.pessoas.map(p => `<button class="quem-p${para.has(p.id) ? ' on' : ''}${corP(p) ? ' pcor' : ''}" data-a="${aPessoa}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}"${corP(p) ? ` style="--c:${corP(p).fill}"` : ''}>${corP(p) ? '<i class="pdot" aria-hidden="true"></i>' : ic('user', 'ic-s')}<b>${esc(p.nome)}</b>${p.celular ? '' : '<span>sem celular</span>'}</button>`).join('')}</div>`;
       const sem = P.pessoas.filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
       if (sem.length) h += `<span class="dica">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant.</span>`;
     }

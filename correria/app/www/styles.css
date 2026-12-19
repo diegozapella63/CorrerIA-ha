@@ -860,6 +860,11 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 .quem-p span { flex-basis: 100%; text-align: center; color: var(--muted); font-size: 12px; white-space: nowrap; line-height: 1.1; }
 .quem-p.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .quem-p.on .ic-s, .quem-p.on span { color: inherit; }
+/* 1.154.0 (o PADROES.md, «O tema prevalece»): a pessoa com a cor da CronologIA: o pontinho de 10 px e, marcada, o fundo com
+   18% da cor e a borda na cor, não na cor do app */
+.quem-p .pdot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.quem-p.pcor.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--card)); color: var(--text); }
+.quem-p.pcor.on span { color: var(--muted); }
 .op-testar { width: 100%; margin-top: 14px; }
 .campo + .op-testar { margin-top: 0; }  /* o campo de cima já tem os 16 px embaixo: o vão é um só */
 #ronda-aviso .sub-box .campo + .campo { margin-top: 14px; }
