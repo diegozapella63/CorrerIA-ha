@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.155.0
+
+- **Adicionar**: com um app que ainda não foi aberto desde a instalação, o **Voltar** do cadastro que abre volta para o CorrerIA, em vez de sair dele.
+- **Cartões fechados**: todos com a mesma altura, a mesma dos outros apps, com o título no meio.
+- **Abas com ícone também no celular**: as abas de Configurações.
+- **Chrome virtual**: fecha sozinho depois de 20 minutos sem ninguém mexer no mouse, no teclado ou na tela, também com ele aberto na Tela cheia. Um vídeo tocando nele conta como uso. Com o YouTube fixado, volta ao player do YouTube; solto, recolhe. O Chrome virtual desliga na hora e para de gastar o processador.
+- **Botões de escolha no celular**: quando quatro ou mais opções não cabem numa linha, elas vão para duas colunas, com o ícone e a letra de sempre. Antes, a letra diminuía e o ícone sumia.
+
 ## 1.154.0
 
 - **Cor das pessoas**: no **Quem recebe** (do Resumo do dia e do aviso das rondas), cada pessoa aparece na cor que tem na CronologIA, com o pontinho no botão e, escolhida, o fundo clarinho nessa cor. Quem não está na CronologIA fica como antes.

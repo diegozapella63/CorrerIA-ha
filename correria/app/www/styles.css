@@ -606,13 +606,13 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 @media (max-width: 380px) { .temas button .ic { display: none; } }
 
 /* ---------- 0.16.0: o padrão da família, ícones em tudo. As linhas e os campos com o ícone antes do título; as abas com o
-   ícone (no celular, só o nome, para caber); o título das telas com o ícone; a IA para conversar em botões de escolha */
+   ícone (também no celular, desde a 1.155.0); o título das telas com o ícone; a IA para conversar em botões de escolha */
 .linha-sw b:has(> .ic-s), .campo > label:has(> .ic-s), .campo > b:has(> .ic-s), .lbl:has(> .ic-s) { display: flex; align-items: center; gap: 8px; }
 .linha-sw b > .ic-s, .campo > label > .ic-s, .campo > b > .ic-s, .lbl > .ic-s { flex: none; width: 18px; height: 18px; color: var(--accent-text); }
 .linha-sw b:has(> .ic-s) + span { display: block; padding-left: 26px; }
 .abas button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .abas button .ic-s { width: 17px; height: 17px; flex: none; }
-@media (max-width: 600px) { .abas button .ic-s { display: none; } }
+/* 1.155.0 (o dono, com o print das abas do Pesquisas do InventarIA: "Abas sem icone"): o ícone fica também no celular; as abas rolam de lado */
 .cab-tela h1:has(> .tela-ic), .cab h1:has(> .tela-ic) { display: flex; align-items: center; gap: 12px; }
 .tela-ic { width: 44px; height: 44px; border-radius: 12px; }
 .tela-ic .ic { width: 23px; height: 23px; }
@@ -654,6 +654,9 @@ select.inp { appearance: none; -webkit-appearance: none; padding-right: 42px; co
 .card.fechada > .rot .dobra-ic { transform: none; }
 .card.fechada > :not(.rot) { display: none !important; }
 .card.fechada > .rot { margin-bottom: 0; }
+/* 1.155.0 (o dono, com os prints da CronologIA: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter uma altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura nos 8 apps, 78 px por dentro, com o título no meio */
+.card.fechada { padding-top: 0 !important; padding-bottom: 0 !important; }
+.card.fechada > .rot { box-sizing: border-box; min-height: 78px; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
 .rot[data-dobra]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .sub-box .mudancas { margin-top: 14px; }
 .sub-box .mudancas > .btn { margin-top: 10px; }

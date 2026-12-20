@@ -2700,16 +2700,18 @@
       render();
       return;
     }
-    // sem a tela (o app ainda não foi aberto desde que instalou): o próprio app, já com a janela do cadastro aberta. A entrada
-    // do menu sai antes (o history.back() depois levaria a página em volta de volta para cá)
-    const href = `${a.painel}/novo/${encodeURIComponent(tipo)}`, ir = () => { if (!irNoHA(href)) location.href = href; };
+    // sem a tela (o app ainda não foi aberto desde que instalou): o próprio app, já com a janela do cadastro aberta. 1.155.0
+    // (o dono: "Voltar aqui não deve sair da aplicação e sim voltar no app"): a entrada do menu fica, sem a marca dele (um
+    // history.back() levaria a página em volta de volta para cá), e o app vai no mesmo toque; antes, ia depois do Voltar, sem
+    // um toque, e o Chrome pulava essa entrada: o Voltar do outro app saía do CorrerIA
+    const href = `${a.painel}/novo/${encodeURIComponent(tipo)}`;
     S.add = null;
     if (history.state && history.state.painel) {
-      VOLTANDO = true;
-      window.addEventListener('popstate', ir, { once: true });
-      history.back();
-      render();
-    } else { render(); ir(); }
+      const { painel, ...resto } = history.state;
+      history.replaceState(resto, '');
+    }
+    render();
+    if (!irNoHA(href)) location.href = href;
   }
   // 1.112.1 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"): a altura do que a janela do app tem dentro
   // (a .sheet dos apps em Lit, que ocupa a página toda): rolando, a altura toda; senão, até o fim do último filho. 0 quando
@@ -3110,7 +3112,7 @@
       <li>${aqui ? 'Cole aqui e toque em <b>Salvar e testar</b>.' : 'Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia, e toque em <b>Salvar e testar</b>.'}</li></ol></div>`,
     nv: () => `<div class="yt-saiba"><p>O Chrome virtual é um navegador completo, com a sua conta do Google, as inscrições, o mouse e o teclado daqui.</p><ol>
       <li>Fora da Tela cheia, abra <b>Configurações › Opções › Tela cheia</b>.</li>
-      <li>Ligue <b>Chrome virtual</b>, embaixo do YouTube. Ele só roda quando você abre e desliga sozinho depois de 20 minutos sem ninguém.</li>
+      <li>Ligue <b>Chrome virtual</b>, embaixo do YouTube. Ele só roda quando você abre e fecha sozinho depois de 20 minutos sem uso. Um vídeo tocando conta como uso.</li>
       <li>Volte aqui: o botão do Chrome virtual aparece no alto do YouTube.</li></ol>
       <p>Só na rede de casa. Netflix, Prime Video e Disney+ não tocam nele.</p></div>`,
   };
@@ -3184,7 +3186,7 @@
         // sem o Referer, o player do YouTube recusa (erro 153); a página daqui manda só a origem (Referrer-Policy same-origin)
         q.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         q.addEventListener('load', ytOuvir);
-      } else q.addEventListener('load', () => { try { q.focus(); } catch (err) { /* fechou */ } });
+      } else q.addEventListener('load', () => { nvOuvir(q); try { q.focus(); } catch (err) { /* fechou */ } });
       q.src = src;
       tela.insertBefore(q, tela.firstChild);
       if (chrome) nvTela(q);
@@ -3324,10 +3326,37 @@
         await espera(1500);
         r = await fetch('api/chrome', { cache: 'no-store' }).then(ok);
       }
-      if (vale()) YT.nv = { fase: 'pronto', tela: 'chrome/?embed=1' };  // 1.136.0: o embed tira a barra do neko e o painel do lado
+      if (vale()) { YT.nv = { fase: 'pronto', tela: 'chrome/?embed=1' }; nvMexer(); }  // 1.136.0: o embed tira a barra do neko e o painel do lado
     } catch (err) { if (vale()) YT.nv = { fase: 'erro', msg: err.message }; }
     ytDesenhar();
   }
+  /* 1.155.0 (o dono: "o chrome virtual ocupa CPU, e ele pode ficar em desuso um tempão, então o correria deve respeitar
+     aquele tempo para retrair automaticamente… se ngm está mexendo na máquina faz tempo"; "caso eu tenha dockado e fixado
+     essa aba, depois de X tempo sem uso deveria voltar a aba do youtube"): o mouse, o teclado e o toque, aqui e dentro do
+     Chrome virtual, contam como uso; um vídeo tocando nele também (o api/chrome?tocando=1). Depois dos minutos do
+     servidor sem nada, o YouTube fixado volta ao player e o solto recolhe; o servidor desliga na hora (api/chrome/parar) */
+  const NV_USO = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
+  let nvMexeu = Date.now();
+  function nvMexer() { nvMexeu = Date.now(); }
+  NV_USO.forEach(t => window.addEventListener(t, nvMexer, { capture: true, passive: true }));
+  function nvOuvir(q) {
+    try { NV_USO.forEach(t => q.contentWindow.addEventListener(t, nvMexer, { capture: true, passive: true })); } catch (err) { /* fechou */ }
+  }
+  async function nvConferir() {
+    const min = (S.e && S.e.chrome && S.e.chrome.minutos) || 20, vale = () => YT.aberto && ytChrome() && YT.nv && YT.nv.fase === 'pronto';
+    if (!vale() || Date.now() - nvMexeu < min * 60000) return;
+    let r;
+    try { r = await fetch('api/chrome?tocando=1', { cache: 'no-store' }).then(ok); } catch (err) { return; }
+    if (r.tocando) return nvMexer();
+    if (!vale()) return;
+    YT.modo = 'embutido';
+    guardar('correria-youtube-modo', 'embutido');
+    YT.nv = null;
+    api.post('chrome/parar').catch(() => {});
+    if (ytFixo()) { ytMedir(); ytDesenhar(); } else ytFechar();
+    toast(`Chrome virtual fechado depois de ${min} minutos sem uso.`);
+  }
+  setInterval(nvConferir, 30000);
   // o youtube_tocar da IA (pelo Pedir algo, pela voz, pelo WhatsApp ou por um conector MCP): a Tela cheia pergunta a cada 3 s
   let ytPede = null;
   function ytVigiar(on) {

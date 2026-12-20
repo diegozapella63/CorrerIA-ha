@@ -405,6 +405,8 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("#apps.fechada")
         self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#apps > :not(.rot)')].filter(e => e.getClientRects().length).length"), 0, "fechada: só o cabeçalho")
         self.assertEqual(self.pg.get_attribute("#apps .rot", "aria-expanded"), "false")
+        # 1.155.0 (o dono: "os cards devem ter uma altura padrão em TODOS os APPS"): fechado, 78 px por dentro mais a borda
+        self.assertTrue(78 <= self.pg.evaluate("document.querySelector('#apps').getBoundingClientRect().height") <= 80.5)
         self.recarregar()
         self.pg.wait_for_selector("#ch-txt")
         self.opcoes("apps")
@@ -433,7 +435,8 @@ class Tela(unittest.TestCase):
             self.pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
             self.assertEqual(self.pg.evaluate(confere), [], aba)
         self.assertEqual(self.pg.locator(".abas button svg").count(), self.pg.locator(".abas button").count(), "as abas com o ícone")
-        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.abas button svg')).display"), "none", "no celular, só o nome")
+        # 1.155.0 (o dono, com o print das abas do InventarIA: "Abas sem icone"): o ícone também no celular
+        self.assertNotEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.abas button svg')).display"), "none", "no celular também")
         # 0.16.1: no celular, dentro do Home Assistant (com Opções), as abas não cabem; a ponta de onde há mais some aos
         # poucos, com uma seta
         self.addCleanup(mock.patch.dict(os.environ, {"CORRERIA_HOST": "a1b2c3d4-correria"}).stop)
@@ -4669,6 +4672,10 @@ if (tipo !== 'consumivel') {
         self.assertEqual(self.pg.evaluate("[window.__ev, location.pathname]"), [[["/app/a1b2c3d4_resolvia/novo/tarefa", False]], "/app/a1b2c3d4_resolvia/novo/tarefa"])
         dentro = esperar_quadro(self.pg, lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1])))
         self.assertEqual(dentro.evaluate("[!!document.querySelector('#nv-menu'), !!(history.state && history.state.painel)]"), [False, False])
+        # 1.155.0: o app vai no mesmo toque, sem um Voltar antes (que o Chrome pulava); o Voltar dele volta ao CorrerIA
+        self.pg.go_back()
+        self.pg.wait_for_function("location.pathname.endsWith('casa-de-teste')")
+        self.assertTrue(esperar_quadro(self.pg, lambda u: u.rstrip("/").endswith(str(self.srv.server_address[1]))).evaluate("!!document.querySelector('#app')"), "no CorrerIA")
 
 
 # 1.17.2: o teclado do celular não deixa a página em volta do app (a do Home Assistant) rolada: o app dentro de um quadro,
@@ -5092,9 +5099,18 @@ def _yt_chrome_virtual(self):
     self.pg.frame_locator("#painel").locator("#yt").click()
     self.pg.wait_for_selector('#yt .yt-tela iframe[title="Chrome virtual"]', timeout=8000)
     self.assertEqual(len(self.chrome_abertos), 1, "não liga de novo")
-    self.pg.click('#yt [data-v="embutido"]')
-    self.pg.wait_for_selector("#yt-q")
+    # 1.155.0 (o dono: "o chrome virtual ocupa CPU… retrair automaticamente… se ngm está mexendo"; "caso eu tenha dockado e
+    # fixado essa aba, depois de X tempo sem uso deveria voltar a aba do youtube"): 20 minutos sem mexer, o fixado volta ao
+    # player do YouTube e o servidor desliga na hora
+    self.pg.click('#yt [data-a="yt-fixar"]')
+    self.pg.evaluate("(() => { const t = Date.now() + 21 * 60000; Date.now = () => t; })()")
+    self.pg.wait_for_selector("#yt-q", timeout=40000)
     self.assertEqual(self.pg.locator("#yt .yt-tela iframe").count(), 0)
+    self.assertTrue(self.pg.locator("body.yt-on").count(), "fixado: o YouTube fica aberto, no player")
+    self.assertEqual(self.pg.evaluate("localStorage.getItem('correria-youtube-modo')"), "embutido")
+    self.assertEqual(self.pg.evaluate("document.querySelector('#toast').textContent"), "Chrome virtual fechado depois de 20 minutos sem uso.")
+    self.assertTrue(esperar(lambda: not S.CHROME.rodando(), 5), "o servidor desliga na hora")
+    self.pg.click('#yt [data-a="yt-fixar"]')
 
 
 def _yt_chrome_virtual_que_nao_liga(self):

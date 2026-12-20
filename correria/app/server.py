@@ -5722,7 +5722,10 @@ class Tela(BaseHTTPRequestHandler):
         if p == "/chrome" or p.startswith("/chrome/"):  # 1.122.0: a tela do Chrome virtual (o neko), pelo ingress daqui
             return self.chrome()
         if p == "/api/chrome":  # 1.122.0: o Chrome virtual (a Tela cheia pergunta até ficar pronto)
-            return self.enviar(200, CHROME.estado())
+            st = CHROME.estado()
+            if urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("tocando") == ["1"]:  # 1.155.0: antes de fechar por falta de uso, um vídeo tocando conta como uso
+                st["tocando"] = CHROME.tocando()
+            return self.enviar(200, st)
         if p == "/api/nfce/destinos":  # 1.145.0: cupom fiscal (estado do Chrome virtual e cômodos do InventarIA)
             pessoa, _ = pessoa_da_tela(self.headers)
             return self.enviar(200, nfce_destinos(pessoa))
@@ -5799,6 +5802,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, youtube_post(p, c))
             if p == "/api/chrome/ligar":  # 1.122.0: liga o Chrome virtual (só com a opção ligada, no amd64)
                 return self.enviar(200, CHROME.ligar())
+            if p == "/api/chrome/parar":  # 1.155.0: a tela fechou o Chrome virtual por falta de uso; desliga na hora
+                return self.enviar(200, CHROME.sem_uso())
             if p == "/api/chrome/tela":  # 1.136.0: a tela virtual no formato do lugar dela na Tela cheia
                 return self.enviar(200, CHROME.tela(c.get("largura"), c.get("altura")))
             if p == "/api/nfce/abrir":  # 1.145.0: abre a URL/chave da NFC-e no Chrome virtual

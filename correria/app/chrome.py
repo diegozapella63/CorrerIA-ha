@@ -221,7 +221,7 @@ class Chrome:
         """{disponivel, ligado (a opção), rodando, pronto, ligando, erro, motivo (sem o amd64)}."""
         d = self.disponivel()
         return {"disponivel": d, "ligado": bool(self.ligado()) and d, "rodando": self.rodando(), "pronto": self.pronto and self.rodando(),
-                "ligando": self.ligando, "erro": self.erro, "motivo": "" if d else SO_AMD64}
+                "ligando": self.ligando, "erro": self.erro, "motivo": "" if d else SO_AMD64, "minutos": self.minutos}
 
     # ---- ligar
     def senha(self, nome):
@@ -371,6 +371,29 @@ class Chrome:
 
     def parado(self):
         return self.ativos == 0 and self.agora() - self.ultimo >= self.minutos * 60
+
+    def tocando(self):
+        """1.155.0: um vídeo ou um som tocando numa aba do Chrome virtual (a tela pergunta antes de fechar por falta de uso:
+        quem assiste um filme não mexe no mouse). Sem resposta do navegador, não está."""
+        try:
+            abas = self.abas()
+        except ValueError:
+            return False
+        for aba in abas:
+            try:
+                r = _cdp_comando(aba["webSocketDebuggerUrl"], "Runtime.evaluate", {"expression": _JS_TOCANDO, "returnByValue": True}, timeout=4)
+            except (OSError, ValueError, KeyError) as e:
+                self.log("Chrome virtual: não consegui ver se a aba toca:", e)
+                continue
+            if ((r or {}).get("result") or {}).get("value") is True:
+                return True
+        return False
+
+    def sem_uso(self):
+        """1.155.0 (o dono: "o chrome virtual ocupa CPU… retrair automaticamente… se ngm está mexendo na máquina faz
+        tempo"): a tela ficou `minutos` sem ninguém mexer e fechou o Chrome virtual; desliga na hora, sem esperar a vigia."""
+        self.parar(f"{self.minutos} minutos sem uso na tela: desligando")
+        return self.estado()
 
     def conferir(self):
         """Uma volta da vigia: a opção desligada, ou ninguém vendo há `minutos`, desliga."""
@@ -802,6 +825,11 @@ def _ws_ler_mensagem(sock, buf):
         partes.append(carga)
         if fin:
             return b"".join(partes)
+
+
+# 1.155.0: um vídeo ou um som tocando agora na aba (também nos quadros da mesma origem)
+_JS_TOCANDO = """(() => { const docs = [document]; for (const f of document.querySelectorAll('iframe')) { try { if (f.contentDocument) docs.push(f.contentDocument); } catch (e) {} }
+  return docs.some(d => [...d.querySelectorAll('video, audio')].some(m => !m.paused && !m.ended && m.readyState > 2)); })()"""
 
 
 def _cdp_comando(ws_url, metodo, params=None, timeout=12):

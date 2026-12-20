@@ -252,7 +252,7 @@ class TestChrome(unittest.TestCase):
             c.ligar()
         self.assertEqual(self.abertos, [], "a opção desligada não liga nada")
         self.assertEqual(c.estado(), {"disponivel": True, "ligado": False, "rodando": False, "pronto": False, "ligando": False,
-                                      "erro": "", "motivo": ""})
+                                      "erro": "", "motivo": "", "minutos": 20})
         self.assertFalse(c.conferir(), "nada rodando, nada a desligar")
         self.assertFalse(c.parar())
 
@@ -503,6 +503,33 @@ class TestNaTela(unittest.TestCase):
         self.assertEqual((h["upgrade"], h["connection"]), ("websocket", "Upgrade"))
         s.close()
         self.assertTrue(esperar(lambda: self.c.ativos == 0), "fechou: ninguém vendo")
+        # 1.155.0 (o dono: "o chrome virtual ocupa CPU… retrair automaticamente… se ngm está mexendo"): antes de fechar, a tela
+        # pergunta se um vídeo toca (as abas pelo CDP); sem uso, o api/chrome/parar desliga na hora
+        self.assertEqual(self.j("GET", "/api/chrome")[1]["minutos"], 20)
+        self.assertNotIn("tocando", self.j("GET", "/api/chrome")[1], "só quando a tela pergunta")
+        abas = [{"type": "page", "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/a"}, {"type": "page", "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/b"}]
+        tocando = {"a": False, "b": False}
+        def cdp(ws, metodo, params=None, timeout=12):
+            self.assertEqual((metodo, params["returnByValue"]), ("Runtime.evaluate", True))
+            self.assertIn("!m.paused", params["expression"])
+            if ws.endswith("/b") and tocando["b"] is None:
+                raise OSError("fechou")
+            return {"result": {"type": "boolean", "value": tocando[ws[-1]]}}
+        with mock.patch.object(self.c, "abas", return_value=abas), mock.patch.object(chrome, "_cdp_comando", cdp):
+            self.assertFalse(self.j("GET", "/api/chrome?tocando=1")[1]["tocando"])
+            tocando["b"] = True
+            self.assertTrue(self.j("GET", "/api/chrome?tocando=1")[1]["tocando"], "um vídeo numa aba qualquer conta como uso")
+            tocando["b"] = None
+            self.assertFalse(self.j("GET", "/api/chrome?tocando=1")[1]["tocando"], "a aba que não responde: não toca")
+        with mock.patch.object(self.c, "abas", side_effect=ValueError("O Chrome virtual ainda não está pronto.")):
+            self.assertFalse(self.c.tocando())
+        logs = []
+        with mock.patch.object(self.c, "log", lambda *a: logs.append(" ".join(map(str, a)))):
+            st, r = self.j("POST", "/api/chrome/parar", {})
+        self.assertEqual((st, r["rodando"], r["pronto"]), (200, False, False))
+        self.assertIn("Chrome virtual: 20 minutos sem uso na tela: desligando", logs)
+        self.j("POST", "/api/chrome/ligar", {})
+        self.assertTrue(esperar(lambda: self.j("GET", "/api/chrome")[1]["pronto"]), "de novo, liga de novo")
         # desligar a opção desliga o Chrome virtual na hora
         S.salvar_config({"chrome_on": False})
         self.assertFalse(self.c.rodando())
