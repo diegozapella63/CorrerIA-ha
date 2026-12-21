@@ -1676,6 +1676,8 @@ body.cheia.cab-painel.espera-lugar #yt { visibility: hidden; }
 .yt-erro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: rgba(0, 0, 0, .86); color: #fff; font-size: 16px; }
 .yt-erro[hidden] { display: none; }
 .yt-erro .btn { text-decoration: none; }
+/* 1.157.0: os botões do erro na largura de um botão de ação, um embaixo do outro */
+.yt-erro-acoes { display: grid; gap: 8px; width: min(280px, 100%); }
 .yt-escolha { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 18px; }
 .yt-escolha[hidden] { display: none; }
 .yt-busca { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; }

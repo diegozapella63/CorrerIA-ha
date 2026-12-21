@@ -4761,10 +4761,16 @@ YT_PLAYER = """<!doctype html><meta charset="utf-8"><body style="margin:0;backgr
 <p>Player de mentira</p>
 <button id="fs" onclick="document.documentElement.requestFullscreen().then(() => (window.__fs = 'ok'), (e) => (window.__fs = String(e)))">Tela toda</button>
 <script>
-window.__ouvindo = 0;
+window.__ouvindo = 0; window.__cmds = [];
 addEventListener('message', (e) => {
   let d = e.data;
   try { d = JSON.parse(d); } catch (x) { /* objeto */ }
+  if (d && d.event === 'command') {  // 1.157.0: a Próxima; o player diz o vídeo da vez e o lugar na fila
+    __cmds.push(d.func);
+    const fila = new URLSearchParams(location.search).get('playlist');
+    if (d.func === 'nextVideo' && fila) parent.postMessage(JSON.stringify({event: 'infoDelivery', id: 1, info: {videoData: {title: 'O segundo da fila'}, playlist: [location.pathname.split('/').pop(), ...fila.split(',')], playlistIndex: 1, playerState: 1}}), '*');
+    return;
+  }
   if (!d || d.event !== 'listening') return;
   __ouvindo++;
   parent.postMessage(JSON.stringify({event: 'initialDelivery', id: 1, info: {}}), '*');
@@ -4891,6 +4897,10 @@ def _yt_embutido(self):
                      {"autoplay": "1", "enablejsapi": "1", "origin": origem, "start": "75", "fs": "1", "rel": "0"})
     ifr = self.pg.locator("#yt .yt-tela iframe")
     self.assertEqual((ifr.get_attribute("referrerpolicy"), ifr.get_attribute("allowfullscreen")), ("strict-origin-when-cross-origin", ""))
+    self.assertEqual(ifr.get_attribute("sandbox"), "allow-scripts allow-same-origin allow-presentation",
+                     "1.157.0: o quadro fechado (o título e o logo do player não abrem o navegador)")
+    self.assertNotIn("playlist", q, "o link colado não tem fila")
+    self.assertEqual(self.pg.locator('#yt [data-a="yt-proxima"]').count(), 0, "sem fila, sem a Próxima")
     self.assertIn("fullscreen", ifr.get_attribute("allow"))
     self.assertTrue(esperar(lambda: self.yt_pedidos))
     self.assertEqual(self.yt_pedidos[-1][1], origem + "/", "o Referer com a origem (sem ele, o YouTube recusa: erro 153)")
@@ -4915,7 +4925,7 @@ def _yt_embutido(self):
         self.pg.wait_for_selector("body.yt-on:not(.yt-amplo)", state="attached")
         self.assertEqual((self.pg.locator("body.cheia").count(), _yt_caixa(self, "#yt")), (1, [900, 70, 500, 780]), volta)
     self.assertEqual(self.pg.locator("#yt .yt-tela iframe").count(), 1, "o mesmo player (não recarrega)")
-    # o erro do player (150): o Assistir no YouTube
+    # o erro do player (150): 1.157.0, sem o Assistir no YouTube (abria o navegador); o Outro vídeo
     self.pg.click('#yt [data-a="yt-outro"]')
     self.pg.wait_for_selector("#yt-q")
     self.assertEqual(self.pg.locator("#yt .yt-lista .yt-txt b").all_inner_texts(), ["Vídeo de teste da Ana"], "nos Recentes")
@@ -4923,13 +4933,14 @@ def _yt_embutido(self):
     self.pg.click('#yt [data-a="yt-ir"]')
     self.pg.wait_for_selector("#yt .yt-erro:not([hidden])")
     self.assertEqual(self.texto("#yt .yt-erro p"), "Este vídeo não toca fora do YouTube.")
-    self.assertEqual(self.pg.get_attribute("#yt .yt-erro a", "href"), f"https://www.youtube.com/watch?v={YT_ERRO}")
-    self.assertEqual(self.pg.get_attribute("#yt .yt-erro a", "target"), "_blank")
+    self.assertEqual(self.pg.locator("#yt a[target=_blank]").count(), 0, "nenhum link para fora da Tela cheia")
+    self.assertEqual(self.pg.locator("#yt .yt-erro .btn").all_inner_texts(), ["Outro vídeo"])
+    self.assertEqual(self.pg.locator('#yt [data-a="yt-proxima"]').count(), 0)
     # o que o oEmbed já diz que não toca fora do YouTube (401): o aviso na hora
-    self.pg.click('#yt [data-a="yt-outro"]')
+    self.pg.click('#yt .yt-erro [data-a="yt-outro"]')
     self.pg.fill("#yt-q", YT_V2)
     self.pg.click('#yt [data-a="yt-ir"]')
-    self.pg.wait_for_function("v => document.querySelector('#yt .yt-erro a') && document.querySelector('#yt .yt-erro a').href.endsWith(v)", arg=YT_V2)
+    self.pg.wait_for_function("v => !document.querySelector('#yt .yt-erro').hidden && (document.querySelector('#yt .yt-tela iframe') || {src: ''}).src.includes(v)", arg=YT_V2)
     self.pg.screenshot(path=_yt_print("correria-youtube-erro.png"))
     # um dos Recentes
     self.pg.click('#yt [data-a="yt-outro"]')
@@ -4993,6 +5004,18 @@ def _yt_busca(self):
     self.pg.click(f'#yt .yt-ir[data-id="{YT_V1}"]')
     self.pg.wait_for_selector('#yt .yt-tela iframe')
     self.assertEqual(self.texto("#yt .yt-tit"), "Pão caseiro & fácil")
+    # 1.157.0 (o dono: «ele tem como ir para a próxima musica»): os resultados de baixo na fila do player (a lista fica de
+    # fora); a Próxima avança o mesmo player, o título acompanha e, no fim da fila, a Próxima sai
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.pg.get_attribute("#yt .yt-tela iframe", "src")).query))
+    self.assertEqual(q.get("playlist"), YT_V2)
+    player = esperar_quadro(self.pg, lambda x: "youtube.com/embed" in x)
+    player.wait_for_function("() => window.__ouvindo > 0")
+    self.assertEqual(self.pg.get_attribute('#yt [data-a="yt-proxima"]', "aria-label"), "Próxima")
+    self.pg.click('#yt [data-a="yt-proxima"]')
+    self.pg.wait_for_function("() => document.querySelector('#yt .yt-tit').textContent.trim() === 'O segundo da fila'")
+    self.assertEqual(player.evaluate("window.__cmds"), ["nextVideo"])
+    self.assertEqual(self.pg.locator("#yt .yt-tela iframe").count(), 1, "o mesmo player (não recarrega)")
+    self.assertEqual(self.pg.locator('#yt [data-a="yt-proxima"]').count(), 0, "no fim da fila")
     self.pg.click('#yt [data-a="yt-outro"]')
     self.pg.wait_for_selector('#yt [data-a="yt-esquecer"]')
     self.assertEqual(self.pg.locator("#yt .yt-lista .yt-ir").count(), 1, "só os Recentes (os resultados saem)")

@@ -120,7 +120,8 @@
     unlink: '<path d="m18.8 13.4 1.8-1.8a5 5 0 0 0-7.1-7.1l-1.8 1.8M5.2 10.6l-1.8 1.8a5 5 0 0 0 7.1 7.1l1.8-1.8M8 2v3M2 8h3M16 22v-3M22 16h-3"/>',
     pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
     recolher: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/><path d="m8 9 3 3-3 3"/>',
-    maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    'skip-forward': '<path d="M5 4 15 12 5 20z"/><path d="M19 5v14"/>',  // 1.157.0: a Próxima do YouTube
+  maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
     minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
     casa: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     luz: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
@@ -245,7 +246,7 @@
   // 0.16.0 (padrão da família): toda linha com título tem um ícone pequeno antes dele; todo campo também
   const tituloLinha = (icone, titulo) => `<b>${ic(icone, 'ic-s')}${titulo}</b>`;
   // 1.14.0: onde a tela fala de um site (o painel da Meta, o da Cloudflare, o do provedor da IA), o nome abre o site
-  const site = (href, texto) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${texto}</a>`;
+  const site = (href, texto) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${texto}</a>`, siteFora = site;
   // 1.139.0: a página de entrar da própria Meta, que depois abre os apps (o dono: o /apps/ sem entrar dizia «O link que
   // você clicou é inválido»)
   const META = 'https://business.facebook.com/business/loginpage/?next=https%3A%2F%2Fdevelopers.facebook.com%2Fapps%2F';
@@ -3088,7 +3089,7 @@
      pronto (youtube: true) e manda {painel: 'youtube'}; com a de antes, o botão fica no alto da Conversa, e a IA abre
      (youtube_tocar) pelo Pedir algo e pela voz. */
   const YT = { aberto: false, amplo: false, video: null, erro: 0, q: '', res: null, buscando: false, msg: '', dados: null,
-    nv: null, visto: null, botaoPainel: false, saiba: '', modo: guardada('correria-youtube-modo') === 'chrome' ? 'chrome' : 'embutido' };
+    nv: null, visto: null, botaoPainel: false, saiba: '', agora: '', pos: null, pulos: 0, modo: guardada('correria-youtube-modo') === 'chrome' ? 'chrome' : 'embutido' };
   const ytFixo = () => guardada('correria-youtube-fixo') === '1';
   const ytPode = e => !!(e && e.youtube && e.youtube.ligado && e.painel_cabecalho);
   // o botão de tela toda do próprio player só funciona se o quadro do Home Assistant deixar (allow="fullscreen" em toda a
@@ -3101,6 +3102,7 @@
   function ytSrc(v) {
     const p = new URLSearchParams({ autoplay: '1', playsinline: '1', rel: '0', enablejsapi: '1', origin: location.origin, fs: ytFs() ? '1' : '0' });
     if (v.lista) p.set('list', v.lista);
+    else if (v.fila && v.fila.length) p.set('playlist', v.fila.join(','));  // 1.157.0: os seguintes da busca ou dos Recentes, a fila do player
     if (v.inicio) p.set('start', String(v.inicio));
     return `https://www.youtube.com/embed/${v.id ? encodeURIComponent(v.id) : 'videoseries'}?${p}`;
   }
@@ -3108,12 +3110,14 @@
   const SAIBA = {
     /* 1.130.0 (o dono: «colocar aqui igual os outros, orientações e links para criação da chave»): os mesmos passos no cartão
        (aqui) e no Saiba mais da Tela cheia */
-    chave: aqui => `<div class="yt-saiba"><p>A chave é grátis e vale até 100 buscas por dia.</p><ol>
+    // 1.157.0 (o dono: «no modo embedeed ele nunca poderia sair do modo tela cheia do agora»): na Tela cheia, os nomes sem o
+    // link, que abriria o navegador; a chave se cola fora dela
+    chave: aqui => { const site = aqui ? siteFora : (h, t) => `<b>${t}</b>`; return `<div class="yt-saiba"><p>A chave é grátis e vale até 100 buscas por dia.</p><ol>
       <li>Entre no ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')} com a sua conta do Google e crie um projeto (qualquer nome; pode ser o mesmo do Gemini Notebook).</li>
       <li>Ative a ${site('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3')} nele.</li>
       <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, toque em <b>Criar credenciais › Chave de API</b>.</li>
       <li>Em <b>Editar chave de API › Restrições de API</b>, escolha só a <b>YouTube Data API v3</b> e salve. A restrição de aplicativo não precisa.</li>
-      <li>${aqui ? 'Cole aqui e toque em <b>Salvar e testar</b>.' : 'Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia, e toque em <b>Salvar e testar</b>.'}</li></ol></div>`,
+      <li>${aqui ? 'Cole aqui e toque em <b>Salvar e testar</b>.' : 'Cole a chave em <b>Configurações › Integrações › YouTube</b>, fora da Tela cheia, e toque em <b>Salvar e testar</b>.'}</li></ol></div>`; },
     nv: () => `<div class="yt-saiba"><p>O Chrome virtual é um navegador completo, com a sua conta do Google, as inscrições, o mouse e o teclado daqui.</p><ol>
       <li>Fora da Tela cheia, abra <b>Configurações › Opções › Tela cheia</b>.</li>
       <li>Ligue <b>Chrome virtual</b>, embaixo do YouTube. Ele só roda quando você abre e fecha sozinho depois de 20 minutos sem uso. Um vídeo tocando conta como uso.</li>
@@ -3164,7 +3168,7 @@
     const el = $('#yt');
     if (!el) return;
     const chrome = ytChrome(), src = chrome ? (YT.nv && YT.nv.fase === 'pronto' ? YT.nv.tela : '') : YT.video ? ytSrc(YT.video) : '';
-    const tit = chrome ? 'Chrome virtual' : YT.video ? YT.video.titulo : 'YouTube', f = ytFixo(), tf = f ? 'Soltar o YouTube' : 'Fixar o YouTube aberto';
+    const tit = chrome ? 'Chrome virtual' : YT.video ? YT.agora || YT.video.titulo : 'YouTube', f = ytFixo(), tf = f ? 'Soltar o YouTube' : 'Fixar o YouTube aberto';
     const cab0 = el.querySelector('.yt-cab');
     // 1.137.0 (o dono, com o print do alto do YouTube: "botão embuttido ou chrome deixa no cabeçalho ao lado do pin, da tela
     // cheia e do pesquisar, o botão X troca pelo mesmo botão de retrair do conversar"): o Chrome virtual é um botão do alto,
@@ -3172,6 +3176,7 @@
     const nv = ytNv(), tnv = chrome ? 'Voltar ao player do YouTube' : 'Assistir no Chrome virtual';
     const hCab = `<h2 class="yt-tit">${ic('youtube')}<span>${esc(tit || 'YouTube')}</span></h2>
       ${nv ? `<button type="button" class="bt-icone${chrome ? ' on' : ''}" data-a="yt-modo" data-v="${chrome ? 'embutido' : 'chrome'}" aria-pressed="${chrome}" aria-label="${tnv}" title="${tnv}">${ic('chrome')}</button>` : ''}
+      ${!chrome && ytTemProxima() ? '<button type="button" class="bt-icone" data-a="yt-proxima" aria-label="Próxima" title="Próxima">' + ic('skip-forward') + '</button>' : ''}
       ${!chrome && YT.video ? `<button type="button" class="bt-icone" data-a="yt-outro" aria-label="Outro vídeo" title="Outro vídeo">${ic('busca')}</button>` : ''}
       <button type="button" class="bt-icone${f ? ' on' : ''}" data-a="yt-fixar" aria-pressed="${f}" aria-label="${tf}" title="${tf}">${ic('pin')}</button>
       ${src ? `<button type="button" class="bt-icone" data-a="yt-amplo" aria-label="Ampliar" title="Ampliar">${ic('maximize')}</button>` : ''}
@@ -3187,6 +3192,9 @@
       q.setAttribute('allow', chrome ? 'autoplay; fullscreen; clipboard-read; clipboard-write' : 'autoplay; encrypted-media; fullscreen; picture-in-picture');
       if (ytFs()) q.setAttribute('allowfullscreen', '');
       if (!chrome) {
+        // 1.157.0 (o dono: «quando clicamos nele ele abre o navegador, o que não poderia»): o quadro fechado; o título, o logo e
+        // o Assistir no YouTube do player não abrem aba nem trocam a página, e a Tela cheia continua
+        q.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
         // sem o Referer, o player do YouTube recusa (erro 153); a página daqui manda só a origem (Referrer-Policy same-origin)
         q.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         q.addEventListener('load', ytOuvir);
@@ -3198,7 +3206,8 @@
     tela.hidden = !src;
     const erro = !chrome && YT.video && YT.erro ? YT.erro : 0, ce = tela.querySelector('.yt-erro');
     ce.hidden = !erro;
-    ce.innerHTML = erro ? `<p>${YT_ERRO[erro] || 'Este vídeo não toca fora do YouTube.'}</p><a class="btn pri" href="${esc(YT.video.link || '')}" target="_blank" rel="noopener noreferrer">${ic('external-link', 'ic-s')}Assistir no YouTube</a>` : '';
+    // 1.157.0: sem o Assistir no YouTube, que saía da Tela cheia; com o Chrome virtual ligado, assistir nele
+    ce.innerHTML = erro ? `<p>${YT_ERRO[erro] || 'Este vídeo não toca fora do YouTube.'}</p><div class="yt-erro-acoes">${ytNv() ? `<button type="button" class="btn pri" data-a="yt-modo" data-v="chrome">${ic('chrome', 'ic-s')}Assistir no Chrome virtual</button>` : ''}<button type="button" class="btn${ytNv() ? ' out' : ' pri'}" data-a="yt-outro">${ic('busca', 'ic-s')}Outro vídeo</button></div>` : '';
     const esc0 = el.querySelector('.yt-escolha'), foco = document.activeElement && document.activeElement.id === 'yt-q';
     const ini = foco ? document.activeElement.selectionStart : null;
     esc0.hidden = !!src;
@@ -3230,8 +3239,29 @@
     try { if (typeof d === 'string') d = JSON.parse(d); } catch (err) { return; }
     if (!d || typeof d !== 'object') return;
     YT.ouviu = q;
-    if (d.event === 'onError' && YT.video) { YT.erro = Number(d.info) || 150; ytDesenhar(); }
+    if (d.event === 'onError' && YT.video) {
+      // 1.157.0: na fila, o vídeo que não toca aqui dá a vez ao seguinte
+      if (ytTemProxima() && YT.pulos < 10) { YT.pulos++; ytComando('nextVideo'); return; }
+      YT.erro = Number(d.info) || 150; ytDesenhar();
+    }
+    const info = d.event === 'infoDelivery' || d.event === 'initialDelivery' ? d.info || {} : null;
+    if (info && YT.video) {  // 1.157.0: o título do vídeo da vez e o lugar dele na fila
+      const vd = info.videoData, antes = [YT.agora, YT.pos && YT.pos.i];
+      if (vd && typeof vd.title === 'string' && vd.title) YT.agora = vd.title.slice(0, 200);
+      if (Array.isArray(info.playlist) && Number.isInteger(info.playlistIndex)) YT.pos = { i: info.playlistIndex, n: info.playlist.length };
+      if (info.playerState === 1) YT.pulos = 0;
+      if (antes[0] !== YT.agora || antes[1] !== (YT.pos && YT.pos.i)) ytDesenhar();
+    }
   });
+  function ytComando(func) {  // a API do iframe, por postMessage
+    const q = $('#yt .yt-tela iframe');
+    try { if (q) q.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [], id: 1, channel: 'widget' }), 'https://www.youtube.com'); } catch (err) { /* fechou */ }
+  }
+  function ytTemProxima() {
+    const v = YT.video;
+    if (!v || YT.erro || !(v.lista || (v.fila && v.fila.length))) return false;
+    return !(YT.pos && YT.pos.n && YT.pos.i >= YT.pos.n - 1);
+  }
   async function ytCarregar() {
     try { YT.dados = await fetch('api/youtube', { cache: 'no-store' }).then(ok); } catch (err) { YT.msg = err.message; }
     if (YT.aberto && ytChrome() && !YT.nv) nvAbrir();
@@ -3252,16 +3282,18 @@
   }
   function ytFechar() {
     if (YT.amplo) ytAmplo(false);
-    Object.assign(YT, { aberto: false, video: null, erro: 0, nv: null, res: null, msg: '', saiba: '' });
+    Object.assign(YT, { aberto: false, video: null, erro: 0, nv: null, res: null, msg: '', saiba: '', agora: '', pos: null });
     ytDesenhar();
     contarAoPainel();
   }
   function ytAlternar() { if (YT.aberto) ytFechar(); else ytAbrir(); }
-  async function ytTocar(corpo) {
+  async function ytTocar(corpo, fila) {
     YT.msg = '';
     try {
       const r = await api.post('youtube/abrir', corpo);
       YT.video = r.video;
+      if (fila && fila.length && !r.video.lista) YT.video.fila = fila.filter(id => id !== r.video.id);
+      Object.assign(YT, { agora: '', pos: null, pulos: 0 });
       YT.erro = r.video.embutivel === false ? 150 : 0;
       if (YT.dados) YT.dados.recentes = r.recentes;
       if (YT.modo === 'chrome') { YT.modo = 'embutido'; guardar('correria-youtube-modo', 'embutido'); }
@@ -4597,9 +4629,14 @@
     } else if (a === 'yt-ir') {
       ytIr();
     } else if (a === 'yt-video') {
-      ytTocar({ id: el.dataset.id, lista: el.dataset.lista, titulo: el.dataset.titulo, canal: el.dataset.canal });
+      // 1.157.0 (o dono: «ele tem como ir para a próxima musica»): os vídeos de baixo, na mesma lista, vão para a fila
+      const lis = [...el.closest('.yt-lista').querySelectorAll('.yt-ir')], fila = lis.slice(lis.indexOf(el) + 1)
+        .filter(b => !b.dataset.lista && /^[A-Za-z0-9_-]{11}$/.test(b.dataset.id)).map(b => b.dataset.id).slice(0, 25);
+      ytTocar({ id: el.dataset.id, lista: el.dataset.lista, titulo: el.dataset.titulo, canal: el.dataset.canal }, fila);
+    } else if (a === 'yt-proxima') {
+      ytComando('nextVideo');
     } else if (a === 'yt-outro') {
-      Object.assign(YT, { video: null, erro: 0 });
+      Object.assign(YT, { video: null, erro: 0, agora: '', pos: null });
       ytDesenhar();
       const i = $('#yt-q'); if (i) i.focus();
     } else if (a === 'yt-limpar') {

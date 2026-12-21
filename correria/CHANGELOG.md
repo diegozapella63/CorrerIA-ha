@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.157.0
+
+- **YouTube na Tela cheia**: nada no player abre o navegador nem sai da Tela cheia. O título e o logo do YouTube não abrem mais uma aba nova.
+- **Próxima**: um vídeo aberto da busca ou dos Recentes leva os de baixo como fila. O botão **Próxima**, no alto, passa para o seguinte, e no fim de um vídeo o seguinte começa sozinho. O título acompanha o vídeo da vez.
+- O vídeo que não toca fora do YouTube mostra **Outro vídeo** e, com o Chrome virtual ligado, **Assistir no Chrome virtual**, no lugar do Assistir no YouTube.
+
 ## 1.156.0
 
 - **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.
