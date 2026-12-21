@@ -3903,6 +3903,19 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.wait_for_timeout(200)
         self.assertTrue(self.pg.eval_on_selector("#uso .uso-ult", "d => d.open"), "aberta, continua aberta quando a tela se redesenha")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+        # 1.156.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+        # colunas"): no celular, um embaixo do outro; no computador, o cartão na largura toda, o histórico à esquerda e os
+        # Últimos pedidos à direita, abertos de início
+        LAY = """() => { const c = document.querySelector('#uso'), g = c.parentElement.getBoundingClientRect(), b = c.getBoundingClientRect();
+          const h = c.querySelector('.uso-hist').getBoundingClientRect(), u = c.querySelector('.uso-cons').getBoundingClientRect();
+          return [Math.round(b.width - g.width), Math.round(u.left - h.right), Math.round(h.top - u.top), Math.abs(h.width - u.width) <= 1, c.querySelector('.uso-ult').open]; }"""
+        self.assertLess(self.pg.evaluate(LAY)[2], 0, "no celular, os Últimos pedidos embaixo do histórico")
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.evaluate("window.CORRERIA_TESTE.S.usoAberto = undefined")
+        self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+        self.pg.wait_for_timeout(300)
+        self.assertEqual(self.pg.evaluate(LAY), [0, 18, 0, True, True], "no computador, o Uso da IA na largura toda, em duas colunas, os Últimos pedidos abertos")
+        self.pg.set_viewport_size({"width": 390, "height": 844})
 
     def test_uso_da_ia_o_consumo_de_cada_ia_em_uso(self):
         """1.14.0: no fim do Uso da IA, uma linha para cada IA em uso (a de conversar e a de pesquisar), com o site do

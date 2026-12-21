@@ -1608,14 +1608,18 @@
     const ult = (u.ultimas || []).map(c => `<li><b>${esc(nomeUso(c.tipo))}</b>${RES_USO[c.resultado] ? `<span class="r-erro">${RES_USO[c.resultado]}</span>` : ''}
         <span class="t">${c.ia ? `${esc(c.ia)} · ` : ''}${String(c.segundos).replace('.', ',')} s · ≈ ${mil(c.tokens)} tokens · ${esc(quandoCurto(c.quando))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
     // 1.135.0 (o dono: «últimas chamadas deixa abaixo do claude: consumo»): as notas do Gemini e do Claude antes das Últimas chamadas
+    // 1.156.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+    // colunas para melhor organização, vale para todos os apps"): no computador, o cartão na largura toda das Configurações,
+    // o histórico (os números, as barras, o custo e as notas) à esquerda e os Últimos pedidos à direita, abertos de início
+    const ultAberto = S.usoAberto ?? matchMedia('(min-width: 1000px)').matches;
     return `<section class="card" id="uso">${cab('chart', 'Uso da IA')}<p class="lead">Quantas vezes o app usou a IA, dia a dia.</p>
-      <div class="uso-ts">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
+      <div class="uso-cols"><div class="uso-hist"><div class="uso-ts">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.dias.map(d => `<span>${nomeDia(d.dia)}</span>`).join('')}</div>
       <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
       ${pedidoUso(e.uso_pedido, mil)}${custoUso(e.custo_ia, mil)}
-      ${provedoresIA(e)}
-      <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details>
+      ${provedoresIA(e)}</div>
+      <div class="uso-cons"><details class="uso-ult"${ultAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details></div></div>
     </section>`;
   }
   // 1.126.0: o tamanho dos últimos pedidos à IA (vão só as ferramentas dos apps da pergunta), desde que o app ligou

@@ -1047,6 +1047,13 @@ ul.pl-rank .pl-pts { min-width: 40px; text-align: right; font: 700 22px/1 var(--
   .cfg-grade > .card { margin: 0; }
   .cfg-grade > .card.fechada { align-self: start; }
   .cfg-grade.mos-um > * { grid-column: 1 / -1; }
+  /* 1.156.0 (o dono: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas"): o Uso da IA na
+     largura toda; dentro, o histórico à esquerda e os Últimos pedidos à direita, com o vão de 18 px das colunas */
+  .cfg-grade > #uso { grid-column: 1 / -1; }
+  #uso .uso-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  #uso .uso-hist, #uso .uso-cons { min-width: 0; }
+  #uso .uso-cons > .uso-ult { margin-top: 0; }
+  #uso .uso-cons > .uso-ult > summary { padding-top: 0; }
   /* no cartão de meia largura, os botões de ação até 280 px cada, sem sair dele */
   .cfg-grade .dados-acoes { grid-template-columns: minmax(0, 280px); }
   .cfg-grade .dados-acoes.dois { grid-template-columns: repeat(2, minmax(0, 280px)); }

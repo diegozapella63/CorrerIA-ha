@@ -274,11 +274,12 @@ class Configuracoes(Base):
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", uso, pg))
         self.aba("apps")
         self.pg.wait_for_selector("#uso .uso-custo")
-        ordem = self.pg.eval_on_selector("#uso", """s => [...s.children].map(x => x.matches('.como') ? 'titulo:' + x.textContent.trim()
+        # 1.156.0: as partes dentro das duas colunas (o histórico, depois os Últimos pedidos)
+        ordem = self.pg.eval_on_selector("#uso", """s => [...s.children].flatMap(x => x.matches('.uso-cols') ? [...x.querySelector('.uso-hist').children, ...x.querySelector('.uso-cons').children] : [x]).map(x => x.matches('.como') ? 'titulo:' + x.textContent.trim()
             : x.className.split(' ')[0] || x.tagName.toLowerCase()).filter(c => !['card-cab', 'cab', 'lead'].includes(c))""")
         self.assertEqual([c for c in ordem if c.startswith("titulo:")], ["titulo:Custo do mês do Claude API e do Gemini API"])
         self.assertEqual(self.pg.locator("#uso .uso-tipos").count(), 0, "sem o Em 7 dias")
-        self.assertTrue(self.pg.eval_on_selector("#uso", "s => { const c = [...s.children]; return c.indexOf(s.querySelector('.uso-onde')) === c.length - 2; }"),
+        self.assertTrue(self.pg.eval_on_selector("#uso", "s => s.querySelector('.uso-hist').lastElementChild.matches('.uso-onde') && s.querySelector('.uso-cons').firstElementChild.matches('.uso-ult')"),
                         "o Onde ver logo antes dos Últimos pedidos")
         self.assertEqual(ordem[-1], "uso-ult", "os Últimos pedidos no fim")
         self.assertEqual(self.pg.locator("#uso .uso-ts").count(), 2, "os quadros de cima e os do custo")

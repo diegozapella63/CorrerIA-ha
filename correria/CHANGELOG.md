@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.156.0
+
+- **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.
+
 ## 1.155.0
 
 - **Adicionar**: com um app que ainda não foi aberto desde a instalação, o **Voltar** do cadastro que abre volta para o CorrerIA, em vez de sair dele.
