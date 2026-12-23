@@ -111,6 +111,27 @@ class TestOAuth(unittest.TestCase):
         with self.assertRaises(LookupError):
             self.a.desconectar("x")
 
+    def test_quem_saiu_da_casa_nao_entra_mais(self):
+        # 1.158.0: a conexão seguia valendo depois que a pessoa saía do Home Assistant
+        fora = []
+        self.a.saiu = lambda p: bool(p) and p["id"] in fora
+        c, tok = self.conectar()
+        self.assertTrue(self.a.conexao(tok["access_token"]))
+        self.assertNotIn("saiu", self.a.conexoes()[0])
+        fora.append(ANA["id"])
+        self.assertIsNone(self.a.conexao(tok["access_token"]), "a chave não entra")
+        with self.assertRaises(O.ErroOAuth) as e:
+            self.a.trocar({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"], "client_id": c["client_id"]})
+        self.assertEqual((e.exception.erro, str(e.exception)), ("invalid_grant", "Quem aprovou esta conexão não está mais no Home Assistant. Conecte de novo."))
+        self.assertTrue(self.a.conexoes()[0]["saiu"], "a tela mostra, com o Desconectar")
+        fora.clear()
+        self.assertTrue(self.a.conexao(tok["access_token"]), "voltou para a casa: a mesma conexão vale")
+        self.assertTrue(self.a.trocar({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"]})["access_token"])
+        # desconectada enquanto a casa respondia
+        c, tok = self.conectar()
+        self.a.saiu = lambda p: [self.a.desconectar(x) for x in list(self.a._ler()["conexoes"])] and False
+        self.assertIsNone(self.a.conexao(tok["access_token"]))
+
     def test_recusar_e_vencer(self):
         c = self.cliente()
         _, d = pkce()

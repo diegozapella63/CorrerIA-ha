@@ -440,7 +440,7 @@
       <input class="inp" type="tel" inputmode="tel" autocomplete="off" data-pessoa="${esc(p.id)}" value="${esc(fone(p.numero))}" placeholder="55 11 99999-0000" aria-label="WhatsApp de ${esc(p.nome)}"></div>`).join('');
     return `<section class="card" id="pessoas">${cab('users', 'Quem conversa')}
       <p class="lead">Só esses números recebem resposta. Os outros ficam em Últimas mensagens, sem resposta.</p>
-      ${linhas || '<p class="vazio">Nenhuma pessoa no Home Assistant.</p>'}
+      ${linhas || '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'}
     </section>`;
   }
 
@@ -635,7 +635,8 @@
     const pedidos = (m.pedidos || []).map(p => `<div class="pedido"><div class="pedido-t"><b>${esc(p.nome)} quer se conectar</b><span>Código <b class="cod">${esc(p.codigo)}</b> · ${esc(p.host)}</span></div>
         <div class="btns"><button class="btn out" data-a="mcp-recusar" data-v="${esc(p.id)}">${ic('x', 'ic-s')}Recusar</button><button class="btn pri" data-a="mcp-aprovar" data-v="${esc(p.id)}">${ic('check', 'ic-s')}Aprovar</button></div></div>`).join('');
     const conexoes = (m.conexoes || []).map(c => `<div class="conexao"><span class="av">${esc((c.nome || '?').slice(0, 1).toUpperCase())}</span>
-        <div class="conexao-t"><b>${esc(c.nome)}</b><span>${[c.pessoa, c.usado ? 'usou ' + quando(c.usado) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+        <div class="conexao-t"><b>${esc(c.nome)}</b>${c.saiu ? `<span class="saiu">${esc(c.pessoa || 'Quem aprovou')} não está mais no Home Assistant, e esta IA não entra mais.</span>`
+          : `<span>${[c.pessoa, c.usado ? 'usou ' + quando(c.usado) : ''].filter(Boolean).map(esc).join(' · ')}</span>`}</div>
         <button class="btn peq out" data-a="mcp-desconectar" data-v="${esc(c.id)}">${ic('unlink', 'ic-s')}Desconectar</button></div>`).join('');
     const w = e.webhook || {};  // 0.15.0: o endereço público e o certificado aqui também (antes: "Escreva o endereço público na aba WhatsApp")
     // 1.14.0: o endereço público do conector é dele (antes era o mesmo campo do webhook, nas duas abas)
@@ -663,7 +664,7 @@
         <button class="btn peq out" data-a="copiar" data-v="f-tunel" aria-label="Copiar a configuração do túnel">${ic('copy', 'ic-s')}Copiar</button></div></div></div>` : ''}`;
     const R = e.registro_mcp || [];
     const mudancas = `<details class="uso-ult mudancas" id="mudancas"${S.mudAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas mudanças (${R.length})</summary>
-      ${listaMsgs(R, 'Nenhuma mudança.')}${R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="mcp">${ic('trash', 'ic-s')}Limpar</button>` : ''}</details>`;
+      ${listaMsgs(R, 'Nenhuma mudança.', 'mcp')}</details>`;
     return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
       <p class="lead">${lead} O endereço, como o do ${DUCK()}, precisa abrir de fora, na porta 443. No roteador, mande a 443 para a ${w.porta}, ou ligue o túnel da ${NUVEM()}.</p>${sw}
       <div class="sub-op"><div class="sub-box">${pedidos}${publico}${tunel}${endereco}
@@ -673,19 +674,21 @@
   }
 
   const TIPO = { recebida: ['entra', 'Recebida'], enviada: ['sai', 'Enviada'], bloqueada: ['ban', 'Número sem cadastro'], erro: ['alert', 'Erro'], mcp: ['plug', 'Conector MCP'] };
-  function listaMsgs(R, vazio) {
+  // limpar: o Limpar no fim da lista (1.158.0: no cabeçalho das Últimas mensagens, o título passava por baixo dele)
+  function listaMsgs(R, vazio, limpar) {
     return R.length ? `<div class="msgs">${R.map(r => {
       const [icone, rot] = TIPO[r.tipo] || ['chat', r.tipo];
       return `<div class="msg ${esc(r.tipo)}"><span class="msg-ic" title="${rot}">${ic(icone, 'ic-s')}</span><div>
         <div class="msg-t"><b>${esc(r.quem)}${r.tipo === 'bloqueada' ? ' · sem cadastro' : ''}</b><time datetime="${esc(r.em)}">${horaCurta(r.em)}</time></div>
         <p>${esc(r.texto)}${r.app && r.tipo === 'mcp' ? ` <small>· ${esc(r.app)}</small>` : ''}</p></div></div>`;
-    }).join('')}</div>` : `<p class="vazio">${vazio}</p>`;
+    }).join('')}</div>
+      <div class="dados-acoes"><button class="btn perigo" data-a="limpar" data-v="${limpar}">${ic('trash', 'ic-s')}Limpar</button></div>` : `<p class="vazio">${vazio}</p>`;
   }
   // as últimas mensagens do WhatsApp (as do conector ficam no cartão dele, 0.16.3)
   function cardMensagens(e) {
     const R = e.registro || [];
-    return `<section class="card" id="mensagens">${cab('inbox', 'Últimas mensagens', R.length ? `<button class="btn peq perigo" data-a="limpar" data-v="whatsapp">${ic('trash', 'ic-s')}Limpar</button>` : '')}
-      ${listaMsgs(R, 'Nenhuma mensagem.')}
+    return `<section class="card" id="mensagens">${cab('inbox', 'Últimas mensagens')}
+      ${listaMsgs(R, 'Nenhuma mensagem.', 'whatsapp')}
     </section>`;
   }
 
@@ -1286,12 +1289,13 @@
       <button class="btn ${/^Apagar/.test(rotuloBotao) ? 'perigo' : 'pri'}" data-a="${id}" ${dados2 || ''}>${ic(icone, 'ic-s')}${esc(rotuloBotao)}</button></div></div>`;
   // 1.54.0 (PADROES.md, A aba Dados): a data «às» hora em negrito; embaixo, o tamanho e o arquivo (backup) ou o porquê (versão)
   const dataAs = iso => dataCurta(iso).replace(' ', ' às ');
+  const menosIas = () => ((S.dados || {}).ias_ficam ? ', menos as IAs conectadas' : '');  // 1.158.0: a que foi desconectada não volta
   function listaZips(origem, lista) {
     return `<ul class="zips">${lista.map(x => {
       const chave = `${origem}:${x.nome}`;
       return `<li><span><b>${esc(dataAs(x.em))}</b><small>${esc(tamanho(x.tamanho))} · ${esc(origem === 'backup' ? x.nome : (x.motivo || 'automática'))}</small></span>
         ${S.confirma === chave ? '' : `<button class="btn out peq" data-a="dados-pedir" data-v="${esc(chave)}">${ic('refresh', 'ic-s')}Restaurar</button>`}
-        ${S.confirma === chave ? confirma('dados-restaurar', 'Trocar tudo o que há agora por este?', 'refresh', 'Restaurar', `data-origem="${origem}" data-nome="${esc(x.nome)}"`) : ''}</li>`;
+        ${S.confirma === chave ? confirma('dados-restaurar', `${origem === 'backup' ? 'Restaurar este backup' : 'Restaurar esta versão'}? Troca tudo o que há agora${menosIas()}.`, 'refresh', 'Restaurar', `data-origem="${origem}" data-nome="${esc(x.nome)}"`) : ''}</li>`;
     }).join('')}</ul>`;
   }
   // 1.54.0 (o dono: "padronizar os nomes… mesma coisa as cores dos botões… cor só na parte importante"; "no correria faltou o
@@ -1305,7 +1309,7 @@
         <p class="lead">${NAO_ABRIU}</p>
         <p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.</p></section>
       ` : ''}<section class="card" id="exportar">${cab('baixar', 'Exportar')}
-        <p class="lead">Leva tudo, também o token, a chave secreta e as conversas: guarde como uma senha.</p>
+        <p class="lead">Leva as configurações, as conversas e as suas chaves (WhatsApp, Gemini, Claude e YouTube): guarde como uma senha. O Gemini Notebook, você liga de novo.</p>
         <div class="exp-linha"><span class="exp-ic">${ic('arquivo', 'ic-s')}</span><div><b>Tudo (ZIP)</b><small>As configurações, as conversas, as rondas e o Uso da IA.</small></div>
           ${ruim ? `<button class="btn out" disabled>${zip}</button>` : `<a class="btn out" href="api/dados/exportar" download>${zip}</a>`}</div></section>
       <section class="card" id="backup">${cab('archive', 'Backup na pasta share')}
@@ -1314,7 +1318,7 @@
           <button class="btn out" data-a="janela" data-v="backups">${ic('refresh', 'ic-s')}Ver backups</button></div></section>
       <section class="card" id="importar">${cab('subir', 'Importar')}
         <p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
-        ${imp ? confirma('dados-importar', `Trocar tudo pelo arquivo ${imp.nome}?`, 'subir', 'Importar')
+        ${imp ? confirma('dados-importar', `Trocar tudo pelo arquivo ${imp.nome}${menosIas()}?`, 'subir', 'Importar')
           : `<div class="dados-acoes"><button class="btn out" data-a="dados-escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}
         <input type="file" id="dados-arquivo" accept=".zip,application/zip" hidden></section>
       <section class="card" id="versoes">${cab('archive-restore', 'Versões anteriores')}
@@ -1322,8 +1326,6 @@
         <div class="dados-acoes"><button class="btn out" data-a="janela" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div></section>
       <section class="card" id="onde">${cab('database', 'Onde ficam os dados')}
         <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
-        <ul class="onde-lista"><li><code>config.json</code>: o WhatsApp, o endereço e o número de cada pessoa.</li><li><code>conversas.json</code>: as conversas e as últimas mensagens.</li>
-          <li><code>mcp.json</code>: as IAs conectadas, com os tokens só em código.</li><li><code>rondas.json</code> e <code>uso_ia.json</code>: as rondas e o Uso da IA.</li></ul>
         <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
       <section class="card" id="zerar">${cab('trash', 'Começar do zero')}
         <p class="lead">Apaga as conversas, as rondas feitas, as que você criou ou mudou e o Uso da IA. As configurações e as IAs conectadas ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
@@ -3805,7 +3807,7 @@
       const negado = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
       CAM.status = 'erro';
       CAM.erro = negado ? 'Sem permissão para usar a câmera. Libere a câmera para o app do Home Assistant nas configurações do celular, ou escolha uma foto.'
-        : 'Não deu para abrir a câmera. Dá para escolher uma foto.';
+        : 'Não consegui abrir a câmera. Você pode escolher uma foto.';
       pintarCamera();
     }
   }
@@ -4565,7 +4567,7 @@
       try { await api.post('resumo/testar', {}); toast('Resumo enviado para o seu celular'); carregarConversa(); } catch (err) { toast(err.message); }
       el.disabled = false;
     } else if (a === 'ronda-testar') {
-      try { await api.post('ronda/testar', {}); toast('Aviso enviado para o seu celular'); } catch (err) { toast(err.message); }
+      try { await api.post('ronda/testar', {}); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
     } else if (a === 'ronda-dias') {  // 1.19.0
       const rid = el.dataset.r || 'casa';
       if (el.dataset.v === 'outro') { S.rondaOutro = rid; render(); const i = $('#ronda-outro-' + rid); if (i) i.focus({ preventScroll: true }); return; }

@@ -143,10 +143,11 @@ def _mesmo_redirect(registrados, uri):
 
 
 class Autorizacao:
-    def __init__(self, arquivo, gravar, log, ao_pedir=None, relogio=time.time, buscar=None):
+    def __init__(self, arquivo, gravar, log, ao_pedir=None, relogio=time.time, buscar=None, saiu=None):
         self.arquivo, self.gravar, self.log = arquivo, gravar, log
         self.buscar = buscar or buscar_cimd   # buscar(endereço) → bytes: o documento de um cliente (CIMD)
         self.ao_pedir = ao_pedir   # ao_pedir(pedido): um pedido novo esperando (o aviso no Home Assistant)
+        self.saiu = saiu or (lambda pessoa: False)   # saiu(pessoa) (1.158.0): quem aprovou a conexão não está mais na casa
         self.agora = relogio
         self.trava = threading.Lock()
         self.pedidos = {}
@@ -348,6 +349,12 @@ class Autorizacao:
             except (ValueError, UnicodeDecodeError):
                 raise ErroOAuth("invalid_client", "Autenticação inválida.", 401) from None
         tipo = g("grant_type")
+        if tipo == "refresh_token":  # antes da trava: a pergunta vai ao Home Assistant
+            with self.trava:
+                d = self._ler()
+            con = d["conexoes"].get(self._da_renovacao(d, g("refresh_token")))
+            if con and self.saiu(con.get("pessoa")):
+                raise ErroOAuth("invalid_grant", "Quem aprovou esta conexão não está mais no Home Assistant. Conecte de novo.")
         with self.trava:
             d = self._ler()
             cli = d["clientes"].get(cid) if cid else None
@@ -375,8 +382,7 @@ class Autorizacao:
                         d["conexoes"].pop(velho)
                 self.log("Conector MCP:", c["nome"], "conectado", f"({(c['pessoa'] or {}).get('nome') or 'sem pessoa'})")
             elif tipo == "refresh_token":
-                h = _hash(g("refresh_token"))
-                conid = next((k for k, x in d["conexoes"].items() if x.get("renovar") and secrets.compare_digest(x["renovar"], h)), None)
+                conid = self._da_renovacao(d, g("refresh_token"))
                 con = d["conexoes"].get(conid) if conid else None
                 if not con or con.get("renovar_expira", 0) < self.agora() or (cid and cid != con["cliente"]):
                     raise ErroOAuth("invalid_grant", "Conexão desfeita ou vencida. Conecte de novo.")
@@ -390,6 +396,12 @@ class Autorizacao:
         return {"access_token": acesso, "token_type": "Bearer", "expires_in": ACESSO_VALE, "refresh_token": renovar, "scope": ESCOPO}
 
     @staticmethod
+    def _da_renovacao(d, token):
+        """O código da conexão deste token de renovação, ou None."""
+        h = _hash(token)
+        return next((k for k, x in d["conexoes"].items() if x.get("renovar") and secrets.compare_digest(x["renovar"], h)), None)
+
+    @staticmethod
     def _autenticado(d, cliente, segredo):
         """A revisão: o cliente com segredo (registrado como confidencial) precisa mandar o segredo. Antes, o pedido sem ele
         (ou sem o client_id) passava: o código ou a renovação de um cliente confidencial valia sem o segredo."""
@@ -399,29 +411,33 @@ class Autorizacao:
 
     # ---------------------------------------------------------------- conexões
     def conexao(self, token):
-        """A conexão do token de acesso (vale até expirar), ou None."""
+        """A conexão do token de acesso (vale até expirar, e enquanto quem aprovou está na casa), ou None."""
         if not token:
             return None
         h = _hash(token)
         with self.trava:
+            cid, c = next(((k, c) for k, c in self._ler()["conexoes"].items() if c.get("acesso") and secrets.compare_digest(c["acesso"], h)), (None, None))
+        if not c or c.get("acesso_expira", 0) < self.agora() or self.saiu(c.get("pessoa")):  # fora da trava: pergunta ao Home Assistant
+            return None
+        with self.trava:
             d = self._ler()
-            for cid, c in d["conexoes"].items():
-                if c.get("acesso") and secrets.compare_digest(c["acesso"], h):
-                    if c.get("acesso_expira", 0) < self.agora():
-                        return None
-                    agora = int(self.agora())
-                    c["usado"] = agora
-                    if agora - self._usado_gravado.get(cid, 0) >= 60:  # grava o "usou há pouco" no máximo a cada minuto
-                        self._usado_gravado[cid] = agora
-                        self._salvar(d)
-                    return dict(c, id=cid)
-        return None
+            c = d["conexoes"].get(cid)
+            if not c:  # desconectada no meio
+                return None
+            agora = int(self.agora())
+            c["usado"] = agora
+            if agora - self._usado_gravado.get(cid, 0) >= 60:  # grava o "usou há pouco" no máximo a cada minuto
+                self._usado_gravado[cid] = agora
+                self._salvar(d)
+            return dict(c, id=cid)
 
     def conexoes(self):
         with self.trava:
             d = self._ler()
-        lista = [{"id": k, "nome": c.get("nome", ""), "pessoa": (c.get("pessoa") or {}).get("nome", ""), "criado": _iso(c.get("criado")),
-                  "usado": _iso(c.get("usado"))} for k, c in d["conexoes"].items() if c.get("renovar_expira", 0) >= self.agora()]
+        vivas = [(k, c, c.get("pessoa") or {}) for k, c in d["conexoes"].items() if c.get("renovar_expira", 0) >= self.agora()]
+        saiu = {pid: self.saiu(p) for pid, p in {p.get("id"): p for _k, _c, p in vivas}.items()}  # uma pergunta por pessoa
+        lista = [{"id": k, "nome": c.get("nome", ""), "pessoa": p.get("nome", ""), "criado": _iso(c.get("criado")),
+                  "usado": _iso(c.get("usado")), **({"saiu": True} if saiu[p.get("id")] else {})} for k, c, p in vivas]
         return sorted(lista, key=lambda c: c["usado"] or "", reverse=True)
 
     def desconectar(self, conid):

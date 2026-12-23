@@ -82,7 +82,7 @@ Com a chave salva, os passos ficam na dobra **Como criar outra chave**; o **Saib
 
 **Aparência**: o **tema** (Sistema, Claro ou Escuro) vale só para o aparelho e começa em **Sistema**, que segue o do Home Assistant; o fundo e os cartões são os do tema do Home Assistant, os mesmos dos outros apps. A **cor do app** vale para a casa toda: são as 12 cores da família, com os mesmos nomes dos outros apps. Com a **Cor do dia** ligada (vem assim), a cor muda todo dia, a mesma em todos os apps; escolher uma cor desliga.
 
-**Dados**: tudo fica na pasta `/data` do app, que entra no backup do Home Assistant: `config.json` (o WhatsApp, o endereço e o número de cada pessoa), `conversas.json`, `mcp.json` (as IAs conectadas, com os tokens só em código) e `uso_ia.json`. O token e a chave secreta nunca voltam para a tela.
+**Dados**: tudo fica na pasta `/data` do app, que entra no backup do Home Assistant. O token, a chave secreta e as chaves das IAs nunca voltam para a tela.
 
 1. **WhatsApp** (aba WhatsApp): ligue **Usar o WhatsApp** e cole o ID do número, o token e a chave secreta (cada um se salva ao sair do campo). Com os três, o app confere com a Meta e mostra o número e o nome; **Conferir com a Meta** confere de novo. Desligado, o CorrerIA não responde nem guarda as mensagens do WhatsApp. O token e a chave não aparecem mais (só o fim, como ••••1234); para trocar, cole outro.
 2. **Webhook na Meta**: escreva o **Endereço público** (ex.: `https://casa-exemplo.duckdns.org:8443`). Na Meta, em **WhatsApp › Configuração › Webhook**, toque em Editar, cole a **URL de retorno** e o **Token de verificação** que o CorrerIA mostra e toque em **Verificar e salvar**. Depois, em Campos do webhook, assine **messages**. O cartão mostra quando a Meta confirmou o endereço e a última mensagem que chegou. Se chegar uma mensagem com a assinatura errada, o cartão avisa: a **Chave secreta do aplicativo** não é a do app da Meta (copie de novo em **Configurações do app › Básico**). Com o **túnel da Cloudflare** ligado na aba MCP, use no webhook o mesmo endereço do conector, sem porta: as mensagens chegam pelo túnel, sem abrir porta no roteador.
@@ -293,7 +293,7 @@ Precisa de um **domínio seu** com o DNS na Cloudflare (o do Duck DNS não serve
 
 O webhook do WhatsApp pode usar o mesmo endereço (a URL de retorno muda junto). Com o túnel funcionando, o encaminhamento da 8443 no roteador pode sair.
 
-A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector; no que mexe na casa, com o que a IA pediu. Abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme não saem por aqui: a IA responde para você pedir na **Conversa** do CorrerIA, que espera o **Sim**. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
+A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. Se quem aprovou sai do Home Assistant, a IA dele não entra mais, e a linha dela em **Conectados** avisa. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector; no que mexe na casa, com o que a IA pediu. Abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme não saem por aqui: a IA responde para você pedir na **Conversa** do CorrerIA, que espera o **Sim**. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
 
 O que a IA lê vai para a empresa dela, como qualquer conversa com ela.
 
@@ -315,10 +315,11 @@ Para não guardar conversas para sempre, em **Configurações › Opções › C
 
 Em **Configurações › Dados**:
 
-- **Exportar** baixa um arquivo .zip com tudo o que o CorrerIA guarda: as configurações, o token da Meta, a chave secreta, as IAs conectadas, as conversas, as rondas e o Uso da IA (a Memória da IA não vai: é de todos os apps e fica na pasta share). Quem tem esse arquivo tem a sua conta do WhatsApp Business: guarde como uma senha.
+- **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share) nem o login do Gemini Notebook (entre com o Google de novo).
 - **Backup na pasta share**: o **Criar backup** grava o mesmo arquivo em `share/correria/backups` (os 10 últimos); o **Ver backups** abre a lista, cada um com a data, o tamanho e o **Restaurar**.
 - **Importar**: o **Escolher arquivo** troca tudo o que há agora pelo arquivo escolhido.
 - **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3 automáticas e as 3 de antes mais recentes: uma cópia automática nunca tira a de antes de uma mudança). O **Ver versões** abre a lista, com o porquê de cada uma e o **Restaurar**.
+- **As IAs conectadas** não mudam ao restaurar ou importar: a que você desconectou não volta com um backup antigo. Só numa instalação nova, que nunca teve uma, vêm as do backup.
 - **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas e as que você criou) e o Uso da IA. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
 
 O **Backup na pasta share** também sai pela conversa («faz um backup do CorrerIA»). Restaurar, importar e começar do zero, só aqui.

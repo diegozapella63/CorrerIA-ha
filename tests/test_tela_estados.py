@@ -111,6 +111,86 @@ class Base(unittest.TestCase):
 
 
 class Configuracoes(Base):
+    # o respiro de um cartão, em cima e embaixo: até o primeiro e o último que desenham algo (o texto, o fundo, a borda, o ícone)
+    RESPIRO = """() => { const px = x => parseFloat(x) || 0;
+      const liso = s => /rgba\\(0, 0, 0, 0\\)|transparent/.test(s.backgroundColor) && !(px(s.borderBottomWidth) && s.borderBottomStyle !== 'none');
+      return [...document.querySelectorAll('#app .card')].filter(c => c.offsetParent).map(c => { const r = c.getBoundingClientRect(); let ini = r.bottom, fim = r.top;
+        for (const e of c.querySelectorAll('*')) { const q = e.getBoundingClientRect(), d = e.closest('details:not([open])');
+          if (!q.height || !q.width || (d && !e.closest('summary')) || (e.closest('svg') && e.tagName !== 'svg')) continue;
+          if (liso(getComputedStyle(e)) && ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !/^(svg|INPUT|TEXTAREA|SELECT)$/i.test(e.tagName)) continue;
+          ini = Math.min(ini, q.top); fim = Math.max(fim, q.bottom); }
+        return [c.id, Math.round(ini - r.top), Math.round(r.bottom - fim)]; }); }"""
+
+    def test_o_respiro_dos_cartoes_igual_em_cima_e_embaixo(self):
+        """1.158.0 (o PADROES.md, «Espaçamentos»): sobravam de 31 a 44 px embaixo do último de vários cartões, contra 21 em cima;
+        e o Modo avançado e o Avisar no celular ficavam colados."""
+        def casa(e):
+            e["config"].update(whatsapp=True, endereco="https://casa-exemplo.duckdns.org:8443")
+            e["mcp"].update(ligado=True, conexoes=[{"id": "1", "nome": "Claude", "pessoa": "Ana", "usado": AGORA}])
+            e["registro"] = [{"tipo": "recebida", "quem": "Ana", "em": AGORA, "texto": "Quanto gastei?"}]
+            e["rondas"].update(ligado=True, escolha=True, celular=True)
+            e.update(cheia=True, painel="/app/cronologia-ha?conversa=1", painel_cabecalho=True)
+            e["quadro"].update(usar=True)
+        self.publicar_app()
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", casa, pg))
+        visto = {}
+        self.aba("apps")
+        for aba in ("apps", "whatsapp", "mcp", "dados", "aparencia", "opcoes"):
+            self.pg.click(f'.abas [data-v="{aba}"]')
+            self.pg.wait_for_timeout(300)
+            visto.update({i: (a, b) for i, a, b in self.pg.evaluate(self.RESPIRO)})
+        self.assertGreaterEqual(set(visto), {"apps", "sensores", "whatsapp", "webhook", "pessoas", "mensagens", "mcp", "quadro", "rondas", "conversas-velhas", "tela-cheia", "onde"})
+        self.assertEqual({i: v for i, v in visto.items() if abs(v[0] - v[1]) > 4}, {}, "(em cima, embaixo) de cada cartão, em px")
+        vao = self.pg.evaluate("() => document.querySelector('#ronda-celular b').getBoundingClientRect().top - document.querySelector('#rondas .rd-av').getBoundingClientRect().bottom")
+        self.assertGreaterEqual(vao, 14, "o Avisar no celular separado do Modo avançado")
+
+    def test_as_ias_conectadas(self):
+        """1.158.0: a IA de quem saiu do Home Assistant diz que não entra mais; no celular, o Desconectar fica na linha de baixo,
+        com o nome e o último uso inteiros (cortavam em «usou …»); o campo depois do quadro do túnel, separado dele."""
+        def casa(e):
+            e["mcp"].update(ligado=True, url="https://casa-exemplo.duckdns.org/mcp", conexoes=[{"id": "1", "nome": "Claude", "pessoa": "Ana", "usado": AGORA}, {"id": "2", "nome": "ChatGPT", "pessoa": "Beto", "usado": AGORA, "saiu": True}])
+            e["webhook"]["tunel"] = {"ligado": True, "porta": 8444, "aberto": True, "em": None, "ip": "192.168.1.20"}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", casa, pg))
+        self.aba("mcp")
+        self.ve("#mcp .conexao", "Claude", "Ana · usou hoje às")
+        self.assertEqual(self.pg.locator("#mcp .conexao-t .saiu").all_inner_texts(), ["Beto não está mais no Home Assistant, e esta IA não entra mais."])
+        medidas = """() => [...document.querySelectorAll('#mcp .conexao')].map(c => { const t = c.querySelector('.conexao-t span'), a = c.querySelector('.conexao-t').getBoundingClientRect(),
+          b = c.querySelector('.btn').getBoundingClientRect(); return [t.scrollWidth <= t.clientWidth, b.top >= a.bottom, Math.abs(b.width - c.clientWidth) < 2]; })"""
+        self.assertEqual(self.pg.evaluate(medidas), [[True, True, True]] * 2, "o texto inteiro e o Desconectar embaixo, na largura toda")
+        vao = self.pg.evaluate("() => document.querySelector('#f-mcp').closest('.campo').getBoundingClientRect().top - document.querySelector('#f-tunel').closest('.sub-op').getBoundingClientRect().bottom")
+        self.assertGreaterEqual(vao, 16, "o Endereço do conector separado do quadro do túnel")
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.wait_for_timeout(200)
+        self.assertEqual([m[1] for m in self.pg.evaluate(medidas)], [False, False], "no computador, ao lado")
+
+    def test_restaurar_e_importar_dizem_o_que_acontece(self):
+        """1.158.0: a pergunta com as palavras da família, e que as IAs conectadas ficam (a desconectada não volta)."""
+        z = {"nome": "correria-2026-11-22-100000.zip", "em": "2026-11-22T10:00:00", "tamanho": 2048, "motivo": ""}
+        for ficam, fim in ((True, ", menos as IAs conectadas"), (False, "")):
+            self.abrir(antes=lambda pg: self.responder("**/api/dados", {"backups": [z], "versoes": [z], "ias_ficam": ficam}, pg))
+            self.aba("dados")
+            for v, pergunta in (("backups", "Restaurar este backup?"), ("versoes", "Restaurar esta versão?")):
+                self.pg.click(f"[data-a='janela'][data-v='{v}']")
+                self.pg.click("#janela [data-a='dados-pedir']")
+                self.assertEqual(self.pg.inner_text("#janela .dados-conf p"), f"{pergunta} Troca tudo o que há agora{fim}.")
+                self.pg.click("#janela [data-a='janela-fechar']")
+                self.pg.wait_for_function("!document.getElementById('janela')")
+            self.pg.set_input_files("#dados-arquivo", {"name": "meu.zip", "mimeType": "application/zip", "buffer": b"PK-inventado"})
+            self.pg.wait_for_selector("#importar .dados-conf")
+            self.assertEqual(self.pg.inner_text("#importar .dados-conf p"), f"Trocar tudo pelo arquivo meu.zip{fim}?")
+        self.assertEqual(self.pg.inner_text("#exportar .lead"), "Leva as configurações, as conversas e as suas chaves (WhatsApp, Gemini, Claude e YouTube): guarde como uma senha. O Gemini Notebook, você liga de novo.")
+
+    def test_o_limpar_no_fim_das_mensagens(self):
+        """1.158.0: no cabeçalho, o Limpar deixava o título em duas linhas no celular; agora vem depois da última mensagem."""
+        def casa(e):
+            e["config"].update(whatsapp=True)
+            e["registro"] = [{"tipo": "recebida", "quem": "Ana", "em": AGORA, "texto": f"Mensagem {n}"} for n in range(3)]
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", casa, pg))
+        self.aba("whatsapp")
+        self.assertEqual(self.pg.locator("#mensagens .rot .btn").count(), 0)
+        ordem = self.pg.evaluate("() => { const b = document.querySelector('#mensagens [data-a=limpar]').getBoundingClientRect(); return [...document.querySelectorAll('#mensagens .msg')].every(m => m.getBoundingClientRect().bottom <= b.top); }")
+        self.assertTrue(ordem)
+
     def test_whatsapp_webhook_e_pessoas_em_cada_estado(self):
         """O WhatsApp ligado, de outra casa: a fala que não serve sem dizer o porquê, o certificado de outro endereço, a conexão
         de fora que não abriu, a última mensagem da Meta, quem saiu do Home Assistant e um registro de um tipo novo."""
@@ -138,7 +218,7 @@ class Configuracoes(Base):
         self.com_estado(verificado)
         self.aba("whatsapp")
         self.ve("#webhook", "A Meta confirmou o endereço", "Certificado fullchain.pem", "Chegou uma conexão de fora")
-        self.ve("#pessoas", "Nenhuma pessoa no Home Assistant.")
+        self.ve("#pessoas", "Nenhuma pessoa da casa no Home Assistant.")
         self.ve("#mensagens", "Nenhuma mensagem.")
 
     def test_conector_pelo_tunel_e_pela_porta(self):
@@ -1604,7 +1684,7 @@ class CameraEMicrofone(Base):
         self.pg.wait_for_selector('[data-a="ch-falar-x"]')
         self.pg.click('[data-a="ch-falar-x"]')
         self.pg.wait_for_selector('[data-a="ch-falar-x"]', state="detached")
-        for nome, msg in (("NotAllowedError", "Sem permissão para usar a câmera."), ("OutroErro", "Não deu para abrir a câmera.")):
+        for nome, msg in (("NotAllowedError", "Sem permissão para usar a câmera."), ("OutroErro", "Não consegui abrir a câmera. Você pode escolher uma foto.")):
             self.pg.evaluate("n => { window.__erro = n; }", nome)
             self.pg.click('[data-a="ch-menu"]')
             self.pg.click('[data-a="ch-camera"]')
@@ -2224,7 +2304,7 @@ class Rondas2(Base):
             self.pg.wait_for_timeout(100)
         self.assertIn("person.beto", S.ler_config()["ronda_para"])
         self.pg.click('#ronda-aviso [data-a="ronda-testar"]')
-        self.viu("Aviso enviado para o seu celular")
+        self.viu("Aviso enviado para o seu celular.")
 
 
 class EditorSemSalvar(Base):

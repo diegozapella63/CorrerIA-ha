@@ -111,12 +111,13 @@ button.side-brand.ir-inicio { width: 100%; }
 
 /* ---------- cartões */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px 18px; margin-bottom: 18px; }
+/* 1.158.0 (o PADROES.md: o respiro do cartão é igual em cima e embaixo): o último do cartão, sem a margem dele embaixo */
+.card > :last-child { margin-bottom: 0; }
+.card > .sub-op:last-child, .card > .app-l:last-child, .card > .pessoa:last-child { padding-bottom: 0; }
 .rot { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
 .rot h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); } /* o PADROES.md: 23 px, peso 700, o quadrado de 38 px */
 .rot-ic { width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .lead { color: var(--muted); margin: -4px 0 16px; font-size: 15px; }
-.onde-lista { margin: -8px 0 16px; padding-left: 20px; color: var(--muted); font-size: 15px; }
-.onde-lista li { margin: 4px 0; }
 .status { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; font-size: 15px; overflow-wrap: anywhere; }
 .status::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--good); margin-top: 7px; flex: none; }
 .status.manual::before { background: var(--terc); }
@@ -229,7 +230,10 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .conexao .av { background: var(--accent-soft); color: var(--accent-text); }
 .conexao-t { flex: 1; min-width: 0; }
 .conexao-t b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.conexao-t span { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conexao-t span { display: block; color: var(--muted); font-size: 13px; }
+.conexao-t .saiu { color: var(--danger); }
+/* 1.158.0: no celular, o Desconectar na linha de baixo: ao lado, o nome da IA e o último uso sumiam */
+@media (max-width: 480px) { .conexao { flex-wrap: wrap; } .conexao > .btn { width: 100%; } }
 .aviso-topo { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 18px; padding: 11px 13px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); background: color-mix(in srgb, var(--terc) 12%, var(--card)); color: var(--terc); font: 650 14px/1.35 var(--font); text-align: left; }
 .aviso-topo span { flex: 1; min-width: 0; }
@@ -645,6 +649,7 @@ select.inp { appearance: none; -webkit-appearance: none; padding-right: 42px; co
 .sub-box { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
 .sub-box > :first-child { margin-top: 0; }
 .sub-box > :last-child { margin-bottom: 0; }
+.sub-op + .campo { margin-top: 18px; }  /* 1.158.0: o campo depois de um quadro recuado, com o respiro dos outros */
 .sub-box .inp { background: var(--bg); }
 .sub-box .sub-t { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
 .sub-box .sub-t > span { flex: 1; }
@@ -662,7 +667,7 @@ select.inp { appearance: none; -webkit-appearance: none; padding-right: 42px; co
 .card.fechada > .rot { box-sizing: border-box; min-height: 78px; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
 .rot[data-dobra]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .sub-box .mudancas { margin-top: 14px; }
-.sub-box .mudancas > .btn { margin-top: 10px; }
+.msgs + .dados-acoes { margin-top: 10px; }
 
 /* Sensores no Home Assistant (0.17.1, como no ResolvIA): uma chave, Criar sensores, e cada sensor numa linha no quadro embaixo */
 .sub-box.sensor-list { padding: 4px 14px; display: grid; }
@@ -884,7 +889,7 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 .rd-acoes { margin: 18px 0 8px; }
 
 /* 1.36.0: o cartão Rondas em Configurações › Opções: as Últimas rondas no tamanho das Últimas chamadas do Uso da IA */
-#rondas .rd-av { margin: 0 0 4px; }
+#rondas .rd-av { margin: 0 0 16px; }
 #ronda-aviso { margin-top: 14px; }
 .ronda-atras, .ronda-sem-aviso { display: flex; align-items: center; gap: 8px; }
 .ronda-ult { margin-top: 10px; }
@@ -1241,6 +1246,7 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
    linha fina entre um quadro e outro (e entre o Trocar a cada e o primeiro) */
 .qd-bloco-corpo .qd-lista { padding-top: 10px; padding-bottom: 10px; margin: 0; }
 .qd-bloco-corpo .qd-lista + .qd-lista, .qd-bloco-corpo > :not(.qd-lista) + .qd-lista { border-top: 1px solid var(--line); }
+.qd-bloco-corpo > .qd-lista:last-child { padding-bottom: 0; }
 .qd-bloco-corpo > .vazio { margin: 12px 0 2px; }
 /* 1.93.0: o Procurar dos Quadros: o cartão fechado só abre enquanto se procura, e procurando só ficam os quadros */
 .card.qd-bloco.fechada.buscando > .qd-bloco-corpo { display: block !important; }
@@ -1558,7 +1564,7 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .rel-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .rel-sw .sw { pointer-events: none; }
 /* 1.110.0 (o dono: "adicionar num grupo 'resumo' igual nos outros apps e deixar ser retraivel"): os números no cartão Resumo */
-#rel-resumo > .rel-kpis { margin: 4px 0 8px; }
+#rel-resumo > .rel-kpis { margin: 4px 0 0; }
 .rel-tools select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 15px; }
 /* 1.108.0: o cabeçalho dos relatórios dos apps (o PADROES.md, «Relatórios»; o modelo é o .rcab do InventarIA) */
 /* 1.111.0: ao filtrar, o relatório de antes fica à vista, apagado só se a resposta passa de 150 ms */
@@ -1603,6 +1609,7 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .rel-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
 .rel-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 2px; border-top: 1px solid var(--line); font-size: 14.5px; }
 .rel-list li:first-child { border-top: 0; }
+.rel-list li:last-child { padding-bottom: 0; }
 .rel-list .rel-m { display: grid; gap: 2px; min-width: 0; }
 .rel-list .rel-m b { font-weight: 600; }
 .rel-list .rel-m small { font-size: 13px; color: var(--text-2); }

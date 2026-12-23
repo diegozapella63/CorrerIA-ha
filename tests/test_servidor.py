@@ -1834,6 +1834,49 @@ class TestMcpHttp(Base):
         self.assertEqual([c["text"] for m, k, h, c in ha.pedidos if k == "/api/conversation/process"], ["liga a luz da sala"], "só a luz chegou ao Assist")
         self.assertEqual(self.registro()[-1], ("mcp", "Claude · Ana", "«liga a luz da sala» · Feito."))
 
+    def test_restaurar_nao_reconecta_a_ia_desconectada(self):
+        # 1.158.0: o backup de antes trazia de volta a IA desconectada (o celular perdido), e a chave antiga dela entrava
+        for pasta in (S.BACKUPS_DIR, S.VERSOES_DIR):
+            shutil.rmtree(pasta, True)
+            self.addCleanup(shutil.rmtree, pasta, True)
+        dados = lambda acao, corpo: self.j(self.url_tela + "/api/dados/" + acao, "POST", corpo)
+        S.salvar_config({"mcp": True})
+        tok = self.conectar()
+        backup = {"origem": "backup", "nome": dados("backup", {})[1]["backups"][0]["nome"]}
+        zip_ = {"zip": base64.b64encode(S.exportar_zip()).decode()}
+        self.j(self.url_tela + "/api/mcp/desconectar", "POST", {"id": S.AUT.conexoes()[0]["id"]})
+        self.assertTrue(self.j(self.url_tela + "/api/dados")[1]["ias_ficam"])
+        for acao, corpo in (("restaurar", backup), ("importar", zip_)):
+            self.assertEqual(dados(acao, corpo)[0], 200)
+            self.assertEqual(self.mcp(tok, "tools/list")[0], 401, f"{acao}: a chave antiga continua sem valer")
+            self.assertEqual(S.AUT.conexoes(), [])
+        # a conexão feita depois do backup fica
+        novo = self.conectar()
+        self.assertEqual(dados("restaurar", backup)[0], 200)
+        self.assertEqual((self.mcp(novo, "tools/list")[0], self.mcp(tok, "tools/list")[0]), (200, 401))
+        # uma instalação nova, que nunca teve uma: vêm as do backup
+        os.remove(S.MCP_ARQ)
+        self.assertFalse(self.j(self.url_tela + "/api/dados")[1]["ias_ficam"])
+        self.assertEqual(dados("restaurar", backup)[0], 200)
+        self.assertEqual(self.mcp(tok, "tools/list")[0], 200)
+
+    def test_quem_saiu_do_home_assistant(self):
+        # 1.158.0: a IA de quem saiu do Home Assistant não entra mais, e Conectados diz; sem a resposta dele, vale o que valia
+        S.salvar_config({"mcp": True})
+        tok = self.conectar()
+        beto = {"id": "person.beto", "nome": "Beto", "usuario": "u-beto"}
+        conectados = lambda: S.estado()["mcp"]["conexoes"]
+        with mock.patch.object(S, "pessoas_ha", return_value=[beto]):
+            self.assertEqual(self.mcp(tok, "tools/list")[0], 401)
+            self.assertEqual([(c["nome"], c["pessoa"], c["saiu"]) for c in conectados()], [("Claude", "Ana", True)])
+            corpo = urllib.parse.urlencode({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"]}).encode()
+            st, r = self.j(self.url + "/token", "POST", corpo, {"Content-Type": "application/x-www-form-urlencoded"})
+            self.assertEqual((st, r["error"]), (400, "invalid_grant"))
+        for gente in ([], [dict(beto), {"id": "person.ana_2", "nome": "Ana", "usuario": ""}]):  # sem resposta; a entidade renomeada
+            with mock.patch.object(S, "pessoas_ha", return_value=gente):
+                self.assertEqual(self.mcp(tok, "tools/list")[0], 200)
+                self.assertNotIn("saiu", conectados()[0])
+
     def test_recusar_e_erros_da_pagina(self):
         S.salvar_config({"mcp": True})
         st, pagina = pedir(self.url + "/autorizar?client_id=c-nada&response_type=code")

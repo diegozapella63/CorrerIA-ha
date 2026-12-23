@@ -2971,7 +2971,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.texto('[data-a="ronda-testar"]'), "Testar no meu celular")
         self.assertEqual(self.pg.locator('[data-a="ronda-testar"] svg').count(), 1)
         self.pg.click('[data-a="ronda-testar"]')
-        self.aviso("Aviso enviado para o seu celular")
+        self.aviso("Aviso enviado para o seu celular.")
         larg = self.pg.evaluate("[document.querySelector('[data-a=\"ronda-testar\"]').getBoundingClientRect().width, document.querySelector('#ronda-aviso .quem').getBoundingClientRect().width]")
         self.assertAlmostEqual(larg[0], larg[1], delta=1, msg="o Testar na largura do quadro")
         self.assertTrue(self.pg.locator("#rondas .ronda-ult").evaluate("d => d.open"), "aberta, continua aberta quando a tela se redesenha")
@@ -3574,7 +3574,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.abrir()
         self.opcoes("dados")
         t = self.texto("#onde")
-        self.assertTrue(t.startswith("Onde ficam os dados") and "config.json" in t and "conversas.json" in t and "uso_ia.json" in t, t)
+        # 1.158.0: só a pasta, como nos outros apps (a lista de arquivos ficou para trás)
+        self.assertEqual([x.strip() for x in t.split("\n") if x.strip()], ["Onde ficam os dados", "Na pasta /data do app, que entra no backup do Home Assistant.",
+                                                                           "A Memória da IA é de todos os apps e fica na pasta share (share/familia/memoria_ia.json)."])
         self.assertNotIn(TOKEN, self.pg.content(), "o token nunca vai para a tela")
 
     def test_aparencia_tema_no_aparelho_e_cor_da_casa(self):

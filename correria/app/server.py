@@ -1641,8 +1641,14 @@ def versao_automatica(agora=None):
         return None
 
 
+def ias_ficam():
+    """1.158.0: restaurar e importar não trocam as IAs conectadas (o mcp.json): a que alguém desconectou (o celular perdido)
+    voltava a entrar com a chave antiga. Só numa instalação que nunca teve nenhuma vêm as do backup."""
+    return os.path.exists(MCP_ARQ) and not nao_abriu(MCP_ARQ)
+
+
 def dados_estado():
-    return {"backups": copias.listar(BACKUPS_DIR), "versoes": copias.listar(VERSOES_DIR)}
+    return {"backups": copias.listar(BACKUPS_DIR), "versoes": copias.listar(VERSOES_DIR), "ias_ficam": ias_ficam()}
 
 
 def exportar_zip():
@@ -1695,8 +1701,9 @@ def trocar_dados(zip_bytes, motivo):
     arquivos, man = copias.ler_zip(zip_bytes)
     with TRAVA:
         _versao_de_antes(motivo)
+        ficam = ("mcp.json",) if ias_ficam() else ()
         NAO_ABRIU.clear()  # o que não abriu dá lugar ao que veio
-        copias.aplicar(DATA_DIR, arquivos, gravar_arquivo)
+        copias.aplicar(DATA_DIR, arquivos, gravar_arquivo, ficam)
     _dados_trocados()
     log(f"Dados: {copias.MOTIVOS[motivo].replace('antes de ', '')} um backup da versão {man.get('versao') or '?'}.")
 
@@ -2809,7 +2816,15 @@ def _gravar_mcp(caminho, texto):
         raise oauth.ErroOAuth("temporarily_unavailable", str(e), 503) from None
 
 
-AUT = oauth.Autorizacao(MCP_ARQ, _gravar_mcp, log, ao_pedir=avisar_pedido)
+def pessoa_saiu(p):
+    """1.158.0: quem aprovou a conexão de uma IA saiu do Home Assistant? Só com a resposta dele: sem ela, vale o que valia.
+    Uma pessoa com outro código e o mesmo nome é a mesma (a entidade que alguém renomeou)."""
+    pid, nome = str((p or {}).get("id") or ""), str((p or {}).get("nome") or "")
+    gente = pessoas_ha() if pid else []
+    return bool(gente) and all(x["id"] != pid and x["nome"] != nome for x in gente)
+
+
+AUT = oauth.Autorizacao(MCP_ARQ, _gravar_mcp, log, ao_pedir=avisar_pedido, saiu=pessoa_saiu)
 
 
 def pagina_pedido(p):

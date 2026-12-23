@@ -96,9 +96,9 @@ def um_arquivo(dados, nome):
         return None
 
 
-def aplicar(data_dir, arquivos, gravar):
-    """Troca os dados pelos do backup: grava os que vieram e tira os que o backup não tem."""
-    for nome in ARQUIVOS:
+def aplicar(data_dir, arquivos, gravar, ficam=()):
+    """Troca os dados pelos do backup: grava os que vieram e tira os que o backup não tem. ficam: os que continuam como estão."""
+    for nome in (n for n in ARQUIVOS if n not in ficam):
         caminho = os.path.join(data_dir, nome)
         if nome in arquivos:
             gravar(caminho, arquivos[nome])
