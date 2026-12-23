@@ -2,7 +2,7 @@ name: CorrerIA
 version: "1.157.0"
 slug: correria
 description: Os apps no WhatsApp (API oficial da Meta) e em qualquer IA com MCP. Pergunte, lance e marque como feito, com a IA.
-url: https://github.com/diegozapella63/CorrerIA-ha
+url: "https://github.com/diegozapella63/CorrerIA-ha/tree/main/correria"
 arch:
   - amd64
   - aarch64

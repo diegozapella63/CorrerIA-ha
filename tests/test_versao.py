@@ -35,5 +35,20 @@ class Versao(unittest.TestCase):
                 self.assertEqual(S.ler_versao(), "0", "sem o arquivo")
 
 
+class PaginaDoGitHub(unittest.TestCase):
+    def test_1_158_como_a_dos_outros_apps(self):
+        """A licença, os títulos do README, o responsável e o link do app são os dos outros apps da família."""
+        readme = ler("README.md")
+        self.assertEqual(re.findall(r"^## (.+)$", readme, re.M),
+                         ["Instalação", "O que tem", "Os apps da família", "Estrutura", "Desenvolvimento", "Créditos"])
+        self.assertTrue(ler("LICENSE").startswith("MIT License\n"))
+        self.assertIn("Licença do app: [MIT](LICENSE).", readme)
+        estrutura = re.search(r"## Estrutura\n+```\n(.+?)```", readme, re.S).group(1)
+        for linha in estrutura.splitlines():
+            self.assertTrue(os.path.exists(os.path.join(RAIZ, *linha.split()[0].split("/"))), linha)
+        self.assertIn("\nmaintainer: Diego Zapella (@diegozapella63)", ler("repository.yaml"))
+        self.assertIn('\nurl: "https://github.com/diegozapella63/CorrerIA-ha/tree/main/correria"\n', ler("correria", "config.yaml"))
+
+
 if __name__ == "__main__":
     unittest.main()

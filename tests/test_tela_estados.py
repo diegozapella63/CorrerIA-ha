@@ -2,6 +2,7 @@
 como chegariam de outra casa, de um app de outra versão ou de um servidor com problema: o WhatsApp e o conector em cada
 estado, os Gráficos com o tempo, a energia, o placar e os quadros, as falhas de cada pedido e o aparelho sem
 armazenamento. Pessoas, números e valores inventados (Ana, Beto)."""
+import base64
 import json
 import os
 import unittest
@@ -928,6 +929,21 @@ class Medidas(Base):
         menores = sorted({" ".join(s.split()) for s, d in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
                           for n in re.findall(r"font(?:-size)?:[^;]*?(?<![\d.])(\d+(?:\.\d+)?)px", d) if float(n) < 12})
         self.assertEqual(menores, [".anel.longo b", ".marca small", ".rel-marca small"])
+
+    def test_1_158_o_nome_do_logo_no_claro_e_no_escuro(self):
+        """O logo.png (a página do app no Home Assistant) com o nome na cor do app: quase preto, sumia no tema escuro."""
+        with open(os.path.join(S.WWW, "..", "..", "logo.png"), "rb") as f:
+            png = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+        self.abrir()
+        cor = self.pg.evaluate("""async png => { const i = new Image(); i.src = png; await i.decode();
+          const c = document.createElement('canvas'), x = c.getContext('2d'), n = {}; c.width = i.width; c.height = i.height; x.drawImage(i, 0, 0);
+          const d = x.getImageData(240, 0, 310, i.height).data;  // o «Correr»
+          for (let k = 0; k < d.length; k += 4) if (d[k + 3] === 255) { const q = d.slice(k, k + 3).join(); n[q] = (n[q] || 0) + 1; }
+          return Object.keys(n).sort((a, b) => n[b] - n[a])[0].split(',').map(Number); }""", png)
+        luz = lambda rgb: sum(p * (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4) for p, v in zip((.2126, .7152, .0722), (v / 255 for v in rgb)))  # noqa: E731
+        for fundo in ((255, 255, 255), (28, 28, 28)):
+            a, b = sorted((luz(cor), luz(fundo)))
+            self.assertGreaterEqual((b + .05) / (a + .05), 3, f"{cor} em {fundo}")
 
     def test_1_158_as_cotas_em_frase(self):
         """Quanto falta de cada cota numa frase curta («Restam 88», «Resta 1», «Acabou», «Cheio»), e a opção do Modelo sem o nome

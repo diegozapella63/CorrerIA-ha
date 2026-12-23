@@ -12,6 +12,19 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
   <img src="docs/claude-gemini.png" width="19%" alt="Configurações › MCP: o pedido de conexão com o código">
 </p>
 
+## Instalação
+
+1. No Home Assistant: **Configurações → Aplicativos → Loja de aplicativos**.
+2. No menu **⋮ → Repositórios**, adicione:
+   ```
+   https://github.com/diegozapella63/CorrerIA-ha
+   ```
+3. Procure **CorrerIA** na loja, toque em **Instalar** e depois em **Iniciar**.
+4. Ative **Mostrar na barra lateral** e siga a aba **Documentação** (a conta na Meta, o Duck DNS, a porta 8443 no roteador e o conector MCP).
+5. Em cada app da família, ligue **Mais › Configurações › Integrações › CorrerIA**.
+
+[![Adicionar o repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdiegozapella63%2FCorrerIA-ha)
+
 ## O que tem
 
 - **Conversa**: perguntas e pedidos para todos os apps de uma vez, com fotos e PDFs (o app do assunto lê), o **Falar** e as perguntas prontas. Cada mudança nos apps mostra o que vai fazer e espera o **Sim**; o **Desfazer** volta atrás. Numa pergunta de decisão ("posso comprar uma TV nova?"), a IA junta o saldo, o inventário, os preços e a agenda.
@@ -33,19 +46,6 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
 
 A Tela cheia, as Rondas e os Quadros começam desligados: cada um liga em **Configurações › Opções**. Sem a IA, o CorrerIA continua com os Gráficos, a Tela cheia e o conector MCP.
 
-## Instalação
-
-1. No Home Assistant: **Configurações → Aplicativos → Loja de aplicativos**.
-2. No menu **⋮ → Repositórios**, adicione:
-   ```
-   https://github.com/diegozapella63/CorrerIA-ha
-   ```
-3. Procure **CorrerIA** na loja, toque em **Instalar** e depois em **Iniciar**.
-4. Ative **Mostrar na barra lateral** e siga a aba **Documentação** (a conta na Meta, o Duck DNS, a porta 8443 no roteador e o conector MCP).
-5. Em cada app da família, ligue **Mais › Configurações › Integrações › CorrerIA**.
-
-[![Adicionar o repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdiegozapella63%2FCorrerIA-ha)
-
 ## Os apps da família
 
 | App | O que é |
@@ -58,8 +58,38 @@ A Tela cheia, as Rondas e os Quadros começam desligados: cada um liga em **Conf
 | [MemorIA](https://github.com/diegozapella63/memoria-ha) | cadernos de anotação que abrem na hora certa |
 | [OdisseIA](https://github.com/diegozapella63/OdisseIA) | filmes, séries, jogos e livros: o que ver, jogar, ler e onde |
 
+## Estrutura
+
+```
+repository.yaml               repositório de apps
+correria/                     o app (config, Dockerfile, ícone, documentação)
+correria/app/server.py        servidor (só biblioteca padrão do Python): a tela e a porta pública
+correria/app/apps.py          acha os apps da casa e fala com eles
+correria/app/ferramentas.py   as ferramentas de todos os apps juntas
+correria/app/ia.py            a IA da Conversa e do WhatsApp
+correria/app/mcp.py           o conector MCP
+correria/app/oauth.py         o login do conector, aprovado no painel
+correria/app/whatsapp.py      o WhatsApp (a API oficial da Meta)
+correria/app/casa.py          a casa: o Assist e os aparelhos do Home Assistant
+correria/app/rondas.py        as Rondas
+correria/app/quadro.py        os Quadros
+correria/app/indicadores.py   os gráficos da casa, com os números de todos os apps
+correria/app/relatorio.py     o Relatório e o PDF
+correria/app/youtube.py       o YouTube da Tela cheia
+correria/app/notebook.py      o Gemini Notebook
+correria/app/dados.py         exportar, backup, importar e começar do zero
+correria/app/www/             interface (HTML, CSS e JavaScript, sem etapa de build)
+correria/chrome/              o Chrome virtual (só nos computadores Intel/AMD)
+docs/                         telas de exemplo do README (tools/prints_readme.py refaz)
+tests/                        testes: tests/run.sh (servidor e tela)
+```
+
 ## Desenvolvimento
 
 Rodar no computador, os testes e as capturas deste README (`python3 tools/prints_readme.py`, com uma casa inventada): veja o [AGENTS.md](AGENTS.md) e o [tests/README.md](tests/README.md).
+
+## Créditos
+
+Ícones [Lucide](https://lucide.dev) (ISC), fontes [Barlow](https://fonts.google.com/specimen/Barlow) e [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) (SIL Open Font License). O Chrome virtual é o [neko](https://github.com/m1k1o/neko) (Apache-2.0). Licença do app: [MIT](LICENSE).
 
 Feito por **CorrerIA Code** · desenvolvimento de softwares.
