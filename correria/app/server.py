@@ -5425,10 +5425,23 @@ PEDIDOS_RESUMO = {
                + " Até 10 linhas. Sem nada em nenhum assunto, responda só «Semana tranquila: nada pendente.»")}
 RESUMO_APPS = {"cronologia", "resolvia", "gerencia", "inventario", "casa"}  # 1.126.0: os apps dos assuntos do resumo (escopo.py)
 TITULOS_RESUMO = {"dia": "☀️ Resumo do dia", "semana": "🗓️ Resumo da semana"}
+# 1.158.0: o aviso do dia que falhou na hora (a IA ou o Home Assistant fora do ar) vai de novo a cada 10 minutos, por até 2
+# horas; antes, uma falha no minuto do aviso deixava o dia sem ele
+DE_NOVO_CADA, DE_NOVO_ATE = 600, 7200
+
+
+def tentativa(antes, agora):
+    """A tentativa de hoje do aviso do dia: {dia, desde, em} e o que mais antes (a última que falhou) guardou; None enquanto
+    não passam os 10 minutos dela."""
+    hoje, t = agora.strftime("%Y-%m-%d"), agora.timestamp()
+    if not isinstance(antes, dict) or antes.get("dia") != hoje:
+        return {"dia": hoje, "desde": t, "em": t}
+    return dict(antes, em=t) if t - antes["em"] >= DE_NOVO_CADA else None
 
 
 def gerar_resumo(tipo):
-    """O texto do resumo, pela IA com as ferramentas; None sem app com ferramentas, sem a IA ou sem uma resposta que sirva."""
+    """O texto do resumo, pela IA com as ferramentas; None sem app com ferramentas ou sem a resposta da IA, e "" com uma
+    resposta que não serve (propôs uma mudança)."""
     if not FERR.tem():
         return None
     CANAL.tipo = "resumo"
@@ -5444,43 +5457,68 @@ def gerar_resumo(tipo):
     texto = whatsapp.para_whatsapp(str(r.get("resposta") or "")).strip()
     if r.get("pendente") or not texto or texto in ia.NAO_DEU:
         log(f"Resumo ({tipo}): a resposta da IA não serve (propôs uma mudança ou veio vazia).")
-        return None
+        return "" if r.get("pendente") else None
     return texto[:1500]
 
 
-def entregar_resumo(tipo, texto, gente):
-    """O resumo na Conversa da tela de cada pessoa (a que está aberta) e nos celulares dela; quantos avisos saíram."""
-    n = 0
+def entregar_resumo(tipo, texto, gente, foram=None):
+    """O resumo na Conversa da tela de cada pessoa (a que está aberta) e nos celulares dela; quantos avisos saíram. foram
+    (1.158.0): quem já recebeu numa tentativa de antes (a pessoa, na Conversa, e cada celular); quem recebe agora entra nela."""
+    foram, n = [] if foram is None else foram, 0
     for p in gente:
-        if p.get("usuario"):
+        if p.get("usuario") and f"{tipo} {p['id']}" not in foram:
+            foram.append(f"{tipo} {p['id']}")
             _acrescentar_tela(p["usuario"], _ABERTA, [{"papel": "ia", "texto": f"*{TITULOS_RESUMO[tipo].split(' ', 1)[1]}*\n{texto}", "em": agora_iso(),
                                                        "app": "CorrerIA", "app_id": "_ia", "resumo": tipo}])
-        n += mandar_aviso(p["celulares"], TITULOS_RESUMO[tipo], texto.replace("*", ""), "correria-resumo-" + tipo, grupo="correria-resumo", canal="Resumo")
+        for cel in p["celulares"]:
+            if f"{tipo} {cel}" not in foram and mandar_aviso([cel], TITULOS_RESUMO[tipo], texto.replace("*", ""), "correria-resumo-" + tipo, grupo="correria-resumo", canal="Resumo"):
+                foram.append(f"{tipo} {cel}")
+                n += 1
     return n
 
 
 def avisar_resumo(agora=None):
     """Uma vez por dia, a partir do horário escolhido: o Resumo do dia (ligado) e, aos domingos, o da semana (ligado), para
-    quem recebe. Devolve quantos avisos saíram (None: desligado, não era a hora ou já foi hoje)."""
+    quem recebe. Devolve quantos avisos saíram (None: desligado, não era a hora ou já foi hoje). 1.158.0: o dia só fica feito
+    depois de mandar; na falha, tenta de novo (DE_NOVO_CADA), com o texto que a IA já escreveu e só para quem não recebeu."""
     c = ler_config()
     agora = agora or datetime.now()
     hoje = agora.strftime("%Y-%m-%d")
     tipos = (["dia"] if c["resumo"] else []) + (["semana"] if c["resumo_semana"] and agora.weekday() == 6 else [])
     if not TOKEN or not c["ia_on"] or not tipos or not c["resumo_para"] or agora.strftime("%H:%M") < c["resumo_hora"] or ESTADO.get("resumo_dia") == hoje:
         return None
-    ESTADO["resumo_dia"] = hoje
-    if ler_json(RESUMOS_ARQ).get("dia") == hoje:  # o app reiniciou depois de mandar
+    d = ler_json(RESUMOS_ARQ)
+    if d.get("dia") == hoje:  # o app reiniciou depois de mandar
+        ESTADO["resumo_dia"] = hoje
         return None
-    gravar_arquivo(RESUMOS_ARQ, json.dumps({**ler_json(RESUMOS_ARQ), "dia": hoje}))
-    gente = [p for p in pessoas_com_celular(True) if p["id"] in c["resumo_para"]]
-    n = 0
-    for tipo in tipos:
-        texto = gerar_resumo(tipo) if gente else None
-        if texto:
-            n += entregar_resumo(tipo, texto, gente)
-            if tipo == "dia":  # 1.138.0: o sensor do Resumo do dia (a hora e o texto)
-                gravar_arquivo(RESUMOS_ARQ, json.dumps({"dia": hoje, "em": datetime.now().astimezone().isoformat(timespec="seconds"), "texto": texto}))
-                threading.Thread(target=publicar_sensores, daemon=True).start()
+    t = tentativa(d.get("tentando"), agora)
+    if not t:
+        return None
+    textos, foram = t.setdefault("textos", {}), t.setdefault("foram", [])
+    gravar_arquivo(RESUMOS_ARQ, json.dumps({**d, "tentando": t}))  # antes de chamar a IA: um erro no meio espera os 10 minutos
+    n, falta, novo = 0, False, False
+    try:
+        gente = [p for p in pessoas_com_celular(True) if p["id"] in c["resumo_para"]]
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        log("Resumo: não consegui ver os celulares das pessoas:", e)
+        gente, falta = [], True
+    for tipo in tipos if gente else []:
+        if textos.get(tipo) is None:
+            textos[tipo] = gerar_resumo(tipo)
+            if tipo == "dia" and textos[tipo]:  # 1.138.0: o sensor do Resumo do dia (a hora e o texto)
+                d.update(em=datetime.now().astimezone().isoformat(timespec="seconds"), texto=textos[tipo])
+                novo = True
+        if textos[tipo]:
+            n += entregar_resumo(tipo, textos[tipo], gente, foram)
+        falta = falta or textos[tipo] is None or bool(textos[tipo]) and any(f"{tipo} {cel}" not in foram for p in gente for cel in p["celulares"])
+    if falta and t["em"] - t["desde"] < DE_NOVO_ATE:
+        d["tentando"] = t
+    else:
+        ESTADO["resumo_dia"] = d["dia"] = hoje
+        d.pop("tentando", None)
+    gravar_arquivo(RESUMOS_ARQ, json.dumps(d))
+    if novo:
+        threading.Thread(target=publicar_sensores, daemon=True).start()
     return n
 
 
@@ -5547,7 +5585,8 @@ def texto_atrasados(nomes, dias):
 
 def avisar_rondas(agora=None):
     """Uma vez por dia, a partir do horário escolhido: se há cômodo atrasado, avisa os celulares de quem recebe. Devolve
-    quantos avisos saíram (None: não era a hora, ou já foi hoje)."""
+    quantos avisos saíram (None: não era a hora, ou já foi hoje). 1.158.0: nenhum saiu (o Home Assistant fora do ar)? Tenta
+    de novo, como o Resumo."""
     c = ler_config()
     agora = agora or datetime.now()
     hoje = agora.strftime("%Y-%m-%d")
@@ -5556,15 +5595,27 @@ def avisar_rondas(agora=None):
     if ler_json(RONDAS_ARQ).get("avisado") == hoje:  # o app reiniciou depois de avisar
         ESTADO["ronda_avisado"] = hoje
         return None
+    t = tentativa(ESTADO.get("ronda_tentando"), agora)
+    if not t:
+        return None
+    ESTADO["ronda_tentando"] = t
     atras = conferir_rondas()
-    ESTADO["ronda_avisado"] = hoje
+    n, falhou = 0, False
+    if atras:
+        try:
+            alvos = [cel for p in pessoas_com_celular(True) if p["id"] in c["ronda_para"] for cel in p["celulares"]]
+            n = mandar_aviso(list(dict.fromkeys(alvos)), "🧭 " + _titulo_do_aviso(atras), texto_do_aviso(atras), "correria-ronda")
+            falhou = bool(alvos) and not n
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            log("Aviso das rondas: não consegui ver os celulares das pessoas:", e)
+            falhou = True
+    if falhou and t["em"] - t["desde"] < DE_NOVO_ATE:
+        return 0
+    ESTADO.update(ronda_avisado=hoje, ronda_tentando=None)
     with TRAVA_RONDAS:
         d = ler_json(RONDAS_ARQ)
         gravar_arquivo(RONDAS_ARQ, json.dumps({"historico": d.get("historico") if isinstance(d.get("historico"), list) else [], "avisado": hoje}, ensure_ascii=False))
-    if not atras:
-        return 0
-    alvos = [cel for p in pessoas_com_celular(True) if p["id"] in c["ronda_para"] for cel in p["celulares"]]
-    return mandar_aviso(list(dict.fromkeys(alvos)), "🧭 " + _titulo_do_aviso(atras), texto_do_aviso(atras), "correria-ronda")
+    return n
 
 
 def testar_aviso_ronda(usuario):

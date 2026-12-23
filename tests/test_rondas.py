@@ -1361,6 +1361,31 @@ class TestAvisoNoCelular(Base):
         S.anotar_ronda("casa", "Sala", {"nome": "Ana"}, 10)
         self.assertEqual(S.ler_json(S.RONDAS_ARQ)["avisado"], hoje.strftime("%Y-%m-%d"), "e anotar uma ronda não esquece o aviso do dia")
 
+    def test_o_aviso_que_falhou_tenta_de_novo(self):
+        """1.158.0: o Home Assistant fora do ar no minuto do aviso deixava o dia sem ele; agora tenta a cada 10 minutos, por até 2 horas."""
+        from datetime import datetime, timedelta
+        self.casa()
+        self.ha()
+        self.addCleanup(S.ESTADO.update, ronda_tentando=None)
+        self.atrasar("Sala", 40)
+        S.salvar_config({"ronda_hora": "09:30", "ronda_para": ["person.ana"], "ronda_aviso": True})
+        self.idos.clear()
+        base = datetime.now().replace(hour=9, minute=30, second=0)
+        em = lambda n: base + timedelta(minutes=n)
+        with mock.patch.object(S, "ha_post", side_effect=OSError("502")):
+            self.assertEqual(S.avisar_rondas(em(0)), 0)
+            self.assertIsNone(S.avisar_rondas(em(1)), "não insiste a cada minuto")
+        with mock.patch.object(S, "pessoas_com_celular", side_effect=OSError("502")):
+            self.assertEqual(S.avisar_rondas(em(10)), 0)
+        self.assertEqual(S.avisar_rondas(em(20)), 1, "o Home Assistant voltou")
+        self.assertIsNone(S.avisar_rondas(em(30)), "uma vez por dia")
+        self.assertEqual(len(self.avisos_idos()), 1)
+        os.remove(S.RONDAS_ARQ)
+        self.atrasar("Sala", 40)
+        S.ESTADO["ronda_avisado"] = None
+        with mock.patch.object(S, "ha_post", side_effect=OSError("502")):
+            self.assertEqual([n for n in range(200) if S.avisar_rondas(em(n)) is not None], list(range(0, 121, 10)), "2 horas depois, só amanhã")
+
     def test_sem_atrasado_sem_quem_recebe_ou_desligado_nao_avisa(self):
         from datetime import datetime
         self.casa()
@@ -1564,6 +1589,44 @@ class TestResumo(TestAvisoNoCelular):
         self.assertEqual([p[0][:26] for p in self.pedidos], ["Monte o resumo de hoje da ", "Monte o resumo da semana d"])
         self.assertEqual([c["title"] for _, c in self.avisos_idos()], ["CorrerIA · ☀️ Resumo do dia", "CorrerIA · 🗓️ Resumo da semana"])
         self.assertEqual([m["resumo"] for m in S.conversa_tela("u-ana")], ["dia", "semana"])
+
+    def test_o_que_falhou_na_hora_tenta_de_novo(self):
+        """1.158.0: a IA ou o Home Assistant fora do ar no minuto do resumo deixava o dia sem ele. Agora tenta a cada 10 minutos,
+        por até 2 horas, com o texto que a IA já escreveu e só para quem ainda não recebeu."""
+        from datetime import timedelta
+        em = lambda n: self.segunda + timedelta(minutes=n)
+        na_conversa = lambda: len([m for m in S.conversa_tela("u-ana") if m.get("resumo")])
+        # a IA fora do ar, e de volta
+        self.preparar(erro="fora do ar")
+        S.salvar_config({"resumo": True, "resumo_para": ["person.ana"]})
+        self.assertEqual(S.avisar_resumo(em(0)), 0)
+        self.assertIsNone(S.avisar_resumo(em(9)), "não insiste a cada minuto")
+        self.assertEqual((len(self.pedidos), na_conversa()), (1, 0))
+        with mock.patch.object(S.AGENTE, "responder", lambda *a, **k: self.pedidos.append(a) or {"resposta": "- 09:00 Dentista"}):
+            self.assertEqual(S.avisar_resumo(em(10)), 1)
+            self.assertIsNone(S.avisar_resumo(em(20)), "mandado: só amanhã")
+        self.assertEqual((len(self.pedidos), len(self.avisos_idos()), na_conversa()), (2, 1, 1))
+        # o Home Assistant fora do ar na hora de mandar, e o app reiniciado no meio: o mesmo texto, sem outra chamada à IA
+        self.preparar()
+        S._gravar_tela("u-ana", [])
+        with mock.patch.object(S, "ha_post", side_effect=OSError("502")):
+            self.assertEqual(S.avisar_resumo(em(0)), 0)
+        self.assertEqual(na_conversa(), 1, "na Conversa, já está")
+        S.ESTADO["resumo_dia"] = None
+        self.assertEqual(S.avisar_resumo(em(10)), 1)
+        self.assertEqual((len(self.pedidos), len(self.avisos_idos()), na_conversa()), (1, 1, 1))
+        self.assertEqual((S.ler_json(S.RESUMOS_ARQ)["texto"], "tentando" in S.ler_json(S.RESUMOS_ARQ)), ("- 09:00 Dentista\n- *Luz* vence hoje", False))
+        # o Home Assistant fora do ar o tempo todo: tenta por 2 horas, e só amanhã de novo
+        self.preparar()
+        with mock.patch.object(S, "pessoas_com_celular", side_effect=OSError("502")):
+            self.assertEqual([n for n in range(200) if S.avisar_resumo(em(n)) is not None], list(range(0, 121, 10)))
+        self.assertIsNone(S.avisar_resumo(em(300)))
+        self.assertEqual(self.pedidos, [], "sem ter a quem mandar, não chama a IA")
+        # uma resposta que não serve (propôs uma mudança) não é uma falha: não gasta outra chamada
+        self.preparar(pendente=[{"ferramenta": "resolvia_criar_tarefa"}])
+        self.assertEqual(S.avisar_resumo(em(0)), 0)
+        self.assertIsNone(S.avisar_resumo(em(10)))
+        self.assertEqual(len(self.pedidos), 1)
 
     def test_a_resposta_que_nao_serve_nao_vira_aviso(self):
         for k in ({"pendente": [{"ferramenta": "resolvia_criar_tarefa"}]}, {"resposta": ""}, {"resposta": S.ia.NAO_DEU[0]}, {"erro": "fora do ar"}):

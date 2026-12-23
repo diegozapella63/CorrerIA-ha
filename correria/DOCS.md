@@ -356,6 +356,7 @@ Em **Mais › Configurações › Opções › Resumo** há duas chaves, desliga
 
 - **Resumo do dia**: todo dia, no **Horário** escolhido (de meia em meia hora; 07:30 de início), a IA do Home Assistant lê os apps ligados e manda um aviso curto para o celular de **Quem recebe**: os compromissos e os remédios de hoje, as tarefas que vencem ou estão atrasadas, as contas de hoje e dos próximos 3 dias, o tempo, os consumíveis que acabam na semana e os gastos fora do padrão. O que não tem nada fica de fora. Com a CronologIA instalada, cada pessoa do **Quem recebe** (aqui e no aviso das rondas) aparece na cor que tem lá.
 - **Resumo da semana**: aos domingos, no mesmo horário: os gastos do mês contra o anterior, as contas e os compromissos dos próximos 7 dias, as tarefas atrasadas e paradas, o placar e a energia.
+- Se a IA ou o Home Assistant não respondem na hora, o CorrerIA tenta de novo a cada 10 minutos, por até 2 horas (o aviso das rondas também).
 
 O texto inteiro fica também na Conversa de cada pessoa, e dali dá para seguir perguntando. O resumo é um para a casa: uma chamada à IA por dia (duas aos domingos, com os dois ligados), que aparece no Uso da IA como **Resumo**. Ele só lê: nada muda nos apps. Vai pelo aviso do app Home Assistant, não pelo WhatsApp. **Testar no meu celular** monta o resumo de hoje na hora e manda só para você.
 
