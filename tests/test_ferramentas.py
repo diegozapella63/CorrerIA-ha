@@ -1,6 +1,11 @@
 """ferramentas.py: as ferramentas de todos os apps juntas, com o app na frente do nome; um app que só responde com a IA
 dele vira <app>_perguntar. Apps de mentira (AppFalso)."""
+import json
+import os
+import socket
+import time
 import unittest
+from unittest import mock
 
 from tests.base import AppFalso, ServidorFalso, pasta_temp
 import apps as A
@@ -90,6 +95,41 @@ class TestFerramentas(unittest.TestCase):
         self.f.apps._ferr.clear()
         self.assertEqual(self.f.todas(), [], "o app fora do ar sai da lista")
         self.assertIn("cronologia", self.f.erros)
+
+    def travado(self, app, nome, com_ip=False):
+        """Um app que aceita a ligação e nunca responde; .conta: quantas ligações chegaram."""
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(20)
+        self.addCleanup(s.close)
+        url = f"http://127.0.0.1:{s.getsockname()[1]}"
+        os.makedirs(os.path.join(self.share, app))
+        with open(os.path.join(self.share, app, "correria.json"), "w", encoding="utf-8") as f:
+            json.dump({"app": app, "nome": nome, "url": url, "chave": "k" * 30, "ferramentas": "/api/integracao/ferramentas", **({"ip_url": url} if com_ip else {})}, f)
+
+    def test_um_app_travado_nao_segura_os_outros(self):
+        """1.158.0: cada leitura esperava 15 s por app travado, um depois do outro, e de novo a cada pedido."""
+        self.travado("economia", "EconomIA", com_ip=True)
+        self.travado("inventario", "InventarIA")
+        self.travado("resolvia", "ResolvIA")
+        with mock.patch.object(A, "ESPERA_LISTA", 1):
+            t = time.time()
+            self.assertEqual([x["id"] for x in self.f.todas()], ["cronologia_resumo", "cronologia_lancar", "cronologia_apagar"], "o que responde, na hora")
+            self.assertLess(time.time() - t, 2.5, "os três ao mesmo tempo (e o IP não é a mesma espera de novo)")
+            self.assertEqual(self.f.erros, {"economia": "O EconomIA não respondeu agora.", "inventario": "O InventarIA não respondeu agora.", "resolvia": "O ResolvIA não respondeu agora."})
+            t = time.time()
+            self.assertEqual(len(self.f.todas()), 3)
+            self.assertIn("Ligados, mas sem responder agora (se perguntarem por eles, diga isso): EconomIA, InventarIA, ResolvIA.", self.f.instrucoes())
+            self.assertLess(time.time() - t, .7, "a falha fica guardada: quem pergunta de novo não espera")
+            # um minuto depois, pergunta de novo: o EconomIA já responde
+            eco = AppFalso("EconomIA", chave="k" * 30)
+            self.addCleanup(eco.fechar)
+            app = next(a for a in self.f.apps.lista() if a["app"] == "economia")
+            self.f.apps._falhas["economia"] = (time.time() - 61, (app["chave"], app["url"]), A.SemResposta("O EconomIA não respondeu agora."))
+            with mock.patch.object(A.Apps, "lista", lambda s, forcar=False: [dict(app, url=eco.url)]):
+                self.assertEqual([x["id"] for x in self.f.todas()], ["economia_resumo", "economia_lancar", "economia_apagar"])
+            self.assertEqual([k for k in ("economia", "inventario") if k in self.f.erros], ["inventario"])
+        self.assertEqual(A.ESPERA_LISTA, 4)
 
     def test_resumo_args(self):
         self.assertEqual(F.resumo_args({"valor": 10, "pago": True, "cartao": False, "obs": "", "x": None}), "valor: 10, pago, sem cartao")

@@ -257,7 +257,7 @@ class TestPerguntar(unittest.TestCase):
         threading.Thread(target=lambda: aceitos.append(lento.accept()), daemon=True).start()  # aceita e nunca responde
         publicar(self.share, "gerencia", f"http://127.0.0.1:{lento.getsockname()[1]}", "GerencIA", ip_url=self.app.url)
         app = self.a.lista()[0]
-        with self.assertRaisesRegex(A.ErroApp, "O GerencIA não respondeu a tempo .*Confira no app se foi feito"):
+        with self.assertRaisesRegex(A.ErroApp, "^O GerencIA não respondeu a tempo. Confira no app se foi feito antes de pedir de novo.$"):
             self.a.perguntar(app, "lança 20 de padaria", [], {}, timeout=1)
         self.assertEqual(self.app.pedidos, [], "o IP não recebeu o mesmo pedido")
         self.assertEqual(self.a.perguntar(dict(app, url=f"http://127.0.0.1:{porta_livre()}"), "oi", [], {}, timeout=3),
@@ -275,11 +275,11 @@ class TestPerguntar(unittest.TestCase):
         with self.assertRaisesRegex(A.ErroApp, "^A IA está desligada.$"):
             self.a.perguntar(app, "oi", [], {})
         self.app.rotas["/api/integracao/conversa"] = (500, "pane")
-        with self.assertRaisesRegex(A.ErroApp, "O GerencIA respondeu 500."):
+        with self.assertRaisesRegex(A.ErroApp, "^O GerencIA não respondeu agora.$"):  # 1.158.0: o código fica no registro
             self.a.perguntar(app, "oi", [], {})
         self.app.rotas["/api/integracao/conversa"] = (200, {"resposta": "  "})
         self.assertEqual(self.a.perguntar(app, "oi", [], {}), "Não entendi. Pode dizer de outro jeito?")
-        with self.assertRaisesRegex(A.ErroApp, "Não consegui falar com o GerencIA"):
+        with self.assertRaisesRegex(A.ErroApp, "^O GerencIA não respondeu agora.$"):
             self.a.perguntar(dict(app, url=f"http://127.0.0.1:{porta_livre()}", ip_url=""), "oi", [], {}, timeout=2)
 
 

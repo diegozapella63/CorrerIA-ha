@@ -2,6 +2,7 @@
 o nome com o app na frente (gerencia_lancar), para o MCP (Claude e Gemini) e para a IA do WhatsApp. Um app que só
 responde com a IA dele (rota, sem ferramentas) vira uma ferramenta <app>_perguntar."""
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 import apps as A
 import casa as C
@@ -74,18 +75,34 @@ class Ferramentas:
         """Alguma ferramenta: um app com ferramentas ou a casa ligada."""
         return bool(self.casa) or bool(self.youtube) or any(a["ferramentas"] for a in self.apps.lista())
 
+    def _lidas(self):
+        """[(o app, o que ele publica ou o ErroApp dele)] dos apps ligados. 1.158.0: os que faltam ler, ao mesmo tempo: um app
+        travado não segura os outros."""
+        def ler(app):
+            try:
+                return app, self.apps.ferramentas(app)
+            except A.ErroApp as e:
+                return app, e
+        lista = self.apps.lista()
+        guardado = getattr(self.apps, "guardado", lambda app: True)
+        faltam = [a for a in lista if a["ferramentas"] and guardado(a) is None]
+        if len(faltam) > 1:
+            with ThreadPoolExecutor(len(faltam)) as juntos:
+                lidas = {a["app"]: v for a, v in juntos.map(ler, faltam)}
+            return [(a, lidas[a["app"]]) if a["app"] in lidas else ler(a) for a in lista]
+        return [ler(a) for a in lista]
+
     def todas(self):
         """[{id: "gerencia_lancar", app: {...}, nome, titulo, descricao, entrada, grava, apaga}] de todos os apps ligados."""
         out = []
-        for app in self.apps.lista():
-            if app["ferramentas"]:
-                try:
-                    lista = self.apps.ferramentas(app)["ferramentas"]
-                    self.erros.pop(app["app"], None)
-                except A.ErroApp as e:
-                    self.erros[app["app"]] = str(e)
-                    self.log("Ferramentas:", e)
-                    continue
+        for app, r in self._lidas():
+            if isinstance(r, A.ErroApp):
+                if self.erros.get(app["app"]) != str(r):
+                    self.log("Ferramentas:", r)
+                self.erros[app["app"]] = str(r)
+            elif app["ferramentas"]:
+                lista = r["ferramentas"]
+                self.erros.pop(app["app"], None)
                 # 1.121.0: sem as do que está desligado no app (o recursos do correria.json dele)
                 out += [dict(f, id=f"{app['app']}_{f['nome']}", app=app) for f in lista if A.recurso_ligado([app], so_com(app, f))]
             elif app["rota"] and A.recurso_ligado([app], f"{app['app']}.ia"):
@@ -108,15 +125,13 @@ class Ferramentas:
         dos apps cujas ferramentas foram nesta pergunta, escopo.py): os outros vão só com o nome e o assunto, sem as dicas."""
         fora = (lambda a: False) if carregados is None else (lambda a: a not in carregados)
         linhas, mudos = [], []
-        for app in self.apps.lista():
+        for app, r in self._lidas():
             dica = ""
+            if isinstance(r, A.ErroApp):
+                mudos.append(app["nome"])
+                continue
             if app["ferramentas"]:
-                try:
-                    dica = self.apps.ferramentas(app)["instrucoes"]
-                except A.ErroApp:
-                    mudos.append(app["nome"])
-                    continue
-                dica = "" if fora(app["app"]) else dica
+                dica = "" if fora(app["app"]) else r["instrucoes"]
             elif not app["rota"]:
                 continue
             linhas.append(f"- {app['nome']}" + (f" ({app['assunto']})" if app["assunto"] else "") + (f": {dica}" if dica else ""))

@@ -3875,7 +3875,7 @@ def _conversar(corpo, pessoa, chave):
                                  f"\n\n(O {app['nome']} leu os {cabe} primeiros arquivos. Mande os outros depois.)")
             except apps.ErroApp as e:
                 log("CorrerIA:", e)
-                resposta = f"Não consegui falar com o {app['nome']} agora. {e}"
+                resposta = f"{e} Tente de novo daqui a pouco." if isinstance(e, apps.SemResposta) else f"Não consegui falar com o {app['nome']} agora. {e}"
     resp = {"papel": "ia", "texto": whatsapp.para_whatsapp(resposta), "em": agora_iso()}
     if r is not None and getattr(CANAL, "usou", None):  # 1.126.0: as ferramentas desta resposta, para a continuação
         resp["usou"] = CANAL.usou

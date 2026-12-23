@@ -12,6 +12,7 @@ import http.client
 import json
 import os
 import re
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -26,6 +27,7 @@ MAX_FERRAMENTAS = 100  # de cada app (1.126.0: eram 40, e o GerencIA, com 61, pe
 RECURSO_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}$")
 MAX_RECURSOS = 40
 MAX_TEXTO = 60000      # o resultado de uma ferramenta
+ESPERA_LISTA = 4       # 1.158.0: os segundos para o app dizer as ferramentas dele (eram 15: um app travado segurava a tela toda)
 
 # o que é de cada app (para escolher quando houver mais de um); o "assunto" do arquivo também conta. 1.126.0: também escolhe
 # as ferramentas que vão para a IA em cada pergunta (escopo.py), então ganhou a casa, o YouTube e mais palavras; a que termina
@@ -181,6 +183,11 @@ class ErroApp(Exception):
     pass
 
 
+class SemResposta(ErroApp):
+    """1.158.0: o app não respondeu (parado, travado, sem rede). Guardado por um tempo, como a lista das ferramentas: quem
+    pergunta de novo não espera outra vez."""
+
+
 class ErroFerramenta(Exception):
     """O app recusou os argumentos (400): a mensagem diz o que vale, e a IA pode tentar de novo."""
 
@@ -190,6 +197,8 @@ class Apps:
         self.share_dir, self.log, self.cache = share_dir, log, cache
         self._lista, self._quando = [], 0.0
         self._ferr = {}  # app -> (quando, chave, {instrucoes, ferramentas})
+        self._falhas = {}  # app -> (quando, (chave, url), o SemResposta)
+        self._travas = {}  # app -> a trava de quem lê as ferramentas dele
 
     def lista(self, forcar=False):
         """Os apps que estão respondendo agora: [{app, nome, assunto, rota, url, ip_url, chave}], em ordem de nome."""
@@ -289,13 +298,13 @@ class Apps:
         quando não chegou ao app (o nome não existe, a conexão recusada); o que chegou e demorou ou voltou quebrado não
         vai de novo (seria uma gravação dobrada: o lançamento, o item da foto)."""
         dados = json.dumps(corpo).encode() if corpo is not None else None
-        ultimo_erro = None
         for base in [app["url"]] + ([app["ip_url"]] if app.get("ip_url") else []):
             req = urllib.request.Request(base + rota, data=dados, method="POST" if dados is not None else "GET",
                                          headers={"Authorization": f"Bearer {app['chave']}", "X-App": "CorrerIA", "Content-Type": "application/json"})
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     v = json.loads(r.read() or b"{}")
+                self._falhas.pop(app["app"], None)
                 return v if isinstance(v, dict) else {}
             except urllib.error.HTTPError as e:
                 try:
@@ -308,13 +317,16 @@ class Apps:
                     raise ErroApp(f"O {app['nome']} recusou a chave. Confira se a opção do CorrerIA está ligada nele.") from None
                 if ferramenta and e.code in (400, 404) and msg:
                     raise ErroFerramenta(str(msg)[:2000]) from None
-                raise ErroApp(msg or f"O {app['nome']} respondeu {e.code}.") from None
+                if not msg:  # 1.158.0: o código e o erro técnico ficam no registro; a pessoa lê só o que aconteceu
+                    self.log(f"{app['nome']}: respondeu {e.code} em {rota}")
+                raise ErroApp(msg or f"O {app['nome']} não respondeu agora.") from None
             except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
-                ultimo_erro = e
+                self.log(f"{app['nome']}: sem resposta de {base}{rota} ({getattr(e, 'reason', e) or type(e).__name__})")
                 if dados is not None and not isinstance(e, urllib.error.URLError):
-                    raise ErroApp(f"O {app['nome']} não respondeu a tempo ({getattr(e, 'reason', e) or type(e).__name__}). "
-                                  "Confira no app se foi feito antes de pedir de novo.") from None
-        raise ErroApp(f"Não consegui falar com o {app['nome']} ({getattr(ultimo_erro, 'reason', ultimo_erro)}).")
+                    raise ErroApp(f"O {app['nome']} não respondeu a tempo. Confira no app se foi feito antes de pedir de novo.") from None
+                if isinstance(e, TimeoutError):  # chegou ao app e ele não respondeu: pelo IP, seria a mesma espera
+                    break
+        raise SemResposta(f"O {app['nome']} não respondeu agora.")
 
     def perguntar(self, app, texto, historico, pessoa, timeout=150, anexo=None, canal="whatsapp", anexos=None):
         """Pergunta ao app (pela rota, com a IA dele) e devolve o texto da resposta. anexo: {tipo, nome, b64} (uma foto
@@ -331,15 +343,34 @@ class Apps:
         # 1.16.2: o erro cru da IA do app ({"error": {"code": 503, "status": "UNAVAILABLE"}}) não vai para a conversa
         return FORA_DO_AR if erro_cru(txt) else txt
 
+    def guardado(self, app, cache=60):
+        """As ferramentas do app lidas há menos de cache segundos, ou o SemResposta dele (1.158.0); None: precisa perguntar."""
+        r, f = self._ferr.get(app["app"]), self._falhas.get(app["app"])
+        if r and r[1] == app["chave"] and time.time() - r[0] < cache:
+            return r[2]
+        return f[2] if f and f[1] == (app["chave"], app["url"]) and time.time() - f[0] < cache else None
+
     def ferramentas(self, app, cache=60):
         """As ferramentas do app: {instrucoes, ferramentas: [{nome, titulo, descricao, entrada, grava, apaga}]}, só as
-        bem formadas. Guarda por um tempo (a lista muda só quando o app atualiza)."""
+        bem formadas. Guarda por um tempo (a lista muda só quando o app atualiza), e a falta de resposta também (1.158.0)."""
         if not app.get("ferramentas"):
             return {"instrucoes": "", "ferramentas": []}
-        guardado = self._ferr.get(app["app"])
-        if guardado and guardado[1] == app["chave"] and time.time() - guardado[0] < cache:
-            return guardado[2]
-        r = self._pedir(app, app["ferramentas"], timeout=15)
+        v = self.guardado(app, cache)
+        if v is None:
+            with self._travas.setdefault(app["app"], threading.Lock()):  # quem chega junto espera a mesma resposta
+                v = self.guardado(app, cache)
+                if v is None:
+                    try:
+                        return self._ler_ferramentas(app)
+                    except SemResposta as e:
+                        self._falhas[app["app"]] = (time.time(), (app["chave"], app["url"]), e)
+                        raise
+        if isinstance(v, SemResposta):
+            raise SemResposta(str(v))
+        return v
+
+    def _ler_ferramentas(self, app):
+        r = self._pedir(app, app["ferramentas"], timeout=ESPERA_LISTA)
         lista, vistos = [], set()
         for f in r.get("ferramentas") or []:
             if not isinstance(f, dict) or not NOME_RE.match(str(f.get("nome") or "")) or f["nome"] in vistos:
