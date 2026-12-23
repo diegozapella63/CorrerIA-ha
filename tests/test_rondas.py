@@ -1636,6 +1636,32 @@ class TestResumo(TestAvisoNoCelular):
         self.assertIsNone(S.avisar_resumo(em(10)))
         self.assertEqual(len(self.pedidos), 1)
 
+    def test_1_158_um_erro_no_meio_nao_chama_a_ia_o_dia_inteiro(self):
+        """As conversas que não abrem (e sem versão boa) não guardam o resumo: o celular recebe assim mesmo, uma vez só. E um erro
+        que ninguém previu conta como falha: tenta por 2 horas, não o dia inteiro."""
+        from datetime import timedelta
+        em = lambda n: self.segunda + timedelta(minutes=n)
+
+        def limpar():
+            for a in os.listdir(S.DATA_DIR):
+                if a.startswith("conversas.json"):
+                    remover(os.path.join(S.DATA_DIR, a))
+            S.NAO_ABRIU.clear()
+        self.preparar()
+        S.salvar_config({"resumo": True, "resumo_para": ["person.ana"]})
+        self.addCleanup(limpar)
+        with open(S.CONVERSAS_ARQ, "w", encoding="utf-8") as f:
+            f.write('{"tela": {"u-ana"')
+        with mock.patch.object(S.copias, "listar", return_value=[]):
+            self.assertEqual(S.avisar_resumo(em(0)), 1)
+            self.assertIsNone(S.avisar_resumo(em(10)), "mandado: só amanhã")
+        self.assertEqual((len(self.pedidos), len(self.avisos_idos())), (1, 1))
+        limpar()
+        self.preparar()
+        with mock.patch.object(S, "gerar_resumo", side_effect=KeyError("um erro do programa")) as g:
+            self.assertEqual([n for n in range(0, 600, 5) if S.avisar_resumo(em(n)) is not None], list(range(0, 121, 10)))
+        self.assertEqual(g.call_count, 13)
+
     def test_a_resposta_que_nao_serve_nao_vira_aviso(self):
         for k in ({"pendente": [{"ferramenta": "resolvia_criar_tarefa"}]}, {"resposta": ""}, {"resposta": S.ia.NAO_DEU[0]}, {"erro": "fora do ar"}):
             self.preparar(**k)

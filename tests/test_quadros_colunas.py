@@ -28,7 +28,7 @@ class TestQuadrosColunas(unittest.TestCase):
         self.assertIn("body.lado #quadro-listas.qd-blocos > :not(.card) { grid-column: 1 / -1; }", self.bloco())
 
     def test_1_113_um_cartao_por_bloco_sem_o_cartao_listas(self):
-        self.assertIn("""<section class="card qd-bloco" id="qd-${b}" data-bq-grupo="quadros">${cab('colunas', nome, '', k)}""", APP)
+        self.assertIn("""<section class="card qd-bloco" id="qd-${b}" data-bq-grupo="quadros">${cab('lugar_' + b, nome, '', k)}""", APP)  # 1.158.0: o ícone marca o lugar do bloco
         self.assertNotIn("cab('layers', 'Listas'", APP)
         self.assertNotIn("qd-bloco-dobra", APP, "o cartão fecha pelo cab, como os outros")
         self.assertNotIn(".qd-bloco-h", CSS)

@@ -945,7 +945,7 @@ def publicar_central(c=None):
     c = c or ler_config()
     if nao_abriu(CONFIG_ARQ):
         return None
-    return CENTRAL.publicar(c or ler_config(), *endereco_interno())
+    return CENTRAL.publicar(c, *endereco_interno())
 
 
 # ---------- 1.147.0: ponte do Chrome virtual para o InventarIA (share/correria/chrome.json, sem segredo) ----------
@@ -5497,8 +5497,11 @@ def entregar_resumo(tipo, texto, gente, foram=None):
     for p in gente:
         if p.get("usuario") and f"{tipo} {p['id']}" not in foram:
             foram.append(f"{tipo} {p['id']}")
-            _acrescentar_tela(p["usuario"], _ABERTA, [{"papel": "ia", "texto": f"*{TITULOS_RESUMO[tipo].split(' ', 1)[1]}*\n{texto}", "em": agora_iso(),
-                                                       "app": "CorrerIA", "app_id": "_ia", "resumo": tipo}])
+            try:
+                _acrescentar_tela(p["usuario"], _ABERTA, [{"papel": "ia", "texto": f"*{TITULOS_RESUMO[tipo].split(' ', 1)[1]}*\n{texto}", "em": agora_iso(),
+                                                           "app": "CorrerIA", "app_id": "_ia", "resumo": tipo}])
+            except copias.ErroDados as e:  # as conversas não abrem: o celular recebe assim mesmo
+                log("Resumo:", e)
         for cel in p["celulares"]:
             if f"{tipo} {cel}" not in foram and mandar_aviso([cel], TITULOS_RESUMO[tipo], texto.replace("*", ""), "correria-resumo-" + tipo, grupo="correria-resumo", canal="Resumo"):
                 foram.append(f"{tipo} {cel}")
@@ -5532,14 +5535,18 @@ def avisar_resumo(agora=None):
         log("Resumo: não consegui ver os celulares das pessoas:", e)
         gente, falta = [], True
     for tipo in tipos if gente else []:
-        if textos.get(tipo) is None:
-            textos[tipo] = gerar_resumo(tipo)
-            if tipo == "dia" and textos[tipo]:  # 1.138.0: o sensor do Resumo do dia (a hora e o texto)
-                d.update(em=datetime.now().astimezone().isoformat(timespec="seconds"), texto=textos[tipo])
-                novo = True
-        if textos[tipo]:
-            n += entregar_resumo(tipo, textos[tipo], gente, foram)
-        falta = falta or textos[tipo] is None or bool(textos[tipo]) and any(f"{tipo} {cel}" not in foram for p in gente for cel in p["celulares"])
+        try:
+            if textos.get(tipo) is None:
+                textos[tipo] = gerar_resumo(tipo)
+                if tipo == "dia" and textos[tipo]:  # 1.138.0: o sensor do Resumo do dia (a hora e o texto)
+                    d.update(em=datetime.now().astimezone().isoformat(timespec="seconds"), texto=textos[tipo])
+                    novo = True
+            if textos[tipo]:
+                n += entregar_resumo(tipo, textos[tipo], gente, foram)
+        except Exception as e:  # noqa: BLE001 - o que ninguém previu também é uma falha: as 2 horas valem, e não o dia inteiro
+            log(f"Resumo ({tipo}): não deu certo:", repr(e))
+            falta = True
+        falta = falta or textos.get(tipo) is None or bool(textos[tipo]) and any(f"{tipo} {cel}" not in foram for p in gente for cel in p["celulares"])
     if falta and t["em"] - t["desde"] < DE_NOVO_ATE:
         d["tentando"] = t
     else:
