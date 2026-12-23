@@ -508,7 +508,7 @@ class Graficos(Base):
         self.pg.wait_for_selector(".ag-vazio")
 
     def test_sem_nada_sem_apps_e_quando_falha(self):
-        """Sem nada para mostrar (com e sem os Quadros, com e sem apps), e o pedido que falha: o aviso, e a tela continua."""
+        """Sem nada para mostrar (com e sem os Quadros, com e sem apps), e o pedido que falha: o porquê, com o Tentar de novo."""
         vazio = {"em": AGORA, "apps": [], "em_dia": [], "paginas": []}
         self.publicar_app()
         self.abrir(antes=lambda pg: self.responder("**/api/agora*", vazio, pg))
@@ -525,13 +525,19 @@ class Graficos(Base):
         self.pg.click('.ag-vazio [data-a="ir-quadro"]')
         self.pg.wait_for_selector('.abas [data-v="opcoes"].on')
         self.ve("#quadro", "Usar os Quadros")
-        # o pedido que falha: o aviso, e os Gráficos vazios continuam
+        # o pedido que falha: o porquê no lugar dos cartões (1.158.0: um aviso que sumia, e a tela dizia «Nada para mostrar.»)
         self.pg.unroute("**/api/agora*")
         self.falhar("**/api/agora*", "Sem os apps agora.")
         self.recarregar()
         self.pg.wait_for_selector("#ch-txt")
-        self.graficos_vazio()
-        self.viu("Sem os apps agora.")
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-agora"]')
+        self.ve("#app .card", "Sem os apps agora.", "Tentar de novo")
+        self.assertEqual(self.pg.locator(".ag-vazio").count(), 0)
+        self.pg.unroute("**/api/agora*")
+        self.responder("**/api/agora*", vazio)
+        self.pg.click('#app [data-a="de-novo"]')
+        self.pg.wait_for_selector(".ag-vazio")
 
     def test_uso_da_ia_nos_graficos(self):
         """1.152.0 (o dono: "nos gráficos quero um gráfico de uso das IAs também com o custo atual do mês e o total de tokens por
@@ -632,31 +638,34 @@ class Graficos(Base):
 class Falhas(Base):
     def test_cada_pedido_que_falha_avisa(self):
         """Cada leitura que falha diz o porquê e a tela continua: a conversa, a lista das conversas, os Dados, a Memória da IA,
-        as Rondas e o editor delas, a escolha da ronda e o abrir de uma conversa."""
+        as Rondas e o editor delas. 1.158.0: a frase fica no lugar do que não carregou, com o Tentar de novo (era um aviso que
+        sumia, e a tela dizia «Nenhuma conversa.», «Nenhum backup.»)."""
         self.publicar_app()
         S.gravar_config({"rondas_on": True})
         self.abrir(antes=lambda pg: self.falhar("**/api/conversa", "Falhou a conversa.", pg=pg))
-        self.viu("Falhou a conversa.")
+        self.ve("#ch-lista .card", "Falhou a conversa.", "Tentar de novo")
         self.falhar("**/api/conversas", "Falhou a lista.")
         self.pg.click('.cab-bts [data-a="conversas"]')
-        self.viu("Falhou a lista.")
-        self.ve("#app", "Nenhuma conversa.")
+        self.ve("#conv-corpo", "Falhou a lista.", "Tentar de novo")
+        self.assertNotIn("Nenhuma conversa.", self.texto("#app"))
         self.pg.click('[data-a="voltar"]')
         self.falhar("**/api/dados", "Falhou os dados.")
         self.falhar("**/api/lembrancas", "Falhou a memória.")
         self.opcoes("apps")
-        self.viu("Falhou a memória.")
+        self.ve("#memoria-ia", "Falhou a memória.", "Tentar de novo")
         self.pg.click('.abas [data-v="dados"]')
-        self.viu("Falhou os dados.")
         self.pg.click('[data-a="janela"][data-v="backups"]')
+        self.ve("#janela", "Falhou os dados.", "Tentar de novo")
+        self.assertNotIn("Nenhum backup.", self.texto("#janela"))
+        self.pg.unroute("**/api/dados")
+        self.pg.click('#janela [data-a="de-novo"]')
         self.ve("#janela", "Nenhum backup. Toque em Criar backup.")
         self.pg.click('[data-a="janela-fechar"]')
         self.falhar("**/api/rondas", "Falhou as rondas.")
         self.falhar("**/api/rondas/editor", "Falhou o editor.")
         self.pg.click('[data-a="voltar"]')
         self.pg.click('.mais-menu [data-a="tela-rondas"]')
-        self.viu("Falhou as rondas.")
-        self.ve("#app", "Nenhuma ronda disponível")
+        self.ve("#app .card", "Não consegui abrir as rondas. Falhou as rondas.", "Tentar de novo")
         self.pg.click('[data-a="rd-editar"][data-v=""]')
         self.viu("Falhou o editor.")
 
@@ -682,6 +691,77 @@ class Falhas(Base):
         self.opcoes("aparencia")
         self.pg.click('[data-a="tema"][data-v="claro"]')
         self.assertEqual(self.pg.get_attribute("html", "data-theme"), "light", "o tema muda nesta vez")
+
+
+class SemConexao(Base):
+    """1.158.0 (a revisão final): sem rede, a frase em português (era «Failed to fetch») e o Tentar de novo onde a tela não
+    carregou; quando a conexão volta, tudo o que faltou carrega sozinho."""
+    FRASE = "Sem conexão com o Home Assistant."
+
+    def cair(self, pg=None):
+        (pg or self.pg).route("**/api/**", lambda r: r.abort())
+
+    def voltar(self):
+        self.pg.unroute("**/api/**")
+        self.pg.evaluate("dispatchEvent(new Event('online'))")
+
+    def test_abre_sem_o_servidor_e_a_conversa_volta_inteira(self):
+        self.publicar_app()
+        S._gravar_tela("_", [{"papel": "eu", "texto": "Quanto gastei?", "em": S.agora_iso()}, {"papel": "ia", "texto": "Você gastou R$ 10,00.", "em": S.agora_iso()}])
+        self.abrir(espera="div.boot", antes=self.cair)
+        self.assertEqual(self.texto(".boot .lead"), "Não consegui abrir o CorrerIA. " + self.FRASE)
+        self.pg.click('.boot [data-a="de-novo"]')
+        self.pg.wait_for_selector("div.boot")  # continua sem rede: a frase de novo
+        self.voltar()
+        self.pg.wait_for_selector(".ch-msg.ia")
+        self.assertEqual(self.pg.locator(".ch-msg").count(), 2, "a Conversa também voltou (vinha vazia até recarregar)")
+        self.assertEqual(self.pg.evaluate("(window.__avisos || []).length"), 0, "a frase está na tela: sem o aviso por cima")
+
+    def test_o_app_reiniciando_responde_sem_corpo(self):
+        """O Home Assistant responde 502, sem corpo, enquanto o app reinicia: a frase, em vez de «Erro 502», e a volta sozinha."""
+        self.abrir(espera="div.boot", antes=lambda pg: pg.route("**/api/**", lambda r: r.fulfill(status=502, body="502: Bad Gateway")))
+        self.assertEqual(self.texto(".boot .lead"), "O CorrerIA não respondeu.")
+        self.pg.unroute("**/api/**")
+        self.pg.wait_for_selector("#ch-txt", timeout=9000)  # lê de novo sozinha, a cada 4 s
+
+    def test_o_que_grava_diz_em_portugues(self):
+        self.abrir()
+        self.opcoes("aparencia")
+        self.cair()
+        self.pg.click('#cor [data-a="cor"]:not(.on), [data-a="cor"][aria-checked="false"]')
+        self.viu("Sem conexão com o Home Assistant. Tente de novo.")
+
+    def test_graficos_relatorio_e_rondas(self):
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True})
+        self.abrir()
+        self.cair()
+        self.pg.click('.cab-bts [data-a="rondas"]')
+        self.ve("#app .card", "Não consegui abrir as rondas. " + self.FRASE, "Tentar de novo")
+        self.pg.click('[data-a="voltar"]')
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-agora"]')
+        self.ve("#app .card", self.FRASE, "Tentar de novo")
+        self.assertNotIn("Nada para mostrar", self.texto("#app"))
+        self.pg.click('[data-a="voltar"]')
+        self.pg.click('.mais-menu [data-a="tela-relatorio"]')
+        self.ve("#app .card:last-of-type", self.FRASE, "Tentar de novo")
+        self.voltar()
+        self.pg.wait_for_selector("#rel-resumo")
+        self.pg.click('[data-a="voltar"]')
+        self.pg.click('.mais-menu [data-a="tela-agora"]')
+        self.pg.wait_for_selector(".ag-grade, .ag-vazio")
+        self.assertEqual(self.pg.locator('#app [data-a="de-novo"]').count(), 0, "os Gráficos também carregaram sozinhos")
+
+    def test_no_computador_a_lista_da_barra_lateral(self):
+        self.publicar_app()
+        self.abrir(largura=1280, altura=900, antes=lambda pg: pg.route("**/api/conversas", lambda r: r.abort()))
+        self.ve("#lado-corpo", self.FRASE, "Tentar de novo")
+        self.assertNotIn("Nenhuma conversa", self.texto("#lado-corpo"))
+        self.assertTrue(self.pg.evaluate("(() => { const b = document.querySelector('#lado-corpo .btn').getBoundingClientRect(), l = document.querySelector('#lado').getBoundingClientRect(); return b.left >= l.left && b.right <= l.right && b.height >= 40; })()"), "o botão cabe na barra")
+        self.pg.unroute("**/api/conversas")
+        self.pg.click('#lado-corpo [data-a="de-novo"]')
+        self.ve("#lado-corpo", "Nenhuma conversa.")
 
 
 class DadosQueNaoAbriram(Base):
@@ -758,6 +838,23 @@ class DadosQueNaoAbriram(Base):
         self.assertFalse(self.pg.is_disabled('[data-a="dados-backup"]'))
         self.assertEqual(self.pg.locator("#exportar a[download]").count(), 1)
         self.assertEqual(S.ler_config()["cor"], "azul")
+
+    def test_restaurar_no_computador(self):
+        """1.158.0: com a barra lateral, restaurar (e importar) parava a tela com um erro: a lista das conversas ficava sem nada
+        para desenhar até recarregar. Agora ela é lida de novo."""
+        self.publicar_app()
+        S._gravar_tela("_", [{"papel": "eu", "texto": "Quanto gastei?", "em": S.agora_iso()}, {"papel": "ia", "texto": "R$ 10,00.", "em": S.agora_iso()}])
+        S.fazer_backup()
+        self.abrir(largura=1280, altura=900)
+        self.ve("#lado-corpo", "Quanto gastei?")
+        self.pg.click('#lado [data-v="mais"]')
+        self.pg.click('.mais-menu [data-a="opcoes"]')
+        self.pg.click('.abas [data-v="dados"]')
+        self.pg.click('#backup [data-v="backups"]')
+        self.pg.click('#janela [data-a="dados-pedir"]')
+        self.pg.click('#janela [data-a="dados-restaurar"]')
+        self.viu("Restaurado")
+        self.ve("#lado-corpo", "Quanto gastei?")
 
     def test_sem_a_ia_o_cartao_fica_nos_graficos(self):
         """Com a IA desligada, o app começa nos Gráficos: o cartão fica no alto deles. Sem nenhum backup, o que fazer."""
@@ -1180,11 +1277,12 @@ class Rondas(Base):
         self.ve(".ch-ronda", "Concluir")
 
     def test_escolha_que_falha_e_ronda_que_nao_comeca(self):
-        """A lista das rondas que não vem: o aviso e a escolha fecha; a ronda que não começa: o aviso e a conversa como estava."""
+        """A lista das rondas que não vem: o porquê e o Tentar de novo (1.158.0: a tela ficava só com o título); a ronda que não
+        começa: o aviso e a conversa como estava."""
         self.publicar_app()
         self.abrir(antes=lambda pg: (self.antes_rondas(pg, rondas="Sem as rondas agora."), self.api("**/api/ronda", post="A ronda não começou.", pg=pg)))
         self.pg.click('.cab-bts [data-a="rondas"]')
-        self.viu("Sem as rondas agora.")
+        self.ve("#app .card", "Não consegui abrir as rondas. Sem as rondas agora.", "Tentar de novo")
         self.pg.unroute("**/api/rondas")
         self.api("**/api/rondas", get=RONDAS)
         self.pg.click('[data-a="voltar"]')
@@ -2183,9 +2281,12 @@ class AdicionarDaTela(Base):
 
 class Varios(Base):
     def test_o_app_que_nao_abre(self):
-        """Sem a resposta do servidor ao abrir, a tela diz que não conseguiu abrir e o porquê."""
-        self.abrir(espera="p.boot", antes=lambda pg: self.falhar("**/api/estado", "O servidor caiu.", pg=pg))
-        self.assertIn("Não consegui abrir o CorrerIA. O servidor caiu.", self.texto("p.boot"))
+        """Sem a resposta do servidor ao abrir, a tela diz que não conseguiu abrir e o porquê, com o Tentar de novo (1.158.0)."""
+        self.abrir(espera="div.boot", antes=lambda pg: self.falhar("**/api/estado", "O servidor caiu.", pg=pg))
+        self.assertEqual(self.texto(".boot .lead"), "Não consegui abrir o CorrerIA. O servidor caiu.")
+        self.pg.unroute("**/api/estado")
+        self.pg.click('.boot [data-a="de-novo"]')
+        self.pg.wait_for_selector("#ch-txt")
 
     def test_copiar_com_a_area_de_transferencia(self):
         """Com a área de transferência (https), o Copiar copia e diz Copiado."""
@@ -2285,7 +2386,7 @@ class Copiar(Base):
 class RespostasSemOsCampos(Base):
     def test_conversa_conversas_memoria_e_erro_sem_corpo(self):
         """Um servidor de outra versão que responde sem os campos (a conversa, a lista, a Memória da IA): a tela fica com
-        listas vazias, sem erro. O erro sem corpo nenhum vira «Erro 500»."""
+        listas vazias, sem erro. O erro sem corpo nenhum vira «O CorrerIA não respondeu.» (1.158.0: era «Erro 500»)."""
         self.publicar_app()
         conversas = {"conversas": [{"id": "c1", "titulo": "Ana e a feira", "atualizada": AGORA}]}
 
@@ -2314,7 +2415,8 @@ class RespostasSemOsCampos(Base):
         self.pg.fill("#lembrar-texto", "Beto acorda cedo")
         self.pg.click('[data-a="lembrar-nova"]')
         self.pg.click('.abas [data-v="dados"]')
-        self.viu("Erro 500")
+        self.pg.click('[data-a="janela"][data-v="versoes"]')
+        self.ve("#janela", "O CorrerIA não respondeu.", "Tentar de novo")
 
 
 

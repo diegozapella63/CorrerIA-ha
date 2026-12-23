@@ -158,26 +158,46 @@
   const guardada = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
   const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto', usoPor: guardada('correria-uso-por') || 'linha',
-    rel: { periodo: '30d', ronda: '', dados: null, lendo: false, erro: '' },  // o Mostrar histórico: relHist()
+    rel: { periodo: '30d', ronda: '', dados: null, lendo: false },  // o Mostrar histórico: relHist()
     ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '' } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
      CronologIA e no ResolvIA), em todas as telas: o app, Conversa e Mais, as conversas e a versão (pintarLado) */
   const DESK = window.matchMedia ? matchMedia('(min-width: 1000px)') : null;
   const lateral = () => !!(DESK && DESK.matches && !S.cheia);
   let carregandoLista = false;
+  /* 1.158.0 (a revisão final): sem rede, o navegador responde em inglês («Failed to fetch»); com o app reiniciando, sem corpo
+     («Erro 502»). As frases da casa, num lugar só: todo pedido ao servidor passa por aqui */
+  const SEM_REDE = 'Sem conexão com o Home Assistant. Tente de novo.', SEM_RESPOSTA = 'O CorrerIA não respondeu. Tente de novo.';
+  const caiu = txt => Object.assign(new Error(txt), { caiu: true });
+  const pedir = (rota, op = { cache: 'no-store' }) => fetch('api/' + rota, op).catch(() => { throw caiu(SEM_REDE); }).then(ok);
   const api = {
-    get: () => fetch('api/estado', { cache: 'no-store' }).then(ok),
-    post: (rota, corpo) => fetch('api/' + rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) }).then(ok),
-    conversa: () => fetch('api/conversa', { cache: 'no-store' }).then(ok),
-    rondas: () => fetch('api/rondas', { cache: 'no-store' }).then(ok),
-    relatorio: qs => fetch('api/relatorio' + (qs ? '?' + qs : ''), { cache: 'no-store' }).then(ok),
-    conversas: () => fetch('api/conversas', { cache: 'no-store' }).then(ok),
+    get: () => pedir('estado'),
+    post: (rota, corpo) => pedir(rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) }),
+    conversa: () => pedir('conversa'),
+    rondas: () => pedir('rondas'),
+    relatorio: qs => pedir('relatorio' + (qs ? '?' + qs : '')),
+    conversas: () => pedir('conversas'),
   };
   async function ok(r) {
     let j = null;
     try { j = await r.json(); } catch (e) { /* sem corpo */ }
-    if (!r.ok) throw new Error((j && j.erro) || `Erro ${r.status}`);
+    if (!r.ok && j && j.erro) throw new Error(j.erro);
+    if (!r.ok || !j) throw caiu(SEM_RESPOSTA);
     return j;
+  }
+  /* 1.158.0: o que não carregou. A tela diz o porquê, com o Tentar de novo embaixo; quando a conexão volta, tudo o que faltou
+     por ela é lido sozinho (o religar, na próxima leitura do estado que dá certo) */
+  const FALTOU = {};  // {o que: o erro}
+  const LER = { abertura: () => carregar(), conversa: () => carregarConversa(), conversas: () => carregarLista(), agora: () => { carregarAgora(); if (FALTOU.casa) carregarCasa(); },
+    casa: () => carregarCasa(), relatorio: () => carregarRelatorio(true), rondas: () => carregarRondas(), escolha: () => (S.ch.rondas ? lerEscolhaRondas() : veio('escolha')),
+    dados: () => carregarDados(), memoria: () => carregarLembrancas() };
+  const veio = k => { delete FALTOU[k]; };
+  const porque = k => esc(FALTOU[k].message.replace(/ Tente de novo\.$/, ''));  // o botão já diz
+  const tentar = k => `<button class="btn out" data-a="de-novo" data-v="${k}">${ic('refresh', 'ic-s')}Tentar de novo</button>`;
+  const deNovo = (k, antes = '') => `<p class="lead">${antes}${porque(k)}</p><div class="dados-acoes">${tentar(k)}</div>`;
+  const cardDeNovo = (k, antes) => `<section class="card">${deNovo(k, antes)}</section>`;
+  function religar() {
+    Object.keys(FALTOU).filter(k => FALTOU[k].caiu && !FALTOU[k].lendo && !(k === 'conversa' && S.ch.enviando)).forEach(k => { FALTOU[k].lendo = true; LER[k](); });
   }
   function toast(t) {
     const el = $('#toast');
@@ -742,10 +762,10 @@
   function carregarRelatorio(forcar) {
     const qs = relatorioQuery();
     if (!forcar && S.rel.qs === qs && (S.rel.dados || S.rel.lendo)) return;
-    S.rel.qs = qs; S.rel.lendo = true; S.rel.erro = '';
+    S.rel.qs = qs; S.rel.lendo = true; veio('relatorio');
     if (S.tela === 'relatorio') render();
     api.relatorio(qs).then(r => { if (S.rel.qs === qs) { S.rel.dados = r; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } })
-      .catch(err => { if (S.rel.qs === qs) { S.rel.erro = err.message; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } });
+      .catch(err => { if (S.rel.qs === qs) { FALTOU.relatorio = err; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } });
   }
   /* 1.127.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): os gráficos da casa também no Relatório (e no PDF),
      os mesmos dos Gráficos (a mesma leitura, api/casa/graficos, guardada 10 minutos), os cinco, depois do Por pessoa; são os
@@ -765,7 +785,7 @@
       <a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a>
     </div></section>`;
     let corpo = '';
-    if (S.rel.erro) corpo = `<section class="card"><p class="vazio">${esc(S.rel.erro)}</p></section>`;
+    if (FALTOU.relatorio) corpo = cardDeNovo('relatorio');
     // 1.111.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): o esqueleto só na primeira vez; ao
     // filtrar, o relatório de antes fica, apagado (.lendo), até o novo chegar
     else if (!d) corpo = '<section class="card"><p class="sr-only">Montando relatório das rondas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div></section>';
@@ -798,7 +818,7 @@
           <div class="rel-kpi"><span class="rel-kpi-ic">${ic('casa', 'ic-s')}</span><span>Cômodos</span><b>${r.comodos}</b><small>checados no período</small></div>
         </div></section>
         ${d.atrasadas.length ? `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} dias</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>` : ''}
-        ${graf ? `<div class="ag-grade" id="rel-graficos">${graf}</div>` : ''}
+        ${graf ? `<div class="ag-grade" id="rel-graficos">${graf}</div>` : ''}${casaErro()}
         ${!relHist() ? '' : d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
         <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
       // cada bloco do relatório de antes (o cabeçalho, os cartões e a marca, filhos do #app) com o .lendo e o aria-busy
@@ -812,13 +832,13 @@
      ela, a primeira linha do Mais. No alto, Hoje nos apps (a ferramenta agora de cada app); depois as listas ligadas do Quadro,
      as mesmas da Tela cheia (o Tempo, a energia, o Placar e as listas de sensores). Lê de novo a cada 30 s. */
   const AGORA_MS = 30000;
-  let agoraLendo = false;
+  let agoraLendo = false, agTentou = 0;
   function carregarAgora(novo) {
     if (agoraLendo) return;
-    agoraLendo = true;
-    fetch('api/agora' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' }).then(ok)
-      .then(r => { S.ag = r; S.agEm = Date.now(); })
-      .catch(err => { S.ag = S.ag || { paginas: [], apps: [], em_dia: [] }; S.agEm = Date.now(); toast(err.message); })
+    agoraLendo = true; agTentou = Date.now();
+    pedir('agora' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' })
+      .then(r => { S.ag = r; S.agEm = Date.now(); veio('agora'); })
+      .catch(err => { if (S.ag && !FALTOU.agora) toast(err.message); FALTOU.agora = err; })  // 1.158.0: com os de antes na tela, avisa uma vez
       .finally(() => { agoraLendo = false; if (naAgora()) render(); });
   }
   const naAgora = () => !!S.e && (S.tela === 'agora' || (!S.tela && !iaOn(S.e)));
@@ -1065,11 +1085,12 @@
   function carregarCasa(novo) {
     if (casaLendo) return;
     casaLendo = true;
-    fetch('api/casa/graficos' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' }).then(ok)
-      .then(r => { S.casaG = r.graficos || []; S.casaEm = Date.now(); })
-      .catch(() => { S.casaG = S.casaG || []; S.casaEm = Date.now(); })
+    pedir('casa/graficos' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' })
+      .then(r => { S.casaG = r.graficos || []; S.casaEm = Date.now(); veio('casa'); })
+      .catch(err => { S.casaG = S.casaG || []; S.casaEm = Date.now(); FALTOU.casa = err; })
       .finally(() => { casaLendo = false; if (naAgora() || S.tela === 'relatorio') render(); });
   }
+  const casaErro = () => (FALTOU.casa && !(S.casaG || []).length ? cardDeNovo('casa', 'Não consegui ler os gráficos da casa. ') : '');
   const CASA_IC = { saude_da_casa: 'activity', carga_por_pessoa: 'users', o_que_piorou: 'trending-up', orcamento_realizado: 'wallet', acaba_14_dias: 'hourglass' };
   const cgFrase = g => (g.frase ? `<p class="cg-frase s-${esc(g.sinal || 'neutro')}"><i aria-hidden="true"></i><span>${esc(g.frase)}</span></p>` : '');
   const cgBarra = (n, max, cls = '') => `<span class="cg-bar${cls ? ` ${cls}` : ''}" aria-hidden="true"><i style="width:${max > 0 ? Math.max(n > 0 ? 3 : 0, Math.round((n / max) * 100)) : 0}%"></i></span>`;
@@ -1171,7 +1192,7 @@
     return ordenarCartoes(rows, G.ordem);
   }
   function telaAgora(e, inicio) {
-    if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm) carregarAgora();
+    if (S.ag === undefined) { S.ag = null; carregarAgora(); } else if (!agoraLendo && !S.agEm && !FALTOU.agora) carregarAgora();
     if (S.casaG === undefined && e.apps.length) { S.casaG = null; carregarCasa(); }  // 1.124.0
     const A = S.ag;
     const topo = inicio ? `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Gráficos')}</h1></div>
@@ -1179,17 +1200,18 @@
       // 1.97.4 (o dono, com o print dos Gráficos no computador: "pq o gráfico mostra o mais, se ele não veio da sessão mais?"):
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
-    if (!A) return `${topo}<p class="vazio">Abrindo…</p>`;
+    const falta = !A && !!FALTOU.agora;  // 1.158.0: não carregou: o porquê no alto e, embaixo, o que veio (o Uso da IA, os da casa)
+    if (!A && !falta) return `${topo}<p class="vazio">Abrindo…</p>`;
     // 1.76.0: os da CronologIA só na Tela cheia; 1.140.0: na Ordem dos cartões, sem os escondidos
-    const rows = cartoesGraficos(e, A), cards = rows.filter(r => r.html && !r.off).map(r => r.html()).join('');
+    const rows = cartoesGraficos(e, A || { paginas: [], apps: [], em_dia: [] }), cards = rows.filter(r => r.html && !r.off).map(r => r.html()).join('');
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
-    return `${topo}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
+    return `${topo}${falta ? cardDeNovo('agora') : ''}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : falta ? '' : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
-      ${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}
+      ${falta ? '' : casaErro()}${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}
       ${rows.length ? `<button type="button" class="ordem-fim" data-a="gr-ordem-abrir">${ic('sliders-horizontal')}Ordem dos cartões</button>` : ''}`;
   }
   setInterval(() => {
-    if (naAgora() && !document.hidden && Date.now() - (S.agEm || 0) >= AGORA_MS) carregarAgora();
+    if (naAgora() && !document.hidden && Date.now() - agTentou >= AGORA_MS) carregarAgora();
     if (naAgora() && !document.hidden && S.casaEm && Date.now() - S.casaEm >= CASA_MS) carregarCasa();  // 1.124.0
   }, 5000);
   /* 1.79.0 (o dono, nos Gráficos: "veja o espaço vazio do lado do energia agora, ali embaixo caberia ainda mais algum card…
@@ -1251,7 +1273,7 @@
   // 1.29.0: Configurações › Dados, na ordem da família: Exportar › Backup na pasta share › Importar › Versões anteriores ›
   // Onde ficam os dados › Começar do zero. O arquivo leva tudo (o token, a chave secreta e as conversas).
   function carregarDados() {
-    return fetch('api/dados', { cache: 'no-store' }).then(ok).then(r => { S.dados = r; render(); }).catch(err => { S.dados = { backups: [], versoes: [] }; toast(err.message); render(); });
+    return pedir('dados').then(r => { S.dados = r; veio('dados'); render(); }).catch(err => { S.dados = S.dados || { backups: [], versoes: [] }; FALTOU.dados = err; render(); });
   }
   const tamanho = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   // a confirmação fica no lugar do botão: Cancelar e o botão que faz, lado a lado
@@ -1328,8 +1350,8 @@
       // 1.140.2 (o dono: «E em todos os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o
       // mesmo do resolvia»): o Voltar sempre à vista; na ordem de sempre, apagado
     }
-    if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : `<p class="vazio">Nenhum backup. ${(e.dados || {}).nao_abriu ? 'Importe um arquivo em Mais › Configurações › Dados' : 'Toque em Criar backup'}.</p>`) };
-    if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>') };
+    if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (FALTOU.dados ? deNovo('dados') : d.backups.length ? listaZips('backup', d.backups) : `<p class="vazio">Nenhum backup. ${(e.dados || {}).nao_abriu ? 'Importe um arquivo em Mais › Configurações › Dados' : 'Toque em Criar backup'}.</p>`) };
+    if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (FALTOU.dados ? deNovo('dados') : d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>') };
     return null;
   }
   /* 1.60.0 (o dono: "vale para todos os apps, se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo
@@ -1686,7 +1708,7 @@
      nos outros apps, com o prazo num quadro embaixo: 15, 30, 45 ou Outro) e as últimas rondas */
   const RONDA_DIAS = [15, 30, 45];
   function carregarRondas() {
-    return api.rondas().then(r => { S.rondas = r.rondas || []; S.avisoPessoas = r.aviso || null; guardarRondas(r); render(); }).catch(err => { S.rondas = []; toast(err.message); render(); });
+    return api.rondas().then(r => { S.rondas = r.rondas || []; S.avisoPessoas = r.aviso || null; guardarRondas(r); veio('rondas'); render(); }).catch(err => { S.rondas = S.rondas || []; FALTOU.rondas = err; if (S.rondas.length) toast(err.message); render(); });
   }
   // 1.21.0: o aviso no celular, como nos outros apps: o Horário (de meia em meia hora, sem AM/PM), o Quem recebe (um
   // botão por pessoa da casa; o app olha para a pessoa, nunca para um aparelho) e o Testar no meu celular
@@ -1712,7 +1734,7 @@
   // 1.28.0 (o dono: "deve ficar dentro das opções, nas seções de integrações, chamando de Memória da IA"): o cartão em
   // Configurações › Integrações, depois do IA: o que a casa pediu para a IA lembrar, em toda conversa e em todos os apps
   function carregarLembrancas() {
-    return fetch('api/lembrancas', { cache: 'no-store' }).then(ok).then(r => { S.lembrancas = r.lembrancas || []; render(); }).catch(err => { S.lembrancas = []; toast(err.message); render(); });
+    return pedir('lembrancas').then(r => { S.lembrancas = r.lembrancas || []; veio('memoria'); render(); }).catch(err => { S.lembrancas = S.lembrancas || []; FALTOU.memoria = err; render(); });
   }
   function cardMemoria() {
     if (!S.lembrancas && !S.lembPedidas) { S.lembPedidas = true; carregarLembrancas(); }
@@ -1723,7 +1745,7 @@
         <div class="campo">${rotulo('lembrar-texto', 'nova', 'O que lembrar')}
           <textarea id="lembrar-texto" class="inp" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></div>
         <div class="dados-acoes mem-acoes"><button class="btn nova" data-a="lembrar-nova">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
-        ${L && L.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
+        ${FALTOU.memoria && !(L || []).length ? deNovo('memoria') : ''}${L && L.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
         ${L && L.length ? `<ul class="lembrancas">${L.map(x => `<li${bqAttr('mem', x.texto, x.app || '', x.quem || '')}><span>${esc(x.texto)}<small>${esc([dataCurta(x.em), x.app, x.quem].filter(Boolean).join(' · '))}</small></span>
           <button class="bt-icone" data-a="lembrar-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>` : ''}</section>`;
   }
@@ -1731,7 +1753,7 @@
      quais etapas prontas entram, a ordem e a pergunta de cada uma. O modo avançado (uma chave na tela Rondas) deixa escrever o
      que a IA lê em cada etapa e criar etapas livres, com qualquer leitura dos apps ligados. */
   function carregarEditor() {
-    return fetch('api/rondas/editor', { cache: 'no-store' }).then(ok).then(r => { S.editor = r; render(); }).catch(err => { toast(err.message); render(); });
+    return pedir('rondas/editor').then(r => { S.editor = r; render(); }).catch(err => { toast(err.message); render(); });
   }
   function abrirEditor(id) {
     const r = id && S.editor ? S.editor.rondas.find(x => x.id === id) : null;
@@ -1831,6 +1853,7 @@
     };
     const H = R.historico || [];
     const cartoes = !L ? '<section class="card"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:88%"></div></div></section>'
+      : !L.length && FALTOU.rondas ? cardDeNovo('rondas', 'Não consegui abrir as rondas. ')
       : !L.length ? '<section class="card"><p class="vazio">Nenhuma ronda disponível: ligue o CorrerIA nos apps.</p></section>'
       : L.map(r => `<section class="card ronda-card" id="ronda-${esc(r.id)}"${bqAttr('rondas', r.nome, r.resumo || '', r.etapas.map(x => `${x.grupo} ${x.titulo || ''}`).join(' '))}>${cab('ronda', esc(r.nome))}
           ${r.resumo ? `<p class="lead">${esc(r.resumo)}</p>` : ''}
@@ -2277,7 +2300,7 @@
     qdEspera = setTimeout(async () => {
       try {
         const pot = S.qd && S.qd.pronta && S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo' && !FIXOS_CR.includes(S.qd.pronta);
-        const r = await fetch('api/quadro/sensores?q=' + encodeURIComponent(q || '') + (pot ? '&tipo=potencia' : ''), { cache: 'no-store' }).then(ok);
+        const r = await pedir('quadro/sensores?q=' + encodeURIComponent(q || '') + (pot ? '&tipo=potencia' : ''));
         if (!S.qd || (S.qdBusca || '') !== (q || '')) return;
         S.qdAchados = r.sensores || [];
         if (r.automatico) S.qdAuto = r.automatico;
@@ -2321,7 +2344,7 @@
   async function pedirQuadro() {
     if (!S.cheia) return;
     try {
-      const r = await fetch('api/quadro', { cache: 'no-store' }).then(ok);
+      const r = await pedir('quadro');
       QD.ligado = !!r.ligado; QD.paginas = r.ligado ? r.paginas || [] : [];
       const seg = Object.fromEntries(BLOCOS_IDS.map(b => [b, (r.trocas || {})[b] || 60]));
       if (BLOCOS_IDS.some(b => seg[b] !== QD.seg[b])) { QD.seg = seg; armarQuadro(); }
@@ -2492,6 +2515,7 @@
     const semIA = e.ia_on === false;  // 1.50.0: a IA desligada: a Conversa só mostra o que já houve, sem a caixa
     if (M === null) corpo = '<p class="vazio">Abrindo…</p>';
     else if (semIA && !M.length) corpo = '';
+    else if (!M.length && !c.enviando && FALTOU.conversa) corpo = cardDeNovo('conversa');
     else if (!M.length && !c.enviando) {
       if (!e.apps.length) corpo = `<div class="ch-vazio"><p>Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.</p><button class="btn out" data-a="opcoes">${ic('gear', 'ic-s')}Configurações</button></div>`;
       else {
@@ -3282,7 +3306,7 @@
     return !(YT.pos && YT.pos.n && YT.pos.i >= YT.pos.n - 1);
   }
   async function ytCarregar() {
-    try { YT.dados = await fetch('api/youtube', { cache: 'no-store' }).then(ok); } catch (err) { YT.msg = err.message; }
+    try { YT.dados = await pedir('youtube'); } catch (err) { YT.msg = err.message; }
     if (YT.aberto && ytChrome() && !YT.nv) nvAbrir();
     ytDesenhar();
   }
@@ -3327,7 +3351,7 @@
     Object.assign(YT, { buscando: true, msg: '', res: null });
     ytDesenhar();
     try {
-      YT.res = (await fetch('api/youtube/buscar?q=' + encodeURIComponent(t), { cache: 'no-store' }).then(ok)).resultados || [];
+      YT.res = (await pedir('youtube/buscar?q=' + encodeURIComponent(t))).resultados || [];
       if (!YT.res.length) YT.msg = 'Nada com esse nome no YouTube.';
     } catch (err) { YT.msg = err.message; }
     YT.buscando = false;
@@ -3379,7 +3403,7 @@
         if (r.erro) throw new Error(r.erro);
         if (Date.now() - nv.desde > 150000) throw new Error('O Chrome virtual não respondeu.');
         await espera(1500);
-        r = await fetch('api/chrome', { cache: 'no-store' }).then(ok);
+        r = await pedir('chrome');
       }
       if (vale()) { YT.nv = { fase: 'pronto', tela: 'chrome/?embed=1' }; nvMexer(); }  // 1.136.0: o embed tira a barra do neko e o painel do lado
     } catch (err) { if (vale()) YT.nv = { fase: 'erro', msg: err.message }; }
@@ -3401,7 +3425,7 @@
     const min = (S.e && S.e.chrome && S.e.chrome.minutos) || 20, vale = () => YT.aberto && ytChrome() && YT.nv && YT.nv.fase === 'pronto';
     if (!vale() || Date.now() - nvMexeu < min * 60000) return;
     let r;
-    try { r = await fetch('api/chrome?tocando=1', { cache: 'no-store' }).then(ok); } catch (err) { return; }
+    try { r = await pedir('chrome?tocando=1'); } catch (err) { return; }
     if (r.tocando) return nvMexer();
     if (!vale()) return;
     YT.modo = 'embutido';
@@ -3422,7 +3446,7 @@
   async function ytPedido() {
     if (!S.cheia || !ytPode(S.e) || document.hidden) return;
     let r;
-    try { r = await fetch('api/youtube/pedido', { cache: 'no-store' }).then(ok); } catch (err) { return; }
+    try { r = await pedir('youtube/pedido'); } catch (err) { return; }
     const novo = (YT.visto === null || r.n !== YT.visto) && !!(r.video || r.abrir);
     YT.visto = r.n;
     if (!novo || !S.cheia) return;
@@ -3603,7 +3627,7 @@
       if (pcm.length < TAXA * 0.4) { c.fala = ''; render(); return toast('Não ouvi nada. Toque no microfone e fale.'); }
       c.fala = 'entendendo'; render();
       try {
-        const r = await fetch('api/fala', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm.buffer }).then(ok);
+        const r = await pedir('fala', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm.buffer });
         if (c.fala !== 'entendendo') return;  // saiu da conversa enquanto entendia
         c.fala = '';
         if (r && r.texto) return enviarConversa(r.texto);
@@ -3653,7 +3677,7 @@
       if (!achadas.length) return '<p class="vazio">Nenhuma conversa com isso.</p>';
     }
     const L = achadas || S.ch.lista;
-    return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length ? '<p class="vazio">Nenhuma conversa.</p>'
+    return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length && FALTOU.conversas ? cardDeNovo('conversas') : !L.length ? '<p class="vazio">Nenhuma conversa.</p>'
       : `<ul class="conv-lista">${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
           <b>${esc(x.titulo)}</b>${x.trecho ? `<i class="conv-trecho">${esc(x.trecho)}</i>` : ''}<span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
           <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
@@ -3681,7 +3705,7 @@
     const q = semAcento(buscaTxt('conv'));
     if (!q) { S.convAchadas = null; pintarConversas(); return; }
     convTimer = setTimeout(() => {
-      fetch('api/conversas?q=' + encodeURIComponent(q), { cache: 'no-store' }).then(ok)
+      pedir('conversas?q=' + encodeURIComponent(q))
         .then(r => { if (semAcento(buscaTxt('conv')) === q) { S.convAchadas = { q, lista: r.conversas || [] }; pintarConversas(); } })
         .catch(err => toast(err.message));
     }, 250);
@@ -3736,6 +3760,7 @@
     if (q && !achadas.length) return '<p class="side-vazio">Nenhuma conversa com isso.</p>';
     const L = achadas || S.ch.lista;
     if (L === undefined) return '<p class="side-vazio">Carregando…</p>';
+    if (!L.length && FALTOU.conversas) return `<p class="side-vazio">${porque('conversas')}</p>${tentar('conversas')}`;
     if (!L.length) return '<p class="side-vazio">Nenhuma conversa.</p>';
     const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}" data-caminho="/conversa/${esc(encodeURIComponent(x.id))}"${on ? ' aria-current="page"' : ''}>
           <span class="sl-nome">${esc(x.titulo)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
@@ -3751,8 +3776,8 @@
   function carregarLista() {
     carregandoLista = true;
     const pinta = () => { carregandoLista = false; if (S.tela === 'conversas' || lateral()) render(); };
-    return api.conversas().then(r => { S.ch.lista = r.conversas || []; pinta(); })
-      .catch(err => { S.ch.lista = S.ch.lista || []; toast(err.message); pinta(); });
+    return api.conversas().then(r => { S.ch.lista = r.conversas || []; veio('conversas'); pinta(); })
+      .catch(err => { S.ch.lista = S.ch.lista || []; FALTOU.conversas = err; if (S.ch.lista.length) toast(err.message); pinta(); });
   }
 
   /* ---------- Tirar foto: a câmera aqui dentro, como nos outros apps (em http não abre: dá para escolher a foto) */
@@ -4026,8 +4051,8 @@
     if (!S.tela) S.rondaDaConversa = false;
   });
   function carregarConversa() {
-    return api.conversa().then(r => { S.ch.msgs = r.mensagens || []; S.ch.pessoa = r.pessoa || ''; S.ch.ola = r.ola || ''; S.ch.conversa = r.conversa || null; S.ch.ronda = (r.ronda && r.ronda.ativa) || null; S.ch.rondaFeitos = (r.ronda && r.ronda.feitos) || []; render(); })
-      .catch(err => { S.ch.msgs = []; toast(err.message); render(); });
+    return api.conversa().then(r => { veio('conversa'); S.ch.msgs = r.mensagens || []; S.ch.pessoa = r.pessoa || ''; S.ch.ola = r.ola || ''; S.ch.conversa = r.conversa || null; S.ch.ronda = (r.ronda && r.ronda.ativa) || null; S.ch.rondaFeitos = (r.ronda && r.ronda.feitos) || []; render(); })
+      .catch(err => { S.ch.msgs = S.ch.msgs || []; FALTOU.conversa = err; if (S.ch.msgs.length) toast(err.message); render(); });
   }
   /* ---------- Rondas (1.18.0): um roteiro fixo pelos apps, uma etapa de cada vez, dentro da Conversa. O botão no alto
      abre a escolha (a ronda e o cômodo); em andamento, a faixa em cima da caixa diz a etapa e tem Voltar, Próxima e Sair.
@@ -4056,14 +4081,15 @@
     S.rondaDoLado = de === 'lado';
     abrirTela('ronda-escolha');
     Object.assign(c, { rondas: { aberto: true, lista: null, livre: '' }, rapidas: false, editando: null, menu: false });
+    veio('escolha');
     render();
     await lerEscolhaRondas();
   }
   // 1.57.0: a lista das rondas (e os apps ligados que não responderam agora); o Tentar de novo lê outra vez
   async function lerEscolhaRondas() {
     const c = S.ch;
-    try { const r = await api.rondas(); if (c.rondas) { c.rondas.lista = r.rondas || []; c.rondas.mudos = r.sem_resposta || []; guardarRondas(r); } }
-    catch (err) { c.rondas = null; toast(err.message); }
+    try { const r = await api.rondas(); veio('escolha'); if (c.rondas) { c.rondas.lista = r.rondas || []; c.rondas.mudos = r.sem_resposta || []; guardarRondas(r); } }
+    catch (err) { if (c.rondas) { c.rondas.lista = []; FALTOU.escolha = err; } }  // 1.158.0: a tela ficava vazia, só com o título
     render();
   }
   async function rondaPasso(corpo) {
@@ -4107,6 +4133,7 @@
   function blocoRondas(tela) {
     const R = S.ch.rondas, E = (S.e && S.e.rondas) || {};
     if (!R.lista) return `<section class="card"><p class="vazio">Carregando…</p></section>`;
+    if (FALTOU.escolha) return cardDeNovo('escolha', 'Não consegui abrir as rondas. ');
     if (!R.lista.length) return `<section class="card"><p class="vazio">Nenhuma ronda disponível: ligue o CorrerIA no ResolvIA, no InventarIA ou no EconomIA.</p></section>`;
     // 1.32.0: cada ronda com as últimas vezes, o prazo e os atrasados dela. Verde é o que está em dia: feito hoje ou, com o
     // aviso ligado, dentro do prazo (1.31.5: feito há 2 dias num prazo de 30)
@@ -4214,7 +4241,7 @@
     S.ch.passo = '';
     if (!liga) return;
     relogioPasso = setInterval(() => {
-      fetch('api/conversa/passo', { cache: 'no-store', priority: 'low' }).then(ok).then(r => {
+      pedir('conversa/passo', { cache: 'no-store', priority: 'low' }).then(r => {
         if (!S.ch.enviando) return;
         S.ch.passo = r.passo || '';
         const e = $('#ch-passo');
@@ -4273,17 +4300,20 @@
     try {
       const e = await api.get();
       const mudou = !S.e || assinatura(e) !== assinatura(S.e);
-      S.e = e;
+      S.e = e; veio('abertura');
       if (mudou) render();
+      religar();
     } catch (err) {
-      if (!S.e) $('#app').innerHTML = `<p class="boot">Não consegui abrir o CorrerIA. ${esc(err.message)}</p>`;
+      if (S.e) return;
+      FALTOU.abertura = err;
+      $('#app').innerHTML = `<div class="boot">${deNovo('abertura', err.message === SEM_RESPOSTA ? '' : 'Não consegui abrir o CorrerIA. ')}</div>`;
     }
   }
   async function acao(rota, corpo, msg) {
     try {
       const r = await api.post(rota, corpo);
       if (r && r.versao) S.e = r;
-      if (rota === 'config') S.agEm = 0;  // 1.53.0: o Agora lê de novo assim que se volta a ele (o servidor também limpa o dele)
+      if (rota === 'config') { S.agEm = 0; veio('agora'); }  // 1.53.0: o Agora lê de novo assim que se volta a ele (o servidor também limpa o dele)
       if (msg) toast(msg);
       render();
       return r;
@@ -4720,7 +4750,7 @@
       await acao('notebook/esquecer', {}, 'Cliente apagado');
     } else if (a === 'nb-lista') {
       el.disabled = true;
-      try { S.nbLista = (await (await fetch('api/notebook/notebooks', { cache: 'no-store' }).then(ok))).notebooks; } catch (err) { toast(err.message); }
+      try { S.nbLista = (await pedir('notebook/notebooks')).notebooks; } catch (err) { toast(err.message); }
       el.disabled = false;
       render();
     } else if (a === 'nb-escolher') {
@@ -4846,11 +4876,11 @@
         'dados-zerar': ['dados/zerar', { confirmar: true }, 'Começou do zero'] }[a];
       el.disabled = true;
       try {
-        S.dados = await api.post(pedido[0], pedido[1]);
+        S.dados = await api.post(pedido[0], pedido[1]); veio('dados');
         S.confirma = ''; S.importar = null;
         if (a === 'dados-restaurar') S.janela = null;
         if (a !== 'dados-backup') {  // os dados são outros: a tela busca tudo de novo
-          Object.assign(S.ch, { lista: null, ronda: null, rondas: null });
+          Object.assign(S.ch, { lista: undefined, ronda: null, rondas: null });
           carregarConversa();
           S.lembrancas = null; S.lembPedidas = false; S.rondas = null; S.editor = null; S.ed = null; S.rondasPedidas = false; S.editorPedido = false;
           await carregar();
@@ -4862,7 +4892,7 @@
       const campo = $('#lembrar-texto');
       try {
         const r = await api.post('lembrancas', a === 'lembrar-nova' ? { acao: 'nova', texto: campo ? campo.value : '' } : { acao: 'apagar', id: el.dataset.v });
-        S.lembrancas = r.lembrancas || [];
+        S.lembrancas = r.lembrancas || []; veio('memoria');
         toast(a === 'lembrar-nova' ? 'A IA vai lembrar' : 'Apagado da memória');
         render();
       } catch (err) { toast(err.message); }
@@ -4877,7 +4907,7 @@
     } else if (a === 'quadros-ligar') {  // 1.60.0: os Quadros ligam e desligam
       const on = !!S.e.quadro.usar;
       await acao('config', { quadros_on: !on }, on ? 'Quadros desligados' : 'Quadros ligados');
-      S.agEm = 0;
+      S.agEm = 0; veio('agora');
     } else if (a === 'tela-agora') {
       abrirTela('agora');
     } else if (a === 'opcoes' || a === 'sobre' || a === 'mais') {
@@ -4914,6 +4944,13 @@
       enviarConversa(el.dataset.v);
     } else if (a === 'rondas') {
       abrirRondas();
+    } else if (a === 'de-novo') {  // 1.158.0: o Tentar de novo do que não carregou
+      const k = el.dataset.v;
+      veio(k);
+      if (k === 'abertura') $('#app').innerHTML = '<p class="boot">Abrindo…</p>';
+      if (k === 'escolha' && S.ch.rondas) S.ch.rondas.lista = null;
+      render();
+      LER[k]();
     } else if (a === 'rondas-de-novo') {
       if (S.ch.rondas) { S.ch.rondas.lista = null; render(); lerEscolhaRondas(); }
     } else if (a === 'ronda-ir') {
@@ -5255,6 +5292,7 @@
 
   if (history.state && (history.state.tela || history.state.painel)) history.replaceState(null, '');  // recarregou: começa na conversa
   carregar().then(carregarConversa);
+  window.addEventListener('online', () => carregar());  // 1.158.0: a rede do aparelho voltou: a tela também
   // as mensagens novas aparecem sozinhas (sem atrapalhar quem está digitando); com o conector ligado, a cada
   // 4 segundos, para o pedido de conexão aparecer logo
   let ultimaCarga = Date.now();
@@ -5264,7 +5302,9 @@
     // 1.109.1: o Procurar vazio não segura (o clique numa aba põe o foco nele no computador, 1.108.0, e o pedido de conexão
     // não aparecia); o render devolve o foco a ele (voltarFoco, pelo id)
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.readOnly && !(a.matches('[data-busca]') && !a.value)) return;
-    if (!(S.e && S.e.mcp && S.e.mcp.ligado) && Date.now() - ultimaCarga < 9500) return;
+    // 1.158.0: também a cada 4 segundos enquanto falta algo pela conexão (o app reiniciando, a rede que caiu)
+    const logo = !S.e || (S.e.mcp && S.e.mcp.ligado) || Object.values(FALTOU).some(x => x.caiu);
+    if (!logo && Date.now() - ultimaCarga < 9500) return;
     ultimaCarga = Date.now();
     carregar();
   }, 4000);

@@ -2347,9 +2347,17 @@ class TestCasosRaros(Base):
     def test_desconectar_o_que_nao_existe_e_erro_inesperado(self):
         st, r = pedir(self.url + "/api/mcp/desconectar", "POST", {"id": "x-nada"})
         self.assertEqual(st, 400)
-        with mock.patch.object(S, "ler_conversas", side_effect=RuntimeError("pane")), mock.patch.object(S, "log"):
+        # 1.158.0: a tela diz o que fazer, na leitura também (o servidor não respondia nada e a tela achava que era a rede); o
+        # texto do programa vai para o Registro
+        frase = {"erro": "Não consegui fazer isso agora. Tente de novo."}
+        pane = RuntimeError("list index out of range")
+        with mock.patch.object(S, "ler_conversas", side_effect=pane), mock.patch.object(S, "dados_estado", side_effect=pane), mock.patch.object(S, "log") as log:
             st, r = pedir(self.url + "/api/registro/limpar", "POST", {})
-        self.assertEqual((st, json.loads(r)), (500, {"erro": "pane"}))
+            self.assertEqual((st, json.loads(r)), (500, frase))
+            st, r = pedir(self.url + "/api/dados")
+        self.assertEqual((st, json.loads(r)), (500, frase))
+        self.assertEqual([c.args[:2] for c in log.call_args_list], [("Erro", "/api/registro/limpar"), ("Erro", "/api/dados")])
+        self.assertIn("list index out of range", str(log.call_args_list))
 
     def test_mcp_ligado_so_aceita_post(self):
         self.assertEqual(pedir(self.url_hook + "/mcp", "DELETE")[0], 404, "desligado: nem existe")

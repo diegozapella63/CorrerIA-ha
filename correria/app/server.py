@@ -5666,6 +5666,10 @@ def _ronda_etapa(r, chave_ia, hist, pessoa, canal, cliente):
 _gzip = lru_cache(maxsize=64)(lambda corpo: gzip.compress(corpo, compresslevel=6))
 
 
+# 1.158.0 (a revisão final): num erro que ninguém previu, a tela diz o que fazer; o texto do programa (em inglês) fica no Registro
+ERRO_TXT = "Não consegui fazer isso agora. Tente de novo."
+
+
 class Tela(BaseHTTPRequestHandler):
     server_version = "CorrerIA/" + VERSAO
     timeout = 15
@@ -5847,6 +5851,17 @@ class Tela(BaseHTTPRequestHandler):
 
     def do_GET(self):
         p = self.caminho()
+        if not p.startswith("/api/"):
+            return self.ler(p)
+        try:
+            return self.ler(p)
+        except ConnectionError:  # quem pediu já foi embora
+            raise
+        except Exception as e:  # noqa: BLE001 - 1.158.0: sem resposta nenhuma, a tela achava que era a rede
+            log("Erro", p, repr(e))
+            return self.enviar(500, {"erro": ERRO_TXT})
+
+    def ler(self, p):
         if p == "/api/central/chrome/estado":
             return self.central_chrome(p)
         if p == "/api/central/gerencia/opcoes":
@@ -6108,8 +6123,8 @@ class Tela(BaseHTTPRequestHandler):
         except (ValueError, LookupError, whatsapp.ErroWhatsApp) as e:
             return self.enviar(400, {"erro": str(e)})
         except Exception as e:  # noqa: BLE001
-            log("Erro", p, e)
-            return self.enviar(500, {"erro": str(e)})
+            log("Erro", p, repr(e))
+            return self.enviar(500, {"erro": ERRO_TXT})
 
 
 class WebhookTunel(Webhook):

@@ -477,6 +477,7 @@ ul.zips .dados-conf { flex-basis: 100%; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .boot { color: var(--muted); padding: 40px 0; text-align: center; }
+.boot .dados-acoes { justify-content: center; }  /* 1.158.0: o Tentar de novo da abertura, no meio */
 
 /* Conversas: a lista das conversas com a IA (a aberta marcada) */
 .conv-lista { list-style: none; margin: 0; padding: 0; }
