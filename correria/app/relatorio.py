@@ -367,7 +367,7 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         y += 38
         for a in g["apps"]:
             cabe(20)
-            txt = f"{a['ruins']} de {a['total']} pedem atenção" if a["ruins"] else "tudo bem"
+            txt = f"{a['ruins']} de {a['total']} {'pede' if a['ruins'] == 1 else 'pedem'} atenção" if a["ruins"] else "tudo bem"
             doc.texto(M, y + 9, pdf.cortar(a["nome"], 104, 9.5, True), 9.5, True, ink)
             doc.texto(M + W, y + 9, txt, 8.5, False, muted, "direita")
             yb, y = y, y + 4.5
@@ -385,8 +385,7 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         feitas = [sum(x["valor"] for x in p["numeros"] if x["id"] == "feitas_30_dias") for p in g["pessoas"]]
         mx = max([0, *feitas])
         for p, f in zip(g["pessoas"], feitas):
-            nums = " · ".join(f"{x['valor']} {x['titulo'].lower()}" for x in p["numeros"])
-            linhas = pdf.quebrar(nums, W, 8.3)
+            linhas = pdf.quebrar(p["texto"], W, 8.3)
             cabe(16 + len(linhas) * 11)
             doc.texto(M, y + 9, pdf.cortar(p["nome"], 104, 9.5, True), 9.5, True, ink)
             if mx:

@@ -146,7 +146,10 @@ class TestGraficosDaCasaNoPdf(unittest.TestCase):
                   "a média do gasto da casa nos 3 últimos meses", "Caixa negativo"):
             self.assertIn(t, so, t)
         self.assertFalse(any("o período e a ronda" in s for s in so), "1.137.0: sem a nota dos gráficos da casa")
-        self.assertIn("A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.", " ".join(so))
+        self.assertIn("3 números pedem atenção, 2 no GerencIA.", " ".join(so))
+        for frase in ("1 de 3 pede atenção", "2 de 3 pedem atenção", "Em 30 dias: 30 feitas e 120 pontos."):  # 1.158.0
+            self.assertIn(frase, so)
+        self.assertNotIn("A casa está em", " ".join(so), "1.158.0: a nota vai no número grande")
         self.assertTrue(any(s.startswith("R$ 1.300 de R$ 950") for s in so), "o realizado contra a média")
         self.assertEqual(so.count("Atualize o InventarIA para ver os números dele."), 3, "o porquê na Saúde, no O que piorou e no O que acaba")
         self.assertEqual(cor["de 62% para 70%"], relatorio.pdf.cor_rgb("#C62828"), "o que piorou em vermelho")

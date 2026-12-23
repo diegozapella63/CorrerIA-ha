@@ -36,7 +36,7 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         ]
         ls = quadro._cotas(dados)
         self.assertTrue(ls[0]["destaque"])
-        self.assertEqual(ls[0]["valor"], "1 perto do limite")
+        self.assertEqual((ls[0]["nome"], ls[0]["valor"]), ("1 integração perto do limite", ""), "1.158.0: o título já diz integrações")
         self.assertEqual(ls[0]["tom"], "atrasado")
         # SerpApi (84%) vem primeiro e em vermelho
         self.assertEqual(ls[1]["nome"], "SerpApi · EconomIA")
@@ -48,12 +48,18 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertEqual(ls[3]["nome"], "AirLabs · CronologIA")
         # Google sem limite vai no fim sem barra
         self.assertEqual(ls[4]["nome"], "Google (Places/Routes) · EconomIA")
-        self.assertIn("15 consultas no mês", ls[4]["valor"])
+        self.assertEqual(ls[4]["valor"], "15 consultas neste mês")
+        # 1.158.0: quanto falta em frase, não «restam 95 · dia»
+        self.assertEqual([x["valor"] for x in ls[1:4]], ["210 de 250 · restam 40 neste mês", "5 de 100 · restam 95 hoje", "35 de 1.000 · restam 965 neste mês"])
+        self.assertEqual([x["cartao"]["pequeno"] for x in ls[1:]], ["Restam 40 neste mês", "Restam 95 hoje", "Restam 965 neste mês", "consultas neste mês"])
+        usou = lambda usadas, periodo: quadro._cotas([{"app": "CorrerIA", "apis": [{"nome": "X", "periodo": periodo, "usadas": usadas, "limite": 50}]}])[1]["valor"]  # noqa: E731
+        self.assertEqual([usou(49, "dia"), usou(50, "dia"), usou(50, "mes"), usou(49, "total"), usou(50, "total")],
+                         ["49 de 50 · resta 1 hoje", "50 de 50 · acabou hoje", "50 de 50 · acabou neste mês", "49 de 50 fontes · resta 1", "50 de 50 fontes · cheio"])
 
     def test_cotas_vazio_e_sem_consulta(self):
         self.assertEqual(quadro._cotas([]), [quadro._nada("Nenhuma integração com chave configurada")])
         ls = quadro._cotas([{"app": "InventarIA", "apis": [{"nome": "SerpApi", "periodo": "mes", "usadas": None, "limite": None, "restam": None}]}])
-        self.assertEqual(ls[0]["valor"], "1 integração em 1 app")
+        self.assertEqual((ls[0]["nome"], ls[0]["valor"]), ("1 integração em 1 app", ""))
         self.assertEqual(ls[1]["valor"], "Sem consulta ainda")
 
     def test_voo_contagem_rota_atraso_e_proximos(self):
@@ -112,7 +118,7 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertEqual(ls[2]["tom"], "atrasado")
 
         vazio = quadro._voo(json.dumps({"tem_chave": False, "voos": []}), agora=agora)
-        self.assertEqual(vazio, [quadro._nada("Configure a AirLabs na CronologIA")])
+        self.assertEqual(vazio, [quadro._nada("Configure a AirLabs no CronologIA")])
 
     def test_paginas_renderiza_cotas_e_voo(self):
         q = {"ligado": True, "listas": [
@@ -141,7 +147,7 @@ class TestQuadroCotasEVoo(unittest.TestCase):
         self.assertEqual(ag["cotas"]["id"], "cotas")
         self.assertEqual(ag["cotas"]["vis"], "barras")
         self.assertEqual(ag["cotas"]["estilo"], "proprio")
-        self.assertEqual(ag["cotas"]["linhas"][0]["nome"], "Integrações")
+        self.assertEqual(ag["cotas"]["linhas"][0]["nome"], "1 integração em 1 app")
         self.assertEqual(ag["cotas"]["linhas"][1]["nome"], "YouTube · CorrerIA")
 
     def test_1_150_1_o_cartao_aparece_sem_cota_e_tenta_de_novo_em_1_minuto(self):

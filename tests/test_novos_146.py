@@ -110,10 +110,10 @@ class TestQuadros146(unittest.TestCase):
             {"nome": "Chaves apps · Pesquisas (EconomIA)", "periodo": "dia", "usadas": 12, "limite": 30, "restam": 18, "real": True},
         ]}])
         self.assertEqual(ls[1]["nome"], "Gemini Notebook · CorrerIA")
-        self.assertIn("42 de 50 · restam 8 · fontes", ls[1]["valor"])
+        self.assertEqual(ls[1]["valor"], "42 de 50 fontes · restam 8")
         self.assertEqual(ls[1]["tom"], "atrasado")
         self.assertEqual(ls[2]["nome"], "Chaves apps · Pesquisas (EconomIA) · CorrerIA")
-        self.assertIn("12 de 30 · restam 18 · dia", ls[2]["valor"])
+        self.assertEqual(ls[2]["valor"], "12 de 30 · restam 18 hoje")
 
 
 if __name__ == "__main__":

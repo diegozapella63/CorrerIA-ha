@@ -1361,7 +1361,7 @@ class Tela(unittest.TestCase):
         self.pg.click('.qd-lista[data-qd="aseguir"] [data-a="qd-editar"]')
         self.pg.click('#qd-editor [data-a="qd-ver"]')
         self.pg.wait_for_selector("#qd-previa .ag-qd")
-        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-exemplo")), ("A seguir", "Exemplo. O próximo compromisso da CronologIA."))
+        self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-exemplo")), ("A seguir", "Exemplo. O próximo compromisso do CronologIA."))
         self.assertEqual(self.pg.locator("#qd-previa .ag-qd dt").first.inner_text(), "Dentista do Beto")
         self.assertEqual(self.pg.locator("#qd-previa .qp-nada").count(), 0)
         self.assertEqual(self.pg.locator("#qd-ver .campo:not(#qd-ver-previa)").count(), 0, "sem o Como mostrar, que esse quadro não tem; só o da Prévia (1.139.0)")
@@ -1377,7 +1377,7 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-editor [data-a="qd-ver"]')
         self.pg.wait_for_selector("#qd-previa .ag-qd")
         self.assertEqual((self.texto("#qd-previa .rot h2"), self.texto("#qd-previa .qp-exemplo")),
-                         ("Acontecendo agora", "Exemplo. O que está acontecendo agora, da CronologIA. Aparece só quando há algo."))
+                         ("Acontecendo agora", "Exemplo. O que está acontecendo agora, do CronologIA. Aparece só quando há algo."))
         self.assertEqual(self.pg.locator("#qd-previa .ag-qd .big dt").inner_text(), "Aula de natação da Ana")
         self.pg.wait_for_timeout(400)
         self.assertEqual(len(pedidos), n)
@@ -1488,7 +1488,7 @@ class Tela(unittest.TestCase):
         # Acontecendo agora é um quadro à parte, no bloco Centro, desligado de início; ligado aqui para o resto do teste
         ag = self.pg.locator('#qd-meio_meio .qd-lista[data-qd="agora"]')
         self.assertEqual((ag.count(), self.texto('.qd-lista[data-qd="agora"] .qd-abre b'), self.texto('.qd-lista[data-qd="agora"] .qd-abre span')),
-                         (1, "Acontecendo agora", "O que está acontecendo agora, da CronologIA. Aparece só quando há algo."))
+                         (1, "Acontecendo agora", "O que está acontecendo agora, do CronologIA. Aparece só quando há algo."))
         self.assertEqual(ag.locator(".sw").get_attribute("aria-checked"), "false")
         self.assertTrue(ag.locator(".qd-abre b svg.ic-s path").get_attribute("d").startswith("M22 12h-2.48"), "o ícone do pulso, como no painel da CronologIA")
         ag.locator(".sw").click()
@@ -3934,16 +3934,16 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.opcoes("apps")
         self.assertEqual(self.pg.eval_on_selector("#uso .uso-ult li", "e => e.textContent"), "Nenhum pedido.")
         self.assertEqual(self.texto("#uso .lead"), "Quantas vezes o app usou a IA, dia a dia.", "1.14.1: o texto dos outros apps")
-        self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 0 pedidos.")
+        self.assertEqual(self.pg.locator("#uso .uso-cap").count(), 0, "1.158.0: os números de hoje já estão no quadrinho")
         S.USO.registrar("whatsapp", 4000, 400, 3.2)
         S.USO.registrar("conversa", 800, 0, 1.0, "HTTP 429 Too Many Requests")
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
-        self.pg.wait_for_function("() => (document.querySelector('#uso .uso-cap') || {}).textContent?.startsWith('Hoje: 2 pedidos')")
+        self.pg.wait_for_function("() => (document.querySelector('#uso .uso-t b') || {}).textContent === '2'")
         tiles = [" ".join(t.split()) for t in self.pg.locator("#uso .uso-t").all_inner_texts()]
         self.assertEqual(tiles[0], "Hoje 2 1 recusado pelo limite")  # 1.153.0: sem maiúsculas
         # 0.15.0: no padrão dos outros apps: uma barra por dia que mostra o dia, os tipos em etiquetas e as Últimas chamadas recolhidas
         self.assertEqual(self.pg.locator("#uso .uso-bar").count(), 7)
-        self.assertEqual(self.texto("#uso .uso-cap"), "Hoje: 2 pedidos, 1 recusado pelo limite.")
+        self.assertEqual(self.pg.locator("#uso .uso-cap").count(), 0)
         self.pg.click("#uso .uso-bar >> nth=0")
         self.assertRegex(self.texto("#uso .uso-cap"), r"^[A-Z][a-zá]{2}, \d\d/\d\d: 0 pedidos\.$")
         self.assertEqual(self.pg.locator('#uso .uso-bar[aria-pressed="true"]').count(), 1)
@@ -5620,7 +5620,7 @@ def _casa_graficos(self):
     ids = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > .ag-casa')].map(c => c.id)")
     self.assertEqual(ids, ["cg-saude_da_casa", "cg-carga_por_pessoa", "cg-o_que_piorou", "cg-orcamento_realizado", "cg-acaba_14_dias"])
     self.assertEqual(self.texto("#cg-saude_da_casa .cg-nota b"), "62")  # 3 ruins em 8 números
-    self.assertEqual(self.texto("#cg-saude_da_casa .cg-frase"), "A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.")
+    self.assertEqual(self.texto("#cg-saude_da_casa .cg-frase"), "3 números pedem atenção, 2 no GerencIA.")  # 1.158.0: a nota só no número grande
     self.assertEqual(self.pg.get_attribute("#cg-saude_da_casa .cg-frase", "class"), "cg-frase s-neutro")  # de 60 a 79
     self.assertNotEqual(self.pg.evaluate("getComputedStyle(document.querySelector('#cg-saude_da_casa .cg-frase i')).backgroundColor"),
                      self.pg.evaluate("getComputedStyle(document.querySelector('#cg-saude_da_casa li.ruim .cg-v')).color"), "a bolinha do neutro não é a do ruim")
@@ -5631,7 +5631,9 @@ def _casa_graficos(self):
                      ("/app/abc_gerencia", "Abrir o GerencIA"))
     self.assertEqual(self.texto("#cg-carga_por_pessoa .cg-frase"), "Ana fez 83% do que foi feito em 30 dias: dá para dividir melhor.")
     self.assertEqual(self.pg.locator("#cg-carga_por_pessoa .cg-pn").all_inner_texts(), ["Ana", "Beto", "Carla", "Davi"])
-    self.assertIn("4 na fila", self.texto("#cg-carga_por_pessoa li:nth-child(3) small"))
+    self.assertEqual(self.pg.locator("#cg-carga_por_pessoa li small").all_inner_texts(),
+                     ["Em 30 dias: 30 feitas e 120 pontos.", "Em 30 dias: 6 feitas e 20 pontos.", "4 na fila e 2 em andamento.", "3 na fila."], "1.158.0")
+    self.assertEqual(self.pg.locator("#cg-saude_da_casa .cg-apps small").all_inner_texts(), ["1 de 3 pede atenção", "2 de 3 pedem atenção", "tudo bem"], "1.158.0")
     self.assertIn("62% → 70%", self.texto("#cg-o_que_piorou"))
     self.assertEqual(self.pg.get_attribute("#cg-orcamento_realizado .cg-orc li:first-child", "class"), "ruim")
     self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$\u00a01.300 de R$\u00a0950")
@@ -5660,8 +5662,7 @@ def _casa_sem_numeros(self):
     self.abrir(espera="#cg-graficos_da_casa")
     self.assertEqual(self.pg.locator(".ag-casa").count(), 1)
     self.assertEqual(self.pg.locator("#cg-graficos_da_casa .cg-vazio").all_inner_texts(),
-                     ["Atualize a CronologIA para ver os números dela.", "Atualize o GerencIA para ver os números dele.",
-                      "Atualize o InventarIA para ver os números dele.", "Atualize o OdisseIA para ver os números dele."])
+                     ["Atualize CronologIA, GerencIA, InventarIA e OdisseIA para ver os números deles."], "1.158.0: numa linha só")
     self.pg.locator("#cg-graficos_da_casa").screenshot(path=_yt_print("correria-casa-sem-numeros.png"))
     _casa_preparar(self)
     q = S.ler_config()["quadro"]
@@ -5821,7 +5822,7 @@ def _central_cartoes(self):
     self.assertEqual(self.texto("#ch-gemini .status"), f"Chave ••••{TC.GEMINI[-4:]} · funcionando")
     self.assertFalse(self.pg.eval_on_selector("#ch-gemini .ch-como", "d => d.open"), "com a chave, os passos na dobra fechada")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ch-gemini-modelo option", "os => os.map(o => o.textContent)"),
-                     ["Gemini 3.8 Flash (padrão)", "Gemini 4 Carbon (o mais capaz)"])
+                     ["3.8 Flash", "4 Carbon · o mais capaz"], "1.158.0: sem o nome da IA, que está no cartão")
     self.pg.select_option("#f-ch-gemini-modelo", "gemini-4-carbon")
     self.aviso("Modelo: Gemini 4 Carbon (o mais capaz)")
     self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-4-carbon")
@@ -5830,7 +5831,7 @@ def _central_cartoes(self):
     self.aviso("Chave do Claude funcionando")
     self.pg.wait_for_selector("#f-ch-claude-modelo")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ch-claude-modelo option", "os => os.map(o => o.textContent)"),
-                     ["Claude Opus 5.5 (padrão) · o mais capaz", "Claude Sonnet 5.5", "Claude Haiku 5.5 · o mais barato"])
+                     ["Opus 5.5 · o mais capaz", "Sonnet 5.5", "Haiku 5.5 · o mais barato"])
     # as Chaves para os apps: ligada de início, os limites e quem usou
     self.pg.wait_for_selector('#central [data-a="central-ligar"][aria-checked="true"]')
     self.pg.select_option("#f-lim-buscar", "10")

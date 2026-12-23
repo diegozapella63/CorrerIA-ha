@@ -566,7 +566,7 @@
   };
   function cardChave(e, prov) {
     const C = (e.central || {})[prov] || {}, X = CH[prov], M = C.modelos || [];
-    const ops = M.map((m, i) => `<option value="${esc(m.id)}"${m.id === C.modelo ? ' selected' : ''}>${esc(m.nome)}${i ? '' : ' (padrão)'}${CLAUDE_COMPARA[m.id] ? ` · ${CLAUDE_COMPARA[m.id]}` : ''}</option>`).join('');
+    const ops = M.map(m => `<option value="${esc(m.id)}"${m.id === C.modelo ? ' selected' : ''}>${esc(soModelo(m))}</option>`).join('');
     return `<section class="card" id="ch-${prov}">${cab(X.ic, X.nome)}<p class="lead">${X.lead}</p>
       ${C.chave ? `<div class="status">Chave ${esc(C.chave)} · funcionando</div>` : ''}
       <div class="campo">${rotulo('f-ch-' + prov, 'key', 'Chave da API')}
@@ -577,15 +577,18 @@
       <div class="dados-acoes${C.chave ? ' dois' : ''}">${C.chave ? `<button class="btn perigo" data-a="ch-apagar" data-v="${prov}">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="ch-salvar" data-v="${prov}">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
   const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'reconhecer o mesmo produto' };
-  // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara, como no Gemini, no lugar do preço por milhão de tokens
+  // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara, como no Gemini, no lugar do preço por milhão de tokens.
+  // 1.158.0: sem o nome da IA (o do cartão) nem o «(padrão)» (é o primeiro): inteiro, a caixa do celular cortava a comparação
   const CLAUDE_COMPARA = { 'claude-opus-5-5': 'o mais capaz', 'claude-haiku-5-5': 'o mais barato' };
+  const soModelo = m => [m.nome.replace(/^(Claude|Gemini) /, '').replace(/ \((.+)\)$/, ' · $1'), CLAUDE_COMPARA[m.id]].filter(Boolean).join(' · ');
+  const resta = n => (n > 0 ? `${n === 1 ? 'Resta' : 'Restam'} ${n}` : 'Acabou');
   // 1.146.0: faixa colorida de uso/cota (mesmo visual do YouTube: verde < 70%, amarelo 70–89%, vermelho >= 90% ou cheio)
   function faixaCota(rotulo, usado, limite, unidade, extra, tomForcado) {
     const u = Math.max(0, Number(usado) || 0), lim = Math.max(0, Number(limite) || 0);
     const restam = lim > 0 ? Math.max(0, lim - u) : 0;
     const pct = tomForcado === 'erro' ? 100 : (lim > 0 ? Math.min(100, Math.round((u / lim) * 100)) : 0);
     const tom = tomForcado ? ` ${tomForcado}` : (lim > 0 ? ((pct >= 90 || restam === 0) ? ' erro' : pct >= 70 ? ' aviso' : ' ok') : ' ok');
-    const dir = extra != null ? extra : (lim > 0 ? `restam ${restam}` : '');
+    const dir = extra != null ? extra : (lim > 0 ? resta(restam) : '');
     const meio = lim > 0 ? `${u} de ${lim}` : `${u}`;
     return `<div class="yt-cota${tom}">
       <div class="yt-cota-top"><span class="yt-cota-k">${esc(rotulo)}</span><b class="yt-cota-v">${esc(meio)}${unidade ? ` ${esc(unidade)}` : ''}</b>${dir ? `<span class="yt-cota-r">${esc(dir)}</span>` : ''}</div>
@@ -990,6 +993,7 @@
   const CARTAO_IC = { ...TIPO_IC, frio: 'snowflake', calor: 'sun', seco: 'droplet', vento: 'wind', auto: 'refresh', ligado: 'wind',
     temperatura: 'thermometer', umidade: 'droplet', luz: 'luz', porta: 'lock', trava: 'lock', bateria: 'battery', tocando: 'tv',
     sem_sinal: 'unlink', atualizar: 'refresh', combustivel: 'fuel', dinheiro: 'wallet', entrada: 'entra', saida: 'sai', energia: 'zap', sensor: 'gauge', voo: 'plane' };
+  const noResumo = l => (l.valor ? `<span>${esc(l.nome)}</span><b>${esc(l.valor)}</b>` : `<b>${esc(l.nome)}</b>`);  // 1.158.0: o resumo que é uma frase só (as Cotas)
   function cartoesQd(p) {
     const destaque = p.linhas.filter(l => l.destaque), resto = p.linhas.filter(l => !l.destaque);
     const letras = v => v.length + (v.match(/[mw%]/gi) || []).length / 2; // as largas (o W, o m e o %) contam por uma e meia
@@ -1001,7 +1005,7 @@
         <span class="qd-c-n">${esc(l.nome)}</span>${grande ? `<b class="qd-c-g">${esc(grande)}</b>` : ''}${c.titulo ? `<span class="qd-c-t">${esc(c.titulo)}</span>` : ''}
         ${pequeno ? `<span class="qd-c-p">${esc(pequeno)}</span>` : ''}</div>`;
     };
-    return `${destaque.map(l => `<p class="qd-c-resumo"><span>${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`).join('')}
+    return `${destaque.map(l => `<p class="qd-c-resumo">${noResumo(l)}</p>`).join('')}
       <div class="qd-cards" style="--c:${p.colunas || 2};--n:${Math.max(4, ...resto.map(l => letras(grandeDe(l))))}">${resto.map(um).join('')}</div>`;
   }
   /* 1.97.0 (o dono, aos desenhos de cada quadro: "Pode fazer de todos ficou excelente"): o desenho próprio de cada quadro
@@ -1014,7 +1018,7 @@
   // armado, em casa, nenhum); destrancado e desarmado não entram (a letra antes)
   const VIS_OK = /(^|[^\p{L}])(trancad|fechad|armad|em casa|tudo certo|nenhum)/iu;
   const visSegs = v => String(v || '').split(' · ').map(x => x.trim()).filter(Boolean);
-  const visResumo = p => p.linhas.filter(l => l.destaque).map(l => `<p class="vis-hero"><span>${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`).join('');
+  const visResumo = p => p.linhas.filter(l => l.destaque).map(l => `<p class="vis-hero">${noResumo(l)}</p>`).join('');
   const visIc = (l, p) => { const k = (l.cartao && CARTAO_IC[l.cartao.ic]) ? l.cartao.ic : p.ic; return CARTAO_IC[k] || 'gauge'; };
   const visCor = nome => { let h = 0; for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return EN_CORES[h % EN_CORES.length].fill; };
   const visIniciais = nome => String(nome).replace(/^(o|a|os|as)\s+/i, '').split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('');
@@ -1041,7 +1045,7 @@
       const ls = p.linhas.filter(l => !l.destaque), ns = ls.filter(l => num(l.n)).map(l => Math.max(l.n, num(l.ref) ? l.ref : 0)), max = ns.length ? Math.max(...ns) : 0;
       const pc = (v, t) => Math.min(100, Math.round((v / t) * 100));
       return `${visResumo(p)}<ul class="vis-bar">${ls.map((l, k) => { const sg = visSegs(l.valor), t = l.de > 0 ? l.de : max;
-        return `<li class="${l.tom || ''}"><span class="vis-b-l"><span>${esc(l.nome)}</span><b>${esc(sg[0] || '')}</b></span>${sg.length > 1 ? `<small>${esc(sg.slice(1).join(' · '))}</small>` : ''}
+        return `<li class="${l.tom || ''}"><span class="vis-b-l"><span>${esc(l.nome)}</span><b>${esc(sg[0] || '')}</b></span>${sg.length > 1 ? `<small>${esc(maiuscula(sg.slice(1).join(' · ')))}</small>` : ''}
           ${num(l.n) && t > 0 ? `<span class="vis-b-t" aria-hidden="true"><i style="--c:${l.tom === 'atrasado' ? 'var(--danger)' : EN_CORES[k % EN_CORES.length].fill};width:${Math.max(2, pc(l.n, t))}%"></i>${num(l.ref) ? `<u style="left:${pc(l.ref, t)}%"></u>` : ''}</span>` : ''}</li>`; }).join('')}</ul>`;
     },
     estado: p => {
@@ -1122,12 +1126,12 @@
   const cgLinha = (x, valor, cls = '') => `<li${cls ? ` class="${cls}"` : ''}><span class="cg-t"><b>${esc(x.titulo)}</b><small>${esc([x.nome, x.detalhe].filter(Boolean).join(' · '))}</small></span><span class="cg-v">${esc(valor)}</span></li>`;
   const CASA_CORPO = {
     saude_da_casa: g => `<div class="cg-nota s-${esc(g.sinal)}"><b>${g.nota}</b><span>de 100</span></div>
-      <ul class="cg-apps">${g.apps.map(a => `<li><span class="cg-an">${marcaNome(a.nome)}</span>${cgBarra(a.total - a.ruins, a.total, a.ruins ? '' : 'ok')}<small>${a.ruins ? `${a.ruins} de ${a.total} pedem atenção` : 'tudo bem'}</small></li>`).join('')}</ul>
+      <ul class="cg-apps">${g.apps.map(a => `<li><span class="cg-an">${marcaNome(a.nome)}</span>${cgBarra(a.total - a.ruins, a.total, a.ruins ? '' : 'ok')}<small>${a.ruins ? `${a.ruins} de ${a.total} ${a.ruins === 1 ? 'pede' : 'pedem'} atenção` : 'tudo bem'}</small></li>`).join('')}</ul>
       ${g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha(x, x.valor, 'ruim')).join('')}</ul>` : ''}`,
     carga_por_pessoa: g => {
       const feitas = p => p.numeros.filter(x => x.id === 'feitas_30_dias').reduce((s, x) => s + x.valor, 0);
       const max = Math.max(0, ...g.pessoas.map(feitas));
-      return `<ul class="cg-pessoas">${g.pessoas.map(p => `<li${p.atrasadas ? ' class="ruim"' : ''}><span class="cg-pn">${esc(p.nome)}</span>${max ? cgBarra(feitas(p), max) : ''}<small>${esc(p.numeros.map(x => `${x.valor} ${x.titulo.toLowerCase()}`).join(' · '))}</small></li>`).join('')}</ul>`;
+      return `<ul class="cg-pessoas">${g.pessoas.map(p => `<li${p.atrasadas ? ' class="ruim"' : ''}><span class="cg-pn">${esc(p.nome)}</span>${max ? cgBarra(feitas(p), max) : ''}<small>${esc(p.texto || '')}</small></li>`).join('')}</ul>`;
     },
     o_que_piorou: g => (g.linhas.length ? `<ul class="cg-lin">${g.linhas.map(x => cgLinha({ titulo: x.titulo, nome: x.nome }, `${x.antes} → ${x.agora}`, 'ruim')).join('')}</ul>` : ''),
     orcamento_realizado: g => {
@@ -1602,7 +1606,7 @@
     if (por === 'tipo') return m && m[1] === 'direta' ? (m[3] ? maiuscula(m[3]) : `Pedidos antigos sem descrição (${APP_NOME[m[2]] || m[2]})`) : TIPO_GRUPO[s.split(':')[0]] || nomeUso(s);
     if (por === 'ia') {
       const p = ia || (/:claude(:|$)/.test(s) ? 'claude' : /:gemini(:|$)/.test(s) || /^(sentido:|ferramentas:sentido$)/.test(s) ? 'gemini' : '');
-      return p === 'claude' ? 'Claude API' : p === 'gemini' ? 'Gemini API' : 'IA não anotada';
+      return p === 'claude' ? 'Claude API' : p === 'gemini' ? 'Gemini API' : 'Pedidos antigos, sem o nome da IA';
     }
     return nomeUso(s);
   }
@@ -1684,7 +1688,7 @@
       <div class="uso-cols"><div class="uso-hist"><div class="uso-ts">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
       <div class="uso-dias" aria-hidden="true">${u.dias.map(d => `<span>${nomeDia(d.dia)}</span>`).join('')}</div>
-      <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>
+      ${/* 1.158.0: só do dia escolhido: os números de hoje já estão no quadrinho */ sel.dia === hoje ? '' : `<p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${chamadas(sel.chamadas || 0)}</b>${resto(sel)}.</p>`}
       ${pedidoUso(e.uso_pedido, mil)}${custoUso(e.custo_ia, mil)}
       ${provedoresIA(e)}</div>
       <div class="uso-cons"><details class="uso-ult"${ultAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details></div></div>
@@ -1956,7 +1960,7 @@
     if (!e.painel) return '';
     const m = RECOLHER.includes(e.recolher) ? e.recolher : 3, on = !!e.cheia, yt = !!(e.youtube && e.youtube.ligado);
     return `<section class="card" id="tela-cheia">${cab('maximize', 'Tela cheia')}
-      <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>Num monitor, o painel da CronologIA fica sempre à vista, com a Conversa ao lado.</span></div>
+      <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>Num monitor, o painel do CronologIA fica sempre à vista, com a Conversa ao lado.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="cheia-ligar" role="switch" aria-checked="${on}" aria-label="Usar a Tela cheia"></button></div>
       ${/* 1.108.0 (o dono: "pode tirar esse comentário inutil"): sem a dica embaixo do Recolher */ ''}
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo" id="recolher">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
@@ -1981,7 +1985,7 @@
   function cardYouTube(e) {
     const y = e.youtube || {};
     const c = y.chave && y.cota ? y.cota : null;
-    const cota = c ? faixaCota('Usado hoje', c.usadas || 0, c.limite, 'buscas', `restam ${c.restam}`) : '';
+    const cota = c ? faixaCota('Usado hoje', c.usadas || 0, c.limite, 'buscas') : '';
     return `<section class="card" id="youtube">${cab('youtube', 'YouTube')}<p class="lead">Para procurar vídeos pelo nome na Tela cheia. Sem a chave, cole o link do vídeo.</p>
       ${y.chave ? `<div class="status">Chave ${esc(y.chave)} · funcionando</div>` : ''}
       ${cota}
@@ -2043,7 +2047,7 @@
        ou a referência padrão 50/300/600 conforme a quantidade de fontes já aceitas). */
     const nbFontes = Number(n.fontes) || 0;
     const nbLim = n.cheio_em > 0 ? n.cheio_em : (nbFontes > 300 ? 600 : nbFontes > 50 ? 300 : 50);
-    const nbCota = faixaCota('Fontes no notebook', nbFontes, nbLim, 'fontes', n.cheio ? 'cheio' : `restam ${Math.max(0, nbLim - nbFontes)}`, n.cheio ? 'erro' : '');
+    const nbCota = faixaCota('Fontes no notebook', nbFontes, nbLim, 'fontes', n.cheio || nbFontes >= nbLim ? 'Cheio' : resta(nbLim - nbFontes), n.cheio ? 'erro' : '');
     return `<div class="status">Conectado · ${esc(nb.nome)} · ${n.fontes} ${n.fontes === 1 ? 'fonte' : 'fontes'}</div>
       ${nbCota}
       ${n.cheio ? `<div class="status erro">O notebook está cheio com ${n.cheio_em} ${n.cheio_em === 1 ? 'fonte' : 'fontes'}: apague fontes antigas em notebook.google.com ou crie um notebook novo.</div>` : ''}
@@ -2130,8 +2134,8 @@
     cotas: 'gauge', voo: 'plane', atencao: 'alert', amados: 'heart' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
-  const SUB_FIXO = { aseguir: 'O próximo compromisso da CronologIA.', depois: 'O resto do dia, da CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, da CronologIA.', folha: 'A folha de agora do MemorIA.',
-    agora: 'O que está acontecendo agora, da CronologIA. Aparece só quando há algo.' };
+  const SUB_FIXO = { aseguir: 'O próximo compromisso do CronologIA.', depois: 'O resto do dia, do CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, do CronologIA.', folha: 'A folha de agora do MemorIA.',
+    agora: 'O que está acontecendo agora, do CronologIA. Aparece só quando há algo.' };
   /* 1.98.0 (o dono: "a prévia não mostra o exemplo real, igual a opção de NOVO QUADRO"): os quadros que vêm da CronologIA e
      do MemorIA não passam pelo servidor; a Prévia mostra um exemplo com uma casa inventada, no desenho de linhas */
   const EXEMPLO_FIXO = {
@@ -2150,14 +2154,14 @@
   const listasQuadro = (e, ls) => ls.filter(l => (l.pronta !== 'placar' || comPlacar(e)) && (!FIXOS_CR.includes(l.pronta) || comBlocos(e)));
   const nSens = k => `${k} ${k === 1 ? 'sensor' : 'sensores'}`;
   // o que a lista mostra (a linha de baixo do nome nos Quadros; 1.83.0: e na Prévia, quando agora não há nada)
-  const subLista = (l, n = nSens) => (modeloDe(l.pronta) ? modeloDe(l.pronta).sub : SUB_FIXO[l.pronta] || (l.pronta === 'placar' ? 'O da CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
+  const subLista = (l, n = nSens) => (modeloDe(l.pronta) ? modeloDe(l.pronta).sub : SUB_FIXO[l.pronta] || (l.pronta === 'placar' ? 'O do CronologIA.' : l.pronta === 'tempo' ? 'A previsão do Home Assistant.'
     : l.pronta ? (l.sensores.length ? `${n(l.sensores.length)} escolhidos.` : 'Automático: a Energia do Home Assistant.')
       : `${n(l.sensores.length)}.`));
   // 1.121.0: a lista de um app desligado aqui, ou do que está desligado no app (as Recompensas da CronologIA, os Jogos do
   // OdisseIA…), fica no quadro e diz por quê no lugar da linha de baixo; ela não aparece nos Gráficos nem na Tela cheia
   const porqueLista = l => {
     const m = modeloDe(l.pronta);
-    return m && !m.disponivel ? m.porque : l.pronta === 'placar' && S.e && S.e.quadro && S.e.quadro.placar_off ? 'Desligado na CronologIA.' : '';
+    return m && !m.disponivel ? m.porque : l.pronta === 'placar' && S.e && S.e.quadro && S.e.quadro.placar_off ? 'Desligado no CronologIA.' : '';
   };
   function linhaQuadro(l, n, ordem, blocos) {
     const porque = porqueLista(l), sub = porque ? esc(porque) : subLista(l, n);
@@ -3577,7 +3581,7 @@
     if (on && !quadro) {
       quadro = document.createElement('iframe');
       quadro.id = 'painel';
-      quadro.title = 'Painel da CronologIA';
+      quadro.title = 'Painel do CronologIA';
       quadro.src = S.e.painel;
       quadro.addEventListener('load', contarAoPainel);
       document.body.insertBefore(quadro, $('#app'));

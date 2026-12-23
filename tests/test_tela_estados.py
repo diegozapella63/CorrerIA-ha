@@ -747,7 +747,7 @@ class Graficos(Base):
         self.assertEqual(blocos.nth(2).locator(".ia-n").all_inner_texts()[:3], ["Conversa por chat", "Sugestões", "Pedidos antigos sem descrição (EconomIA)"])
         self.assertEqual(blocos.nth(2).locator(".ia-v").first.inner_text(), "684 mil")
         self.assertEqual(blocos.nth(1).locator(".ia-leg li").all_inner_texts(),
-                         [f"{x} · US$\u00a0{v}" for x, v in (("Claude API", "2,57 (58%)"), ("Gemini API", "1,60 (36%)"), ("IA não anotada", "0,25 (6%)"))])
+                         [f"{x} · US$\u00a0{v}" for x, v in (("Claude API", "2,57 (58%)"), ("Gemini API", "1,60 (36%)"), ("Pedidos antigos, sem o nome da IA", "0,25 (6%)"))])
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
         pasta = os.environ.get("CORRERIA_PRINTS", "/tmp")
         c.screenshot(path=os.path.join(pasta, "correria-graficos-uso-ia-1280.png"))
@@ -825,6 +825,124 @@ class NumeroNoCartao(Base):
         self.assertEqual((m[0][2], m[5][2]), (m[1][2], 28), "todos do mesmo tamanho no quadro; o curto, no de sempre")
         self.pg.set_viewport_size({"width": 320, "height": 800})
         self.assertEqual([x for x in medir() if x[1] or x[2] != 28], [], "a 320, um por linha, no tamanho de sempre")
+
+
+class Medidas(Base):
+    """1.158.0: o celular estreito (320 px), o que se toca com o dedo, o que fica alinhado, a letra que se lê e as cotas em frase."""
+    graficos = Graficos.graficos
+
+    def respiro(self, sel, quantos, minimo=6):
+        """O texto de cada caixa do seletor a pelo menos minimo px dos lados dela (com menos, encosta ou passa da borda)."""
+        m = self.pg.evaluate("""s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => {
+          const b = e.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e);
+          return [e.innerText.replace(/\\s+/g, ' ').trim(), Math.round(Math.min(...[...r.getClientRects()].filter(q => q.width > 1).map(q => Math.min(q.left - b.left, b.right - q.right))))]; })""", sel)
+        self.assertGreaterEqual(len(m), quantos, sel)
+        self.assertEqual([x for x in m if x[1] < minimo], [], sel)
+
+    def cortados(self, sel):
+        self.pg.wait_for_selector(sel)
+        return self.pg.evaluate("s => [...document.querySelectorAll(s)].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText)", sel)
+
+    def test_1_158_no_celular_de_320(self):
+        """A 320 px nada encosta na borda nem se corta: um botão por linha onde dois não cabiam (o Salvar e testar), os
+        quadrinhos do Uso da IA de dois em dois, os números do Relatório, os lugares da Tela cheia, o nome em Quem conversa (o
+        campo do número vai para baixo) e o nome comprido de um quadro na janela dele. O Criar backup e o Ver backups cabem
+        lado a lado e ficam assim (é do padrão)."""
+        nome = "Temperatura e umidade dos quartos"
+        q = S.ler_config()["quadro"]
+        S.salvar_config({"rondas_on": True, "whatsapp": True, "quadro": dict(q, listas=q["listas"] + [{"id": "longo", "nome": nome, "ligada": True, "sensores": ["sensor.sala_temp"]}])})
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)  # com a Tela cheia, o quadro tem o lugar dele
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.145.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+
+        def mudar(e):
+            Configuracoes.custo_rico(self, e)
+            e["custo_ia"].update(hoje=10.31, semana=101.9, mes=104.42)
+            e["central"] = {"gemini": {"chave": "••••abcd", "modelo": "um", "modelos": [{"id": "um", "nome": "Gemini 3.8 Flash"}]}}
+            e["config"]["whatsapp"] = True
+            e["pessoas"] = [{"id": "person.ana", "nome": "Ana Beatriz", "numero": "5511900000000"}, {"id": "person.beto", "nome": "Carlos Eduardo", "numero": ""}]
+        self.publicar_app()
+        self.abrir(largura=320, altura=800, antes=lambda pg: (self.trocar("**/api/estado", mudar, pg), self.responder("**/api/quadro/sensores*", EditorDoQuadro.SENSORES, pg)))
+        self.aba("apps")
+        self.pg.wait_for_selector("#uso .uso-t.din")
+        por_linha = lambda s: self.pg.evaluate("s => new Set([...document.querySelectorAll(s)].map(b => Math.round(b.getBoundingClientRect().top))).size", s)  # noqa: E731
+        self.assertEqual(por_linha("#ch-gemini .dados-acoes .btn"), 2, "o Apagar numa linha, o Salvar e testar na outra")
+        self.respiro("#ch-gemini .dados-acoes .btn", 2, 10)
+        self.respiro("#uso .uso-t", 6)
+        self.pg.click('.abas [data-v="whatsapp"]')
+        self.assertEqual(self.cortados("#pessoas .pessoa b"), [])
+        self.pg.click('.abas [data-v="dados"]')
+        self.pg.wait_for_selector("#backup .dados-acoes.dois .btn")
+        self.assertEqual(por_linha("#backup .dados-acoes.dois .btn"), 1)
+        self.respiro("#backup .dados-acoes.dois .btn", 2)
+        self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.tela = 'mais'; T.render(); }")
+        self.pg.click('.mais-menu [data-a="tela-relatorio"]')
+        self.pg.wait_for_selector(".rel-kpi")
+        self.respiro(".rel-kpi", 4, 8)
+        self.assertEqual(self.cortados(".rel-kpi > span"), [])
+        self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.tela = 'mais'; T.render(); }")
+        self.pg.click('.mais-menu [data-a="tela-quadros"]')
+        self.pg.click('[data-a="qd-editar"][data-v="longo"]')
+        self.pg.wait_for_selector("#janela .qd-grade")
+        self.assertEqual((self.texto("#janela .jn-cab h2"), self.cortados("#janela .jn-cab h2")), (nome, []))
+        self.respiro("#janela .qd-grade .chip", 9, 4)
+        self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+
+    def test_1_158_o_que_se_toca_e_o_que_se_alinha(self):
+        """O Editar perguntas da Conversa e o Abrir dos Gráficos com 40 px de altura (tinham 29 e 21), sem o cartão crescer; o «e
+        mais 3» começa onde começam os textos de cima, e o ícone de cada linha fica no meio da primeira linha."""
+        casa = {"graficos": [{"id": "orcamento_realizado", "titulo": "Orçamento × realizado", "frase": "Passou do combinado.", "link": {"href": "/app/abc_gerencia", "texto": "Abrir o GerencIA"},
+                              "linhas": [{"titulo": "Mercado", "realizado": 1300, "orcamento": 950, "texto_realizado": "R$ 1.300", "texto_orcamento": "R$ 950", "acima": True}]}]}
+        self.publicar_app()
+        self.abrir(antes=lambda pg: (self.responder("**/api/agora*", AGORA_RICO, pg), self.responder("**/api/casa/graficos*", casa, pg)))
+        alto = lambda s: self.pg.evaluate("s => [...document.querySelectorAll(s)].map(b => Math.round(b.getBoundingClientRect().height))", s)  # noqa: E731
+        self.pg.wait_for_selector(".ch-ed-abrir")
+        self.assertEqual(alto(".ch-ed-abrir"), [40])
+        self.graficos()
+        self.pg.wait_for_selector("#cg-orcamento_realizado .cg-abrir")
+        self.assertEqual(alto("#ag-apps .ag-abrir, .cg-abrir"), [40, 40])
+        m = self.pg.evaluate("""() => { const R = e => e.getBoundingClientRect(), T = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects()[0]; }, q = s => document.querySelector(s);
+          const l = q('#ag-apps .ag-linhas > li'), i = R(l.querySelector('.ag-l-ic')), t = T(l.querySelector('.ag-t')), c = q('#cg-orcamento_realizado');
+          return [T(q('.ag-mais')).left - t.left, (i.top + i.bottom - t.top - t.bottom) / 2, R(q('#ag-apps .ag-app-h')).height, R(c).bottom - T(c.querySelector('.cg-abrir')).bottom]; }""")
+        self.assertLessEqual(abs(m[0]), 1, "o «e mais» alinhado")
+        self.assertLessEqual(abs(m[1]), 1, "o ícone no meio da primeira linha")
+        self.assertEqual(round(m[2]), 32, "o alto do app não cresceu")
+        self.assertLessEqual(abs(m[3] - 24), 2, "o pé do cartão como o dos outros")
+
+    def test_1_158_a_letra_do_mais_e_nenhuma_menor_que_12(self):
+        """As linhas do Mais com a letra dos outros apps (17 px) e o voltar na cor do texto; e no styles.css nenhuma letra menor
+        que 12 px, fora as duas marcas (Sobre e Relatório) e o anel com três algarismos, que são do padrão."""
+        import re
+        self.abrir()
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.wait_for_selector(".mais-menu .linha-t b")
+        letra = "s => [...new Set([...document.querySelectorAll(s)].map(e => { const c = getComputedStyle(e); return [c.fontSize, c.fontWeight, c.fontFamily === getComputedStyle(document.body).fontFamily].join(' '); }))]"
+        self.assertEqual(self.pg.evaluate(letra, ".mais-menu .linha-t b"), ["17px 600 true"])
+        self.pg.click('.mais-menu [data-a="tela-agora"]')
+        self.pg.wait_for_selector(".voltar")
+        cor = self.pg.evaluate("""() => { const p = document.createElement('i'); p.style.color = 'var(--text-2)'; document.body.append(p);
+          const r = [getComputedStyle(document.querySelector('.voltar')).color, getComputedStyle(p).color]; p.remove(); return r; }""")
+        self.assertEqual(cor[0], cor[1])
+        with open(os.path.join(S.WWW, "styles.css"), encoding="utf-8") as f:
+            css = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        menores = sorted({" ".join(s.split()) for s, d in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+                          for n in re.findall(r"font(?:-size)?:[^;]*?(?<![\d.])(\d+(?:\.\d+)?)px", d) if float(n) < 12})
+        self.assertEqual(menores, [".anel.longo b", ".marca small", ".rel-marca small"])
+
+    def test_1_158_as_cotas_em_frase(self):
+        """Quanto falta de cada cota numa frase curta («Restam 88», «Resta 1», «Acabou», «Cheio»), e a opção do Modelo sem o nome
+        da IA, que já é o do cartão."""
+        def mudar(e):
+            e["central"] = {"gemini": {"chave": "••••abcd", "modelo": "b", "modelos": [{"id": "a", "nome": "Gemini 3.8 Flash"}, {"id": "b", "nome": "Gemini 4 Carbon (o mais capaz)"}]},
+                            "apps": True, "limites": {"gerar": 100, "buscar": 10}, "opcoes": {"gerar": [100], "buscar": [10]},
+                            "usado": [{"nome": "EconomIA", "servico": "gerar", "hoje": 12, "quando": AGORA}, {"nome": "EconomIA", "servico": "buscar", "hoje": 9, "quando": AGORA}]}
+            e["cheia"], e["youtube"] = True, {"ligado": True, "chave": "••••wxyz", "cota": {"usadas": 100, "limite": 100}}
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
+        self.aba("apps")
+        self.pg.wait_for_selector("#central .yt-cota-r")
+        self.assertEqual(self.pg.locator("#central .yt-cota-r").all_inner_texts(), ["Restam 88", "Resta 1"])
+        self.assertEqual(self.pg.locator("#f-ch-gemini-modelo option").all_text_contents(), ["3.8 Flash", "4 Carbon · o mais capaz"])
+        self.assertEqual(self.texto("#youtube .yt-cota-r"), "Acabou")
 
 
 class Falhas(Base):
@@ -2995,7 +3113,7 @@ class ConfiguracoesComPouco(Base):
             e["casa"] = {**(e.get("casa") or {}), "ligado": True, "disponivel": False}
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
         self.aba("apps")
-        self.ve("#uso", "Hoje: 0 pedidos.")
+        self.assertEqual(self.ve("#uso", "Este mês").count("Hoje"), 1, "1.158.0: o número de hoje, só no quadrinho")
         self.assertNotIn("Últimos pedidos (", self.pg.inner_text("#uso"))
         self.assertNotIn("O consumo exato", self.pg.inner_text("#uso"))
         self.assertEqual(self.pg.locator("#apps .app-l small.le").count(), 0, "o app que não faz nada: sem a linha")
@@ -3145,7 +3263,7 @@ class EditorDoQuadroComPouco(Base):
         self.abrir(antes=antes)
         self.quadros()
         self.ve('[data-qd="quero_jogar"] .qd-porque', "Desligado no OdisseIA.")
-        self.ve('[data-qd="placar"] .qd-porque', "Desligado na CronologIA.")
+        self.ve('[data-qd="placar"] .qd-porque', "Desligado no CronologIA.")
         self.assertEqual(self.pg.locator('[data-qd="quero_ler"] .qd-porque').count(), 0, "o ligado fica com a linha de sempre")
         self.ve('[data-qd="quero_ler"]', "Os livros da lista da casa.")
         self.pg.click('[data-aqui="qd-nova"]')

@@ -135,5 +135,31 @@ class TestFerramentas(unittest.TestCase):
         self.assertEqual(F.resumo_args({"valor": 10, "pago": True, "cartao": False, "obs": "", "x": None}), "valor: 10, pago, sem cartao")
 
 
+class OsNomesDosApps(unittest.TestCase):
+    def test_1_158_o_nome_do_app_e_masculino_em_todo_texto(self):
+        """1.158.0: «o CronologIA», como o próprio app se chama (e «o» para os oito): na tela, no que o servidor diz (as frases,
+        os avisos e as ferramentas da IA) e na Documentação. Os comentários do código ficam de fora."""
+        import ast
+        import re
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        app = os.path.join(raiz, "correria", "app")
+        ruim = re.compile(r"(?<![\w*/])(?:[aàAÀ]|[dnDN]a|[pP]ela)\s+(?:\*\*|«|`)?(?:CronologIA|ResolvIA|MemorIA|GerencIA|InventarIA|EconomIA|OdisseIA|CorrerIA(?! Code))\b")
+
+        def ler(*p):
+            with open(os.path.join(*p), encoding="utf-8") as f:
+                return f.read()
+        achados = {}
+        for nome in ("correria/DOCS.md", "README.md", "correria/README.md"):
+            achados[nome] = ruim.findall(ler(raiz, *nome.split("/")))
+        js = re.sub(r"/\*.*?\*/", "", ler(app, "www", "app.js"), flags=re.S)
+        achados["app.js"] = [m for ln in js.splitlines() for m in ruim.findall(re.split(r"(?:^|\s)//\s", ln)[0])]
+        for arq in sorted(x for x in os.listdir(app) if x.endswith(".py")):
+            arv = ast.parse(ler(app, arq))
+            doc = {id(n.body[0].value) for n in ast.walk(arv) if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                   and n.body and isinstance(n.body[0], ast.Expr)}
+            achados[arq] = [m for n in ast.walk(arv) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc for m in ruim.findall(n.value)]
+        self.assertEqual({k: v for k, v in achados.items() if v}, {})
+
+
 if __name__ == "__main__":
     unittest.main()

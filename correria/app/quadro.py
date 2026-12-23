@@ -1886,7 +1886,8 @@ def _num_int(n):
 
 def _cotas(itens):
     """1.144.0: Cotas das integrações: junta a ferramenta `cotas` de todos os apps ({app, apis: [{nome, periodo, usadas,
-    limite, restam, real}]}), ordenadas por maior uso (% primeiro) com barra e alerta a partir de 80%."""
+    limite, restam, real}]}), ordenadas por maior uso (% primeiro) com barra e alerta a partir de 80%. 1.158.0: em frase
+    («restam 202 neste mês», «acabou hoje») e o resumo sem repetir o título."""
     if not isinstance(itens, list):
         return []
     linhas, apps_com, perto = [], set(), 0
@@ -1899,7 +1900,8 @@ def _cotas(itens):
                 continue
             nome = str(a["nome"]).strip()
             rotulo = f"{nome} · {app_nome}" if app_nome else nome
-            per = "dia" if a.get("periodo") == "dia" else ("fontes" if a.get("periodo") == "total" else "mês")
+            total = a.get("periodo") == "total"  # o que não volta com o tempo: as fontes de um notebook
+            quando = "" if total else " hoje" if a.get("periodo") == "dia" else " neste mês"
             us, lim, rest = a.get("usadas"), a.get("limite"), a.get("restam")
             if app_nome:
                 apps_com.add(app_nome)
@@ -1910,19 +1912,21 @@ def _cotas(itens):
                 alerta = pct >= 0.8 or r == 0
                 if alerta:
                     perto += 1
+                resta = f"{'resta' if r == 1 else 'restam'} {_num_int(r)}{quando}" if r else "cheio" if total else f"acabou{quando}"
                 linhas.append((pct, {
                     "nome": rotulo,
-                    "valor": f"{_num_int(u)} de {_num_int(l_)} · restam {_num_int(r)} · {per}",
+                    "valor": f"{_num_int(u)} de {_num_int(l_)}{' fontes' if total else ''} · {resta}",
                     "n": u, "de": l_,
                     **({"tom": "atrasado"} if alerta else {}),
-                    "cartao": {"ic": "sensor", "grande": f"{min(100, round(pct * 100))}%", "pequeno": f"{_num_int(r)} restantes ({per})"},
+                    "cartao": {"ic": "sensor", "grande": f"{min(100, round(pct * 100))}%", "pequeno": resta[0].upper() + resta[1:]},
                 }))
             elif isinstance(us, (int, float)):
                 u = max(0, int(round(us)))
+                usos = f"{'consulta' if u == 1 else 'consultas'}{quando}"
                 linhas.append((-1.0, {
                     "nome": rotulo,
-                    "valor": f"{_num_int(u)} {'consulta' if u == 1 else 'consultas'} no {per}",
-                    "cartao": {"ic": "sensor", "grande": _num_int(u), "pequeno": f"no {per}"},
+                    "valor": f"{_num_int(u)} {usos}",
+                    "cartao": {"ic": "sensor", "grande": _num_int(u), "pequeno": usos},
                 }))
             else:
                 linhas.append((-2.0, {
@@ -1934,8 +1938,9 @@ def _cotas(itens):
         return [_nada("Nenhuma integração com chave configurada")]
     linhas.sort(key=lambda x: (-x[0], dobrar(x[1]["nome"])))
     n_apis, n_apps = len(linhas), len(apps_com)
-    resumo_val = f"{perto} perto do limite" if perto else (f"{n_apis} {'integração' if n_apis == 1 else 'integrações'}" + (f" em {n_apps} {'app' if n_apps == 1 else 'apps'}" if n_apps else ""))
-    hero = {"nome": "Integrações", "valor": resumo_val, "destaque": True, **({"tom": "atrasado"} if perto else {})}
+    n = perto or n_apis
+    resumo = f"{n} {'integração' if n == 1 else 'integrações'}" + (" perto do limite" if perto else f" em {n_apps} {'app' if n_apps == 1 else 'apps'}" if n_apps else "")
+    hero = {"nome": resumo, "valor": "", "destaque": True, **({"tom": "atrasado"} if perto else {})}
     return [hero] + [x[1] for x in linhas[:14]]
 
 
@@ -1982,7 +1987,7 @@ def _voo(texto, agora=None):
             continue
         ativos.append(v)
     if not ativos:
-        return [_nada("Nenhum voo acompanhado" if d.get("tem_chave") else "Configure a AirLabs na CronologIA")]
+        return [_nada("Nenhum voo acompanhado" if d.get("tem_chave") else "Configure a AirLabs no CronologIA")]
     ativos.sort(key=lambda v: (
         0 if (v.get("status") or {}).get("situacao") == "active" else 1,
         str(v.get("data") or ""),
@@ -2350,7 +2355,7 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
     tempo = tempo_txt
     out = [f"Quadro (as listas dos Gráficos do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
            "nove blocos (três colunas, cada uma com o de cima, o do meio e o de baixo); cada bloco troca de lista no seu tempo. "
-           "Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são da CronologIA e só aparecem na Tela cheia "
+           "Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são do CronologIA e só aparecem na Tela cheia "
            "(o Placar também nos Gráficos); com o Acontecendo agora num bloco, o A seguir fica sem ele."]
     for b in BLOCOS:
         out.append(f"{NOME_BLOCO[b]} ({b}, troca a cada {tempo(q['trocas'][b])}):")
@@ -2362,10 +2367,10 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
             n = len(l["sensores"])
             pronta = " (quadro pronto)" if l.get("pronta") in MODELO else "" if not l.get("pronta") or l["pronta"] in SEM_SENSORES else \
                 f" (pronta, com {n} sensor{'es' if n != 1 else ''} escolhido{'s' if n != 1 else ''})" if n else f" (pronta, automática: {auto})"
-            mostra = "o Placar da CronologIA" if l.get("pronta") == "placar" else \
-                "a CronologIA desenha, só na Tela cheia e só com algo acontecendo" if l.get("pronta") == "agora" else \
-                "a CronologIA desenha, só na Tela cheia" if l.get("pronta") in FIXOS else \
-                "; ".join(f"{x['nome']} {x['valor']}" for x in p["linhas"]) if p else "nada para mostrar agora"
+            mostra = "o Placar do CronologIA" if l.get("pronta") == "placar" else \
+                "o CronologIA desenha, só na Tela cheia e só com algo acontecendo" if l.get("pronta") == "agora" else \
+                "o CronologIA desenha, só na Tela cheia" if l.get("pronta") in FIXOS else \
+                "; ".join(f"{x['nome']} {x['valor']}".rstrip() for x in p["linhas"]) if p else "nada para mostrar agora"
             out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")
     livres = modelos_texto(q, apps_ligados, desligados)
     return "\n".join(out + ([livres] if livres else []))

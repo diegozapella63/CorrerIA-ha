@@ -397,10 +397,10 @@ class TestQuadro(unittest.TestCase):
         txt = Q.texto(q, ESTADOS, AREAS)
         self.assertIn("desligado; nove blocos (três colunas, cada uma com o de cima, o do meio e o de baixo)", txt)
         self.assertIn("Inferior esquerdo (esq_baixo, troca a cada 15 s):", txt)
-        self.assertIn("No alto, no meio (meio_cima, troca a cada 1 min):\n- Tarefas do dia: a CronologIA desenha, só na Tela cheia", txt)
+        self.assertIn("No alto, no meio (meio_cima, troca a cada 1 min):\n- Tarefas do dia: o CronologIA desenha, só na Tela cheia", txt)
         self.assertIn("- Internet (desligada): Uso do CPU 20%; Total de clientes 12", txt)
         self.assertIn("- Energia agora (pronta, automática: todos os sensores de potência): Agora 1,29 kW", txt)
-        self.assertIn("Embaixo, no meio (meio_baixo, troca a cada 1 min):\n- Placar: o Placar da CronologIA", txt)
+        self.assertIn("Embaixo, no meio (meio_baixo, troca a cada 1 min):\n- Placar: o Placar do CronologIA", txt)
         self.assertIn("a cada 2 min", Q.texto({"segundos": 120}, [], {}))
         self.assertIn("nada para mostrar agora", Q.texto(None, [], {}))
         q, t = Q.mudar(q, {"lista": "energia", "ligada": False}, ESTADOS)
@@ -1134,9 +1134,9 @@ class TestAgora184(unittest.TestCase):
                 Q.mudar(q, args, ESTADOS)
             self.assertIn(parte, str(cm.exception))
         txt = Q.texto(None, ESTADOS, AREAS)
-        self.assertIn("Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são da CronologIA", txt)
+        self.assertIn("Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são do CronologIA", txt)
         self.assertIn("com o Acontecendo agora num bloco, o A seguir fica sem ele", txt)
-        self.assertIn("Centro (meio_meio, troca a cada 1 min):\n- Acontecendo agora (desligada): a CronologIA desenha, só na Tela cheia e só com algo acontecendo", txt)
+        self.assertIn("Centro (meio_meio, troca a cada 1 min):\n- Acontecendo agora (desligada): o CronologIA desenha, só na Tela cheia e só com algo acontecendo", txt)
 
 
 class TestQuadros177(unittest.TestCase):

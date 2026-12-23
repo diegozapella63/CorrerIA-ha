@@ -52,17 +52,28 @@ ATRASADAS_P = ("atrasadas", "atrasados")  # 1.127.0: a fila atrasada de cada pes
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 
 
-FEMININOS = ("cronologia",)  # a CronologIA; os outros, o GerencIA, o InventarIA…
-
-
+# 1.158.0: «o» para os oito apps (até a 1.157.0, a CronologIA era «a»)
 def o_app(a, maiuscula=False):
-    """«o GerencIA», «a CronologIA» (a, um app {app, nome})."""
-    art = "a" if a["app"] in FEMININOS else "o"
-    return f"{art.upper() if maiuscula else art} {a['nome']}"
+    """«o GerencIA», «o CronologIA» (a, um app {app, nome})."""
+    return f"{'O' if maiuscula else 'o'} {a['nome']}"
 
 
 def no_app(a):
-    return f"{'na' if a['app'] in FEMININOS else 'no'} {a['nome']}"
+    return f"no {a['nome']}"
+
+
+def juntar(nomes):
+    """«EconomIA, MemorIA e ResolvIA»."""
+    return nomes[0] if len(nomes) == 1 else f"{', '.join(nomes[:-1])} e {nomes[-1]}"
+
+
+def porques(faltam):
+    """1.158.0: o porquê de cada app sem os números, com as mesmas palavras uma vez só: os que precisam de atualização numa linha
+    («Atualize EconomIA, MemorIA e ResolvIA para ver os números deles.») e os que não responderam noutra; o resto, como veio."""
+    velhos, mudos = ([f["nome"] for f in faltam if f.get(k)] for k in ("velho", "mudo"))
+    out = ([f"Atualize {juntar(velhos)} para ver os números deles."] if len(velhos) > 1 else []) + \
+        ([f"{juntar(mudos)} não responderam agora."] if len(mudos) > 1 else [])
+    return out + [f["porque"] for f in faltam if not (f.get("velho") and len(velhos) > 1 or f.get("mudo") and len(mudos) > 1)]
 
 
 class ErroFormato(A.ErroApp):
@@ -147,17 +158,17 @@ class Indicadores:
                 continue
             if not a.get("ferramentas"):
                 faltam.append({"app": a["app"], "nome": a["nome"], "velho": True,
-                               "porque": f"Atualize {o_app(a)} para ver os números {'dela' if o_app(a)[0] == 'a' else 'dele'}."})
+                               "porque": f"Atualize {o_app(a)} para ver os números dele."})
                 continue
             try:
                 lista = self.apps.ferramentas(a)["ferramentas"]
             except A.ErroApp:
-                faltam.append({"app": a["app"], "nome": a["nome"], "porque": f"{o_app(a, True)} não respondeu agora."})
+                faltam.append({"app": a["app"], "nome": a["nome"], "mudo": True, "porque": f"{o_app(a, True)} não respondeu agora."})
                 continue
             f = next((x for x in lista if x["nome"] == FERRAMENTA), None)
             if f is None:
                 faltam.append({"app": a["app"], "nome": a["nome"], "velho": True,
-                               "porque": f"Atualize {o_app(a)} para ver os números {'dela' if o_app(a)[0] == 'a' else 'dele'}."})
+                               "porque": f"Atualize {o_app(a)} para ver os números dele."})
             elif A.recurso_ligado([a], f"{a['app']}.{f['so_com']}" if f.get("so_com") else ""):
                 com.append(a)
         return com, faltam
@@ -199,7 +210,7 @@ class Indicadores:
             if a["app"] not in res:
                 e = erros.get(a["app"])
                 faltam.append({"app": a["app"], "nome": a["nome"],
-                               "porque": str(e) if isinstance(e, ErroFormato) else f"{o_app(a, True)} não respondeu agora."})
+                               **({"porque": str(e)} if isinstance(e, ErroFormato) else {"mudo": True, "porque": f"{o_app(a, True)} não respondeu agora."})})
         return {"em": date.today().isoformat(), "apps": [res[a["app"]] for a in com if a["app"] in res], "faltam": faltam}
 
     def para_ia(self):
@@ -208,8 +219,8 @@ class Indicadores:
         casa = graficos_da_casa(t["apps"])
         out = {"em": t["em"], "como_ler": "sinal: ruim, bom ou neutro (quem diz é o app). Cite os números e diga o que está bom ou "
                                          "ruim; o que fazer, no app de cada um.",
-               "casa": [{k: g[k] for k in ("id", "titulo", "sinal", "frase", "linhas") if k in g} for g in casa],
-               "apps": t["apps"], "sem_os_numeros": [f["porque"] for f in t["faltam"]]}
+               "casa": [{k: g[k] for k in ("id", "titulo", "nota", "sinal", "frase", "linhas") if k in g} for g in casa],
+               "apps": t["apps"], "sem_os_numeros": porques(t["faltam"])}
         return compactar(out)
 
 
@@ -270,18 +281,38 @@ def saude(apps_):
     piores = [{"app": a["app"], "nome": a["nome"], "titulo": x["titulo"], "valor": _fmt(x["valor"], x["unidade"]), "detalhe": x["detalhe"]}
               for a, x in ruins[:3]]
     n = len(ruins)
+    # 1.158.0: sem «A casa está em 62 de 100»: a nota vai grande, logo embaixo
     if not n:
-        frase = f"A casa está em {nota} de 100: nada pede atenção agora."
+        frase = "Nada pede atenção agora."
     else:
         pior, k = ruins[0][0], conta[ruins[0][0]["app"]]
         onde = no_app(pior) if n == 1 else f"todos {no_app(pior)}" if k == n else f"{k} {no_app(pior)}"
-        frase = f"A casa está em {nota} de 100: {n} {'número pede' if n == 1 else 'números pedem'} atenção, {onde}."
+        frase = f"{n} {'número pede' if n == 1 else 'números pedem'} atenção, {onde}."
     return {"id": "saude_da_casa", "titulo": "Saúde da casa", "nota": nota, "sinal": sinal, "frase": frase, "apps": por_app,
             "linhas": piores, **({"abrir": piores[0]["app"]} if piores else {})}
 
 
+# 1.158.0: o fim do título que diz o prazo («Feitas em 30 dias») e o singular de cada palavra da Carga por pessoa
+PRAZOS = (" em 30 dias", " em 4 semanas", " na semana")
+UM = {"feitas": "feita", "pontos": "ponto", "abertas": "aberta", "atrasadas": "atrasada", "pendentes": "pendente", "parados": "parado",
+      "concluídas": "concluída", "edições": "edição", "itens marcados": "item marcado"}
+
+
+def texto_carga(numeros):
+    """1.158.0: os números de uma pessoa numa linha, o prazo uma vez só e o mesmo número de dois apps somado: «4 abertas e 2 atrasadas.
+    Em 30 dias: 30 feitas e 120 pontos.»."""
+    grupos = {"": {}}
+    for x in numeros:
+        t = x["titulo"].lower()
+        prazo = next((p for p in PRAZOS if t.endswith(p)), "")
+        g = grupos.setdefault(prazo, {})
+        g[t.removesuffix(prazo)] = g.get(t.removesuffix(prazo), 0) + x["valor"]
+    return " ".join(f"{prazo.strip().capitalize()}: {ditos}." if prazo else f"{ditos}." for prazo, ditos in
+                    ((p, juntar([f"{_fmt(v)} {UM.get(t, t) if v == 1 else t}" for t, v in g.items()])) for p, g in grupos.items() if g))
+
+
 def carga(apps_):
-    """Quem faz o quê, das pessoas que os apps mandam (a CronologIA, o ResolvIA, o OdisseIA…): por pessoa, os números de cada app."""
+    """Quem faz o quê, das pessoas que os apps mandam (o CronologIA, o ResolvIA, o OdisseIA…): por pessoa, os números de cada app."""
     pessoas = {}
     for a in apps_:
         for nome, nums in (a.get("pessoas") or {}).items():
@@ -306,7 +337,7 @@ def carga(apps_):
         frase += " Atrasadas: " + ", ".join(f"{nome} ({n:g})" for n, nome in atras[:4]) + "."
         sinal = "neutro" if sinal == "bom" else sinal
     return {"id": "carga_por_pessoa", "titulo": "Carga por pessoa", "sinal": sinal, "frase": frase,
-            "pessoas": [{"nome": n, "numeros": xs, **({"atrasadas": atrasadas[n]} if atrasadas[n] > 0 else {})}
+            "pessoas": [{"nome": n, "numeros": xs, "texto": texto_carga(xs), **({"atrasadas": atrasadas[n]} if atrasadas[n] > 0 else {})}
                         for n, xs in sorted(pessoas.items(), key=lambda p: -sum(x["valor"] for x in p[1]))]}
 
 
@@ -432,12 +463,12 @@ def tela(t, links=None):
     links = links or {}
     respondeu = {a["app"] for a in t["apps"]}
     if not respondeu:  # nenhum app manda os números: um cartão só, com os que precisam de atualização (não cinco iguais); só fora do ar, nada
-        velhos = [f["porque"] for f in t["faltam"] if f.get("velho")]
+        velhos = porques([f for f in t["faltam"] if f.get("velho")])
         return [{"id": "graficos_da_casa", "titulo": "Gráficos da casa", "sinal": "neutro", "vazio": velhos}] if velhos else []
     out = []
     for gid, titulo, fazer, fontes, vazio in CASA:
         g = fazer(t["apps"])
-        porque = [f["porque"] for f in t["faltam"] if fontes is None or f["app"] in fontes]
+        porque = porques([f for f in t["faltam"] if fontes is None or f["app"] in fontes])
         if not g:
             veio = respondeu if fontes is None else respondeu & set(fontes)
             if not porque and not veio:

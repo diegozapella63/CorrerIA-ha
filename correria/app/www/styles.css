@@ -74,7 +74,7 @@ body[data-tela="conversa"]:not(.cheia) .cab { position: sticky; top: 0; z-index:
 .sync { margin-bottom: 18px; }
 .cab-tela { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 18px; }
 .cab-tela h1 { margin: 0; font: 700 34px/1.05 var(--font-d); }
-.voltar { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin-left: -6px; padding: 6px 8px 6px 2px; color: var(--accent-text); font: 600 15px var(--font); border-radius: 10px; }
+.voltar { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin-left: -6px; padding: 6px 8px 6px 2px; color: var(--text-2); font: 600 15px var(--font); border-radius: 10px; }  /* 1.158.0: na cor do texto, como nos outros apps */
 .voltar:active { background: var(--card-2); }
 .eyebrow { margin: 0; font: 600 12px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 /* 1.158.0: o ícone, o nome do app e o «Olá» numa linha só; o que não cabe nela desce e não aparece (na Conversa do celular, com
@@ -201,6 +201,10 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .pessoa b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pessoa small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .pessoa .inp { flex: 0 1 190px; }
+.pessoa small { white-space: normal; }
+/* 1.158.0: no celular, o campo do tamanho do número, e o nome com o resto; até 359 px, o campo embaixo do nome */
+@media (max-width: 429px) { .pessoa .inp { flex-basis: 170px; } }
+@media (max-width: 359px) { .pessoa { flex-wrap: wrap; } .pessoa b { flex-basis: calc(100% - 52px); } .pessoa .inp { flex: 1 1 100%; } }
 
 /* ---------- apps */
 .app-l { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
@@ -257,7 +261,7 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
 .aviso-faixa { display: flex; align-items: center; gap: 8px; padding: 11px 13px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); background: color-mix(in srgb, var(--terc) 12%, var(--card)); color: var(--terc); font: 650 14px/1.35 var(--font); }
 .aviso-faixa.erro { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border-color: color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); }
-.msg p small { color: var(--muted); }
+.msg p small { color: var(--muted); font-size: 12px; }
 .bolha { margin-top: 12px; padding: 12px 14px; border-radius: 4px 16px 16px 16px; background: var(--bolha); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
 .bolha small { display: block; color: var(--muted); font-size: 12px; margin-top: 6px; }
 
@@ -271,7 +275,7 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .msg.bloqueada .msg-ic, .msg.erro .msg-ic { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
 .msg > div { flex: 1; min-width: 0; }
 .msg-t { display: flex; gap: 8px; align-items: baseline; }
-.msg-t b { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-t b { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .msg-t time { color: var(--muted); font-size: 12px; flex: none; }
 .msg p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .vazio { color: var(--muted); font-size: 15px; margin: 4px 0; }
@@ -288,7 +292,7 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .linha-card { padding: 6px 18px; }
 .linha { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; color: inherit; }
 .linha-t { flex: 1; min-width: 0; }
-.linha-t b { display: block; font: 600 19px/1.2 var(--font-d); }
+.linha-t b { display: block; font: 600 17px/1.2 var(--font); }  /* 1.158.0: a letra do Mais dos outros apps */
 .linha-t small { color: var(--muted); font-size: 14px; }
 .linha .chev { color: var(--muted); }
 
@@ -355,6 +359,8 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .dados-acoes { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .dados-acoes.dois { grid-template-columns: 1fr 1fr; }
 .dados-acoes .btn { width: 100%; min-width: 0; text-decoration: none; }
+/* 1.158.0: até 359 px, um botão por linha («Salvar e testar» encostava na borda); o Criar backup e o Ver backups cabem lado a lado */
+@media (max-width: 359px) { .dados-acoes.dois { grid-template-columns: 1fr; } #backup .dados-acoes.dois { grid-template-columns: 1fr 1fr; } }
 /* 1.54.0: Criar backup e Ver backups numa linha também em 320 px (o texto não quebra: o ícone sai antes) */
 .dados-acoes.dois .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 /* 1.119.0 (o dono: "Botões devem ter ícone"): o Criar backup e o Ver backups ficam com o ícone; o semcorte.js quebra o nome antes */
@@ -453,7 +459,8 @@ ul.zips .dados-conf { flex-basis: 100%; }
 .ch-op:active { background: var(--card-2); }
 .ch-op .ic-s { color: var(--accent-text); width: 20px; height: 20px; }
 .ch-rapidas { max-height: 42vh; overflow-y: auto; margin-bottom: 8px; padding: 10px 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); text-align: center; }
-.ch-ed-abrir { display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; padding: 6px 10px; color: var(--accent-text); font: 600 14px/1.2 var(--font); }
+/* 1.158.0: 40 px para o dedo no Editar perguntas e no Abrir dos Gráficos, com o texto no lugar de antes (as margens descontam) */
+.ch-ed-abrir { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin: 6px 0 -5px; padding: 6px 10px; color: var(--accent-text); font: 600 14px/1.2 var(--font); }
 .ch-ed { text-align: left; display: flex; flex-direction: column; gap: 8px; }
 .ch-ed-h { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; color: var(--text); }
 .ch-ed-h .ic-s, .ch-ed-abrir .ic-s { color: var(--accent-text); }
@@ -592,6 +599,8 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
    de cima e a lista do mês em linhas, como os Últimos pedidos */
 #uso .como { margin: 16px 0 8px; }
 .uso-t.din b { font-size: 20px; white-space: nowrap; }
+/* 1.158.0: até 359 px, dois quadrinhos por linha (o valor em dólar encostava na borda); o terceiro, na largura toda */
+@media (max-width: 359px) { .uso-ts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .uso-ts > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .uso-custo { list-style: none; margin: 0; padding: 0; }
 .uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
@@ -870,7 +879,7 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 @media (max-width: 430px) { .cab-bts:has(> .bt-icone:nth-child(4)) { gap: 6px; } .cab-bts:has(> .bt-icone:nth-child(4)) .bt-icone { width: 40px; height: 40px; } } /* com quatro ou mais, um pouco menores no celular */
 /* 1.19.0: há quanto tempo foi a ronda de cada cômodo, o atrasado e o ponto de aviso no botão das Rondas */
 .ch-ronda-onde .btn > span { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.15; }
-.ch-ronda-onde .btn small { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.ch-ronda-onde .btn small { font-size: 12px; font-weight: 500; color: var(--muted); }
 .ch-ronda-onde .btn.atrasado { border-style: dashed; }
 .ch-ronda-onde .btn.atrasado :is(.ic-s, small) { color: var(--danger); }  /* 1.158.0: o atraso em vermelho, como no resto do app */
 .bt-icone.aviso { position: relative; }
@@ -881,7 +890,7 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .side-link .n-atras { margin-left: auto; }
 .rot .n-atras + .dobra-ic { margin-left: 0; }
 .rot h2 + .n-atras { margin-left: auto; }
-.bt-icone .n-atras { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11.5px; line-height: 16px; border: 1px solid var(--bg); }
+.bt-icone .n-atras { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 12px; line-height: 16px; border: 1px solid var(--bg); }
 .ronda-hist li { display: flex; justify-content: space-between; gap: 10px; }
 .ronda-hist li span { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
 /* 1.20.0: a tela Rondas (Mais › Rondas) e a escolha de uma ronda sem cômodo */
@@ -949,6 +958,8 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 /* 1.76.0: o bloco na Tela cheia, numa grade 3x3 (a linha: em cima, no meio, embaixo; a coluna: esquerda, meio, direita) */
 .qd-grade { display: grid; gap: 6px; }
 .qd-grade-l { font-size: 13px; color: var(--muted); margin-top: 4px; }
+/* 1.158.0: até 359 px, o Esquerda com o ícone encostava nas bordas */
+@media (max-width: 359px) { .sub-op:has(.qd-grade) { padding-left: 0; } .qd-grade .chips-tempo { gap: 6px; } .qd-grade .chip { gap: 4px; padding: 10px 2px; font-size: 13px; } }
 .qd-lista > .qd-abre { min-width: 0; flex: 1; display: block; text-align: left; }
 .qd-lista > div.qd-abre { cursor: default; }
 .qd-lista .bt-icone { flex: none; }
@@ -968,11 +979,11 @@ body[data-tela="agora"] .cab { margin-bottom: 18px; }
 .ag-app-h { display: flex; align-items: center; gap: 10px; }
 .ag-app-h .rot-ic { width: 32px; height: 32px; border-radius: 9px; }
 .ag-app-h b { flex: 1; min-width: 0; font: 600 19px/1.1 var(--font-d); }
-.ag-abrir { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--accent-text); font-weight: 600; font-size: 14px; text-decoration: none; }
+.ag-abrir { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin: -4px -8px; padding: 0 8px; color: var(--accent-text); font-weight: 600; font-size: 14px; text-decoration: none; }
 ul.ag-linhas { list-style: none; margin: 8px 0 0; padding: 0 0 0 42px; }
 /* 1.53.0: o ícone do que é cada linha (o remédio, a conta, a lista de compras…), na cor do tom, no lugar do pontinho */
 ul.ag-linhas > li { display: grid; padding: 5px 0 5px 30px; position: relative; }
-.ag-l-ic { position: absolute; left: 0; top: 4px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--muted); }
+.ag-l-ic { position: absolute; left: 0; top: 6px; width: 22px; height: 22px; display: grid; place-items: center; color: var(--muted); }
 .ag-l-ic .ic { width: 19px; height: 19px; }
 ul.ag-linhas > li.hoje .ag-l-ic { color: var(--accent); }
 ul.ag-linhas > li.atrasado .ag-l-ic { color: var(--danger); }
@@ -980,7 +991,7 @@ ul.ag-linhas > li.atrasado .ag-l-ic { color: var(--danger); }
 ul.ag-linhas small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.ag-linhas > li.atrasado small { color: var(--danger); }
 /* 1.105.0: o Adicionar de uma linha (as Horas do GerencIA), embaixo do detalhe */
-.ag-mais { margin: 2px 0 0 56px; color: var(--muted); font-size: 13.5px; }
+.ag-mais { margin: 2px 0 0 72px; color: var(--muted); font-size: 13.5px; }
 /* 1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): no computador, o Hoje nos apps na largura toda da
    grade e os apps em duas colunas; a linha em pé no app da esquerda (o sozinho na última linha não tem) e a linha de cima do
    sozinho segue sobre a coluna vazia */
@@ -1155,7 +1166,7 @@ body.com-janela { overflow: hidden; }
   border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); }
 .janela > .card:last-child { margin-bottom: 0; }
 .jn-cab { display: flex; align-items: center; gap: 12px; margin: 2px 0 16px; }
-.jn-cab h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jn-cab h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); overflow-wrap: anywhere; }  /* 1.158.0: o nome longo de um quadro ou de uma ronda quebra a linha (saía com «…») */
 .jn-cab .rot-ic { width: 38px; height: 38px; border-radius: 12px; }
 /* o Abrir tudo e o Fechar tudo no cabeçalho da janela, antes do X, sem a linha fina (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir"); no celular, só o ícone */
 .jn-cab > .dobrar-tudo { flex: none; }
@@ -1410,6 +1421,7 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
 .busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
 .busca-linha > .dobrar-tudo { flex: none; }
+@media (max-width: 359px) { .busca-linha > .dobrar-tudo .dt-l { display: none; } }  /* 1.158.0: o nome não cabia ao lado do «Procurar» */
 .busca-linha .inp { text-overflow: ellipsis; }
 .rot > .dobrar-tudo { flex: none; margin-left: 4px; }
 
@@ -1558,7 +1570,7 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .vis-voo-cod { display: inline-flex; align-items: center; gap: 7px; font: 700 15px/1 var(--font-d); letter-spacing: .04em; color: var(--text); }
 .vis-voo-cod .ic-s { color: var(--accent-ink); }
 .vis-voo.alerta .vis-voo-cod .ic-s { color: var(--danger); }
-.vis-voo-nota { font: 600 11.5px/1 var(--font); font-style: normal; padding: 3px 8px; border-radius: 999px;
+.vis-voo-nota { font: 600 12px/1 var(--font); font-style: normal; padding: 3px 8px; border-radius: 999px;
   background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-2); }
 .vis-voo-st { font: 600 12px/1 var(--font); padding: 4px 10px; border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink); }
@@ -1647,6 +1659,8 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .rel-kpi.com-anel > b { grid-column: 1 / 3; }
 .rel-kpi.com-anel > span:not(.rel-kpi-ic, .anel) { grid-column: 2 / -1; }
 .rel-kpi.com-anel > .anel { grid-column: 3; grid-row: 2; align-self: center; }
+/* 1.158.0: até 359 px, o Atrasadas e o Cômodos encostavam na borda */
+@media (max-width: 359px) { .rel-kpi { padding: 12px 10px; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; } .rel-kpi.com-anel { grid-template-columns: 26px minmax(0, 1fr) auto; } .rel-kpi-ic { width: 26px; height: 26px; } }
 .rel-bars { display: grid; gap: 10px; margin-top: 8px; }
 .rel-bar { display: grid; gap: 5px; }
 .rel-bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14.5px; }
@@ -1867,7 +1881,7 @@ ul.cg-apps + ul.cg-lin { margin-top: 14px; }
 .cg-frase + ul.cg-lin, .cg-frase + ul.cg-pessoas, .cg-frase + ul.cg-orc { margin-top: 0; padding-top: 0; border-top: 0; }
 ul.cg-lin > li { display: flex; align-items: center; gap: 12px; }
 .cg-t { flex: 1; min-width: 0; display: grid; }
-.cg-t small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-t small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .cg-v { flex: none; font: 600 17px/1.2 var(--font-d); }
 ul.cg-lin > li.ruim .cg-v { color: var(--danger); }
 .cg-ob { position: relative; display: block; height: 10px; border-radius: 999px; background: var(--card-2); }
@@ -1881,7 +1895,7 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
 .cg-vazio + .cg-vazio { margin-top: 6px; }
 .cg-falta { margin-top: 12px; font-size: 13px; }
 .cg-vazio .ic-s, .cg-falta .ic-s { flex: none; margin-top: 2px; }
-.cg-abrir { margin-top: 14px; }
+.ag-casa > .cg-abrir { margin: 5px -8px -10px; }
 
 /* 1.138.0: o Pular da ronda que vence hoje, embaixo dos cômodos */
 .ronda-pular { margin-top: 10px; }

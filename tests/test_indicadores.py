@@ -76,7 +76,8 @@ class TestLimpar(unittest.TestCase):
         self.assertEqual((r["app"], r["nome"]), ("gerencia", "GerencIA"))
 
     def test_artigos(self):
-        self.assertEqual(I.o_app({"app": "cronologia", "nome": "CronologIA"}, True), "A CronologIA")
+        self.assertEqual(I.o_app({"app": "cronologia", "nome": "CronologIA"}, True), "O CronologIA")  # 1.158.0: «o» para os oito
+        self.assertEqual(I.no_app({"app": "cronologia", "nome": "CronologIA"}), "no CronologIA")
         self.assertEqual(I.no_app({"app": "gerencia", "nome": "GerencIA"}), "no GerencIA")
         self.assertEqual((I._fmt(-1234.4, "R$"), I._fmt(7.5, "%"), I._fmt(74.0, "%"), I._fmt(None), I._fmt(1234.56)),
                          ("−R$ 1.234", "7,5%", "74%", "—", "1.234,6"))
@@ -91,18 +92,18 @@ class TestGraficosDaCasa(unittest.TestCase):
     def test_saude_da_casa(self):
         g = I.saude(self.apps())
         self.assertEqual((g["nota"], g["sinal"]), (62, "neutro"), "3 ruins de 8")
-        self.assertEqual(g["frase"], "A casa está em 62 de 100: 3 números pedem atenção, 2 no GerencIA.")
+        self.assertEqual(g["frase"], "3 números pedem atenção, 2 no GerencIA.")
         self.assertEqual([(x["nome"], x["ruins"], x["total"]) for x in g["apps"]], [("GerencIA", 2, 3), ("CronologIA", 1, 3), ("OdisseIA", 0, 2)])
         self.assertEqual([(x["titulo"], x["valor"]) for x in g["linhas"]], [("Renda comprometida", "74%"), ("Fim do mês", "−R$ 350"), ("Rotinas atrasadas", "2")])
         self.assertEqual(g["abrir"], "gerencia")
         bom = I.saude([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})])
-        self.assertEqual((bom["nota"], bom["sinal"], bom["frase"], bom["linhas"]), (100, "bom", "A casa está em 100 de 100: nada pede atenção agora.", []))
+        self.assertEqual((bom["nota"], bom["sinal"], bom["frase"], bom["linhas"]), (100, "bom", "Nada pede atenção agora.", []))
         self.assertNotIn("abrir", bom)
         self.assertIsNone(I.saude([]))
         um = I.saude([{"app": "cronologia", "nome": "CronologIA", "itens": [{"id": "x", "titulo": "X", "valor": 1, "unidade": "", "sinal": "ruim", "detalhe": ""}]}])
-        self.assertEqual((um["sinal"], um["frase"]), ("ruim", "A casa está em 0 de 100: 1 número pede atenção, na CronologIA."))
+        self.assertEqual((um["sinal"], um["frase"]), ("ruim", "1 número pede atenção, no CronologIA."))
         so = I.saude([I.limpar(gerencia(), {"app": "gerencia", "nome": "GerencIA"})])
-        self.assertEqual(so["frase"], "A casa está em 33 de 100: 2 números pedem atenção, todos no GerencIA.")
+        self.assertEqual(so["frase"], "2 números pedem atenção, todos no GerencIA.")
 
     def test_1_127_os_de_7_dias_e_a_fila_de_cada_um(self):
         """1.127.0: o O que acaba lê também os `*_7_dias` (os compromissos da CronologIA 1.195.0, os lembretes do MemorIA 1.107.0);
@@ -129,6 +130,26 @@ class TestGraficosDaCasa(unittest.TestCase):
         self.assertEqual(g["sinal"], "neutro", "dividido, mas com atrasadas: nem bom nem ruim")
         r["pessoas"] = {"Ana": {"feitas_30_dias": 10, "atrasadas": 1}, "Beto": {"feitas_30_dias": 1}}
         self.assertEqual(I.carga([I.limpar(r, {"app": "resolvia", "nome": "ResolvIA"})])["sinal"], "ruim", "a carga ruim continua ruim")
+
+    def test_1_158_as_mesmas_palavras_uma_vez_so(self):
+        """1.158.0: a Carga por pessoa diz o prazo uma vez, soma o mesmo número de dois apps e concorda com o 1; os apps que
+        precisam de atualização (e os que não responderam) vão numa linha só, também para a IA, que ganha a nota da casa."""
+        r = {"app": "resolvia", "em": "2026-12-14", "itens": [], "mensal": [], "pessoas": {
+            "Ana": {"feitas_30_dias": 10, "abertas": 4, "atrasadas": 1}, "Beto": {"feitas_30_dias": 1}, "Eva": {"concluidas_semana": 3, "pendentes": 1}}}
+        c = cronologia()
+        c["pessoas"]["Beto"] = {"pontos_30_dias": 1234}
+        g = I.carga([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"}), I.limpar(r, {"app": "resolvia", "nome": "ResolvIA"})])
+        self.assertEqual({p["nome"]: p["texto"] for p in g["pessoas"]}, {
+            "Ana": "4 abertas e 1 atrasada. Em 30 dias: 40 feitas e 120 pontos.", "Beto": "Em 30 dias: 1.234 pontos e 1 feita.",
+            "Eva": "1 pendente. Na semana: 3 concluídas."})
+        falta = lambda app, nome, **k: {"app": app, "nome": nome, **k, "porque": f"O {nome} diz por quê."}  # noqa: E731
+        velhos = [falta("economia", "EconomIA", velho=True), falta("memoria", "MemorIA", velho=True), falta("resolvia", "ResolvIA", velho=True)]
+        mudos = [falta("gerencia", "GerencIA", mudo=True), falta("odisseia", "OdisseIA", mudo=True)]
+        self.assertEqual(I.porques(velhos + mudos + [falta("inventario", "InventarIA")]),
+                         ["Atualize EconomIA, MemorIA e ResolvIA para ver os números deles.", "GerencIA e OdisseIA não responderam agora.", "O InventarIA diz por quê."])
+        self.assertEqual(I.porques(velhos[:1] + mudos[:1]), ["O EconomIA diz por quê.", "O GerencIA diz por quê."], "um só: a frase dele")
+        saude = I.tela({"apps": self.apps(), "faltam": velhos})[0]
+        self.assertEqual(saude["faltam"], ["Atualize EconomIA, MemorIA e ResolvIA para ver os números deles."])
 
     def test_1_127_o_gasto_e_a_receita_do_gerencia(self):
         """1.127.0: o GerencIA 1.168.0 manda no mensal o gasto_total e a receita_total: o gasto total entra no Orçamento ×
@@ -246,10 +267,10 @@ class TestGraficosDaCasa(unittest.TestCase):
         gs = I.tela(t, {"cronologia": ("/app/a1_cronologia", "CronologIA")})
         self.assertEqual([g["id"] for g in gs], ["saude_da_casa", "carga_por_pessoa", "o_que_piorou", "acaba_14_dias"], "sem o GerencIA, sem o orçamento")
         self.assertEqual(gs[0]["faltam"], ["Atualize o InventarIA para ver os números dele."])
-        self.assertEqual(gs[0]["link"], {"href": "/app/a1_cronologia", "texto": "Abrir a CronologIA"})
+        self.assertEqual(gs[0]["link"], {"href": "/app/a1_cronologia", "texto": "Abrir o CronologIA"})
         self.assertEqual(gs[3]["faltam"], ["Atualize o InventarIA para ver os números dele."])
         t = {"apps": [], "faltam": [{"app": "inventario", "nome": "InventarIA", "velho": True, "porque": "Atualize o InventarIA para ver os números dele."},
-                                    {"app": "cronologia", "nome": "CronologIA", "porque": "A CronologIA não respondeu agora."}]}
+                                    {"app": "cronologia", "nome": "CronologIA", "porque": "O CronologIA não respondeu agora."}]}
         self.assertEqual(I.tela(t), [{"id": "graficos_da_casa", "titulo": "Gráficos da casa", "sinal": "neutro",
                                       "vazio": ["Atualize o InventarIA para ver os números dele."]}],
                          "nenhum app manda os números: um cartão só, com os que precisam de atualização")
@@ -372,7 +393,7 @@ class TestIndicadores(unittest.TestCase):
         with open(arq, "w", encoding="utf-8") as f:
             json.dump(dict(d, url=f"http://127.0.0.1:{porta_livre()}"), f)
         t = self.ind.todos()
-        self.assertEqual(sorted(f["porque"] for f in t["faltam"]), ["A CronologIA não respondeu agora.", "O GerencIA não respondeu agora."])
+        self.assertEqual(sorted(f["porque"] for f in t["faltam"]), ["O CronologIA não respondeu agora.", "O GerencIA não respondeu agora."])
 
     def test_sem_ferramentas_so_a_ia_do_app(self):
         a = AppDaRonda("ResolvIA", [], {})
