@@ -441,6 +441,37 @@ def conferir(q):
     return limpar(q)
 
 
+def aplicar(q, m):
+    """1.158.0 (duas telas nos Quadros): só o que mudou na tela, aplicado na lista de agora. Antes a tela mandava a lista
+    inteira que tinha guardado, e o quadro que a outra acabou de criar sumia. m: ligado; trocas {bloco: segundos}; ligada
+    {código: à vista?}; lista (a que se salvou: no lugar da de mesmo código ou no fim); apagar (o código); mover (o código)
+    para (o código de quem estava ali), depois dele ou antes. ValueError diz o que não vale."""
+    q = limpar(q)
+    if not isinstance(m, dict) or not isinstance(m.get("lista", {}), dict):
+        raise ValueError("O quadro veio num formato que não vale.")
+    onde = lambda i: next((l for l in q["listas"] if l["id"] == i), None)
+    if "ligado" in m:
+        q["ligado"] = m["ligado"] is True
+    if "trocas" in m:
+        q["trocas"] = {**q["trocas"], **m["trocas"]} if isinstance(m["trocas"], dict) else None
+    for i, v in m["ligada"].items() if isinstance(m.get("ligada"), dict) else ():
+        if onde(i):
+            onde(i)["ligada"] = v is True
+    if "lista" in m:
+        nova, atual = m["lista"], onde(m["lista"].get("id"))
+        if atual:  # sem a chave na janela, fica a de agora
+            q["listas"][q["listas"].index(atual)] = {"ligada": atual["ligada"], **nova}
+        else:
+            q["listas"].append(nova)
+    if "apagar" in m:
+        q["listas"] = [l for l in q["listas"] if l["id"] != m["apagar"]]
+    a, b = onde(m.get("mover")), onde(m.get("para"))
+    if a and b and a is not b:
+        q["listas"].remove(a)
+        q["listas"].insert(q["listas"].index(b) + (m.get("depois") is True), a)
+    return conferir(q)
+
+
 def novo_id():
     return "q" + secrets.token_hex(3)
 

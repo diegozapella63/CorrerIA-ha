@@ -547,6 +547,50 @@ class TestNoServidor(Base):
         st, e = self.post("/api/config", {"quadro": dict(q, ligado=False)})
         self.assertEqual(self.get("/api/quadro")[1], {"ligado": False, "trocas": dict({b: 60 for b in Q.BLOCOS}, esq_baixo=15), "paginas": []})
 
+    def test_so_o_que_mudou(self):
+        """1.158.0 (duas telas nos Quadros): a tela manda só a mudança, e ela vale na lista de agora: o quadro que outra tela
+        acabou de criar fica, e o que ela mudou também."""
+        mudar = lambda **m: self.post("/api/config", {"quadro_mudar": m})
+        guardado = lambda: S.ler_config()["quadro"]
+        ids = lambda: [l["id"] for l in guardado()["listas"]]
+        sensor = [{"id": "sensor.roteador_cpu"}]
+        antes = ids()
+        st, e = mudar(lista={"id": "qbeto", "nome": "Quadro do Beto", "bloco": "dir_cima", "sensores": sensor})
+        self.assertEqual((st, e["quadro"]["listas"][-1]["nome"]), (200, "Quadro do Beto"))
+        mudar(lista={"id": "qana", "nome": "Quadro da Ana", "bloco": "esq_cima", "sensores": sensor})
+        self.assertEqual(ids(), antes + ["qbeto", "qana"], "o da outra tela fica")
+        # a chave, o tempo e o Quadro inteiro: cada um só no que mudou
+        mudar(ligada={"qbeto": False, "sumiu": True})
+        mudar(trocas={"dir_cima": 15})
+        mudar(trocas={"esq_cima": 30})
+        self.assertEqual([(l["id"], l["ligada"]) for l in guardado()["listas"][-2:]], [("qbeto", False), ("qana", True)])
+        self.assertEqual((guardado()["trocas"]["dir_cima"], guardado()["trocas"]["esq_cima"]), (15, 30))
+        # editar no lugar: a chave que a janela não tem fica como está agora
+        mudar(lista={"id": "qbeto", "nome": "Rede", "bloco": "dir_meio", "sensores": sensor})
+        self.assertEqual({k: guardado()["listas"][-2][k] for k in ("id", "nome", "bloco", "ligada")}, {"id": "qbeto", "nome": "Rede", "bloco": "dir_meio", "ligada": False})
+        # a ordem: depois ou antes de quem estava ali; um que sumiu não muda nada
+        mudar(mover="qbeto", para="qana", depois=True)
+        self.assertEqual(ids()[-2:], ["qana", "qbeto"])
+        mudar(mover="qbeto", para=antes[0], depois=False)
+        self.assertEqual(ids()[:2], ["qbeto", antes[0]])
+        mudar(mover="qbeto", para="sumiu")
+        self.assertEqual(ids()[0], "qbeto")
+        mudar(apagar="qbeto")
+        self.assertEqual(ids(), antes + ["qana"])
+        self.assertEqual(mudar(apagar="qbeto")[0], 200, "já apagado noutra tela: nada a dizer")
+        mudar(ligado=False)
+        self.assertFalse(guardado()["ligado"])
+        # o que não vale diz o porquê, e nada muda
+        ficou = guardado()
+        for m, frase in (({"lista": {"id": "q9", "nome": "Quadro da Ana", "sensores": sensor}}, "Já há uma lista «Quadro da Ana»."),
+                         ({"lista": {"id": "q9", "nome": " ", "sensores": sensor}}, "Dê um nome ao quadro."), ({"lista": 3}, "formato"),
+                         ({"trocas": {"esq_cima": 1}}, "O tempo vai de"), ({"trocas": 3}, "O tempo vai de")):
+            st, r = mudar(**m)
+            self.assertEqual(st, 400, m)
+            self.assertIn(frase, r["erro"])
+        self.assertEqual(self.post("/api/config", {"quadro_mudar": "x"})[0], 400)
+        self.assertEqual(guardado(), ficou)
+
     def test_ferramentas_da_ia(self):
         self.assertIn("- Energia agora (pronta, automática: os aparelhos da Energia do Home Assistant): Agora 1,35 kW", S.quadro_texto())
         self.assertEqual(S.quadro_mudar({"lista": "Rede", "sensores": ["Roteador Uso do CPU"]}), "Quadro: lista «Rede» criada; «Rede» com 1 sensor.")

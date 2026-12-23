@@ -128,6 +128,10 @@ class TestCliente(unittest.TestCase):
         self.assertTrue(all(len(t) <= W.LIMITE_BOTOES for _, t in self.meta.textos()[-1:]))
         # o toque num botão chega como uma resposta: vale o título
         self.assertEqual(W.texto_da_mensagem({"type": "interactive", "interactive": {"type": "button_reply", "button_reply": {"id": "sim", "title": "Sim"}}}), "Sim")
+        # 1.158.0: o Sim e o Não levam o código da mudança; os outros botões e os textos, não
+        for bid, cod in (("sim:1a2b3c4d", "1a2b3c4d"), ("nao:1a2b3c4d", "1a2b3c4d"), ("proxima", "")):
+            self.assertEqual(W.mudanca_do_botao({"type": "interactive", "interactive": {"type": "button_reply", "button_reply": {"id": bid}}}), cod)
+        self.assertEqual(W.mudanca_do_botao({"type": "text", "text": {"body": "sim:1"}}), "")
 
     def test_lida_e_digitando(self):
         self.wa.lida("wamid.1")

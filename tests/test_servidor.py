@@ -718,6 +718,7 @@ class IAFalsa:
 
 
 LANCAR = {"chamar": [{"ferramenta": "gerencia_lancar", "argumentos": {"descricao": "Feira", "valor": 32.5}, "resumo": "Lançar R$ 32,50 de Feira hoje"}]}
+ALUGUEL = {"chamar": [{"ferramenta": "gerencia_lancar", "argumentos": {"descricao": "Aluguel", "valor": 2500}, "resumo": "Lançar R$ 2.500,00 de Aluguel"}]}
 
 
 class TestComFerramentas(Base):
@@ -783,7 +784,8 @@ class TestComFerramentas(Base):
         self.ia(LANCAR)
         r = self.mandar("lança 32,50 de feira")
         self.assertEqual(r[0][1], "Vou fazer isto:\n- Lançar R$ 32,50 de Feira hoje\n\nToque em *Sim* para confirmar.")
-        self.assertEqual(self.meta.botoes(), [[("sim", "Sim"), ("nao", "Não")]], "1.10.0: o Sim e o Não em botões")
+        cod = S.pendente_id("wa:" + S.whatsapp.canonico(ANA_WA))
+        self.assertEqual(self.meta.botoes(), [[(f"sim:{cod}", "Sim"), (f"nao:{cod}", "Não")]], "1.10.0: o Sim e o Não em botões; 1.158.0: com o código da mudança")
         self.assertEqual(self.app.feitos, [])
         r = self.mandar("Sim!")
         self.assertEqual(r[0][1], "Feito!\n- Lançado: Feira · R$ 32.5.", "1.75.0: sem o id, que é para a IA")
@@ -792,6 +794,45 @@ class TestComFerramentas(Base):
         self.assertEqual(S.ler_conversas()["pendentes"], {}, "vale uma vez só")
         self.ia({"resposta": "Sim o quê?"})
         self.assertEqual(self.mandar("sim")[0][1], "Sim o quê?", "sem nada esperando, sim é só uma mensagem")
+
+    def test_o_sim_vale_so_para_a_mudanca_que_a_pessoa_leu(self):
+        """1.158.0: a mesma pessoa em duas telas (a TV da sala e o celular): o Sim embaixo da feira não lança o aluguel, pedido
+        depois na outra; a conversa volta com a mudança de agora e o aviso, e nada é feito nem escrito."""
+        ana = {"id": "person.ana", "nome": "Ana"}
+        self.addCleanup(S._gravar_tela, "u-ana", [])
+        self.ia(LANCAR, ALUGUEL)
+        feira = S.conversar({"texto": "lança 32,50 de feira"}, ana, "u-ana")["mensagens"][-1]
+        aluguel = S.conversar({"texto": "lança 2500 de aluguel"}, ana, "u-ana")["mensagens"][-1]
+        self.assertNotEqual(feira["mudanca"], aluguel["mudanca"])
+        for t in ("Sim", "Não"):
+            r = S.conversar({"texto": t, "mudanca": feira["mudanca"]}, ana, "u-ana")
+            self.assertEqual((r["aviso"], r["mensagens"][-1]["mudanca"], len(r["mensagens"])), ("Essa mudança já foi trocada por outra. Confira a de agora.", aluguel["mudanca"], 4))
+        self.assertEqual(self.app.feitos, [])
+        r = S.conversar({"texto": "Sim", "mudanca": aluguel["mudanca"]}, ana, "u-ana")
+        self.assertNotIn("aviso", r)
+        self.assertEqual([f["argumentos"]["descricao"] for f in self.app.feitos], ["Aluguel"])
+        r = S.conversar({"texto": "Sim", "mudanca": aluguel["mudanca"]}, ana, "u-ana")  # a outra tela, que ainda mostra o Sim
+        self.assertEqual((r["aviso"], len(self.app.feitos), len(r["mensagens"])), ("Essa mudança não espera mais o Sim. Veja como ficou.", 1, 6))
+        # no meio do caminho, na hora de pegar: a que espera é outra, e ela fica
+        cod = S.guardar_pendente("tela:u-ana", [{"ferramenta": "gerencia_lancar", "argumentos": {}}])
+        self.assertIsNone(S.pegar_pendente("tela:u-ana", "outra"))
+        self.assertEqual(S.pendente_id("tela:u-ana"), cod)
+
+    def test_o_botao_de_uma_mensagem_antiga_do_whatsapp(self):
+        """1.158.0: no WhatsApp os botões de uma mensagem antiga continuam lá: o Sim da feira não lança o aluguel."""
+        def tocar(bid):
+            n = len(self.meta.textos())
+            m = {**texto("", mid="wamid." + secrets.token_hex(4)), "type": "interactive", "interactive": {"type": "button_reply", "button_reply": {"id": bid, "title": "Sim"}}}
+            S.receber(entrega(m))
+            return [t for _, t in self.meta.textos()[n:]]
+        self.ia(LANCAR, ALUGUEL)
+        self.mandar("lança 32,50 de feira")
+        self.mandar("lança 2500 de aluguel")
+        feira, aluguel = [b[0][0] for b in self.meta.botoes()[-2:]]
+        self.assertEqual(tocar(feira), ["Essa mudança já foi trocada por outra. Confira a de agora."])
+        self.assertEqual(self.app.feitos, [])
+        self.assertTrue(tocar(aluguel)[0].startswith("Feito!"))
+        self.assertEqual([f["argumentos"]["descricao"] for f in self.app.feitos], ["Aluguel"])
 
     # ---- 1.17.0: a foto que a pessoa mandou vai para a ferramenta que recebe foto (uma tarefa do ResolvIA)
     FOTO_FERR = [{"nome": "tarefas", "titulo": "Tarefas", "descricao": "As tarefas.", "entrada": {"type": "object", "properties": {}}, "grava": False},

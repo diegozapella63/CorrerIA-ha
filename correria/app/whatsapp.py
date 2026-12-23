@@ -90,6 +90,12 @@ def texto_da_mensagem(m):
     return None
 
 
+def mudanca_do_botao(m):
+    """1.158.0: o código da mudança do Sim ou do Não que a pessoa tocou («sim:1a2b3c»); vazio num texto ou noutro botão."""
+    i = m.get("interactive") if isinstance(m.get("interactive"), dict) else {}
+    return str((i.get("button_reply") or {}).get("id") or "").partition(":")[2]
+
+
 def para_whatsapp(texto):
     """O texto das IAs (com **negrito** e títulos) no jeito do WhatsApp (*negrito*, sem títulos nem links em markdown)."""
     t = str(texto or "").replace("\r\n", "\n")

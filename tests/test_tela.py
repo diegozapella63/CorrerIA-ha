@@ -1853,7 +1853,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         import json as _json
         espera = [{"papel": "eu", "texto": "lança 32,50 de feira", "em": "2026-11-18T10:00:00"},
                   {"papel": "ia", "texto": "Vou fazer isto:\n- Lançar R$ 32,50 de Feira hoje\n\nToque em *Sim* para confirmar.", "em": "2026-11-18T10:00:01",
-                   "confirmar": True, "app": "GerencIA", "app_id": "_ia"}]
+                   "confirmar": True, "mudanca": "1a2b3c4d", "app": "GerencIA", "app_id": "_ia"}]
         feito = espera + [{"papel": "eu", "texto": "Sim", "em": "2026-11-18T10:00:05"},
                           {"papel": "ia", "texto": "Feito!\n- Lançado: Feira", "em": "2026-11-18T10:00:06", "app": "GerencIA", "app_id": "_ia"}]
         enviados = []
@@ -1876,7 +1876,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(caixas[0], caixas[1], "do mesmo tamanho, lado a lado")
         self.pg.click('.ch-sim [data-v="Sim"]')
         self.pg.wait_for_selector(".ch-msg.ia >> text=Feito!")
-        self.assertEqual(enviados, [{"texto": "Sim"}])
+        self.assertEqual(enviados, [{"texto": "Sim", "mudanca": "1a2b3c4d"}], "1.158.0: o Sim diz de qual mudança é")
         self.assertEqual(self.pg.locator(".ch-sim").count(), 0, "respondido: sem os botões")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
 

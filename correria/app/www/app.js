@@ -2290,10 +2290,8 @@
     : `<div class="dados-acoes${qd.id && (!pronta || modelo) ? ' pe-apagar' : qd.id ? '' : ' dois outro-pe'}">${qd.id && (!pronta || modelo) ? apagarPe('qd-fim', 'Apagar quadro') : ''}${qd.id ? '' : `<button class="btn out outro" data-a="qd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="qd-salvar">${qd.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>`}</div>`;
   }
 
-  const quadroDe = () => {
-    const Q = S.e.quadro;
-    return { ligado: Q.ligado, segundos: Q.segundos, trocas: { ...(Q.trocas || {}) }, listas: Q.listas.map(l => ({ ...l, sensores: l.sensores.map(s => ({ id: s.id, ...(s.nome ? { nome: s.nome } : {}) })) })) };
-  };
+  // 1.158.0: só o que mudou; o servidor aplica na lista de agora (a lista inteira apagava o quadro criado noutra tela)
+  const mudarQuadro = (m, msg) => acao('config', { quadro_mudar: m }, msg);
   let qdEspera = null;
   function buscarSensores(q) {
     clearTimeout(qdEspera);
@@ -4264,7 +4262,8 @@
       abrirCupomNfce(texto, true);
       return;
     }
-    const anexos = c.anexos;
+    const anexos = c.anexos, ult = (c.msgs || [])[(c.msgs || []).length - 1];
+    const mudanca = ult && ult.confirmar && ult.mudanca;  // 1.158.0: o Sim diz de qual mudança é (a mesma pessoa em duas telas)
     c.enviando = true;
     for (const a of anexos) if (!a.mini) a.mini = await miniatura(a.b64);
     const nome = anexos.length === 1 ? anexos[0].nome : anexos.length ? `${anexos.length} ${anexos.every(a => /^data:image\//.test(a.b64)) ? 'fotos' : 'arquivos'}` : '';
@@ -4275,7 +4274,8 @@
     try {
       seguirPasso(true);
       // 1.99.0: as fotos vão todas juntas (até 6); uma só continua como antes
-      const r = await api.post('conversa', { texto, ...(anexos.length === 1 ? { anexo: anexos[0] } : anexos.length ? { anexos } : {}), ...(para ? { para } : {}), ...(desfazer ? { desfazer: true } : {}) });
+      const r = await api.post('conversa', { texto, ...(anexos.length === 1 ? { anexo: anexos[0] } : anexos.length ? { anexos } : {}), ...(para ? { para } : {}), ...(desfazer ? { desfazer: true } : {}), ...(mudanca ? { mudanca } : {}) });
+      if (r.aviso) toast(r.aviso);
       if (c.troca === troca) {
         c.msgs = r.mensagens || [];
         c.conversa = r.conversa || null;
@@ -4384,10 +4384,9 @@
   const moverEm = (arr, de, para) => { const [x] = arr.splice(de, 1); arr.splice(para, 0, x); };
   async function soltou(g, de, para) {
     if (g === 'qd') {  // os quadros: dentro do bloco (a lista toda guarda a ordem)
-      const q = quadroDe();
-      if (!q.listas[de] || !q.listas[para]) return;
-      moverEm(q.listas, de, para);
-      await acao('config', { quadro: q }, 'Salvo');
+      const ls = S.e.quadro.listas;
+      if (!ls[de] || !ls[para]) return;
+      await mudarQuadro({ mover: ls[de].id, para: ls[para].id, depois: de < para }, 'Salvo');
     } else if (g === 'qds' && S.qd) { moverEm(S.qd.sensores, de, para); render(); }  // os sensores do quadro na janela
     else if (g === 'rd' && S.ed) { moverEm(S.ed.etapas, de, para); render(); }  // as etapas da ronda no editor
     else if (g === 'gr' && S.ag) {  // 1.140.0: a Ordem dos cartões dos Gráficos
@@ -4448,20 +4447,18 @@
       await acao('config', { rondas_on: liga }, liga ? 'Rondas ligadas' : 'Rondas desligadas');
       S.rondas = null; S.rondasPedidas = false;
     } else if (a === 'qd-ligar') {  // 1.47.0: o Quadro da Tela cheia
-      const q = quadroDe(); q.ligado = !q.ligado; S.qd = null;
-      await acao('config', { quadro: q }, q.ligado ? 'Quadro ligado' : 'Quadro desligado');
+      const liga = !S.e.quadro.ligado; S.qd = null;
+      await mudarQuadro({ ligado: liga }, liga ? 'Quadro ligado' : 'Quadro desligado');
     } else if (a === 'qd-tempo') {
-      const q = quadroDe(); q.trocas[el.dataset.b] = Number(el.dataset.v);
       S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: false };
-      await acao('config', { quadro: q }, 'Salvo');
+      await mudarQuadro({ trocas: { [el.dataset.b]: Number(el.dataset.v) } }, 'Salvo');
     } else if (a === 'qd-tempo-outro') {  // 1.59.0: o Outro abre o campo dos segundos
       S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: true }; render();
       const i = $(`#qd-outro-${el.dataset.b}`); if (i) i.focus();
     } else if (a === 'qd-tempo-salvar') {
       const n = Number(($(`#qd-outro-${el.dataset.b}`) || {}).value);
       if (!Number.isInteger(n) || n < 5 || n > 3600) { toast('Escolha de 5 a 3600 segundos.'); return; }
-      const q = quadroDe(); q.trocas[el.dataset.b] = n;
-      await acao('config', { quadro: q }, `Troca a cada ${tempoTxt(n)}`);
+      await mudarQuadro({ trocas: { [el.dataset.b]: n } }, `Troca a cada ${tempoTxt(n)}`);
     } else if (a === 'qd-bloco') {
       if (S.qd) { S.qd.bloco = el.dataset.v; render(); }
     } else if (a === 'qd-estilo') {  // 1.73.0: Linhas ou Cartões; as colunas voltam às de início do estilo
@@ -4482,8 +4479,8 @@
     } else if (a === 'gr-mostrar') {
       const id = el.dataset.v;
       if (id.startsWith('q:')) {  // o quadro: a mesma chave dos Quadros
-        const q = quadroDe(), l = q.listas.find(x => x.id === id.slice(2));
-        if (l) { l.ligada = !l.ligada; await acao('config', { quadro: q }, l.ligada ? 'À vista' : 'Escondido'); }
+        const l = S.e.quadro.listas.find(x => x.id === id.slice(2));
+        if (l) await mudarQuadro({ ligada: { [l.id]: !l.ligada } }, l.ligada ? 'Escondido' : 'À vista');
       } else {
         const oc = new Set(((S.e && S.e.graficos) || {}).ocultos || []), vai = !oc.has(id);
         if (vai) oc.add(id); else oc.delete(id);
@@ -4492,8 +4489,8 @@
     } else if (a === 'gr-ordem-voltar') {
       await acao('config', { graficos_ordem: [] }, 'Ordem de sempre');
     } else if (a === 'qd-lista') {
-      const q = quadroDe(), l = q.listas.find(x => x.id === el.dataset.v);
-      if (l) { l.ligada = !l.ligada; await acao('config', { quadro: q }, l.ligada ? 'No quadro' : 'Fora do quadro'); }
+      const l = S.e.quadro.listas.find(x => x.id === el.dataset.v);
+      if (l) await mudarQuadro({ ligada: { [l.id]: !l.ligada } }, l.ligada ? 'Fora do quadro' : 'No quadro');
     } else if (a === 'qd-nova' || a === 'qd-editar') {
       const l = a === 'qd-editar' ? S.e.quadro.listas.find(x => x.id === el.dataset.v) : null;
       S.qd = l ? { id: l.id, nome: l.nome, pronta: l.pronta || '', bloco: blocoDe(l.bloco), modo: l.sensores.length ? 'escolher' : 'auto', ligada: l.ligada, sensores: l.sensores.map(s => ({ ...s })) }
@@ -4519,21 +4516,17 @@
     } else if (a === 'qd-tirar') {
       if (S.qd) { S.qd.sensores.splice(Number(el.dataset.v), 1); render(); }
     } else if (a === 'qd-salvar' || a === 'qd-outro' || a === 'qd-apagar') {
-      const q = quadroDe(), qd = S.qd;
+      const qd = S.qd;
       if (!qd) return;
       // 1.80.0 (o PADROES.md, «Campo obrigatório»): o nome que o servidor recusaria, recusado aqui, com o campo à vista
       if (a !== 'qd-apagar' && !qd.pronta && !String(qd.nome || '').trim()) { qd.falta = true; toast('Dê um nome ao quadro.'); render(); recusar($('#qd-nome')); return; }
-      if (a === 'qd-apagar') q.listas = q.listas.filter(l => l.id !== qd.id);
-      else {
-        // 1.83.0: a mesma lista que a Prévia mostra (listaDoEditor), com o código, o bloco e a chave
-        const nova = { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), ...listaDoEditor(qd), bloco: blocoDe(qd.bloco), ligada: qd.ligada !== false };
-        const i = q.listas.findIndex(l => l.id === qd.id);
-        if (i >= 0) q.listas[i] = nova; else q.listas.push(nova);
-      }
+      // 1.83.0: a mesma lista que a Prévia mostra (listaDoEditor), com o código e o bloco (a chave fica como está)
+      const m = a === 'qd-apagar' ? { apagar: qd.id }
+        : { lista: { id: qd.id || (modeloDe(qd.pronta) ? qd.pronta : 'q' + Math.random().toString(36).slice(2, 8)), ...listaDoEditor(qd), bloco: blocoDe(qd.bloco) } };
       // 1.118.0 (o dono, com o do GerencIA: "Esse adicionar e abrir outro é muito legal, faz para todos os apps"): o Adicionar e
       // abrir outro deixa a janela aberta, com um quadro novo, limpo, no mesmo bloco
       const outro = a === 'qd-outro' && !qd.id;
-      const r = await acao('config', { quadro: q }, a === 'qd-apagar' ? 'Quadro apagado' : outro ? 'Adicionado. Pode adicionar o próximo.' : 'Quadro salvo');
+      const r = await mudarQuadro(m, a === 'qd-apagar' ? 'Quadro apagado' : outro ? 'Adicionado. Pode adicionar o próximo.' : 'Quadro salvo');
       if (r && outro) {
         S.qd = { id: '', nome: '', pronta: '', bloco: blocoDe(qd.bloco), ligada: true, sensores: [] };
         [S.qd.estilo, S.qd.colunas] = estiloDe({});

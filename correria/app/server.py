@@ -531,8 +531,10 @@ def salvar_config(corpo):
             if not isinstance(corpo.get("fala"), str) or not STT_RE.match(corpo["fala"]):
                 raise ValueError("Essa fala para texto não existe.")
             c["fala"] = corpo["fala"]
-        if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro (a tela manda as listas todas)
+        if "quadro" in corpo:  # 1.47.0: o Quadro da Tela cheia inteiro
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
+        if "quadro_mudar" in corpo:  # 1.158.0: só o que mudou (a tela manda assim), na lista de agora
+            c["quadro"] = quadro.aplicar(c["quadro"], corpo["quadro_mudar"])
         for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook
             if k in corpo:
                 if not isinstance(corpo[k], bool):
@@ -1722,26 +1724,46 @@ FEITOS = {}
 DESFAZER_SEG = 10 * 60
 
 
-def pegar_pendente(chave):
-    """A mudança que espera o "sim" dessa conversa (sai da lista: vale uma resposta só)."""
+def _pendente_vale(p):
+    return isinstance(p, dict) and isinstance(p.get("acoes"), list) and str(p.get("em") or "") >= (datetime.now() - timedelta(seconds=PENDENTE_VALE)).isoformat(timespec="seconds")
+
+
+def pegar_pendente(chave, mudanca=""):
+    """A mudança que espera o "sim" dessa conversa (sai da lista: vale uma resposta só). mudanca (1.158.0): o código da que a
+    pessoa está lendo; se a que espera já é outra, ela fica, e aqui não vem nada."""
     with TRAVA:
         c = ler_conversas()
-        p = c["pendentes"].pop(chave, None)
-        if p is not None:
-            _gravar_conversas(c)
-    if not p or not isinstance(p.get("acoes"), list) or str(p.get("em") or "") < (datetime.now() - timedelta(seconds=PENDENTE_VALE)).isoformat(timespec="seconds"):
-        return None
-    return p["acoes"]
+        p = c["pendentes"].get(chave)
+        if p is None or (mudanca and p.get("id") and p["id"] != mudanca):
+            return None
+        c["pendentes"].pop(chave)
+        _gravar_conversas(c)
+    return p["acoes"] if _pendente_vale(p) else None
 
 
 def guardar_pendente(chave, acoes):
+    """Guarda (ou, sem acoes, tira) a mudança que espera o sim. Devolve o código dela (1.158.0: vai no Sim e no Não)."""
+    cod = secrets.token_hex(4) if acoes else None
     with TRAVA:
         c = ler_conversas()
         if acoes:
-            c["pendentes"][chave] = {"em": agora_iso(), "acoes": acoes}
+            c["pendentes"][chave] = {"id": cod, "em": agora_iso(), "acoes": acoes}
         else:
             c["pendentes"].pop(chave, None)
         _gravar_conversas(c)
+    return cod
+
+
+def pendente_id(chave):
+    """O código da mudança que espera o sim agora nessa conversa, ou None."""
+    p = ler_conversas()["pendentes"].get(chave)
+    return p.get("id") if _pendente_vale(p) else None
+
+
+# 1.158.0 (a mesma pessoa em duas telas, ou o botão de uma mensagem antiga do WhatsApp): o Sim só vale para a mudança que está
+# em cima dele; antes, confirmava a última pedida, que podia ser outra
+TROCADA = "Essa mudança já foi trocada por outra. Confira a de agora."
+NAO_ESPERA = "Essa mudança não espera mais o Sim. Veja como ficou."
 
 
 # 1.17.0: a última foto que cada conversa mandou (na memória, por 30 minutos), para a ferramenta que recebe foto: pôr a
@@ -2006,12 +2028,13 @@ def agente_responder(hist, pessoa, canal, cliente, info, **kw):
     return AGENTE.responder(hist, pessoa, canal, cliente, info=info, sentido=sentido_ha(ler_config()), **kw)
 
 
-def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
+def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=(), mudanca=""):
     """A pergunta pela IA do Home Assistant com as ferramentas dos apps: (resposta, nomes dos apps, espera o sim) ou None
     (nenhum app com ferramentas, ou a IA fora do ar com um app que responde sozinho: vai pelo caminho antigo). foco (1.126.0):
-    os apps que estão na tela (a etapa da ronda, o «É para o <app>»); CANAL.usou ganha as ferramentas da resposta."""
-    CANAL.usou = CANAL.fontes = None
-    pend = pegar_pendente(chave)
+    os apps que estão na tela (a etapa da ronda, o «É para o <app>»); CANAL.usou ganha as ferramentas da resposta. mudanca
+    (1.158.0): o código da mudança que a pessoa está lendo; CANAL.mudanca, o da que a resposta propõe."""
+    CANAL.usou = CANAL.fontes = CANAL.mudanca = None
+    pend = pegar_pendente(chave, mudanca)
     if pend:
         if SIM_RE.match(texto):
             falhas = []
@@ -2039,7 +2062,7 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
                 if r and r["pendente"]:
                     for p in r["pendente"]:
                         p["corrigida"] = True
-                    guardar_pendente(chave, r["pendente"])
+                    CANAL.mudanca = guardar_pendente(chave, r["pendente"])
                     bloco = ia.BLOCO_SIM_RE.search(r["resposta"])
                     return (feito + "\n\nCorrigi o que não deu. " + (bloco.group(0) if bloco else r["resposta"]),
                             sorted(set(nomes) | set(r["apps"])), True)
@@ -2074,7 +2097,7 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
     anotar_pedido(info)
     CANAL.usou = ia.usou_curto(info.get("usou"))
     if r["pendente"]:
-        guardar_pendente(chave, r["pendente"])
+        CANAL.mudanca = guardar_pendente(chave, r["pendente"])
     if r.get("fotos_usadas"):
         guardar_foto(chave, None)  # 1.99.0: a criação feita na hora levou as fotos: não vão duas vezes
     if r.get("arquivo"):
@@ -2085,7 +2108,7 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=()):
     return r["resposta"], r["apps"], bool(r["pendente"])
 
 
-def responder_pergunta(texto, pessoa, numero=None, confirmar=None):
+def responder_pergunta(texto, pessoa, numero=None, confirmar=None, mudanca=""):
     """A pergunta vai para a IA com as ferramentas dos apps (ou, sem nenhum app com ferramentas, para o app do assunto
     que responde com a IA dele); devolve (resposta, app). Serve para o WhatsApp. confirmar (uma lista): ganha True quando
     a resposta espera o sim (1.10.0: vai com os botões Sim e Não)."""
@@ -2095,7 +2118,7 @@ def responder_pergunta(texto, pessoa, numero=None, confirmar=None):
     if rd:  # 1.41.0: no meio de uma ronda pelo WhatsApp, a resposta é da etapa (como na tela)
         hist = hist + [{"papel": "eu", "texto": rondas.contexto(rd["id"], rd["etapas"][rd["i"]], rd["onde"])}]
     foco = {rondas.etapa_de(rd["id"], rd["etapas"][rd["i"]])["app"]} if rd else ()
-    r = responder_ia("wa:" + whatsapp.canonico(numero) if numero else "wa:", texto, hist, pessoa, "whatsapp", "WhatsApp", foco=foco)
+    r = responder_ia("wa:" + whatsapp.canonico(numero) if numero else "wa:", texto, hist, pessoa, "whatsapp", "WhatsApp", foco=foco, mudanca=mudanca)
     if r is not None:
         if confirmar is not None and r[2]:
             confirmar.append(True)
@@ -2111,7 +2134,10 @@ def responder_pergunta(texto, pessoa, numero=None, confirmar=None):
         return f"Não consegui falar com o {app['nome']} agora. Tente de novo daqui a pouco.", app
 
 
-SIM_NAO = (("sim", "Sim"), ("nao", "Não"))
+def sim_nao():
+    """O Sim e o Não em botões (1.10.0). 1.158.0: com o código da mudança, para o de uma mensagem antiga não confirmar outra."""
+    cod = getattr(CANAL, "mudanca", None)
+    return tuple((i + (f":{cod}" if cod else ""), t) for i, t in (("sim", "Sim"), ("nao", "Não")))
 
 
 def enviar(wa, para, pessoa, texto, app=None, botoes=None):
@@ -2170,11 +2196,12 @@ def tratar(m, nome_perfil, c):
         if texto is None:
             registrar("recebida", pessoa["nome"], f"[{tipo}]")
             return enviar(wa, de, pessoa, SO_TEXTO)
-        return responder_texto(wa, de, pessoa, texto)
+        return responder_texto(wa, de, pessoa, texto, mudanca=whatsapp.mudanca_do_botao(m))
 
 
-def responder_texto(wa, de, pessoa, texto, ja_registrada=False):
-    """Uma pergunta em texto (ou o que a pessoa disse no áudio): vai para o app do assunto e a resposta volta."""
+def responder_texto(wa, de, pessoa, texto, ja_registrada=False, mudanca=""):
+    """Uma pergunta em texto (ou o que a pessoa disse no áudio): vai para o app do assunto e a resposta volta. mudanca: o
+    código da mudança do botão tocado."""
     texto = texto.strip()[:2000]
     if not texto:
         return
@@ -2182,16 +2209,18 @@ def responder_texto(wa, de, pessoa, texto, ja_registrada=False):
         registrar("recebida", pessoa["nome"], texto)
     if not ler_config()["ia_on"]:  # 1.50.0: sem a IA, não há quem responda
         return enviar(wa, de, pessoa, IA_DESLIGADA, {"app": "_ia", "nome": "CorrerIA"})
+    if mudanca and pendente_id("wa:" + whatsapp.canonico(de)) not in (None, mudanca):
+        return enviar(wa, de, pessoa, TROCADA, {"app": "_ia", "nome": "CorrerIA"})
     rw = ronda_whatsapp(de, pessoa, texto)  # 1.41.0: «ronda», «próxima», «voltar» e «sair»
     if rw:
         guardar_conversa(de, texto, rw[0], {"app": "_ia", "nome": "CorrerIA"})
         return enviar(wa, de, pessoa, rw[0], {"app": "_ia", "nome": "CorrerIA"}, botoes=rw[1])
     confirmar = []
-    resposta, app = responder_pergunta(texto, pessoa, de, confirmar)
+    resposta, app = responder_pergunta(texto, pessoa, de, confirmar, mudanca)
     if app:
         guardar_conversa(de, texto, resposta, app, usou=getattr(CANAL, "usou", None))
     em_ronda = "wa:" + whatsapp.canonico(de) in RONDAS_ATIVAS
-    enviar(wa, de, pessoa, resposta, app, botoes=SIM_NAO if confirmar else BOTOES_RONDA if em_ronda else None)
+    enviar(wa, de, pessoa, resposta, app, botoes=sim_nao() if confirmar else BOTOES_RONDA if em_ronda else None)
 
 
 # ---------------------------------------------------------------- as rondas pelo WhatsApp (1.41.0)
@@ -2310,7 +2339,7 @@ def _ronda_wa_etapa(k, de, r, pessoa):
     r["em"] = time.time()
     guardar_pendente(k, None)  # mudou de etapa: o que esperava o sim da anterior não vale mais
     rot, texto, _nomes, confirmar, _link = _ronda_etapa(r, k, historico(de), pessoa, "whatsapp", "WhatsApp")
-    return f"*{rot}*\n{whatsapp.para_whatsapp(texto)}", SIM_NAO if confirmar else BOTOES_RONDA
+    return f"*{rot}*\n{whatsapp.para_whatsapp(texto)}", sim_nao() if confirmar else BOTOES_RONDA
 
 
 # 1.99.0: o álbum do WhatsApp chega como uma mensagem por foto (a legenda só na primeira). As fotos que chegam em seguida,
@@ -3688,6 +3717,11 @@ def apps_da_ultima(lista):
     return {a["app"] for a in APPS.lista() if a["nome"] in nomes}
 
 
+def _mudanca():
+    """O código da mudança que esta resposta propõe, para o Sim e o Não que vão embaixo dela."""
+    return {"mudanca": CANAL.mudanca} if getattr(CANAL, "mudanca", None) else {}
+
+
 def conversar(corpo, pessoa, chave):
     try:
         return _conversar(corpo, pessoa, chave)
@@ -3712,6 +3746,11 @@ def _conversar(corpo, pessoa, chave):
     lista = conversa_tela(chave)
     if nao_abriu(CONVERSAS_ARQ):  # 1.158.0: sem onde guardar a resposta, nem pergunta à IA
         raise copias.ErroDados(NAO_ABRIU_TXT)
+    mudanca = str(corpo.get("mudanca") or "")[:20]  # 1.158.0: o código da mudança que está na tela da pessoa
+    if mudanca and (SIM_RE.match(texto) or NAO_RE.match(texto)):
+        agora = pendente_id("tela:" + chave)
+        if agora != mudanca and (agora or not lista or lista[-1].get("mudanca") != mudanca):
+            return {"mensagens": lista, "conversa": cid, "aviso": TROCADA if agora else NAO_ESPERA}
     hist = [{"papel": m.get("papel"), "texto": m.get("texto") or (f"[{m['anexo']}]" if m.get("anexo") else ""),
              **({"anexo": m["anexo"]} if m.get("anexo") and m.get("texto") else {}),
              **({"app": m["app"]} if m.get("papel") == "ia" and m.get("app") else {}),
@@ -3801,7 +3840,7 @@ def _conversar(corpo, pessoa, chave):
                                                 f"Use só as ferramentas do {para_app['nome']} que recebem o arquivo, com o pedido que ela fez na mensagem do arquivo.)"}]
         r = responder_ia("tela:" + chave, texto, hist, pessoa, "correria", "CorrerIA", foco=foco)
     else:
-        r = responder_ia("tela:" + chave, texto, hist, pessoa, "correria", "CorrerIA", foco=foco)
+        r = responder_ia("tela:" + chave, texto, hist, pessoa, "correria", "CorrerIA", foco=foco, mudanca=mudanca)
     confirmar = False
     leu = None  # o arquivo que foi para o app que lê (a `rota`), para oferecer os outros apps
     if r is not None:  # a IA com as ferramentas dos apps
@@ -3826,7 +3865,7 @@ def _conversar(corpo, pessoa, chave):
     if r is not None and getattr(CANAL, "usou", None):  # 1.126.0: as ferramentas desta resposta, para a continuação
         resp["usou"] = CANAL.usou
     if confirmar:  # 1.10.0: espera o sim: a tela mostra os botões Sim e Não embaixo
-        resp["confirmar"] = True
+        resp.update(confirmar=True, **_mudanca())
     if r is not None and getattr(CANAL, "fontes", None):  # 1.132.0: as fontes da busca na web do Claude direto, em links
         resp["fontes"] = CANAL.fontes
     if app:
@@ -5622,7 +5661,7 @@ def ronda_passo(corpo, pessoa, chave):
     eu = {"papel": "eu", "em": agora_iso(), "ronda": True, "texto": rot}
     ia_msg = {"papel": "ia", "texto": whatsapp.para_whatsapp(texto), "em": agora_iso(), "app": ", ".join(nomes) or "CorrerIA", "app_id": "_ia"}
     if confirmar:
-        ia_msg["confirmar"] = True
+        ia_msg.update(confirmar=True, **_mudanca())
     if link:
         ia_msg["abrir"] = link
     cid, lista = _acrescentar_tela(chave, cid, [eu, ia_msg])

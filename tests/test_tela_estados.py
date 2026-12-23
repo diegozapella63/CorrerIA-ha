@@ -9,6 +9,7 @@ from unittest import mock
 from datetime import datetime, timezone
 
 from tests import test_tela as T
+from tests.base import AppFalso
 
 S = T.S
 AGORA = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")  # agora, no fuso do aparelho
@@ -693,6 +694,32 @@ class Falhas(Base):
         self.assertEqual(self.pg.get_attribute("html", "data-theme"), "light", "o tema muda nesta vez")
 
 
+class DuasTelas(Base):
+    def test_o_sim_de_uma_mudanca_trocada_na_outra_tela(self):
+        """1.158.0: o celular mostra a feira e, na TV, a mesma pessoa pediu o aluguel: o Sim do celular não faz nada; o aviso diz
+        e a conversa passa a mostrar a mudança de agora, com o Sim dela."""
+        app = AppFalso("GerencIA")
+        self.addCleanup(app.fechar)
+        app.publicar(S.SHARE_DIR, "gerencia")
+        S._gravar_tela("_", [])
+        lancar = lambda d, v: {"chamar": [{"ferramenta": "gerencia_lancar", "argumentos": {"descricao": d, "valor": v}, "resumo": f"Lançar R$ {v} de {d}"}]}
+        fila = [lancar("Feira", 32), lancar("Aluguel", 2500)]
+        with mock.patch.object(S, "AGENTE", S.ia.Agente(S.FERR, lambda _: fila.pop(0), S.log)):
+            self.abrir()
+            self.pg.fill("#ch-txt", "lança 32 de feira")
+            self.pg.press("#ch-txt", "Enter")
+            self.pg.wait_for_selector('.ch-sim [data-v="Sim"]')
+            S.conversar({"texto": "lança 2500 de aluguel"}, *S.pessoa_da_tela({}))
+            self.assertNotIn("Aluguel", self.texto("#ch-lista"))
+            self.pg.click('.ch-sim [data-v="Sim"]')
+            self.viu("Essa mudança já foi trocada por outra. Confira a de agora.")
+            self.ve("#ch-lista .ch-msg:last-of-type", "Lançar R$ 2500 de Aluguel")
+            self.assertEqual(app.feitos, [])
+            self.pg.click('.ch-sim [data-v="Sim"]')
+            self.pg.wait_for_selector(".ch-msg.ia >> text=Feito!")
+        self.assertEqual([f["argumentos"]["descricao"] for f in app.feitos], ["Aluguel"])
+
+
 class SemConexao(Base):
     """1.158.0 (a revisão final): sem rede, a frase em português (era «Failed to fetch») e o Tentar de novo onde a tela não
     carregou; quando a conexão volta, tudo o que faltou carrega sozinho."""
@@ -1003,6 +1030,30 @@ class EditorDoQuadro(Base):
         self.pg.click('[data-a="qd-apagar"]')
         self.aviso("Quadro apagado")
         self.assertNotIn("Temperaturas", [l["nome"] for l in S.ler_config()["quadro"]["listas"]])
+
+    def test_duas_telas_nos_quadros(self):
+        """1.158.0: com o Novo quadro aberto numa tela, o quadro que outra tela criou, escondeu ou mudou de lugar fica: a tela
+        manda só a mudança dela (antes ia a lista inteira que ela tinha, e o quadro do outro sumia)."""
+        S.gravar_config({"quadros_on": True})
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        self.pg.click('[data-aqui="qd-nova"]')
+        self.pg.fill("#qd-nome", "Quadro da Ana")
+        self.pg.click('[data-a="qd-por"][data-v="sensor.sala_temp"]')
+        q = S.ler_config()["quadro"]  # a outra tela, no meio
+        S.salvar_config({"quadro": dict(q, trocas=dict(q["trocas"], dir_cima=15), listas=[dict(l, ligada=l["ligada"] and l["id"] != "placar") for l in q["listas"]]
+                                        + [{"id": "qbeto", "nome": "Quadro do Beto", "sensores": ["sensor.quarto_temp"]}])})
+        self.pg.click('[data-a="qd-salvar"]')
+        self.aviso("Quadro salvo")
+        q = S.ler_config()["quadro"]
+        self.assertEqual([l["nome"] for l in q["listas"]][-2:], ["Quadro do Beto", "Quadro da Ana"])
+        self.assertEqual((q["trocas"]["dir_cima"], next(l["ligada"] for l in q["listas"] if l["id"] == "placar")), (15, False))
+        self.ve("#quadro-listas", "Quadro do Beto", "Quadro da Ana")
+        # a chave de um quadro que a outra tela acabou de renomear: só a chave muda
+        S.salvar_config({"quadro_mudar": {"lista": {"id": "qbeto", "nome": "Temperaturas", "sensores": ["sensor.quarto_temp"]}}})
+        self.pg.click('[data-a="qd-lista"][data-v="qbeto"]')
+        self.aviso("Fora do quadro")
+        self.assertEqual({k: v for l in S.ler_config()["quadro"]["listas"] if l["id"] == "qbeto" for k, v in l.items() if k in ("nome", "ligada")}, {"nome": "Temperaturas", "ligada": False})
 
     def test_linhas_depois_de_cartoes_a_pergunta_e_o_teclado(self):
         """No Novo quadro: Linhas depois de Cartões volta a 1 coluna; o título de um campo fecha e abre pelo Enter e pelo
