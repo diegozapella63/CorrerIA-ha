@@ -28,7 +28,8 @@ class TestCasa(unittest.TestCase):
     def setUp(self):
         self.pedidos = []
         self.resposta = assist("Luz da entrada ligada", sucesso=["Luz da entrada"])
-        self.c = C.Casa(lambda caminho: ESTADOS, self.post, print)
+        self.logs = []
+        self.c = C.Casa(lambda caminho: ESTADOS, self.post, lambda *a: self.logs.append(" ".join(str(x) for x in a)))
 
     def post(self, caminho, corpo):
         self.pedidos.append((caminho, corpo))
@@ -48,11 +49,12 @@ class TestCasa(unittest.TestCase):
         for resposta, msg in ((assist("Desculpe, não conheço nenhuma área chamada garagem", "error"), "Desculpe, não conheço nenhuma área chamada garagem"),
                               (assist("", "error"), "O Assist não entendeu o pedido."),
                               (assist("", falhou=["Luz da entrada"]), "Não deu: Luz da entrada."),
-                              (OSError("HTTP Error 401: Unauthorized"), "O Home Assistant não respondeu (HTTP Error 401: Unauthorized).")):
+                              (OSError("HTTP Error 401: Unauthorized"), "O Home Assistant não respondeu. Espere um pouco e tente de novo.")):
             self.resposta = resposta
             with self.assertRaises(C.ErroCasa) as e:
                 self.c.comando("liga a luz da garagem")
             self.assertEqual(str(e.exception), msg)
+        self.assertEqual(self.logs, ["Casa: o Home Assistant não respondeu: HTTP Error 401: Unauthorized"], "1.158.0: o erro técnico, só no registro")
         with self.assertRaises(C.ErroCasa):
             self.c.usar("comando", {"pedido": " "})
         with self.assertRaises(C.ErroCasa):
@@ -74,8 +76,10 @@ class TestCasa(unittest.TestCase):
 
         def falha(c):
             raise OSError("fora do ar")
-        with self.assertRaises(C.ErroCasa):
+        with self.assertRaisesRegex(C.ErroCasa, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
             C.Casa(falha, self.post, print).estado("luz")
+        with self.assertRaisesRegex(C.ErroCasa, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
+            C.Casa(lambda c: ESTADOS, self.post, print, expostos=lambda: falha("")).estado("luz")
 
 
     def test_ligados_e_por_comodo(self):
@@ -530,6 +534,8 @@ class TestCasa174(unittest.TestCase):
 
         def falha():
             raise OSError("caiu")
-        with self.assertRaises(C.ErroCasa) as e:
-            self.casa(falha).usar("estado", {})
-        self.assertIn("exposto ao Assist", str(e.exception), "sem saber o que está exposto, a leitura não sai")
+        c, logs = self.casa(falha), []
+        c.log = lambda *a: logs.append(" ".join(str(x) for x in a))
+        with self.assertRaisesRegex(C.ErroCasa, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
+            c.usar("estado", {})  # sem saber o que está exposto, a leitura não sai
+        self.assertEqual(logs, ["Casa: o Home Assistant não respondeu (o que está exposto ao Assist): caiu"])

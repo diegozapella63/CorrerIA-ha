@@ -131,6 +131,9 @@ class ErroCasa(Exception):
     """O pedido não deu (o Assist não achou ou o Home Assistant falhou): a mensagem vai para a IA e para a pessoa."""
 
 
+NAO_RESPONDEU = "O Home Assistant não respondeu. Espere um pouco e tente de novo."  # 1.158.0: a mesma nos 8 apps; o técnico, no registro
+
+
 def dobrar(s):
     s = unicodedata.normalize("NFD", str(s or "")).lower()
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
@@ -225,7 +228,7 @@ class Casa:
         try:
             r = self.post("/conversation/process", {"text": pedido, "language": "pt-BR", "agent_id": AGENTE})
         except Exception as e:  # noqa: BLE001 (o Home Assistant fora do ar, sem o Assist…)
-            raise ErroCasa(f"O Home Assistant não respondeu ({str(e).rstrip('.')}).") from e
+            raise self._mudo(e) from e
         resp = (r or {}).get("response") or {}
         fala = ((resp.get("speech") or {}).get("plain") or {}).get("speech") or ""
         if resp.get("response_type") == "error":
@@ -237,6 +240,11 @@ class Casa:
         feitos = [x.get("name") or x.get("id") for x in dados.get("success") or [] if isinstance(x, dict) and x.get("type") == "entity"]
         return (fala or "Feito.") + (f" ({', '.join(map(str, feitos[:8]))})" if feitos and not any(str(n) in fala for n in feitos) else "")
 
+    def _mudo(self, e, oque=""):
+        """1.158.0: o Home Assistant não respondeu: a frase para a pessoa; o motivo (em inglês) vai para o registro."""
+        self.log(f"Casa: o Home Assistant não respondeu{f' ({oque})' if oque else ''}: {e}")
+        return ErroCasa(NAO_RESPONDEU)
+
     def _filtro(self):
         """Os ids expostos ao Assist, ou None (sem filtro). Sem a resposta do Home Assistant, a leitura não sai."""
         if not self.expostos:
@@ -244,7 +252,7 @@ class Casa:
         try:
             v = self.expostos()
         except Exception as e:  # noqa: BLE001
-            raise ErroCasa(f"Não consegui ver o que está exposto ao Assist no Home Assistant ({str(e).rstrip('.')}).") from e
+            raise self._mudo(e, "o que está exposto ao Assist") from e
         return None if v is None else set(v)
 
     def _estados(self, todos=False):
@@ -252,7 +260,7 @@ class Casa:
         try:
             lista = self.get("/states")
         except Exception as e:  # noqa: BLE001
-            raise ErroCasa(f"O Home Assistant não respondeu ({str(e).rstrip('.')}).") from e
+            raise self._mudo(e) from e
         lista = [s for s in lista or [] if isinstance(s, dict)]
         ok = None if todos else self._filtro()
         self._filtrou = ok is not None
@@ -427,7 +435,7 @@ class Casa:
         try:
             v = self.get(f"/history/period/{urllib.parse.quote(ini.isoformat())}?{q}&minimal_response&no_attributes")
         except Exception as e:  # noqa: BLE001
-            raise ErroCasa(f"O Home Assistant não respondeu ({str(e).rstrip('.')}).") from e
+            raise self._mudo(e) from e
         out = {}
         for linha in v if isinstance(v, list) else []:
             eid = next((str(x.get("entity_id")) for x in linha if isinstance(x, dict) and x.get("entity_id")), "") if isinstance(linha, list) else ""

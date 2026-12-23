@@ -18,6 +18,8 @@ import unicodedata
 import urllib.error
 import urllib.request
 
+import uso
+
 ARQUIVO = "correria.json"
 APP_RE = re.compile(r"^[a-z0-9]{1,20}$")
 RESERVADOS = {"casa", "correria", "internet"}  # os apps daqui (a casa, as ferramentas próprias e a pesquisa)
@@ -97,7 +99,10 @@ FAMILIA = (
 )
 
 
-FORA_DO_AR = "A IA não respondeu agora: está fora do ar ou sobrecarregada. Tente de novo daqui a pouco."
+# 1.158.0 (as frases da família): o que a pessoa lê quando a IA falha; o texto do provedor, muitas vezes em inglês, fica no
+# registro e no Uso da IA
+LIMITE = "A IA chegou ao limite de uso por agora. Tente de novo mais tarde."
+FORA_DO_AR = "A IA não respondeu. Tente de novo."
 _ERRO_CRU = re.compile(r'"status"\s*:\s*"[A-Z_]{4,}"|"code"\s*:\s*(?:429|5\d\d)\b|\b(?:UNAVAILABLE|overloaded|Service Unavailable)\b', re.I)
 
 
@@ -105,6 +110,11 @@ def erro_cru(texto) -> bool:
     """O texto é o erro do provedor da IA como ele veio (JSON com status e code, ou UNAVAILABLE), e não uma resposta."""
     t = str(texto or "")
     return bool(_ERRO_CRU.search(t)) and ("{" in t or len(t) < 400)
+
+
+def frase_da_ia(erro) -> str:
+    """A frase para a pessoa, pelo texto do erro da IA (1.158.0)."""
+    return LIMITE if uso.resultado(erro) == "cota" else FORA_DO_AR
 
 
 PAINEL_APP_RE = re.compile(r"^/app/[a-z0-9_]{3,80}$")
@@ -341,7 +351,10 @@ class Apps:
         resp = self._pedir(app, app["rota"], corpo, timeout=timeout)
         txt = str(resp.get("resposta") or "").strip() or "Não entendi. Pode dizer de outro jeito?"
         # 1.16.2: o erro cru da IA do app ({"error": {"code": 503, "status": "UNAVAILABLE"}}) não vai para a conversa
-        return FORA_DO_AR if erro_cru(txt) else txt
+        if erro_cru(txt):
+            self.log(f"{app['nome']}: a IA dele não respondeu: {txt[:300]}")
+            return frase_da_ia(txt)
+        return txt
 
     def guardado(self, app, cache=60):
         """As ferramentas do app lidas há menos de cache segundos, ou o SemResposta dele (1.158.0); None: precisa perguntar."""

@@ -699,6 +699,7 @@ def conferir_conta():
     try:
         r = conta(c).conferir(c["segredo"])
     except whatsapp.ErroWhatsApp as e:
+        log("WhatsApp (conferir):", e.tecnico)
         ESTADO.update(conta=None, conta_erro=str(e), conta_em=agora_iso())
         raise
     ESTADO.update(conta=r, conta_erro="", conta_em=agora_iso())
@@ -1269,20 +1270,29 @@ def chamar_ia(instrucoes):
     try:
         dados = _chamar_ia(instrucoes)
     except ia.ErroIA as e:
-        USO.registrar(tipo, len(instrucoes), 0, time.time() - comeco, str(e), ia=(ESTADO["ia"] or {}).get("nome", ""))
+        USO.registrar(tipo, len(instrucoes), 0, time.time() - comeco, e.tecnico, ia=(ESTADO["ia"] or {}).get("nome", ""))
         raise
     USO.registrar(tipo, len(instrucoes), len(json.dumps(dados, ensure_ascii=False)), time.time() - comeco, ia=(ESTADO["ia"] or {}).get("nome", ""))
     return dados
 
 
-def erro_da_ia(msg, nome):
-    """O erro da IA em português, dizendo qual IA (0.16.0): sem cota vira "A <IA> ficou sem cota…"."""
-    quem = nome or "A IA padrão do Home Assistant"
-    if uso.resultado(msg) == "cota":
-        return f"{quem} ficou sem cota (o limite de uso acabou). Espere a cota voltar ou escolha outra em IA para conversar."
-    if apps.erro_cru(msg):  # 1.16.2: fora do ar ou sobrecarregada: sem o JSON do provedor
-        return f"{quem} está fora do ar ou sobrecarregada agora. Tente de novo daqui a pouco."
-    return f"{quem}: {msg}" if nome else msg
+def erro_ha(e):
+    """1.158.0: o erro de uma chamada à IA do Home Assistant (o ai_task.generate_data): (a frase para a pessoa, o que o Home
+    Assistant ou o provedor disse, para o registro e o Uso da IA)."""
+    if isinstance(e, ia.ErroIA):
+        return str(e), e.tecnico
+    if isinstance(e, urllib.error.HTTPError):  # o Home Assistant respondeu: quem falhou foi a IA dele
+        try:
+            msg = json.loads(e.read() or b"{}").get("message")
+        except (ValueError, AttributeError):
+            msg = None
+        msg = str(msg or f"O Home Assistant respondeu {e.code}.")
+        return SEM_IA if _ias_cache["v"] == [] else apps.frase_da_ia(msg), msg
+    return casa.NAO_RESPONDEU, f"Não consegui falar com o Home Assistant ({getattr(e, 'reason', e)})."
+
+
+SEM_RESPOSTA = "A IA não devolveu resposta."  # o técnico da resposta vazia (a pessoa lê a frase de sempre)
+SEM_IA = "O Home Assistant não tem nenhuma IA. Adicione uma nele ou cole a chave do Gemini ou do Claude em Configurações › Integrações."
 
 
 # 1.27.0: a resposta já no formato (o `structure` do ai_task.generate_data, com os seletores do Home Assistant): a IA devolve
@@ -1314,6 +1324,10 @@ def _chamar_ia(instrucoes):
         corpo["entity_id"] = c["ia_entidade"]
     ent = c["ia_entidade"] or ""
     recusou = ""
+
+    def falhou(frase, tecnico):
+        ESTADO["ia"] = {"ok": False, "erro": frase, "em": agora_iso(), "nome": nome}
+        return ia.ErroIA(frase, tecnico)
     if ent not in SEM_ESTRUTURA:
         try:
             r = ha_post("/services/ai_task/generate_data?return_response", dict(corpo, structure=ESTRUTURA), timeout=150)
@@ -1328,33 +1342,21 @@ def _chamar_ia(instrucoes):
             except (ValueError, AttributeError):
                 msg = ""
             if uso.resultado(msg) == "cota":  # sem cota: não é da estrutura, e sem ela também não iria
-                ESTADO["ia"] = {"ok": False, "erro": erro_da_ia(msg, nome), "em": agora_iso(), "nome": nome}
-                raise ia.ErroIA(erro_da_ia(msg, nome)) from None
+                raise falhou(apps.LIMITE, msg) from None
             # 1.126.0: qualquer outro erro tenta sem a estrutura (o provedor pode recusar o esquema com o erro cru dele, o
             # INVALID_ARGUMENT, que antes parava a Conversa); só o passageiro não deixa essa IA sem a estrutura
             recusou = "" if PASSAGEIRO_RE.search(msg) else f"não aceitou a resposta estruturada ({msg[:160] or e.code})"
         except ValueError:
             recusou = "não devolveu a resposta estruturada"
         except (urllib.error.URLError, OSError) as e:
-            ESTADO["ia"] = {"ok": False, "erro": f"Não consegui falar com o Home Assistant ({getattr(e, 'reason', e)}).", "em": agora_iso(), "nome": nome}
-            raise ia.ErroIA(ESTADO["ia"]["erro"]) from None
-
-    def falhou(msg):
-        ESTADO["ia"] = {"ok": False, "erro": msg, "em": agora_iso(), "nome": nome}
-        return ia.ErroIA(msg)
+            raise falhou(*erro_ha(e)) from None
     try:
         r = ha_post("/services/ai_task/generate_data?return_response", corpo, timeout=150)
-    except urllib.error.HTTPError as e:
-        try:
-            msg = json.loads(e.read() or b"{}").get("message")
-        except (ValueError, AttributeError):
-            msg = None
-        raise falhou(erro_da_ia(msg or f"O Home Assistant respondeu {e.code}.", nome)) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise falhou(f"Não consegui falar com o Home Assistant ({getattr(e, 'reason', e)}).") from None
+        raise falhou(*erro_ha(e)) from None
     dados = ((r or {}).get("service_response") or {}).get("data")
     if dados is None:
-        raise falhou(erro_da_ia("não devolveu resposta.", nome) if nome else "A IA não devolveu resposta.")
+        raise falhou(apps.FORA_DO_AR, SEM_RESPOSTA)
     if recusou:  # sem a estrutura respondeu: o problema era ela; essa IA fica no jeito de antes (um erro passageiro não conta)
         log(f"IA: {nome or 'a padrão'} {recusou}; sigo sem ela.")
         SEM_ESTRUTURA.add(ent)
@@ -1380,8 +1382,9 @@ def pesquisar_direto(c, prov, pesquisa):
         busca = provedores.buscar_claude if prov == "claude" else provedores.buscar
         r = busca(c[f"{prov}_chave"], modelo, provedores.limpar(pesquisa), instrucoes=direto.GEMINI_PESQUISA)
     except provedores.ErroProvedor as e:
-        registrar_direta(f"pesquisa:{prov}", modelo, {}, time.time() - comeco, str(e))
-        raise ia.ErroIA(str(e)) from None
+        registrar_direta(f"pesquisa:{prov}", modelo, {}, time.time() - comeco, e.tecnico)
+        log(f"IA ({modelo}): a pesquisa na internet não deu certo: {e.tecnico}")
+        raise ia.ErroIA(direto.frase(e), e.tecnico) from None
     registrar_direta(f"pesquisa:{prov}", r.get("modelo") or modelo, r["uso"], time.time() - comeco, None)
     fontes = "\n".join(f"- {x['titulo']}: {x['url']}" for x in (r.get("fontes") or [])[:8])
     return (str(r["texto"]).strip() + (f"\n\nFontes:\n{fontes}" if fontes else ""))[:6000]
@@ -1407,19 +1410,12 @@ def pesquisar_internet(pesquisa):
         r = ha_post("/services/ai_task/generate_data?return_response", corpo, timeout=150)
         dados = ((r or {}).get("service_response") or {}).get("data")
         if dados is None:
-            raise ia.ErroIA("não devolveu resposta.")
-    except urllib.error.HTTPError as e:
-        try:
-            msg = json.loads(e.read() or b"{}").get("message")
-        except (ValueError, AttributeError):
-            msg = None
-        msg = erro_da_ia(msg or f"O Home Assistant respondeu {e.code}.", nome)
-        USO.registrar("pesquisa", len(instr), 0, time.time() - comeco, msg, ia=nome)
-        raise ia.ErroIA(msg) from None
+            raise ia.ErroIA(apps.FORA_DO_AR, SEM_RESPOSTA)
     except (urllib.error.URLError, OSError, ValueError, ia.ErroIA) as e:
-        msg = str(e) if isinstance(e, ia.ErroIA) else f"Não consegui falar com o Home Assistant ({getattr(e, 'reason', e)})."
+        frase, msg = erro_ha(e)
         USO.registrar("pesquisa", len(instr), 0, time.time() - comeco, msg, ia=nome)
-        raise ia.ErroIA(msg) from None
+        log(f"IA ({nome or 'a padrão'}): a pesquisa na internet não deu certo: {msg}")
+        raise ia.ErroIA(frase, msg) from None
     texto = dados if isinstance(dados, str) else json.dumps(dados, ensure_ascii=False)
     USO.registrar("pesquisa", len(instr), len(texto), time.time() - comeco, ia=nome)
     return texto.strip()[:6000]
@@ -1455,8 +1451,10 @@ def ler_arquivo_ia(anexo, pergunta):
             else:
                 texto, uso_ = provedores.gerar_gemini(c["gemini_chave"], modelo, instr, anexos=anexos)
         except (provedores.ErroProvedor, ValueError) as e:
-            registrar_direta(f"arquivo:{prov}", modelo, {}, time.time() - comeco, str(e))
-            raise ia.ErroIA(str(e)) from None
+            tecnico = getattr(e, "tecnico", str(e))
+            registrar_direta(f"arquivo:{prov}", modelo, {}, time.time() - comeco, tecnico)
+            log(f"IA ({modelo}): a leitura do arquivo não deu certo: {tecnico}")
+            raise ia.ErroIA(direto.frase(e) if isinstance(e, provedores.ErroProvedor) else str(e), tecnico) from None
         registrar_direta(f"arquivo:{prov}", modelo, uso_, time.time() - comeco, None)
         return str(texto).strip()[:6000]
     if not TOKEN:
@@ -1485,19 +1483,12 @@ def ler_arquivo_ia(anexo, pergunta):
         r = ha_post("/services/ai_task/generate_data?return_response", corpo, timeout=240)
         dados = ((r or {}).get("service_response") or {}).get("data")
         if dados is None:
-            raise ia.ErroIA("não devolveu resposta.")
-    except urllib.error.HTTPError as e:
-        try:
-            msg = json.loads(e.read() or b"{}").get("message")
-        except (ValueError, AttributeError):
-            msg = None
-        msg = erro_da_ia(msg or f"O Home Assistant respondeu {e.code}.", nome)
-        USO.registrar("arquivo", len(instr), 0, time.time() - comeco, msg, ia=nome)
-        raise ia.ErroIA(msg) from None
+            raise ia.ErroIA(apps.FORA_DO_AR, SEM_RESPOSTA)
     except (urllib.error.URLError, OSError, ValueError, ia.ErroIA) as e:
-        msg = str(e) if isinstance(e, ia.ErroIA) else f"Não consegui falar com o Home Assistant ({getattr(e, 'reason', e)})."
+        frase, msg = erro_ha(e)
         USO.registrar("arquivo", len(instr), 0, time.time() - comeco, msg, ia=nome)
-        raise ia.ErroIA(msg) from None
+        log(f"IA ({nome or 'a padrão'}): a leitura do arquivo não deu certo: {msg}")
+        raise ia.ErroIA(frase, msg) from None
     finally:
         for t in tmps:
             try:
@@ -2029,8 +2020,7 @@ def agente_responder(hist, pessoa, canal, cliente, info, **kw):
         try:
             r = AGENTE.responder(hist, pessoa, canal, cliente, info=info, motor=motor, **kw)
         except provedores.ErroProvedor as e:
-            log(f"IA: {motor.nome} não respondeu ({e}).")
-            raise ErroDireto(f"{motor.nome[0].upper()}{motor.nome[1:]} não respondeu agora ({str(e).rstrip('.')}). Tente de novo daqui a pouco.") from e
+            raise ErroDireto(direto.frase(e), f"{motor.nome} não respondeu: {e.tecnico}") from e
         CANAL.fontes = motor.fontes
         return r
     return AGENTE.responder(hist, pessoa, canal, cliente, info=info, sentido=sentido_ha(ler_config()), **kw)
@@ -2063,7 +2053,7 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=(), mudanca=""
                                          passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None,
                                          foco=foco)
                 except ia.ErroIA as e:
-                    log("IA:", e)
+                    log("IA:", e.tecnico)
                     r = None
                 anotar_pedido(info)
                 CANAL.usou = ia.usou_curto(info.get("usou"))
@@ -2092,16 +2082,13 @@ def responder_ia(chave, texto, hist, pessoa, canal, cliente, foco=(), mudanca=""
                              passo=(lambda t: PASSOS.__setitem__(chave, t)) if chave.startswith("tela:") else None, foco=foco)
     except ia.ErroIA as e:
         anotar_pedido(info)
-        log("IA:", e)
-        if isinstance(e, ErroDireto):  # 1.135.0: o Claude ou o Gemini direto, sem reserva: a frase dele
-            return str(e), [], False
-        # 1.16.2: fora do ar, sobrecarregada ou sem cota: a mesma IA não responde pelo app; diz logo, numa frase
-        passageiro = apps.erro_cru(str(e)) or "fora do ar ou sobrecarregada" in str(e) or uso.resultado(str(e)) == "cota"
-        if passageiro:
-            return (apps.FORA_DO_AR if apps.erro_cru(str(e)) else str(e)), [], False
-        if any(a["rota"] for a in APPS.lista()):
+        log("IA:", e.tecnico)
+        # 1.135.0: o Claude ou o Gemini direto não tem reserva. 1.16.2: fora do ar, sobrecarregada ou sem cota, a mesma IA não
+        # responde pelo app: diz logo. 1.158.0: só a frase; o que o provedor disse fica no registro e no Uso da IA
+        passageiro = isinstance(e, ErroDireto) or apps.erro_cru(e.tecnico) or uso.resultado(e.tecnico) == "cota"
+        if not passageiro and any(a["rota"] for a in APPS.lista()):
             return None
-        return f"A IA do Home Assistant não respondeu agora ({str(e).rstrip('.')}). Tente de novo daqui a pouco.", [], False
+        return str(e), [], False
     anotar_pedido(info)
     CANAL.usou = ia.usou_curto(info.get("usou"))
     if r["pendente"]:
@@ -2154,14 +2141,14 @@ def enviar(wa, para, pessoa, texto, app=None, botoes=None):
             try:  # 1.10.0: o Sim e o Não em botões; se a Meta recusar, vai o texto (escrever sim também vale)
                 wa.botoes(para, texto, botoes)
             except whatsapp.ErroWhatsApp as e:
-                log("WhatsApp (botões):", e)
+                log("WhatsApp (botões):", e.tecnico)
                 wa.texto(para, texto)
         else:
             wa.texto(para, texto)
         registrar("enviada", pessoa["nome"], whatsapp.para_whatsapp(texto), app["nome"] if app else "")
     except whatsapp.ErroWhatsApp as e:
         registrar("erro", "WhatsApp", str(e))
-        log("WhatsApp:", e)
+        log("WhatsApp:", e.tecnico)
 
 
 def tratar(m, nome_perfil, c):
@@ -2198,6 +2185,9 @@ def tratar(m, nome_perfil, c):
                 texto = FALA.texto(bruto, "ogg", ler_config()["fala"])
             except (whatsapp.ErroWhatsApp, fala.ErroFala) as e:
                 registrar("recebida", pessoa["nome"], "[áudio]")
+                if isinstance(e, whatsapp.ErroWhatsApp):  # 1.158.0: a Meta não deu o áudio: o motivo fica no registro
+                    log("WhatsApp (áudio):", e.tecnico)
+                    return enviar(wa, de, pessoa, "Não consegui ouvir o áudio. Mande de novo ou escreva a pergunta, por favor.")
                 return enviar(wa, de, pessoa, f"Não consegui ouvir o áudio: {str(e).rstrip('.')}. Escreva a pergunta, por favor.")
             registrar("recebida", pessoa["nome"], f"[áudio] {texto}")
             return responder_texto(wa, de, pessoa, texto, ja_registrada=True)
@@ -2413,7 +2403,8 @@ def tratar_anexo(wa, m, de, pessoa):
             bruto, tipo_meta = wa.midia(info.get("id"))
         except whatsapp.ErroWhatsApp as e:
             registrar("erro", "WhatsApp", str(e))
-            return enviar(wa, de, pessoa, f"Não consegui pegar o arquivo: {str(e).rstrip('.')}. Mande de novo, por favor.")
+            log("WhatsApp (arquivo):", e.tecnico)
+            return enviar(wa, de, pessoa, f"Não consegui pegar o arquivo. {e}")
         foto = {"tipo": tipo_meta or mime, "nome": nome or "foto", "b64": f"data:{tipo_meta or mime};base64," + base64.b64encode(bruto).decode()}
         return album_juntar(wa, de, pessoa, foto, legenda)
     app = APPS.escolher(legenda, ultimo_app(de), tipo=mime)
@@ -2424,7 +2415,8 @@ def tratar_anexo(wa, m, de, pessoa):
         bruto, tipo_meta = wa.midia(info.get("id"))
     except whatsapp.ErroWhatsApp as e:
         registrar("erro", "WhatsApp", str(e))
-        return enviar(wa, de, pessoa, f"Não consegui pegar o arquivo: {str(e).rstrip('.')}. Mande de novo, por favor.")
+        log("WhatsApp (arquivo):", e.tecnico)
+        return enviar(wa, de, pessoa, f"Não consegui pegar o arquivo. {e}")
     anexo = {"tipo": tipo_meta or mime, "nome": nome, "b64": f"data:{tipo_meta or mime};base64," + base64.b64encode(bruto).decode()}
     try:
         resposta = APPS.perguntar(app, legenda, historico(de), pessoa, timeout=300, anexo=anexo)
@@ -4757,7 +4749,8 @@ def quadro_texto():
     try:
         ok = assist_expostos()
     except Exception as e:  # noqa: BLE001
-        raise ValueError(f"Não consegui ver o que está exposto ao Assist no Home Assistant ({str(e).rstrip('.')}).") from e
+        log(f"Quadros: não consegui ver o que está exposto ao Assist ({e}).")
+        raise ValueError(casa.NAO_RESPONDEU) from e
     if ok is not None:
         est = [x for x in est if x.get("entity_id") in ok or str(x.get("entity_id", "")).startswith("weather.")]
     q = ler_config()["quadro"]
@@ -5481,7 +5474,7 @@ def gerar_resumo(tipo):
                              foco=RESUMO_APPS, info=info, **({"motor": motor} if motor else {}))
         anotar_pedido(info)
     except (ia.ErroIA, provedores.ErroProvedor) as e:
-        log(f"Resumo ({tipo}): a IA não respondeu:", e)
+        log(f"Resumo ({tipo}): a IA não respondeu:", e.tecnico)
         return None
     texto = whatsapp.para_whatsapp(str(r.get("resposta") or "")).strip()
     if r.get("pendente") or not texto or texto in ia.NAO_DEU:

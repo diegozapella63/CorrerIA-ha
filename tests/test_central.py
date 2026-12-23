@@ -518,8 +518,8 @@ class TestErros(Base):
         self.assertEqual(self.dormidas[1:], [7, 7, 7])  # 3 vezes de novo; depois, o app
         self.f.modo["claude"] = 400
         st, r = self.central("gerar", gerar)
-        self.assertEqual(st, 502)
-        self.assertIn("estranho", r["erro"])
+        self.assertEqual((st, r["erro"]), (502, "A Anthropic não aceitou o pedido."), "1.158.0: o texto em inglês não vai para o app")
+        self.assertIn("estranho", S.USO.resumo()["ultimas"][0]["erro"], "ele fica no Uso da IA")
         self.f.modo["claude"] = "recusa"
         st, r = self.central("gerar", gerar)
         self.assertEqual(st, 502)

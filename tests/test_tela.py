@@ -399,10 +399,10 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("document.querySelector('#f-ia-pesquisa') && document.querySelector('#f-ia-pesquisa').value === 'ai_task.ia_de_exemplo'")
         self.pg.wait_for_function("!document.querySelector('.ss-wrap')")
         self.assertEqual([S.ler_config()["ia_entidade"], S.ler_config()["ia_pesquisa"]], ["ai_task.outra_ia", "ai_task.ia_de_exemplo"])
-        S.ESTADO["ia"] = {"ok": False, "erro": "Outra IA ficou sem cota (o limite de uso acabou).", "em": None, "nome": "Outra IA"}
+        S.ESTADO["ia"] = {"ok": False, "erro": "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.", "em": None, "nome": "Outra IA"}
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
         self.pg.wait_for_selector("#ia .status.erro")
-        self.assertIn("ficou sem cota", self.texto("#ia .status"))
+        self.assertEqual(self.texto("#ia .status"), "Outra IA · A IA chegou ao limite de uso por agora. Tente de novo mais tarde.", "1.158.0: qual IA e a frase")
         self.pg.click('#ia [data-a="ia-verificar"]')
         self.pg.wait_for_selector("#ia .status:not(.erro)")
         self.assertIsNone(S.ESTADO["ia"], "Verificar de novo esquece o erro da última chamada")

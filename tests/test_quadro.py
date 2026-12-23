@@ -698,8 +698,10 @@ class TestExpostos174(Base):
 
         def falha():
             raise OSError("caiu")
-        with mock.patch.object(S, "assist_expostos", falha), self.assertRaisesRegex(ValueError, "exposto ao Assist"):
+        with mock.patch.object(S, "assist_expostos", falha), mock.patch.object(S, "log") as log, \
+                self.assertRaisesRegex(ValueError, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
             S.quadro_texto()
+        self.assertIn("exposto ao Assist (caiu)", log.call_args.args[0], "1.158.0: o motivo, só no registro")
 
 
 class HAWSFalso:

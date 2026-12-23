@@ -171,8 +171,9 @@ class TestCliente(unittest.TestCase):
         with self.assertRaisesRegex(W.ErroWhatsApp, "^Algo novo$"):
             self.wa.texto(ANA_WA, "oi")
         self.meta.rotas[f"/{MetaFalsa.NUMERO_ID}/messages"] = (500, "não é json")
-        with self.assertRaisesRegex(W.ErroWhatsApp, "A Meta respondeu 500."):
+        with self.assertRaisesRegex(W.ErroWhatsApp, "^A Meta não respondeu. Espere um pouco e tente de novo.$") as e:
             self.wa.texto(ANA_WA, "oi")
+        self.assertIn("A Meta respondeu 500", e.exception.tecnico, "1.158.0: o código, só no registro")
 
     def test_midia(self):
         self.meta.rotas["/MIDIA1"] = (200, {"url": self.meta.url + "/arquivo/MIDIA1", "mime_type": "audio/ogg; codecs=opus", "file_size": 4})
@@ -186,8 +187,9 @@ class TestCliente(unittest.TestCase):
         with self.assertRaisesRegex(W.ErroWhatsApp, "A Meta não deu o arquivo."):
             self.wa.midia("MIDIA3")
         self.meta.rotas["/MIDIA4"] = (200, {"url": f"http://127.0.0.1:{porta_livre()}/x"})
-        with self.assertRaisesRegex(W.ErroWhatsApp, "Não consegui baixar o arquivo"):
+        with self.assertRaisesRegex(W.ErroWhatsApp, "^A Meta não deu o arquivo. Mande de novo, por favor.$") as e:
             self.wa.midia("MIDIA4")
+        self.assertIn("Não consegui baixar o arquivo", e.exception.tecnico)
         with unittest.mock.patch.object(W, "MAX_MIDIA", 2):
             self.meta.rotas["/MIDIA5"] = (200, {"url": self.meta.url + "/arquivo/MIDIA1"})
             with self.assertRaisesRegex(W.ErroWhatsApp, "passa de 20 MB"):
@@ -196,8 +198,9 @@ class TestCliente(unittest.TestCase):
     def test_sem_configurar_e_sem_rede(self):
         with self.assertRaisesRegex(W.ErroWhatsApp, "Falta configurar"):
             W.WhatsApp("", "", self.meta.url).texto(ANA_WA, "oi")
-        with self.assertRaisesRegex(W.ErroWhatsApp, "Não consegui falar com a Meta"):
+        with self.assertRaisesRegex(W.ErroWhatsApp, "^A Meta não respondeu. Espere um pouco e tente de novo.$") as e:
             W.WhatsApp("1", "token-teste", f"http://127.0.0.1:{porta_livre()}", timeout=2).conferir()
+        self.assertIn("Não consegui falar com a Meta (", e.exception.tecnico, "1.158.0: o erro da rede, em inglês, só no registro")
 
 
 if __name__ == "__main__":

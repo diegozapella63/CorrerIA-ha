@@ -151,7 +151,11 @@ DIRETO_USOU = ("Numa continuação curta («e no mês passado?», «e a Carla?»
 
 
 class ErroIA(Exception):
-    pass
+    """str(e): a frase para a pessoa. e.tecnico (1.158.0): o que o Home Assistant ou o provedor respondeu, para o registro e o
+    Uso da IA; sem ele, a própria frase."""
+    def __init__(self, frase="", tecnico=""):
+        super().__init__(frase)
+        self.tecnico = str(tecnico or frase)
 
 
 def _agora_txt(agora):

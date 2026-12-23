@@ -483,7 +483,7 @@
     if (!e.apps.some(a => a.ferramentas) && !L.length) return '';
     // como nos outros apps: o estado (verde quando está tudo certo), a caixa de seleção da IA e o Verificar de novo
     const saiu = sel && !L.some(x => x.id === sel), nome = i.nome || (L.find(x => x.id === sel) || {}).nome || (!sel && L.length === 1 ? L[0].nome : '');
-    const st = i.ok === false ? `<div class="status erro"><span><b>Não respondeu</b> · ${esc(i.erro)}</span></div>`
+    const st = i.ok === false ? `<div class="status erro"><span><b>${esc(nome || 'IA do Home Assistant')}</b> · ${esc(i.erro)}</span></div>`
         : !L.length ? '<div class="status manual"><span><b>Nenhuma IA</b> · Cole a chave do Gemini ou do Claude mais abaixo, ou adicione uma IA no Home Assistant.</span></div>'
           : saiu ? '<div class="status manual"><span><b>A IA escolhida não está mais no Home Assistant</b> · Usando a padrão. Escolha outra abaixo.</span></div>'
             : `<div class="status"><span><b>Pronta para conversar</b> · ${nome ? `Usando ${esc(nome)}` : 'Usando a IA padrão do Home Assistant'}${i.simulada ? ' (simulada, fora do Home Assistant)' : i.ok ? `, que respondeu ${quando(i.em)}` : ''}.</span></div>`;

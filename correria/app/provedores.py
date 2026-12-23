@@ -100,11 +100,12 @@ def sobra(texto):
 # ---------------------------------------------------------------- os erros
 class ErroProvedor(Exception):
     """status: 400 (o pedido), 429 (espera: segundos), 502 (o provedor recusou ou respondeu fora do formato) ou 503 (sem a
-    chave, a chave recusada ou o provedor fora do ar)."""
+    chave, a chave recusada ou o provedor fora do ar). tecnico (1.158.0): o que o provedor disse (em inglês), só para o
+    registro e o Uso da IA."""
 
-    def __init__(self, status, msg, espera=0):
+    def __init__(self, status, msg, espera=0, tecnico=""):
         super().__init__(msg)
-        self.status, self.msg, self.espera = status, msg, int(espera or 0)
+        self.status, self.msg, self.espera, self.tecnico = status, msg, int(espera or 0), tecnico or msg
 
 
 def _ler_erro(corpo):
@@ -131,8 +132,8 @@ def erro_google(code, corpo):
     if code in (401, 403) or "API_KEY_INVALID" in json.dumps(err) or status in ("PERMISSION_DENIED", "UNAUTHENTICATED"):
         return ErroProvedor(503, "O Google recusou a chave do Gemini: confira a chave em Configurações › Integrações › Gemini.")
     if 400 <= code < 500:
-        return ErroProvedor(502, f"O Google recusou o pedido: {msg}".rstrip(": "))
-    return ErroProvedor(503, f"O Google não respondeu direito agora ({code}).")
+        return ErroProvedor(502, "O Google não aceitou o pedido.", tecnico=f"O Google recusou o pedido ({code}): {msg}".rstrip(": "))
+    return ErroProvedor(503, "O Google não respondeu agora.", tecnico=f"O Google não respondeu direito ({code}): {msg}".rstrip(": "))
 
 
 # ---------------------------------------------------------------- o Gemini
@@ -414,8 +415,8 @@ def claude_pedir(chave, metodo, caminho, corpo=None, beta=None, timeout=120, ten
             if e.code in (401, 403):
                 raise ErroProvedor(503, "A Anthropic recusou a chave do Claude: confira em Configurações › Integrações › Claude.") from None
             if 400 <= e.code < 500:
-                raise ErroProvedor(502, f"A Anthropic recusou o pedido: {msg}".rstrip(": ")) from None
-            raise ErroProvedor(503, f"O Claude está fora do ar ou sobrecarregado agora ({e.code}).") from None
+                raise ErroProvedor(502, "A Anthropic não aceitou o pedido.", tecnico=f"A Anthropic recusou o pedido ({e.code}): {msg}".rstrip(": ")) from None
+            raise ErroProvedor(503, "O Claude está fora do ar ou sobrecarregado agora.", tecnico=f"O Claude não respondeu direito ({e.code}): {msg}".rstrip(": ")) from None
         except (urllib.error.URLError, OSError, ValueError):
             raise ErroProvedor(503, "A Anthropic não respondeu agora.") from None
     raise ErroProvedor(503, "O Claude está fora do ar agora.")  # pragma: no cover (o laço sempre devolve ou levanta)

@@ -394,7 +394,7 @@ class TestResponder(Base):
     def test_arquivo_que_a_meta_nao_entrega(self):
         self.configurar()
         self.mandar({"from": ANA_WA, "id": "wamid.f", "type": "image", "image": {"id": "SUMIU", "mime_type": "image/jpeg"}})
-        self.assertTrue(self.meta.textos()[0][1].startswith("Não consegui pegar o arquivo: "))
+        self.assertTrue(self.meta.textos()[0][1].startswith("Não consegui pegar o arquivo. "))
         self.assertEqual(self.gerencia.pedidos, [])
 
     def test_app_com_erro_no_anexo(self):
@@ -422,6 +422,14 @@ class TestResponder(Base):
             self.mandar({"from": ANA_WA, "id": "wamid.a", "type": "audio", "audio": {"id": "AUD1"}})
         self.assertEqual(self.meta.textos(), [(ANA_WA, "Não consegui ouvir o áudio: A fala para texto não aceitou o áudio. Escreva a pergunta, por favor.")])
         self.assertEqual(self.gerencia.pedidos, [])
+
+    def test_1_158_audio_que_a_meta_nao_entrega(self):
+        self.configurar()
+        self.meta.rotas["/AUD2"] = (200, {"url": "http://127.0.0.1:9/x", "mime_type": "audio/ogg"})
+        with mock.patch.object(S, "log") as log:
+            self.mandar({"from": ANA_WA, "id": "wamid.a2", "type": "audio", "audio": {"id": "AUD2"}})
+        self.assertEqual(self.meta.textos(), [(ANA_WA, "Não consegui ouvir o áudio. Mande de novo ou escreva a pergunta, por favor.")])
+        self.assertTrue(any("Não consegui baixar o arquivo da Meta (" in str(c.args) for c in log.call_args_list), "o erro da rede, só no registro")
 
     def test_pausado_nao_responde(self):
         self.configurar()
@@ -809,7 +817,7 @@ class TestComFerramentas(Base):
         self.assertEqual(r["mensagens"][-1]["usou"], [{"ferramenta": "gerencia_resumo", "argumentos": {"mes": "2026-11"}}])
         S.conversar({"texto": "e em dezembro?"}, pessoa, chave)
         self.assertIn('IA (GerencIA) [usou: gerencia_resumo {"mes":"2026-11"}]: Três contas.', self.falsa.pedidos[2])
-        with mock.patch.object(S.AGENTE, "responder", side_effect=S.ia.ErroIA("A IA está fora do ar ou sobrecarregada agora.")):
+        with mock.patch.object(S.AGENTE, "responder", side_effect=S.ia.ErroIA(S.apps.FORA_DO_AR, "503 UNAVAILABLE: The model is overloaded.")):
             S.conversar({"texto": "e agora?"}, pessoa, chave)
         self.assertEqual(S.uso_pedido()["perguntas"], 4, "o erro da IA não conta pedido sem rodada")
 
@@ -1357,7 +1365,7 @@ class TestComFerramentas(Base):
         with mock.patch.object(S, "ha_post", side_effect=sem_cota), self.assertRaises(S.ia.ErroIA):
             S._chamar_ia("x")
         self.assertEqual(S.SEM_ESTRUTURA, set(), "sem cota não é recusa da estrutura")
-        with mock.patch.object(S, "ha_post", side_effect=OSError("fora")), self.assertRaisesRegex(S.ia.ErroIA, "Não consegui falar com o Home Assistant"):
+        with mock.patch.object(S, "ha_post", side_effect=OSError("fora")), self.assertRaisesRegex(S.ia.ErroIA, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
             S._chamar_ia("x")
         with mock.patch.object(S, "ha_post", return_value={"service_response": {"data": None}}), self.assertRaises(S.ia.ErroIA):
             S._chamar_ia("x")
@@ -1397,8 +1405,9 @@ class TestComFerramentas(Base):
             self.assertEqual(S._chamar_ia("x"), '{"chamar": [], "resposta": "Oi."}')
         self.assertEqual((pedidos, S.SEM_ESTRUTURA), ([True, False], set()), "o passageiro: tenta sem, mas não culpa a estrutura")
         modo["fora"] = True
-        with mock.patch.object(S, "ha_post", ha(cheia)), self.assertRaisesRegex(S.ia.ErroIA, "fora do ar ou sobrecarregada"):
+        with mock.patch.object(S, "ha_post", ha(cheia)), self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu. Tente de novo.$") as e:
             S._chamar_ia("x")
+        self.assertEqual(e.exception.tecnico, cheia)
         self.assertEqual(S.SEM_ESTRUTURA, set())
 
     def test_o_app_recusa_no_sim(self):
@@ -1434,8 +1443,10 @@ class TestComFerramentas(Base):
             self.assertEqual(S.erro_para_gente(cru), limpo)
 
     def test_ia_fora_do_ar(self):
-        self.ia(S.ia.ErroIA("Nenhuma entidade de IA."))
-        self.assertEqual(self.mandar("oi")[0][1], "A IA do Home Assistant não respondeu agora (Nenhuma entidade de IA). Tente de novo daqui a pouco.")
+        self.ia(S.ia.ErroIA(S.apps.FORA_DO_AR, "Nenhuma entidade de IA."))
+        with mock.patch.object(S, "log") as log:
+            self.assertEqual(self.mandar("oi")[0][1], "A IA não respondeu. Tente de novo.")
+        self.assertIn(mock.call("IA:", "Nenhuma entidade de IA."), log.call_args_list, "1.158.0: o que o Home Assistant disse, só no registro")
         # com um app que responde com a IA dele, vai por ele
         self.ia(S.ia.ErroIA("Nenhuma entidade de IA."))
         self.app.publicar(S.SHARE_DIR, "gerencia", rota="/api/integracao/conversa")
@@ -1443,11 +1454,12 @@ class TestComFerramentas(Base):
         self.assertEqual(self.mandar("oi")[0][1], "Pela IA do GerencIA.")
         # 1.16.2: a IA fora do ar ou sobrecarregada: diz logo, sem o JSON do provedor e sem passar pelo app (que usa a mesma IA)
         cru = 'Error generating content: {"error": {"code": 503, "message": "The model is overloaded. Please try again later.", "status": "UNAVAILABLE"}}'
-        self.assertEqual(S.erro_da_ia(cru, "IA Azul"), "IA Azul está fora do ar ou sobrecarregada agora. Tente de novo daqui a pouco.")
-        self.assertEqual(S.erro_da_ia("Entidade desconhecida.", "IA Azul"), "IA Azul: Entidade desconhecida.")
-        self.ia(S.ia.ErroIA(S.erro_da_ia(cru, "IA Azul")))
         n = len(self.app.pedidos)
-        self.assertEqual(self.mandar("oi")[0][1], "IA Azul está fora do ar ou sobrecarregada agora. Tente de novo daqui a pouco.")
+        for tecnico, frase in ((cru, "A IA não respondeu. Tente de novo."),
+                               ("Error generating content due to: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429}}", "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.")):
+            self.assertEqual(S.apps.frase_da_ia(tecnico), frase)
+            self.ia(S.ia.ErroIA(frase, tecnico))
+            self.assertEqual(self.mandar("oi")[0][1], frase)
         self.assertEqual([p for p in self.app.pedidos[n:] if p[1] == "/api/integracao/conversa"], [], "não pergunta ao app")
         # e se o app devolver o erro cru da IA dele como resposta, ele não vai para a conversa
         self.ia(S.ia.ErroIA("Nenhuma entidade de IA."))
@@ -1552,8 +1564,9 @@ class TestComFerramentas(Base):
             self.assertEqual(S.pesquisar_internet("x"), "O pão está R$ 10.")
         self.assertEqual(bg.call_args.args[0], TC.GEMINI)
         with mock.patch.object(S.provedores, "buscar", side_effect=S.provedores.ErroProvedor(429, "O Gemini ficou sem cota.")):
-            with self.assertRaisesRegex(S.ia.ErroIA, "O Gemini ficou sem cota"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA chegou ao limite de uso por agora"):
                 S.pesquisar_internet("x")
+        self.assertEqual(S.USO.resumo()["ultimas"][0]["erro"], "O Gemini ficou sem cota.", "o que o provedor disse, no Uso da IA")
         bruto = base64.b64encode(b"\xff\xd8\xff\xe0").decode()
         foto = {"nome": "convite.jpg", "tipo": "image/jpeg", "b64": "data:image/jpeg;base64," + bruto}
         with mock.patch.object(S.provedores, "gerar_gemini", return_value=(" Um convite. ", uso)) as gg:
@@ -1567,8 +1580,9 @@ class TestComFerramentas(Base):
         with mock.patch.object(S.provedores, "gerar_claude", return_value=("Um PDF.", uso, "claude-opus-5-5")):
             self.assertEqual(S.ler_arquivo_ia(foto, ""), "Um PDF.")
         with mock.patch.object(S.provedores, "gerar_claude", side_effect=S.provedores.ErroProvedor(502, "O Claude não devolveu resposta.")):
-            with self.assertRaisesRegex(S.ia.ErroIA, "O Claude não devolveu resposta"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu. Tente de novo.$"):
                 S.ler_arquivo_ia(foto, "x")
+        self.assertEqual(S.USO.resumo()["ultimas"][0]["erro"], "O Claude não devolveu resposta.")
         with self.assertRaisesRegex(S.ia.ErroIA, "anexos"):
             S.ler_arquivo_ia(dict(foto, tipo="text/plain"), "x")
         with self.assertRaisesRegex(S.ia.ErroIA, "Não há arquivo"):
@@ -1606,14 +1620,16 @@ class TestComFerramentas(Base):
             ha.rotas["/api/services/ai_task/generate_data"] = lambda h, c: (200, {"service_response": {"data": {"itens": 3}}})
             self.assertEqual(S.ler_arquivo_ia(foto, "x"), '{"itens": 3}')
             ha.rotas["/api/services/ai_task/generate_data"] = (500, {"message": "quota exceeded"})
-            with self.assertRaisesRegex(S.ia.ErroIA, "^IA Azul ficou sem cota"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA chegou ao limite de uso por agora"):
                 S.ler_arquivo_ia(foto, "x")
+            self.assertEqual((S.USO.resumo()["ultimas"][0]["resultado"], S.USO.resumo()["ultimas"][0]["ia"]), ("cota", "IA Azul"))
             ha.rotas["/api/services/ai_task/generate_data"] = (200, {"service_response": {}})
-            with self.assertRaisesRegex(S.ia.ErroIA, "não devolveu"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu"):
                 S.ler_arquivo_ia(foto, "x")
             ha.rotas["/api/services/ai_task/generate_data"] = (500, b"pane")
-            with self.assertRaisesRegex(S.ia.ErroIA, "O Home Assistant respondeu 500"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu"):
                 S.ler_arquivo_ia(foto, "x")
+            self.assertEqual(S.USO.resumo()["ultimas"][0]["erro"], "O Home Assistant respondeu 500.", "o detalhe, no Uso da IA")
             with mock.patch.object(S, "MEDIA_ROOT", os.path.join(media, "nao-ha")):
                 with self.assertRaisesRegex(S.ia.ErroIA, "A pasta media do Home Assistant"):
                     S.ler_arquivo_ia(foto, "x")
@@ -1622,8 +1638,9 @@ class TestComFerramentas(Base):
             S.ler_arquivo_ia(foto, "x")
             self.assertNotIn("entity_id", ha.pedidos[-1][3], "vazia e a de conversar na padrão: a padrão do Home Assistant")
         with mock.patch.object(S, "HA_API", "http://127.0.0.1:9/api"), mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "MEDIA_ROOT", media):
-            with self.assertRaisesRegex(S.ia.ErroIA, "Não consegui falar com o Home Assistant"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
                 S.ler_arquivo_ia(foto, "x")
+        self.assertIn("Não consegui falar com o Home Assistant", S.USO.resumo()["ultimas"][0]["erro"])
         with mock.patch.object(S, "DEV", False):
             with self.assertRaisesRegex(S.ia.ErroIA, "Sem o Home Assistant"):
                 S.ler_arquivo_ia(foto, "x")
@@ -1710,17 +1727,18 @@ class TestComFerramentas(Base):
             ult = S.USO.resumo()["ultimas"][0]
             self.assertEqual((ult["tipo"], ult["ia"]), ("pesquisa", "ai_task.ia_verde"))
             ha.rotas["/api/services/ai_task/generate_data"] = (500, {"message": "quota exceeded"})
-            with self.assertRaisesRegex(S.ia.ErroIA, "^ai_task.ia_verde ficou sem cota"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA chegou ao limite de uso por agora"):
                 S.pesquisar_internet("z")
             self.assertEqual(S.USO.resumo()["ultimas"][0]["resultado"], "cota")
             ha.rotas["/api/services/ai_task/generate_data"] = (200, {"service_response": {}})
-            with self.assertRaisesRegex(S.ia.ErroIA, "não devolveu"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu"):
                 S.pesquisar_internet("z")
             ha.rotas["/api/services/ai_task/generate_data"] = (500, b"pane")
-            with self.assertRaisesRegex(S.ia.ErroIA, "O Home Assistant respondeu 500"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu"):
                 S.pesquisar_internet("z")
+            self.assertEqual(S.USO.resumo()["ultimas"][0]["erro"], "O Home Assistant respondeu 500.")
         with mock.patch.object(S, "HA_API", "http://127.0.0.1:9/api"), mock.patch.object(S, "TOKEN", "t"):
-            with self.assertRaisesRegex(S.ia.ErroIA, "Não consegui falar com o Home Assistant"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
                 S.pesquisar_internet("z")
         with mock.patch.object(S, "DEV", False):
             with self.assertRaisesRegex(S.ia.ErroIA, "Sem o Home Assistant"):
@@ -1737,13 +1755,20 @@ class TestComFerramentas(Base):
             m, p, h, c = ha.pedidos[-1]
             self.assertEqual((p, h["Authorization"], c), ("/api/services/ai_task/generate_data?return_response", "Bearer t", {"task_name": "CorrerIA", "instructions": "Pergunta", "structure": S.ESTRUTURA}))
             self.assertTrue(S.estado()["ia"]["ok"])
-            ha.rotas["/api/services/ai_task/generate_data"] = (400, {"message": "Nenhuma entidade de IA padrão."})
-            with self.assertRaisesRegex(S.ia.ErroIA, "Nenhuma entidade"):
+            # 1.158.0: sem nenhuma IA no Home Assistant, a frase diz o que fazer; o que ele respondeu fica no Uso da IA
+            ha.rotas["/api/services/ai_task/generate_data"] = (400, {"message": "No default AI Task entity."})
+            ha.rotas["/api/states"] = (200, [])
+            S._ias_cache.update(t=0.0, v=None)
+            self.addCleanup(lambda: S._ias_cache.update(t=0.0, v=None))
+            with self.assertRaisesRegex(S.ia.ErroIA, "^O Home Assistant não tem nenhuma IA. Adicione uma nele ou cole a chave"):
                 S.chamar_ia("x")
-            self.assertEqual(S.estado()["ia"]["erro"], "Nenhuma entidade de IA padrão.")
+            self.assertEqual((S.estado()["ia"]["erro"], S.USO.resumo()["ultimas"][0]["erro"]), (S.SEM_IA, "No default AI Task entity."))
+            S._ias_cache.update(t=0.0, v=None)
+            ha.rotas["/api/states"] = (200, [{"entity_id": "ai_task.ia_azul", "attributes": {"friendly_name": "IA Azul"}}])
             ha.rotas["/api/services/ai_task/generate_data"] = (200, {"service_response": {}})
-            with self.assertRaisesRegex(S.ia.ErroIA, "não devolveu"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu. Tente de novo.$"):
                 S.chamar_ia("x")
+            self.assertEqual(S.USO.resumo()["ultimas"][0]["erro"], "A IA não devolveu resposta.")
         with self.assertRaisesRegex(S.ia.ErroIA, "Sem o Home Assistant"):
             S.chamar_ia("x")
 
@@ -2360,18 +2385,19 @@ class TestCasosRaros(Base):
             self.assertEqual(ha.pedidos[-1][3], {"task_name": "CorrerIA", "instructions": "Pergunta", "entity_id": "ai_task.ia_azul", "structure": S.ESTRUTURA})
             self.assertEqual((S.estado()["ia"]["nome"], S.estado()["ias"]["escolhida"]), ("IA Azul", "ai_task.ia_azul"))
             ha.rotas["/api/services/ai_task/generate_data"] = (500, {"message": "Error generating content: 429 RESOURCE_EXHAUSTED. You exceeded your current quota."})
-            with self.assertRaisesRegex(S.ia.ErroIA, r"^IA Azul ficou sem cota \(o limite de uso acabou\)\. Espere a cota voltar ou escolha outra em IA para conversar\.$"):
+            with self.assertRaisesRegex(S.ia.ErroIA, r"^A IA chegou ao limite de uso por agora\. Tente de novo mais tarde\.$"):
                 S.chamar_ia("x")
-            self.assertEqual(S.estado()["ia"]["erro"][:22], "IA Azul ficou sem cota")
+            self.assertEqual((S.estado()["ia"]["nome"], S.estado()["ia"]["erro"]), ("IA Azul", "A IA chegou ao limite de uso por agora. Tente de novo mais tarde."), "a tela diz qual IA")
             ult = S.USO.resumo()["ultimas"][0]
             self.assertEqual((ult["ia"], ult["resultado"]), ("IA Azul", "cota"), "o Uso da IA diz qual IA ficou sem cota")
             ha.rotas["/api/services/ai_task/generate_data"] = (500, {"message": "Pane na IA."})
-            with self.assertRaisesRegex(S.ia.ErroIA, r"^IA Azul: Pane na IA\.$"):
+            with self.assertRaisesRegex(S.ia.ErroIA, r"^A IA não respondeu\. Tente de novo\.$"):
                 S.chamar_ia("x")
+            self.assertEqual(S.USO.resumo()["ultimas"][0]["erro"], "Pane na IA.", "1.158.0: o que o provedor disse fica no Uso da IA")
             S.salvar_config({"ia_entidade": ""})
             self.assertIsNone(S.ESTADO["ia"], "trocar de IA esquece o que deu com a outra")
             ha.rotas["/api/services/ai_task/generate_data"] = (500, {"message": "quota exceeded"})
-            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA padrão do Home Assistant ficou sem cota"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA chegou ao limite de uso por agora"):
                 S.chamar_ia("x")
             S._ias_cache.update(t=0.0, v=None)
             ha.rotas["/api/states"] = (200, estados[1:])
@@ -2401,13 +2427,16 @@ class TestCasosRaros(Base):
         ha = ServidorFalso({"/api/services/ai_task/generate_data": (500, "pane geral")})
         self.addCleanup(ha.fechar)
         with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_API", ha.url + "/api"):
-            with self.assertRaisesRegex(S.ia.ErroIA, "respondeu 500"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu") as e:
                 S.chamar_ia("x")
+            self.assertEqual(e.exception.tecnico, "O Home Assistant respondeu 500.")
         from tests.base import porta_livre
         with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_API", f"http://127.0.0.1:{porta_livre()}/api"):
-            with self.assertRaisesRegex(S.ia.ErroIA, "Não consegui falar com o Home Assistant"):
+            with self.assertRaisesRegex(S.ia.ErroIA, "^O Home Assistant não respondeu. Espere um pouco e tente de novo.$"):
                 S.chamar_ia("x")
+            self.assertRegex(S.USO.resumo()["ultimas"][0]["erro"], r"^Não consegui falar com o Home Assistant \(.+\)\.$", "o erro da rede, só no Uso da IA e no registro")
         self.assertFalse(S.estado()["ia"]["ok"])
+        self.assertEqual(S.estado()["ia"]["erro"], "O Home Assistant não respondeu. Espere um pouco e tente de novo.")
 
     def test_o_sim_depois_que_o_app_saiu(self):
         texto, nomes = S.executar([{"ferramenta": "gerencia_lancar", "resumo": "Lançar Feira"}], {"id": "person.ana", "nome": "Ana"}, "WhatsApp")

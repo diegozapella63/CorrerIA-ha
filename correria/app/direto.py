@@ -21,6 +21,7 @@ import re
 import threading
 import time
 
+import apps as A
 import escopo as E
 import ia
 import provedores as P
@@ -37,6 +38,16 @@ NAO_FEITA = "Não foi feita agora: veja a nota do CorrerIA."
 SEM_TEXTO = "(Responda à pessoa em texto.)"
 CORTADA = "A resposta ficou grande demais e foi cortada. Pode pedir de um jeito mais curto?"
 CACHE = {"type": "ephemeral"}
+
+
+def frase(e):
+    """1.158.0: o que a pessoa lê quando o Claude ou o Gemini direto falha (P.ErroProvedor): o que ela arruma (a chave, o
+    arquivo, a pergunta) vai como está; o limite e o resto, com as frases da família (o texto do provedor fica no registro e
+    no Uso da IA)."""
+    t = str(e)
+    if e.status == 429:
+        return A.LIMITE
+    return t if e.status == 400 or re.search(r"a chave d|cortada|não quis responder", t) else A.FORA_DO_AR
 
 
 def nome_claude(f):
@@ -172,7 +183,7 @@ class Claude:
         try:
             r = P.claude_pedir(self.chave, "POST", "/v1/messages", corpo, beta=beta, timeout=150)
         except P.ErroProvedor as e:
-            self.registrar(self.tipo, self.modelo, {}, time.time() - comeco, str(e))
+            self.registrar(self.tipo, self.modelo, {}, time.time() - comeco, e.tecnico)
             raise
         u = P.uso_claude(r)
         modelo = str(r.get("model") or self.modelo)
@@ -308,7 +319,7 @@ class Sentido:
         try:
             vs = P.vetores(self.chave, textos, tipo, self.timeout)
         except P.ErroProvedor as e:
-            self.registrar("ferramentas:sentido", P.VETOR_MODELO, {}, time.time() - comeco, str(e))
+            self.registrar("ferramentas:sentido", P.VETOR_MODELO, {}, time.time() - comeco, e.tecnico)
             raise
         self.registrar("ferramentas:sentido", P.VETOR_MODELO, {"entrada": sum(len(t) for t in textos) // 4}, time.time() - comeco, None)
         return vs
@@ -444,8 +455,8 @@ class Gemini(Claude):
         try:
             r = P.buscar(self.chave, self.modelo, P.limpar(pergunta), instrucoes=GEMINI_PESQUISA)
         except P.ErroProvedor as e:
-            self.registrar("pesquisa:gemini", self.modelo, {}, time.time() - comeco, str(e))
-            raise ia.ErroIA(str(e)) from None
+            self.registrar("pesquisa:gemini", self.modelo, {}, time.time() - comeco, e.tecnico)
+            raise ia.ErroIA(frase(e), e.tecnico) from None
         self.registrar("pesquisa:gemini", self.modelo, r["uso"], time.time() - comeco, None)
         for x in r["fontes"]:
             if x["url"] not in {y["url"] for y in self.fontes} and len(self.fontes) < MAX_FONTES:
@@ -474,7 +485,7 @@ class Gemini(Claude):
         try:
             r = P.gemini_post(self.chave, f"models/{self.modelo}:generateContent", corpo, timeout=150)
         except P.ErroProvedor as e:
-            self.registrar(self.tipo, self.modelo, {}, time.time() - comeco, str(e))
+            self.registrar(self.tipo, self.modelo, {}, time.time() - comeco, e.tecnico)
             raise
         u = P._uso_gemini(r)
         self.registrar(self.tipo, self.modelo, u, time.time() - comeco, None)

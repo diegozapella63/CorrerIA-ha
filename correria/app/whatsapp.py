@@ -15,10 +15,14 @@ LIMITE = 4000  # o WhatsApp aceita até 4096 caracteres por mensagem
 MAX_MIDIA = 20 * 1024 * 1024  # foto, PDF ou áudio que a pessoa manda (o WhatsApp deixa documento até 100 MB)
 
 
+NAO_RESPONDEU = "A Meta não respondeu. Espere um pouco e tente de novo."
+
+
 class ErroWhatsApp(Exception):
-    def __init__(self, msg, codigo=None):
+    """str(e): a frase para a pessoa. e.tecnico (1.158.0): o que veio da rede ou da Meta, só para o registro do app."""
+    def __init__(self, msg, codigo=None, tecnico=""):
         super().__init__(msg)
-        self.codigo = codigo
+        self.codigo, self.tecnico = codigo, str(tecnico or msg)
 
 
 # códigos de erro da Meta que pedem uma explicação em português (o resto vai como a Meta mandou)
@@ -168,9 +172,10 @@ class WhatsApp:
             codigo = erro.get("code")
             if "appsecret_proof" in str(erro.get("message") or ""):
                 raise ErroWhatsApp(SEGREDO_ERRADO, codigo) from None
-            raise ErroWhatsApp(ERROS.get(codigo) or erro.get("message") or f"A Meta respondeu {e.code}.", codigo) from None
+            raise ErroWhatsApp(ERROS.get(codigo) or erro.get("message") or NAO_RESPONDEU, codigo,
+                               f"A Meta respondeu {e.code}: {erro.get('message') or 'sem dizer o motivo'}") from None
         except (urllib.error.URLError, OSError) as e:
-            raise ErroWhatsApp(f"Não consegui falar com a Meta ({getattr(e, 'reason', e)}).") from None
+            raise ErroWhatsApp(NAO_RESPONDEU, tecnico=f"Não consegui falar com a Meta ({getattr(e, 'reason', e)}).") from None
 
     def texto(self, para, texto):
         """Manda o texto (em pedaços, se for longo); devolve os ids das mensagens."""
@@ -205,7 +210,7 @@ class WhatsApp:
         info = self._pedir("GET", str(media_id))
         url, tipo = info.get("url"), str(info.get("mime_type") or "").split(";")[0].strip().lower()
         if not url:
-            raise ErroWhatsApp("A Meta não deu o arquivo.")
+            raise ErroWhatsApp("A Meta não deu o arquivo. Mande de novo, por favor.")
         if int(info.get("file_size") or 0) > MAX_MIDIA:
             raise ErroWhatsApp("O arquivo passa de 20 MB: mande um menor.")
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token}"})
@@ -213,7 +218,7 @@ class WhatsApp:
             with urllib.request.urlopen(req, timeout=60) as r:
                 dados = r.read(MAX_MIDIA + 1)
         except (urllib.error.URLError, OSError) as e:
-            raise ErroWhatsApp(f"Não consegui baixar o arquivo da Meta ({getattr(e, 'reason', e)}).") from None
+            raise ErroWhatsApp("A Meta não deu o arquivo. Mande de novo, por favor.", tecnico=f"Não consegui baixar o arquivo da Meta ({getattr(e, 'reason', e)}).") from None
         if len(dados) > MAX_MIDIA:
             raise ErroWhatsApp("O arquivo passa de 20 MB: mande um menor.")
         return dados, tipo

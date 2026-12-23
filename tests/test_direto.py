@@ -310,17 +310,29 @@ class TestServidor(unittest.TestCase):
             def responder(self, hist, pessoa, canal, cliente, info=None, motor=None, **kw):
                 vistos.append(motor)
                 if motor:
-                    raise P.ErroProvedor(503, "A Anthropic não respondeu agora.")
+                    raise P.ErroProvedor(503, "A Anthropic não respondeu agora.", tecnico="A Anthropic respondeu 529: Overloaded")
                 return {"resposta": "pela IA do Home Assistant", "pendente": [], "apps": []}
-        with mock.patch.object(S, "AGENTE", Agente()), mock.patch.object(S, "log"):
+        with mock.patch.object(S, "AGENTE", Agente()), mock.patch.object(S, "log") as log:
             with self.assertRaises(S.ErroDireto) as cm:
                 S.agente_responder([{"papel": "eu", "texto": "oi"}], ANA, "correria", "CorrerIA", {})
-            self.assertEqual(str(cm.exception), "O Claude API não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
+            self.assertEqual(str(cm.exception), "A IA não respondeu. Tente de novo.", "1.158.0: a frase da família")
+            self.assertEqual(cm.exception.tecnico, "o Claude API não respondeu: A Anthropic respondeu 529: Overloaded")
             self.assertEqual(len(vistos), 1, "a IA do Home Assistant não é chamada")
             self.assertIsInstance(vistos[0], D.Claude)
             with mock.patch.object(S.FERR, "tem", return_value=True), mock.patch.object(S, "fotos_de", return_value=[]):
                 r = S.responder_ia("tela:x", "oi", [], ANA, "correria", "CorrerIA")
-        self.assertEqual(r[0], "O Claude API não respondeu agora (A Anthropic não respondeu agora). Tente de novo daqui a pouco.")
+        self.assertEqual(r[0], "A IA não respondeu. Tente de novo.")
+        self.assertIn("Overloaded", " ".join(str(x) for x in log.call_args.args), "o que o provedor disse, só no registro")
+
+    def test_1_158_a_frase_de_cada_erro_do_provedor(self):
+        """1.158.0: o limite e o que passa, com as frases da família; o que a pessoa arruma (a chave, o arquivo) vai como está."""
+        for e, frase in ((P.ErroProvedor(429, "A Anthropic pediu para esperar (o limite da chave do Claude)."), "A IA chegou ao limite de uso por agora. Tente de novo mais tarde."),
+                         (P.ErroProvedor(502, "O Google não aceitou o pedido.", tecnico="O Google recusou o pedido (400): Invalid JSON payload"), "A IA não respondeu. Tente de novo."),
+                         (P.ErroProvedor(503, "A Anthropic recusou a chave do Claude: confira em Configurações › Integrações › Claude."),
+                          "A Anthropic recusou a chave do Claude: confira em Configurações › Integrações › Claude."),
+                         (P.ErroProvedor(400, "O arquivo é grande demais."), "O arquivo é grande demais."),
+                         (P.ErroProvedor(502, P.recusa({"stop_reason": "refusal"})), "O Claude não quis responder a este pedido.")):
+            self.assertEqual(D.frase(e), frase)
 
     def test_o_resumo_vai_pelo_direto(self):
         S.salvar_config({"claude_chave": CHAVE, "conversa_ia": "claude"})

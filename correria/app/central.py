@@ -214,7 +214,7 @@ class Central:
         try:
             out, uso = fazer()
         except P.ErroProvedor as e:
-            self.registrar(tipo, modelo, {}, self.agora() - comeco, str(e))
+            self.registrar(tipo, modelo, {}, self.agora() - comeco, e.tecnico)
             raise _erro(e.status if e.status in (400, 429, 502) else 503, str(e), **({"espera": e.espera or 60} if e.status == 429 else {})) from None
         self.registrar(tipo, modelo, uso, self.agora() - comeco, None)
         return out
