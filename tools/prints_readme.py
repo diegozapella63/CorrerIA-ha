@@ -67,7 +67,8 @@ def preparar():
         with open(os.path.join(S.SHARE_DIR, app, "correria.json"), "w", encoding="utf-8") as f:
             json.dump({"app": app, "nome": nome, "assunto": assunto, "url": a.url, "chave": a.chave, "versao": "2.0.0",
                        "ferramentas": "/api/integracao/ferramentas"}, f)
-    S.salvar_config({"mcp": True, "whatsapp": True, "endereco": "https://casa-exemplo.duckdns.org:8443",
+    # as Rondas nascem desligadas (1.50.0), e a Cor do dia muda todo dia: aqui, a cor do app
+    S.salvar_config({"rondas_on": True, "cor_dia": False, "mcp": True, "whatsapp": True, "endereco": "https://casa-exemplo.duckdns.org:8443",
                      "endereco_mcp": "https://casa-exemplo.duckdns.org", "numero_id": MetaFalsa.NUMERO_ID, "token": "EAA-exemplo-" + "0" * 20,
                      "segredo": "segredo-de-exemplo-1234", "pessoas": {"person.ana": "5511987650001", "person.beto": "5521912340002"}})
     S.ESTADO.update(conta={"numero": "+55 11 4000-0000", "nome": "CorrerIA Code"}, conta_em=iso(30), ultimo_webhook=iso(5))

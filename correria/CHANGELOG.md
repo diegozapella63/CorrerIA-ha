@@ -1,5 +1,30 @@
 # Mudanças
 
+## 1.158.0
+
+- **Conector MCP**: uma IA de fora não abre porta, portão nem garagem e não mexe no alarme. Ela diz para pedir na **Conversa**, onde a mudança espera o **Sim**.
+- **Conectar uma IA**: o aviso no sino do Home Assistant diz de onde vem o pedido, como «Claude (claude.ai)». Se quem aprovou a conexão saiu do Home Assistant, a IA não entra mais. Em **Conectados**, a linha dela diz isso em vermelho.
+- **Sim**: vale só para a mudança que está em cima do botão. Se outra foi pedida noutra tela, nada é feito, e a conversa mostra a de agora. No WhatsApp também.
+- **Dados**: se o arquivo dos dados estragar, o app volta à última versão boa e avisa no alto da **Conversa**. Sem nenhuma versão boa, nada é gravado por cima até você restaurar, importar ou começar do zero.
+- **Backup**: restaurar não traz de volta uma IA que você desconectou. O **Exportar** diz que o arquivo leva as chaves do WhatsApp, do Gemini, do Claude e do YouTube. E o arquivo escolhido em **Importar** não se perde mais quando a tela se atualiza.
+- **Sem conexão**: a tela diz isso em português, com o **Tentar de novo**, e carrega sozinha quando a conexão volta. Quando só uma parte não carrega, o porquê aparece no lugar dela.
+- **App travado**: um app da casa que não responde não segura mais o CorrerIA. A tela abre em até 4 segundos, e **Integrações › Apps** diz qual não respondeu.
+- **Resumo do dia e aviso das rondas**: se um deles falha na hora marcada, o app tenta de novo a cada 10 minutos, por 2 horas.
+- **Erros**: a falha da IA, do WhatsApp ou do Home Assistant agora vem em português, com o que fazer.
+- **Conversa**: uma conversa apagada volta com o **Desfazer**, por 6 segundos. Sem nenhum app ligado, a tela mostra os três passos para ligar um. No celular, o título não fica mais por baixo dos botões.
+- **Roteiros**: a tela de começar uma ronda tem esse nome também no celular. Os cômodos atrasados ficam em vermelho, e o número dentro do anel aparece inteiro.
+- **Rondas**: no **Editar ronda**, cada etapa é uma linha com o nome, a pergunta e o ícone do app. O toque na linha abre os campos. A chave do aviso agora se chama **Lembrar desta ronda**.
+- **Quadros**: no **Novo quadro**, os quadros prontos ficam em grupos que fecham, com o **Procurar** em cima. O ícone de cada bloco mostra o lugar na Tela cheia. Com dois aparelhos abertos, um não apaga mais o que o outro mudou.
+- **Números dos quadros**: uma porta aparece como «aberta» ou «fechada», e o tempo sai em português. Um número pequeno não vira mais 0, e o número comprido cabe no cartão.
+- **Gráficos**: os cartões da casa dizem cada coisa uma vez só. As **Cotas das integrações** dizem quanto resta, como «Restam 202 neste mês».
+- **Relatório**: o **Em dia** conta só o que tem prazo, como «3 de 6», na tela e no PDF. No PDF, cada folha diz de que relatório é.
+- **Buscas**: quando nada aparece, a frase é a mesma em todo lugar, com o **Limpar** embaixo. No computador, a seta para baixo leva ao primeiro resultado.
+- **Configurações**: em **Integrações › Apps**, cada app tem o próprio ícone, e a frase embaixo diz o que a Conversa faz. As caixas de escolha da **IA** têm de novo a setinha, e o nome do modelo aparece inteiro.
+- **Celular estreito**: os campos e os botões não encostam mais na borda.
+- **Tema claro**: o verde do **Ligado**, o verde das cotas e o azul da chuva se leem bem.
+- **Logo**: o nome aparece inteiro também no tema escuro do Home Assistant.
+- **Gemini Notebook**: os passos dizem o que pular no **Modo pessoal** do Google.
+
 ## 1.157.0
 
 - **YouTube na Tela cheia**: nada no player abre o navegador nem sai da Tela cheia. O título e o logo do YouTube não abrem mais uma aba nova.
