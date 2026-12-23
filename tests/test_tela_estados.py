@@ -96,6 +96,26 @@ class Base(unittest.TestCase):
         """O aviso apareceu (agora ou antes, mesmo que outro tenha vindo logo depois)."""
         self.pg.wait_for_function("t => (window.__avisos || []).includes(t)", arg=texto)
 
+    # o menor contraste da letra com o fundo dela (os fundos transparentes, um sobre o outro), entre os elementos do seletor
+    CONTRASTE = """s => {
+      const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const L = c => [0.2126, 0.7152, 0.0722].reduce((t, k, i) => { const v = c[i] / 255; return t + k * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+      const pinta = cores => { x.clearRect(0, 0, 1, 1); cores.forEach(c => { x.fillStyle = c; x.fillRect(0, 0, 1, 1); }); return [...x.getImageData(0, 0, 1, 1).data]; };
+      const cs = [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && e.textContent.trim()).map(e => {
+        const fundos = []; for (let p = e; p; p = p.parentElement) fundos.unshift(getComputedStyle(p).backgroundColor);
+        const f = L(pinta(fundos)), t = L(pinta([...fundos, getComputedStyle(e).color]));
+        return (Math.max(f, t) + 0.05) / (Math.min(f, t) + 0.05);
+      });
+      return cs.length ? Math.round(Math.min(...cs) * 100) / 100 : 0;
+    }"""
+
+    def contraste(self, *seletores):
+        """Nos dois temas, cada seletor com 4,5 ou mais (o texto pequeno)."""
+        for tema in ("claro", "escuro"):
+            self.pg.evaluate("t => { document.documentElement.dataset.theme = t === 'claro' ? 'light' : 'dark'; }", tema)
+            for s in seletores:
+                self.assertGreaterEqual(self.pg.evaluate(self.CONTRASTE, s), 4.5, f"{s} no {tema}")
+
     def valores_soltos(self):
         """1.158.0: os valores com o espaço comum depois do R$ ou do US$ (no fim da linha, o número ia para a de baixo)."""
         return self.pg.evaluate("(document.querySelector('#app').innerText.match(/(R|US)\\$ [\\d−-]\\S*/g) || [])")
@@ -303,8 +323,17 @@ class Configuracoes(Base):
             e["fala"] = {"pronta": False}
         self.abrir(antes=lambda pg: self.trocar("**/api/estado", mudar, pg))
         self.aba("apps")
-        apps = self.ve("#apps", "Lê e muda; recebe fotos.", "Lê; recebe PDF.", "Responde.", "Recebe fotos.", "Não respondeu", "Desligados (1)")
+        apps = self.ve("#apps", "A Conversa consulta, muda e manda fotos.", "A Conversa consulta e manda PDF.", "A Conversa só faz perguntas.", "A Conversa só manda fotos.", "Não respondeu", "Desligados (1)")
         self.assertIn("Ligue no app", apps)
+        # 1.158.0: o assunto começa com maiúscula, e cada app tem o ícone dele (o do Sobre), também o desligado
+        self.assertEqual(self.pg.locator("#apps .app-t > small:not(.le)").all_inner_texts(), ["Finanças", "Inventário", "Anotações", "Filmes", "Compras", "Tarefas"])
+        icones = self.pg.evaluate("[...document.querySelectorAll('#apps .app-l .rot-ic svg')].map(s => s.innerHTML)")
+        self.assertEqual((len(icones), len(set(icones))), (6, 6))
+        self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.tela = 'sobre'; T.render(); }")
+        self.pg.wait_for_selector(".sb-apps")
+        self.assertEqual([i for i in icones if i not in self.pg.evaluate("[...document.querySelectorAll('.sb-apps .rot-ic svg')].map(s => s.innerHTML)")], [], "o mesmo ícone do Sobre")
+        self.recarregar()
+        self.aba("apps")
         self.ve("#ia", "Nenhuma IA", "Cole a chave do Gemini ou do Claude mais abaixo")
         self.ve("#falar", "Transcreve com a fala para texto do Home Assistant", "O escolhido não foi encontrado", "Áudios do WhatsApp")
         self.assertEqual(self.pg.inner_text("#f-fala option[value='']"), "Automático: Whisper")
@@ -604,6 +633,22 @@ class Graficos(Base):
         self.assertEqual(self.pg.locator("#ag-aseguir").count(), 0, "os fixos da CronologIA só na Tela cheia")
         self.assertEqual(self.valores_soltos(), [])
         self.ve("#app", "Atualizado às")
+
+    def test_1_158_contraste_do_verde_e_do_azul(self):
+        """1.158.0: a chance de chuva, o Ligado dos apps e as cotas das chaves se leem nos dois temas (no claro, o azul e o verde
+        ficavam apagados)."""
+        def mudar(e):
+            e["apps"] = [{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "gravam": True}]
+            e["central"] = {"gemini": {"chave": "••••abcd"}, "apps": True, "limites": {"gerar": 100, "buscar": 10}, "opcoes": {"gerar": [100], "buscar": [10]},
+                            "usado": [{"nome": "EconomIA", "servico": "gerar", "hoje": 5, "quando": AGORA}, {"nome": "EconomIA", "servico": "buscar", "hoje": 8, "quando": AGORA}]}
+        self.abrir(antes=lambda pg: (self.trocar("**/api/estado", mudar, pg), self.responder("**/api/agora*", AGORA_RICO, pg)))
+        self.graficos()
+        self.pg.wait_for_selector("#ag-tempo .tp-ch svg")
+        self.contraste("#ag-tempo .tp-ch", "#ag-tempo .tp-hoje .ch")
+        self.recarregar()
+        self.aba("apps")
+        self.pg.wait_for_selector("#central .yt-cota-k")
+        self.contraste("#apps .app-st.on", "#central .yt-cota-k", "#central .yt-cota-r")
 
     def test_1_158_o_valor_numa_linha_so(self):
         """1.158.0: o R$ e o US$ não se separam do número: nos cartões da casa (o que vem pronto dos apps), no Relatório, na
@@ -1671,6 +1716,20 @@ class Rondas(Base):
         self.pg.click('[data-a="ronda-outro"][data-r="casa"]')
         self.viu("Aviso depois de 20 dias sem ronda")
 
+    def test_1_158_lembrar_da_ronda(self):
+        """1.158.0: a chave no pé do cartão diz o que faz: «Lembrar de cada cômodo» (a ronda por cômodo) ou «Lembrar desta
+        ronda», com o sino e a frase; «Avisar sem esta ronda» parecia o contrário."""
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True})
+        self.abrir(antes=lambda pg: self.api("**/api/rondas", get=RONDAS, pg=pg))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.wait_for_selector("#ronda-casa")
+        pe = """id => { const l = document.querySelector('#ronda-' + id + ' .ronda-av'), s = l.querySelector('.sw');
+            return [l.querySelector('b').innerText.trim(), l.querySelector('span:not(.sw)').innerText.trim(), s.getAttribute('aria-label'), l.querySelector('svg').innerHTML.includes('M6 8a6 6 0 0 1 12 0')]; }"""
+        self.assertEqual(self.pg.evaluate(pe, "casa"), ["Lembrar de cada cômodo", "Avisa quando passa do prazo.", "Lembrar de cada cômodo", True])
+        self.assertEqual(self.pg.evaluate(pe, "compras"), ["Lembrar desta ronda", "Avisa quando passa do prazo.", "Lembrar desta ronda", True])
+
     def test_rondas_no_padrao(self):
         """1.153.0 (a skill padroes-tela; o dono: "é raio de fonte que uma hora tá de um tamanho, do nada no botão de baixo
         de outro"): o botão de escolha dos dias em 500 14px, borda de 1,5 px e 50 px (600 o marcado); o Outro é o campo de
@@ -1736,6 +1795,7 @@ class EditorDaRonda(Base):
         self.pg.click('[data-a="rd-editar"][data-v="casa"]')
         self.pg.wait_for_selector("#janela #rd-etapas")
         self.assertEqual(self.pg.locator("#janela .rd-etapa").count(), 1, "a etapa do app desligado não aparece")
+        self.pg.click("#rd-e-0")
         self.assertEqual(self.pg.locator("#janela [data-rd-q]").count(), 1, "Por cômodo: o Quando perguntar")
         self.pg.fill("#rd-q-0", "não perguntar no quarto de hóspedes")
         self.assertEqual(self.texto('[data-rd-diz="0"]'), "Não pergunta em: Quarto de hóspedes.")
@@ -1779,6 +1839,66 @@ class EditorDaRonda(Base):
         self.viu("Ronda como era")
         self.assertEqual(salvos[-1], {"acao": "restaurar", "id": "casa"})
 
+    def test_1_158_cada_etapa_numa_linha_que_abre(self):
+        """1.158.0: o roteiro inteiro à vista. Cada etapa é uma linha, com o ícone do app dela na cor do app, o nome, a pergunta e
+        o que o Quando perguntar quer dizer; o toque abre os campos, e o Abrir tudo, ao lado do Procurar, abre todas. A etapa
+        livre nasce aberta, e a que o Salvar recusa abre sozinha, com o campo marcado."""
+        S.gravar_config({"rondas_on": True})
+        self.publicar_app()
+        ed = editor()
+        ed["max"]["etapas"] = 9
+        ed["rondas"][0]["etapas"] = [dict(x, id=f"e{i}", quando="não perguntar no quarto" if i == 1 else "", pedido="") for i, x in enumerate(ed["catalogo"][:3])]
+        respostas = ["Escreva a pergunta de cada etapa.", "Em «Quando perguntar» de Hoje, escreva o nome de um cômodo como está no InventarIA."]
+        self.abrir(antes=lambda pg: (self.api("**/api/rondas", get=RONDAS, pg=pg),
+                                     self.api("**/api/rondas/editor", get=ed, post=lambda r: respostas.pop(0) if respostas else ed, pg=pg)))
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="tela-rondas"]')
+        self.pg.click('[data-a="rd-editar"][data-v="casa"]')
+        self.pg.wait_for_selector("#janela .rd-etapa")
+        linhas = lambda: [t.split("\n") for t in self.pg.locator("#rd-etapas .rd-cab > button[aria-expanded] > span:not(.dobra-ic)").all_inner_texts()]
+        self.assertEqual(linhas(), [["ResolvIA · Tarefas: Arrumar", "Algo para arrumar?"], ["Casa · Luzes: Acesas", "Alguma luz ficou acesa?", "Não pergunta em: Quarto."],
+                                    ["Casa · Tempo: Hoje", "Vai chover hoje?"]])
+        self.assertEqual(self.pg.locator("#rd-etapas textarea").count(), 0, "os campos só na etapa aberta")
+        self.assertEqual([x for x in self.pg.evaluate("[...document.querySelectorAll('.rd-etapa')].map(x => Math.round(x.getBoundingClientRect().height))") if x > 100], [])
+        # o ícone de cada app, na cor do app, igual ao do Adicionar etapa
+        icone = "s => [...document.querySelectorAll(s)].map(x => [x.innerHTML, getComputedStyle(x).color])"
+        a, b, c = self.pg.evaluate(icone, "#rd-etapas .rd-cab > button[aria-expanded] > svg")
+        self.assertEqual((b, a == b), (c, False), "as duas da casa com o mesmo; a do ResolvIA, com o dele")
+        self.assertEqual({x[1] for x in (a, b, c)}, set(self.pg.evaluate("[getComputedStyle(document.querySelector('#rd-etapas .rot-ic')).color]")))
+        self.pg.click('#janela [data-a="rd-abrir-add"]')
+        self.assertEqual([x[0] for x in self.pg.evaluate(icone, "#rd-catalogo .rd-app-h:not([data-v=' livre']) .rd-app-ic svg")], [a[0], b[0]])
+        # abre, muda e fecha: a linha diz a pergunta de agora; o teclado fica na linha
+        self.pg.click("#rd-e-0")
+        self.assertEqual(self.pg.get_attribute("#rd-e-0", "aria-expanded"), "true")
+        self.assertEqual(linhas()[0], ["ResolvIA · Tarefas: Arrumar"], "aberta, a pergunta está no campo")
+        self.pg.fill("#rd-p-0", "Tem algo novo para arrumar?")
+        self.pg.click("#rd-e-0")
+        self.assertEqual(linhas()[0], ["ResolvIA · Tarefas: Arrumar", "Tem algo novo para arrumar?"])
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "rd-e-0")
+        # o Abrir tudo ao lado do Procurar: só as etapas
+        self.pg.wait_for_selector('#rd-etapas .busca-linha .dobrar-tudo[data-estado="abrir"]')
+        self.pg.click("#rd-etapas .busca-linha .dobrar-tudo")
+        self.pg.wait_for_function("document.querySelectorAll('#rd-etapas [data-rd-p]').length === 3")
+        self.pg.click('#rd-etapas .busca-linha .dobrar-tudo[data-estado="fechar"]')
+        self.pg.wait_for_function("document.querySelectorAll('#rd-etapas [data-rd-p]').length === 0")
+        # a etapa livre nasce aberta; fechada sem a pergunta, a linha diz; o Salvar recusado abre a que falta
+        self.pg.click('#janela [data-a="rd-add-livre"]')
+        self.pg.wait_for_selector("#rd-p-3")
+        self.pg.click("#rd-e-3")
+        self.assertEqual(linhas()[3], ["ResolvIA · Tarefas", "Falta a pergunta."])
+        self.pg.click('#janela [data-a="rd-salvar"]')
+        self.ve("#janela .rd-erro", "Escreva a pergunta de cada etapa.")
+        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#rd-etapas [data-rd-p], #rd-etapas [data-rd-q]')].map(x => [x.id, x.getAttribute('aria-invalid')])"), [["rd-p-3", "true"], ["rd-q-3", None]])
+        self.pg.fill("#rd-p-3", "Alguma tarefa pode sair?")
+        self.assertIsNone(self.pg.get_attribute("#rd-p-3", "aria-invalid"))
+        self.pg.click("#rd-e-2")
+        self.pg.fill("#rd-q-2", "na varanda")
+        self.pg.click("#rd-e-2")
+        self.assertEqual(linhas()[2], ["Casa · Tempo: Hoje", "Vai chover hoje?", "Nenhum cômodo reconhecido."])
+        self.pg.click('#janela [data-a="rd-salvar"]')
+        self.ve("#janela .rd-erro", "Em «Quando perguntar» de Hoje")
+        self.assertEqual((self.pg.get_attribute("#rd-e-2", "aria-expanded"), self.pg.get_attribute("#rd-q-2", "aria-invalid")), ("true", "true"))
+
     def test_nova_ronda_sem_nada_para_adicionar(self):
         """A Nova ronda sem nenhum app ligado: o Adicionar etapa diz «Nenhum app ligado.» (também na Etapa livre, que fecha
         e abre pelo nome); uma etapa que só pergunta tem o balão; o Quando perguntar vale sem o limite do servidor."""
@@ -1791,6 +1911,7 @@ class EditorDaRonda(Base):
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.click('.mais-menu [data-a="tela-rondas"]')
         self.pg.click('[data-a="rd-editar"][data-v="casa"]')
+        self.pg.click("#rd-e-0")
         self.pg.wait_for_selector("#janela [data-rd-q]")
         self.assertEqual(self.pg.get_attribute("#rd-q-0", "maxlength"), "160")
         self.pg.keyboard.press("Escape")
@@ -1870,6 +1991,7 @@ class DaBuscaAosResultados(Base):
         S.gravar_config({"rondas_on": True, "quadros_on": True})
         self.publicar_app()
         ed = editor()
+        ed["rondas"][0]["etapas"].append(dict(ed["catalogo"][1], id="e3", quando="", pedido=""))
         self.abrir(antes=lambda pg: (self.antes_rondas(pg), self.api("**/api/rondas/editor", get=ed, pg=pg)))
         self.quadros()
         self.pg.wait_for_selector("#busca-quadros")
@@ -1883,6 +2005,13 @@ class DaBuscaAosResultados(Base):
         self.pg.wait_for_selector("#busca-rondas")
         self.anda("#busca-rondas", ("rd-editar", "casa"), ("rd-editar", "compras"))
         self.pg.click('[data-a="rd-editar"][data-v="casa"]')
+        self.pg.wait_for_selector("#busca-etapas")
+        self.anda("#busca-etapas", ("rd-etapa", ""), ("rd-etapa", ""))
+        self.pg.keyboard.press("ArrowDown")
+        self.pg.keyboard.press("Enter")
+        self.pg.wait_for_selector("#rd-p-0")
+        self.pg.keyboard.press("Tab")
+        self.assertEqual(self.pg.evaluate("document.activeElement.id"), "rd-p-0", "da linha aberta, o Tab vai para a pergunta")
         self.pg.click('#janela [data-a="rd-abrir-add"]')
         self.pg.wait_for_selector("#busca-catalogo")
         prontas = self.pg.evaluate("[...document.querySelectorAll('#rd-catalogo .rd-pronta')].map(b => b.dataset.v)")

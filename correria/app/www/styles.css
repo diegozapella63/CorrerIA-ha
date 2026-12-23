@@ -19,7 +19,7 @@
   --card-2: color-mix(in srgb, var(--card) 95%, var(--text)); --line: color-mix(in srgb, var(--card) 91%, var(--text));
   --line-2: color-mix(in srgb, var(--card) 81%, var(--text));
   --text: #eef2f6; --text-2: #b6bfcb; --muted: #8a94a2;
-  --terc: #F5B14C; --danger: #FF7A6B; --good: #4CD3A5;
+  --terc: #F5B14C; --danger: #FF7A6B; --good: #4CD3A5; --chuva: #4a9fe0;
   --accent-text: var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   --bolha: #1f2c25;
@@ -28,7 +28,7 @@
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
   --text: #121820; --text-2: #3d4754; --muted: #5f6977;
-  --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f;
+  --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f; --chuva: #1d6aa8;
   --accent-text: var(--accent-ink, color-mix(in srgb, var(--accent) 50%, #000));
   --bolha: #e3f3e6;
 }
@@ -218,7 +218,7 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .app-st { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
   color: var(--muted); background: color-mix(in srgb, var(--text) 8%, var(--card)); }
 .app-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.app-st.on { color: #2e9e5b; background: color-mix(in srgb, #2e9e5b 16%, var(--card)); }
+.app-st.on { color: color-mix(in srgb, var(--good) 75%, var(--text)); background: color-mix(in srgb, var(--good) 16%, var(--card)); }  /* 1.158.0: 4,5 ou mais de contraste nos dois temas */
 .app-l.off .rot-ic { filter: grayscale(1); }
 .apps-off-t { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 14px 0 2px; padding-top: 12px; border-top: 1px solid var(--line);
   font-weight: 600; color: var(--muted); }
@@ -330,12 +330,14 @@ body[data-tela="conversa"] #app { padding-bottom: calc(150px + env(safe-area-ins
 .ch-anexo + p { margin-top: 6px; }
 /* 1.30.0: o editor das rondas */
 ul.rd-etapas { list-style: none; margin: 0 0 14px; padding: 0; }
-ul.rd-etapas > li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+ul.rd-etapas > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
 ul.rd-etapas > li:first-child { padding-top: 0; }
 ul.rd-etapas > li:last-child { border-bottom: 0; }
 .rd-etapa.off { opacity: .6; }
-.rd-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.rd-cab b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.rd-cab { display: flex; align-items: center; gap: 8px; }  /* 1.158.0: a etapa é uma linha que abre (a do Editar perguntas, .ch-ed-dobra) */
+.rd-cab > .ch-ed-dobra { flex: 1; min-width: 0; width: auto; }
+.rd-cab b { display: block; line-height: 1.25; overflow-wrap: anywhere; }
+.rd-cab + .campo { margin-top: 10px; }
 .rd-cab .bt-icone { flex: none; width: 40px; height: 40px; }
 .rd-cab .bt-icone:disabled { opacity: .35; }
 .rd-etapa .campo:last-child { margin-bottom: 0; }
@@ -344,7 +346,7 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 #rd-catalogo .btn.rd-pronta { justify-content: flex-start; text-align: left; }  /* 1.31.4: todas começam na mesma linha da esquerda (uma regra dos botões do cartão centralizava) */
 .btn.rd-pronta { width: 100%; justify-content: flex-start; text-align: left; height: auto; min-height: 50px; padding: 8px 14px; margin-top: 8px; }
 .btn.rd-pronta span { min-width: 0; overflow-wrap: anywhere; }
-.btn.rd-pronta small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+.btn.rd-pronta small, .ch-ed-dobra small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
 .btn.rd-pronta:disabled { opacity: .5; }
 .rd-fim { margin-top: 10px; }
 .rd-av { margin: 16px 0 0; }
@@ -628,7 +630,7 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 /* ---------- 0.16.0: o padrão da família, ícones em tudo. As linhas e os campos com o ícone antes do título; as abas com o
    ícone (também no celular, desde a 1.155.0); o título das telas com o ícone; a IA para conversar em botões de escolha */
 .linha-sw b:has(> .ic-s), .campo > label:has(> .ic-s), .campo > b:has(> .ic-s), .lbl:has(> .ic-s) { display: flex; align-items: center; gap: 8px; }
-.linha-sw b > .ic-s, .campo > label > .ic-s, .campo > b > .ic-s, .lbl > .ic-s { flex: none; width: 18px; height: 18px; color: var(--accent-text); }
+.linha-sw b > .ic-s, .campo > label > .ic-s, .campo > b > .ic-s, .lbl > .ic-s, .como b > .ic-s { flex: none; width: 18px; height: 18px; color: var(--accent-text); }
 .linha-sw b:has(> .ic-s) + span { display: block; padding-left: 26px; }
 .abas button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .abas button .ic-s { width: 17px; height: 17px; flex: none; }
@@ -1132,7 +1134,7 @@ ul.qd-esc > li:first-child { border-top: 0; }
 .tp-hoje { flex: none; display: grid; gap: 4px; justify-items: end; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tp-hoje > span { display: inline-flex; align-items: center; gap: 3px; }
 .tp-hoje .mn { color: var(--text-2); }
-.tp-hoje .ch, .tp-dias .tp-ch { color: #4a9fe0; }
+.tp-hoje .ch, .tp-dias .tp-ch { color: var(--chuva); }
 .tp-extra { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 ul.tp-dias { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 2px; }
 ul.tp-dias > li { display: grid; justify-items: center; gap: 3px; padding: 6px 2px; border-radius: 12px; font-variant-numeric: tabular-nums; }
@@ -1140,7 +1142,7 @@ ul.tp-dias > li:first-child { background: color-mix(in srgb, var(--accent) 12%, 
 .tp-dia { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .tp-dic { width: 30px; height: 30px; display: grid; place-items: center; color: var(--accent); }
 .tp-dic .ic { width: 26px; height: 26px; }
-ul.tp-dias > li.chove .tp-dic { color: #4a9fe0; }
+ul.tp-dias > li.chove .tp-dic { color: var(--chuva); }
 .tp-mx { font-weight: 700; }
 .tp-mn { color: var(--muted); font-size: 14px; }
 .tp-ch { display: inline-flex; align-items: center; gap: 1px; font-size: 12.5px; min-height: 16px; }
@@ -1751,9 +1753,9 @@ body.cheia.cab-painel.espera-lugar #yt { visibility: hidden; }
 .yt-cota.aviso { --c: var(--terc); }
 .yt-cota.erro { --c: var(--danger); }
 .yt-cota-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; }
-.yt-cota-k { font-size: 13px; font-weight: 600; color: var(--c); }
+.yt-cota-k, .yt-cota-r { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--c) 75%, var(--text)); }
 .yt-cota-v { font: 700 17px/1.15 var(--font-d); color: var(--text); font-variant-numeric: tabular-nums; }
-.yt-cota-r { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--c); font-variant-numeric: tabular-nums; }
+.yt-cota-r { margin-left: auto; font-variant-numeric: tabular-nums; }
 .yt-cota-bar { height: 7px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, transparent); }
 .yt-cota-bar i { display: block; height: 100%; border-radius: 999px; background: var(--c); min-width: 0; transition: width .2s; }
 .uso-ult.yt-como li { display: list-item; padding: 0; border-top: 0; font-size: inherit; color: inherit; }

@@ -308,7 +308,7 @@ class Tela(unittest.TestCase):
         self.opcoes("apps")
         self.assertEqual(self.texto("#apps .app-l b"), "GerencIA")
         self.assertEqual(self.texto("#apps h2"), "Apps")
-        self.assertEqual(self.texto("#apps .app-l .le"), "Responde; recebe fotos e PDF.")
+        self.assertEqual(self.texto("#apps .app-l .le"), "A Conversa faz perguntas e manda fotos e PDF.")
         # 1.15.0: o ligado primeiro; os outros da família depois, desligados; 1.50.0: Ligado ou Desligado ao lado do nome
         linhas = self.pg.evaluate("[...document.querySelectorAll('#apps .app-l')].map(l => [l.querySelector('b').textContent, l.classList.contains('off'), l.querySelector('.app-st').textContent])")
         self.assertEqual([x[:2] for x in linhas], [["GerencIA", False], ["CronologIA", True], ["EconomIA", True], ["InventarIA", True], ["MemorIA", True], ["OdisseIA", True], ["ResolvIA", True]])
@@ -325,7 +325,7 @@ class Tela(unittest.TestCase):
         app.publicar(S.SHARE_DIR, "cronologia")
         self.abrir("light")
         self.opcoes("apps")
-        self.assertEqual(self.texto("#apps .app-l .le"), "Lê e muda.")
+        self.assertEqual(self.texto("#apps .app-l .le"), "A Conversa consulta e muda.")
         self.assertEqual(self.pg.locator("#ia .status").all_inner_texts()[0], "Pronta para conversar · Usando a IA padrão do Home Assistant (simulada, fora do Home Assistant).", "0.16.0: na seção da IA")
         app.chave = "outra"
         S.APPS._ferr.clear()
@@ -2015,6 +2015,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_function("document.querySelector('.rd-cab b').textContent.includes('InventarIA')")
         self.assertEqual([t.strip() for t in self.pg.locator(".rd-cab b").all_inner_texts()], ["InventarIA · Itens: Novo", "ResolvIA · Tarefas: Concluir"])
         self.assertEqual(self.pg.input_value("#rd-nome"), "Ronda da minha casa", "o que se escreveu fica")
+        self.assertEqual(self.pg.locator("#rd-etapas textarea").count(), 0, "1.158.0: cada etapa é uma linha, que abre os campos no toque")
+        self.pg.locator("[data-a='rd-etapa'][data-i='0']").click()
         self.pg.fill("[data-rd-p='0']", "Tem coisa nova aqui?")
         self.pg.locator("[data-a='rd-tira'][data-i='1']").click()
         self.pg.locator("[data-a='rd-abrir-add']").click()
@@ -2943,7 +2945,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # prazo ficam no cartão de cada ronda; o cartão Aviso fica com o que vale para todas (o horário, quem recebe, o Testar)
         sw = '#ronda-casa [data-a="ronda-aviso"]'
         self.assertEqual(self.pg.get_attribute(sw, "aria-checked"), "true")
-        self.assertEqual(self.texto("#ronda-casa .ronda-av b"), "Avisar cômodo sem ronda")
+        self.assertEqual(self.texto("#ronda-casa .ronda-av b"), "Lembrar de cada cômodo")
+        self.assertEqual(self.texto("#ronda-casa .ronda-av span"), "Avisa quando passa do prazo.")
         self.assertEqual(self.pg.locator("#ronda-casa .sub-box .chip").all_inner_texts(), ["15 dias", "30 dias", "45 dias", "Outro"], "sem o Nunca: quem desliga é a chave")
         self.assertEqual(self.pg.locator('#ronda-casa .chip[aria-checked="true"]').all_inner_texts(), ["30 dias"])
         # 1.36.0 (o dono: "aviso e última ronda deve ficar em configurações, na parte de opções"): aqui ficam as rondas, a

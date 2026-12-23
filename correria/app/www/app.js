@@ -459,14 +459,15 @@
     </section>`;
   }
 
-  // o que cada app faz pelo CorrerIA: ler e mudar (as ferramentas) e, além de texto, fotos e PDF (pelo correria.json dele)
+  // o que a Conversa faz em cada app: consultar e mudar (as ferramentas) ou só perguntar à IA dele e, além de texto, mandar
+  // fotos e PDF (pelo correria.json dele)
   function oQueFaz(a) {
     // 1.24.0: o que o app recebe: o que ele lê com a IA dele (anexos) e o que as ferramentas dele recebem (guarda)
     const t = [...(a.anexos || []), ...(a.guarda || [])], foto = t.some(x => x.startsWith('image/')), pdf = t.includes('application/pdf');
     const le = foto && pdf ? 'fotos e PDF' : foto ? 'fotos' : pdf ? 'PDF' : '';
     if (a.erro) return '';
-    const f = a.ferramentas ? (a.gravam ? 'Lê e muda' : 'Lê') : a.conversa ? 'Responde' : '';
-    return f && le ? `${f}; recebe ${le}.` : f ? f + '.' : le ? `Recebe ${le}.` : '';
+    const f = [...(a.ferramentas ? ['consulta', ...(a.gravam ? ['muda'] : [])] : a.conversa ? ['faz perguntas'] : []), ...(le ? [`manda ${le}`] : [])];
+    return !f.length ? '' : `A Conversa ${f.length === 1 ? `só ${f[0]}` : `${f.slice(0, -1).join(', ')} e ${f[f.length - 1]}`}.`;
   }
   function cardApps(e) {
     const A = e.apps;
@@ -474,11 +475,11 @@
     // nome; os desligados vêm depois, embaixo de Desligados (n), com o ícone apagado
     const nomeApp = a => `<b class="wm">${esc(a.nome.slice(0, -2))}<span>${esc(a.nome.slice(-2))}</span></b>`;
     const st = on => `<span class="app-st${on ? ' on' : ''}">${on ? 'Ligado' : 'Desligado'}</span>`;
-    const lista = A.length ? A.map(a => `<div class="app-l"><span class="rot-ic">${ic('layers')}</span><span class="app-t"><span class="app-n">${nomeApp(a)}${st(true)}</span><small>${esc(a.assunto)}</small>${a.erro ? `<small class="le erro">${esc(a.erro)}</small>` : oQueFaz(a) ? `<small class="le">${oQueFaz(a)}</small>` : ''}</span></div>`).join('')
+    const lista = A.length ? A.map(a => `<div class="app-l"><span class="rot-ic">${ic(icApp(a.nome))}</span><span class="app-t"><span class="app-n">${nomeApp(a)}${st(true)}</span><small>${esc(maiuscula(a.assunto || ''))}</small>${a.erro ? `<small class="le erro">${esc(a.erro)}</small>` : oQueFaz(a) ? `<small class="le">${oQueFaz(a)}</small>` : ''}</span></div>`).join('')
       : `<div class="status manual">Nenhum app ligado. ${LIGAR_APPS}</div>`;
     // 1.15.0: todos os apps da família aparecem; os que estão com a integração desligada, depois dos ligados, dizendo isso
     const D = e.apps_desligados || [];
-    const fora = D.map(a => `<div class="app-l off"><span class="rot-ic">${ic('layers')}</span><span class="app-t"><span class="app-n">${nomeApp(a)}${st(false)}</span><small>${esc(a.assunto)}</small></span></div>`).join('');
+    const fora = D.map(a => `<div class="app-l off"><span class="rot-ic">${ic(icApp(a.nome))}</span><span class="app-t"><span class="app-n">${nomeApp(a)}${st(false)}</span><small>${esc(maiuscula(a.assunto || ''))}</small></span></div>`).join('');
     return `<section class="card" id="apps">${cab('layers', 'Apps')}
       ${lista}${D.length ? `<p class="apps-off-t">${ic('unlink', 'ic-s')}Desligados (${D.length})${A.length ? '<small>Ligue no app: Mais › Configurações › Integrações › CorrerIA.</small>' : ''}</p>${fora}` : ''}
     </section>`;
@@ -860,7 +861,11 @@
       .finally(() => { agoraLendo = false; if (naAgora()) render(); });
   }
   const naAgora = () => !!S.e && (S.tela === 'agora' || (!S.tela && !iaOn(S.e)));
-  const icApp = id => ((PRODUTOS.find(p => p[1].toLowerCase().startsWith(id)) || [])[2]) || 'layers';
+  // pelo id (resolvia) ou pelo nome (ResolvIA); as etapas e as ferramentas da casa vêm com o nome Home Assistant
+  const icApp = id => {
+    const n = String(id || '-').toLowerCase();
+    return ['casa', 'home assistant'].includes(n) ? 'casa' : (PRODUTOS.find(p => p[0].toLowerCase() === n || p[1].toLowerCase().startsWith(n)) || [])[2] || 'layers';
+  };
   // 1.135.0: de, a escala da linha (a bateria e a umidade vão de 0 a 100), em vez do maior do quadro
   const barra = (n, max, de) => { const t = de > 0 ? de : max; return n != null && t > 0 ? `<span class="ag-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.min(100, Math.round((n / t) * 100)))}%"></i></span>` : ''; };
   // 1.53.0 (o dono: "faltou ícones… o ícone da lista de compras, ícone do remédio"): o que é cada linha (o tipo que o app
@@ -1491,7 +1496,8 @@
   }
   /* 1.56.0 (o dono: "faltando opção de retrair nos sensores ali, não colocamos o retrair como padrão?"): na janela, cada campo
      fecha pelo título, como nos outros apps; fechado, o escolhido ao lado do título (sem nada, «Nenhum»). O nome do que se
-     cria não fecha, nem os campos de cada etapa de uma ronda. O aparelho lembra (pelo título). */
+     cria não fecha, nem os campos de cada etapa de uma ronda (a etapa inteira é que fecha, 1.158.0). O aparelho lembra (pelo
+     título). */
   const rdAppsFechados = () => { try { return new Set(JSON.parse(guardada('correria-rd-apps') || '[]')); } catch (e) { return new Set(); } };  // 1.60.0
   const camposFechados = () => { try { return new Set(JSON.parse(guardada('correria-campos') || '[]')); } catch (e) { return new Set(); } };
   function valorCampo(c) {
@@ -1807,6 +1813,15 @@
     const r = quandoRegra(texto, comodos);
     return !r ? 'Nenhum cômodo reconhecido.' : r.fora ? `Não pergunta em: ${r.fora.join(', ')}.` : `Só pergunta em: ${r.so.join(', ')}.`;
   }
+  /* 1.158.0: cada etapa da ronda é uma linha (o ícone do app dela, o nome e a pergunta; com um Quando perguntar, o que ele quer
+     dizer), que abre os campos no toque: o roteiro inteiro à vista e curto para arrastar. A que o Salvar recusa abre sozinha
+     (erroEtapa: o campo que falta, a pergunta ou o Quando perguntar; a pergunta em branco de uma etapa pronta é a da pronta). */
+  const perguntaDe = e => String(e.pergunta || '').trim() || (((S.editor || {}).catalogo || []).find(c => c.de === e.de) || {}).pergunta || '';
+  function erroEtapa(e, ed) {
+    const p = perguntaDe(e);
+    if (p.length < 5 || !p.endsWith('?') || p.split('?').length !== 2) return 'p';
+    return ed.onde && String(e.quando || '').trim() && !quandoRegra(e.quando, S.editor.comodos) ? 'q' : '';
+  }
   function telaEditor(naJanela) {
     const ed = S.ed, E = S.editor;
     if (!ed || !E) return naJanela ? '<p class="vazio">Carregando…</p>' : `${topoTela('Editar ronda', 'Rondas')}<section class="card"><p class="vazio">Carregando…</p></section>`;
@@ -1814,13 +1829,13 @@
     // sentido"): as etapas de um app desligado ficam guardadas na ronda, sem aparecer; o app ligado de novo, elas voltam
     const av = E.avancado, vis = ed.etapas.map((e, i) => i).filter(i => ed.etapas[i].ligada !== false), n = vis.length;
     const etapas = vis.map((i, k) => [ed.etapas[i], i, k]).map(([e, i]) => `<li class="rd-etapa" data-ordem="${i}"${bqAttr('etapas', nomeEtapa(e), e.pergunta || '', e.quando || '')}>
-        <div class="rd-cab"><b>${ic(e.le ? 'book' : 'chat', 'ic-s')}${esc(nomeEtapa(e))}</b>
+        <div class="rd-cab"><button type="button" class="ch-ed-h ch-ed-dobra" id="rd-e-${i}" data-a="rd-etapa" data-i="${i}" aria-expanded="${!!e.aberta}">${ic(icApp(e.app), 'ic-s')}<span><b>${esc(nomeEtapa(e))}</b>${e.aberta ? '' : `<small>${esc(perguntaDe(e) || 'Falta a pergunta.')}</small>${ed.onde && e.quando ? `<small>${esc(quandoDiz(e.quando, E.comodos))}</small>` : ''}`}</span><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
           ${n > 1 ? alca('rd', nomeEtapa(e)) : ''}
           <button class="bt-icone" data-a="rd-tira" data-i="${i}" tabindex="-1" aria-label="Tirar da ronda">${ic('trash', 'ic-s')}</button></div>
-        <div class="campo">${rotulo('rd-p-' + i, 'chat', 'Pergunta')}<textarea id="rd-p-${i}" class="inp umalinha" rows="1" maxlength="${E.max.pergunta}" data-rd-p="${i}">${esc(e.pergunta)}</textarea></div>
+        ${!e.aberta ? '' : `<div class="campo">${rotulo('rd-p-' + i, 'chat', 'Pergunta')}<textarea id="rd-p-${i}" class="inp umalinha" rows="1" maxlength="${E.max.pergunta}" data-rd-p="${i}">${esc(e.pergunta)}</textarea></div>
         ${ed.onde ? `<div class="campo">${rotulo('rd-q-' + i, 'casa', 'Quando perguntar')}<textarea id="rd-q-${i}" class="inp umalinha" rows="1" maxlength="${E.max.quando || 160}" data-rd-q="${i}" placeholder="Sempre">${esc(e.quando || '')}</textarea>
           <small class="dica rd-q-diz" data-rd-diz="${i}">${esc(quandoDiz(e.quando, E.comodos))}</small></div>` : ''}
-        ${av ? `<div class="campo">${rotulo('rd-l-' + i, 'book', 'O que a IA lê')}<textarea id="rd-l-${i}" class="inp" rows="2" maxlength="${E.max.pedido}" data-rd-l="${i}" placeholder="${e.ferramenta ? 'O que a IA deve contar' : 'Em branco: o mesmo da etapa pronta'}">${esc(e.pedido || '')}</textarea></div>` : ''}</li>`).join('');
+        ${av ? `<div class="campo">${rotulo('rd-l-' + i, 'book', 'O que a IA lê')}<textarea id="rd-l-${i}" class="inp" rows="2" maxlength="${E.max.pedido}" data-rd-l="${i}" placeholder="${e.ferramenta ? 'O que a IA deve contar' : 'Em branco: o mesmo da etapa pronta'}">${esc(e.pedido || '')}</textarea></div>` : ''}`}</li>`).join('');
     // 1.59.3 (o dono: "sumir com as listas do app que está desativado a integração para não ocupar espaço se ninguém usa"):
     // só as etapas que valem agora (o app ligado e a opção ligada nele)
     const porApp = {};  // um laço, não o Object.groupBy: num WebView antigo ele não existe e a tela ficava em branco
@@ -1829,7 +1844,7 @@
     // (o aparelho lembra); a busca filtra as etapas de todos, também dos fechados
     const appsF = rdAppsFechados();
     const catalogo = Object.keys(porApp).length ? Object.keys(porApp).map(app => `<div class="rd-app${appsF.has(app) ? ' fechado' : ''}" data-bq-grupo="catalogo">
-        <button type="button" class="rd-app-h" data-a="rd-app-dobra" tabindex="-1" data-v="${esc(app)}" aria-expanded="${!appsF.has(app)}"><span class="rd-app-ic">${ic('plug', 'ic-s')}</span><b>${esc(app)}</b><small>${porApp[app].length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
+        <button type="button" class="rd-app-h" data-a="rd-app-dobra" tabindex="-1" data-v="${esc(app)}" aria-expanded="${!appsF.has(app)}"><span class="rd-app-ic">${ic(icApp(app), 'ic-s')}</span><b>${esc(app)}</b><small>${porApp[app].length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
         <div class="rd-app-lista sub-op"><div class="sub-box rd-lista">${porApp[app].map(c => (on => `<button class="btn out rd-pronta${on ? ' na-ronda' : ''}" data-resultado data-a="rd-add" data-v="${esc(c.de)}" aria-pressed="${on}"${bqAttr('catalogo', app, c.grupo, c.titulo, c.pergunta)}>${ic(on ? 'check' : 'plus', 'ic-s')}<span>${esc(c.grupo)}: ${esc(c.titulo)}<small>${esc(c.pergunta)}</small></span></button>`)(ed.etapas.some(x => x.de === c.de))).join('')}</div></div></div>`).join('') : '<p class="vazio">Nenhum app ligado.</p>';
     // 1.61.0 (o dono: "etapas livres também deve ficar retraível igual o CorrerIA ali em cima"): um grupo como os dos apps
     const LIVRE = ' livre', livreF = appsF.has(LIVRE);
@@ -1850,8 +1865,8 @@
         <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>A ronda passa cômodo por cômodo: você escolhe qual ao começar.</span></div>
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
       <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`)}
-        ${n > 1 ? campoBusca('etapas', 'Procurar etapa') : ''}
-        <ul class="rd-etapas">${etapas || '<li class="vazio">Nenhuma etapa.</li>'}</ul>
+        ${n > 1 ? campoBusca('etapas', 'Procurar etapa', dobrarTudoB('.rd-cab > [aria-expanded]', '#rd-etapas')) : ''}
+        <ul class="rd-etapas" data-resultados>${etapas || '<li class="vazio">Nenhuma etapa.</li>'}</ul>
         ${ed.add ? '' : `<div class="dados-acoes"><button class="btn nova" data-a="rd-abrir-add">${ic('plus', 'ic-s')}Adicionar etapa</button></div>`}</section>
       ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', dobrarTudoB('.rd-app-h', '#rd-catalogo')) : ''}<div data-resultados>${catalogo}${livre}</div></section>` : ''}
       <div class="rd-acoes" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps
@@ -1864,8 +1879,8 @@
     const aviso = r => {
       const d = prazos[r.id] || 0, on = d > 0, outro = on && (S.rondaOutro === r.id || !RONDA_DIAS.includes(d));
       const chip = (v, txt, ligado, icone) => `<button role="radio" aria-checked="${ligado}" class="chip${ligado ? ' on' : ''}" data-a="ronda-dias" data-r="${esc(r.id)}" data-v="${v}">${ic(icone, 'ic-s')}${txt}</button>`;
-      const nome = r.sem_onde ? 'Avisar sem esta ronda' : 'Avisar cômodo sem ronda';
-      return `<div class="linha-sw ronda-av"><div>${tituloLinha('alert', nome)}</div>
+      const nome = r.sem_onde ? 'Lembrar desta ronda' : 'Lembrar de cada cômodo';
+      return `<div class="linha-sw ronda-av"><div>${tituloLinha('bell', nome)}<span>Avisa quando passa do prazo.</span></div>
           <button class="sw${on ? ' on' : ''}" data-a="ronda-aviso" data-r="${esc(r.id)}" role="switch" aria-checked="${on}" aria-label="${nome}"></button></div>
         ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo">${tituloLinha('calendar', 'Há mais de')}
           <div class="chips-tempo" role="radiogroup" aria-label="Há mais de">${RONDA_DIAS.map(n => chip(n, n + ' dias', !outro && d === n, 'calendar')).join('')}${chip('outro', 'Outro', !!outro, 'nova')}</div>
@@ -4832,6 +4847,9 @@
       render();
     } else if (a === 'rd-onde') {
       S.ed.onde = !S.ed.onde; render();
+    } else if (a === 'rd-etapa') {  // 1.158.0: os campos de uma etapa
+      const et = S.ed.etapas[Number(el.dataset.i)];
+      if (et) { et.aberta = !et.aberta; render(); }
     } else if (a === 'rd-tira') {
       S.ed.etapas.splice(Number(el.dataset.i), 1); render();
     } else if (a === 'rd-abrir-add') {
@@ -4848,7 +4866,7 @@
         if (c) S.ed.etapas.push({ de: c.de, app: c.nome_app, grupo: c.grupo, titulo: c.titulo, pergunta: c.pergunta, pedido: '', le: c.le, ligada: c.ligada });
       } else {
         const f = S.editor.leituras.find(x => x.id === ($('#rd-livre') || {}).value);
-        if (f) S.ed.etapas.push({ ferramenta: f.id, app: f.nome_app, grupo: '', titulo: f.titulo, pergunta: '', pedido: '', le: true, ligada: true });
+        if (f) S.ed.etapas.push({ ferramenta: f.id, app: f.nome_app, grupo: '', titulo: f.titulo, pergunta: '', pedido: '', le: true, ligada: true, aberta: true });
       }
       const cat = $('#rd-catalogo'), antes = cat ? cat.getBoundingClientRect().top : null;
       render();
@@ -4883,7 +4901,13 @@
         carregarRondas();
       } catch (err) {  // 1.59.3 (o dono: "o salvar não faz nada"): o porquê também em cima do Salvar, na janela
         el.disabled = false; toast(err.message);
-        if (S.ed === ed) { ed.erro = err.message; render(); }
+        if (S.ed === ed) {
+          ed.erro = err.message;
+          const ruins = salvar ? ed.etapas.filter(x => x.ligada !== false && erroEtapa(x, ed)) : [];
+          ruins.forEach(x => { x.aberta = true; });
+          render();
+          if (ruins.length) recusar($(`#rd-${erroEtapa(ruins[0], ed)}-${ed.etapas.indexOf(ruins[0])}`));
+        }
       }
     } else if (a === 'janela') {  // 1.54.0: Ver backups, Ver versões
       S.janela = el.dataset.v; S.confirma = '';
@@ -5378,7 +5402,7 @@
   // 1.63.0 (o dono: "temos que melhorar para uso no computador"): o Tab preso na janela de cima e as setas nas escolhas
   // 1.64.0: o Abrir tudo e o Fechar tudo; 1.67.0, nas janelas sem a linha delas também (o dono: "faltou o abrir tudo e fechar
   // tudo dentro das telas de cadastro"; o modelo é a linha do Novo quadro)
-  if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '#janela .janela', cabeca: '.jn-cab', cabecas: '.campo > .dobra-campo[aria-expanded], .card > .rot[aria-expanded]' }] });
+  if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '#janela .janela', cabeca: '.jn-cab', cabecas: '.campo > .dobra-campo[aria-expanded], .card > .rot[aria-expanded], .rd-cab > [aria-expanded]' }] });
   document.addEventListener('dobrartudo-todas', (ev) => { S.cfgTodas = !!ev.detail.liga; render(); });
   /* 1.65.0: o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js,
      o mesmo em todos os apps), pelo painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por

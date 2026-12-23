@@ -28,7 +28,7 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
 - **Memória da IA**: uma memória só, da casa, compartilhada por todos os apps.
 - **Gemini Notebook**: o resumo do mês, o que você pede na Conversa e o que os apps mandam vão para um notebook seu do Google (por enquanto, só mandar).
 - **Uso da IA**: quantas vezes o app chamou a IA, com os tokens estimados, o tamanho do pedido e o site onde ver o consumo. A cada pergunta, só vão para a IA as ferramentas dos apps que ela cita, e a conversa continua do ponto em que parou («e no mês passado?»).
-- **Sensores no Home Assistant**: o certificado e a conta do WhatsApp, para avisar numa automação.
+- **Sensores no Home Assistant**: o que vence hoje nos apps, a nota da casa, as rondas atrasadas, o resumo do dia, o certificado e a conta do WhatsApp, para usar nas automações.
 - **Dados**: exportar, backup na pasta share, importar, versões anteriores e começar do zero.
 
 A Tela cheia, as Rondas e os Quadros começam desligados: cada um liga em **Configurações › Opções**. Sem a IA, o CorrerIA continua com os Gráficos, a Tela cheia e o conector MCP.
