@@ -2779,14 +2779,21 @@ def registrar_mcp(quem, f, args, texto, erro):
               (f"«{pedido}» · " if pedido else "") + linha, f["app"]["nome"], canal="mcp")
 
 
+def _sem_marcas(t):
+    """O nome e o endereço vêm de quem se registrou, sem login (/registrar): sem as marcas do markdown do sino (um link, uma
+    imagem). 1.158.0: e sem o https:// e o www., que o sino transforma em link sozinho."""
+    return " ".join(re.sub(r"(?i)://|www\.", " ", re.sub(r"[\[\]()!*_`~#|\\<>@]", "", str(t or ""))).split())
+
+
 def avisar_pedido(p):
-    """Um aviso no Home Assistant (o sino), para quem está no celular saber onde aprovar."""
+    """Um aviso no Home Assistant (o sino), para quem está no celular saber onde aprovar. 1.158.0: com o endereço de quem
+    pede, o mesmo do painel (qualquer um na internet pode se chamar «Claude»)."""
     if not TOKEN:
         return
-    # a revisão: o nome vem de quem se registrou, sem login (/registrar): sem as marcas do markdown do sino (um link, uma imagem)
-    nome = re.sub(r"[\[\]()!*_`~#|\\<>]", "", str(p["nome"])).strip() or "Uma IA"
+    nome, host = _sem_marcas(p["nome"]) or "Uma IA", _sem_marcas(p.get("host"))
+    quem = f"{nome} ({host})" if host and host != nome else nome
     corpo = {"notification_id": "correria_conectar", "title": "CorrerIA",
-             "message": f"{nome} quer se conectar aos apps. Código {p['codigo']}. Abra o CorrerIA para aprovar ou recusar."}
+             "message": f"{quem} quer se conectar aos apps. Código {p['codigo']}. Abra o CorrerIA para aprovar ou recusar."}
     threading.Thread(target=lambda: _tentar(ha_post, "/services/persistent_notification/create", corpo), daemon=True).start()
 
 
@@ -2967,7 +2974,7 @@ class Webhook(BaseHTTPRequestHandler):
                     dados = json.loads(corpo or b"{}")
                 except ValueError:
                     raise oauth.ErroOAuth("invalid_client_metadata", "JSON inválido.") from None
-                return self.json(201, AUT.registrar(dados))
+                return self.json(201, AUT.registrar(dados, ip=self.quem()))
             tipo = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             if tipo == "application/json":
                 try:
@@ -2979,7 +2986,7 @@ class Webhook(BaseHTTPRequestHandler):
                 form = {k: v[0] for k, v in urllib.parse.parse_qs(corpo.decode("utf-8", "replace")).items()}
             return self.json(200, AUT.trocar(form, self.headers.get("Authorization") or ""), {"Pragma": "no-cache"})
         except oauth.ErroOAuth as e:
-            extra = {"WWW-Authenticate": 'Basic realm="CorrerIA"'} if e.status == 401 else {}
+            extra = {401: {"WWW-Authenticate": 'Basic realm="CorrerIA"'}, 429: {"Retry-After": "60"}}.get(e.status, {})
             return self.json(e.status, e.json(), extra)
 
     def post_mcp(self, corpo):

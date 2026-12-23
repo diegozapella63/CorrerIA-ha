@@ -251,6 +251,54 @@ class TestOAuth(unittest.TestCase):
         self.assertEqual(len(d["clientes"]), 50)
         self.assertEqual(len(self.a.conexoes()), 1, "o cliente com conexão fica")
 
+    def test_1_158_dez_registros_por_minuto_de_cada_endereco(self):
+        """CO-F10: para se registrar não precisa de login: até 10 por minuto de cada endereço, e o dos outros não conta."""
+        corpo = {"client_name": "Claude", "redirect_uris": [VOLTA]}
+        for _ in range(10):
+            self.a.registrar(corpo, ip="203.0.113.7")
+        with self.assertRaises(O.ErroOAuth) as e:
+            self.a.registrar(corpo, ip="203.0.113.7")
+        self.assertEqual((e.exception.status, e.exception.erro), (429, "temporarily_unavailable"))
+        self.assertIn("Espere um minuto", e.exception.descricao)
+        with self.assertRaises(O.ErroOAuth) as e:
+            self.a.registrar({}, ip="203.0.113.7")
+        self.assertEqual(e.exception.erro, "invalid_redirect_uri", "o pedido errado continua com a frase dele")
+        self.a.registrar(corpo, ip="198.51.100.9")
+        self.rel.t += 61
+        self.a.registrar(corpo, ip="203.0.113.7")
+        self.assertEqual(list(self.a.registros), ["203.0.113.7"], "o endereço parado sai da memória")
+
+    def test_1_158_o_pedido_a_espera_nao_cai_com_os_registros_dos_outros(self):
+        """CO-F10: 60 registros seguidos tiravam da lista o cliente de quem esperava a aprovação, e a conexão não terminava."""
+        muitos = lambda: [self.cliente(redirect_uris=["https://mal.exemplo.net/volta"]) for _ in range(60)]  # noqa: E731
+        c = self.cliente()
+        v, d = pkce()
+        p = self.pedir(c["client_id"], d)
+        muitos()
+        self.assertEqual([x["nome"] for x in self.a.abertos()], ["Claude"])
+        self.a.decidir(p["id"], True, ANA)
+        muitos()  # aprovado, com o código por trocar
+        code = urllib.parse.parse_qs(urllib.parse.urlparse(self.a.situacao(p["id"])["ir"]).query)["code"][0]
+        tok = self.a.trocar({"grant_type": "authorization_code", "code": code, "redirect_uri": VOLTA, "client_id": c["client_id"], "code_verifier": v})
+        self.assertEqual(self.a.conexao(tok["access_token"])["nome"], "Claude")
+        # o recusado não segura o lugar
+        r = self.cliente()
+        self.a.decidir(self.pedir(r["client_id"], d)["id"], False, ANA)
+        muitos()
+        with open(self.arq, encoding="utf-8") as f:
+            clientes = json.load(f)["clientes"]
+        self.assertEqual((len(clientes), c["client_id"] in clientes, r["client_id"] in clientes), (O.MAX_CLIENTES, True, False))
+
+    def test_1_158_o_endereco_de_quem_pede_em_letras_comuns(self):
+        """CO-F10: o endereço é o que a pessoa confere: um claude.ai com o «a» de outro alfabeto não pode parecer o de verdade."""
+        falso = "https://cl\u0430ude.ai/volta"
+        c = self.cliente(redirect_uris=[falso])
+        self.assertEqual(self.pedir(c["client_id"], pkce()[1], redirect_uri=falso)["host"], "xn--clude-5ve.ai")
+        self.assertEqual([x["host"] for x in self.a.abertos()], ["xn--clude-5ve.ai"], "e na tela também")
+        for u, host in ((VOLTA, "claude.ai"), ("http://localhost:7777/x", "localhost"), ("http://[::1]:7777/x", "::1"),
+                        ("https://a..b/x", "a..b"), ("https://\u0430..b/x", "\\u0430..b")):
+            self.assertEqual(O._host(u), host, u)
+
     def test_limites_e_casos_raros(self):
         with self.assertRaises(O.ErroOAuth) as e:
             self.a.registrar(["não é um objeto"])
@@ -358,6 +406,22 @@ class TestCIMD(unittest.TestCase):
         self.assertEqual(self.a.conexao(tok["access_token"])["nome"], "IA de exemplo")
         ren = self.a.trocar({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"], "client_id": DOC})
         self.assertIsNotNone(self.a.conexao(ren["access_token"]), "renova pelo mesmo endereço")
+
+    def test_1_158_o_documento_novo_conta_como_um_registro(self):
+        """CO-F10: cada endereço novo é um cliente novo, e o CorrerIA sai para a internet para ler: conta no limite."""
+        def ler(n):
+            cid = f"https://ia.exemplo.com/{n}.json"
+            self.doc = {**self.doc, "client_id": cid}
+            _, d = pkce()
+            q = {"response_type": "code", "client_id": cid, "redirect_uri": VOLTA, "code_challenge": d, "code_challenge_method": "S256"}
+            return self.a.pedir(q, BASE, ip="203.0.113.7")
+        for n in range(10):
+            p = ler(n)
+            self.a.decidir(p["id"], False, ANA)
+        with self.assertRaises(O.ErroOAuth) as e:
+            ler("mais")
+        self.assertEqual((e.exception.status, len(self.lidos)), (429, 10), "e nem lê o documento")
+        self.assertEqual(ler(0)["nome"], "IA de exemplo", "o que já foi lido não conta")
 
     def test_le_de_novo_depois_de_um_dia(self):
         self.pedir()

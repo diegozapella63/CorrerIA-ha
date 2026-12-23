@@ -24,6 +24,7 @@ ESCOPO = "casa"
 MAX_CLIENTES = 50
 MAX_PEDIDOS = 20         # esperando aprovação ao mesmo tempo
 MAX_POR_IP = 2           # a revisão: de um mesmo endereço (antes, 5 pedidos de qualquer um travavam o conector do dono)
+MAX_REGISTROS = 10       # 1.158.0: por minuto, de um mesmo endereço (para se registrar não precisa de login)
 PEDIDO_VALE = 10 * 60    # para aprovar
 CODIGO_VALE = 5 * 60     # o código de autorização, para trocar pelo token
 ACESSO_VALE = 60 * 60    # o token de acesso
@@ -74,6 +75,16 @@ def _cimd_url(u):
         return False
     partes = p.path.split("/")
     return p.path not in ("", "/") and "." not in partes and ".." not in partes
+
+
+def _host(u):
+    """1.158.0: o endereço para onde a IA volta, que a pessoa confere antes de aprovar. Só com letras comuns: um claude.ai
+    escrito com a letra de outro alfabeto aparece como xn--…, e não igual ao de verdade."""
+    h = urllib.parse.urlparse(u).hostname or ""
+    try:
+        return h.encode("idna").decode()
+    except UnicodeError:
+        return h.encode("ascii", "backslashreplace").decode()
 
 
 class _SemRedirecionar(urllib.request.HTTPRedirectHandler):
@@ -152,6 +163,7 @@ class Autorizacao:
         self.trava = threading.Lock()
         self.pedidos = {}
         self.codigos = {}
+        self.registros = {}   # o endereço de quem se registrou → as horas do último minuto
         self._usado_gravado = {}
 
     # ---------------------------------------------------------------- arquivo
@@ -182,7 +194,7 @@ class Autorizacao:
                 "token_endpoint_auth_methods_supported": ["none", "client_secret_post", "client_secret_basic"]}
 
     # ---------------------------------------------------------------- registro do cliente (RFC 7591)
-    def registrar(self, corpo):
+    def registrar(self, corpo, ip=""):
         if not isinstance(corpo, dict):
             raise ErroOAuth("invalid_client_metadata", "Pedido inválido.")
         uris = corpo.get("redirect_uris")
@@ -204,14 +216,31 @@ class Autorizacao:
             segredo = secrets.token_urlsafe(32)
             cli["segredo"] = _hash(segredo)
             resp.update(client_secret=segredo, client_secret_expires_at=0)
+        self._contar_registro(ip)
         self._guardar(cid, cli)
         return resp
+
+    def _contar_registro(self, ip):
+        """1.158.0: até MAX_REGISTROS por minuto de cada endereço (sem o endereço, sem limite)."""
+        if not ip:
+            return
+        t = self.agora()
+        with self.trava:
+            horas = {k: [x for x in v if t - x < 60] for k, v in self.registros.items()}
+            self.registros = {k: v for k, v in horas.items() if v}
+            if len(self.registros.get(ip, ())) >= MAX_REGISTROS:
+                raise ErroOAuth("temporarily_unavailable", "Muitas tentativas do mesmo endereço. Espere um minuto e tente de novo.", 429)
+            self.registros.setdefault(ip, []).append(t)
 
     def _guardar(self, cid, cli):
         with self.trava:
             d = self._ler()
-            if cid not in d["clientes"] and len(d["clientes"]) >= MAX_CLIENTES:  # tira os mais velhos que não têm conexão
-                usados = {c.get("cliente") for c in d["conexoes"].values()}
+            if cid not in d["clientes"] and len(d["clientes"]) >= MAX_CLIENTES:
+                # tira os mais velhos. Ficam os que têm conexão e (1.158.0) os que estão no meio de uma: com o pedido à espera
+                # da aprovação ou com o código por trocar. Antes, 60 registros seguidos derrubavam o pedido de verdade.
+                self._limpar()
+                meio = [p for p in self.pedidos.values() if p["estado"] == "esperando"] + list(self.codigos.values())
+                usados = {c.get("cliente") for c in (*d["conexoes"].values(), *meio)}
                 for velho in sorted((k for k in d["clientes"] if k not in usados), key=lambda k: d["clientes"][k].get("criado", 0)):
                     if len(d["clientes"]) < MAX_CLIENTES:
                         break
@@ -222,13 +251,15 @@ class Autorizacao:
             self._salvar(d)
 
     # ---------------------------------------------------------------- 1.11.0: o cliente pelo endereço (CIMD)
-    def _cliente(self, cid):
+    def _cliente(self, cid, ip=""):
         """O cliente registrado ou, quando o client_id é um endereço, o documento lido nele (de novo a cada dia; se não der
         para ler de novo, vale o que já foi lido)."""
         with self.trava:
             cli = self._ler()["clientes"].get(cid)
         if not _cimd_url(cid) or (cli and self.agora() - cli.get("lido", 0) < CIMD_VALE):
             return cli
+        if not cli:
+            self._contar_registro(ip)
         try:
             novo = self._ler_cimd(cid)
         except ErroOAuth as e:
@@ -270,7 +301,7 @@ class Autorizacao:
         """GET /autorizar: confere o pedido e deixa esperando a aprovação. Devolve o pedido (para a página)."""
         g = lambda k: str((q.get(k) or [""])[0]) if isinstance(q.get(k), list) else str(q.get(k) or "")  # noqa: E731
         cid = g("client_id")
-        cli = self._cliente(cid)
+        cli = self._cliente(cid, ip)
         if not cli:
             raise ErroOAuth("invalid_client", "Esse cliente não está registrado. Tente conectar de novo.")
         uri = g("redirect_uri") or (cli["redirect_uris"][0] if len(cli["redirect_uris"]) == 1 else "")
@@ -291,7 +322,7 @@ class Autorizacao:
             esperando = [p for p in self.pedidos.values() if p["estado"] == "esperando"]
             if len(esperando) >= MAX_PEDIDOS or (ip and sum(1 for p in esperando if p.get("ip") == ip) >= MAX_POR_IP):
                 raise voltar("temporarily_unavailable", "Muitos pedidos esperando aprovação. Tente daqui a pouco.")
-            p = {"id": secrets.token_urlsafe(18), "cliente": cid, "nome": cli["nome"], "host": urllib.parse.urlparse(uri).hostname,
+            p = {"id": secrets.token_urlsafe(18), "cliente": cid, "nome": cli["nome"], "host": _host(uri),
                  "redirect_uri": uri, "state": estado, "desafio": desafio, "codigo": str(1000 + secrets.randbelow(9000)),
                  "criado": self.agora(), "estado": "esperando", "ir": None, "ip": ip}
             self.pedidos[p["id"]] = p

@@ -58,6 +58,7 @@ class Base(unittest.TestCase):
             remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         S.AUT.pedidos.clear()
         S.AUT.codigos.clear()
+        S.AUT.registros.clear()
         S.ESTADO["ia"] = None
         apagar_pasta(S.SHARE_DIR)
         os.makedirs(S.SHARE_DIR)
@@ -2472,7 +2473,9 @@ class TestCasosRaros(Base):
             self.assertTrue(esperar(lambda: any(x[1].endswith("/create") for x in ha.pedidos)))
             criado = next(x for x in ha.pedidos if x[1].endswith("/create"))[3]
             self.assertEqual(criado["notification_id"], "correria_conectar")
-            self.assertIn(p["codigo"], criado["message"])
+            # 1.158.0: com o endereço de quem pede, o mesmo do painel
+            self.assertEqual(criado["message"], f"Claude (claude.ai) quer se conectar aos apps. Código {p['codigo']}. "
+                                                "Abra o CorrerIA para aprovar ou recusar.")
             st, e = pedir(self.url + "/api/mcp/decidir", "POST", {"id": p["id"], "aprovar": False})
             self.assertEqual(st, 200)
             self.assertTrue(esperar(lambda: any(x[1].endswith("/dismiss") for x in ha.pedidos)), "o aviso some do sino")
@@ -2485,10 +2488,16 @@ class TestCasosRaros(Base):
             fio.side_effect = lambda target, daemon: mock.Mock(start=target)
             S.avisar_pedido({"nome": "![x](https://exemplo.invalid/a.png) [Aprovar](https://exemplo.invalid)", "codigo": "1234"})
             S.avisar_pedido({"nome": "[]()", "codigo": "5678"})
+            # 1.158.0: um endereço sozinho também vira link no sino; e quem diz ser do claude.ai aparece com o endereço dele
+            S.avisar_pedido({"nome": "Claude (claude.ai)", "host": "www.mal.exemplo.net", "codigo": "1234"})
+            S.avisar_pedido({"nome": "Entre em HTTPS://mal.exemplo.net ou WWW.mal.exemplo.net", "host": "mal.exemplo.net", "codigo": "1234"})
+            S.avisar_pedido({"nome": "mal.exemplo.net", "host": "mal.exemplo.net", "codigo": "1234"})
         msgs = [c.args[2]["message"] for c in tentar.call_args_list]
-        self.assertEqual(msgs[0], "xhttps://exemplo.invalid/a.png Aprovarhttps://exemplo.invalid quer se conectar aos apps. Código 1234. "
+        self.assertEqual(msgs[0], "xhttps exemplo.invalid/a.png Aprovarhttps exemplo.invalid quer se conectar aos apps. Código 1234. "
                                   "Abra o CorrerIA para aprovar ou recusar.")
         self.assertTrue(msgs[1].startswith("Uma IA quer se conectar"))
+        self.assertEqual([m.split(" quer se conectar")[0] for m in msgs[2:]],
+                         ["Claude claude.ai (mal.exemplo.net)", "Entre em HTTPS mal.exemplo.net ou mal.exemplo.net (mal.exemplo.net)", "mal.exemplo.net"])
 
     def test_desconectar_o_que_nao_existe_e_erro_inesperado(self):
         st, r = pedir(self.url + "/api/mcp/desconectar", "POST", {"id": "x-nada"})
@@ -2619,6 +2628,27 @@ class TestTunel(unittest.TestCase):
                     self.assertEqual(j["issuer"], "https://correria.casa-exemplo.com.br", "um nome de dentro: o endereço público")
             w = S.estado()["webhook"]["tunel"]
             self.assertEqual((w["aberto"], w["porta"]), (True, 0))
+
+    def test_1_158_o_limite_de_registros_e_de_quem_chamou(self):
+        """CO-F10: pelo túnel, todos chegam do mesmo endereço da casa: o limite conta o que a Cloudflare diz."""
+        S.AUT.registros.clear()
+        self.addCleanup(S.AUT.registros.clear)
+        self.addCleanup(remover, S.MCP_ARQ)
+        S.ligar_tunel(True)
+
+        def registrar(ip):
+            req = urllib.request.Request(self.url("/registrar"), data=json.dumps({"redirect_uris": ["https://claude.ai/volta"]}).encode(),
+                                         headers={"CF-Connecting-IP": ip, "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, r.headers.get("Retry-After")
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, e.headers.get("Retry-After")
+        with mock.patch.object(S, "ler_config", return_value={**S.ler_config(), "mcp": True}):
+            self.assertEqual({registrar("203.0.113.7") for _ in range(10)}, {(201, None)})
+            self.assertEqual(registrar("203.0.113.7"), (429, "60"))
+            self.assertEqual(registrar("198.51.100.9"), (201, None), "outro endereço passa")
 
     def test_sem_o_cabecalho_da_cloudflare_nao_conta_de_fora(self):
         S.ligar_tunel(True)
