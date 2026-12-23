@@ -346,6 +346,8 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .dados-acoes.dois .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 /* 1.119.0 (o dono: "Botões devem ter ícone"): o Criar backup e o Ver backups ficam com o ícone; o semcorte.js quebra o nome antes */
 @media (min-width: 1000px) { .dados-acoes { grid-template-columns: 280px; justify-content: end; } .dados-acoes.dois { grid-template-columns: 280px 280px; } }
+/* 1.158.0: «Os dados não abriram» na coluna da Conversa ao lado da Tela cheia: os dois botões dividem a linha dela */
+body.cheia #dados-aviso .dados-acoes.dois { grid-template-columns: 1fr 1fr; justify-content: stretch; }
 /* 1.118.0: o Adicionar e abrir outro e o Adicionar, do mesmo tamanho, na largura da janela; o nome longo quebra a linha */
 .dados-acoes.outro-pe, .janela .dados-acoes.outro-pe { grid-template-columns: 1fr 1fr; }
 .dados-acoes.outro-pe .btn { white-space: normal; }

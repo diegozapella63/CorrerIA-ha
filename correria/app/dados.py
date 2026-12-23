@@ -11,6 +11,7 @@ import re
 import secrets
 import time
 import zipfile
+import zlib
 
 # o que entra, nesta ordem; o que não existe ainda fica de fora
 # (o lembrancas.json é de um backup de antes da 1.31.0: ao voltar, o servidor leva as frases para a memória de todos os apps)
@@ -34,12 +35,12 @@ class ErroDados(ValueError):
     """O que dizer à pessoa."""
 
 
-def montar_zip(data_dir, versao, agora_iso):
-    """O .zip com os arquivos que existem em data_dir. Devolve os bytes."""
+def montar_zip(data_dir, versao, agora_iso, fora=()):
+    """O .zip com os arquivos que existem em data_dir (menos os de `fora`: os que não abriram). Devolve os bytes."""
     saida = io.BytesIO()
     dentro = []
     with zipfile.ZipFile(saida, "w", zipfile.ZIP_DEFLATED) as z:
-        for nome in ARQUIVOS:
+        for nome in (n for n in ARQUIVOS if n not in fora):
             try:
                 with open(os.path.join(data_dir, nome), "rb") as f:
                     z.writestr(nome, f.read())
@@ -75,11 +76,24 @@ def ler_zip(dados):
             arquivos[nome] = texto
     except ErroDados:
         raise
-    except (zipfile.BadZipFile, ValueError, KeyError, OSError, UnicodeDecodeError):
+    except (zipfile.BadZipFile, zlib.error, ValueError, KeyError, OSError, UnicodeDecodeError):
         raise ErroDados(INCOMPLETO) from None
     if "config.json" not in arquivos:
         raise ErroDados(INCOMPLETO)
     return arquivos, man
+
+
+def um_arquivo(dados, nome):
+    """1.158.0: o texto de um arquivo só de um .zip do CorrerIA, para trazer de volta o que estragou; None quando ele não está
+    no .zip ou também não abre."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(dados)) as z:
+            if z.getinfo(nome).file_size > MAX_ARQUIVO:
+                return None
+            texto = z.read(nome).decode("utf-8")
+        return texto if isinstance(json.loads(texto), dict) else None
+    except (zipfile.BadZipFile, zlib.error, ValueError, KeyError, OSError):
+        return None
 
 
 def aplicar(data_dir, arquivos, gravar):

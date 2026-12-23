@@ -202,5 +202,162 @@ class TestPelaTela(Base):
             self.assertIsNone(S.versao_automatica(time.time() + 2 * S.VERSAO_A_CADA), "sem conseguir gravar, segue")
 
 
+class TestArquivoEstragado(Base):
+    """1.158.0 (a revisão final): um arquivo dos dados que existe e não abre (cortado por uma queda de luz, vazio) voltava como
+    vazio, e a gravação seguinte punha o vazio por cima: sumiam o WhatsApp, as chaves e as conversas. Agora a cópia dele fica
+    ao lado, a versão anterior mais nova que abre volta e a tela conta; sem nenhuma versão boa, nada é gravado por cima."""
+    def setUp(self):
+        super().setUp()
+        self.limpar()
+        self.addCleanup(self.limpar)
+        import time
+        S._versao_auto["t"] = time.time()
+
+    def limpar(self):
+        for pasta in (S.BACKUPS_DIR, S.VERSOES_DIR):
+            shutil.rmtree(pasta, True)
+        nomes = set(D.ARQUIVOS) | {"voltou.json"}
+        for a in os.listdir(S.DATA_DIR):
+            if a in nomes or ".ruim-" in a:
+                os.remove(os.path.join(S.DATA_DIR, a))
+        S.NAO_ABRIU.clear()
+        S.montar_rondas()
+
+    def caminho(self, nome):
+        return os.path.join(S.DATA_DIR, nome)
+
+    def bruto(self, nome):
+        with open(self.caminho(nome), "rb") as f:
+            return f.read()
+
+    def estragar(self, nome, corte=0.5):
+        b = self.bruto(nome)
+        b = b[:int(len(b) * corte)]
+        with open(self.caminho(nome), "wb") as f:
+            f.write(b)
+        return b
+
+    def ruins(self, nome):
+        return sorted(a for a in os.listdir(S.DATA_DIR) if a.startswith(nome + ".ruim-"))
+
+    def versao(self, quando):
+        """Uma versão automática com a data de `quando` (AAAA-MM-DD-HHMMSS)."""
+        import time
+        return D.guardar(S.VERSOES_DIR, S.exportar_zip(), 3, agora=time.mktime(time.strptime(quando, "%Y-%m-%d-%H%M%S")))
+
+    def test_volta_a_ultima_versao_boa_e_a_tela_conta(self):
+        S.salvar_config({"numero_id": "123456", "token": "token-inventado-1234", "cor": "verde"})
+        S.registrar("recebida", "Ana", "bom dia")
+        self.versao("2026-12-21-200000")
+        S.salvar_config({"cor": "azul"})
+        self.versao("2026-12-22-221000")
+        S.salvar_config({"cor": "rosa"})
+        conversas = self.bruto("conversas.json")
+        ruim = self.estragar("config.json")
+        c = S.ler_config()
+        self.assertEqual((c["numero_id"], c["token"], c["cor"]), ("123456", "token-inventado-1234", "azul"), "a versão mais nova que abre")
+        self.assertEqual(json.loads(self.bruto("config.json"))["cor"], "azul", "e vira os dados de agora")
+        self.assertEqual(self.bruto("conversas.json"), conversas, "o que abre fica como está")
+        self.assertRegex(self.ruins("config.json")[0], r"^config\.json\.ruim-\d{8}-\d{6}$")
+        self.assertEqual(self.bruto(self.ruins("config.json")[0]), ruim, "o arquivo ruim fica guardado ao lado")
+        # a tela conta, também depois de reiniciar, até alguém tocar em Entendi
+        self.assertEqual(self.j("/api/estado")[1]["dados"], {"voltou": "2026-12-22T22:10:00", "de": "das configurações"})
+        S.salvar_config({"cor": "ouro"})
+        self.assertEqual((S.ler_config()["cor"], len(self.ruins("config.json"))), ("ouro", 1), "daí em diante, grava de novo")
+        st, r = self.j("/api/dados/entendi", {})
+        self.assertEqual((st, r["dados"], self.j("/api/estado")[1]["dados"]), (200, {}, {}))
+
+    def test_a_versao_estragada_e_pulada(self):
+        S.registrar("recebida", "Ana", "de anteontem")
+        self.versao("2026-12-21-200000")
+        S.registrar("recebida", "Ana", "de ontem")
+        nome = self.versao("2026-12-22-221000")
+        with open(os.path.join(S.VERSOES_DIR, nome), "r+b") as f:
+            f.truncate(60)
+        self.estragar("conversas.json", 0)  # vazio também é estragado
+        self.assertEqual([x["texto"] for x in S.ler_conversas()["registro"]], ["de anteontem"])
+        self.assertEqual(self.j("/api/estado")[1]["dados"], {"voltou": "2026-12-21T20:00:00", "de": "das conversas"})
+
+    def test_sem_versao_boa_nada_e_gravado_por_cima(self):
+        S.salvar_config({"numero_id": "123456", "token": "token-inventado-1234", "gemini_modelo": S.provedores.GEMINI_PADRAO})
+        self.assertEqual(self.j("/api/dados/backup", {})[0], 200)
+        backup = S.copias.listar(S.BACKUPS_DIR)[0]["nome"]
+        ruim = self.estragar("config.json")
+        frase = {"erro": "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup em Mais › Configurações › Dados."}
+        self.assertEqual(S.ler_config()["numero_id"], "")
+        self.assertEqual(self.j("/api/estado")[1]["dados"], {"nao_abriu": True})
+        self.assertEqual(self.j("/api/config", {"cor": "azul"}), (400, frase))
+        self.assertEqual(self.j("/api/dados/backup", {}), (400, frase), "guardaria uma casa vazia")
+        self.assertEqual(self.j("/api/dados/exportar"), (400, frase))
+        S.migrar_opcoes()
+        S._versao_auto["t"] = 0
+        S.registrar("recebida", "Ana", "bom dia")
+        self.assertEqual((self.bruto("config.json"), len(self.ruins("config.json")), S.copias.listar(S.VERSOES_DIR)), (ruim, 1, []))
+        # o app reiniciou: a mesma cópia, sem outra
+        S.NAO_ABRIU.clear()
+        S._RUINS.clear()
+        S.conferir_dados()
+        self.assertEqual((S.NAO_ABRIU, len(self.ruins("config.json"))), ({"config.json"}, 1))
+        # restaurar um backup resolve
+        st, r = self.j("/api/dados/restaurar", {"origem": "backup", "nome": backup})
+        self.assertEqual((st, r["versoes"]), (200, []), "a versão de antes seria uma casa vazia")
+        self.assertEqual((S.ler_config()["token"], self.j("/api/estado")[1]["dados"]), ("token-inventado-1234", {}))
+        self.assertEqual(self.j("/api/config", {"cor": "azul"})[0], 200)
+
+    def test_as_conversas_sem_versao_boa(self):
+        S.salvar_config({"cor": "verde"})
+        S.registrar("recebida", "Ana", "bom dia")
+        ruim = self.estragar("conversas.json")
+        S.registrar("recebida", "Ana", "outra")  # o WhatsApp segue, sem guardar
+        self.assertFalse(S.ja_vista("wamid.1"))
+        S.guardar_conversa("5511999990000", "oi", "olá")
+        with self.assertRaisesRegex(ValueError, "Não consegui abrir os dados guardados"):
+            S._mudar_tela("ana", lambda t: t["lista"].append({"id": "c1", "mensagens": []}))
+        self.assertEqual((self.bruto("conversas.json"), S.ler_config()["cor"]), (ruim, "verde"))
+        # começar do zero também resolve, e as configurações ficam
+        self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 200)
+        S.registrar("recebida", "Ana", "de novo")
+        self.assertEqual(([x["texto"] for x in S.ler_conversas()["registro"]], S.ler_config()["cor"], self.j("/api/estado")[1]["dados"]), (["de novo"], "verde", {}))
+
+    def test_comecar_do_zero_com_as_configuracoes_estragadas(self):
+        S.salvar_config({"cor": "verde"})
+        self.estragar("config.json")
+        self.assertEqual(S.ler_config()["cor"], "")
+        self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 200)
+        self.assertEqual(self.j("/api/config", {"cor": "azul"})[0], 200)
+        self.assertEqual((S.ler_config()["cor"], len(self.ruins("config.json"))), ("azul", 1))
+
+    def test_na_abertura_todos_os_arquivos(self):
+        """O conferir_dados do começo: os que outros módulos leem (as IAs conectadas, o Uso da IA) também."""
+        S.gravar_arquivo(S.MCP_ARQ, json.dumps({"clientes": {"c-1": {"nome": "Claude"}}, "conexoes": {}}))
+        S.USO.registrar("conversa", 10, 10)
+        self.versao("2026-12-22-221000")
+        self.estragar("mcp.json")
+        self.estragar("uso_ia.json")
+        S.conferir_dados()
+        self.assertEqual((S.AUT._ler()["clientes"], S.USO.resumo()["hoje"]["chamadas"]), ({"c-1": {"nome": "Claude"}}, 1))
+        self.assertEqual(self.j("/api/estado")[1]["dados"], {"voltou": "2026-12-22T22:10:00", "de": "dos dados"}, "dois arquivos")
+        # sem versão boa, a conta das chamadas recomeça (a cópia fica ao lado) e as IAs conectadas esperam o backup
+        shutil.rmtree(S.VERSOES_DIR)
+        S.esquecer_volta()
+        self.estragar("mcp.json")
+        self.estragar("uso_ia.json")
+        S.conferir_dados()
+        self.assertEqual((S.NAO_ABRIU, os.path.exists(self.caminho("uso_ia.json")), len(self.ruins("uso_ia.json"))), ({"mcp.json"}, False, 1), "o mesmo arquivo ruim: uma cópia só")
+        with self.assertRaises(S.oauth.ErroOAuth) as e:
+            S.AUT.registrar({"client_name": "Claude", "redirect_uris": ["https://claude.ai/volta"]})
+        self.assertEqual(e.exception.status, 503)
+
+    def test_o_cartao_que_nao_leu_desta_vez(self):
+        """Um erro de leitura não é um arquivo estragado: nada muda no arquivo, e ele volta a valer quando abre."""
+        S.salvar_config({"cor": "verde"})
+        antes = self.bruto("config.json")
+        with mock.patch.object(S, "_abrir_json", side_effect=OSError(5, "Input/output error")):
+            self.assertEqual(S.ler_config()["cor"], "")
+            with self.assertRaises(ValueError):
+                S.gravar_config({"cor": "azul"})
+        self.assertEqual((self.bruto("config.json"), self.ruins("config.json"), S.ler_config()["cor"], S.NAO_ABRIU), (antes, [], "verde", set()))
+
+
 if __name__ == "__main__":
     unittest.main()

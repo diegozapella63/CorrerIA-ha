@@ -323,6 +323,8 @@ Em **Configurações › Dados**:
 
 O **Backup na pasta share** também sai pela conversa («faz um backup do CorrerIA»). Restaurar, importar e começar do zero, só aqui.
 
+Se um arquivo dos dados estragar (a luz que caiu no meio de uma gravação, o cartão com defeito), o CorrerIA guarda uma cópia dele ao lado (`config.json.ruim-20261222-221000`, que ele nunca apaga), volta sozinho à versão anterior mais nova que abre e avisa onde o app começa: **Os dados não abriram**, com o **Ver versões** e o **Entendi**. Sem nenhuma versão que abra, nada é gravado por cima até você restaurar um backup, importar um arquivo ou começar do zero; até lá, o Exportar e o Criar backup ficam desligados.
+
 ## Memória da IA, Desfazer e o passo de agora
 
 **Configurações › Integrações › Memória da IA** guarda o que a IA deve lembrar em toda conversa (até 60 frases, da casa toda): escreva ali ou peça na conversa («lembra que a feira é no sábado»; ela guarda depois do seu Sim). Apagar é ali mesmo. É **uma memória só, da casa, compartilhada por todos os apps**: cada app tem o mesmo cartão, o que se escreve num vale em todos (cada frase mostra o app), e ela funciona também em quem não usa o CorrerIA. Fica na pasta share do Home Assistant (`share/familia/memoria_ia.json`), fora dos apps.

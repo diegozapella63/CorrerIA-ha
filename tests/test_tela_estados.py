@@ -684,6 +684,98 @@ class Falhas(Base):
         self.assertEqual(self.pg.get_attribute("html", "data-theme"), "light", "o tema muda nesta vez")
 
 
+class DadosQueNaoAbriram(Base):
+    """1.158.0 (a revisão final): um arquivo dos dados estragado, com o servidor de verdade: o cartão de onde o app começa, o
+    Entendi, o Ver versões e o Ver backups, e a aba Dados sem o Exportar nem o Criar backup enquanto os dados não abrem."""
+    def setUp(self):
+        T.Tela.setUp(self)
+        self.limpar()
+        self.addCleanup(self.limpar)
+
+    def limpar(self):
+        for pasta in (S.BACKUPS_DIR, S.VERSOES_DIR):
+            T.apagar_pasta(pasta)
+        for a in os.listdir(S.DATA_DIR):
+            if a == "voltou.json" or ".ruim-" in a:
+                T.remover(os.path.join(S.DATA_DIR, a))
+        if S.NAO_ABRIU:
+            for nome in list(S.NAO_ABRIU):
+                T.remover(os.path.join(S.DATA_DIR, nome))
+            S.NAO_ABRIU.clear()
+
+    def estragar(self, caminho):
+        with open(caminho, "r+b") as f:
+            f.truncate(os.path.getsize(caminho) // 2)
+
+    def versao(self):
+        import time
+        S.copias.guardar(S.VERSOES_DIR, S.exportar_zip(), 3, agora=time.mktime(time.strptime("2026-12-22-221000", "%Y-%m-%d-%H%M%S")))
+
+    def test_voltou_a_versao_anterior(self):
+        """Numa conversa com mensagens, o cartão fica embaixo da última, à vista; o Entendi tira o aviso para a casa toda."""
+        self.publicar_app()
+        S._gravar_tela("u-ana", [])
+        S._gravar_tela("_", [{"papel": p, "texto": f"{t} {i}", "em": S.agora_iso()} for i in range(8) for p, t in (("eu", "Quanto gastei?"), ("ia", "Você gastou R$ 10,00."))])
+        self.versao()
+        self.estragar(S.CONVERSAS_ARQ)
+        self.abrir()
+        self.pg.wait_for_selector("#ch-lista > #dados-aviso:last-child")
+        self.assertEqual(self.texto("#dados-aviso h2"), "Os dados não abriram")
+        self.assertEqual(self.texto("#dados-aviso .lead"), "O arquivo das conversas estragou. Voltei à versão de 22/12/2026, 22:10. O que mudou depois dela se perdeu.")
+        self.assertEqual(self.pg.locator("#dados-aviso .btn").all_inner_texts(), ["Entendi", "Ver versões"])
+        self.assertEqual(self.pg.locator(".ch-msg").count(), 16, "as mensagens da versão voltaram")
+        self.assertTrue(self.pg.evaluate("""() => { const b = document.querySelector('#dados-aviso').getBoundingClientRect(), pe = document.querySelector('.ch-pe').getBoundingClientRect();
+            return b.top >= 0 && b.bottom <= pe.top; }"""), "o cartão à vista ao abrir, acima da caixa de pergunta")
+        self.pg.click('#dados-aviso [data-v="versoes"]')
+        self.ve("#janela", "Versões anteriores", "22/12/2026 às 22:10")
+        self.pg.click('[data-a="janela-fechar"]')
+        self.pg.click('[data-a="dados-entendi"]')
+        self.pg.wait_for_selector("#dados-aviso", state="detached")
+        self.assertEqual(S.dados_aviso(), {}, "para a casa toda")
+        self.recarregar()
+        self.pg.wait_for_selector(".ch-msg")
+        self.assertEqual(self.pg.locator("#dados-aviso").count(), 0)
+
+    def test_sem_versao_boa_restaura_um_backup(self):
+        """Sem versão boa: o cartão no alto, o Exportar e o Criar backup apagados e o Restaurar, que traz tudo de volta."""
+        S.salvar_config({"cor": "azul"})
+        S.fazer_backup()
+        self.estragar(S.CONFIG_ARQ)
+        self.abrir()
+        self.pg.wait_for_selector("#app > .cab + #dados-aviso")
+        self.assertEqual(self.texto("#dados-aviso .lead"), "Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.")
+        self.assertEqual(self.pg.locator("#dados-aviso .btn").all_inner_texts(), ["Ver backups"])
+        self.opcoes("dados")
+        self.ve("#nao-abriu", "Os dados não abriram", "Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.")
+        self.assertTrue(self.pg.is_disabled("#exportar .btn"))
+        self.assertTrue(self.pg.is_disabled('[data-a="dados-backup"]'))
+        self.assertEqual(self.pg.locator("#exportar a").count(), 0)
+        self.pg.click('#backup [data-v="backups"]')
+        self.pg.click('#janela [data-a="dados-pedir"]')
+        self.pg.click('#janela [data-a="dados-restaurar"]')
+        self.viu("Restaurado")
+        self.pg.wait_for_selector("#nao-abriu", state="detached")
+        self.assertFalse(self.pg.is_disabled('[data-a="dados-backup"]'))
+        self.assertEqual(self.pg.locator("#exportar a[download]").count(), 1)
+        self.assertEqual(S.ler_config()["cor"], "azul")
+
+    def test_sem_a_ia_o_cartao_fica_nos_graficos(self):
+        """Com a IA desligada, o app começa nos Gráficos: o cartão fica no alto deles. Sem nenhum backup, o que fazer."""
+        S.gravar_config({"ia_on": False})
+        self.versao()
+        self.estragar(S.CONFIG_ARQ)
+        self.abrir(espera="#app > .cab + #dados-aviso")
+        self.assertEqual(self.pg.get_attribute("body", "data-tela"), "agora")
+        self.ve("#dados-aviso", "O arquivo das configurações estragou.")
+        T.apagar_pasta(S.VERSOES_DIR)
+        S.esquecer_volta()
+        self.estragar(S.CONFIG_ARQ)
+        self.recarregar()
+        self.pg.wait_for_selector("#dados-aviso [data-v='backups']")
+        self.pg.click("#dados-aviso [data-v='backups']")
+        self.ve("#janela", "Nenhum backup. Importe um arquivo em Mais › Configurações › Dados.")
+
+
 class QuadroDoHomeAssistant(Base):
     """O CorrerIA dentro do painel do Home Assistant (um quadro na mesma origem): o tema de lá, os links /app/<slug>/<caminho>
     que o painel passa por mensagem (home-assistant/properties) e o Abrir de um app, que muda o endereço de lá."""

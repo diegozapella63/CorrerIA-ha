@@ -675,10 +675,24 @@
     if (!n || (S.tela === 'opcoes' && S.aba === 'mcp')) return '';
     return `<button class="aviso-topo" data-a="ir-mcp">${ic('plug', 'ic-s')}<span>${n === 1 ? esc(e.mcp.pedidos[0].nome) + ' quer se conectar' : n + ' pedidos para conectar'}</span>${ic('chev', 'ic-s')}</button>`;
   }
+  /* 1.158.0 (a revisão final): o arquivo dos dados estragou. O app voltou sozinho à última versão boa (o aviso fica até alguém
+     da casa tocar em Entendi) ou, sem nenhuma, não grava nada por cima até restaurar, importar ou começar do zero. O cartão
+     fica no alto de onde o app começa (a Conversa ou, sem a IA, os Gráficos); numa conversa com mensagens, embaixo da última,
+     que é onde a tela abre. */
+  const NAO_ABRIU = 'Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.';
+  function avisoDados(e) {
+    const d = e.dados || {};
+    if (!d.nao_abriu && !d.voltou) return '';
+    const ver = (v, icone, nome) => `<button class="btn out" data-a="janela" data-v="${v}">${ic(icone, 'ic-s')}${nome}</button>`;
+    return `<section class="card" id="dados-aviso">${cab('alert', 'Os dados não abriram')}
+      <p class="lead">${d.nao_abriu ? NAO_ABRIU : `O arquivo ${esc(d.de || 'dos dados')} estragou. Voltei à versão de ${esc(dataCurta(d.voltou).replace(' ', ', '))}. O que mudou depois dela se perdeu.`}</p>
+      ${d.nao_abriu ? `<div class="dados-acoes">${ver('backups', 'refresh', 'Ver backups')}</div>`
+        : `<div class="dados-acoes dois"><button class="btn out" data-a="dados-entendi">${ic('check', 'ic-s')}Entendi</button>${ver('versoes', 'archive-restore', 'Ver versões')}</div>`}</section>`;
+  }
   function opcoes(e) {
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
-      : aba === 'dados' ? cardDados() : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
+      : aba === 'dados' ? cardDados(e) : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
         : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardChave(e, 'gemini') + cardChave(e, 'claude') + cardCentral(e) + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
@@ -1161,7 +1175,7 @@
     if (S.casaG === undefined && e.apps.length) { S.casaG = null; carregarCasa(); }  // 1.124.0
     const A = S.ag;
     const topo = inicio ? `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Gráficos')}</h1></div>
-        <div class="cab-bts">${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}`
+        <div class="cab-bts">${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>${pendentes(e)}${avisoDados(e)}`
       // 1.97.4 (o dono, com o print dos Gráficos no computador: "pq o gráfico mostra o mais, se ele não veio da sessão mais?"):
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
@@ -1261,16 +1275,20 @@
   // 1.54.0 (o dono: "padronizar os nomes… mesma coisa as cores dos botões… cor só na parte importante"; "no correria faltou o
   // recurso de versões anteriores"): os seis cartões da família, na ordem e com os nomes de todos os apps; os backups e as
   // versões numa janela (Ver backups, Ver versões)
-  function cardDados() {
+  function cardDados(e) {
     if (!S.dados && !S.dadosPedidos) { S.dadosPedidos = true; carregarDados(); }
-    const imp = S.importar;
-    return `<section class="card" id="exportar">${cab('baixar', 'Exportar')}
+    const imp = S.importar, ruim = !!(e.dados || {}).nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP';
+    // 1.158.0: com os dados sem abrir, o Exportar e o Criar backup guardariam uma casa vazia: apagados, com o porquê em cima
+    return `${ruim ? `<section class="card" id="nao-abriu">${cab('alert', 'Os dados não abriram')}
+        <p class="lead">${NAO_ABRIU}</p>
+        <p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.</p></section>
+      ` : ''}<section class="card" id="exportar">${cab('baixar', 'Exportar')}
         <p class="lead">Leva tudo, também o token, a chave secreta e as conversas: guarde como uma senha.</p>
         <div class="exp-linha"><span class="exp-ic">${ic('arquivo', 'ic-s')}</span><div><b>Tudo (ZIP)</b><small>As configurações, as conversas, as rondas e o Uso da IA.</small></div>
-          <a class="btn out" href="api/dados/exportar" download>${ic('baixar', 'ic-s')}Baixar ZIP</a></div></section>
+          ${ruim ? `<button class="btn out" disabled>${zip}</button>` : `<a class="btn out" href="api/dados/exportar" download>${zip}</a>`}</div></section>
       <section class="card" id="backup">${cab('archive', 'Backup na pasta share')}
         <p class="lead">Cópia completa em <code>share/correria/backups</code>. Os backups do Home Assistant também incluem o CorrerIA.</p>
-        <div class="dados-acoes dois"><button class="btn pri" data-a="dados-backup">${ic('archive', 'ic-s')}Criar backup</button>
+        <div class="dados-acoes dois"><button class="btn pri" data-a="dados-backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>
           <button class="btn out" data-a="janela" data-v="backups">${ic('refresh', 'ic-s')}Ver backups</button></div></section>
       <section class="card" id="importar">${cab('subir', 'Importar')}
         <p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
@@ -1310,7 +1328,7 @@
       // 1.140.2 (o dono: «E em todos os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o
       // mesmo do resolvia»): o Voltar sempre à vista; na ordem de sempre, apagado
     }
-    if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : '<p class="vazio">Nenhum backup. Toque em Criar backup.</p>') };
+    if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (d.backups.length ? listaZips('backup', d.backups) : `<p class="vazio">Nenhum backup. ${(e.dados || {}).nao_abriu ? 'Importe um arquivo em Mais › Configurações › Dados' : 'Toque em Criar backup'}.</p>`) };
     if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>') };
     return null;
   }
@@ -2520,13 +2538,14 @@
         <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera', 'ic-s')}Tirar foto</button>
         <button class="ch-op" role="menuitem" data-a="ch-galeria">${ic('image', 'ic-s')}Escolher fotos</button>
         <button class="ch-op" role="menuitem" data-a="ch-anexar">${ic('arquivo', 'ic-s')}Escolher arquivo</button></div>` : '';
+    const temMsgs = !!(M && M.length) || c.enviando, aviso = avisoDados(e);
     return `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
           ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}${nAtrasB(nAtras(e))}</button>` : ''}
           ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
-      ${pendentes(e)}
-      <div class="ch-lista" id="ch-lista" data-rolagem="fim">${corpo}</div>
+      ${pendentes(e)}${temMsgs ? '' : aviso}
+      <div class="ch-lista" id="ch-lista" data-rolagem="fim">${corpo}${temMsgs ? aviso : ''}</div>
       ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('spark', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe" data-rolagem-pe>
         ${faixaRonda()}
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
@@ -4249,7 +4268,7 @@
   }
 
   // na conversa, só redesenha quando muda o que ela mostra (um pedido para conectar, os apps): assim a lista não pula
-  const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel]));
+  const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel, e.dados]));
   async function carregar() {
     try {
       const e = await api.get();
@@ -4812,6 +4831,8 @@
       if (F.has(k)) F.delete(k); else F.add(k);
       guardar('correria-rd-apps', JSON.stringify([...F]));
       render();
+    } else if (a === 'dados-entendi') {  // 1.158.0: o aviso sai, para a casa toda
+      await acao('dados/entendi', {});
     } else if (a === 'dados-pedir') {  // 1.29.0: Configurações › Dados
       S.confirma = el.dataset.v; render();
     } else if (a === 'dados-cancelar') {

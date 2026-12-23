@@ -11,6 +11,8 @@ Dois servidores (só biblioteca padrão do Python):
   /token); o resto responde 404.
 """
 import base64
+import filecmp
+import glob
 import gzip
 import ipaddress
 import json
@@ -18,6 +20,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import socket
 import ssl
 import threading
@@ -157,9 +160,20 @@ def _firmar_pasta(pasta):
         os.close(fd)
 
 
+def _dos_dados(caminho):
+    """Um dos arquivos que vão no backup (copias.ARQUIVOS), na pasta dos dados."""
+    return os.path.basename(caminho) in copias.ARQUIVOS and os.path.dirname(os.path.abspath(caminho)) == os.path.abspath(DATA_DIR)
+
+
 def gravar_arquivo(caminho, conteudo):
-    if os.path.basename(caminho) in copias.ARQUIVOS and os.path.dirname(os.path.abspath(caminho)) == os.path.abspath(DATA_DIR):
+    if _dos_dados(caminho):
+        if nao_abriu(caminho):
+            raise copias.ErroDados(NAO_ABRIU_TXT)  # 1.158.0: nunca por cima do que não abriu
         versao_automatica()  # 1.54.0: a cópia de antes desta mudança, de 10 em 10 minutos de uso
+    _gravar(caminho, conteudo)
+
+
+def _gravar(caminho, conteudo):
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     # 1.88.1: um temporário por gravação; com um nome só, duas gravações ao mesmo tempo (o config.json lido por dois
     # pedidos) trocavam o arquivo uma da outra e a segunda caía no os.replace (FileNotFoundError)
@@ -178,13 +192,127 @@ def gravar_arquivo(caminho, conteudo):
     _firmar_pasta(os.path.dirname(caminho))
 
 
+def _abrir_json(caminho):
+    """O que há no arquivo; ValueError quando não é um objeto JSON inteiro (cortado, vazio, outra coisa)."""
+    with open(caminho, encoding="utf-8") as f:
+        v = json.load(f)
+    if not isinstance(v, dict):
+        raise ValueError("não tem os dados do CorrerIA")
+    return v
+
+
 def ler_json(caminho):
+    """O arquivo num dicionário; {} quando ele não existe. Um dos dados que existe e não abre: o _voltar_versao."""
     try:
-        with open(caminho, encoding="utf-8") as f:
-            v = json.load(f)
-        return v if isinstance(v, dict) else {}
+        v = _abrir_json(caminho)
+    except FileNotFoundError:
+        v = {}
     except (OSError, ValueError):
+        return _voltar_versao(caminho) if _dos_dados(caminho) else {}
+    if NAO_ABRIU and _dos_dados(caminho):
+        NAO_ABRIU.discard(os.path.basename(caminho))
+    return v
+
+
+# 1.158.0 (a revisão final): um arquivo dos dados que existe e não abre (a luz que caiu no meio, o cartão com defeito) era lido
+# como vazio, e a gravação seguinte punha o vazio por cima: sumiam o WhatsApp, as chaves e as conversas. Agora a cópia dele
+# fica ao lado (<arquivo>.ruim-AAAAMMDD-HHMMSS, que nada apaga), o da versão anterior mais nova que abre vira o de agora e a
+# tela conta (voltou.json, até alguém tocar em Entendi). Sem nenhuma versão boa, o nome dele fica em NAO_ABRIU: nada é
+# gravado por cima até importar, restaurar ou começar do zero.
+VOLTOU_ARQ = os.path.join(DATA_DIR, "voltou.json")
+NAO_ABRIU = set()
+NAO_ABRIU_TXT = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup em Mais › Configurações › Dados."
+_RUINS = {}  # o arquivo ruim que já foi copiado e procurado nas versões: {nome: (data, tamanho)}
+SO_CONTAS = ("uso_ia.json", "custo_ia.json", "youtube.json")  # sem versão boa, recomeçam (a cópia fica ao lado)
+DE_QUE = {"config.json": "das configurações", "conversas.json": "das conversas", "rondas.json": "das rondas", "rondas_minhas.json": "das rondas",
+          "mcp.json": "das IAs conectadas", "uso_ia.json": "do Uso da IA", "custo_ia.json": "do Uso da IA"}
+
+
+def nao_abriu(caminho):
+    return os.path.basename(caminho) in NAO_ABRIU
+
+
+def _guardar_ruim(caminho, erro):
+    """A cópia do arquivo que não abriu, ao lado, uma vez para cada arquivo ruim. Devolve se ela está lá."""
+    nome = os.path.basename(caminho)
+    try:
+        if any(filecmp.cmp(x, caminho, shallow=False) for x in glob.glob(glob.escape(caminho) + ".ruim-*")):
+            return True
+        destino = f"{caminho}.ruim-{datetime.now():%Y%m%d-%H%M%S}"
+        shutil.copy2(caminho, destino)
+        log(f"Dados: o {nome} não abriu ({erro}). A cópia dele ficou em {destino}.")
+        return True
+    except OSError as e:
+        log(f"Dados: o {nome} não abriu ({erro}), e não consegui guardar a cópia ({e}).")
+        return False
+
+
+def _voltar_versao(caminho):
+    """O arquivo dos dados que existe e não abriu: o da última versão boa, já gravado, ou {} (e aí nada é gravado por cima)."""
+    nome = os.path.basename(caminho)
+    with _trava_do_arquivo(caminho):
+        try:
+            v = _abrir_json(caminho)  # outro pedido, ao mesmo tempo, já voltou
+            NAO_ABRIU.discard(nome)
+            return v
+        except FileNotFoundError:
+            NAO_ABRIU.discard(nome)
+            return {}
+        except OSError as e:  # o cartão não leu desta vez: não é um arquivo estragado
+            if nome not in NAO_ABRIU:
+                log(f"Dados: não consegui ler o {nome} ({e}).")
+            NAO_ABRIU.add(nome)
+            return {}
+        except ValueError as e:
+            erro = e
+        st = os.stat(caminho)
+        if nome in NAO_ABRIU and _RUINS.get(nome) == (st.st_mtime_ns, st.st_size):
+            return {}  # já procurou
+        NAO_ABRIU.add(nome)
+        if not _guardar_ruim(caminho, erro):
+            return {}
+        _RUINS[nome] = (st.st_mtime_ns, st.st_size)
+        for x in copias.listar(VERSOES_DIR):
+            try:
+                texto = copias.um_arquivo(copias.abrir(VERSOES_DIR, x["nome"]), nome)
+                if texto is None:
+                    continue
+                _gravar(caminho, texto)
+                antes = ler_json(VOLTOU_ARQ)
+                _gravar(VOLTOU_ARQ, json.dumps({"em": x["em"], "arquivos": sorted({nome, *(antes.get("arquivos") or [] if antes.get("em") == x["em"] else [])})}))
+            except (OSError, copias.ErroDados) as e:
+                log(f"Dados: não consegui voltar o {nome} à versão {x['nome']} ({e}).")
+                continue
+            NAO_ABRIU.discard(nome)
+            log(f"Dados: o {nome} voltou à versão {x['nome']}.")
+            return json.loads(texto)
+        if nome in SO_CONTAS:
+            NAO_ABRIU.discard(nome)
+            _sem_temporario(caminho)
+        else:
+            log(f"Dados: nenhuma versão anterior do {nome} abre. Nada é gravado por cima até restaurar, importar ou começar do zero.")
         return {}
+
+
+def conferir_dados():
+    """Abre todos os arquivos dos dados: no começo, antes de qualquer gravação (os que outros módulos leem também), e antes de
+    cada cópia, que assim só leva o que abre."""
+    for nome in copias.ARQUIVOS:
+        ler_json(os.path.join(DATA_DIR, nome))
+
+
+def dados_aviso():
+    """O que a tela conta de um arquivo dos dados que estragou: {nao_abriu}, {voltou: de quando é a versão, de: qual arquivo} ou {}."""
+    if NAO_ABRIU:
+        return {"nao_abriu": True}
+    v = ler_json(VOLTOU_ARQ)
+    de = {DE_QUE.get(n, "dos dados") for n in v.get("arquivos") or []}
+    return {"voltou": str(v["em"]), "de": de.pop() if len(de) == 1 else "dos dados"} if v.get("em") else {}
+
+
+def esquecer_volta():
+    """O Entendi do aviso, ou os dados trocados por outros (Importar, Restaurar, Começar do zero)."""
+    _sem_temporario(VOLTOU_ARQ)
 
 
 # ---------------------------------------------------------------- configuração
@@ -301,7 +429,9 @@ def ler_config():
     if len(out["verificacao"]) < 16:  # o token de verificação que a Meta manda de volta ao cadastrar o webhook
         with _VERIF_TRAVA:  # a revisão: dois pedidos na primeira vez não gravam dois tokens (um deles não valeria)
             v = str(ler_json(CONFIG_ARQ).get("verificacao") or "")
-            if len(v) < 16:
+            if len(v) < 16 and nao_abriu(CONFIG_ARQ):
+                v = _VERIF_PROVISORIO  # 1.158.0: nada por cima do que não abriu
+            elif len(v) < 16:
                 v = secrets.token_urlsafe(18)
                 gravar_config(dict(out, verificacao=v))
             out["verificacao"] = v
@@ -309,6 +439,7 @@ def ler_config():
 
 
 _VERIF_TRAVA = threading.Lock()
+_VERIF_PROVISORIO = secrets.token_urlsafe(18)
 
 
 IA_RE = re.compile(r"^(ai_task\.[a-z0-9_]+)?$")
@@ -699,6 +830,12 @@ def _gravar_conversas(c):
     gravar_arquivo(CONVERSAS_ARQ, json.dumps(c, ensure_ascii=False))
 
 
+def _gravar_se_abriu(c):
+    """1.158.0: o WhatsApp e o registro seguem, sem guardar, quando o conversas.json não abriu (a tela conta)."""
+    if not nao_abriu(CONVERSAS_ARQ):
+        _gravar_conversas(c)
+
+
 def ja_vista(msg_id):
     """A Meta pode mandar a mesma mensagem de novo: cada uma é respondida uma vez só."""
     with TRAVA:
@@ -706,7 +843,7 @@ def ja_vista(msg_id):
         if msg_id in c["vistos"]:
             return True
         c["vistos"] = (c["vistos"] + [msg_id])[-500:]
-        _gravar_conversas(c)
+        _gravar_se_abriu(c)
         return False
 
 
@@ -718,7 +855,7 @@ def registrar(tipo, quem, texto, app="", canal="whatsapp"):
         c = ler_conversas()
         c["registro"].insert(0, {"em": agora_iso(), "tipo": tipo, "quem": str(quem or "")[:60], "texto": str(texto or "")[:300], "app": app, "canal": canal})
         c["registro"] = c["registro"][:MAX_REGISTRO]
-        _gravar_conversas(c)
+        _gravar_se_abriu(c)
 
 
 def canal_de(r):
@@ -745,7 +882,7 @@ def guardar_conversa(numero, pergunta, resposta, app=None, usou=None):
         c["conversas"][k] = lista[-MAX_HISTORICO * 2:]
         if app:
             c["ultimo_app"][k] = app["app"]
-        _gravar_conversas(c)
+        _gravar_se_abriu(c)
 
 
 def ultimo_app(numero):
@@ -800,7 +937,11 @@ def endereco_interno():
 
 
 def publicar_central(c=None):
-    """O share/correria/central.json, para os outros apps (sem segredo)."""
+    """O share/correria/central.json, para os outros apps (sem segredo). Sem o config.json abrir (1.158.0), o que está
+    publicado continua valendo."""
+    c = c or ler_config()
+    if nao_abriu(CONFIG_ARQ):
+        return None
     return CENTRAL.publicar(c or ler_config(), *endereco_interno())
 
 
@@ -846,6 +987,8 @@ def notar_tela(cab):
 def publicar_chrome(c=None):
     """Grava share/correria/chrome.json (sem segredo) para o InventarIA usar o Chrome virtual (cupom fiscal NFC-e)."""
     cfg = c or ler_config()
+    if nao_abriu(CONFIG_ARQ):  # 1.158.0: o que está publicado continua valendo
+        return None
     url, ip_url = endereco_interno()
     arq = os.path.join(SHARE_DIR, "correria", "chrome.json")
     d = {
@@ -1489,7 +1632,8 @@ def versao_automatica(agora=None):
         return None
     _versao_auto["t"] = agora
     try:
-        return copias.guardar(VERSOES_DIR, exportar_zip(), copias.MAX_VERSOES)
+        z = exportar_zip()
+        return None if NAO_ABRIU else copias.guardar(VERSOES_DIR, z, copias.MAX_VERSOES)  # 1.158.0: nunca a de uma casa vazia
     except OSError as e:
         log(f"Dados: não consegui guardar a versão automática ({e}).")
         return None
@@ -1500,12 +1644,22 @@ def dados_estado():
 
 
 def exportar_zip():
-    return copias.montar_zip(DATA_DIR, VERSAO, agora_iso())
+    conferir_dados()
+    return copias.montar_zip(DATA_DIR, VERSAO, agora_iso(), fora=NAO_ABRIU)
+
+
+def exportar_ou_erro():
+    """O .zip do Exportar e do Criar backup; com um arquivo sem abrir (1.158.0), ErroDados: ele guardaria uma casa vazia."""
+    z = exportar_zip()
+    if NAO_ABRIU:
+        raise copias.ErroDados(NAO_ABRIU_TXT)
+    return z
 
 
 def fazer_backup():
+    z = exportar_ou_erro()
     try:
-        return copias.guardar(BACKUPS_DIR, exportar_zip(), copias.MAX_BACKUPS)
+        return copias.guardar(BACKUPS_DIR, z, copias.MAX_BACKUPS)
     except OSError as e:
         raise ValueError(f"Não consegui gravar na pasta share ({e.strerror or e}).") from None
 
@@ -1515,17 +1669,31 @@ def _dados_trocados():
     for d in (RONDAS_ATIVAS, FOTOS, FEITOS, PASSOS):
         d.clear()
     SEM_ESTRUTURA.clear()
+    esquecer_volta()
     migrar_opcoes()
     migrar_lembrancas()  # um backup de antes da 1.31.0 traz as lembranças em /data
     montar_rondas()
+    c = ler_config()  # 1.158.0: a porta do túnel e o que os outros apps leem seguem as configurações que voltaram, sem reiniciar
+    ligar_tunel(c["tunel"])
+    publicar_central(c)
+    publicar_chrome(c)
+
+
+def _versao_de_antes(motivo):
+    """A versão do que há agora, antes de trocar ou apagar os dados. Com o config.json sem abrir (1.158.0) não há o que guardar:
+    a cópia dele já está ao lado."""
+    z = exportar_zip()
+    if not nao_abriu(CONFIG_ARQ):
+        copias.guardar(VERSOES_DIR, z, copias.MAX_VERSOES, motivo=motivo)
+    _versao_auto["t"] = time.time()  # a versão de agora já foi; nenhuma automática no meio da troca
 
 
 def trocar_dados(zip_bytes, motivo):
     """Importar ou restaurar: confere o .zip, guarda uma versão do que há agora e troca tudo pelo que veio."""
     arquivos, man = copias.ler_zip(zip_bytes)
     with TRAVA:
-        copias.guardar(VERSOES_DIR, exportar_zip(), copias.MAX_VERSOES, motivo=motivo)
-        _versao_auto["t"] = time.time()  # a versão de agora já foi; nenhuma automática no meio da troca
+        _versao_de_antes(motivo)
+        NAO_ABRIU.clear()  # o que não abriu dá lugar ao que veio
         copias.aplicar(DATA_DIR, arquivos, gravar_arquivo)
     _dados_trocados()
     log(f"Dados: {copias.MOTIVOS[motivo].replace('antes de ', '')} um backup da versão {man.get('versao') or '?'}.")
@@ -1537,8 +1705,10 @@ def restaurar_dados(origem, nome):
 
 def comecar_do_zero():
     with TRAVA:
-        copias.guardar(VERSOES_DIR, exportar_zip(), copias.MAX_VERSOES, motivo="zero")
-        _versao_auto["t"] = time.time()
+        _versao_de_antes("zero")
+        for nome in NAO_ABRIU:  # 1.158.0: as configurações ficam, menos as que não abrem
+            _sem_temporario(os.path.join(DATA_DIR, nome))
+        NAO_ABRIU.clear()
         copias.zerar(DATA_DIR)
     _dados_trocados()
     log("Dados: começou do zero (as configurações ficam).")
@@ -2600,7 +2770,17 @@ def _tentar(fn, *args):
 
 MCP = mcp.Servidor(FERR, VERSAO, INSTRUCOES_MCP, ao_gravar=registrar_mcp, lembrancas=lambda: [x["texto"] for x in lembrancas()],
                    espera_sim=espera_sim_mcp)
-AUT = oauth.Autorizacao(MCP_ARQ, gravar_arquivo, log, ao_pedir=avisar_pedido)
+
+
+def _gravar_mcp(caminho, texto):
+    """1.158.0: com o mcp.json sem abrir, quem se conecta recebe um erro do OAuth (tente depois), e nada é gravado por cima."""
+    try:
+        gravar_arquivo(caminho, texto)
+    except copias.ErroDados as e:
+        raise oauth.ErroOAuth("temporarily_unavailable", str(e), 503) from None
+
+
+AUT = oauth.Autorizacao(MCP_ARQ, _gravar_mcp, log, ao_pedir=avisar_pedido)
 
 
 def pagina_pedido(p):
@@ -3068,6 +3248,7 @@ def estado():
         "fala_escolha": c["fala"],
         "registro": [r for r in reg if canal_de(r) == "whatsapp"][:30],
         "registro_mcp": [r for r in reg if canal_de(r) == "mcp"][:30],
+        "dados": dados_aviso(),  # 1.158.0: um arquivo dos dados que estragou
         "aparencia": {"cor": c["cor"], "cor_dia": c["cor_dia"]},
         "atalho": atalho(),
         "uso_ia": USO.resumo(),
@@ -3529,6 +3710,8 @@ def _conversar(corpo, pessoa, chave):
         raise ValueError("Escreva uma mensagem.")
     cid = conversa_aberta(chave)  # a revisão: a resposta vai para esta conversa, mesmo que a pessoa abra outra no meio
     lista = conversa_tela(chave)
+    if nao_abriu(CONVERSAS_ARQ):  # 1.158.0: sem onde guardar a resposta, nem pergunta à IA
+        raise copias.ErroDados(NAO_ABRIU_TXT)
     hist = [{"papel": m.get("papel"), "texto": m.get("texto") or (f"[{m['anexo']}]" if m.get("anexo") else ""),
              **({"anexo": m["anexo"]} if m.get("anexo") and m.get("texto") else {}),
              **({"app": m["app"]} if m.get("papel") == "ia" and m.get("app") else {}),
@@ -5679,7 +5862,11 @@ class Tela(BaseHTTPRequestHandler):
         if p == "/api/dados":  # 1.29.0: os backups da pasta share e as versões anteriores
             return self.enviar(200, dados_estado())
         if p == "/api/dados/exportar":  # o .zip com tudo, para baixar
-            return self.enviar(200, exportar_zip(), "application/zip",
+            try:
+                z = exportar_ou_erro()
+            except copias.ErroDados as e:
+                return self.enviar(400, {"erro": str(e)})
+            return self.enviar(200, z, "application/zip",
                                {"Content-Disposition": f'attachment; filename="{copias.nome_do_arquivo()}"'})
         if p == "/api/conversa/passo":  # 1.27.0: o que a IA está fazendo agora nesta conversa
             return self.enviar(200, {"passo": PASSOS.get("tela:" + pessoa_da_tela(self.headers)[1], "")})
@@ -5838,6 +6025,9 @@ class Tela(BaseHTTPRequestHandler):
             if p == "/api/conversa":
                 pessoa, chave = pessoa_da_tela(self.headers)
                 return self.enviar(200, dict(conversar(c, pessoa, chave), ronda=rondas_estado(chave)))
+            if p == "/api/dados/entendi":  # 1.158.0: o aviso de que os dados voltaram a uma versão sai, para a casa toda
+                esquecer_volta()
+                return self.enviar(200, estado())
             if p.startswith("/api/dados/"):  # 1.29.0: backup, restaurar, importar e começar do zero
                 if p == "/api/dados/backup":
                     fazer_backup()
@@ -5988,6 +6178,7 @@ class _ServidorTela(ThreadingHTTPServer):
 
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
+    conferir_dados()  # 1.158.0: o arquivo que estragou volta antes de qualquer gravação
     c = ler_config()  # cria o token de verificação na primeira vez
     hook = ServidorWebhook(("0.0.0.0", PORTA_WEBHOOK), Webhook)
     threading.Thread(target=hook.serve_forever, daemon=True).start()
