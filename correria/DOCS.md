@@ -229,9 +229,9 @@ Google.
 
 1. Abra o [notebook.google.com](https://notebook.google.com) uma vez com a conta (sem isso, o Google responde «conta não encontrada»).
 2. No [Google Cloud](https://console.cloud.google.com/projectcreate), crie um projeto e ative a **API do Gemini Notebook** nele.
-3. Em **Público-alvo**, deixe o app **Em produção** (sem verificar, para uso próprio). Em **Teste**, o Google desliga o acesso em 7 dias.
+3. Em **Público-alvo**, deixe o app **Em produção** (sem verificar, para uso próprio). Em **Teste**, o Google desliga o acesso em 7 dias. Um projeto novo no **Modo pessoal** do Google não precisa deste passo: o acesso não vence, e só a sua conta entra.
 4. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo **App para computador** (não **Aplicativo da Web**: com ele o Google responde «redirect_uri_mismatch»); um cliente novo, não o do Home Assistant. Cole o ID e a chave secreta no cartão.
-5. Toque em **Entrar com o Google**, escolha a conta e toque em **Continuar**. No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com `http://127.0.0.1`), cole em **Endereço do fim** e toque em **Concluir**.
+5. Toque em **Entrar com o Google**, escolha a conta e toque em **Continuar**. No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com `http://127.0.0.1`), cole em **Endereço copiado** e toque em **Concluir**.
 6. Escolha o notebook (o único da conta já fica escolhido) ou toque em **Criar notebook** («Casa»).
 
 Se aparecer **redirect_uri_mismatch**: crie outro ID do cliente, do tipo **App para computador**, e cole o ID e a chave novos (no cartão, **Apagar o ID do cliente** e depois o novo; o login do cliente velho sai junto).

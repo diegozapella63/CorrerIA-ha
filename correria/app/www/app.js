@@ -2003,7 +2003,7 @@
   const NB_PASSOS = () => `<div class="yt-saiba"><p>Uma vez só, com a sua conta pessoal do Google:</p><ol>
       <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>
       <li>No ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')}, crie um projeto e ative a <b>API do Gemini Notebook</b> nele.</li>
-      <li>Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b> (sem verificar, para uso próprio). Em <b>Teste</b>, o Google desliga o acesso em 7 dias.</li>
+      <li>Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b> (sem verificar). Em <b>Teste</b>, o Google desliga o acesso em 7 dias. No <b>Modo pessoal</b>, pule este passo.</li>
       <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> novo, do tipo <b>App para computador</b>. Cole aqui o ID e a chave secreta.</li></ol></div>`;
   function cardNotebook(e) {
     const n = e.notebook || {}, on = !!n.ligado;
