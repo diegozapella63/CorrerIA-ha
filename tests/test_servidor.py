@@ -658,6 +658,39 @@ class TestListaDeConversas(Base):
             S.abrir_conversa(self.ANA, lista[1]["id"])
         self.assertEqual(S.conversas_tela("_"), [], "cada login a sua")
 
+    def test_apagar_e_desfazer(self):
+        """1.158.0 (PADROES.md, «o Apagar, com o Desfazer depois»): a conversa apagada há pouco volta, com as mensagens, e a
+        aberta volta aberta (se nenhuma outra abriu depois). Apagar outra não mexe na aberta, nem na ronda dela."""
+        self.addCleanup(S._APAGADAS.clear)
+        self.addCleanup(S.RONDAS_ATIVAS.clear)
+        self.falar("Quanto gastei?")
+        S.nova_conversa(self.ANA)
+        self.falar("Lança 20 de padaria")
+        aberta, outra = [x["id"] for x in S.conversas_tela(self.ANA)]
+        S.RONDAS_ATIVAS[self.ANA] = {"id": "casa"}
+        S.guardar_pendente("tela:" + self.ANA, [{"ferramenta": "gerencia_lancar", "argumentos": {}}])
+        r = S.apagar_conversa(self.ANA, outra)
+        self.assertEqual((r["conversa"], len(r["mensagens"]), [x["id"] for x in r["conversas"]]), (aberta, 2, [aberta]))
+        self.assertTrue(self.ANA in S.RONDAS_ATIVAS and S.pegar_pendente("tela:" + self.ANA), "a ronda e o Sim são da aberta: ficam")
+        r = S.desfazer_apagar(self.ANA, outra)
+        self.assertEqual((r["conversa"], [x["id"] for x in r["conversas"]]), (aberta, [aberta, outra]), "de volta na lista, no lugar dela")
+        with self.assertRaisesRegex(ValueError, "não existe mais"):
+            S.desfazer_apagar(self.ANA, outra)  # uma vez só
+        r = S.apagar_conversa(self.ANA, aberta)
+        self.assertEqual((r["conversa"], self.ANA in S.RONDAS_ATIVAS), (None, False), "a aberta: a ronda acaba")
+        with self.assertRaisesRegex(ValueError, "não existe mais"):
+            S.desfazer_apagar("u-beto", aberta)  # cada login a sua
+        r = S.desfazer_apagar(self.ANA, aberta)
+        self.assertEqual((r["conversa"], [m["texto"] for m in r["mensagens"]]), (aberta, ["Lança 20 de padaria", "ok"]), "aberta de novo, com as mensagens")
+        # com outra aberta no meio, volta só para a lista
+        S.apagar_conversa(self.ANA, aberta)
+        S.abrir_conversa(self.ANA, outra)
+        self.assertEqual(S.desfazer_apagar(self.ANA, aberta)["conversa"], outra)
+        # passado o tempo, não volta
+        S.apagar_conversa(self.ANA, outra)
+        with mock.patch.object(S.time, "time", return_value=time.time() + S.DESFAZER_APAGAR + 1), self.assertRaisesRegex(ValueError, "não existe mais"):
+            S.desfazer_apagar(self.ANA, outra)
+
     def test_conversas_tela_com_busca(self):
         """1.61.0 (o dono: "opção de buscar aqui também para encontrar algum chat que foi discutido sobre algum tema"): a busca
         olha o nome e as mensagens, sem acento nem maiúscula, e devolve o trecho da mensagem achada."""

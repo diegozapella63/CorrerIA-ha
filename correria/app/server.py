@@ -1042,7 +1042,8 @@ def central_estado(c):
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
 ROTULO = {"image": "foto", "document": "arquivo", "audio": "áudio"}
-SEM_APP = "Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA."
+LIGAR_APPS = "Em cada app, ligue Mais › Configurações › Integrações › CorrerIA."
+SEM_APP = f"Nenhum app ligado. {LIGAR_APPS}"
 CASA = casa.Casa(lambda c: ha_get(c), lambda c, corpo: ha_post(c, corpo), log, lambda m: ha_texto("/template", {"template": m}),
                  recado=lambda para, msg, pessoa: mandar_recado(para, msg, pessoa),
                  preco_kwh=lambda: kwh_do_gerencia(), expostos=lambda: assist_expostos())
@@ -2297,7 +2298,7 @@ def ronda_whatsapp(de, pessoa, texto):
         return None
     disps = rondas_disponiveis(pessoa) if FERR.tem() else []
     if not disps:
-        return ("Nenhuma ronda disponível: ligue o CorrerIA nos apps (Mais › Configurações › Integrações), no Home Assistant.", None) if m else None
+        return (f"Nenhuma ronda disponível. {LIGAR_APPS}", None) if m else None
     d, resto, do_comodo = None, "", False
     if m:
         resto = m.group(1).strip()
@@ -3703,15 +3704,39 @@ def abrir_conversa(chave, cid):
     return {"mensagens": conversa_tela(chave), "conversa": cid, "conversas": conversas_tela(chave)}
 
 
+_APAGADAS = {}         # 1.158.0: {login: (quando, a conversa, se era a aberta)}: a última apagada, para o Desfazer do aviso
+DESFAZER_APAGAR = 120  # os segundos que ela espera
+
+
 def apagar_conversa(chave, cid):
     def mudar(t):
-        aberta = t["atual"] == cid
+        aberta, conv = t["atual"] == cid, next((x for x in t["lista"] if x["id"] == cid), None)
         t["lista"] = [x for x in t["lista"] if x["id"] != cid]
         if aberta:
             t["atual"] = None
+        if conv:
+            _APAGADAS[chave] = (time.time(), conv, aberta)
         return aberta
     if _mudar_tela(chave, mudar):
         guardar_pendente("tela:" + chave, None)
+        RONDAS_ATIVAS.pop(chave, None)  # a ronda é da conversa em que começou: apagar outra não acaba com ela
+    return {"mensagens": conversa_tela(chave), "conversa": conversa_aberta(chave), "conversas": conversas_tela(chave)}
+
+
+def desfazer_apagar(chave, cid):
+    """1.158.0: o Desfazer do aviso: a conversa apagada há pouco volta para a lista e, se era a aberta e nenhuma outra abriu
+    depois, para a tela."""
+    quando, conv, aberta = _APAGADAS.get(chave) or (0, {}, False)
+    if conv.get("id") != cid or time.time() - quando > DESFAZER_APAGAR:
+        raise ValueError("Essa conversa não existe mais.")
+
+    def mudar(t):
+        if not any(x["id"] == cid for x in t["lista"]):
+            t["lista"].append(conv)
+        if aberta and not t["atual"]:
+            t["atual"] = cid
+    _mudar_tela(chave, mudar)
+    _APAGADAS.pop(chave, None)
     return {"mensagens": conversa_tela(chave), "conversa": conversa_aberta(chave), "conversas": conversas_tela(chave)}
 
 
@@ -5110,7 +5135,7 @@ def texto_rondas(pessoa=None, agora=None):
         return RONDAS_DESLIGADAS
     disps = rondas_disponiveis(pessoa) if FERR.tem() else []
     if not disps:
-        return "Nenhuma ronda disponível: ligue o CorrerIA nos apps (Mais › Configurações › Integrações)."
+        return f"Nenhuma ronda disponível. {LIGAR_APPS}"
     ult, prazos = ultimas_de_todas(agora), ler_config()["ronda_prazos"]
 
     def ha(d):
@@ -5691,7 +5716,7 @@ def ronda_passo(corpo, pessoa, chave):
         onde = " ".join(str(corpo.get("onde") or "").split())[:60]
         disp = next((x for x in rondas_disponiveis(pessoa) if x["id"] == rid), None) if FERR.tem() else None
         if not disp:
-            raise ValueError("Esta ronda não está disponível: ligue o CorrerIA nos apps (Mais › Configurações › Integrações).")
+            raise ValueError(f"Esta ronda não está disponível. {LIGAR_APPS}")
         if disp["sem_onde"]:
             onde = ""
         elif not onde or (disp["onde"] and onde not in disp["onde"]):
@@ -6188,7 +6213,7 @@ class Tela(BaseHTTPRequestHandler):
             if p == "/api/ronda":  # 1.18.0: começar, próxima etapa, voltar ou sair
                 pessoa, chave = pessoa_da_tela(self.headers)
                 return self.enviar(200, ronda_passo(c, pessoa, chave))
-            if p in ("/api/conversa/limpar", "/api/conversa/nova", "/api/conversa/abrir", "/api/conversa/apagar", "/api/conversa/apagar-todas"):
+            if p in ("/api/conversa/limpar", "/api/conversa/nova", "/api/conversa/abrir", "/api/conversa/apagar-todas"):
                 RONDAS_ATIVAS.pop(pessoa_da_tela(self.headers)[1], None)  # 1.18.0: a ronda é da conversa em que começou
             if p == "/api/conversa/limpar":  # apaga a conversa aberta (o botão antigo; hoje a lista tem o Apagar de cada uma)
                 chave = pessoa_da_tela(self.headers)[1]
@@ -6201,6 +6226,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, abrir_conversa(pessoa_da_tela(self.headers)[1], str(c.get("id") or "")))
             if p == "/api/conversa/apagar":
                 return self.enviar(200, apagar_conversa(pessoa_da_tela(self.headers)[1], str(c.get("id") or "")))
+            if p == "/api/conversa/desfazer-apagar":
+                return self.enviar(200, desfazer_apagar(pessoa_da_tela(self.headers)[1], str(c.get("id") or "")))
             if p == "/api/conversa/apagar-todas":
                 return self.enviar(200, apagar_todas(pessoa_da_tela(self.headers)[1]))
             if p == "/api/mcp/decidir":

@@ -23,6 +23,10 @@ import apps  # noqa: E402
 
 TOKEN = "EAAtoken-de-teste-0000-1234"
 RESPOSTA = ".ch-msg.ia .ch-bolha:not(.ch-pensando)"  # a resposta (o "pensando" também é uma bolha da IA)
+# os botões do alto que ficam por cima do texto do título
+NO_TITULO = """() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.cab h1')); const t = r.getBoundingClientRect();
+  return [...document.querySelectorAll('.cab-bts button')].filter(b => { const q = b.getBoundingClientRect();
+    return q.width && q.left < t.right && q.right > t.left && q.top < t.bottom - 1 && q.bottom > t.top + 1; }).map(b => b.dataset.a); }"""
 
 
 def sem_csp(nav):
@@ -143,7 +147,7 @@ class Tela(unittest.TestCase):
         return esperar_quadro(self.pg, lambda u: "hassio_ingress" in u)
 
     def aviso(self, esperado):
-        self.pg.wait_for_function("t => document.querySelector('#toast').classList.contains('on') && document.querySelector('#toast').textContent === t", arg=esperado)
+        self.pg.wait_for_function("t => document.querySelector('#toast').classList.contains('on') && document.querySelector('#toast .toast-t').textContent === t", arg=esperado)
 
     def publicar_app(self):
         os.makedirs(os.path.join(S.SHARE_DIR, "gerencia"), exist_ok=True)
@@ -155,8 +159,17 @@ class Tela(unittest.TestCase):
     def test_comeca_pedindo_a_configuracao(self):
         self.abrir()
         self.assertEqual(self.texto(".cab h1"), "Conversa")
-        self.assertEqual(self.texto(".ch-vazio p"), "Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.")
-        self.pg.click('.ch-vazio [data-a="opcoes"]')
+        # 1.158.0: os passos (o botão Configurações abria as do próprio CorrerIA, onde não há o que ligar), e a caixa de
+        # pergunta apagada: sem nenhum app nem a casa, ninguém responde
+        self.assertEqual(self.texto(".ch-vazio p"), "Nenhum app ligado. Para ligar um app da família:")
+        self.assertEqual(self.pg.locator(".ch-vazio .passos li").all_inner_texts(), ["Abra o app.", "Vá em Mais › Configurações › Integrações.", "Ligue o CorrerIA."])
+        self.assertEqual(self.pg.locator(".ch-vazio button").count(), 0)
+        self.assertTrue(self.pg.is_disabled("#ch-txt") and self.pg.is_disabled("#ch-pri"))
+        self.assertEqual(self.pg.get_attribute("#ch-txt", "placeholder"), "Ligue um app para perguntar")
+        self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.e.casa = { ligado: true, disponivel: true }; T.render(); }")
+        self.assertFalse(self.pg.is_disabled("#ch-txt") or self.pg.is_disabled("#ch-pri"), "com a casa ligada, a Conversa responde sem nenhum app")
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.click('.mais-menu [data-a="opcoes"]')
         self.pg.wait_for_selector(".abas")
         self.assertEqual(self.texto(".cab-tela h1"), "Configurações")
         self.assertEqual(self.pg.locator(".abas button").all_inner_texts(), ["Integrações", "WhatsApp", "MCP", "Dados", "Aparência", "Opções"])
@@ -668,6 +681,18 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_function("() => /Olá/.test((document.querySelector('.cab .eyebrow') || {}).textContent)")  # antes do estado, o «Abrindo…»
         self.assertEqual(self.pg.text_content(".cab .eyebrow"), "CorrerIA · Olá, Ana", "como nos outros apps: o primeiro nome da pessoa")
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-ola.png"))
+        # 1.158.0: com os cinco botões ao lado, o ícone, o nome e o «Olá» numa linha só: o que não cabe não aparece (vinha
+        # cortado, «Olá, A…», ou em duas linhas, com o título por baixo dos botões)
+        self.pg.evaluate("""() => { const T = window.CORRERIA_TESTE; T.S.ch.msgs = [{ papel: 'eu', texto: 'Oi', em: new Date().toISOString() }];
+            T.S.e.rondas = { ...T.S.e.rondas, ligado: true, escolha: true }; T.S.e.apps[0].novos = [{ tipo: 'gasto', nome: 'Gasto', ic: 'banknote' }]; T.render(); }""")
+        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('.cab-bts button')].map(b => b.dataset.a)"), ["conversas", "ch-nova", "rondas", "adicionar", "mais"])
+        for largura, nome, ola in ((320, False, False), (360, True, False), (375, True, False), (390, True, False), (412, True, False), (430, True, True)):
+            self.pg.set_viewport_size({"width": largura, "height": 844})
+            m = self.pg.evaluate("""() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), e = q('.cab .eyebrow'), o = q('.cab .ola'), b = q('.cab .brand'), ia = q('.cab .brand > span:last-of-type');
+                return { nome: ia.bottom <= b.bottom + 2, nomeInteiro: b.right <= e.right + .5, ola: o.top < e.bottom - 2, olaInteiro: o.top >= e.bottom - 2 || o.right <= e.right + .5, olaAlto: Math.round(o.height) }; }""")
+            self.assertEqual((m["nome"], m["nomeInteiro"], m["ola"]), (nome, True, ola), (largura, m))
+            self.assertTrue(m["olaInteiro"] and m["olaAlto"] < 24, ("o «Olá» numa linha só, inteiro ou nada", largura, m))
+            self.assertEqual(self.pg.evaluate(NO_TITULO), [], ("o título livre dos botões", largura))
 
     def test_tela_cheia_com_o_painel_da_cronologia(self):
         """1.2.0: numa tela grande, com a CronologIA 1.95.0 (o endereço dela no navegador em share/cronologia/integracao.json),
@@ -1731,6 +1756,11 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector(".ch-msg.ia .ch-bolha p")
         self.assertAlmostEqual(caixa("#app")["y"], 70, delta=1, msg="a conversa rola dentro do quadro, que não sai do lugar")
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-tela-cheia-no-lugar-da-folha.png"))
+        # 1.158.0: numa folha estreita (a tela de 1.120 px), o título fica embaixo dos botões; o primeiro cobria o fim dele
+        lw = self.pg.evaluate("() => { const v = document.body.style.getPropertyValue('--lw'); document.body.style.setProperty('--lw', '380px'); return v; }")
+        self.assertGreaterEqual(self.pg.locator(".cab-bts button").count(), 4)
+        self.assertEqual(self.pg.evaluate(NO_TITULO), [])
+        self.pg.evaluate("(v) => document.body.style.setProperty('--lw', v)", lw)
         # Ctrl+Espaço: recolhe e abre de novo
         self.pg.keyboard.press("Control+Space")
         self.pg.wait_for_selector("body.cab-painel.recolhida", state="attached")
@@ -2617,8 +2647,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.abrir()
         self.pg.click('[data-a="rondas"]')
         self.pg.wait_for_selector(".ch-ronda-onde .btn")
-        # 1.50.0 (o dono: "não gostei da ideia da ronda abrir na mesma tela do chat"): a escolha é uma tela, Rondas, com o Voltar
-        self.assertEqual((self.texto("h1"), self.texto(".cab-tela .voltar")), ("Rondas", "Conversa"))
+        # 1.50.0 (o dono: "não gostei da ideia da ronda abrir na mesma tela do chat"): a escolha é uma tela, Roteiros, com o Voltar
+        self.assertEqual((self.texto("h1"), self.texto(".cab-tela .voltar")), ("Roteiros", "Conversa"))
         self.assertEqual(self.pg.locator("#ch-txt").count(), 0, "fora da Conversa")
         # 1.57.0 (o dono: "pq esse espaço em branco ali?"): a lista inteira na tela, sem a caixa que rola por dentro
         self.assertEqual(self.pg.evaluate("(e => [getComputedStyle(e).maxHeight, getComputedStyle(e).overflowY, getComputedStyle(e).borderTopWidth])(document.querySelector('.ch-ronda-esc.tela'))"),
@@ -2659,6 +2689,12 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.texto(".ch-ronda-t > span:not(.anel)"), "Tarefas: Concluir")
         self.assertEqual(self.pg.get_attribute(".ch-ronda-t .anel", "aria-label"), "1 de 6", "o anel diz a etapa")
         self.assertEqual(self.texto(".ch-ronda-t .anel b"), "1/6")
+        # 1.158.0: o anel inteiro (o «1/6» virava «…», cortado pela regra do nome da etapa) e a etapa embaixo do cômodo, sem corte
+        self.assertEqual(self.pg.evaluate("""() => { const q = (s) => document.querySelector(s), a = q('.ch-ronda-t .anel').getBoundingClientRect(),
+            b = q('.ch-ronda-t > b').getBoundingClientRect(), e = q('.ch-ronda-t > span:not(.anel)'), r = e.getBoundingClientRect(), n = q('.ch-ronda-t .anel b');
+            return { anel: [a.width, a.height], numero: n.scrollWidth <= n.clientWidth + 1 && getComputedStyle(q('.ch-ronda-t .anel')).overflow,
+                     embaixo: r.top >= b.bottom - 1 && Math.abs(r.left - b.left) < 1, inteira: e.scrollWidth <= e.clientWidth }; }"""),
+                         {"anel": [44, 44], "numero": "visible", "embaixo": True, "inteira": True})
         self.assertEqual(self.pg.locator(".ch-ronda-bts .btn").all_inner_texts(), ["Voltar", "Próxima"])
         self.assertTrue(self.pg.locator('[data-a="ronda-voltar"]').is_disabled(), "na primeira etapa, sem voltar")
         caixas = self.pg.evaluate("[...document.querySelectorAll('.ch-ronda-bts .btn')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.top)]; })")
@@ -2872,16 +2908,21 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             p.start()
             self.addCleanup(p.stop)
         self.abrir()
-        self.assertEqual(self.pg.get_attribute('[data-a="rondas"]', "aria-label"), "Rondas: 1 cômodo atrasado")
+        self.assertEqual(self.pg.get_attribute('[data-a="rondas"]', "aria-label"), "Roteiros: 1 ronda atrasada")
         # 1.137.1 (o dono: "deixa igual ao agora do resolvia que mostra a quantidade"): o número, não um ponto
         self.assertEqual(self.pg.inner_text('[data-a="rondas"] .n-atras'), "1")
         self.pg.click('[data-a="rondas"]')
         self.pg.wait_for_selector(".ch-ronda-onde .btn")
+        self.assertEqual((self.texto(".cab-tela h1"), self.texto(".cab-tela .voltar")), ("Roteiros", "Conversa"), "1.158.0: o nome da barra lateral também no celular")
         # e no cartão da ronda (o dono: "deveria mostrar também no card para eu saber qual deles está atrasado")
         self.assertEqual(self.pg.get_attribute("#ronda-casa .rot .n-atras, .ch-ronda-op:first-of-type .rot .n-atras", "aria-label"), "1 cômodo atrasado")
         self.assertEqual(self.pg.locator(".ch-ronda-op .rot .n-atras").count(), 1, "só a ronda atrasada")
         self.assertEqual([t.replace("\n", " · ") for t in self.pg.locator(".ch-ronda-op:first-of-type .ch-ronda-onde .btn").all_inner_texts()], ["Sala · feita há 40 dias", "Cozinha · feita há 3 dias"])
         self.assertEqual(self.pg.locator(".ch-ronda-onde .btn.atrasado").all_inner_texts()[0].split("\n")[0], "Sala")
+        # 1.158.0: o atrasado em vermelho (o ícone e a linha); parecia um botão desligado
+        self.assertEqual(self.pg.evaluate("""() => { const p = document.createElement('i'); p.style.color = 'var(--danger)'; document.body.append(p);
+            const v = getComputedStyle(p).color, b = document.querySelector('.ch-ronda-onde .btn.atrasado'); p.remove();
+            return [...b.querySelectorAll('svg, small')].map(x => getComputedStyle(x).color === v); }"""), [True, True])
         # 1.31.5: a Cozinha, feita há 3 dias num prazo de 30, está em dia: verde; a Sala, atrasada, não
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator(".ch-ronda-onde .btn.feito").all_inner_texts()], ["Cozinha"])
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
@@ -3162,6 +3203,15 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('.conv.aberta [data-a="conv-apagar"]')
         self.aviso("Conversa apagada")
         self.assertEqual(self.pg.locator(".conv-abrir b").all_inner_texts(), ["O que vence esta semana?"])
+        # 1.158.0: o aviso tem o Desfazer: a conversa volta para a lista, aberta como estava, com as mensagens
+        self.pg.click("#toast.com-acao .toast-a:has-text('Desfazer')")
+        self.pg.wait_for_selector(".conv.aberta")
+        self.assertEqual(self.pg.locator(".conv-abrir b").all_inner_texts(), ["O que vence esta semana?", "Quanto gastei no mercado?"])
+        self.assertEqual(self.texto(".conv.aberta .conv-abrir b"), "Quanto gastei no mercado?")
+        self.assertEqual(self.pg.evaluate("window.CORRERIA_TESTE.S.ch.msgs.length"), 2)
+        self.assertEqual(self.pg.locator("#toast.on").count(), 0, "o aviso sai com o toque")
+        self.pg.click('.conv.aberta [data-a="conv-apagar"]')
+        self.aviso("Conversa apagada")
         # o Apagar todas, no fim da lista, pede a confirmação antes; o Voltar fecha a confirmação
         self.pg.click('.conv-todas [data-a="dados-pedir"]')
         self.assertEqual(self.texto(".conv-pag .dados-conf p"), "Apagar a conversa?")
@@ -4108,6 +4158,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         """1.108.0 (o dono: "não faz sentido a seta de subir em conversas com a IA… o certo é ao contrário, sempre vale
         para baixo se eu subi"): na Conversa, o botão do teclas.js é o Ir para o fim, com a seta para baixo; aparece só
         quando a pessoa sobe, fica acima da caixa de escrever e leva à última mensagem. Nas outras telas, o de sempre."""
+        self.publicar_app()  # 1.158.0: sem nenhum app, a caixa de escrever fica apagada
         self.abrir()
         btn = ".mwg-topo"
         # no celular rola a página; no computador, a lista da Conversa rola dentro dela
@@ -5847,11 +5898,18 @@ def _claude_na_conversa(self):
     # as fontes da busca na web, embaixo da resposta, em links que abrem fora
     S._gravar_tela("_", [{"papel": "eu", "texto": "Quanto está o pão na Padaria Exemplo?", "em": S.agora_iso()},
                          {"papel": "ia", "texto": "Está R$ 10,00.", "em": S.agora_iso(), "app": "CorrerIA",
-                          "fontes": [{"titulo": "Padaria Exemplo", "url": "https://padaria-exemplo.com.br/pao"}, {"titulo": "ruim", "url": "javascript:alert(1)"}]}])
+                          "fontes": [{"titulo": "Padaria Exemplo", "url": "https://padaria-exemplo.com.br/pao"}, {"titulo": "ruim", "url": "javascript:alert(1)"},
+                                     {"titulo": "Preço do pão francês na cidade, semana a semana, no Jornal Exemplo", "url": "https://jornal-exemplo.com.br/pao"}]}])
     self.pg.goto(self.url)
     self.pg.wait_for_selector(".ch-fontes a")
     self.assertEqual(self.pg.eval_on_selector_all(".ch-fontes a", "els => els.map(a => [a.textContent, a.href, a.target])"),
-                     [["Padaria Exemplo", "https://padaria-exemplo.com.br/pao", "_blank"]])
+                     [["Padaria Exemplo", "https://padaria-exemplo.com.br/pao", "_blank"],
+                      ["Preço do pão francês na cidade, semana a semana, no Jornal Exemplo", "https://jornal-exemplo.com.br/pao", "_blank"]])
+    # 1.158.0: uma fonte por linha, cada uma com o globo ao lado (vinham em escada: o globo numa linha, cada link num lugar)
+    f = self.pg.evaluate("""() => [...document.querySelectorAll('.ch-fontes a')].map(a => { const g = a.parentNode.querySelector('svg'), r = a.getBoundingClientRect(), q = g && g.getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top), !!q && q.right <= r.left && q.top >= r.top - 3 && q.top < r.top + 12]; })""")
+    self.assertEqual((f[0][0], f[0][2], f[1][2]), (f[1][0], True, True), f)
+    self.assertGreater(f[1][1], f[0][1], "uma embaixo da outra")
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
 

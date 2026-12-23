@@ -77,6 +77,13 @@ body[data-tela="conversa"]:not(.cheia) .cab { position: sticky; top: 0; z-index:
 .voltar { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin-left: -6px; padding: 6px 8px 6px 2px; color: var(--accent-text); font: 600 15px var(--font); border-radius: 10px; }
 .voltar:active { background: var(--card-2); }
 .eyebrow { margin: 0; font: 600 12px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* 1.158.0: o ícone, o nome do app e o «Olá» numa linha só; o que não cabe nela desce e não aparece (na Conversa do celular, com
+   os cinco botões ao lado, sai o «Olá»; a 320 px, também o nome, e fica o ícone) */
+.eyebrow { display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; row-gap: 40px; max-height: 26px; overflow: hidden; }
+.eyebrow .ola { white-space: nowrap; }
+.eyebrow .ola-sep { white-space: pre; }
+.eyebrow .brand { max-height: 25px; overflow: hidden; }
+@media (max-width: 480px) { .cab:has(.bt-icone:nth-child(3)) .eyebrow { box-sizing: border-box; height: 40px; max-height: none; padding-top: 8px; } }
 .brand { font: 600 21px/1 var(--font-d); letter-spacing: 0; text-transform: none; color: var(--text); }
 .brand span, .wm span { color: var(--accent-text); }
 /* 1.90.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do app,
@@ -391,8 +398,9 @@ ul.zips .dados-conf { flex-basis: 100%; }
 .ch-leu { display: flex; align-items: center; gap: 6px; margin: 6px 0 0 4px; color: var(--muted); font-size: 13px; }
 .ch-leu .ch-mini { width: 28px; height: 28px; border-radius: 6px; }
 .ch-app { color: var(--muted); font-size: 12px; padding: 0 6px; }
-.ch-fontes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0 4px; color: var(--muted); font-size: 13px; min-width: 0; }
-.ch-fontes a { overflow-wrap: anywhere; }
+.ch-fontes { display: grid; gap: 4px; margin: 6px 0 0 4px; color: var(--muted); font-size: 13px; min-width: 0; }
+.ch-fontes span { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.ch-fontes a { min-width: 0; overflow-wrap: anywhere; }
 .ch-pensando { display: flex; gap: 5px; padding: 14px 16px; }
 .ch-pensando span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: ch-ponto 1.2s infinite ease-in-out; }
 .ch-pensando span:nth-child(2) { animation-delay: .15s; }
@@ -401,6 +409,7 @@ ul.zips .dados-conf { flex-basis: 100%; }
 .ch-vazio { color: var(--text-2); text-align: center; padding: 18px 4px 4px; }
 .ch-vazio p { margin: 0 0 14px; }
 .ch-vazio .btn { margin-top: 2px; }
+.ch-vazio .passos { display: inline-block; margin: 0; text-align: left; }
 /* 1.10.0: o Sim e o Não de uma mudança, embaixo da mensagem, do mesmo tamanho, lado a lado */
 .ch-sim { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 2px; max-width: 420px; width: 100%; }
 .ch-sim .btn { width: 100%; }
@@ -475,10 +484,14 @@ ul.zips .dados-conf { flex-basis: 100%; }
 
 #toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0;
-  background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 12px; font-size: 15px; max-width: calc(100vw - 32px);
+  background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 12px; font-size: 15px; width: max-content; max-width: calc(100vw - 32px);
   pointer-events: none; transition: opacity .2s, transform .2s; z-index: 90; text-align: center;  /* 1.59.3: acima da janela (z-index 70): o erro do Salvar da ronda ficava escondido */
 }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* 1.158.0: com o Desfazer (o do OdisseIA e do GerencIA) */
+#toast.com-acao { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; }
+#toast .toast-a { display: inline-flex; align-items: center; gap: 6px; flex: none; color: color-mix(in srgb, var(--accent) 58%, #000); font: inherit; font-weight: 700; padding: 6px 2px; min-height: 40px; }
+:root[data-theme="light"] #toast .toast-a { color: var(--accent); }
 body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .boot { color: var(--muted); padding: 40px 0; text-align: center; }
 .boot .dados-acoes { justify-content: center; }  /* 1.158.0: o Tentar de novo da abertura, no meio */
@@ -716,6 +729,12 @@ body.cheia.cab-painel .ch-pe { position: static; width: auto; flex: none; margin
 body.cheia.cab-painel .cab { flex-direction: row; align-items: center; gap: 10px; }
 body.cheia.cab-painel .cab-l { flex: 1; min-width: 0; }
 body.cheia.cab-painel .cab h1 { font-size: 28px; margin-top: 2px; }
+/* 1.158.0: na folha estreita, o título embaixo dos botões, como no celular (a 1.120 px, o primeiro botão cobria o fim dele) */
+body.cheia.cab-painel .cab { container-type: inline-size; }
+@container (max-width: 400px) {
+  body.cheia.cab-painel .cab:has(.bt-icone:nth-child(4)) .eyebrow { box-sizing: border-box; height: 40px; max-height: none; padding-top: 8px; }
+  body.cheia.cab-painel .cab:has(.bt-icone:nth-child(4)) .cab-bts { align-self: flex-start; }
+}
 body.cheia.cab-painel #toast { left: calc(var(--lx, 50%) + var(--lw, 0px) / 2); right: auto; transform: translate(-50%, 20px); max-width: calc(var(--lw, 400px) - 32px); }
 body.cheia.cab-painel #toast.on { transform: translate(-50%, 0); }
 /* aberta: os botões numa linha em cima, o título embaixo (a coluna é estreita) */
@@ -824,7 +843,15 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .ch-ronda-onde .btn.feito .ic-s { color: #2e9e5b; }
 .ch-ronda-t { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; min-width: 0; }
 .ch-ronda-t b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ch-ronda-t span { flex: 1; min-width: 0; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-ronda-t > span:not(.anel) { flex: 1; min-width: 0; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.158.0: na faixa estreita (o celular e a Conversa ao lado da Tela cheia), a etapa embaixo do nome, inteira */
+.ch-ronda { container-type: inline-size; }
+@container (max-width: 520px) {
+  .ch-ronda-t { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 10px; }
+  .ch-ronda-t > :is(.anel, .bt-icone) { grid-row: 1 / 3; }
+  .ch-ronda-t > b { grid-area: 1 / 2; align-self: end; }
+  .ch-ronda-t > span:not(.anel) { grid-area: 2 / 2; align-self: start; white-space: normal; }
+}
 /* 1.111.0: o anel dos Remédios de hoje (o da CronologIA): quantos de quantos, com «n/total» no meio */
 .anel { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; }
 .anel svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -843,6 +870,7 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .ch-ronda-onde .btn > span { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.15; }
 .ch-ronda-onde .btn small { font-size: 11.5px; font-weight: 500; color: var(--muted); }
 .ch-ronda-onde .btn.atrasado { border-style: dashed; }
+.ch-ronda-onde .btn.atrasado :is(.ic-s, small) { color: var(--danger); }  /* 1.158.0: o atraso em vermelho, como no resto do app */
 .bt-icone.aviso { position: relative; }
 /* 1.137.1 (o dono: "deixa igual ao agora do resolvia que mostra a quantidade"): o número de rondas atrasadas, como o do
    Agora do ResolvIA, no menu do lado, no botão de cima e no cartão da ronda */

@@ -193,18 +193,24 @@
     dados: () => carregarDados(), memoria: () => carregarLembrancas() };
   const veio = k => { delete FALTOU[k]; };
   const porque = k => esc(FALTOU[k].message.replace(/ Tente de novo\.$/, ''));  // o botão já diz
+  // 1.158.0: o caminho para ligar um app da família, o mesmo na Conversa vazia, em Rondas, em Roteiros e nos Gráficos
+  const LIGAR_APPS = 'Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.';
   const tentar = k => `<button class="btn out" data-a="de-novo" data-v="${k}">${ic('refresh', 'ic-s')}Tentar de novo</button>`;
   const deNovo = (k, antes = '') => `<p class="lead">${antes}${porque(k)}</p><div class="dados-acoes">${tentar(k)}</div>`;
   const cardDeNovo = (k, antes) => `<section class="card">${deNovo(k, antes)}</section>`;
   function religar() {
     Object.keys(FALTOU).filter(k => FALTOU[k].caiu && !FALTOU[k].lendo && !(k === 'conversa' && S.ch.enviando)).forEach(k => { FALTOU[k].lendo = true; LER[k](); });
   }
-  function toast(t) {
+  // 1.158.0: acao: {rotulo, fazer} (o Desfazer do que se apagou, como nos outros apps)
+  function toast(t, acao) {
     const el = $('#toast');
-    el.textContent = t;
+    el.innerHTML = `<span class="toast-t">${esc(t)}</span>${acao ? `<button type="button" class="toast-a">${ic('voltar', 'ic-s')}${esc(acao.rotulo)}</button>` : ''}`;
+    el.classList.toggle('com-acao', !!acao);
     el.classList.add('on');
     clearTimeout(toast.t);
-    toast.t = setTimeout(() => el.classList.remove('on'), Math.min(9000, Math.max(2600, String(t).length * 55)));  // o texto longo fica mais tempo
+    const fechar = () => el.classList.remove('on', 'com-acao');
+    if (acao) el.querySelector('.toast-a').onclick = () => { clearTimeout(toast.t); fechar(); acao.fazer(); };
+    toast.t = setTimeout(fechar, acao ? 6000 : Math.min(9000, Math.max(2600, String(t).length * 55)));  // o texto longo fica mais tempo
   }
 
   /* ---------- tema: o claro/escuro do Home Assistant (como os outros apps), senão o do sistema */
@@ -460,7 +466,7 @@
     const nomeApp = a => `<b class="wm">${esc(a.nome.slice(0, -2))}<span>${esc(a.nome.slice(-2))}</span></b>`;
     const st = on => `<span class="app-st${on ? ' on' : ''}">${on ? 'Ligado' : 'Desligado'}</span>`;
     const lista = A.length ? A.map(a => `<div class="app-l"><span class="rot-ic">${ic('layers')}</span><span class="app-t"><span class="app-n">${nomeApp(a)}${st(true)}</span><small>${esc(a.assunto)}</small>${a.erro ? `<small class="le erro">${esc(a.erro)}</small>` : oQueFaz(a) ? `<small class="le">${oQueFaz(a)}</small>` : ''}</span></div>`).join('')
-      : '<div class="status manual">Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.</div>';
+      : `<div class="status manual">Nenhum app ligado. ${LIGAR_APPS}</div>`;
     // 1.15.0: todos os apps da família aparecem; os que estão com a integração desligada, depois dos ligados, dizendo isso
     const D = e.apps_desligados || [];
     const fora = D.map(a => `<div class="app-l off"><span class="rot-ic">${ic('layers')}</span><span class="app-t"><span class="app-n">${nomeApp(a)}${st(false)}</span><small>${esc(a.assunto)}</small></span></div>`).join('');
@@ -1208,7 +1214,7 @@
     // 1.76.0: os da CronologIA só na Tela cheia; 1.140.0: na Ordem dos cartões, sem os escondidos
     const rows = cartoesGraficos(e, A || { paginas: [], apps: [], em_dia: [] }), cards = rows.filter(r => r.html && !r.off).map(r => r.html()).join('');
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
-    return `${topo}${falta ? cardDeNovo('agora') : ''}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : falta ? '' : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : 'Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.'}</p>
+    return `${topo}${falta ? cardDeNovo('agora') : ''}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : falta ? '' : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : `Nenhum app ligado. ${LIGAR_APPS}`}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
       ${falta ? '' : casaErro()}${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}
       ${rows.length ? `<button type="button" class="ordem-fim" data-a="gr-ordem-abrir">${ic('sliders-horizontal')}Ordem dos cartões</button>` : ''}`;
@@ -1856,7 +1862,7 @@
     const H = R.historico || [];
     const cartoes = !L ? '<section class="card"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:88%"></div></div></section>'
       : !L.length && FALTOU.rondas ? cardDeNovo('rondas', 'Não consegui abrir as rondas. ')
-      : !L.length ? '<section class="card"><p class="vazio">Nenhuma ronda disponível: ligue o CorrerIA nos apps.</p></section>'
+      : !L.length ? `<section class="card"><p class="vazio">Nenhuma ronda disponível. ${LIGAR_APPS}</p></section>`
       : L.map(r => `<section class="card ronda-card" id="ronda-${esc(r.id)}"${bqAttr('rondas', r.nome, r.resumo || '', r.etapas.map(x => `${x.grupo} ${x.titulo || ''}`).join(' '))}>${cab('ronda', esc(r.nome))}
           ${r.resumo ? `<p class="lead">${esc(r.resumo)}</p>` : ''}
           <p class="ronda-grupos">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
@@ -2416,7 +2422,7 @@
      icone, não aparece cabeçalho"): toda tela tem o alto do app, como a Conversa e os Gráficos (o PADROES.md, «O alto das
      telas»): o ícone e o nome (no computador, na barra lateral) com o «Olá», o ‹ de voltar, o título com o ícone e, à
      direita, o Tela cheia e o Adicionar. */
-  const eyebrowApp = () => `<p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${S.ch.ola ? `<span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}` : ''}</p>`;
+  const eyebrowApp = () => `<p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${S.ch.ola ? `<span class="ola"><span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}</span>` : ''}</p>`;
   const topoTela = (titulo, volta) => `<header class="cab cab-sub"><div class="cab-l">${eyebrowApp()}<div class="cab-tela">${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1>${tituloTela(titulo)}</h1></div></div>
         <div class="cab-bts">${S.e ? botaoCheia(S.e) + botaoAdicionar(S.e) : ''}</div></header>`;
   function sobre(e) {
@@ -2517,7 +2523,8 @@
     else if (semIA && !M.length) corpo = '';
     else if (!M.length && !c.enviando && FALTOU.conversa) corpo = cardDeNovo('conversa');
     else if (!M.length && !c.enviando) {
-      if (!e.apps.length) corpo = `<div class="ch-vazio"><p>Nenhum app ligado. Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.</p><button class="btn out" data-a="opcoes">${ic('gear', 'ic-s')}Configurações</button></div>`;
+      // 1.158.0: os passos para ligar um app (o botão Configurações abria as do próprio CorrerIA, onde não há o que ligar)
+      if (!e.apps.length) corpo = '<div class="ch-vazio"><p>Nenhum app ligado. Para ligar um app da família:</p><ol class="passos"><li>Abra o app.</li><li>Vá em <b>Mais › Configurações › Integrações</b>.</li><li>Ligue o <b>CorrerIA</b>.</li></ol></div>';
       else {
         corpo = `<div class="ch-vazio"><p>Pergunte ou peça algo aos apps${e.apps.some(a => (a.anexos || []).length) ? ', ou mande uma foto ou um PDF' : e.apps.some(a => (a.guarda || []).length) ? ', ou mande uma foto' : ''}.</p>
           ${blocoPerguntas(e)}</div>`;
@@ -2544,7 +2551,7 @@
       // 1.132.0: as fontes da busca na web do Claude direto: o nome de cada site, num link que abre fora
       const fontes = m => {
         const L = (m.fontes || []).filter(x => /^https?:\/\//.test(String(x.url || '')));
-        return L.length ? `<div class="ch-fontes">${ic('globe', 'ic-s')}${L.map(x => site(esc(x.url), esc(x.titulo || x.url))).join('')}</div>` : '';
+        return L.length ? `<div class="ch-fontes">${L.map(x => `<span>${ic('globe', 'ic-s')}${site(esc(x.url), esc(x.titulo || x.url))}</span>`).join('')}</div>` : '';  // 1.158.0: uma por linha
       };
       // 1.99.0: as miniaturas de todas as fotos da mensagem
       const minis = m => (m.minis || (m.mini ? [m.mini] : [])).map(x => `<img class="ch-mini" src="${esc(x)}" alt="" width="40" height="40" loading="lazy" decoding="async">`).join('');
@@ -2552,7 +2559,7 @@
         + (c.enviando ? '<div class="ch-msg ia"><div class="ch-bolha ch-pensando" aria-label="Pensando"><span></span><span></span><span></span><em id="ch-passo">' + esc(c.passo || '') + '</em></div></div>' : '');
     }
     const le = e.apps.some(a => (a.anexos || []).length || (a.guarda || []).length), f = c.fala, ouvindo = f === 'ouvindo' || f === 'abrindo';
-    const lugar = f === 'ouvindo' ? 'Ouvindo…' : f === 'abrindo' ? 'Abrindo o microfone…' : f === 'entendendo' ? 'Entendendo…' : 'Sua pergunta';
+    const mudo = semQuemResponda(e), lugar = f === 'ouvindo' ? 'Ouvindo…' : f === 'abrindo' ? 'Abrindo o microfone…' : f === 'entendendo' ? 'Entendendo…' : mudo ? 'Ligue um app para perguntar' : 'Sua pergunta';
     // 1.1.0: um botão só para o anexo (Tirar foto, Escolher fotos, Escolher arquivo), e o ✨ das perguntas prontas
     const esquerda = ouvindo ? `<button class="ch-bt" data-a="ch-falar-x" aria-label="Cancelar" title="Cancelar">${ic('x')}<span class="ch-bt-n">Cancelar</span></button>`
       : le ? `<button class="ch-bt${c.menu ? ' on' : ''}" data-a="ch-menu" aria-label="Anexar" title="Anexar" aria-expanded="${c.menu ? 'true' : 'false'}"${f ? ' disabled' : ''}>${ic('clip')}<span class="ch-bt-n">Anexar</span></button>` : '';
@@ -2566,7 +2573,7 @@
     return `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
-          ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Rondas: ${nAtras(e)} ${nAtras(e) === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}` : 'Rondas'}" title="Rondas" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}${nAtrasB(nAtras(e))}</button>` : ''}
+          ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Roteiros: ${nAtras(e)} ${nAtras(e) === 1 ? 'ronda atrasada' : 'rondas atrasadas'}` : 'Roteiros'}" title="Roteiros" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}${nAtrasB(nAtras(e))}</button>` : ''}
           ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
       ${pendentes(e)}${temMsgs ? '' : aviso}
       <div class="ch-lista" id="ch-lista" data-rolagem="fim">${corpo}${temMsgs ? aviso : ''}</div>
@@ -2575,7 +2582,7 @@
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
         ${c.anexos.length ? `<div class="ch-prevs">${c.anexos.map((x, i) => `<div class="ch-prev">${/^data:image\//.test(x.b64 || '') ? `<img src="${x.b64}" alt="" width="40" height="40" decoding="async">` : ic('clip', 'ic-s')}<span>${esc(x.nome)}</span><button data-a="ch-anexo-rm" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">${ic('x', 'ic-s')}</button></div>`).join('')}${c.anexos.length < MAX_ANEXOS && !f ? `<button class="ch-mais" data-a="ch-mais">${ic('plus', 'ic-s')}<span>Adicionar mais</span></button>` : ''}</div>` : ''}
         <div class="ch-barra${ouvindo ? ' ouvindo' : ''}">${esquerda}
-          <textarea id="ch-txt" class="inp" rows="1" data-size="off" aria-label="Sua pergunta" placeholder="${lugar}" enterkeyhint="${matchMedia('(hover: none) and (pointer: coarse)').matches ? 'enter' : 'send'}"${f ? ' disabled' : ''}>${esc(c.texto)}</textarea>
+          <textarea id="ch-txt" class="inp" rows="1" data-size="off" aria-label="Sua pergunta" placeholder="${lugar}" enterkeyhint="${matchMedia('(hover: none) and (pointer: coarse)').matches ? 'enter' : 'send'}"${f || mudo ? ' disabled' : ''}>${esc(c.texto)}</textarea>
           ${rap ? `<button class="ch-bt ch-qbt${aberto ? ' on' : ''}" data-a="ch-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${aberto ? 'true' : 'false'}">${ic('sparkles')}<span class="ch-bt-n">Perguntas prontas</span></button>` : ''}
           ${botaoFalar2(e)}${botaoPri(e)}</div>
       </div>`}`;
@@ -3548,13 +3555,15 @@
     return !c.fala && (e.fala_tela || {}).pronta && c.anexos.length && !c.texto.trim()
       ? `<button class="ch-bt ch-falar2" data-a="ch-falar" aria-label="Falar: a legenda do anexo" title="Falar"${c.enviando ? ' disabled' : ''}>${ic('mic')}<span class="ch-bt-n">Falar</span></button>` : '';
   }
+  // 1.158.0: sem nenhum app ligado nem a casa do Home Assistant, ninguém responde: a caixa, o Falar e o Enviar ficam apagados
+  const semQuemResponda = e => !e.apps.length && !(e.casa && e.casa.ligado && e.casa.disponivel);
   function botaoPri(e) {
-    const c = S.ch, f = c.fala;
+    const c = S.ch, f = c.fala, mudo = semQuemResponda(e);
     if (f === 'ouvindo' || f === 'abrindo')
       return `<button id="ch-pri" class="ch-bt pri gravando" data-a="ch-falar" aria-label="Pronto: enviar o que falei" title="Pronto: enviar o que falei"${f === 'abrindo' ? ' disabled' : ''}>${ic('check')}<span class="ch-bt-n">Pronto</span></button>`;
     if (!f && (e.fala_tela || {}).pronta && !c.texto.trim() && !c.anexos.length)
-      return `<button id="ch-pri" class="ch-bt pri" data-a="ch-falar" aria-label="Falar" title="Falar"${c.enviando ? ' disabled' : ''}>${ic('mic')}<span class="ch-bt-n">Falar</span></button>`;
-    return `<button id="ch-pri" class="ch-bt pri" data-a="ch-enviar" aria-label="Enviar"${c.enviando || f ? ' disabled' : ''}>${ic('send')}<span class="ch-bt-n">Enviar</span></button>`;
+      return `<button id="ch-pri" class="ch-bt pri" data-a="ch-falar" aria-label="Falar" title="Falar"${c.enviando || mudo ? ' disabled' : ''}>${ic('mic')}<span class="ch-bt-n">Falar</span></button>`;
+    return `<button id="ch-pri" class="ch-bt pri" data-a="ch-enviar" aria-label="Enviar"${c.enviando || f || mudo ? ' disabled' : ''}>${ic('send')}<span class="ch-bt-n">Enviar</span></button>`;
   }
 
   /* ---------- Falar na conversa: o microfone em PCM de 16 kHz, 16 bits, mono (o que a fala para texto do Home Assistant
@@ -3614,7 +3623,8 @@
     if (n === 'NoApi') return window.isSecureContext === false
       ? 'O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud.'
       : 'Este navegador não deixa usar o microfone aqui.';
-    return `Não consegui abrir o microfone (${(err && err.message) || n || 'erro'}).`;
+    console.error('Microfone:', err);  // 1.158.0: a frase do navegador vem em inglês: fica no registro da tela
+    return 'Não consegui abrir o microfone. Tente de novo.';
   }
   let GRAV = null;
   async function falar() {
@@ -4062,7 +4072,7 @@
   // atrasadas"): o número no lugar do ponto, no menu, no botão de cima e no cartão de cada ronda atrasada
   const nAtrasB = n => n ? `<span class="n-atras" aria-hidden="true">${n > 99 ? '99+' : n}</span>` : '';
   /* 1.50.0 (o dono: "não gostei da ideia da ronda abrir na mesma tela do chat, acho que deveria abrir uma tela e daí sim ao
-     selecionar a ronda voltar para o chat"): a escolha da ronda é uma tela (Rondas, com o Voltar para a Conversa); escolhida a
+     selecionar a ronda voltar para o chat"): a escolha da ronda é uma tela (Roteiros, 1.158.0 também no celular, com o Voltar para a Conversa); escolhida a
      ronda (ou o cômodo), a Conversa, com a ronda começando. */
   function paraConversa() {
     if (S.tela !== 'ronda-escolha') return;
@@ -4073,7 +4083,7 @@
     S.tela = '';
   }
   function telaEscolhaRonda() {
-    return `${topoTela(S.rondaDoLado && lateral() ? 'Roteiros' : 'Rondas', S.rondaDoLado && lateral() ? '' : S.rondaDaConversa ? 'Conversa' : 'Rondas')}${S.ch.rondas ? blocoRondas(true) : ''}`;
+    return `${topoTela('Roteiros', S.rondaDoLado && lateral() ? '' : 'Conversa')}${S.ch.rondas ? blocoRondas(true) : ''}`;
   }
   async function abrirRondas(de) {
     const c = S.ch;
@@ -4134,7 +4144,7 @@
     const R = S.ch.rondas, E = (S.e && S.e.rondas) || {};
     if (!R.lista) return `<section class="card"><p class="vazio">Carregando…</p></section>`;
     if (FALTOU.escolha) return cardDeNovo('escolha', 'Não consegui abrir as rondas. ');
-    if (!R.lista.length) return `<section class="card"><p class="vazio">Nenhuma ronda disponível: ligue o CorrerIA no ResolvIA, no InventarIA ou no EconomIA.</p></section>`;
+    if (!R.lista.length) return `<section class="card"><p class="vazio">Nenhuma ronda disponível. ${LIGAR_APPS}</p></section>`;
     // 1.32.0: cada ronda com as últimas vezes, o prazo e os atrasados dela. Verde é o que está em dia: feito hoje ou, com o
     // aviso ligado, dentro do prazo (1.31.5: feito há 2 dias num prazo de 30)
     const lado = (r, n) => {
@@ -5027,11 +5037,22 @@
       if (S.tela !== 'ronda-escolha') abrirRondas('lado');
     } else if (a === 'conv-apagar') {
       try {
-        const r = await api.post('conversa/apagar', { id: el.dataset.v }); S.ch.ronda = null; S.ch.rondas = null;
-        Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas || [] });
-        trocou();
-        if (S.convAchadas) S.convAchadas.lista = S.convAchadas.lista.filter(x => x.id !== el.dataset.v);  // 1.61.0
-        render(); toast('Conversa apagada');
+        // 1.158.0: apagar outra só mexe na lista: a aberta (com a ronda dela, ou esperando a resposta) fica como está
+        const id = el.dataset.v, achadas = S.convAchadas && S.convAchadas.lista, aberta = id === S.ch.conversa;
+        const poe = (r, abre) => { S.ch.lista = r.conversas || []; if (abre) { Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null }); trocou(); } };
+        const r = await api.post('conversa/apagar', { id });
+        if (aberta) { S.ch.ronda = null; S.ch.rondas = null; }
+        poe(r, aberta);
+        if (S.convAchadas) S.convAchadas.lista = S.convAchadas.lista.filter(x => x.id !== id);  // 1.61.0
+        render();
+        toast('Conversa apagada', { rotulo: 'Desfazer', fazer: async () => {
+          try {
+            const v = await api.post('conversa/desfazer-apagar', { id });
+            poe(v, v.conversa === id && !S.ch.enviando);
+            if (S.convAchadas && achadas) S.convAchadas.lista = achadas;
+            render();
+          } catch (err) { toast(err.message); }
+        } });
       } catch (err) { toast(err.message); }
     } else if (a === 'ch-camera') {
       S.ch.menu = false; S.ch.fonte = 'camera'; render();

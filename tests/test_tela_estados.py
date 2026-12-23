@@ -35,7 +35,7 @@ class Base(unittest.TestCase):
         self.pg.set_default_navigation_timeout(20000)  # o /api/estado trocado no caminho passa pelo servidor de verdade antes
         # todos os avisos (o #toast), em ordem: dois que chegam juntos não se perdem
         self.pg.add_init_script("""addEventListener('DOMContentLoaded', () => { const t = document.querySelector('#toast'); window.__avisos = [];
-            if (t) new MutationObserver(() => window.__avisos.push(t.textContent)).observe(t, { childList: true, characterData: true, subtree: true }); });""")
+            if (t) new MutationObserver(() => window.__avisos.push((t.querySelector('.toast-t') || t).textContent)).observe(t, { childList: true, characterData: true, subtree: true }); });""")
         if antes:
             antes(self.pg)
         self.pg.goto(self.url)
@@ -1319,7 +1319,7 @@ class Conversa(Base):
         self.assertEqual(self.pg.locator(".ch-abrir").count(), 1, "só o link de um app")
         self.assertEqual(self.pg.get_attribute(".ch-abrir", "href"), "/app/abc_inventario/comodo/Sala")
         self.ve(".ch-outros", "Era para outro app?", "InventarIA")
-        self.assertEqual(self.pg.get_attribute('.cab-bts [data-a="rondas"]', "aria-label"), "Rondas: 2 cômodos atrasados")
+        self.assertEqual(self.pg.get_attribute('.cab-bts [data-a="rondas"]', "aria-label"), "Roteiros: 2 rondas atrasadas")
         self.ve(".ch-ronda", "casa", "Tarefas: Arrumar")
         self.assertTrue(self.pg.is_disabled('[data-a="ronda-voltar"]'), "na primeira etapa, sem o Voltar")
         self.pg.click('[data-a="ch-desfazer"]')
@@ -1674,7 +1674,7 @@ class CameraEMicrofone(Base):
             self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}, apps=[{"app": "gerencia", "nome": "GerencIA", "assunto": "finanças", "ferramentas": True, "anexos": ["image/jpeg"]}]), pg)
         self.abrir(antes=antes)
         for nome, aviso in (("NotAllowedError", "O microfone está bloqueado para o Home Assistant."), ("NotFoundError", "Não achei um microfone neste aparelho."),
-                            ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone (não deu)."),
+                            ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone. Tente de novo."),
                             ("sem", "Este navegador não deixa usar o microfone aqui.")):
             self.pg.evaluate("n => { window.__erro = n; window.__avisos = []; }", nome)
             self.pg.click('[data-a="ch-falar"]')
@@ -2224,6 +2224,7 @@ class Celular(Base):
         os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
         with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:  # os blocos da Tela cheia
             json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.145.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+        self.publicar_app()  # 1.158.0: sem nenhum app, a caixa fica apagada
         self.abrir(has_touch=True, is_mobile=True)
         self.assertTrue(self.pg.evaluate("matchMedia('(hover: none) and (pointer: coarse)').matches"))
         self.pg.tap("#ch-txt")
@@ -2765,7 +2766,7 @@ class MicrofoneSemNome(Base):
         for erro in ("nulo", "vazio"):
             self.pg.evaluate("n => { window.__erro = n; window.__avisos = []; }", erro)
             self.pg.click('[data-a="ch-falar"]')
-            self.viu("Não consegui abrir o microfone (erro).")
+            self.viu("Não consegui abrir o microfone. Tente de novo.")
         self.pg.evaluate("window.__erro = 'sem'; window.__seguro = false; window.__avisos = [];")
         self.pg.click('[data-a="ch-falar"]')
         self.pg.wait_for_function("() => (window.__avisos || []).some(a => a.includes('endereço seguro (https)'))")
@@ -2780,6 +2781,7 @@ class MicrofoneSemNome(Base):
         def antes(pg):
             pg.add_init_script(self.MIC)
             self.trocar("**/api/estado", lambda e: e.update(fala_tela={"pronta": True, "nome": "Whisper"}), pg)
+        self.publicar_app()  # 1.158.0: sem nenhum app, o Falar fica apagado
         self.abrir(antes=antes)
         self.pg.evaluate("window.__espera = 600")
         self.pg.click('[data-a="ch-falar"]')
