@@ -50,7 +50,7 @@ DESLIGADAS = ("agora",)  # as prontas que começam desligadas em toda casa (o Te
 # de cima, o do meio e o de baixo; cada bloco troca de lista no seu tempo
 BLOCOS = ("esq_cima", "esq_meio", "esq_baixo", "meio_cima", "meio_meio", "meio_baixo", "dir_cima", "dir_meio", "dir_baixo")
 NOME_BLOCO = {"esq_cima": "Superior esquerdo", "esq_meio": "Meio esquerdo", "esq_baixo": "Inferior esquerdo",
-              "meio_cima": "Superior do meio", "meio_meio": "Meio do meio", "meio_baixo": "Inferior do meio",
+              "meio_cima": "No alto, no meio", "meio_meio": "Centro", "meio_baixo": "Embaixo, no meio",
               "dir_cima": "Superior direito", "dir_meio": "Meio direito", "dir_baixo": "Inferior direito"}
 BLOCO_ANTIGO = {"esquerda": "esq_baixo", "meio": "meio_baixo", "direita": "dir_baixo"}  # os dois blocos de antes da 1.76.0
 BLOCO_PRONTA = {"placar": "meio_baixo", "aseguir": "esq_cima", "depois": "esq_meio", "tarefasdia": "meio_cima", "folha": "dir_cima",
@@ -486,10 +486,17 @@ def valor(s):
     bruto = str(s.get("state") or "")
     if bruto in ("unavailable", "unknown", ""):
         return "sem resposta"
-    n, un = _num(bruto), str(a.get("unit_of_measurement") or "")
+    n, un = _num(bruto), str(a.get("unit_of_measurement") or "").strip()
     if n is not None and s.get("entity_id", "").split(".")[0] in ("sensor", "number", "input_number", "counter"):
-        casas = 0 if float(n).is_integer() else 1
-        return f"{_br(n, casas)}{'' if un in ('%', '°') else ' '}{un}".strip() if un else _br(n, casas)
+        # 1.158.0: o dinheiro como no resto do app (R$ 1.234,56; R$ 5,79/L)
+        real = re.match(r"(?i)(?:R\$|BRL|reais)\s*(?=/|$)", un)
+        if real:
+            return _reais(n) + un[real.end():]
+        # 1.158.0: abaixo de 10, as duas casas que o sensor tem (0,35 kWh; 0,04 m³ saía «0 m³»); um menor ainda, até a
+        # primeira casa que não é zero
+        casas = 1 if abs(n) >= 10 else next((c for c in range(2, 7) if round(n, c)), 2)
+        txt = f"{n:.{casas}f}".rstrip("0").rstrip(".").replace(".", ",")
+        return f"{txt}{'' if un in ('%', '°') else ' '}{un}".strip()
     return estado_txt(s)
 
 
@@ -2394,7 +2401,7 @@ def mudar(q, args, estados):
             if not seg_ok(args[k]):
                 raise ValueError(f"{k}: de {MIN_SEG} a {MAX_SEG} segundos.")
             q["trocas"][b] = args[k]
-            feito.append(f"o bloco {NOME_BLOCO[b].lower()} troca a cada {tempo_txt(args[k])}")
+            feito.append(f"o bloco «{NOME_BLOCO[b]}» troca a cada {tempo_txt(args[k])}")
     nome = " ".join(str(args.get("lista") or "").split())
     if nome:
         atual = next((l for l in q["listas"] if dobrar(l["nome"]) == dobrar(nome) or l["id"] == nome), None)
@@ -2453,7 +2460,7 @@ def mudar(q, args, estados):
                 if alvo not in BLOCOS:
                     raise ValueError(f"bloco: {', '.join(BLOCOS)}.")
                 atual["bloco"] = alvo
-                feito.append(f"«{atual['nome']}» no bloco {NOME_BLOCO[alvo].lower()}")
+                feito.append(f"«{atual['nome']}» no bloco «{NOME_BLOCO[alvo]}»")
             if "ligada" in args:
                 atual["ligada"] = args["ligada"] is True
                 feito.append(f"«{atual['nome']}» {'ligada' if atual['ligada'] else 'desligada'}")

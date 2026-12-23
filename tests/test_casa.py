@@ -156,7 +156,7 @@ class TestCasa(unittest.TestCase):
         self.assertNotIn("Corredor", lz)
         sg = c.usar("estado", {"tipo": "seguranca"})
         self.assertIn("- Fechadura da frente: destrancado (lock.porta)", sg)
-        self.assertIn("- Janela do quarto: aberto (binary_sensor.janela) · Quarto", sg)
+        self.assertIn("- Janela do quarto: aberta (binary_sensor.janela) · Quarto", sg)
         self.assertNotIn("Porta dos fundos", sg)
         self.assertEqual(c.usar("estado", {"tipo": "baterias"}).splitlines(),
                          ["- Sensor do banheiro: fraca (binary_sensor.bat_baixa)", "- Bateria da porta: 12% (sensor.bat_porta)"])
@@ -333,11 +333,27 @@ class TestHistorico(unittest.TestCase):
         self.assertEqual(self.c.energia_dia(datetime(2026, 11, 7, 23, 59, tzinfo=timezone(timedelta(hours=-3))), dc="water"), [], "1.79.0: sem medidor de água, nada")
         self.assertEqual(C.Casa(lambda c: [{"entity_id": "light.x", "state": "on"}] if c == "/states" else [], lambda c, b: {}, print).energia_dia(), [], "sem medidor, nada")
 
+    def test_1_158_a_palavra_do_que_o_sensor_mede(self):
+        """1.158.0: um sensor de sim ou não fala com a palavra do que ele mede (a porta fechada saía «desligado»), o tempo sai em
+        português (saía «partlycloudy»), e o sol, o robô e o alarme também; o histórico e a segurança usam a mesma palavra."""
+        t = lambda i, st, **a: C.estado_txt({"entity_id": i, "state": st, "attributes": a})  # noqa: E731
+        par = lambda dc: (t("binary_sensor.x", "on", device_class=dc), t("binary_sensor.x", "off", device_class=dc))  # noqa: E731
+        self.assertEqual((par("door"), par("window"), par("garage_door"), par("opening")), (("aberta", "fechada"),) * 2 + (("aberto", "fechado"),) * 2)
+        self.assertEqual((par("motion"), par("occupancy"), par("smoke"), par("moisture")), (("detectado", "livre"),) * 4)
+        self.assertEqual((par("lock"), par("battery"), par("connectivity"), par("problem")),
+                         (("destrancado", "trancado"), ("fraca", "normal"), ("conectado", "sem conexão"), ("com problema", "sem problema")))
+        self.assertEqual((par("running"), par(None)), (("ligado", "desligado"),) * 2, "os outros, como sempre")
+        self.assertEqual(t("binary_sensor.x", "unavailable", device_class="door"), "indisponível")
+        self.assertEqual((t("weather.casa", "partlycloudy"), t("weather.casa", "lightning-rainy")), (C.TEMPO["partlycloudy"], C.TEMPO["lightning-rainy"]))
+        self.assertEqual([t(i, st) for i, st in (("sun.sun", "above_horizon"), ("vacuum.robo", "returning"), ("vacuum.robo", "error"), ("media_player.tv", "standby"),
+                                                 ("alarm_control_panel.a", "armed_night"), ("alarm_control_panel.a", "arming"), ("lock.p", "jammed"))],
+                         ["acima do horizonte", "voltando à base", "com erro", "em espera", "armado (noite)", "armando", "emperrado"])
+
     def test_liga_e_desliga_numero_e_porta(self):
         r = self.c.historico("luz sala", "ontem", agora=self.agora)
         self.assertEqual(r, "- Luz da sala, ontem: 2 vezes, 2 h 15 min ao todo. 00:00 desligado · 07:00 ligado · 08:30 desligado · 19:00 ligado · 19:45 desligado")
         self.assertIn("/history/period/2026-11-07T00%3A00%3A00-03%3A00?end_time=2026-11-08T00%3A00%3A00-03%3A00&filter_entity_id=light.sala&minimal_response&no_attributes", self.pedidos[-1])
-        self.assertEqual(self.c.historico("porta", "2026-11-07", agora=self.agora), "- Porta da frente, ontem: 1 vez, 1 min ao todo. 00:00 fechado · 02:10 aberto · 02:11 fechado")
+        self.assertEqual(self.c.historico("porta", "2026-11-07", agora=self.agora), "- Porta da frente, ontem: 1 vez, 1 min ao todo. 00:00 fechada · 02:10 aberta · 02:11 fechada")
         r = self.c.historico("temperatura quarto", "ontem", agora=self.agora)
         self.assertIn("- Temperatura do quarto, ontem: mínima 19,5 °C às 06:00, máxima 27 °C às 15:00, média ", r)
         self.assertTrue(r.endswith("por último, 22 °C."))

@@ -54,7 +54,16 @@ ESTADOS = {"on": "ligado", "off": "desligado", "open": "aberto", "closed": "fech
            "paused": "pausado", "idle": "parado", "unavailable": "indisponível", "unknown": "desconhecido", "cleaning": "limpando",
            "docked": "na base", "heat": "aquecendo", "cool": "esfriando", "auto": "automático", "dry": "secando",
            "fan_only": "só ventilação", "heat_cool": "aquecendo e esfriando", "armed_away": "armado (fora)",
-           "armed_home": "armado (em casa)", "disarmed": "desarmado", "triggered": "disparado"}
+           "armed_home": "armado (em casa)", "disarmed": "desarmado", "triggered": "disparado",
+           # 1.158.0: os que ainda saíam em inglês
+           "armed_night": "armado (noite)", "arming": "armando", "pending": "esperando", "returning": "voltando à base", "error": "com erro",
+           "buffering": "carregando", "standby": "em espera", "stopped": "parado", "locking": "trancando", "unlocking": "destrancando",
+           "jammed": "emperrado", "above_horizon": "acima do horizonte", "below_horizon": "abaixo do horizonte"}
+# 1.158.0: um sensor que só diz sim ou não fala com a palavra do que ele mede: a porta fechada saía como «desligado»
+DO_TIPO = {**dict.fromkeys(("door", "window"), ("aberta", "fechada")), **dict.fromkeys(("garage_door", "opening"), ("aberto", "fechado")),
+           **dict.fromkeys(("motion", "occupancy", "presence", "smoke", "gas", "carbon_monoxide", "moisture", "vibration", "sound"), ("detectado", "livre")),
+           "lock": ("destrancado", "trancado"), "battery": ("fraca", "normal"), "connectivity": ("conectado", "sem conexão"),
+           "problem": ("com problema", "sem problema")}
 MAX = 40
 # o nome de cada tipo, para achar "as luzes" mesmo num abajur
 PALAVRAS = {"light": "luz lampada", "switch": "tomada interruptor", "fan": "ventilador", "cover": "cortina persiana portao",
@@ -147,6 +156,10 @@ def estado_txt(s):
     if un and st not in ("unavailable", "unknown"):
         txt = f"{st} {un}"
     dom = s["entity_id"].split(".")[0]
+    if dom == "binary_sensor" and st in ("on", "off") and a.get("device_class") in DO_TIPO:
+        txt = DO_TIPO[a["device_class"]][st == "off"]
+    if dom == "weather":
+        txt = TEMPO.get(st, txt)
     if dom == "light" and st == "on" and isinstance(a.get("brightness"), (int, float)):
         txt += f", {round(a['brightness'] / 255 * 100)}%"
     if dom == "climate":
@@ -572,8 +585,7 @@ def linha_do_dia(s, pts, ini, fim, nome_dia, preco=0):
                 f"média {_br(media)} {un}; por último, {_br(nums[-1][1])} {un}.")
     dom = s["entity_id"].split(".")[0]
     mud = [(t, st) for k, (t, st) in enumerate(pts) if k == 0 or st != pts[k - 1][1]]
-    porta = dom == "binary_sensor" and a.get("device_class") in ABRE
-    txt = lambda st: ({"on": "aberto", "off": "fechado"}.get(st) if porta else None) or estado_txt({"entity_id": s["entity_id"], "state": st, "attributes": {}})  # noqa: E731
+    txt = lambda st: estado_txt({"entity_id": s["entity_id"], "state": st, "attributes": {"device_class": a.get("device_class")}})  # noqa: E731
     partes = " · ".join(f"{hm(max(t, ini))} {txt(st)}" for t, st in mud[-12:])
     if dom in LIGADO or dom == "binary_sensor":
         ligada = 0.0
@@ -704,7 +716,7 @@ def por_tipo(tipo, todos, mapa, area, comodo, nota=""):
             if d in ("lock", "alarm_control_panel") and st not in ("unknown", ""):
                 linhas.append(f"- {nome(s)}: {estado_txt(s)} ({s['entity_id']}){lugar(s)}")
             elif (d == "binary_sensor" and cls(s) in ABRE and st == "on") or (d == "cover" and cls(s) in ("garage", "gate", "door") and st in LIGADO["cover"]):
-                linhas.append(f"- {nome(s)}: aberto ({s['entity_id']}){lugar(s)}")
+                linhas.append(f"- {nome(s)}: {estado_txt(s) if d == 'binary_sensor' else 'aberto'} ({s['entity_id']}){lugar(s)}")
         vazio = f"Nenhuma fechadura, alarme nem porta aberta{onde} no Home Assistant."
     elif tipo == "baterias":
         achados = []

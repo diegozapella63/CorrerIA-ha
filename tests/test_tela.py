@@ -1220,7 +1220,7 @@ class Tela(unittest.TestCase):
         # 1.98.1: o Novo quadro grava com o Adicionar; um quadro que já existe, com o Salvar (abaixo)
         self.assertEqual(self.pg.locator('#janela [data-a="qd-salvar"]').inner_text().strip(), "Adicionar")
         caixa = lambda s: self.pg.locator(s).bounding_box()  # noqa: E731
-        op, olho = caixa("#qd-pronto .qd-pr-op:first-child .rd-pronta"), caixa("#qd-pronto .qd-pr-op:first-child .qd-ver-ic")
+        op, olho = caixa("#qd-pronto .qd-escolha > .qd-prontos .rd-pronta"), caixa("#qd-pronto .qd-escolha > .qd-prontos .qd-ver-ic")
         self.assertLess(abs(op["x"] + op["width"] - 9 - (olho["x"] + olho["width"])), 2, "o olho à direita, dentro da opção")
         # 1.139.0 (o dono: "As bordas do olho ali ficaram muito próximas a borda do card"): folga em cima e embaixo
         self.assertGreaterEqual(min(olho["y"] - op["y"], op["y"] + op["height"] - olho["y"] - olho["height"]), 8)
@@ -1268,20 +1268,20 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-ver-estilo [data-v="cartoes"]')
         self.pg.wait_for_selector("#qd-previa .qd-cards .qd-card")
         self.pg.wait_for_selector("#qd-previa-corpo:not(.lendo)")
-        self.assertEqual((self.pg.locator("#qd-previa dl.ag-qd").count(), self.pg.get_attribute("#qd-previa .qd-cards", "style")), (0, "--c:2"))
+        self.assertEqual((self.pg.locator("#qd-previa dl.ag-qd").count(), self.pg.get_attribute("#qd-previa .qd-cards", "style").split(";")[0]), (0, "--c:2"))
         self.assertEqual(self.pg.get_attribute('#qd-estilo [data-v="cartoes"]', "aria-checked"), "true", "o mesmo Como mostrar do editor")
         self.pg.click('#qd-ver-colunas [data-v="3"]')
-        self.pg.wait_for_selector('#qd-previa .qd-cards[style="--c:3"]')
+        self.pg.wait_for_selector('#qd-previa .qd-cards[style^="--c:3;"]')
         self.assertEqual(pedidos[-1], {"nome": "Clima da casa", "pronta": "clima", "sensores": [], "estilo": "cartoes", "colunas": 3}, "o que a janela tem agora, sem salvar")
         # 1.91.1 (o dono: "pq quando coloco uma coluna, mostra 2?"): cartões numa coluna, uma coluna na Prévia
         self.pg.click('#qd-ver-colunas [data-v="1"]')
-        self.pg.wait_for_selector('#qd-previa .qd-cards[style="--c:1"]')
+        self.pg.wait_for_selector('#qd-previa .qd-cards[style^="--c:1;"]')
         # o X fecha; o Como mostrar do editor vale na Prévia aberta depois
         self.pg.click('#qd-ver [data-a="qd-ver-fechar"]')
         self.pg.wait_for_selector("#qd-ver", state="detached")
         self.pg.click('#qd-pronto [data-a="qd-modelo"][data-v="saldo"]')
         self.pg.click('#qd-estilo [data-v="cartoes"]')
-        self.pg.click('#qd-pronto [data-a="qd-ver"][data-v="saldo"]')
+        self.pg.click('#qd-editor .qd-ver-linha [data-a="qd-ver"]')  # 1.158.0: escolhido, a lista fecha e fica o Ver prévia
         self.pg.wait_for_selector("#qd-previa .qd-c-resumo")
         self.pg.wait_for_selector("#qd-previa-corpo:not(.lendo)")
         self.assertEqual(self.texto("#qd-previa .rot h2"), "Saldo e mês")
@@ -1292,6 +1292,7 @@ class Tela(unittest.TestCase):
         self.pg.mouse.click(8, 8)
         self.pg.wait_for_selector("#qd-ver", state="detached")
         # Meus sensores: com a Prévia fechada, escrever não pede nada; aberta, o que está escrito agora
+        self.pg.click("#qd-pronto > .dobra-campo")  # 1.158.0: a lista fechou com o escolhido; o título abre de novo
         self.pg.click('#qd-pronto [data-a="qd-modelo"][data-v=""]')
         n = len(pedidos)
         self.pg.type("#qd-nome", "Cozinha", delay=20)
@@ -1300,7 +1301,7 @@ class Tela(unittest.TestCase):
         self.pg.click('#qd-achados [data-v="sensor.roteador_cpu"]')
         self.pg.wait_for_timeout(300)
         self.assertEqual(len(pedidos), n, "fechada, a Prévia não pede nada")
-        self.pg.click('#qd-pronto [data-a="qd-ver"][data-v=""]')
+        self.pg.click('#qd-editor .qd-ver-linha [data-a="qd-ver"]')
         self.pg.wait_for_function("(document.querySelector('#qd-previa .rot h2') || {}).textContent === 'Cozinha' && !!document.querySelector('#qd-previa dl.ag-qd') && !document.querySelector('#qd-previa-corpo.exemplo')")
         self.assertEqual(self.texto("#qd-previa dl.ag-qd"), "Roteador Uso do CPU\n20%")
         self.assertLessEqual(len(pedidos) - n, 2, f"um pedido ao abrir ({pedidos[n:]})")
@@ -1315,7 +1316,7 @@ class Tela(unittest.TestCase):
         self.pg.click('[data-aqui="qd-nova"]')
         self.pg.click('#qd-pronto [data-a="qd-modelo"][data-v="saldo"]')
         self.pg.click('#qd-estilo [data-v="cartoes"]')
-        self.pg.click('#qd-pronto [data-a="qd-ver"][data-v="saldo"]')
+        self.pg.click('#qd-editor .qd-ver-linha [data-a="qd-ver"]')
         self.pg.wait_for_selector("#qd-previa .qd-c-resumo")
         self.pg.wait_for_selector("#qd-previa-corpo:not(.lendo)")
         self.pg.wait_for_selector("#qd-ver .qd-ver-caixa", state="visible")  # no CI, a janelinha às vezes ainda não tinha caixa
@@ -1462,9 +1463,7 @@ class Tela(unittest.TestCase):
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-meio_baixo .qd-lista").all_inner_texts()], ["Placar"])
         self.assertEqual(self.texto('.qd-lista[data-qd="energia"] .qd-abre span'), "Automático: a Energia do Home Assistant.")
         self.assertEqual(self.pg.locator('.qd-lista[data-qd="energia"] .abre-sep').count(), 1, "a linha em pé entre o nome e a chave")
-        self.pg.click('#qd-meio_baixo .chip[data-v="30"]')
-        self.pg.wait_for_selector('#qd-meio_baixo .chip[data-v="30"][aria-checked="true"]')
-        self.assertEqual(S.ler_config()["quadro"]["trocas"]["meio_baixo"], 30)
+        self.assertEqual(self.pg.locator("#qd-meio_baixo .chip").count(), 0, "1.158.0: com um quadro só, nada troca: sem o Trocar a cada")
         self.pg.click('#qd-esq_baixo .chip[data-v="15"]')
         self.pg.wait_for_selector('#qd-esq_baixo .chip[data-v="15"][aria-checked="true"]')
         self.assertEqual(S.ler_config()["quadro"]["trocas"]["esq_baixo"], 15)
@@ -1486,7 +1485,7 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector('.qd-lista[data-qd="comodos"] .sw[aria-checked="false"]')
         self.assertFalse(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "comodos")["ligada"])
         # 1.84.0 (o dono: "separar o agora e o depois em itens separados para ser adicionado em diferentes quadros"): o
-        # Acontecendo agora é um quadro à parte, no bloco do meio do meio, desligado de início; ligado aqui para o resto do teste
+        # Acontecendo agora é um quadro à parte, no bloco Centro, desligado de início; ligado aqui para o resto do teste
         ag = self.pg.locator('#qd-meio_meio .qd-lista[data-qd="agora"]')
         self.assertEqual((ag.count(), self.texto('.qd-lista[data-qd="agora"] .qd-abre b'), self.texto('.qd-lista[data-qd="agora"] .qd-abre span')),
                          (1, "Acontecendo agora", "O que está acontecendo agora, da CronologIA. Aparece só quando há algo."))
@@ -1587,6 +1586,9 @@ class Tela(unittest.TestCase):
         self.assertEqual((e["bloco"], [x["id"] for x in e["sensores"]]), ("meio_baixo", ["sensor.chuveiro_potencia", "sensor.geladeira_potencia"]))
         self.pg.wait_for_selector('#qd-meio_baixo .qd-lista[data-qd="energia"]')
         self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#qd-meio_baixo .qd-lista").all_inner_texts()], ["Energia agora", "Placar"])
+        self.pg.click('#qd-meio_baixo .chip[data-v="30"]')  # com dois no bloco, o tempo de um para o outro
+        self.pg.wait_for_selector('#qd-meio_baixo .chip[data-v="30"][aria-checked="true"]')
+        self.assertEqual(S.ler_config()["quadro"]["trocas"]["meio_baixo"], 30)
         # 1.68.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada quadro, sem o Subir
         self.assertEqual(self.pg.locator('.qd-lista [data-a="qd-mover"]').count(), 0)
         self.arrastar('#qd-meio_baixo .qd-lista[data-qd="placar"] .grip', '#qd-meio_baixo .qd-lista[data-qd="energia"]')
@@ -1601,8 +1603,8 @@ class Tela(unittest.TestCase):
         # só o nome do escolhido, sem a linha de explicação colada
         self.assertEqual(self.pg.locator("#qd-pronto .fl-val").text_content().strip(), "· Meus sensores")
         self.pg.click('#qd-pronto [data-v="luzes"]')
-        self.pg.wait_for_selector('#qd-pronto [data-v="luzes"].on')
-        self.assertEqual(self.pg.locator("#qd-pronto .fl-val").text_content().strip(), "· Luzes acesas")
+        self.pg.wait_for_selector("#qd-pronto.fechado")  # 1.158.0: escolhido, a lista fecha
+        self.assertEqual(self.pg.locator("#qd-pronto .fl-val").inner_text().strip(), "· Luzes acesas")
         self.assertEqual(self.pg.locator("#qd-nome, #qd-busca").count(), 0, "um quadro pronto não tem nome nem sensores para escolher")
         self.pg.evaluate("document.querySelector('#toast').classList.remove('on')")
         self.pg.click('[data-a="qd-salvar"]')
@@ -1869,7 +1871,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click('[data-a="ch-enviar"]')
         self.pg.wait_for_selector(".ch-msg.ia .ch-bolha p")
         self.assertEqual(self.texto(".ch-msg.eu .ch-bolha"), "Quanto gastei?")
-        self.assertEqual(self.pg.inner_html(".ch-msg.ia .ch-bolha"), "<p>Você gastou <b>R$ 123,45</b>, Você.</p><ul><li>Mercado: R$ 100,00</li><li>Farmácia: R$ 23,45</li></ul>",
+        self.assertEqual(self.pg.inner_html(".ch-msg.ia .ch-bolha"), "<p>Você gastou <b>R$&nbsp;123,45</b>, Você.</p><ul><li>Mercado: R$&nbsp;100,00</li><li>Farmácia: R$&nbsp;23,45</li></ul>",  # 1.158.0: o espaço que não quebra
                          "negrito e lista do jeito do WhatsApp")
         self.assertEqual(self.texto(".ch-app"), "GerencIA")
         self.assertEqual(self.pg.input_value("#ch-txt"), "")
@@ -2036,7 +2038,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector('[data-bq-vazio="catalogo"]:not([hidden])')
         self.pg.click('[data-a="busca-limpar"][data-v="catalogo"]')
         self.pg.wait_for_function("document.getElementById('busca-catalogo').value === '' && document.querySelectorAll('.rd-pronta:not([hidden])').length === 2")
-        self.assertTrue(self.pg.locator('[data-a="busca-limpar"][data-v="catalogo"]').is_hidden(), "o X só com algo escrito")
+        self.assertTrue(self.pg.locator('.busca-x[data-v="catalogo"]').is_hidden(), "o X só com algo escrito")
         self.pg.click('[data-a="rd-app-dobra"][data-v="ResolvIA"]')
         self.pg.wait_for_selector('.rd-app:not(.fechado) [data-v="ResolvIA"]')
         self.assertEqual(len(set(self.pg.evaluate("[...document.querySelectorAll('.rd-pronta svg')].map(x => Math.round(x.getBoundingClientRect().left))"))), 1, "as etapas prontas alinhadas")
@@ -2175,7 +2177,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         campo = self.pg.locator("#busca-rondas")
         self.assertEqual((campo.get_attribute("placeholder"), campo.get_attribute("aria-label"), campo.evaluate("i => i.offsetHeight")), ("Procurar", "Procurar ronda", 50), "1.80.0: só Procurar dentro, o nome diz o quê")
         self.assertLess(campo.evaluate("i => i.getBoundingClientRect().top"), self.pg.locator("#ronda-casa").evaluate("c => c.getBoundingClientRect().top"), "o campo no alto da lista")
-        self.assertTrue(self.pg.locator('[data-a="busca-limpar"][data-v="rondas"]').is_hidden(), "sem nada escrito, sem o X")
+        self.assertTrue(self.pg.locator('.busca-x[data-v="rondas"]').is_hidden(), "sem nada escrito, sem o X")
         campo.click()
         self.pg.keyboard.type("MES")
         self.pg.wait_for_function("document.querySelectorAll('.ronda-card:not([hidden])').length === 1")
@@ -2247,7 +2249,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.evaluate("document.activeElement.id"), "busca-conv", "o teclado fica aberto")
         self.assertEqual(self.pg.locator(".conv-todas").count(), 0, "procurando, sem o Apagar todas")
         self.pg.fill("#busca-conv", "nada disso")
-        self.pg.wait_for_selector("text=Nenhuma conversa com isso.")
+        self.pg.wait_for_selector("#conv-corpo >> text=Nada com esse nome. Tente outra palavra.")
         self.pg.click('[data-a="busca-limpar"][data-v="conv"]')
         self.pg.wait_for_function("document.querySelectorAll('.conv-lista .conv').length === 2")
         self.assertEqual(self.erros, [])
@@ -5629,7 +5631,7 @@ def _casa_graficos(self):
     self.assertIn("4 na fila", self.texto("#cg-carga_por_pessoa li:nth-child(3) small"))
     self.assertIn("62% → 70%", self.texto("#cg-o_que_piorou"))
     self.assertEqual(self.pg.get_attribute("#cg-orcamento_realizado .cg-orc li:first-child", "class"), "ruim")
-    self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$ 1.300 de R$ 950")
+    self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$\u00a01.300 de R$\u00a0950")
     self.assertEqual(self.texto("#cg-acaba_14_dias .cg-frase"), "2 coisas acontecem nos próximos 14 dias.")
     self.assertEqual(self.texto("#cg-acaba_14_dias .cg-falta"), "Atualize o InventarIA para ver os números dele.")
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
@@ -5694,7 +5696,7 @@ def _quadros_125(self):
     ids = self.pg.evaluate("[...document.querySelectorAll('.ag-grade > section')].map(c => c.id)")
     self.assertEqual([i for i in ids if i[3:] in novos], [f"ag-{t}" for t in novos])
     for sel, txt in (("#ag-pendencias", "Atrasadas"), ("#ag-puladas", "Regar as plantas"), ("#ag-novidades_jogos", "Temporada 5 começa"),
-                     ("#ag-orcamento", "R$ 1.300 de R$ 950"), ("#ag-acaba", "Caixa negativo"), ("#ag-piorou", "2 → 5"), ("#ag-paradas_mem", "Dias sem escrever")):
+                     ("#ag-orcamento", "R$\u00a01.300 de R$\u00a0950"), ("#ag-acaba", "Caixa negativo"), ("#ag-piorou", "2 → 5"), ("#ag-paradas_mem", "Dias sem escrever")):
         self.assertIn(txt, self.texto(sel), sel)
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     self.pg.screenshot(path=_yt_print("correria-quadros-125.png"), full_page=True)
@@ -5726,7 +5728,7 @@ def _relatorio_casa(self):
     self.assertNotIn("o período e a ronda", self.texto("#app"))
     self.assertEqual(self.texto("#cg-saude_da_casa .cg-nota b"), "62")
     self.assertIn("62% → 70%", self.texto("#cg-o_que_piorou"))
-    self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$ 1.300 de R$ 950")
+    self.assertEqual(self.texto("#cg-orcamento_realizado .cg-orc li:first-child small"), "R$\u00a01.300 de R$\u00a0950")
     ordem = self.pg.evaluate("[...document.querySelectorAll('#rel-resumo, #rel-graficos, #rel-graficos > .card, .rel-marca')].map(e => e.id || e.className)")
     self.assertEqual((ordem[0], ordem[1], ordem[-1]), ("rel-resumo", "rel-graficos", "rel-marca"))
     self.assertEqual(self.pg.locator("#rel-graficos > .ag-casa").count(), 5, "os da casa na grade")
@@ -5762,7 +5764,7 @@ def _quadros_128(self):
     S._agora_cache.update(t=0.0, v=None)
     self.addCleanup(S._agora_cache.update, t=0.0, v=None)
     self.abrir(espera="#ag-feriados")
-    for sel, txt in (("#ag-subiram", "Mercado"), ("#ag-subiram", "+R$ 200,00"), ("#ag-precos", "Arroz 5 kg"), ("#ag-compras_semana", "Mais barato: Mercado Sol"),
+    for sel, txt in (("#ag-subiram", "Mercado"), ("#ag-subiram", "+R$\u00a0200,00"), ("#ag-precos", "Arroz 5 kg"), ("#ag-compras_semana", "Mais barato: Mercado Sol"),
                      ("#ag-compras_semana", "Café em pó"), ("#ag-feriados", "Feriado Exemplo")):
         self.assertIn(txt, self.texto(sel), sel)
     self.assertEqual((self.pg.locator("#ag-precos li.ok").count(), self.pg.locator("#ag-precos li.alerta").count()), (1, 1), "caiu em verde, subiu em vermelho")

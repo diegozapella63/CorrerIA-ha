@@ -338,15 +338,25 @@ class TestQuadro(unittest.TestCase):
             {"nome": "Total de clientes", "valor": "12"}, {"nome": "CPU", "valor": "20%"}, {"nome": "Temperatura da sala", "valor": "23,5 °C"},
             {"nome": "Porta da frente", "valor": Q.estado_txt(ESTADOS[7])}, {"nome": "Caído", "valor": "sem resposta"}, {"nome": "sensor.sumiu", "valor": "não existe mais"}])
 
+    def test_1_158_o_numero_e_a_palavra_de_cada_sensor(self):
+        """1.158.0: o número pequeno não perde o valor (0,04 m³ saía «0 m³» e 0,35 kWh, «0,3 kWh»), o que é em reais sai como no
+        resto do app («R$ 5,79/L», «R$ 1.234,56»), e a porta e o tempo falam em português."""
+        v = lambda st, un="", i="sensor.x", **a: Q.valor({"entity_id": i, "state": st, "attributes": {**({"unit_of_measurement": un} if un else {}), **a}})  # noqa: E731
+        self.assertEqual([v("0.04", "m³"), v("0.35", "kWh"), v("0.5", "kWh"), v("0", "W"), v("0.0", "W"), v("0.00012", "m³"), v("-3.257", "°C")],
+                         ["0,04 m³", "0,35 kWh", "0,5 kWh", "0 W", "0 W", "0,0001 m³", "-3,26 °C"])
+        self.assertEqual([v("23.46", "°C"), v("20", "%"), v("20.5", "%"), v("100", "W"), v("9.999", "kWh"), v("7")], ["23,5 °C", "20%", "20,5%", "100 W", "10 kWh", "7"], "de 10 para cima, uma casa, como antes")
+        self.assertEqual([v("5.79", "R$/L"), v("1234.56", "R$"), v("0.95", "BRL/kWh"), v("-12.5", "BRL")], ["R$ 5,79/L", "R$ 1.234,56", "R$ 0,95/kWh", "-R$ 12,50"])
+        self.assertEqual([v("off", i="binary_sensor.p", device_class="door"), v("partlycloudy", i="weather.casa")], ["fechada", "parcialmente nublado"])
+
     def test_1_59_0_outro_tempo(self):
         """1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): de 5 segundos a 60 minutos, não só os botões."""
         self.assertEqual(Q.conferir({"segundos": 45, "segundos_meio": 3600, "listas": []})["trocas"], dict({b: 60 for b in Q.BLOCOS}, esq_baixo=45, meio_baixo=3600))
         self.assertEqual((Q.limpar({"segundos": 90})["trocas"]["esq_baixo"], Q.limpar({"segundos": 4})["trocas"]["esq_baixo"]), (90, 60))
         self.assertEqual(Q.limpar({"trocas": {"dir_meio": 20, "x": 30}, "segundos": 90})["trocas"], dict({b: 60 for b in Q.BLOCOS}, dir_meio=20, esq_baixo=90))
         self.assertEqual([Q.tempo_txt(v) for v in (45, 120, 90)], ["45 s", "2 min", "1 min 30 s"])
-        self.assertIn("o bloco inferior esquerdo troca a cada 1 min 30 s", Q.mudar({}, {"segundos": 90}, ESTADOS)[1])
+        self.assertIn("o bloco «Inferior esquerdo» troca a cada 1 min 30 s", Q.mudar({}, {"segundos": 90}, ESTADOS)[1])
         q, t = Q.mudar({}, {"segundos": 20, "bloco": "dir_meio"}, ESTADOS)  # 1.76.0: o tempo de um bloco, sem a lista
-        self.assertEqual((q["trocas"]["dir_meio"], t), (20, "Quadro: o bloco meio direito troca a cada 20 s."))
+        self.assertEqual((q["trocas"]["dir_meio"], t), (20, "Quadro: o bloco «Meio direito» troca a cada 20 s."))
 
     def test_o_que_nao_vale(self):
         for q, parte in (("x", "formato"), ({"listas": "x"}, "listas"), ({"segundos": 4, "listas": []}, "de 5 segundos"), ({"segundos": True, "listas": []}, "de 5 segundos"),
@@ -383,14 +393,14 @@ class TestQuadro(unittest.TestCase):
         self.assertEqual(t, "Quadro: lista «Rede» criada; «Rede» com 2 sensores.")
         q, t = Q.mudar(q, {"lista": "rede", "novo_nome": "Internet", "ligada": False, "segundos": 15, "ligado": False}, ESTADOS)
         self.assertEqual((q["ligado"], q["trocas"]["esq_baixo"], q["listas"][-1]["nome"], q["listas"][-1]["ligada"]), (False, 15, "Internet", False))
-        self.assertIn("quadro desligado; o bloco inferior esquerdo troca a cada 15 s; agora se chama «Internet»; «Internet» desligada", t)
+        self.assertIn("quadro desligado; o bloco «Inferior esquerdo» troca a cada 15 s; agora se chama «Internet»; «Internet» desligada", t)
         txt = Q.texto(q, ESTADOS, AREAS)
         self.assertIn("desligado; nove blocos (três colunas, cada uma com o de cima, o do meio e o de baixo)", txt)
         self.assertIn("Inferior esquerdo (esq_baixo, troca a cada 15 s):", txt)
-        self.assertIn("Superior do meio (meio_cima, troca a cada 1 min):\n- Tarefas do dia: a CronologIA desenha, só na Tela cheia", txt)
+        self.assertIn("No alto, no meio (meio_cima, troca a cada 1 min):\n- Tarefas do dia: a CronologIA desenha, só na Tela cheia", txt)
         self.assertIn("- Internet (desligada): Uso do CPU 20%; Total de clientes 12", txt)
         self.assertIn("- Energia agora (pronta, automática: todos os sensores de potência): Agora 1,29 kW", txt)
-        self.assertIn("Inferior do meio (meio_baixo, troca a cada 1 min):\n- Placar: o Placar da CronologIA", txt)
+        self.assertIn("Embaixo, no meio (meio_baixo, troca a cada 1 min):\n- Placar: o Placar da CronologIA", txt)
         self.assertIn("a cada 2 min", Q.texto({"segundos": 120}, [], {}))
         self.assertIn("nada para mostrar agora", Q.texto(None, [], {}))
         q, t = Q.mudar(q, {"lista": "energia", "ligada": False}, ESTADOS)
@@ -494,12 +504,12 @@ class TestEnergia150(unittest.TestCase):
         q, t = Q.mudar(None, {"lista": "Energia agora", "sensores": ["Casa toda", "sensor.chuveiro"], "bloco": "meio", "segundos_meio": 30}, est)
         e = next(l for l in q["listas"] if l["id"] == "energia")
         self.assertEqual((e["sensores"], e["bloco"], q["trocas"]["meio_baixo"]), ([{"id": "sensor.casa_toda"}, {"id": "sensor.chuveiro"}], "meio_baixo", 30))
-        self.assertEqual(t, "Quadro: o bloco inferior do meio troca a cada 30 s; «Energia agora» com 2 sensores; «Energia agora» no bloco inferior do meio.")
+        self.assertEqual(t, "Quadro: o bloco «Embaixo, no meio» troca a cada 30 s; «Energia agora» com 2 sensores; «Energia agora» no bloco «Embaixo, no meio».")
         q, t = Q.mudar(q, {"lista": "energia", "automatico": True, "bloco": "esquerda"}, est)
         e = next(l for l in q["listas"] if l["id"] == "energia")
         self.assertEqual((e["sensores"], e["bloco"]), ([], "esq_baixo"))
         self.assertIn("com todos os sensores de potência", t)
-        self.assertIn("no bloco inferior esquerdo", t)
+        self.assertIn("no bloco «Inferior esquerdo»", t)
         q, t = Q.mudar(q, {"lista": "Placar", "bloco": "dir_meio"}, est)
         self.assertEqual(next(l for l in q["listas"] if l["id"] == "placar")["bloco"], "dir_meio")
         q, _ = Q.mudar(q, {"lista": "Rede", "sensores": ["sensor.cpu"]}, est)
@@ -1083,7 +1093,7 @@ class TestBlocos176(unittest.TestCase):
 
     def test_um_fixo_muda_de_bloco_e_vai_como_fixo(self):
         q, t = Q.mudar(None, {"lista": "Tarefas do dia", "bloco": "dir_meio"}, ESTADOS)
-        self.assertEqual(t, "Quadro: «Tarefas do dia» no bloco meio direito.")
+        self.assertEqual(t, "Quadro: «Tarefas do dia» no bloco «Meio direito».")
         self.assertIn({"id": "tarefasdia", "titulo": "Tarefas do dia", "bloco": "dir_meio", "fixo": "tarefasdia"}, Q.paginas(q, ESTADOS, AREAS))
         with self.assertRaises(ValueError) as cm:
             Q.mudar(None, {"lista": "Depois", "sensores": ["sensor.cpu"]}, ESTADOS)
@@ -1116,7 +1126,7 @@ class TestAgora184(unittest.TestCase):
 
     def test_pela_ia(self):
         q, t = Q.mudar(None, {"lista": "Acontecendo agora", "ligada": True, "bloco": "meio_cima"}, ESTADOS)
-        self.assertEqual(t, "Quadro: «Acontecendo agora» no bloco superior do meio; «Acontecendo agora» ligada.")
+        self.assertEqual(t, "Quadro: «Acontecendo agora» no bloco «No alto, no meio»; «Acontecendo agora» ligada.")
         self.assertIn({"id": "agora", "titulo": "Acontecendo agora", "bloco": "meio_cima", "fixo": "agora"}, Q.paginas(q, ESTADOS, AREAS))
         for args, parte in (({"lista": "agora", "sensores": ["sensor.cpu"]}, "não tem sensores"), ({"lista": "agora", "estilo": "cartoes"}, "tem o desenho dele"),
                             ({"lista": "Acontecendo agora", "apagar": True}, "não se apaga"), ({"lista": "agora", "novo_nome": "Agora"}, "não muda de nome")):
@@ -1126,7 +1136,7 @@ class TestAgora184(unittest.TestCase):
         txt = Q.texto(None, ESTADOS, AREAS)
         self.assertIn("Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são da CronologIA", txt)
         self.assertIn("com o Acontecendo agora num bloco, o A seguir fica sem ele", txt)
-        self.assertIn("Meio do meio (meio_meio, troca a cada 1 min):\n- Acontecendo agora (desligada): a CronologIA desenha, só na Tela cheia e só com algo acontecendo", txt)
+        self.assertIn("Centro (meio_meio, troca a cada 1 min):\n- Acontecendo agora (desligada): a CronologIA desenha, só na Tela cheia e só com algo acontecendo", txt)
 
 
 class TestQuadros177(unittest.TestCase):

@@ -185,6 +185,11 @@
     if (!r.ok || !j) throw caiu(SEM_RESPOSTA);
     return j;
   }
+  /* 1.158.0: um valor não se parte em duas linhas: depois do R$ e do US$, o espaço que não quebra. O que chega pronto dos
+     apps e do servidor só para mostrar passa pelo paraVer */
+  const junto = t => String(t).replace(/(R\$|US\$) (?=[\d−-])/g, '$1\u00a0');
+  const paraVer = j => JSON.parse(junto(JSON.stringify(j)));
+  const usd = n => junto(n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ','));
   /* 1.158.0: o que não carregou. A tela diz o porquê, com o Tentar de novo embaixo; quando a conexão volta, tudo o que faltou
      por ela é lido sozinho (o religar, na próxima leitura do estado que dá certo) */
   const FALTOU = {};  // {o que: o erro}
@@ -303,12 +308,16 @@
   // 1.66.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo
   // 1.80.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
   // dentro do campo, só «Procurar»; o ph é o nome para o leitor de tela («Procurar etapa»)
-  const campoBusca = (k, ph, vazio = 'Nada encontrado.', lado = '') => {
+  // 1.158.0 (igual nos 8 apps): sem nada com o que se procura, a mesma frase em toda tela e o Limpar embaixo
+  const NADA_ACHADO = 'Nada com esse nome. Tente outra palavra.';
+  const limparBusca = k => `<button type="button" class="btn out" data-a="busca-limpar" data-v="${k}">${ic('x', 'ic-s')}Limpar</button>`;
+  const nadaAchado = k => `<p class="lead">${NADA_ACHADO}</p>${limparBusca(k)}`;
+  const campoBusca = (k, ph, lado = '') => {
     const campo = `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('busca', 'ic-s')}</span>
       <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="Procurar" aria-label="${ph}" value="${esc(buscaTxt(k))}">
       <button type="button" class="busca-x" data-a="busca-limpar" data-v="${k}" aria-label="Limpar a busca"${buscaTxt(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
     return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
-    <p class="vazio" data-bq-vazio="${k}" hidden>${vazio}</p>`;
+    <div class="bq-vazio" data-bq-vazio="${k}" hidden>${nadaAchado(k)}</div>`;
   };
   const bqAttr = (k, ...txt) => ` data-bq="${k}" data-bt="${esc(semAcento(txt.join(' ')))}"`;
   function aplicarBuscas() {
@@ -732,7 +741,7 @@
     // 0.15.0: o estado do WhatsApp só na aba dele (o MCP funciona sem o WhatsApp)
     return `${topoTela('Configurações', 'Mais')}
       ${pendentes(e)}
-      ${campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', dobrarTudoB('.card > .rot').replace('<button ', '<button data-todas '))}
+      ${campoBusca('config', 'Procurar', dobrarTudoB('.card > .rot').replace('<button ', '<button data-todas '))}
       ${busca ? '' : `<div class="abas-wrap"><nav class="abas" role="tablist" aria-label="Configurações">${abasDe(e).map(([k, n, i]) => `<button role="tab" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</nav>
         <span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`}
       <div class="cfg-grade">${corpo}</div>`;
@@ -773,7 +782,7 @@
     if (!forcar && S.rel.qs === qs && (S.rel.dados || S.rel.lendo)) return;
     S.rel.qs = qs; S.rel.lendo = true; veio('relatorio');
     if (S.tela === 'relatorio') render();
-    api.relatorio(qs).then(r => { if (S.rel.qs === qs) { S.rel.dados = r; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } })
+    api.relatorio(qs).then(r => { if (S.rel.qs === qs) { S.rel.dados = paraVer(r); S.rel.lendo = false; if (S.tela === 'relatorio') render(); } })
       .catch(err => { if (S.rel.qs === qs) { FALTOU.relatorio = err; S.rel.lendo = false; if (S.tela === 'relatorio') render(); } });
   }
   /* 1.127.0 (o dono, à análise das IAs: «pode fazer o 1, 2, 3, 4, 5, 6»): os gráficos da casa também no Relatório (e no PDF),
@@ -846,7 +855,7 @@
     if (agoraLendo) return;
     agoraLendo = true; agTentou = Date.now();
     pedir('agora' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' })
-      .then(r => { S.ag = r; S.agEm = Date.now(); veio('agora'); })
+      .then(r => { S.ag = paraVer(r); S.agEm = Date.now(); veio('agora'); })
       .catch(err => { if (S.ag && !FALTOU.agora) toast(err.message); FALTOU.agora = err; })  // 1.158.0: com os de antes na tela, avisa uma vez
       .finally(() => { agoraLendo = false; if (naAgora()) render(); });
   }
@@ -978,15 +987,17 @@
     sem_sinal: 'unlink', atualizar: 'refresh', combustivel: 'fuel', dinheiro: 'wallet', entrada: 'entra', saida: 'sai', energia: 'zap', sensor: 'gauge', voo: 'plane' };
   function cartoesQd(p) {
     const destaque = p.linhas.filter(l => l.destaque), resto = p.linhas.filter(l => !l.destaque);
+    const letras = v => v.length + (v.match(/[mw%]/gi) || []).length / 2; // as largas (o W, o m e o %) contam por uma e meia
+    const curto = l => String(l.valor || '').length <= (/^-?R\$/.test(l.valor) ? 13 : 10), grandeDe = l => String((l.cartao || {}).grande || (curto(l) ? l.valor || '' : ''));
     const um = l => {
-      const c = l.cartao || {}, k = CARTAO_IC[c.ic] ? c.ic : p.ic, curto = String(l.valor || '').length <= 10;
-      const grande = c.grande || (curto ? l.valor : ''), pequeno = c.pequeno || (curto ? '' : l.valor);
+      const c = l.cartao || {}, k = CARTAO_IC[c.ic] ? c.ic : p.ic;
+      const grande = grandeDe(l), pequeno = c.pequeno || (curto(l) ? '' : l.valor);
       return `<div class="qd-card${l.tom ? ` ${l.tom}` : ''}${k ? ` ic-${k}` : ''}"><span class="qd-c-ic" aria-hidden="true">${ic(CARTAO_IC[k] || 'gauge')}</span>
         <span class="qd-c-n">${esc(l.nome)}</span>${grande ? `<b class="qd-c-g">${esc(grande)}</b>` : ''}${c.titulo ? `<span class="qd-c-t">${esc(c.titulo)}</span>` : ''}
         ${pequeno ? `<span class="qd-c-p">${esc(pequeno)}</span>` : ''}</div>`;
     };
     return `${destaque.map(l => `<p class="qd-c-resumo"><span>${esc(l.nome)}</span><b>${esc(l.valor)}</b></p>`).join('')}
-      <div class="qd-cards" style="--c:${p.colunas || 2}">${resto.map(um).join('')}</div>`;
+      <div class="qd-cards" style="--c:${p.colunas || 2};--n:${Math.max(4, ...resto.map(l => letras(grandeDe(l))))}">${resto.map(um).join('')}</div>`;
   }
   /* 1.97.0 (o dono, aos desenhos de cada quadro: "Pode fazer de todos ficou excelente"): o desenho próprio de cada quadro
      pronto (estilo proprio; o servidor diz qual, vis). numeros: cada valor grande num quadrinho; barras: quanto cada um; estado:
@@ -1095,7 +1106,7 @@
     if (casaLendo) return;
     casaLendo = true;
     pedir('casa/graficos' + (novo ? '?novo=1' : ''), { cache: 'no-store', priority: 'low' })
-      .then(r => { S.casaG = r.graficos || []; S.casaEm = Date.now(); veio('casa'); })
+      .then(r => { S.casaG = paraVer(r.graficos || []); S.casaEm = Date.now(); veio('casa'); })
       .catch(err => { S.casaG = S.casaG || []; S.casaEm = Date.now(); FALTOU.casa = err; })
       .finally(() => { casaLendo = false; if (naAgora() || S.tela === 'relatorio') render(); });
   }
@@ -1129,7 +1140,6 @@
      (quem gasta), os tokens por tipo (o que gasta), o Claude e o Gemini e o custo por dia (hoje na cor do app). Tudo nas
      cores do app; os nomes são os do Agrupar por do Uso da IA (grupoUso). */
   function cardUsoIAG(c) {
-    const usd = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
     const milT = n => n >= 1e6 ? `${String(Math.round(n / 1e5) / 10).replace('.', ',')} mi` : n >= 1000 ? `${String(Math.round(n / 100) / 10).replace('.', ',')} mil` : String(Math.round(n || 0));
     const tok = t => (t.entrada || 0) + (t.cache_lida || 0) + (t.cache_gravada || 0) + (t.saida || 0);
     const soma = (por, val) => {
@@ -1347,7 +1357,7 @@
     // (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir")
     const cabJ = (icone, titulo, dobrar = '') => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2>${dobrar.replace('class="dobrar-tudo"', 'class="dobrar-tudo dt-cab"')}<button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
     if (S.tela === 'ronda-editor' && S.ed) return { larga: true, titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda', dobrarTudoB('.rot, .rd-app-h, .dobra-campo', '#janela .janela')) + telaEditor(true) };
-    if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', dobrarTudoB('.rot, .dobra-campo', '#janela .janela')) + editorQuadro(e) };
+    if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', dobrarTudoB('.rot, .rd-app-h, .dobra-campo', '#janela .janela')) + editorQuadro(e) };
     if (S.janela === 'gr-ordem') {  // 1.140.0: a Ordem dos cartões dos Gráficos
       const rows = S.ag ? cartoesGraficos(e, S.ag) : [], G = e.graficos || { ordem: [] };
       return { titulo: 'Ordem dos cartões', html: cabJ('grip-vertical', 'Ordem dos cartões') + `<p class="lead gr-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p>
@@ -1474,8 +1484,9 @@
     return { id: a.id, a: a.dataset && a.dataset.a, v: a.dataset && a.dataset.v, i: [...caixa.querySelectorAll(FOCO_SEL)].indexOf(a), janela: a.classList.contains('janela') };
   }
   function voltarFoco(caixa, f) {
-    const sel = f.janela ? '.janela' : f.id ? '#' + CSS.escape(f.id) : f.a ? `[data-a="${CSS.escape(f.a)}"]${f.v != null ? `[data-v="${CSS.escape(f.v)}"]` : ''}` : '';
-    const el = (sel && caixa.querySelector(sel)) || (f.i >= 0 ? caixa.querySelectorAll(FOCO_SEL)[f.i] : null);
+    const sel = f.janela ? '.janela' : f.id ? '#' + CSS.escape(f.id) : f.a ? `[data-a="${CSS.escape(f.a)}"]${f.v != null ? `[data-v="${CSS.escape(f.v)}"]` : ':not([data-v])'}` : '';
+    // 1.158.0: o que está à vista (com a lista do Novo quadro fechada, o Ver prévia perdia o foco para um olho escondido)
+    const el = (sel && [...caixa.querySelectorAll(sel)].find(x => x.getClientRects().length)) || (f.i >= 0 ? caixa.querySelectorAll(FOCO_SEL)[f.i] : null);
     if (el && el !== document.activeElement) el.focus({ preventScroll: true });
   }
   /* 1.56.0 (o dono: "faltando opção de retrair nos sensores ali, não colocamos o retrair como padrão?"): na janela, cada campo
@@ -1497,6 +1508,8 @@
   }
   function dobrarCampos(raiz) {
     const F = camposFechados();
+    // 1.158.0: O que mostrar, do Novo quadro, abre em todo quadro novo e fecha com o escolhido (não fica guardado no aparelho)
+    if (S.qd && !S.qd.lista) F.add('#qd-pronto'); else F.delete('#qd-pronto');
     raiz.querySelectorAll('.janela .campo, .qd-ver-caixa .campo').forEach(c => {
       const r = c.firstElementChild;
       if (!r || !r.matches('label, b') || !c.children[1] || c.closest('li') || c.querySelector('#qd-nome, #rd-nome')) return;
@@ -1513,6 +1526,7 @@
   }
   function dobrarCampo(r) {
     const F = camposFechados(), k = r.dataset.campo;
+    if (k === '#qd-pronto') { S.qd.lista = !S.qd.lista; render(); return; }
     if (F.has(k)) F.delete(k); else F.add(k);
     guardar('correria-campos', JSON.stringify([...F]));
     render();
@@ -1589,10 +1603,9 @@
   // o custo estimado das chamadas diretas (os tokens de verdade, pelos preços da tabela do app)
   function custoUso(c, mil) {
     if (!c || !(c.tipos || []).length) return '';
-    const usd = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
     // 1.137.1 (o dono, com o print do Uso da IA: "organizar isso aqui, olha a zona"): um título, os três quadros como os de
     // cima e a lista do mês em linhas, no lugar da frase comprida e das etiquetas coladas nela
-    const tile = (k, n) => `<div class="uso-t din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? '<b>US$ 0</b><span class="s">menos de 1 centavo</span>' : `<b>${usd(n)}</b>`}</div>`;
+    const tile = (k, n) => `<div class="uso-t din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? `<b>${junto('US$ 0')}</b><span class="s">menos de 1 centavo</span>` : `<b>${usd(n)}</b>`}</div>`;
     // 1.151.0 (o dono, com o print: "é o total de tokens agrupados isso?"): cada linha é o mês inteiro daquele tipo; com
     // quantos pedidos ele somou. Sem a frase «A lista é deste mês…» embaixo (o dono: "pode tirar fora esse comentário")
     const pedidos = t => t.chamadas ? ` · ${t.chamadas} ${t.chamadas === 1 ? 'pedido' : 'pedidos'}` : '';
@@ -1753,7 +1766,7 @@
         <div class="campo">${rotulo('lembrar-texto', 'nova', 'O que lembrar')}
           <textarea id="lembrar-texto" class="inp" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></div>
         <div class="dados-acoes mem-acoes"><button class="btn nova" data-a="lembrar-nova">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
-        ${FALTOU.memoria && !(L || []).length ? deNovo('memoria') : ''}${L && L.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
+        ${FALTOU.memoria && !(L || []).length ? deNovo('memoria') : ''}${L && L.length > 1 ? campoBusca('mem', 'Procurar na memória') : ''}
         ${L && L.length ? `<ul class="lembrancas">${L.map(x => `<li${bqAttr('mem', x.texto, x.app || '', x.quem || '')}><span>${esc(x.texto)}<small>${esc([dataCurta(x.em), x.app, x.quem].filter(Boolean).join(' · '))}</small></span>
           <button class="bt-icone" data-a="lembrar-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>` : ''}</section>`;
   }
@@ -1817,7 +1830,7 @@
     const appsF = rdAppsFechados();
     const catalogo = Object.keys(porApp).length ? Object.keys(porApp).map(app => `<div class="rd-app${appsF.has(app) ? ' fechado' : ''}" data-bq-grupo="catalogo">
         <button type="button" class="rd-app-h" data-a="rd-app-dobra" tabindex="-1" data-v="${esc(app)}" aria-expanded="${!appsF.has(app)}"><span class="rd-app-ic">${ic('plug', 'ic-s')}</span><b>${esc(app)}</b><small>${porApp[app].length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
-        <div class="rd-app-lista sub-op"><div class="sub-box rd-lista">${porApp[app].map(c => (on => `<button class="btn out rd-pronta${on ? ' na-ronda' : ''}" data-a="rd-add" data-v="${esc(c.de)}" aria-pressed="${on}"${bqAttr('catalogo', app, c.grupo, c.titulo, c.pergunta)}>${ic(on ? 'check' : 'plus', 'ic-s')}<span>${esc(c.grupo)}: ${esc(c.titulo)}<small>${esc(c.pergunta)}</small></span></button>`)(ed.etapas.some(x => x.de === c.de))).join('')}</div></div></div>`).join('') : '<p class="vazio">Nenhum app ligado.</p>';
+        <div class="rd-app-lista sub-op"><div class="sub-box rd-lista">${porApp[app].map(c => (on => `<button class="btn out rd-pronta${on ? ' na-ronda' : ''}" data-resultado data-a="rd-add" data-v="${esc(c.de)}" aria-pressed="${on}"${bqAttr('catalogo', app, c.grupo, c.titulo, c.pergunta)}>${ic(on ? 'check' : 'plus', 'ic-s')}<span>${esc(c.grupo)}: ${esc(c.titulo)}<small>${esc(c.pergunta)}</small></span></button>`)(ed.etapas.some(x => x.de === c.de))).join('')}</div></div></div>`).join('') : '<p class="vazio">Nenhum app ligado.</p>';
     // 1.61.0 (o dono: "etapas livres também deve ficar retraível igual o CorrerIA ali em cima"): um grupo como os dos apps
     const LIVRE = ' livre', livreF = appsF.has(LIVRE);
     const livre = av ? `<div class="rd-app rd-livre${livreF ? ' fechado' : ''}">
@@ -1837,10 +1850,10 @@
         <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>A ronda passa cômodo por cômodo: você escolhe qual ao começar.</span></div>
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
       <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`)}
-        ${n > 1 ? campoBusca('etapas', 'Procurar etapa', 'Nenhuma etapa com esse nome.') : ''}
+        ${n > 1 ? campoBusca('etapas', 'Procurar etapa') : ''}
         <ul class="rd-etapas">${etapas || '<li class="vazio">Nenhuma etapa.</li>'}</ul>
         ${ed.add ? '' : `<div class="dados-acoes"><button class="btn nova" data-a="rd-abrir-add">${ic('plus', 'ic-s')}Adicionar etapa</button></div>`}</section>
-      ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', 'Nenhuma etapa com esse nome.', dobrarTudoB('.rd-app-h', '#rd-catalogo')) : ''}${catalogo}${livre}</section>` : ''}
+      ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', dobrarTudoB('.rd-app-h', '#rd-catalogo')) : ''}<div data-resultados>${catalogo}${livre}</div></section>` : ''}
       <div class="rd-acoes" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps
   }
   function telaRondas(e) {
@@ -1866,7 +1879,7 @@
       : L.map(r => `<section class="card ronda-card" id="ronda-${esc(r.id)}"${bqAttr('rondas', r.nome, r.resumo || '', r.etapas.map(x => `${x.grupo} ${x.titulo || ''}`).join(' '))}>${cab('ronda', esc(r.nome))}
           ${r.resumo ? `<p class="lead">${esc(r.resumo)}</p>` : ''}
           <p class="ronda-grupos">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
-          <div class="dados-acoes"><button class="btn out" data-a="rd-editar" data-v="${esc(r.id)}">${ic('nova', 'ic-s')}Editar</button></div>
+          <div class="dados-acoes"><button class="btn out" data-resultado data-a="rd-editar" data-v="${esc(r.id)}">${ic('nova', 'ic-s')}Editar</button></div>
           ${r.livre ? '' : aviso(r)}</section>`).join('');
     // 1.30.0: criar uma ronda (o modo avançado foi para Configurações › Opções, 1.36.0)
     // 1.61.1 (o dono: "gostei do padrão do ResolvIA, considera ele como o padrão"): a Nova ronda no fim da lista, com contorno
@@ -1875,8 +1888,8 @@
     const suas = (!L || L.length) && comAddAqui(e) ? '' : `<div class="dados-acoes nova-fim" id="ronda-suas"><button class="btn nova" data-a="rd-editar" data-v="">${ic('plus', 'ic-s')}Nova ronda</button></div>`;
     // 1.60.0 (o dono: "busca rápida de uma ronda"): o campo no alto filtra os cartões pelo nome, o objetivo e as etapas
     return `${topoTela('Rondas', 'Mais')}
-      ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', 'Nenhuma ronda com esse nome.', dobrarTudoB('.card > .rot')) : dobrarTudoBt('.card > .rot')}
-      ${L && L.length ? `<div class="ronda-cols">${cartoes}</div>` : cartoes}
+      ${L && L.length > 1 ? campoBusca('rondas', 'Procurar ronda', dobrarTudoB('.card > .rot')) : dobrarTudoBt('.card > .rot')}
+      ${L && L.length ? `<div class="ronda-cols" data-resultados>${cartoes}</div>` : cartoes}
       ${suas}`;
   }
   // 1.36.0 (o dono: "aviso e última ronda deve ficar em configurações, na parte de opções"; "e a opção de modo avançado
@@ -2051,7 +2064,7 @@
     // linha fina do alto
     const nQd = (e.quadro && e.quadro.disponivel && e.quadro.listas.length) || 0;
     return `${topoTela('Quadros', 'Mais')}
-      ${nQd > 1 ? campoBusca('quadros', 'Procurar quadro', 'Nenhum quadro com esse nome.', dobrarTudoB('.card > .rot', '#quadro-listas')) : dobrarTudoBt('.card > .rot', '#quadro-listas')}
+      ${nQd > 1 ? campoBusca('quadros', 'Procurar quadro', dobrarTudoB('.card > .rot', '#quadro-listas')) : dobrarTudoBt('.card > .rot', '#quadro-listas')}
       ${blocoQuadro(e)}`;
   }
   /* 1.47.0 (o dono: "criar dinamicamente sensores que eu quero que apareçam"; "criar dinamicamente novas listas para alterar a
@@ -2066,10 +2079,13 @@
   // 1.76.0 (o dono: "quero que tudo da parte de tela cheia vire blocos… bloco inferior esquerdo, bloco superior esquerdo e por aí
   // vai"; "e também vamos ter bloco do meio esquerdo… e bloco do meio da direita"): três colunas, cada uma com o bloco de cima,
   // o do meio e o de baixo (quadro.BLOCOS); cada um com o seu tempo (Q.tempos)
+  // 1.158.0: os da coluna do meio com nomes mais claros (eram «Superior do meio», «Meio do meio» e «Inferior do meio»)
   const BLOCOS_Q = [['esq_cima', 'Superior esquerdo'], ['esq_meio', 'Meio esquerdo'], ['esq_baixo', 'Inferior esquerdo'],
-    ['meio_cima', 'Superior do meio'], ['meio_meio', 'Meio do meio'], ['meio_baixo', 'Inferior do meio'],
+    ['meio_cima', 'No alto, no meio'], ['meio_meio', 'Centro'], ['meio_baixo', 'Embaixo, no meio'],
     ['dir_cima', 'Superior direito'], ['dir_meio', 'Meio direito'], ['dir_baixo', 'Inferior direito']];
   const BLOCOS_IDS = BLOCOS_Q.map(b => b[0]);
+  // 1.158.0: o ícone de cada bloco marca o lugar dele na Tela cheia (lugar_esq_cima…)
+  BLOCOS_IDS.forEach((b, i) => { IC['lugar_' + b] = `<rect width="18" height="18" x="3" y="3" rx="2"/><rect width="5" height="5" x="${[5, 9.5, 14][Math.floor(i / 3)]}" y="${[5, 9.5, 14][i % 3]}" rx="1" fill="currentColor" stroke="none"/>`; });
   const BLOCO_ANTIGO = { esquerda: 'esq_baixo', meio: 'meio_baixo', direita: 'dir_baixo' };
   const blocoDe = b => (BLOCOS_IDS.includes(b) ? b : BLOCO_ANTIGO[b] || 'esq_baixo');
   // 1.68.0 (o dono: "analisar nossos apps e deixar mais opções prontas para adicionar nos quadros"): os quadros prontos
@@ -2133,7 +2149,7 @@
     // 1.52.0: o Tempo só tem o que editar com os blocos (em qual fica): sem eles, a linha não abre; 1.76.0: o Placar tem o tamanho
     const abre = blocos || (l.pronta !== 'tempo' && !FIXOS_CR.includes(l.pronta));
     const nome = `${tituloLinha(icLista(l), esc(l.nome))}<span${porque ? ' class="qd-porque"' : ''}>${sub}</span>`;
-    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}"${bqAttr('quadros', l.nome, sub)}>${abre ? `<button class="qd-abre" data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
+    return `<div class="linha-sw qd-lista" data-qd="${esc(l.id)}" data-ordem="${ordem}"${bqAttr('quadros', l.nome, sub)}>${abre ? `<button class="qd-abre" data-resultado data-a="qd-editar" data-v="${esc(l.id)}" aria-label="Editar ${esc(l.nome)}">${nome}</button>` : `<div class="qd-abre">${nome}</div>`}
         ${blocos ? alca('qd', l.nome) : ''}${/* 1.140.0: sem os blocos, a ordem fica na Ordem dos cartões dos Gráficos */ ''}
         <span class="abre-sep${abre ? '' : ' oculto'}" aria-hidden="true"></span>
         <button class="sw${l.ligada ? ' on' : ''}" data-a="qd-lista" data-v="${esc(l.id)}" role="switch" aria-checked="${!!l.ligada}" aria-label="Mostrar ${esc(l.nome)}"></button></div>`;
@@ -2149,20 +2165,21 @@
       // bloco como os grupos da família, o ícone num quadrado, o nome, quantos aparecem e de quanto em quanto troca; fecha pelo
       // título, e o aparelho lembra
       // 1.113.0: o bloco é um cartão (o cab, a chave de sempre no aparelho), com quantos aparecem e o tempo embaixo do título
-      const k = 'qd-bloco-' + b, vis = ls.filter(l => l.ligada).length;
+      const k = 'qd-bloco-' + b, vis = ls.filter(l => l.ligada && !porqueLista(l)).length;
       // 1.59.0 (o dono: "ali no tempo ter botão de colocar outro tempo"): o Outro, aberto quando o tempo não é um dos botões
       const outro = !!(S.qdOutro || {})[b] || !Q.tempos.includes(seg);
-      return `<section class="card qd-bloco" id="qd-${b}" data-bq-grupo="quadros">${cab('colunas', nome, '', k)}
-        <p class="lead qd-vis">${vis} de ${ls.length} à vista · ${tempoTxt(seg)}</p>
-        ${`<div class="qd-bloco-corpo"><div class="campo">${tituloLinha('clock', 'Trocar a cada')}
+      // 1.158.0: o tempo só com dois quadros ou mais à vista (com um só, nada troca); sem nenhum, só a frase
+      return `<section class="card qd-bloco" id="qd-${b}" data-bq-grupo="quadros">${cab('lugar_' + b, nome, '', k)}
+        ${ls.length ? `<p class="lead qd-vis">${vis} de ${ls.length} à vista${vis > 1 ? ` · ${tempoTxt(seg)}` : ''}</p>` : ''}
+        ${`<div class="qd-bloco-corpo">${vis > 1 ? `<div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${!outro && seg === t}" class="chip${!outro && seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}
             <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
           ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="4" autocomplete="off" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
-            <button class="btn pri" data-a="qd-tempo-salvar" data-b="${b}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">Em segundos, de 5 a 3600.</span>` : ''}</div>
-        ${ls.map(l => linhaQuadro(l, n, Q.listas.indexOf(l), true)).join('') || '<p class="vazio">Nenhum quadro neste bloco.</p>'}</div>`}</section>`;
+            <button class="btn pri" data-a="qd-tempo-salvar" data-b="${b}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">Em segundos, de 5 a 3600.</span>` : ''}</div>` : ''}
+        ${ls.map(l => linhaQuadro(l, n, Q.listas.indexOf(l), true)).join('') || '<p class="vazio">Nenhum quadro aqui.</p>'}</div>`}</section>`;
     };
     // sem os blocos (a Tela cheia ou o Quadro no painel desligados), um cartão só: os quadros dos Gráficos
-    return `<div id="quadro-listas" class="${blocos ? 'qd-blocos' : 'qd-um'}">
+    return `<div id="quadro-listas" class="${blocos ? 'qd-blocos' : 'qd-um'}" data-resultados>
         ${blocos ? BLOCOS_Q.map(bloco).join('') : `<section class="card" id="quadro">${cab('chart', 'Nos Gráficos', '', 'qd-graficos')}<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div></section>`}
           ${/* 1.109.0 (o dono: "o botão novo quadro, deve sumir lá de baixo e o adicionar deve abrir ela"): com o Adicionar do
               alto à vista, só sem nenhum quadro */ ''}${Q.listas.length < Q.max_listas && (!Q.listas.length || !comAddAqui(e)) ? `<div class="dados-acoes nova-fim"><button class="btn nova" data-a="qd-nova">${ic('plus', 'ic-s')}Novo quadro</button></div>` : ''}</div>`;
@@ -2194,7 +2211,7 @@
     clearTimeout(previaEspera);
     previaEspera = setTimeout(async () => {
       let r;
-      try { r = await api.post('quadro/previa', { lista }); } catch (err) { r = { erro: err.message }; }
+      try { r = paraVer(await api.post('quadro/previa', { lista })); } catch (err) { r = { erro: err.message }; }
       if (!S.qdPrev || S.qdPrev.de !== S.qd || S.qdPrev.sig !== sig) return;  // mudou de novo (ou fechou): vale o pedido seguinte
       // 1.89.0: exemplo, a página montada com a casa inventada (nada na casa para esse quadro ainda)
       S.qdPrev = { de: qd, sig, pagina: r.pagina || null, exemplo: !!r.exemplo, vazio: r.vazio || '', erro: r.erro || '' };
@@ -2256,6 +2273,26 @@
           <div class="chips-tempo" role="radiogroup" aria-label="Tamanho">${[['conforto', 'Confortável', 'list-checks'], ['compacto', 'Compacto', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${(qd.tamanho || 'conforto') === v}" class="chip${(qd.tamanho || 'conforto') === v ? ' on' : ''}" data-a="qd-tamanho" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
           <span class="dica">O compacto cabe num quadro menor.</span></div>` : ''}`;
   }
+  /* 1.158.0: em O que mostrar, os quadros prontos em grupos, pelo app de onde vêm (sem app, os da casa), que fecham pelo nome
+     como os do Adicionar etapa, com a busca no alto. Escolhido um, a lista fecha (S.qd.lista) e o resto da janela aparece; o
+     olho escolhe e deixa a lista aberta. */
+  const GRUPOS_QD = [['Casa', 'casa'], ['Agenda', 'calendar-days'], ['Dinheiro', 'wallet'], ['Compras', 'cart'], ['Lazer', 'clapperboard']];
+  const GRUPO_DO_APP = { cronologia: 'Agenda', resolvia: 'Agenda', memoria: 'Agenda', gerencia: 'Dinheiro', economia: 'Compras', inventario: 'Compras', odisseia: 'Lazer' };
+  function escolhaQuadro(qd, livres) {
+    const F = rdAppsFechados(), pode = m => m.disponivel !== false;
+    const op = (v, icone, nome, sub, ok, busca) => `<div class="qd-pr-op"${busca}><button role="radio" aria-checked="${(qd.pronta || '') === v}" class="btn out rd-pronta${(qd.pronta || '') === v ? ' on' : ''}" data-resultado data-a="qd-modelo" data-v="${esc(v)}"${ok ? '' : ' disabled'}>${ic(icone, 'ic-s')}<span>${esc(nome)}<small>${esc(sub)}</small></span></button>${ok ? olhoQd(v, nome) : ''}</div>`;
+    const grupo = ([g, icone]) => {
+      const ms = livres.filter(m => (GRUPO_DO_APP[m.app] || 'Casa') === g), k = 'qd:' + g, fechado = F.has(k);
+      return !ms.length ? '' : `<div class="rd-app${fechado ? ' fechado' : ''}" data-bq-grupo="modelos">
+          <button type="button" class="rd-app-h" data-a="rd-app-dobra" tabindex="-1" data-v="${k}" aria-expanded="${!fechado}"><span class="rd-app-ic">${ic(icone, 'ic-s')}</span><b>${g}</b><small>${ms.length}</small><span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></button>
+          <div class="rd-app-lista qd-prontos">${[...ms.filter(pode), ...ms.filter(m => !pode(m))].map(m => op(m.tipo, IC_MODELO[m.tipo] || 'gauge', m.nome, pode(m) ? m.sub : m.porque || 'Ligue a opção CorrerIA no app.', pode(m), bqAttr('modelos', g, m.nome, m.sub))).join('')}</div></div>`;
+    };
+    return `<div class="campo" id="qd-pronto">${tituloLinha('sparkles', 'O que mostrar')}
+        ${campoBusca('modelos', 'Procurar quadro pronto', dobrarTudoB('.rd-app-h', '#qd-pronto'))}
+        <div class="qd-escolha" role="radiogroup" aria-label="O que mostrar" data-resultados>
+          <div class="qd-prontos">${op('', 'gauge', 'Meus sensores', 'Os sensores que você escolher.', true, bqAttr('modelos', 'Meus sensores', 'Os sensores que você escolher.'))}</div>
+          ${GRUPOS_QD.map(grupo).join('')}</div></div>`;
+  }
   // 1.54.0: o editor de uma lista do Quadro, na janela
   function editorQuadro(e) {
     const Q = e.quadro, qd = S.qd, blocos = comBlocos(e);
@@ -2265,11 +2302,7 @@
       // 1.68.0: no Novo quadro, primeiro o que mostrar: um quadro pronto (os que ainda não estão no quadro; o de um app só com
       // ele ligado aqui) ou Meus sensores (a lista da pessoa, como sempre)
       const livres = (Q.modelos || []).filter(m => !Q.listas.some(l => l.pronta === m.tipo));
-      const escolha = !qd.id && livres.length ? `<div class="campo" id="qd-pronto">${tituloLinha('sparkles', 'O que mostrar')}
-          <div class="qd-prontos" role="radiogroup" aria-label="O que mostrar">
-            <div class="qd-pr-op"><button role="radio" aria-checked="${!modelo}" class="btn out rd-pronta${!modelo ? ' on' : ''}" data-a="qd-modelo" data-v="">${ic('gauge', 'ic-s')}<span>Meus sensores<small>Os sensores que você escolher.</small></span></button>${olhoQd('', 'Meus sensores')}</div>
-            ${livres.map(m => `<div class="qd-pr-op"><button role="radio" aria-checked="${qd.pronta === m.tipo}" class="btn out rd-pronta${qd.pronta === m.tipo ? ' on' : ''}" data-a="qd-modelo" data-v="${m.tipo}"${m.disponivel ? '' : ' disabled'}>${ic(IC_MODELO[m.tipo] || 'gauge', 'ic-s')}<span>${esc(m.nome)}<small>${esc(m.disponivel ? m.sub : m.porque || 'Ligue a opção CorrerIA no app.')}</small></span></button>${m.disponivel ? olhoQd(m.tipo, m.nome) : ''}</div>`).join('')}
-          </div></div>` : '';
+      const escolha = !qd.id && livres.length ? escolhaQuadro(qd, livres) : '';
       const achados = (S.qdAchados || []).filter(s => !qd.sensores.some(x => x.id === s.id));
       const lista = xs => `<ul class="qd-esc">${xs.map((s, i) => `<li data-ordem="${i}"><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc([s.valor, s.area].filter(Boolean).join(' · ') || s.id)}</small></span>
             ${auto ? '' : `${xs.length > 1 ? alca('qds', s.nome || s.rotulo || s.id) : ''}
@@ -2277,11 +2310,11 @@
       const autoLista = S.qdAuto || [];
       return `<div class="qd-editor" id="qd-editor">
         <div class="qd-campos">
-        ${escolha || `<div class="campo qd-ver-linha"><button class="btn out" data-a="qd-ver">${ic('eye', 'ic-s')}Ver prévia</button></div>`}
+        ${escolha}${escolha && qd.lista ? '' : `<div class="campo qd-ver-linha"><button class="btn out" data-a="qd-ver">${ic('eye', 'ic-s')}Ver prévia</button></div>`}
         ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" aria-required="true"${qd.falta ? ' aria-invalid="true"' : ''} autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
           <div class="sub-op"><div class="sub-box"><div class="qd-grade" role="radiogroup" aria-label="Bloco na Tela cheia">${[['cima', 'Em cima'], ['meio', 'No meio'], ['baixo', 'Embaixo']].map(([r, rn]) => `<span class="qd-grade-l">${rn}</span>
-            <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('colunas', 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div></div></div>` : ''}
+            <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('lugar_' + b, 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div></div></div>` : ''}
         ${visuaisQd(qd, 'qd-')}
         ${pronta === 'placar' || pronta === 'tempo' || FIXOS_CR.includes(pronta) || modelo ? '' : `${pronta ? `<div class="campo" id="qd-modo">${tituloLinha('layers', 'Sensores')}
           <div class="chips-tempo" role="radiogroup" aria-label="Sensores">${[['auto', 'Automático'], ['escolher', 'Escolher']].map(([m, t]) => `<button role="radio" aria-checked="${(m === 'auto') === !!auto}" class="chip${(m === 'auto') === !!auto ? ' on' : ''}" data-a="qd-modo" data-v="${m}">${ic(m === 'auto' ? 'zap' : 'check', 'ic-s')}${t}</button>`).join('')}</div>
@@ -2289,7 +2322,7 @@
         ${auto ? '' : `<div class="campo">${tituloLinha('layers', `Sensores (${qd.sensores.length} de ${teto})`)}
           ${qd.sensores.length ? lista(qd.sensores) : '<p class="vazio">Nenhum sensor.</p>'}</div>
         ${qd.sensores.length < teto ? `<div class="campo">${rotulo('qd-busca', 'plus', 'Adicionar sensor')}<input id="qd-busca" class="inp" maxlength="80" autocomplete="off" placeholder="Nome, cômodo ou sensor" value="${esc(S.qdBusca || '')}">
-          <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (S.qdAchados && !S.qdAchados.length ? '<p class="vazio">Nenhum sensor com esse nome.</p>' : '')}</div></div>` : ''}`}`}
+          <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (!S.qdAchados || S.qdAchados.length ? '' : S.qdBusca ? `<div class="bq-vazio">${nadaAchado('sensores')}</div>` : '<p class="vazio">Nenhum sensor no Home Assistant.</p>')}</div></div>` : ''}`}`}
         </div>
         ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
     : `<div class="dados-acoes${qd.id && (!pronta || modelo) ? ' pe-apagar' : qd.id ? '' : ' dois outro-pe'}">${qd.id && (!pronta || modelo) ? apagarPe('qd-fim', 'Apagar quadro') : ''}${qd.id ? '' : `<button class="btn out outro" data-a="qd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="qd-salvar">${qd.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>`}</div>`;
@@ -2440,7 +2473,7 @@
 
   /* ---------- Conversar com a IA: a mesma ponte do WhatsApp, pela tela (texto, foto ou PDF; vai para o app do assunto) */
   function formatar(t) {  // o jeito do WhatsApp (*negrito*, _itálico_, listas com "- ") em HTML
-    const linha = l => esc(l).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$|[.,!?])/g, '$1<i>$2</i>');
+    const linha = l => esc(junto(l)).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$|[.,!?])/g, '$1<i>$2</i>');
     return String(t || '').split(/\n{2,}/).map(par => {
       const ls = par.split('\n');
       if (ls.every(l => /^\s*[-•]\s+/.test(l))) return `<ul>${ls.map(l => `<li>${linha(l.replace(/^\s*[-•]\s+/, ''))}</li>`).join('')}</ul>`;
@@ -3683,11 +3716,11 @@
     const q = semAcento(buscaTxt('conv')), achadas = q && S.convAchadas && S.convAchadas.q === q ? S.convAchadas.lista : null;
     if (q) {
       if (!achadas) return '<p class="vazio">Procurando…</p>';
-      if (!achadas.length) return '<p class="vazio">Nenhuma conversa com isso.</p>';
+      if (!achadas.length) return `<div class="bq-vazio">${nadaAchado('conv')}</div>`;
     }
     const L = achadas || S.ch.lista;
     return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length && FALTOU.conversas ? cardDeNovo('conversas') : !L.length ? '<p class="vazio">Nenhuma conversa.</p>'
-      : `<ul class="conv-lista">${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
+      : `<ul class="conv-lista" data-resultados>${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
           <b>${esc(x.titulo)}</b>${x.trecho ? `<i class="conv-trecho">${esc(x.trecho)}</i>` : ''}<span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
           <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
         ${achadas ? '' : S.confirma === 'conv-todas' ? confirma('conv-apagar-todas', `Apagar ${L.length === 1 ? 'a conversa' : `as ${L.length} conversas`}?`, 'trash', 'Apagar todas')
@@ -3756,7 +3789,7 @@
       <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + rondas + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>
-      <div class="side-lista" id="lado-corpo">${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
+      <div class="side-lista" id="lado-corpo" data-resultados>${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
       <p class="side-foot">CorrerIA ${esc((S.e && S.e.versao) || '')}</p>`;
     if (fid) { const i = document.getElementById(fid); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) { /* sem cursor */ } } }
   }
@@ -3766,12 +3799,12 @@
   function ladoLista(naConversa) {
     const q = semAcento(buscaTxt('conv')), achadas = q && S.convAchadas && S.convAchadas.q === q ? S.convAchadas.lista : null;
     if (q && !achadas) return '<p class="side-vazio">Procurando…</p>';
-    if (q && !achadas.length) return '<p class="side-vazio">Nenhuma conversa com isso.</p>';
+    if (q && !achadas.length) return `<p class="side-vazio">${NADA_ACHADO}</p>${limparBusca('conv')}`;
     const L = achadas || S.ch.lista;
     if (L === undefined) return '<p class="side-vazio">Carregando…</p>';
     if (!L.length && FALTOU.conversas) return `<p class="side-vazio">${porque('conversas')}</p>${tentar('conversas')}`;
     if (!L.length) return '<p class="side-vazio">Nenhuma conversa.</p>';
-    const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-a="conv-abrir" data-v="${esc(x.id)}" data-caminho="/conversa/${esc(encodeURIComponent(x.id))}"${on ? ' aria-current="page"' : ''}>
+    const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-resultado data-a="conv-abrir" data-v="${esc(x.id)}" data-caminho="/conversa/${esc(encodeURIComponent(x.id))}"${on ? ' aria-current="page"' : ''}>
           <span class="sl-nome">${esc(x.titulo)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
           <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('');
     if (achadas) return itens;
@@ -4173,12 +4206,14 @@
     const nOps = R.lista.reduce((n, r) => n + (r.sem_onde || r.livre ? 1 : r.onde.length), 0);
     // 1.66.1 (o dono: "Cadê a opção de abrir e fechar tudo?"): ao lado da busca; sem ela, no fim de uma linha
     const dobrar = dobrarTudoB('.ch-ronda-op > .rot', '.ch-ronda-esc.tela');
-    return `<div class="ch-ronda-esc${tela ? ' tela' : ''}">${aviso}${tela && nOps > 3 ? campoBusca('escolha', 'Procurar ronda ou cômodo', 'Nenhuma ronda ou cômodo com esse nome.', dobrar) : tela ? `<div class="dobrar-linha">${dobrar}</div>` : ''}${R.lista.map(r => `<section class="card ch-ronda-op${r.sem_onde || r.livre ? '' : ' com-onde'}" id="esc-${esc(r.id)}" data-bq-grupo="escolha">
+    // 1.158.0: na tela, o aviso e a busca ficam antes da lista (a seta para baixo vai da busca aos roteiros)
+    const alto = `${aviso}${tela && nOps > 3 ? campoBusca('escolha', 'Procurar ronda ou cômodo', dobrar) : tela ? `<div class="dobrar-linha">${dobrar}</div>` : ''}`;
+    return `${tela ? alto : ''}<div class="ch-ronda-esc${tela ? ' tela" data-resultados' : '"'}>${tela ? '' : alto}${R.lista.map(r => `<section class="card ch-ronda-op${r.sem_onde || r.livre ? '' : ' com-onde'}" id="esc-${esc(r.id)}" data-bq-grupo="escolha">
         ${(n => cab('ronda', esc(r.nome), n ? `<span class="n-atras" role="img" aria-label="${r.sem_onde ? 'Atrasada' : `${n} ${n === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}`}" title="${r.sem_onde ? 'Atrasada' : `${n} ${n === 1 ? 'cômodo atrasado' : 'cômodos atrasados'}`}">${n}</span>` : '', esc(r.nome)))((E.atrasados_de || []).filter(a => a.ronda === r.id).length)}${r.resumo ? `<p class="lead ch-ronda-obj">${esc(r.resumo)}</p>` : ''}<p class="ch-ronda-res">${esc([...new Set(r.etapas.map(x => x.grupo))].join(' › '))} · ${r.etapas.length} ${r.etapas.length === 1 ? 'pergunta' : 'perguntas'}</p>
-        ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1"${bqAttr('escolha', r.nome, r.resumo || '')}>${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
+        ${r.sem_onde ? (L => `<div class="ch-ronda-onde um"><button class="btn out${L.cls}" data-resultado data-a="ronda-ir" data-v="${esc(r.id)}" data-sem="1"${bqAttr('escolha', r.nome, r.resumo || '')}>${L.icone || ic('chev', 'ic-s')}<span>${L.hoje ? 'Fazer de novo' : 'Começar'}${L.quando}</span></button></div>`)(lado(r, ''))
           : r.livre ? `<div class="ch-ed-nova"${bqAttr('escolha', r.nome)}><input id="ch-ronda-onde" class="inp" maxlength="60" placeholder="Qual cômodo?" aria-label="Cômodo" enterkeyhint="done" value="${esc(R.livre || '')}">
-            <button class="btn pri" data-a="ronda-ir" data-v="${esc(r.id)}">${ic('check', 'ic-s')}Começar</button></div>`
-          : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}"${bqAttr('escolha', r.nome, n)}>${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}${pular(r)}
+            <button class="btn pri" data-resultado data-a="ronda-ir" data-v="${esc(r.id)}">${ic('check', 'ic-s')}Começar</button></div>`
+          : `<div class="ch-ronda-onde">${r.onde.map(n => (L => `<button class="btn out${L.cls}" data-resultado data-a="ronda-ir" data-v="${esc(r.id)}" data-onde="${esc(n)}"${bqAttr('escolha', r.nome, n)}>${L.icone}<span>${esc(n)}${L.quando}</span></button>`)(lado(r, n))).join('')}</div>`}${pular(r)}
       </section>`).join('')}</div>`;
   }
   // 1.111.0 (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para
@@ -4505,16 +4540,25 @@
     } else if (a === 'qd-nova' || a === 'qd-editar') {
       const l = a === 'qd-editar' ? S.e.quadro.listas.find(x => x.id === el.dataset.v) : null;
       S.qd = l ? { id: l.id, nome: l.nome, pronta: l.pronta || '', bloco: blocoDe(l.bloco), modo: l.sensores.length ? 'escolher' : 'auto', ligada: l.ligada, sensores: l.sensores.map(s => ({ ...s })) }
-        : { id: '', nome: '', pronta: '', bloco: 'esq_baixo', ligada: true, sensores: [] };
+        : { id: '', nome: '', pronta: '', bloco: 'esq_baixo', ligada: true, sensores: [], lista: true };
       [S.qd.estilo, S.qd.colunas] = estiloDe(l || {});  // 1.73.0
       S.qd.tamanho = l && l.tamanho === 'compacto' ? 'compacto' : '';  // 1.76.0
       S.qd.orig = sigQd(S.qd);  // 1.60.0
-      S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
+      S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null; delete S.busca.modelos;
       render();
       if (S.qd.pronta !== 'placar' && S.qd.pronta !== 'tempo' && !FIXOS_CR.includes(S.qd.pronta)) buscarSensores('');
     } else if (a === 'qd-modelo' || (a === 'qd-ver' && el.dataset.v !== undefined && S.qd && el.dataset.v !== (S.qd.pronta || ''))) {  // 1.68.0: no Novo quadro, um quadro pronto ou Meus sensores
       const m = modeloDe(el.dataset.v);
-      if (S.qd) { S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; [S.qd.estilo, S.qd.colunas] = estiloDe({ pronta: S.qd.pronta }); if (a === 'qd-ver') S.qdVer = true; render(); }
+      if (S.qd) {
+        S.qd.pronta = m ? m.tipo : ''; S.qd.nome = m ? m.nome : ''; [S.qd.estilo, S.qd.colunas] = estiloDe({ pronta: S.qd.pronta });
+        if (a === 'qd-ver') { S.qdVer = true; render(); }
+        else {  // 1.158.0: escolhido, a lista fecha e a janela volta ao alto; no computador, o Tab segue pelo resto dela
+          S.qd.lista = false; delete S.busca.modelos;
+          render();
+          const jn = document.querySelector('#janela .janela');
+          if (jn) { jn.scrollTop = 0; if (teclado()) jn.focus({ preventScroll: true }); }
+        }
+      }
     } else if (a === 'qd-ver') {  // 1.137.1: a janelinha da Prévia
       if (S.qd) { S.qdVer = true; render(); }
     } else if (a === 'qd-ver-fechar' || (a === 'qd-ver-fora' && ev.target === el)) {
@@ -4539,11 +4583,11 @@
       const outro = a === 'qd-outro' && !qd.id;
       const r = await mudarQuadro(m, a === 'qd-apagar' ? 'Quadro apagado' : outro ? 'Adicionado. Pode adicionar o próximo.' : 'Quadro salvo');
       if (r && outro) {
-        S.qd = { id: '', nome: '', pronta: '', bloco: blocoDe(qd.bloco), ligada: true, sensores: [] };
+        S.qd = { id: '', nome: '', pronta: '', bloco: blocoDe(qd.bloco), ligada: true, sensores: [], lista: true };
         [S.qd.estilo, S.qd.colunas] = estiloDe({});
         S.qd.tamanho = '';
         S.qd.orig = sigQd(S.qd);
-        S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null;
+        S.qdBusca = ''; S.qdAchados = null; S.qdAuto = null; S.confirma = null; delete S.busca.modelos;
         render();
         const jn = document.querySelector('#janela .janela'); if (jn) jn.scrollTop = 0;
         buscarSensores('');
@@ -4857,6 +4901,7 @@
       if (b) b.click();
     } else if (a === 'busca-limpar') {  // 1.61.0: o X limpa o campo e a lista volta inteira
       const k = el.dataset.v, tudo = k === 'config' && !!semAcento(buscaTxt(k));
+      if (k === 'sensores') { S.qdBusca = ''; S.qdAchados = null; render(); buscarSensores(''); return; }  // o Adicionar sensor do quadro
       delete S.busca[k];
       if (k === 'conv') { S.convAchadas = null; pintarConversas(); }
       if (tudo) render(); else { const i = document.getElementById('busca-' + k); if (i) i.value = ''; aplicarBuscas(); }
