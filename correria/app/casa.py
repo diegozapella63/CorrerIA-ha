@@ -20,12 +20,16 @@ INSTRUCOES = ("para mudar algo da casa, casa_comando com o pedido em português,
 # Ligar e desligar continua na hora (1.69.0). O pedido é o texto que vai para o Assist, sem acento nem maiúscula.
 # Sempre: destrancar, destravar, desarmar, o alarme, a fechadura, o cofre, a sirene e as câmeras. Abrir: sim, menos só uma
 # cortina ou persiana. Ligar, apertar ou acionar o portão, a porta ou a garagem (o botão que abre): sim. "liga a luz da
-# garagem" não (a garagem ali é onde fica a luz).
-SEMPRE = re.compile(r"\b(destranc\w*|destrav\w*|desarm\w*|desbloque\w*|alarm\w*|fechadur\w*|cadead\w*|cofres?|sirenes?|cameras?)\b")
-ABRIR = re.compile(r"\babr\w*")
+# garagem" não (a garagem ali é onde fica a luz). 1.158.0: também «destranque», levantar, subir, erguer, liberar ou soltar o
+# portão, o relé, o motor ou o interruptor dele, «deixa a porta aberta» e as palavras em inglês que uma IA de fora pode mandar.
+SEMPRE = re.compile(r"\b(destranc\w*|destranqu\w*|destrav\w*|desarm\w*|desbloque\w*|alarm\w*|fechadur\w*|cadead\w*|cofres?|sirenes?|cameras?|unlock\w*|disarm\w*)\b")
+ABRIR = re.compile(r"\b(?:abr\w*|open\w*)")
 CORTINA = re.compile(r"\b(cortinas?|persianas?|toldos?|venezianas?|blackout)\b")
 PORTA = re.compile(r"\b(portao|portoes|garage\w*|portas?|janelas?|portinhol\w*)\b")
-LIGA_PORTA = re.compile(r"\b(lig\w*|apert\w*|ativ\w*|acion\w*|puls\w*)\s+(o |os |a |as |no |na )?(botao (do |da )?)?(portao|portoes|garage\w*|portas?)\b")
+LIGA_PORTA = re.compile(r"\b(?:lig\w*|apert\w*|ativ\w*|acion\w*|puls\w*|press\w*|toc\w*|toqu\w*|dispar\w*|levant\w*|sob[ea]\w*|sub[air]\w*|erg\w*|liber\w*|solt\w*)\s+"
+                        r"(?:o |os |a |as |no |na )?(?:(?:botao|interruptor|rele|motor|controle|comando|trinco|trava|tranca|fecho)\s+(?:d[oae]s?\s+)?)?"
+                        r"(?:portao|portoes|garage\w*|portas?)\b")
+ABERTO = re.compile(r"\b(?:deix\w*|mant\w*|poe|ponh\w*|coloc\w*|coloqu\w*|fic\w*|quer\w*)\b.*\babert[oa]s?\b")
 # 1.74.0 (o dono: "a leitura não respeita o que está exposto ao Assist… pelo conector MCP, essas respostas vão para os
 # servidores do Claude, do ChatGPT ou do Gemini"): o que a IA lê da casa também é só o que está exposto ao Assist
 NOTA_EXPOR = " A IA só vê o que está exposto ao Assist (Configurações › Assistentes de voz › Expor)."
@@ -38,7 +42,9 @@ def precisa_sim(pedido):
         return True
     if ABRIR.search(t):
         return not (CORTINA.search(t) and not PORTA.search(t))
-    return bool(LIGA_PORTA.search(t))
+    return bool(LIGA_PORTA.search(t) or (ABERTO.search(t) and PORTA.search(t)))
+
+
 AGENTE = "conversation.home_assistant"
 # o que dá para ver pelo casa_estado (sem a localização das pessoas)
 DOMINIOS = ("light", "switch", "fan", "cover", "climate", "lock", "sensor", "binary_sensor", "media_player", "vacuum", "input_boolean",

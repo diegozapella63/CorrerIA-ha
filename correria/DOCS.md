@@ -293,7 +293,7 @@ Precisa de um **domínio seu** com o DNS na Cloudflare (o do Duck DNS não serve
 
 O webhook do WhatsApp pode usar o mesmo endereço (a URL de retorno muda junto). Com o túnel funcionando, o encaminhamento da 8443 no roteador pode sair.
 
-A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
+A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector; no que mexe na casa, com o que a IA pediu. Abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme não saem por aqui: a IA responde para você pedir na **Conversa** do CorrerIA, que espera o **Sim**. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
 
 O que a IA lê vai para a empresa dela, como qualquer conversa com ela.
 

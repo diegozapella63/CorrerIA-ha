@@ -1773,6 +1773,26 @@ class TestMcpHttp(Base):
         S.salvar_config({"mcp": False})
         self.assertEqual(pedir(self.url + "/mcp", "POST", b"{}")[0], 404)
 
+    def test_a_porta_pelo_claude_espera_o_sim(self):
+        # 1.158.0: destrancar, abrir e desarmar pelo conector não chegam ao Assist; ligar uma luz, sim. O registro diz o que foi pedido
+        resp = {"response": {"response_type": "action_done", "speech": {"plain": {"speech": "Feito."}}, "data": {"success": [], "failed": []}}}
+        ha = ServidorFalso({"/api/conversation/process": (200, resp), "/api/states": (200, [])})
+        self.addCleanup(ha.fechar)
+        S.salvar_config({"mcp": True})
+        tok = self.conectar()
+        with mock.patch.object(S, "TOKEN", "t"), mock.patch.object(S, "HA_API", ha.url + "/api"):
+            f = next(t for t in self.mcp(tok, "tools/list")[1]["result"]["tools"] if t["name"] == "casa_comando")
+            self.assertIn("pedir na Conversa do CorrerIA", f["description"])
+            for p in ("destranca a porta da frente", "abre o portão da garagem", "desarma o alarme", "destranque a porta"):
+                r = self.mcp(tok, "tools/call", {"name": "casa_comando", "arguments": {"pedido": p}})[1]["result"]
+                self.assertTrue(r["isError"], p)
+                self.assertTrue(r["content"][0]["text"].endswith("Peça na Conversa do CorrerIA."), p)
+                self.assertEqual(self.registro()[-1], ("erro", "Claude · Ana", f"«{p}» · Não fiz: espera o Sim na Conversa"))
+            r = self.mcp(tok, "tools/call", {"name": "casa_comando", "arguments": {"pedido": "liga a luz da sala"}})[1]["result"]
+        self.assertEqual((r["isError"], r["content"][0]["text"]), (False, "Feito."))
+        self.assertEqual([c["text"] for m, k, h, c in ha.pedidos if k == "/api/conversation/process"], ["liga a luz da sala"], "só a luz chegou ao Assist")
+        self.assertEqual(self.registro()[-1], ("mcp", "Claude · Ana", "«liga a luz da sala» · Feito."))
+
     def test_recusar_e_erros_da_pagina(self):
         S.salvar_config({"mcp": True})
         st, pagina = pedir(self.url + "/autorizar?client_id=c-nada&response_type=code")

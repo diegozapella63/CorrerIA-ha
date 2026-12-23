@@ -473,10 +473,16 @@ class TestCasa174(unittest.TestCase):
         import ia as I
         for p in ("abre o portão", "Abrir a garagem", "destranca a porta da frente", "desarma o alarme", "liga o alarme",
                   "abre a fechadura", "mostra a câmera da garagem", "abra a porta", "desbloqueia o cofre", "liga o portão",
-                  "aperta o botão do portão", "abre a cortina e o portão", "abre a principal"):
+                  "aperta o botão do portão", "abre a cortina e o portão", "abre a principal",
+                  # 1.158.0: os outros jeitos de pedir a mesma coisa (o «destranque» passava direto), também em inglês
+                  "destranque a porta da frente", "destrave a fechadura do quintal", "levanta o portão", "suba a porta da garagem",
+                  "libera a porta", "solta a trava da porta", "aciona o relé do portão", "dá um toque no botão do portão",
+                  "deixa o portão aberto", "mantenha a porta aberta", "unlock the front door", "open the garage"):
             self.assertTrue(C.precisa_sim(p), p)
         for p in ("liga a luz do escritório", "apaga todas as luzes", "põe o ar em 23 graus", "fecha a cortina", "liga a TV da sala",
-                  "importante: liga o ventilador", "liga a luz da garagem", "abre a cortina da sala", "fecha o portão", ""):
+                  "importante: liga o ventilador", "liga a luz da garagem", "abre a cortina da sala", "fecha o portão", "",
+                  "tranca a porta", "sobe a persiana da sala", "sobe a temperatura do quarto", "aumenta a luz da garagem",
+                  "deixa a cortina aberta", "deixa a luz da porta acesa", "toca música na garagem", "abaixa o portão"):
             self.assertFalse(C.precisa_sim(p), p)
         f = {"grava": True, "direto": True, "app": {"app": "casa"}}
         self.assertTrue(I.na_hora(f, {"pedido": "liga a luz"}))

@@ -64,6 +64,20 @@ class TestMcp(unittest.TestCase):
         r = self.s.tratar(rpc("tools/call", {"name": "gerencia_resumo", "arguments": [1]}), QUEM)
         self.assertEqual(r["error"]["code"], -32602)
 
+    def test_o_que_espera_o_sim_nao_e_feito_por_aqui(self):
+        # 1.158.0 (o dono, na 1.74.0: abrir, destrancar e o alarme esperam o sim «também no Claude»): a ferramenta nem é chamada, a
+        # IA recebe o que dizer e o registro guarda o pedido
+        ditos = []
+        self.s.espera_sim = lambda f, a: ditos.append((f["id"], a)) or a.get("descricao") == "Portão"
+        r = self.s.tratar(rpc("tools/call", {"name": "gerencia_lancar", "arguments": {"descricao": "Portão", "valor": 1}}), QUEM)["result"]
+        self.assertEqual(r, {"content": [{"type": "text", "text": M.SO_NA_CONVERSA}], "isError": True})
+        self.assertIn("Peça na Conversa do CorrerIA.", M.SO_NA_CONVERSA)
+        self.assertEqual(self.app.feitos, [], "não chegou ao app")
+        quem, f, args, texto, erro = self.gravados[-1]
+        self.assertEqual((f["id"], args["descricao"], texto, erro), ("gerencia_lancar", "Portão", M.SO_NA_CONVERSA, True))
+        self.assertFalse(self.s.tratar(rpc("tools/call", {"name": "gerencia_lancar", "arguments": {"descricao": "Feira", "valor": 1}}), QUEM)["result"]["isError"])
+        self.assertEqual((ditos[-1], len(self.app.feitos)), (("gerencia_lancar", {"descricao": "Feira", "valor": 1}), 1))
+
     def test_notificacoes_ping_e_desconhecidos(self):
         self.assertIsNone(self.s.tratar(rpc("notifications/initialized", mid=None), QUEM))
         self.assertEqual(self.s.tratar(rpc("ping", mid="a"), QUEM), {"jsonrpc": "2.0", "id": "a", "result": {}})

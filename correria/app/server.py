@@ -2559,14 +2559,25 @@ def laco_sensores():
 
 INSTRUCOES_MCP = ("CorrerIA: os apps da CorrerIA Code num lugar só. Cada ferramenta tem o app na frente do nome "
                   "(gerencia_..., cronologia_...). Leia antes de gravar: os ids vêm das ferramentas de leitura. Antes de uma "
-                  "ferramenta que grava ou apaga, diga à pessoa o que vai ser feito. Datas no formato AAAA-MM-DD; valores em reais.")
+                  "ferramenta que grava ou apaga, diga à pessoa o que vai ser feito. Abrir ou destrancar uma porta, o portão ou a "
+                  "garagem e mexer no alarme não são feitos por aqui: diga para a pessoa pedir na Conversa do CorrerIA. "
+                  "Datas no formato AAAA-MM-DD; valores em reais.")
+
+
+def espera_sim_mcp(f, args):
+    """1.158.0 (o dono, na 1.74.0: abrir, destrancar e o alarme esperam o Sim, também pelo Claude): o pedido à casa que uma IA
+    de fora não faz. É a mesma conferência da Conversa (casa.precisa_sim), e o casa_comando é o único que manda na casa."""
+    return f["app"]["app"] == casa.ID and f.get("direto") is True and casa.precisa_sim(str((args or {}).get("pedido") or ""))
 
 
 def registrar_mcp(quem, f, args, texto, erro):
-    """Uma mudança feita por uma IA conectada (MCP) vai para Últimas mensagens."""
+    """Uma mudança feita por uma IA conectada (MCP) vai para Últimas mudanças. 1.158.0: a da casa leva o que foi pedido (antes,
+    só «Feito.»)."""
     nome = (quem.get("pessoa") or {}).get("nome")
+    pedido = re.sub(r"\s+", " ", str((args or {}).get("pedido") or "")).strip()[:120] if f["app"]["app"] == casa.ID else ""
+    linha = "Não fiz: espera o Sim na Conversa" if texto == mcp.SO_NA_CONVERSA else texto.splitlines()[0] if texto else f["titulo"]
     registrar("erro" if erro else "mcp", quem.get("cliente") + (f" · {nome}" if nome else ""),
-              (texto.splitlines()[0] if texto else f["titulo"]), f["app"]["nome"], canal="mcp")
+              (f"«{pedido}» · " if pedido else "") + linha, f["app"]["nome"], canal="mcp")
 
 
 def avisar_pedido(p):
@@ -2587,7 +2598,8 @@ def _tentar(fn, *args):
         log("Home Assistant:", e)
 
 
-MCP = mcp.Servidor(FERR, VERSAO, INSTRUCOES_MCP, ao_gravar=registrar_mcp, lembrancas=lambda: [x["texto"] for x in lembrancas()])
+MCP = mcp.Servidor(FERR, VERSAO, INSTRUCOES_MCP, ao_gravar=registrar_mcp, lembrancas=lambda: [x["texto"] for x in lembrancas()],
+                   espera_sim=espera_sim_mcp)
 AUT = oauth.Autorizacao(MCP_ARQ, gravar_arquivo, log, ao_pedir=avisar_pedido)
 
 

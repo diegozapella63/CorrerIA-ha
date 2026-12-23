@@ -4,6 +4,8 @@ ferramentas de todos os apps (ferramentas.Ferramentas). O login (OAuth) fica no 
 import json
 
 VERSOES = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+# 1.158.0: o que espera o Sim da pessoa (Servidor.espera_sim) não é feito por aqui: numa IA de fora não há onde tocar no Sim
+SO_NA_CONVERSA = "Não fiz: abrir, destrancar e mexer no alarme esperam o Sim da pessoa. Peça na Conversa do CorrerIA."
 
 
 class Erro(Exception):
@@ -19,7 +21,9 @@ def _erro(mid, codigo, msg):
 def ferramenta_mcp(f):
     """Uma ferramenta de app no formato do MCP, com o app no nome, no título e na descrição."""
     nome_app = f["app"]["nome"]
-    return {"name": f["id"], "title": f"{f['titulo']} ({nome_app})", "description": f"{nome_app}: {f['descricao']}",
+    # direto: a ferramenta da casa (casa_comando), que na Conversa faz na hora menos o que espera o sim
+    so_la = " Por este conector, o que espera o sim não é feito: diga para a pessoa pedir na Conversa do CorrerIA." if f.get("direto") else ""
+    return {"name": f["id"], "title": f"{f['titulo']} ({nome_app})", "description": f"{nome_app}: {f['descricao']}{so_la}",
             "inputSchema": f["entrada"],
             "annotations": {"title": f"{f['titulo']} ({nome_app})", "readOnlyHint": not f["grava"], "destructiveHint": bool(f["apaga"]),
                             "idempotentHint": not f["grava"], "openWorldHint": False}}
@@ -28,10 +32,11 @@ def ferramenta_mcp(f):
 class Servidor:
     """tratar(mensagem, quem) → a resposta (ou None para notificações). quem: {pessoa, cliente} da conexão."""
 
-    def __init__(self, ferramentas, versao, instrucoes_base, ao_gravar=None, lembrancas=None):
+    def __init__(self, ferramentas, versao, instrucoes_base, ao_gravar=None, lembrancas=None, espera_sim=None):
         self.ferr, self.versao, self.base = ferramentas, versao, instrucoes_base
         self.lembrancas = lembrancas  # 1.28.0: lembrancas() -> o que a casa pediu para lembrar, também para a IA conectada
         self.ao_gravar = ao_gravar  # ao_gravar(quem, ferramenta, argumentos, texto, erro): o registro da tela
+        self.espera_sim = espera_sim  # 1.158.0: espera_sim(ferramenta, argumentos) -> este pedido só com o Sim da pessoa?
 
     def instrucoes(self):
         apps = self.ferr.instrucoes()
@@ -76,7 +81,10 @@ class Servidor:
             f = self.ferr.achar(str(nome or ""))
             if not f:
                 raise Erro(-32602, f"Ferramenta desconhecida: {nome}.")
-            texto, erro = self.ferr.usar(f, args or {}, quem.get("pessoa"), quem.get("cliente") or "MCP")
+            if self.espera_sim and self.espera_sim(f, args or {}):
+                texto, erro = SO_NA_CONVERSA, True
+            else:
+                texto, erro = self.ferr.usar(f, args or {}, quem.get("pessoa"), quem.get("cliente") or "MCP")
             if f["grava"] and self.ao_gravar:
                 self.ao_gravar(quem, f, args or {}, texto, erro)
             return {"content": [{"type": "text", "text": texto}], "isError": bool(erro)}
