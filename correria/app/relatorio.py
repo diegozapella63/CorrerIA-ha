@@ -82,8 +82,9 @@ def periodo_faixa(chave="30d", agora=None):
     return hoje - timedelta(days=29), hoje, "Últimos 30 dias"
 
 
-def dados_relatorio(historico, disps, atrasadas, prazos=None, nomes_rondas=None, periodo="30d", ronda_id="", agora=None):
-    """Monta os dados estruturados do relatório das rondas."""
+def dados_relatorio(historico, disps, com_prazo, prazos=None, nomes_rondas=None, periodo="30d", ronda_id="", agora=None):
+    """Monta os dados estruturados do relatório das rondas. com_prazo (1.158.0; antes, só as atrasadas): as rondas e os cômodos
+    que têm prazo, [{ronda, nome, onde, dias, prazo, atrasada}] (o rondas_com_prazo do servidor)."""
     agora = agora or datetime.now()
     ini, fim, label = periodo_faixa(periodo, agora)
     prazos = prazos or {}
@@ -139,6 +140,7 @@ def dados_relatorio(historico, disps, atrasadas, prazos=None, nomes_rondas=None,
         rp = por_pessoa_map.setdefault(pessoa, {"nome": pessoa, "vezes": 0})
         rp["vezes"] += 1
 
+    seguidas = [a for a in (com_prazo or []) if not ronda_id or a.get("ronda") == ronda_id]
     atras_filtradas = [
         {
             "ronda": a.get("ronda") or "",
@@ -147,17 +149,13 @@ def dados_relatorio(historico, disps, atrasadas, prazos=None, nomes_rondas=None,
             "dias": a.get("dias"),
             "prazo": int(a.get("prazo") or 0),
         }
-        for a in (atrasadas or [])
-        if not ronda_id or a.get("ronda") == ronda_id
+        for a in seguidas
+        if a.get("atrasada")
     ]
 
     por_ronda = sorted(por_ronda_map.values(), key=lambda i: (-i["vezes"], i["nome"].lower()))
     por_comodo = sorted(por_comodo_map.values(), key=lambda i: (-i["vezes"], i["nome"].lower()))
     por_pessoa = sorted(por_pessoa_map.values(), key=lambda i: (-i["vezes"], i["nome"].lower()))
-
-    rondas_disp = [r for r in (disps or []) if not ronda_id or r.get("id") == ronda_id]
-    atras_ids = {a["ronda"] for a in atras_filtradas}
-    em_dia = sum(1 for r in rondas_disp if r.get("id") not in atras_ids)
 
     return {
         "periodo": {
@@ -172,7 +170,8 @@ def dados_relatorio(historico, disps, atrasadas, prazos=None, nomes_rondas=None,
         "resumo": {
             "feitas": len(hist_filtrado),
             "atrasadas": len(atras_filtradas),
-            "em_dia": em_dia,
+            "em_dia": len(seguidas) - len(atras_filtradas),  # 1.158.0: das que têm prazo (eram todas as rondas, até as nunca feitas)
+            "com_prazo": len(seguidas),
             "comodos": len(por_comodo),
             "perguntas": perguntas_total,
         },
@@ -208,7 +207,8 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         nonlocal y
         if y + h > BOTTOM:
             doc.nova_pagina()
-            y = M
+            doc.texto(M, M + 10, "Relatório · CorrerIA", 9, False, muted)  # 1.158.0: da segunda folha em diante, de que relatório é
+            y = M + 26
 
     def marca(cx, cy, esc):
         """O raio no quadrado inclinado (a marca do Sobre), com o centro em (cx, cy); esc=1 tem 16 de lado."""
@@ -247,13 +247,14 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
     # KPIs
     r = dados["resumo"]
     kpis = [
-        ("Rondas feitas", str(r["feitas"]), f"{r['perguntas']} etapas"),
-        ("Atrasadas", str(r["atrasadas"]), "precisam de atenção" if r["atrasadas"] else "tudo em dia"),
-        ("Em dia", str(r["em_dia"]), "rondas configuradas"),
+        ("Rondas feitas", str(r["feitas"]), f"{r['perguntas']} {'etapa' if r['perguntas'] == 1 else 'etapas'}"),
+        ("Atrasadas", str(r["atrasadas"]), "precisa de atenção" if r["atrasadas"] == 1 else "precisam de atenção" if r["atrasadas"]
+         else "tudo em dia" if r["com_prazo"] else "nenhum prazo vencido"),
+        ("Em dia", str(r["em_dia"]), f"de {r['com_prazo']} com prazo" if r["com_prazo"] else "nenhuma com prazo ainda"),
         ("Cômodos", str(r["comodos"]), "checados no período"),
     ]
     # cada número no cartão dele, como na tela: o ícone num quadrado na cor do app (o atrasado em vermelho) e o nome em cima,
-    # o número embaixo e a linha pequena; o Em dia com o anel das rondas em dia
+    # o número embaixo e a linha pequena; o Em dia com o anel das que têm prazo
     claro = tuple(1 - 0.14 * (1 - c) for c in cor_rgb)
     claro_p = tuple(1 - 0.12 * (1 - c) for c in danger)
     kw = (W - 24) / 4
@@ -266,20 +267,20 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         doc.texto(x + 33, y + 21, pdf.cortar(lbl, kw - 43, 8.5), tam=8.5, cor=muted)
         doc.texto(x + 10, y + 45, val, tam=16, negrito=True, cor=danger if ruim else ink)
         doc.texto(x + 10, y + 58, pdf.cortar(sub, kw - 20, 8), tam=8, cor=muted)
-        if lbl == "Em dia":
-            tot = r["em_dia"] + r["atrasadas"]
+        if lbl == "Em dia" and r["com_prazo"]:
+            tot = r["com_prazo"]
             ax, ay, lado = x + kw - 10 - 30, y + 27, 30
             doc.icone(ax, ay, lado, '<circle cx="12" cy="12" r="10"/>', line, 3)
             feito = anel_svg(r["em_dia"], tot)
             if feito:
-                doc.icone(ax, ay, lado, feito, danger if r["atrasadas"] else pdf.cor_rgb("#1a7f37") if tot and r["em_dia"] == tot else cor_rgb, 3)
+                doc.icone(ax, ay, lado, feito, danger if r["atrasadas"] else pdf.cor_rgb("#1a7f37"), 3)
             t = f"{r['em_dia']}/{tot}"
             doc.texto(ax + lado / 2, ay + lado / 2 + 2.6, t, 7 if len(t) > 5 else 7.6, True, ink, "centro")
     y += 82
 
-    def secao(titulo, icone="ronda"):
+    def secao(titulo, icone="ronda", primeira=24):
         nonlocal y
-        cabe(38)
+        cabe(38 + primeira)  # 1.158.0: o título da seção nunca fica sozinho no pé da folha
         y += 4
         doc.icone_quadro(M, y, 19, ICONES[icone], T, claro)
         doc.texto(M + 26, y + 14, titulo, tam=12.5, negrito=True, cor=ink)
@@ -422,9 +423,9 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         nonlocal y
         if not graficos:
             return
-        secao("Gráficos da casa", "gauge")  # 1.137.0: sem a nota de baixo (o dono: "trirar esse texto perdido")
+        secao("Gráficos da casa", "gauge", 100)  # 1.137.0: sem a nota de baixo (o dono: "trirar esse texto perdido")
         for g in graficos:
-            cabe(64)
+            cabe(100)  # o título, a frase e o começo do gráfico na mesma folha
             doc.icone_quadro(M, y, 17, ICONES[CASA_IC.get(g["id"], "gauge")], T, claro)
             doc.texto(M + 24, y + 12.5, pdf.cortar(g["titulo"], W - 24, 11, True), 11, True, ink)
             y += 26

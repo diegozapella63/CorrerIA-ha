@@ -24,20 +24,22 @@ class TestRelatorioRondas(unittest.TestCase):
             {"id": "casa", "nome": "Ronda da casa"},
             {"id": "noite", "nome": "Ronda da noite"},
         ]
-        atras = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Quarto", "dias": 68, "prazo": 30}]
-        d = relatorio.dados_relatorio(hist, disps, atras, prazos={"casa": 30, "noite": 1}, periodo="30d", agora=agora)
+        prazo = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Quarto", "dias": 68, "prazo": 30, "atrasada": True},
+                 {"ronda": "noite", "nome": "Ronda da noite", "onde": "", "dias": 0, "prazo": 1, "atrasada": False}]
+        d = relatorio.dados_relatorio(hist, disps, prazo, prazos={"casa": 30, "noite": 1}, periodo="30d", agora=agora)
         self.assertEqual(d["resumo"]["feitas"], 3)
         self.assertEqual(d["resumo"]["atrasadas"], 1)
         self.assertEqual(d["resumo"]["em_dia"], 1)
+        self.assertEqual(d["atrasadas"], [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Quarto", "dias": 68, "prazo": 30}])
         self.assertEqual(d["resumo"]["comodos"], 2)
         self.assertEqual(d["resumo"]["perguntas"], 9)
         self.assertEqual(d["por_ronda"][0]["id"], "casa")
         self.assertEqual(d["por_ronda"][0]["vezes"], 2)
         self.assertEqual(len(d["por_pessoa"]), 2)
 
-        d_noite = relatorio.dados_relatorio(hist, disps, atras, periodo="30d", ronda_id="noite", agora=agora)
+        d_noite = relatorio.dados_relatorio(hist, disps, prazo, periodo="30d", ronda_id="noite", agora=agora)
         self.assertEqual(d_noite["resumo"]["feitas"], 1)
-        self.assertEqual(d_noite["resumo"]["atrasadas"], 0)
+        self.assertEqual((d_noite["resumo"]["atrasadas"], d_noite["resumo"]["em_dia"], d_noite["resumo"]["com_prazo"]), (0, 1, 1))
 
         pdf_bytes = relatorio.gerar_pdf(d, cor="#FF5A4F", agora=agora)
         # 1.142.2 (o dono: «nesses titulos chamar só de Relatório, vale para todos os apps»): o título do arquivo também
@@ -81,6 +83,8 @@ class TestRelatorioRondas(unittest.TestCase):
         n = so.count("DESENVOLVIMENTO DE SOFTWARES")
         self.assertGreater(n, 1)  # 90 rondas no histórico: mais de uma página, a marca em cada uma
         self.assertEqual(so.count(" Code"), n)
+        # 1.158.0: da segunda folha em diante, a linha do alto diz de que relatório é (como nos outros apps)
+        self.assertEqual([k for k, s in textos if s == "Relatório · CorrerIA"], list(range(2, n + 1)))
         self.assertIn(f"página 1 de {n}", so)
         self.assertIn(f"página {n} de {n}", so)
         # a marca: o quadrado de cantos redondos (28 pontos) e o raio (6), no cabeçalho e em cada pé
@@ -169,8 +173,9 @@ class TestIconesNoPdf(unittest.TestCase):
         hist = [{"ronda": "casa", "onde": "Sala", "em": "2026-12-07T18:30:00", "pessoa": "Ana", "perguntas": 3},
                 {"ronda": "noite", "onde": "", "em": "2026-12-08T19:00:00", "pessoa": "Beto", "perguntas": 2}]
         disps = [{"id": "casa", "nome": "Ronda da casa"}, {"id": "noite", "nome": "Ronda da noite"}]
-        atras = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Quarto", "dias": 40, "prazo": 30}]
-        d = relatorio.dados_relatorio(hist, disps, atras, prazos={"casa": 30, "noite": 1}, periodo="30d", agora=agora)
+        prazo = [{"ronda": "casa", "nome": "Ronda da casa", "onde": "Quarto", "dias": 40, "prazo": 30, "atrasada": True},
+                 {"ronda": "casa", "nome": "Ronda da casa", "onde": "Sala", "dias": 1, "prazo": 30, "atrasada": False}]
+        d = relatorio.dados_relatorio(hist, disps, prazo, prazos={"casa": 30, "noite": 1}, periodo="30d", agora=agora)
         self.assertEqual((d["resumo"]["em_dia"], d["resumo"]["atrasadas"]), (1, 1))
         desenhos, orig = [], relatorio.pdf.Documento.icone
         relatorio.pdf.Documento.icone = lambda doc, x, y, tam, svg, *a, **k: (desenhos.append(svg), orig(doc, x, y, tam, svg, *a, **k))[1]
@@ -182,6 +187,52 @@ class TestIconesNoPdf(unittest.TestCase):
         for nome in ("ronda", "alert", "check", "casa", "users", "clock"):
             self.assertIn(I[nome], desenhos, nome)
         self.assertIn(relatorio.anel_svg(1, 2), desenhos, "o anel das rondas em dia")
+
+    def test_em_dia_so_das_que_tem_prazo(self):
+        """1.158.0: o Em dia contava todas as rondas, até as sem prazo e as nunca feitas (13 numa casa em que só a Ronda da casa
+        foi feita), e o anel somava rondas com cômodos (13/16)."""
+        agora = datetime(2026, 12, 8, 20, 0)
+        hist = [{"ronda": "casa", "onde": "Sala", "em": "2026-12-07T18:30:00", "pessoa": "Ana", "perguntas": 1}]
+        disps = [{"id": "casa", "nome": "Ronda da casa"}] + [{"id": f"r{i}", "nome": f"Ronda {i}"} for i in range(12)]
+
+        def textos(prazo):
+            d = relatorio.dados_relatorio(hist, disps, prazo, agora=agora)
+            so, desenhos, orig_t, orig_i = [], [], relatorio.pdf.Documento.texto, relatorio.pdf.Documento.icone
+            relatorio.pdf.Documento.texto = lambda doc, x, y, s, *a, **k: (so.append(s), orig_t(doc, x, y, s, *a, **k))[1]
+            relatorio.pdf.Documento.icone = lambda doc, x, y, tam, svg, *a, **k: (desenhos.append(svg), orig_i(doc, x, y, tam, svg, *a, **k))[1]
+            try:
+                relatorio.gerar_pdf(d, agora=agora)
+            finally:
+                relatorio.pdf.Documento.texto, relatorio.pdf.Documento.icone = orig_t, orig_i
+            return d["resumo"], so, desenhos
+        comodo = lambda nome, dias: {"ronda": "casa", "nome": "Ronda da casa", "onde": nome, "dias": dias, "prazo": 30, "atrasada": dias > 30}
+        r, so, desenhos = textos([comodo("Sala", 1), comodo("Cozinha", 2), comodo("Quarto", 3), comodo("Varanda", 41), comodo("Garagem", 50), comodo("Banheiro", 60)])
+        self.assertEqual((r["em_dia"], r["com_prazo"], r["atrasadas"]), (3, 6, 3))
+        for t in ("de 6 com prazo", "3/6", "precisam de atenção", "1 etapa"):
+            self.assertIn(t, so)
+        self.assertIn(relatorio.anel_svg(3, 6), desenhos)
+        # sem nenhum prazo: nem o anel, nem o «tudo em dia»
+        r, so, desenhos = textos([])
+        self.assertEqual((r["em_dia"], r["com_prazo"], r["atrasadas"]), (0, 0, 0))
+        self.assertIn("nenhuma com prazo ainda", so)
+        self.assertIn("nenhum prazo vencido", so)
+        self.assertNotIn("0/0", so)
+
+    def test_o_titulo_da_secao_nunca_fica_sozinho_no_pe(self):
+        """1.158.0: com qualquer tanto de linhas em cima, o título de cada seção vai com a primeira linha dela."""
+        agora = datetime(2026, 12, 8, 20, 0)
+        orig = relatorio.pdf.Documento.texto
+        for n in range(18, 32):
+            hist = [{"ronda": f"r{i}", "onde": "Sala", "em": "2026-12-07T18:30:00", "pessoa": "Ana", "perguntas": 1} for i in range(n)]
+            d = relatorio.dados_relatorio(hist, [{"id": f"r{i}", "nome": f"Ronda {i}"} for i in range(n)], [], agora=agora)
+            textos = []
+            relatorio.pdf.Documento.texto = lambda doc, x, y, s, *a, **k: (textos.append((len(doc.paginas), s)), orig(doc, x, y, s, *a, **k))[1]
+            try:
+                relatorio.gerar_pdf(d, agora=agora)
+            finally:
+                relatorio.pdf.Documento.texto = orig
+            k = next(i for i, (_, s) in enumerate(textos) if s == "Por cômodo")
+            self.assertEqual(textos[k][0], textos[k + 1][0], f"com {n} rondas, o «Por cômodo» ficou sozinho no pé da folha")
 
     def test_o_anel(self):
         self.assertEqual(relatorio.anel_svg(0, 3), "")

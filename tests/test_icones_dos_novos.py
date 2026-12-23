@@ -1,5 +1,5 @@
 """1.87.2: o ícone de cada coisa que os apps da família criam pelo Adicionar (os `ic` dos `novos` de cada correria.json) existe
-no IC do app.js; sem ele, o menu mostra o ícone do app no lugar."""
+no IC do app.js; sem ele, o menu mostra o ícone do app no lugar. 1.158.0: e o ícone do título de cada tela."""
 import os
 import re
 import unittest
@@ -21,6 +21,16 @@ class IconesDosNovos(unittest.TestCase):
         chaves = set(re.findall(r"^\s+'?([a-z0-9-]+)'?\s*:", ic, re.M)) | set(re.findall(r"IC\['([a-z0-9-]+)'\]\s*=", js))
         faltam = [n for n in DOS_APPS if n not in chaves]
         self.assertEqual(faltam, [], "os ícones que faltam no IC")
+
+    def test_o_titulo_de_toda_tela_tem_icone(self):
+        """1.158.0: o Relatório trocou de nome na 1.139.0 e ficou sem o ícone do título."""
+        with open(os.path.join(RAIZ, "correria", "app", "www", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        com = set(re.findall(r"'([^']+)'|\b([^\W\d]\w*):", re.search(r"const ICONE_TELA = \{(.*?)\};", js).group(1)))
+        com = {a or b for a, b in com}
+        titulos = {t for x in re.findall(r"\btopoTela\(([^,\n]*),", js) for t in re.findall(r"'([^']+)'", x)} | set(re.findall(r"\btituloTela\('([^']+)'\)", js))
+        self.assertGreaterEqual(titulos, {"Conversa", "Mais", "Relatório", "Sobre", "Roteiros", "Rondas", "Nova ronda", "Gráficos"})
+        self.assertEqual(sorted(titulos - com), [], "as telas sem o ícone no título")
 
 
 if __name__ == "__main__":

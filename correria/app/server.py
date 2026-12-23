@@ -4083,10 +4083,11 @@ def pular_ronda(corpo, agora=None):
     return {"ok": True, "pulados": vencem, "volta": prazo, "pulos": pulos_rondas(agora)}
 
 
-def atrasadas_todas(disps, agora=None):
-    """1.32.0: cada ronda tem o seu prazo. [{ronda, nome, onde, dias, prazo}]: numa ronda por cômodo, os cômodos sem ronda há
-    mais do que o prazo dela (um que nunca teve só conta depois da primeira vez dessa ronda); numa sem cômodo, a própria ronda
-    (onde ""), também quando nunca foi feita: o aviso dela só existe porque a pessoa ligou. 1.138.0: a pulada conta do pulo."""
+def rondas_com_prazo(disps, agora=None):
+    """1.32.0: cada ronda tem o seu prazo. [{ronda, nome, onde, dias, prazo, atrasada}]: numa ronda por cômodo, cada cômodo
+    (atrasado, sem ronda há mais do que o prazo dela; um que nunca teve só conta depois da primeira vez dessa ronda); numa sem
+    cômodo, a própria ronda (onde ""), também quando nunca foi feita: o aviso dela só existe porque a pessoa ligou. 1.138.0: a
+    pulada conta do pulo. 1.158.0: com as em dia, para o «3 de 6» do Relatório; só as atrasadas, o atrasadas_todas."""
     prazos, out, pulos = ler_config()["ronda_prazos"], [], pulos_rondas(agora)
     for x in disps or []:
         limite = prazos.get(x["id"], 0)
@@ -4094,15 +4095,18 @@ def atrasadas_todas(disps, agora=None):
             continue
         pul = pulos.get(x["id"], {})
         if x.get("sem_onde"):
-            d = _com_pulo(ultima_ronda(x["id"], agora), pul.get(""))
-            if d is None or d > limite:
-                out.append({"ronda": x["id"], "nome": x["nome"], "onde": "", "dias": d, "prazo": limite})
+            dias = {"": _com_pulo(ultima_ronda(x["id"], agora), pul.get(""))}
         else:
             ult = ultimas_rondas(x["id"], agora)
-            dias = {c: _com_pulo(ult.get(c), pul.get(c)) for c in (x.get("onde") or [])}
-            out += [{"ronda": x["id"], "nome": x["nome"], "onde": c, "dias": d, "prazo": limite}
-                    for c, d in dias.items() if ult and (d is None or d > limite)]
+            dias = {c: _com_pulo(ult.get(c), pul.get(c)) for c in (x.get("onde") or [])} if ult else {}
+        out += [{"ronda": x["id"], "nome": x["nome"], "onde": c, "dias": d, "prazo": limite, "atrasada": d is None or d > limite}
+                for c, d in dias.items()]
     return out
+
+
+def atrasadas_todas(disps, agora=None):
+    """[{ronda, nome, onde, dias, prazo}]: das rondas com prazo, as que passaram dele."""
+    return [{k: v for k, v in x.items() if k != "atrasada"} for x in rondas_com_prazo(disps, agora) if x["atrasada"]]
 
 
 # -- 1.47.0: o Quadro da Tela cheia. Os estados do Home Assistant ficam guardados 10 s e as áreas, 5 minutos (o painel pede a cada
@@ -5646,11 +5650,10 @@ def pessoas_do_aviso(usuario):
 def relatorio_rondas_dados(pessoa, periodo="30d", ronda_id=""):
     """1.107.0: dados do relatório das rondas (histórico, atrasadas, por ronda, por cômodo e por pessoa)."""
     disps = rondas_disponiveis(pessoa) if FERR.tem() else []
-    atras = atrasadas_todas(disps)
     c = ler_config()
     nomes = {rid: r.get("nome") or rid for rid, r in rondas.RONDAS.items()}
     return relatorio.dados_relatorio(
-        historico_rondas(), disps, atras, prazos=c.get("ronda_prazos"), nomes_rondas=nomes,
+        historico_rondas(), disps, rondas_com_prazo(disps), prazos=c.get("ronda_prazos"), nomes_rondas=nomes,
         periodo=periodo or "30d", ronda_id=ronda_id or "",
     )
 

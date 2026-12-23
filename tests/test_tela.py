@@ -2779,13 +2779,14 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.rel-tools a.btn')).textDecorationLine"), "none", "o Baixar PDF sem sublinhado")
         self.assertEqual(self.pg.locator(".rel-kpi").count(), 4)
         # 1.111.0 (o dono: "o mesmo vale para resumos dos relatórios, para todos os apps"): cada número com o seu ícone, o
-        # nome em cima e o número embaixo; o «Em dia» com o anel de quantos de quantos (as rondas configuradas todas em dia, nenhuma atrasada)
+        # nome em cima e o número embaixo; o «Em dia» com o anel de quantos de quantos (todas em dia, nenhuma atrasada)
         self.assertEqual(self.pg.locator(".rel-kpi > .rel-kpi-ic svg").count(), 4, "um ícone em cada número")
         self.assertEqual(self.pg.locator(".rel-kpi > span:not(.rel-kpi-ic, .anel)").all_inner_texts(), ["Rondas feitas", "Atrasadas", "Em dia", "Cômodos"])
         anel = self.pg.locator(".rel-kpi.com-anel > .anel")
         self.assertEqual(anel.count(), 1, "o anel só no Em dia")
         em_dia = self.texto(".rel-kpi.com-anel > b")
         self.assertEqual(anel.get_attribute("aria-label"), f"{em_dia} de {em_dia}")
+        self.assertEqual(self.texto(".rel-kpi.com-anel > small"), f"de {em_dia} com prazo", "1.158.0: só as que têm prazo")
         self.assertIn("ok", anel.get_attribute("class"), "todas em dia: o anel verde")
         cx = self.pg.evaluate("""() => { const k = document.querySelector('.rel-kpi.com-anel'), b = k.querySelector(':scope > b').getBoundingClientRect(),
             a = k.querySelector(':scope > .anel').getBoundingClientRect(), t = k.querySelector(':scope > span:not(.rel-kpi-ic, .anel)').getBoundingClientRect();
@@ -2804,8 +2805,12 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(sw.get_attribute("aria-checked"), "false", "desligado de início")
         self.assertEqual(self.pg.locator("#rel-hist").count(), 0, "sem o Histórico")
         self.assertIn("historico=0", self.pg.get_attribute(".rel-tools a.btn.pri", "href"))
-        alt = self.pg.evaluate("[...document.querySelectorAll('.rel-tools > *')].map(e => Math.round(e.getBoundingClientRect().height))")
-        self.assertLessEqual(max(alt) - min(alt), 6, f"os botões e as caixas da mesma altura ({alt})")
+        # 1.158.0: o período e a ronda com a caixa, o título e o ícone dos outros campos, da altura dos botões; e nada dobra
+        alt = self.pg.evaluate("[...document.querySelectorAll('.rel-tools :is(select, .btn)')].map(e => Math.round(e.getBoundingClientRect().height))")
+        self.assertEqual(alt, [50, 50, 50, 50], "os botões e as caixas da mesma altura")
+        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('.rel-tools .campo > label:has(> svg)')].map(l => [l.innerText, l.control.id, getComputedStyle(l.control).appearance])"),
+                         [["Período", "rel-periodo", "none"], ["Ronda", "rel-ronda", "none"]])
+        self.assertEqual(self.pg.locator(".rel-tools .dobra-campo").count(), 0)
         sw.click()
         self.pg.wait_for_selector("#rel-hist")
         self.assertEqual(self.pg.locator('.rel-tools [data-a="rel-hist"]').get_attribute("aria-checked"), "true")

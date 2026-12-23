@@ -1113,6 +1113,14 @@ class TestHistoricoEAviso(Base):
         r = self.j("/api/rondas")[1]
         self.assertEqual((r["atrasados"], r["avisar_dias"], r["ultimas"]), (["Sala"], 30, {"Sala": 31, "Cozinha": 5}))
         self.assertEqual(self.j("/api/estado")[1]["rondas"]["atrasados"], ["Sala"])
+        # 1.158.0: o Em dia do Relatório conta só o que tem prazo (os cômodos da Ronda da casa), e não todas as rondas
+        self.assertGreater(len(self.j("/api/relatorio")[1]["opcoes"]), 3)
+        conta = lambda q="": [self.j("/api/relatorio" + q)[1]["resumo"][k] for k in ("em_dia", "com_prazo", "atrasadas")]
+        self.assertEqual(conta(), [1, 2, 1], "a Cozinha em dia, a Sala atrasada")
+        self.assertEqual(self.j("/api/config", {"ronda_prazo": {"ronda": "compras", "dias": 7}})[0], 200)
+        self.assertEqual(conta(), [1, 3, 2], "a de compras, com prazo e nunca feita, conta como atrasada")
+        self.assertEqual((conta("?ronda=casa"), conta("?ronda=compras")), ([1, 2, 1], [0, 1, 1]))
+        self.assertEqual(self.j("/api/config", {"ronda_prazo": {"ronda": "compras", "dias": 0}})[0], 200)
         self.assertEqual(self.j("/api/config", {"ronda_dias": 45})[0], 200)
         self.assertEqual(S.conferir_rondas(), [])
         self.j("/api/config", {"ronda_dias": 4})  # outro: qualquer número de 1 a 365
