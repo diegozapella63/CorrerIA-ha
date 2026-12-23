@@ -1975,9 +1975,6 @@
       <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> novo, do tipo <b>App para computador</b>. Cole aqui o ID e a chave secreta.</li></ol></div>`;
   function cardNotebook(e) {
     const n = e.notebook || {}, on = !!n.ligado;
-    // 1.124.0: o aberto de agora, na hora de redesenhar (o toggle chega depois: redesenhar antes dele fechava os Últimos envios)
-    const ult = document.querySelector('#notebook .nb-ult');
-    if (ult) S.nbAberto = ult.open;
     const chave = `<div class="linha-sw" id="nb-chave"><div>${tituloLinha('notebook', 'Usar o Gemini Notebook')}<span>Um notebook seu do Google recebe o resumo do mês e o que você pedir.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="nb-ligar" role="switch" aria-checked="${on}" aria-label="Usar o Gemini Notebook"></button></div>`;
     return `<section class="card" id="notebook">${cab('notebook', 'Gemini Notebook')}${chave}${on ? `<div class="sub-op"><div class="sub-box">${corpoNotebook(n)}</div></div>` : ''}</section>`;
@@ -2425,7 +2422,9 @@
   const eyebrowApp = () => `<p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${S.ch.ola ? `<span class="ola"><span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}</span>` : ''}</p>`;
   const topoTela = (titulo, volta) => `<header class="cab cab-sub"><div class="cab-l">${eyebrowApp()}<div class="cab-tela">${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1>${tituloTela(titulo)}</h1></div></div>
         <div class="cab-bts">${S.e ? botaoCheia(S.e) + botaoAdicionar(S.e) : ''}</div></header>`;
-  function sobre(e) {
+  // 1.158.0: o Sobre é igual nos 8 apps, e os cartões dele não fecham (o semDobra, como no Relatório)
+  function sobre(e) { semDobra = true; try { return sobreCorpo(e); } finally { semDobra = false; } }
+  function sobreCorpo(e) {
     const aqui = r => r === 'CorrerIA-ha';
     return `${topoTela('Sobre', 'Mais')}
       <div class="sobre-topo"><span class="sb-raio" aria-hidden="true">${ic('zap')}</span>
@@ -2503,7 +2502,7 @@
   function blocoPerguntas(e) {
     const ed = S.ch.editando;
     const F = edFechadas();
-    if (ed) return `<div class="ch-ed">${edCab('prontas', 'nova', `Perguntas prontas (${ed.lista.length})`, F.prontas)}
+    if (ed) return `<div class="ch-ed">${dobrarTudoBt('.ch-ed-dobra', '.ch-ed')}${edCab('prontas', 'nova', `Perguntas prontas (${ed.lista.length})`, F.prontas)}
         ${F.prontas ? '' : `${ed.lista.map((q, i) => `<div class="ch-ed-lin"><textarea id="ch-ed-q-${i}" class="ch-ed-txt" data-ed-i="${i}" rows="${Math.min(4, Math.max(1, Math.ceil(q.length / 32)))}" maxlength="120" enterkeyhint="done" data-size="off" aria-label="Mudar “${esc(q)}”">${esc(q)}</textarea><button class="ch-ed-x" data-a="ch-ed-tirar" data-v="${i}" aria-label="Tirar “${esc(q)}”" title="Tirar">${ic('x', 'ic-s')}</button></div>`).join('')}
         <div class="ch-ed-nova"><input id="ch-ed-txt" class="inp" maxlength="120" placeholder="Nova pergunta" aria-label="Nova pergunta" enterkeyhint="done" value="${esc(ed.rascunho || '')}">
           <button class="btn nova" data-a="ch-ed-add">${ic('plus', 'ic-s')}Adicionar</button></div>`}
@@ -4873,7 +4872,7 @@
     } else if (a === 'dados-cancelar') {
       S.confirma = ''; S.importar = null; render();
     } else if (a === 'dados-escolher') {
-      $('#dados-arquivo').click();
+      escolherArquivo($('#dados-arquivo'));
     } else if (a === 'dados-backup' || a === 'dados-restaurar' || a === 'dados-importar' || a === 'dados-zerar') {
       const pedido = { 'dados-backup': ['dados/backup', {}, 'Backup criado'],
         'dados-restaurar': ['dados/restaurar', { origem: el.dataset.origem, nome: el.dataset.nome }, 'Restaurado'],
@@ -4993,14 +4992,14 @@
       S.ch.menu = !S.ch.menu; if (S.ch.menu) S.ch.rapidas = false; render();
     } else if (a === 'ch-galeria') {
       S.ch.menu = false; S.ch.fonte = 'galeria'; render();
-      $('#ch-galeria').click();
+      escolherArquivo($('#ch-galeria'));
     } else if (a === 'ch-anexar') {
       S.ch.menu = false; S.ch.fonte = 'arquivo'; render();
-      $('#ch-arquivo').click();
+      escolherArquivo($('#ch-arquivo'));
     } else if (a === 'ch-mais') {  // 1.100.0: mais um do mesmo jeito (no app do Android, o seletor é de um em um)
       const fonte = S.ch.fonte || 'galeria';
       if (fonte === 'camera') abrirCamera();
-      else $(fonte === 'arquivo' ? '#ch-arquivo' : '#ch-galeria').click();
+      else escolherArquivo($(fonte === 'arquivo' ? '#ch-arquivo' : '#ch-galeria'));
     } else if (a === 'ch-anexo-rm') {
       S.ch.anexos.splice(+el.dataset.i || 0, 1); render();
     } else if (a === 'ch-limpar') {
@@ -5063,7 +5062,7 @@
       camFoto();
     } else if (a === 'cam-galeria') {
       fecharCamera();
-      const inp = $('#ch-foto'); if (inp) inp.click();
+      escolherArquivo($('#ch-foto'));
     } else if (a === 'uso-dia') {  // Uso da IA: o dia da barra tocada
       S.usoDia = el.dataset.v; render();
     } else if (a === 'uso-por') {  // 1.151.0: Uso da IA › Custo: o agrupamento, guardado neste aparelho
@@ -5075,17 +5074,20 @@
       await acao('registro/limpar', { canal: el.dataset.v }, el.dataset.v === 'mcp' ? 'Mudanças apagadas' : 'Mensagens apagadas');
     }
   });
-  // Últimas chamadas aberta continua aberta quando a tela se redesenha (a cada poucos segundos)
-  document.addEventListener('toggle', ev => {
-    if (!ev.target.classList) return;
-    if (ev.target.classList.contains('mudancas')) S.mudAberto = ev.target.open;
-    else if (ev.target.classList.contains('ronda-ult')) S.rondaUltAberta = ev.target.open;
-    else if (ev.target.classList.contains('nb-ult')) S.nbAberto = ev.target.open;  // 1.123.0: os Últimos envios do Gemini Notebook
-    else if (ev.target.classList.contains('yt-como')) S.ytComoAberto = ev.target.open;  // 1.130.0: o Como criar outra chave do YouTube
-    else if (ev.target.classList.contains('ch-como')) (S.chComo = S.chComo || {})[ev.target.dataset.v] = ev.target.open;  // 1.131.0
-    else if (ev.target.classList.contains('ch-usado')) S.chUsado = ev.target.open;  // 1.137.1: o Quem usou, recolhido como o Como criar outra chave
-    else if (ev.target.classList.contains('uso-onde')) S.usoOndeAberto = ev.target.open;  // 1.152.0
-    else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
+  // Últimas chamadas aberta continua aberta quando a tela se redesenha (a cada poucos segundos). 1.158.0: vale o toque no
+  // título; o toggle também vem de uma que já nasce aberta (os Últimos pedidos no computador), e passava por um toque da pessoa
+  document.addEventListener('click', ev => {
+    const s = ev.target.closest && ev.target.closest('details > summary'), d = s && s.parentElement;
+    if (!d) return;
+    const abre = !d.open, tem = c => d.classList.contains(c);  // o navegador abre ou fecha depois deste toque
+    if (tem('mudancas')) S.mudAberto = abre;
+    else if (tem('ronda-ult')) S.rondaUltAberta = abre;
+    else if (tem('nb-ult')) S.nbAberto = abre;  // 1.123.0: os Últimos envios do Gemini Notebook
+    else if (tem('yt-como')) S.ytComoAberto = abre;  // 1.130.0: o Como criar outra chave do YouTube
+    else if (tem('ch-como')) (S.chComo = S.chComo || {})[d.dataset.v] = abre;  // 1.131.0
+    else if (tem('ch-usado')) S.chUsado = abre;  // 1.137.1: o Quem usou, recolhido como o Como criar outra chave
+    else if (tem('uso-onde')) S.usoOndeAberto = abre;  // 1.152.0
+    else if (tem('uso-ult')) S.usoAberto = abre;
   }, true);
   document.addEventListener('input', ev => {
     const el = ev.target;
@@ -5182,26 +5184,29 @@
     if (!S.ch.fonte) S.ch.fonte = 'arquivo';
     anexarArquivos(fs);
   });
+  /* 1.158.0: com a janela de escolher o arquivo aberta, a tela se redesenha (lê o servidor a cada poucos segundos) e o campo
+     sai da página: o arquivo escolhido se perdia. O campo tocado fica guardado e avisa também quando já saiu */
+  function escolherArquivo(i) {
+    if (!i) return;
+    i.onchange = () => { if (!i.isConnected) arquivoEscolhido(i); };
+    i.click();
+  }
+  async function arquivoEscolhido(el) {
+    const fs = Array.from(el.files || []);
+    el.value = '';
+    if (el.id !== 'dados-arquivo') { await anexarArquivos(fs); return; }  // as fotos ou o PDF da conversa
+    const f = fs[0];  // 1.29.0: o .zip do Importar; a troca só depois de confirmar
+    if (!f) return;
+    if (f.size > 30 * 1024 * 1024) { toast('O arquivo passa de 30 MB, o máximo para importar.'); return; }
+    const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
+    S.importar = { nome: f.name || 'backup.zip', b64 };
+    render();
+  }
   document.addEventListener('change', async ev => {
     const el = ev.target;
     if (el.id === 'rel-periodo') { S.rel.periodo = el.value; carregarRelatorio(true); return; }
     if (el.id === 'rel-ronda') { S.rel.ronda = el.value; carregarRelatorio(true); return; }
-    if (el.id === 'ch-arquivo' || el.id === 'ch-foto' || el.id === 'ch-galeria') {  // as fotos ou o PDF da conversa
-      const fs = Array.from(el.files || []);
-      el.value = '';
-      await anexarArquivos(fs);
-      return;
-    }
-    if (el.id === 'dados-arquivo') {  // 1.29.0: o .zip do Importar; a troca só depois de confirmar
-      const f = el.files && el.files[0];
-      el.value = '';
-      if (!f) return;
-      if (f.size > 30 * 1024 * 1024) return toast('O arquivo passa de 30 MB, o máximo para importar.');
-      const b64 = await new Promise((ok2, erro) => { const r = new FileReader(); r.onload = () => ok2(r.result); r.onerror = erro; r.readAsDataURL(f); });
-      S.importar = { nome: f.name || 'backup.zip', b64 };
-      render();
-      return;
-    }
+    if (el.type === 'file') { await arquivoEscolhido(el); return; }
     if (el.matches('[data-resumo-hora]')) {  // 1.42.0
       acao('config', { resumo_hora: el.value }, `Resumo às ${el.value}`);
       return;

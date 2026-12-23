@@ -3464,6 +3464,11 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.click(f'{cabs}[data-v="prontas"]')
         self.pg.click(f'{cabs}[data-v="mais"]')
         self.assertEqual((self.pg.locator(".ch-ed-lin:not(.ch-ed-modelo)").count(), self.pg.locator(".ch-ed-modelo").count()), (6, 5))
+        # 1.158.0 (o dono: "se tem expandir, o abrir tudo e fechar DEVE APARECER SEMPRE"): aqui também
+        for nome, abertas in (("Fechar tudo", 0), ("Abrir tudo", 2)):
+            self.pg.wait_for_selector(f".ch-ed .dobrar-tudo >> text={nome}")
+            self.pg.click(".ch-ed .dobrar-tudo")
+            self.pg.wait_for_function("([s, n]) => document.querySelectorAll(s).length === n", arg=[f'{cabs}[aria-expanded="true"]', abertas])
 
     def test_mandar_uma_foto(self):
         self.abrir_conversa()
@@ -3517,6 +3522,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
                          "0.7.2: o chat com qualquer app, não só o WhatsApp")
         self.assertEqual(self.pg.get_attribute(".sb-app.aqui", "href"), "https://github.com/diegozapella63/CorrerIA-ha")
         self.assertEqual(self.pg.get_attribute(".sb-github", "target"), "_blank")
+        self.assertEqual((self.pg.locator("#app .card > .rot").count(), self.pg.locator("#app .rot[aria-expanded]").count()), (2, 0), "1.158.0: os cartões do Sobre não fecham")
         self.pg.go_back()
         self.pg.wait_for_selector(".mais-menu")
 
@@ -3972,6 +3978,14 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
         self.pg.wait_for_timeout(300)
         self.assertEqual(self.pg.evaluate(LAY), [0, 18, 0, True, True], "no computador, o Uso da IA na largura toda, em duas colunas, os Últimos pedidos abertos")
+        self.pg.set_viewport_size({"width": 390, "height": 844})
+        self.pg.evaluate("window.CORRERIA_TESTE.carregar().then(window.CORRERIA_TESTE.render)")
+        self.pg.wait_for_function("() => !document.querySelector('#uso .uso-ult').open")  # 1.158.0: nascer aberta não é um toque da pessoa
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.evaluate("window.CORRERIA_TESTE.render()")
+        self.pg.click("#uso .uso-ult summary")  # fechada pela pessoa no computador, continua fechada
+        self.pg.evaluate("window.CORRERIA_TESTE.render()")
+        self.assertFalse(self.pg.eval_on_selector("#uso .uso-ult", "d => d.open"))
         self.pg.set_viewport_size({"width": 390, "height": 844})
 
     def test_uso_da_ia_o_consumo_de_cada_ia_em_uso(self):

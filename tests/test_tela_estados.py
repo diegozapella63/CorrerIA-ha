@@ -174,7 +174,7 @@ class Configuracoes(Base):
                 self.pg.click("#janela [data-a='dados-pedir']")
                 self.assertEqual(self.pg.inner_text("#janela .dados-conf p"), f"{pergunta} Troca tudo o que há agora{fim}.")
                 self.pg.click("#janela [data-a='janela-fechar']")
-                self.pg.wait_for_function("!document.getElementById('janela')")
+                self.pg.wait_for_function("!document.getElementById('janela') && !(history.state || {}).painel")  # o Voltar também já chegou
             self.pg.set_input_files("#dados-arquivo", {"name": "meu.zip", "mimeType": "application/zip", "buffer": b"PK-inventado"})
             self.pg.wait_for_selector("#importar .dados-conf")
             self.assertEqual(self.pg.inner_text("#importar .dados-conf p"), f"Trocar tudo pelo arquivo meu.zip{fim}?")
@@ -859,6 +859,22 @@ class SemConexao(Base):
         self.pg.click('.mais-menu [data-a="tela-agora"]')
         self.pg.wait_for_selector(".ag-grade, .ag-vazio")
         self.assertEqual(self.pg.locator('#app [data-a="de-novo"]').count(), 0, "os Gráficos também carregaram sozinhos")
+
+    def test_sem_conexao_nada_pede_sem_parar(self):
+        """1.158.0 (no OdisseIA eram 57 pedidos em 0,4 s): sem conexão, o que a tela desenhada pede vai uma vez e espera."""
+        self.publicar_app()
+        S.gravar_config({"rondas_on": True, "quadros_on": True, "youtube_on": True, "notebook_on": True})
+        for largura in (390, 1280):
+            self.abrir(largura=largura, altura=900)
+            self.cair()
+            pedidos = []
+            self.pg.on("request", lambda r: "/api/" in r.url and pedidos.append(r.url.split("/api/")[1]))
+            for tela, aba in [(t, "") for t in ("agora", "rondas", "relatorio", "quadros", "conversas", "mais")] + [("opcoes", a) for a in ("apps", "whatsapp", "mcp", "dados", "opcoes")]:
+                pedidos.clear()
+                self.pg.evaluate("([t, a]) => { const { S, render } = window.CORRERIA_TESTE; S.tela = t; if (a) S.aba = a; render(); }", [tela, aba])
+                self.pg.wait_for_timeout(300)
+                vezes = {p: pedidos.count(p) for p in pedidos}
+                self.assertLessEqual(max(vezes.values(), default=0), 1, f"{largura} {tela} {aba}: {vezes}")
 
     def test_no_computador_a_lista_da_barra_lateral(self):
         self.publicar_app()
@@ -2000,6 +2016,30 @@ class RecusasEArquivos(Base):
         self.pg.click('[data-a="dados-pedir"][data-v="conv-todas"]')
         self.pg.click('[data-a="conv-apagar-todas"]')
         self.viu("Recusado: conversa/apagar-todas.")
+
+
+class ArquivoComATelaRedesenhada(Base):
+    def test_o_arquivo_escolhido_nao_se_perde(self):
+        """1.158.0 (um defeito do OdisseIA): a tela se redesenha com a janela de escolher o arquivo aberta (lê o servidor a cada
+        poucos segundos) e o campo sai da página: a foto, o PDF e o .zip do Importar chegam do mesmo jeito."""
+        self.publicar_app()
+        self.abrir()
+        for n, (acao, nome, tipo) in enumerate((("ch-galeria", "foto.png", "image/png"), ("ch-anexar", "conta.pdf", "application/pdf")), 1):
+            self.pg.click('[data-a="ch-menu"]')
+            with self.pg.expect_file_chooser() as fc:
+                self.pg.click(f'[data-a="{acao}"]')
+            self.pg.evaluate("window.CORRERIA_TESTE.render()")
+            fc.value.set_files(files=[{"name": nome, "mimeType": tipo, "buffer": b"arquivo inventado"}])
+            self.pg.wait_for_function("n => window.CORRERIA_TESTE.S.ch.anexos.length === n", arg=n)
+        self.ve(".ch-pe", "conta.pdf")
+        self.opcoes("dados")
+        with self.pg.expect_file_chooser() as fc:
+            self.pg.click('[data-a="dados-escolher"]')
+        self.pg.evaluate("window.CORRERIA_TESTE.render()")
+        self.assertFalse(fc.value.element.evaluate("e => e.isConnected"), "o campo tocado saiu da página")
+        fc.value.set_files(files=[{"name": "meu.zip", "mimeType": "application/zip", "buffer": b"PK-inventado"}])
+        self.ve("#app", "meu.zip")
+        self.pg.wait_for_selector('[data-a="dados-importar"]')
 
 
 class CameraAoVivo(Base):
