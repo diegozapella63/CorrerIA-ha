@@ -382,6 +382,13 @@ class TestEditor(Base):
         self.assertEqual(minha["etapas"][1]["pergunta"], "E na prateleira de {cima}?", "as chaves da pessoa não são campos")
         self.assertEqual(rondas.pergunta(minha["id"], "item_novo_2", ""), "E na prateleira de {cima}?")
         self.assertEqual(S.RONDAS_ATIVAS, {})
+        # 1.160.1: a resposta do Salvar se perdeu e a pessoa tocou de novo: a mesma ronda, não outra; com um nome diferente, outra
+        igual = {"nome": "Garagem", "etapas": [{"de": "casa.item_novo"}, {"de": "casa.item_novo", "pergunta": "E na prateleira de {cima}?"}]}
+        st, de_novo = self.j("/api/rondas/editor", {"acao": "salvar", "ronda": igual})
+        self.assertEqual((st, [r["id"] for r in de_novo["rondas"]]), (200, [r["id"] for r in ed["rondas"]]))
+        st, outra = self.j("/api/rondas/editor", {"acao": "salvar", "ronda": dict(igual, nome="Garagem de cima")})
+        self.assertEqual((st, len(outra["rondas"])), (200, len(ed["rondas"]) + 1))
+        self.assertEqual(self.j("/api/rondas/editor", {"acao": "apagar", "id": outra["rondas"][-1]["id"]})[0], 200)
         if os.name != "nt":  # o Windows não guarda o 600
             self.assertEqual(oct(os.stat(S.MINHAS_ARQ).st_mode & 0o777), "0o600")
         # o que não vale

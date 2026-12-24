@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.160.1
+
+- **Nova ronda**: se a conexão cai na hora de salvar e você toca em **Salvar** de novo, a ronda entra uma vez só. Antes, podia aparecer em dobro.
+- **Procurar**: acha as palavras em qualquer ordem nas conversas, nas etapas prontas das rondas e nas **Configurações**. «chave casa» acha a conversa que fala da **chave da casa**.
+- **Botões de escolha**: a última, quando sobra sozinha numa linha, ocupa a linha toda. No celular estreito, a letra dos botões com ícone não fica mais miúda.
+
 ## 1.160.0
 
 - **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.

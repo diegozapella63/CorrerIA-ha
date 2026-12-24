@@ -3824,17 +3824,21 @@ def conversa_lida(chave, cid, quais):
 
 def _trecho(texto, q, antes=40, depois=80):
     """O pedaço do texto em volta do que foi procurado (q já sem acento nem maiúscula), com «…» onde corta; "" sem ele.
-    Cada letra é dobrada sozinha, para o lugar achado valer no texto de verdade (com os acentos)."""
+    Cada letra é dobrada sozinha, para o lugar achado valer no texto de verdade (com os acentos). 1.160.1: as palavras em
+    qualquer ordem («chave casa» acha «a chave da casa»): sem o texto inteiro, com todas elas, vale em volta da primeira."""
     t = " ".join(re.sub(r"[*_`]", "", str(texto or "")).split())
     dobradas = [casa.dobrar(ch) for ch in t]
     junto, onde = "", []
     for i, d in enumerate(dobradas):
         junto += d
         onde.extend([i] * len(d))
-    k = junto.find(q)
+    k, tam = junto.find(q), len(q)
     if k < 0:
-        return ""
-    ini, fim = onde[k], onde[min(k + len(q), len(onde)) - 1] + 1
+        partes = [(junto.find(p), len(p)) for p in q.split()]
+        if not partes or min(partes)[0] < 0:
+            return ""
+        k, tam = min(partes)
+    ini, fim = onde[k], onde[min(k + tam, len(onde)) - 1] + 1
     a, b = max(0, ini - antes), min(len(t), fim + depois)
     if a:
         a = t.find(" ", a) + 1 if 0 < t.find(" ", a) < ini else a
@@ -3846,7 +3850,8 @@ def _trecho(texto, q, antes=40, depois=80):
 def conversas_tela(chave, busca=""):
     """A lista para a tela: [{id, titulo, atualizada, mensagens: quantas, aberta}], a mais recente primeiro. Com a busca (1.61.0,
     o dono: "opção de buscar aqui para encontrar algum chat que foi discutido sobre algum tema"), só as conversas com o
-    texto no nome ou numa mensagem, sem acento nem maiúscula, e o `trecho` da mensagem achada (a mais recente)."""
+    texto no nome ou numa mensagem, sem acento nem maiúscula e com as palavras em qualquer ordem (1.160.1), e o `trecho` da
+    mensagem achada (a mais recente)."""
     t = _tela_de(ler_json(CONVERSAS_ARQ), chave)
     lista = sorted(t["lista"], key=lambda x: str(x.get("atualizada") or ""), reverse=True)
     q = casa.dobrar(" ".join(str(busca or "").split()))[:80]
@@ -3856,7 +3861,8 @@ def conversas_tela(chave, busca=""):
                 "aberta": x["id"] == t["atual"]}
         if q:
             trecho = next((tr for m in reversed(x["mensagens"]) if isinstance(m, dict) for tr in [_trecho(m.get("texto"), q)] if tr), "")
-            if not trecho and q not in casa.dobrar(item["titulo"]):
+            nome = casa.dobrar(item["titulo"])
+            if not trecho and not all(p in nome for p in q.split()):
                 continue
             if trecho:
                 item["trecho"] = trecho
@@ -4208,13 +4214,16 @@ def editar_rondas(c):
             rid = str(r.get("id") or "")
             if rid and rid not in rondas.RONDAS:
                 raise ValueError("Essa ronda não existe mais.")
+            tem_quando = r.get("onde") is True and any(isinstance(x, dict) and str(x.get("quando") or "").strip() for x in r.get("etapas") or [])
+            nova = rondas.conferir_ronda(r, m["rondas"].get(rid), m["avancado"], _leituras() if m["avancado"] else None,
+                                         comodos_da_casa() if tem_quando else None)
+            if not rid:  # 1.160.1: a resposta do Salvar se perdeu e a pessoa tocou de novo: é a mesma ronda, não outra igual
+                rid = next((k for k, v in m["rondas"].items() if k not in rondas.PADRAO and v == nova), "")
             if not rid:
                 if len([k for k in m["rondas"] if k not in rondas.PADRAO]) >= rondas.MAX_RONDAS:
                     raise ValueError(f"Já são {rondas.MAX_RONDAS} rondas suas. Apague alguma.")
                 rid = rondas.nova_id(set(rondas.RONDAS) | set(m["rondas"]))
-            tem_quando = r.get("onde") is True and any(isinstance(x, dict) and str(x.get("quando") or "").strip() for x in r.get("etapas") or [])
-            m["rondas"][rid] = rondas.conferir_ronda(r, m["rondas"].get(rid), m["avancado"], _leituras() if m["avancado"] else None,
-                                                     comodos_da_casa() if tem_quando else None)
+            m["rondas"][rid] = nova
             if rid in rondas.PADRAO and m["rondas"][rid].get("resumo") == rondas.PADRAO[rid]["resumo"]:
                 m["rondas"][rid].pop("resumo")  # 1.58.0: o objetivo de antes, igual ao que veio, segue o que vier numa versão nova
         elif acao in ("apagar", "restaurar"):

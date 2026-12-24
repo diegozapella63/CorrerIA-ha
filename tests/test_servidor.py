@@ -737,8 +737,18 @@ class TestListaDeConversas(Base):
         self.assertEqual(S.conversas_tela(self.ANA, "padaria"), [])
         self.assertEqual(S._trecho("**Conta de luz**: R$ 230", "luz"), "Conta de luz: R$ 230", "sem as marcas")
         self.assertEqual(S._trecho("nada aqui", "xyz"), "")
+        # 1.160.1: as palavras em qualquer ordem, na mesma mensagem ou no nome; o trecho em volta da primeira que aparece
+        for q in ("filtro trocar", "cozinha  FILTRO", "condominio quinta"):
+            self.assertEqual([x["titulo"] for x in S.conversas_tela(self.ANA, q)], ["Tarefas da semana"], q)
+        self.assertIn("trocar o filtro", S.conversas_tela(self.ANA, "geladeira trocar")[0]["trecho"])
+        self.assertEqual([x["titulo"] for x in S.conversas_tela(self.ANA, "mercado gastei")], ["Quanto gastei no mercado?"])
+        self.assertEqual(S.conversas_tela(self.ANA, "filtro padaria"), [], "falta uma das palavras")
+        self.assertEqual(S.conversas_tela(self.ANA, "filtro mercado"), [], "cada uma numa conversa")
+        self.assertEqual(S._trecho("a chave da casa", "casa chave"), "a chave da casa")
+        self.assertEqual(S._trecho("a chave da casa", ""), "a chave da casa")
         S._mudar_tela(self.ANA, lambda t: t["lista"][0].update({"titulo": "Só no nome", "mensagens": [{"papel": "eu", "texto": "oi"}]}))
         self.assertEqual([(x["titulo"], "trecho" in x) for x in S.conversas_tela(self.ANA, "nome")], [("Só no nome", False)], "achada pelo nome, sem trecho")
+        self.assertEqual([(x["titulo"], "trecho" in x) for x in S.conversas_tela(self.ANA, "nome so")], [("Só no nome", False)], "no nome, em qualquer ordem")
 
     def test_titulos(self):
         self.assertEqual(S._titulo([{"papel": "eu", "texto": "x" * 80}]), "x" * 59 + "…")

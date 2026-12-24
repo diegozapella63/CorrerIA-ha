@@ -2039,6 +2039,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual([b.is_visible() for b in self.pg.locator(".rd-pronta").all()], [True, False])
         self.pg.keyboard.type("zz")
         self.pg.wait_for_selector('[data-bq-vazio="catalogo"]:not([hidden])')
+        self.pg.fill("#busca-catalogo", "concluir TAREFAS")  # 1.160.1: as palavras em qualquer ordem
+        self.pg.wait_for_selector('[data-bq-vazio="catalogo"]', state="hidden")
+        self.assertEqual([b.is_visible() for b in self.pg.locator(".rd-pronta").all()], [True, False])
         self.pg.click('[data-a="busca-limpar"][data-v="catalogo"]')
         self.pg.wait_for_function("document.getElementById('busca-catalogo').value === '' && document.querySelectorAll('.rd-pronta:not([hidden])').length === 2")
         self.assertTrue(self.pg.locator('.busca-x[data-v="catalogo"]').is_hidden(), "o X só com algo escrito")

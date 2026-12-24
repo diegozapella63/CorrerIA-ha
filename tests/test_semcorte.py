@@ -14,6 +14,22 @@ FILEIRA = """() => { const d = document.createElement('div'); d.className = 'seg
   d.style.cssText = 'display:flex;gap:6px;width:300px;margin:10px';
   d.innerHTML = ['Lançamentos', 'Recebimento', 'Categorias'].map(t => `<button type="button" style="flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;font-size:15px;padding:0 6px;display:flex;align-items:center;gap:5px"><svg width="18" height="18"></svg>${t}</button>`).join('');
   document.body.prepend(d); }"""
+# 1.160.1 (o dono: "botões devem ocupar a largura inteira da tela."): numa grade de escolhas, a última sozinha numa linha vai até a borda;
+# a dos botões de ação, não. E a fileira de três nomes, de 120 a 420 px: com o ícone à vista, a letra nunca fica com menos de 12 px
+GRADE = """(cls) => { const d = document.createElement('div'); d.className = 'seg';
+  d.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:280px;margin:10px;padding:0;border:0';
+  d.innerHTML = ['Uma', 'Duas', 'Três', 'Quatro', 'Cinco'].map(n => `<button type="button" class="${cls}">${n}</button>`).join('');
+  document.body.prepend(d); window.semCorte.conferir(document);
+  const l = [...d.children].map(b => Math.round(b.getBoundingClientRect().width)); d.remove(); return l; }"""
+LETRAS = """() => { const ruins = [], d = document.createElement('div'); d.className = 'seg'; document.body.prepend(d);
+  for (let w = 120; w <= 420; w += 10) {
+    d.style.cssText = `display:flex;flex-wrap:nowrap;gap:6px;width:${w}px;margin:10px`;
+    d.innerHTML = ['Lançamentos', 'Recebimento', 'Categorias'].map(t => `<button type="button" style="flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;` +
+      `font-size:14px;padding:0 6px;display:flex;align-items:center;gap:5px"><svg width="17" height="17" style="flex:none"></svg>${t}</button>`).join('');
+    window.semCorte.conferir(document);
+    for (const b of d.children) { const l = parseFloat(getComputedStyle(b).fontSize), ic = b.firstElementChild.getClientRects().length > 0;
+      if (l < 11.15 || (ic && l < 11.99) || b.scrollWidth > b.clientWidth + 1) ruins.push([w, b.textContent, l, ic]); } }
+  d.remove(); return ruins; }"""
 
 # os botões de uma fileira: [o nome, o ícone aparece?, corta?, a altura]
 BOTOES = """(sel) => [...document.querySelectorAll(sel)].map(b => [b.textContent.trim(), !!b.querySelector('svg')?.getClientRects().length,
@@ -46,6 +62,14 @@ class SemCorte(E.Base):
         # mais largura: confere do começo, e os botões voltam com o ícone
         self.pg.evaluate("() => { document.getElementById('sc-teste').style.width = '600px'; window.semCorte.conferir(document); }")
         self.assertEqual(self.pg.evaluate("() => document.querySelectorAll('#sc-teste .sc-sem-ic').length"), 0, "com lugar, o ícone volta")
+
+    def test_1_160_1_a_ultima_escolha_sozinha_e_a_letra_de_12(self):
+        self.abrir(largura=390)
+        larguras = self.pg.evaluate(GRADE, "escolha")
+        self.assertEqual((larguras[4], len(set(larguras[:4]))), (280, 1), larguras)
+        larguras = self.pg.evaluate(GRADE, "btn")
+        self.assertEqual(larguras[4], larguras[0], f"os botões de ação ficam do mesmo tamanho: {larguras}")
+        self.assertEqual(self.pg.evaluate(LETRAS), [])
 
     def test_o_tema_e_o_agrupar_por_com_o_icone(self):
         """1.159.0: em 320, 360 e 390 px, o Tema (com cada um marcado: o marcado é mais largo) e o Agrupar por do Uso da IA têm o ícone

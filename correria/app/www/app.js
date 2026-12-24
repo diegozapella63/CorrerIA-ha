@@ -394,7 +394,7 @@
       if (k === 'config') document.querySelectorAll('#app > .cfg-grade > section.card').forEach(c => { c.dataset.bq = 'config'; });
       let algum = false;
       document.querySelectorAll(`[data-bq="${k}"]`).forEach(x => {
-        const v = !q || (x.dataset.bt != null ? x.dataset.bt : semAcento(x.textContent)).includes(q);
+        const v = !q || temTudo(x.dataset.bt != null ? x.dataset.bt : semAcento(x.textContent), q);
         x.hidden = !v;
         if (v) algum = true;
       });
@@ -1923,6 +1923,8 @@
      mostrar, embaixo do campo, o que foi entendido): os nomes dos cômodos que estão na frase, o mais comprido primeiro, e se
      a frase nega (não, nunca, menos…) a pergunta não sai neles; senão, só sai neles. */
   const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean).join(' ');
+  // 1.160.1: as palavras em qualquer ordem («chave casa» acha «Chave da casa»), como nos outros apps; txt e q já sem acento nem maiúscula
+  const temTudo = (txt, q) => q.split(' ').every(p => txt.includes(p));
   const NEGA_RE = /(^|[^a-z0-9])(nao|nunca|menos|exceto|sem|fora|pular|pule|tirar|tire)(?![a-z0-9])/;
   function quandoRegra(texto, comodos) {
     let t = ` ${semAcento(texto)} `;
