@@ -500,19 +500,35 @@
       if (t && t.setAttribute) t.setAttribute("data-offscreen", e.skipped ? "true" : "false");
     }, true);
 
-    // O termo procurado fica marcado na lista (sem mexer no texto). Espera 150 ms sem tecla e só refaz quando o termo
-    // muda. Nos apps em Lit (realce: false), quem marca é o app, depois de desenhar a lista.
+    // O termo procurado fica marcado na lista (sem mexer no texto). Espera 150 ms sem tecla. Enquanto há um termo, a tela que
+    // se desenha de novo (um dado que chega, a leitura de cada minuto) é marcada outra vez no mesmo quadro; o campo que
+    // esvazia (o X, o Limpar) ou some (a janela que fecha) tira a marca. Nos apps em Lit (realce: false), quem marca é o
+    // app, depois de desenhar a lista.
     let realceT = 0;
+    let realceQuadro = 0;
+    let realceCampo = null;
     let realceQ = "";
+    const realceObs = o.realce !== false && typeof MutationObserver === "function" && typeof requestAnimationFrame === "function"
+      ? new MutationObserver(() => { if (!realceT && !realceQuadro) realceQuadro = requestAnimationFrame(() => refazerRealce()); })
+      : null;
+    const refazerRealce = (soSeMudou) => {
+      realceT = realceQuadro = 0;
+      const raiz = o.raiz();
+      // a tela desenhada de novo traz outro campo no lugar do que a pessoa usou: o do mesmo id ou, sem ele, o da tela
+      if (realceCampo && !realceCampo.isConnected) realceCampo = (realceCampo.id && raiz && [...raiz.querySelectorAll(BUSCAS)].find((c) => c.id === realceCampo.id)) || campoBusca();
+      const q = realceCampo && visivel(realceCampo) ? realceCampo.value || "" : "";
+      if (soSeMudou && q === realceQ) return;
+      realceQ = q;
+      realcarBusca(raiz, q);
+      if (!realceObs) return;
+      realceObs.disconnect();
+      if (q.trim() && raiz) realceObs.observe(raiz, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+    };
     const atualizarBusca = (e) => {
       if (o.realce === false || !ehBusca(e.target)) return;
-      const q = e.target.value || "";
+      realceCampo = e.target;
       clearTimeout(realceT);
-      realceT = setTimeout(() => {
-        if (q === realceQ) return;
-        realceQ = q;
-        realcarBusca(o.raiz(), q);
-      }, 150);
+      realceT = setTimeout(() => refazerRealce(true), 150);
     };
     bindRoot("input", atualizarBusca, true);
     bindRoot("search", atualizarBusca, true);
@@ -536,6 +552,7 @@
       for (const off of offs) off();
       offs.length = 0;
       clearTimeout(realceT);
+      realceObs?.disconnect();
       stopRolagem?.();
     };
   };
@@ -618,7 +635,7 @@
           "html[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
           "@supports (container-type:scroll-state){@container scroll-state(scrollable:top){.mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}}}",
           ...fim("html"),
-          "body:has(dialog[open],.folha.on,.chat.on,.janela:not([hidden]),.jn-fundo:not([hidden]),.sair-fundo:not([hidden])) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
+          "body:has(dialog[open],.veu,.folha.on,.chat.on,.janela:not([hidden]),.jn-fundo:not([hidden]),.sair-fundo:not([hidden])) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
         ].join("\n");
     styleParent.appendChild(st);
     const prog = document.createElement("div");
@@ -665,11 +682,12 @@
     };
     // o lugar embaixo (o dono: "O voltar proctop sempre deve ficar bem no finalzinho"): logo acima da barra de baixo do app
     // (nos apps em Lit, a barra vem depois do <main> que rola: o que sobra embaixo dele; nos outros, o elemento fixo que
-    // encosta no fim da tela, no meio dela); sem barra, 0, e o botão fica no fim da tela; a conta que dá erro (uma página
+    // encosta no fim da tela, no meio dela), e acima da barra presa no fim da lista (a do Selecionar: a seta cobria o
+    // Alterar); sem barra, 0, e o botão fica no fim da tela; a conta que dá erro (uma página
     // que troca o elementFromPoint ou o getComputedStyle), null: o botão fica onde estava
     const barraDeBaixo = () => {
       try {
-        return medirBarra();
+        return porCimaDaPresa(medirBarra());
       } catch {
         return null;
       }
@@ -689,6 +707,33 @@
         if (r.height > 0 && r.height < h * 0.4 && r.bottom >= h - 4) return Math.max(0, Math.round(h - r.top));
       }
       return 0;
+    };
+    // o elemento preso no fim (sticky, com o bottom) que passa por baixo da seta, em três alturas dela: a seta vai para
+    // cima dele. Só o sticky: a mensagem que aparece e some (fixed) não mexe a seta
+    const presaEm = (x, y, h) => {
+      for (const e of (ehShadow ? raiz : document).elementsFromPoint?.(x, y) || []) {
+        if (e === btn || btn.contains?.(e)) continue;
+        for (let n = e; n && n.nodeType === 1 && n !== scroller && n !== document.body; n = n.parentElement) {
+          const s = getComputedStyle(n);
+          if (s.position !== "sticky" || !s.bottom || s.bottom === "auto") continue;
+          const r = n.getBoundingClientRect();
+          if (r.height > 0 && r.height < h * 0.4) return r.top;
+        }
+      }
+      return null;
+    };
+    const porCimaDaPresa = (baixo) => {
+      const h = window.innerHeight || 0;
+      const w = window.innerWidth || 0;
+      if (!h || !w || typeof getComputedStyle !== "function") return baixo;
+      const lado = w >= 900 ? 24 : 16;
+      for (let i = 0; i < 2; i++) {
+        const pe = h - (baixo ? baixo + 12 : lado);
+        const topo = [2, 22, 42].map((d) => presaEm(w - lado - 22, pe - d, h)).filter((t) => t !== null);
+        if (!topo.length) return baixo;
+        baixo = Math.max(baixo, Math.round(h - Math.min(...topo)));
+      }
+      return baixo;
     };
     let baixoAntes = null;
     const olhar = () => {

@@ -68,15 +68,18 @@ class TestFala(unittest.TestCase):
     def test_erros_ao_ouvir(self):
         self.f.motor()
         self.ha.rotas["/api/stt/stt.home_assistant_cloud"] = lambda h, c: (415, "formato") if h.command == "POST" else (200, CLOUD)
-        with self.assertRaisesRegex(F.ErroFala, "não aceitou o áudio"):
+        with self.assertRaisesRegex(F.ErroFala, r"^A fala para texto não aceitou o áudio\. Tente de novo\.$") as c:
             self.f.texto(b"OggS")
+        self.assertTrue(c.exception.de_novo)
         self.assertNotIn("ogg", self.f.cache, "esquece o motor para olhar de novo")
         self.ha.rotas["/api/stt/stt.home_assistant_cloud"] = lambda h, c: (500, "pane") if h.command == "POST" else (200, CLOUD)
-        with self.assertRaisesRegex(F.ErroFala, r"falhou \(500\)"):
+        with self.assertRaisesRegex(F.ErroFala, r"^A fala para texto do Home Assistant falhou\. Tente de novo\.$"):
             self.f.texto(b"OggS")
+        self.assertIn("500", str(self.reg[-1]), "o número, só no registro")
         self.ha.rotas["/api/stt/stt.home_assistant_cloud"] = lambda h, c: (200, {"result": "error", "text": ""}) if h.command == "POST" else (200, CLOUD)
-        with self.assertRaisesRegex(F.ErroFala, "Não entendi o áudio."):
+        with self.assertRaisesRegex(F.ErroFala, "Não entendi o áudio.") as c:
             self.f.texto(b"OggS")
+        self.assertFalse(c.exception.de_novo, "o mesmo áudio daria no mesmo")
 
     def test_microfone_da_tela(self):
         """O microfone da conversa: PCM de 16 kHz, 16 bits, mono, como o Assist; qualquer motor com wav/pcm em 16 kHz."""
@@ -111,8 +114,10 @@ class TestFala(unittest.TestCase):
                 raise OSError("a conexão caiu")
             return antes(metodo, *a, **k)
         self.f._pedir = caiu
-        with self.assertRaisesRegex(F.ErroFala, r"não respondeu \(a conexão caiu\)"):
+        with self.assertRaisesRegex(F.ErroFala, r"^O Home Assistant não respondeu\. Espere um pouco e tente de novo\.$") as c:
             self.f.texto(bytes(32000), "wav")
+        self.assertTrue(c.exception.de_novo)
+        self.assertIn("a conexão caiu", str(self.reg[-1]), "o erro da rede, só no registro")
 
     def test_simulada(self):
         f = F.Fala("http://x/api", None, print, simulada=True)

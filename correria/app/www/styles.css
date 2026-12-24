@@ -19,7 +19,7 @@
   --card-2: color-mix(in srgb, var(--card) 95%, var(--text)); --line: color-mix(in srgb, var(--card) 91%, var(--text));
   --line-2: color-mix(in srgb, var(--card) 81%, var(--text));
   --text: #eef2f6; --text-2: #b6bfcb; --muted: #8a94a2;
-  --terc: #F5B14C; --danger: #FF7A6B; --good: #4CD3A5; --chuva: #4a9fe0;
+  --terc: #F5B14C; --danger: #FF7A6B; --on-danger: #1a0806; --good: #4CD3A5; --chuva: #4a9fe0;
   --accent-text: var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   --bolha: #1f2c25;
@@ -28,7 +28,7 @@
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
   --text: #121820; --text-2: #3d4754; --muted: #5f6977;
-  --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f; --chuva: #1d6aa8;
+  --terc: #a85f00; --danger: #c63d2f; --on-danger: #fff; --good: #0f8a5f; --chuva: #1d6aa8;
   --accent-text: var(--accent-ink, color-mix(in srgb, var(--accent) 50%, #000));
   --bolha: #e3f3e6;
 }
@@ -509,7 +509,8 @@ body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bott
 .conv-lista { list-style: none; margin: 0; padding: 0; }
 .conv { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
 .conv-abrir { flex: 1; min-width: 0; text-align: left; padding: 13px 4px; }
-.conv-abrir b { display: block; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-abrir b { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; }
+.conv-abrir b i { min-width: 0; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conv-abrir span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .conv.aberta .conv-abrir b { color: var(--accent-text); }
 .bt-icone.peq { width: 38px; height: 38px; flex: none; }
@@ -716,7 +717,6 @@ body.cheia.recolhida #app { padding: 0; }
 .tr-bt { position: relative; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); background: var(--card-2); border: 1px solid var(--line); }
 .tr-bt.pri { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .tr-bt:active { transform: scale(.95); }
-.tr-bt.novo::after { content: ""; position: absolute; top: 2px; right: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--danger); border: 2px solid var(--card); }
 .tr-nome { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 15px/1 var(--font-d); color: var(--muted); }
 .tr-esp { flex: 1; }
 body.cheia.recolhida #toast { left: calc((100% - var(--cw)) / 2); right: auto; transform: translate(-50%, 20px); }
@@ -794,7 +794,8 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .side-nova:hover { background: var(--card-2); }
 .side-conv { position: relative; }
 .side-item { flex-direction: column; align-items: stretch; gap: 1px; min-height: 0; padding: 7px 38px 7px 10px; font-weight: 500; }
-.side-item .sl-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-item .sl-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.side-item .sl-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-item small { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .side-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--danger, #d64545); opacity: 0; }
 .side-todas { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 10px; border-radius: 10px; color: var(--danger, #d64545); font-size: 14px; font-weight: 500; }
@@ -884,13 +885,15 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .ch-ronda-onde .btn.atrasado :is(.ic-s, small) { color: var(--danger); }  /* 1.158.0: o atraso em vermelho, como no resto do app */
 .bt-icone.aviso { position: relative; }
 /* 1.137.1 (o dono: "deixa igual ao agora do resolvia que mostra a quantidade"): o número de rondas atrasadas, como o do
-   Agora do ResolvIA, no menu do lado, no botão de cima e no cartão da ronda */
-.n-atras { flex: none; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--on-accent);
+   Agora do ResolvIA, no menu do lado, no botão de cima e no cartão da ronda. 1.158.0: em vermelho, como lá, e também o das
+   mensagens não lidas da Conversa */
+.n-atras { flex: none; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 11px; background: var(--danger); color: var(--on-danger);
   font: 600 13px/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; box-sizing: border-box; }
-.side-link .n-atras { margin-left: auto; }
+:is(.side-link, .sl-l) .n-atras { margin-left: auto; }
+.voltar .n-atras { margin-left: 6px; }
 .rot .n-atras + .dobra-ic { margin-left: 0; }
 .rot h2 + .n-atras { margin-left: auto; }
-.bt-icone .n-atras { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 12px; line-height: 16px; border: 1px solid var(--bg); }
+:is(.bt-icone, .tr-bt) .n-atras { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 12px; line-height: 16px; border: 1px solid var(--bg); }
 .ronda-hist li { display: flex; justify-content: space-between; gap: 10px; }
 .ronda-hist li span { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
 /* 1.20.0: a tela Rondas (Mais › Rondas) e a escolha de uma ronda sem cômodo */
@@ -1163,11 +1166,15 @@ ul.tp-dias > li.chove .tp-dic { color: var(--chuva); }
 body.com-janela { overflow: hidden; }
 .jn-fundo { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .5); display: flex; align-items: flex-end; justify-content: center; }
 .janela { width: 100%; max-width: 640px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; background: var(--bg);
-  border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); }
+  border-radius: 22px 22px 0 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); }
 .janela > .card:last-child { margin-bottom: 0; }
-.jn-cab { display: flex; align-items: center; gap: 12px; margin: 2px 0 16px; }
-.jn-cab h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); overflow-wrap: anywhere; }  /* 1.158.0: o nome longo de um quadro ou de uma ronda quebra a linha (saía com «…») */
-.jn-cab .rot-ic { width: 38px; height: 38px; border-radius: 12px; }
+/* 1.158.0: o alto das janelas igual ao dos outros apps: o título em 22 px, o quadrado do ícone com 32 px, a linha embaixo e
+   sempre à vista ao rolar (o X e o Abrir tudo subiam com o conteúdo) */
+.jn-cab { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; margin: 0 -16px 16px; padding: 14px 12px 12px 16px;
+  background: var(--bg); border-bottom: 1px solid var(--line); }
+.jn-cab h2 { flex: 1; min-width: 0; margin: 0; font: 600 22px/1.15 var(--font-d); overflow-wrap: anywhere; }  /* 1.158.0: o nome longo de um quadro ou de uma ronda quebra a linha (saía com «…») */
+.jn-cab .rot-ic { width: 32px; height: 32px; border-radius: 9px; }
+.jn-cab .rot-ic .ic { width: 18px; height: 18px; }
 /* o Abrir tudo e o Fechar tudo no cabeçalho da janela, antes do X, sem a linha fina (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir"); no celular, só o ícone */
 .jn-cab > .dobrar-tudo { flex: none; }
 @media (max-width: 420px) { .jn-cab > .dobrar-tudo .dt-l { display: none; } }
@@ -1252,7 +1259,7 @@ body.com-novo { overflow: hidden; }
 .qd-pr-op > .btn.rd-pronta { padding-right: 60px; min-height: 62px; }  /* 1.139.0 (o dono: "As bordas do olho ali ficaram muito próximas a borda do card, colocar tamanho mínimo do card"): 9 px em volta do olho */
 .qd-pr-op > .qd-ver-ic { position: absolute; top: 50%; right: 9px; transform: translateY(-50%); color: var(--accent-text); }
 .qd-ver-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
-.qd-ver-caixa { width: 100%; max-width: 560px; max-height: calc(100dvh - 40px); overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+.qd-ver-caixa { width: 100%; max-width: 560px; max-height: calc(100dvh - 40px); overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 22px; padding: 0 16px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .qd-ver-caixa .jn-cab { margin-bottom: 12px; }
 .qd-ver-caixa .qd-previa { margin: 4px 0 0; }
 .qd-ver-caixa .campo { margin: 0 0 12px; }
@@ -1366,7 +1373,7 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 /* 1.60.0: «Salvar as mudanças?» por cima da janela */
 .sair-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sair-caixa { width: 100%; max-width: 420px; background: var(--bg); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
-.sair-caixa .jn-cab { margin-bottom: 8px; }
+.sair-caixa .jn-cab { position: static; margin: 0 0 8px; padding: 0; background: none; border-bottom: 0; }  /* a pergunta curta: sem a linha */
 .sair-caixa p { margin: 0 0 16px; color: var(--text-2); }
 /* 1.63.4 (o dono, com o print do Descartar fora da caixa: "Tudo bugado"): na pergunta, os dois botões dividem a caixa
    também no computador (a regra dos 280 px à direita é dos cartões) */

@@ -2187,6 +2187,7 @@ def tratar(m, nome_perfil, c):
                 registrar("recebida", pessoa["nome"], "[áudio]")
                 if isinstance(e, whatsapp.ErroWhatsApp):  # 1.158.0: a Meta não deu o áudio: o motivo fica no registro
                     log("WhatsApp (áudio):", e.tecnico)
+                if isinstance(e, whatsapp.ErroWhatsApp) or e.de_novo:
                     return enviar(wa, de, pessoa, "Não consegui ouvir o áudio. Mande de novo ou escreva a pergunta, por favor.")
                 return enviar(wa, de, pessoa, f"Não consegui ouvir o áudio: {str(e).rstrip('.')}. Escreva a pergunta, por favor.")
             registrar("recebida", pessoa["nome"], f"[áudio] {texto}")
@@ -3217,13 +3218,14 @@ def _cert_do_endereco(cc, endereco):
             "cert_confere": certificado_confere(endereco, nome)}
 
 
-def estado():
-    c = ler_config()
+def estado(chave=None):
+    """O que a tela mostra. chave (1.158.0): o login de quem está na tela, para dizer o que ele não leu na Conversa."""
+    c, conversas = ler_config(), ler_conversas()
     nums = c["pessoas"]
     pessoas = [{"id": p["id"], "nome": p["nome"], "numero": nums.get(p["id"], "")} for p in pessoas_ha()]
     pessoas += [{"id": k, "nome": k[7:].replace("_", " ").title(), "numero": v, "fora": True} for k, v in nums.items() if k not in {p["id"] for p in pessoas}]
     cc = certificado()
-    reg = ler_conversas()["registro"]
+    reg = conversas["registro"]
     lista = APPS.publicos()
     todas = FERR.todas()
     for a in lista:  # o que cada app faz pelo CorrerIA: quantas ferramentas (e quantas gravam)
@@ -3299,6 +3301,7 @@ def estado():
         "uso_pedido": uso_pedido(),  # 1.126.0: o tamanho dos últimos pedidos à IA
         "painel": (pn := painel()),
         "painel_cabecalho": bool(pn and pn.endswith("&conversa=1")),
+        **({"nao_lidas": nao_lidas(chave, conversas)} if chave else {}),
     }
 
 
@@ -3601,6 +3604,29 @@ def conversa_aberta(chave):
     return t["atual"]
 
 
+# 1.158.0 (o dono, com o print do menu do lado: "deve mostrar do lado em vermelho a quantidade de mensagens não lidas na
+# conversa"): a mensagem da IA entra na conversa com a marca `nova` (o _acrescentar_tela), que sai quando a tela da pessoa diz
+# que a mostrou (o conversa_lida). As de antes desta versão não têm a marca: contam como lidas
+def nao_lidas(chave, c=None):
+    """{o id da conversa: quantas mensagens a pessoa não leu}, só as conversas que têm alguma."""
+    lista = _tela_de(ler_json(CONVERSAS_ARQ) if c is None else c, chave)["lista"]
+    return {x["id"]: n for x in lista for n in [sum(1 for m in x["mensagens"] if isinstance(m, dict) and m.get("nova"))] if n}
+
+
+def conversa_lida(chave, cid, quais):
+    """A tela mostrou estas mensagens da conversa (`quais`: a marca de cada uma); a que chegou depois continua não lida."""
+    quais = {q for q in quais if isinstance(q, str)} if isinstance(quais, list) else set()
+
+    def mudar(t):
+        for x in t["lista"]:
+            for m in x["mensagens"] if x["id"] == cid else []:
+                if isinstance(m, dict) and m.get("nova") in quais:
+                    m.pop("nova")
+    if quais and cid in nao_lidas(chave):  # sem nada novo nela, o arquivo não é gravado à toa
+        _mudar_tela(chave, mudar)
+    return {"nao_lidas": nao_lidas(chave)}
+
+
 def _trecho(texto, q, antes=40, depois=80):
     """O pedaço do texto em volta do que foi procurado (q já sem acento nem maiúscula), com «…» onde corta; "" sem ele.
     Cada letra é dobrada sozinha, para o lugar achado valer no texto de verdade (com os acentos)."""
@@ -3669,7 +3695,9 @@ def _acrescentar_tela(chave, cid, novas):
     a aberta agora), lida de novo sob a TRAVA. Antes, a conversa lida no começo ia inteira para a aberta no fim: trocar de
     conversa, ou a Nova conversa, enquanto a IA pensava (até 150 s) punha a conversa A, com a resposta, por cima da B. Sem
     `cid` (era uma conversa nova), cria uma, que vira a aberta só se a pessoa não abriu outra; a conversa apagada no meio
-    fica apagada. Devolve (o id, as mensagens); (None, novas) quando ela foi apagada."""
+    fica apagada. Devolve (o id, as mensagens); (None, novas) quando ela foi apagada. 1.158.0: a da IA entra como não lida."""
+    novas = [{**m, "nova": secrets.token_hex(4)} if m.get("papel") == "ia" else m for m in novas]
+
     def mudar(t):
         alvo = t["atual"] if cid is _ABERTA else cid
         conv = next((x for x in t["lista"] if x["id"] == alvo), None) if alvo else None
@@ -6009,7 +6037,7 @@ class Tela(BaseHTTPRequestHandler):
         if not self.permitido():
             return
         if p == "/api/estado":
-            return self.enviar(200, estado())
+            return self.enviar(200, estado(pessoa_da_tela(self.headers)[1]))
         if p == "/api/conversa":
             pessoa, chave = pessoa_da_tela(self.headers)
             return self.enviar(200, {"mensagens": conversa_tela(chave), "pessoa": pessoa["nome"], "ola": ola_da_tela(self.headers),
@@ -6237,6 +6265,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, desfazer_apagar(pessoa_da_tela(self.headers)[1], str(c.get("id") or "")))
             if p == "/api/conversa/apagar-todas":
                 return self.enviar(200, apagar_todas(pessoa_da_tela(self.headers)[1]))
+            if p == "/api/conversa/lida":  # 1.158.0: {conversa, lidas}: a tela mostrou estas mensagens
+                return self.enviar(200, conversa_lida(pessoa_da_tela(self.headers)[1], str(c.get("conversa") or ""), c.get("lidas")))
             if p == "/api/mcp/decidir":
                 pessoa, _ = pessoa_da_tela(self.headers)
                 AUT.decidir(c.get("id"), c.get("aprovar") is True, pessoa)

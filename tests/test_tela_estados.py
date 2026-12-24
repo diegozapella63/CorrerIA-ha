@@ -186,6 +186,31 @@ class Configuracoes(Base):
         self.assertNotEqual(cores[0], cores[2], "o botão cheio tem a letra de outra cor")
         self.assertEqual(cores[1], cores[2], "a palavra achada, na cor do texto")
 
+    def test_1_158_a_marca_da_busca_volta_com_a_tela(self):
+        """1.158.0 (teclas.js): a tela que se desenha de novo com uma palavra na busca (um dado que chega) continua com ela marcada; o
+        campo vazio e outra tela tiram a marca, e a mesma palavra, escrita outra vez, marca de novo."""
+        marcas = """() => { const h = window.CSS && CSS.highlights && CSS.highlights.get('busca-rapida');
+            return h ? [...h].filter(r => r.startContainer.isConnected && r.toString()).map(r => r.toString().toLowerCase()) : []; }"""
+        def espera(tem):
+            self.pg.wait_for_function(f"() => (({marcas})().length > 0) === {'true' if tem else 'false'}")
+        self.abrir()
+        self.aba("dados")
+        self.pg.fill("#busca-config", "backup")
+        espera(True)
+        for _ in range(3):
+            self.pg.evaluate("window.CORRERIA_TESTE.render()")
+            espera(True)
+        self.assertEqual(set(self.pg.evaluate(marcas)), {"backup"})
+        self.pg.fill("#busca-config", "")
+        espera(False)
+        self.pg.evaluate("window.CORRERIA_TESTE.render()")
+        self.pg.wait_for_timeout(250)
+        self.assertEqual(self.pg.evaluate(marcas), [], "o campo vazio não marca nada")
+        self.pg.fill("#busca-config", "backup")
+        espera(True)
+        self.pg.evaluate("() => { const { S, render } = window.CORRERIA_TESTE; S.tela = 'mais'; render(); }")
+        espera(False)
+
     def test_as_ias_conectadas(self):
         """1.158.0: a IA de quem saiu do Home Assistant diz que não entra mais; no celular, o Desconectar fica na linha de baixo,
         com o nome e o último uso inteiros (cortavam em «usou …»); o campo depois do quadro do túnel, separado dele."""
@@ -1448,6 +1473,28 @@ class EditorDoQuadro(Base):
         self.pg.wait_for_selector("#janela", state="detached")
         self.assertEqual(next(l for l in S.ler_config()["quadro"]["listas"] if l["id"] == "energia")["sensores"], [], "descartado: continua no Automático")
 
+    def test_1_158_o_alto_da_janela(self):
+        """1.158.0: o alto das janelas é o dos outros apps (o título em 22 px, o ícone num quadrado de 32 px, a linha embaixo) e fica à
+        vista ao rolar: o X e o Fechar tudo subiam com o conteúdo."""
+        self.abrir(antes=self.sensores)
+        self.quadros()
+        for largura in (390, 1280):
+            self.pg.set_viewport_size({"width": largura, "height": 700})
+            self.pg.click('[data-aqui="qd-nova"]')
+            self.pg.wait_for_selector("#qd-editor #qd-pronto")
+            m = self.pg.evaluate("""() => { const j = document.querySelector('#janela .janela'), c = j.querySelector('.jn-cab'), b = (s) => c.querySelector(s).getBoundingClientRect();
+                const antes = c.getBoundingClientRect(), J = j.getBoundingClientRect(); j.scrollTop = 400; const rolou = j.scrollTop, depois = c.getBoundingClientRect(), x = b('[data-a="janela-fechar"]');
+                const noX = document.elementFromPoint(x.x + x.width / 2, x.y + x.height / 2);
+                return { letra: getComputedStyle(c.querySelector('h2')).fontSize, icone: b('.rot-ic').width, linha: getComputedStyle(c).borderBottomWidth, rolou, topo: [antes.top - J.top, depois.top - J.top],
+                  larg: Math.round(J.width - antes.width), noX: !!noX && !!noX.closest('[data-a="janela-fechar"]') }; }""")
+            self.assertEqual((m["letra"], m["icone"], m["linha"]), ("22px", 32, "1px"), largura)
+            self.assertGreater(m["rolou"], 0, "a janela rola")
+            self.assertEqual([round(v) for v in m["topo"]], [0, 0], "encostado no alto, antes e depois de rolar")
+            self.assertLessEqual(m["larg"], 20, "de ponta a ponta (menos a barra de rolagem)")
+            self.assertTrue(m["noX"], "o X fica por cima do conteúdo que passa")
+            self.pg.keyboard.press("Escape")
+            self.pg.wait_for_selector("#janela", state="detached")
+
     def test_1_113_1_abrir_tudo_no_cabecalho_da_janela(self):
         """1.113.1 (o dono, com as duas linhas no alto de uma janela: "gostei da ideia 1, pode seguir"): no Novo quadro, o
         Fechar tudo e o Abrir tudo ficam no cabeçalho, logo antes do X, sem a linha fina embaixo do título."""
@@ -2384,6 +2431,221 @@ class RondasMais(Base):
         self.assertEqual(json.loads(pedido.value.post_data), {"resumo_para": []})
         self.pg.click('[data-a="ronda-celular"]')
         self.viu("Aviso no celular desligado")
+
+
+class NaoLidas(Base):
+    """1.158.0 (o dono, com o print do menu do lado: "deve mostrar do lado em vermelho a quantidade de mensagens não lidas na
+    conversa"): o número em vermelho ao lado da Conversa. A conversa que está na tela não conta."""
+    PAINEL_FALSO = T.Tela.PAINEL_FALSO
+    frame_do_painel = T.Tela.frame_do_painel
+    MENU = '#lado .side-link[data-v=""] .n-atras'
+
+    def setUp(self):
+        super().setUp()
+        limpar = lambda: os.path.exists(S.CONVERSAS_ARQ) and os.remove(S.CONVERSAS_ARQ)
+        limpar()
+        self.addCleanup(limpar)
+
+    def conversa(self, titulo):
+        """Uma conversa já lida, aberta; devolve o id dela."""
+        em = S.agora_iso()
+        S.nova_conversa("_")
+        cid, _ = S._acrescentar_tela("_", None, [{"papel": "eu", "texto": titulo, "em": em}, {"papel": "ia", "texto": "R$ 10,00", "em": em, "app": "GerencIA"}])
+        S.conversa_lida("_", cid, [m.get("nova") for m in S.conversa_tela("_")])
+        return cid
+
+    def chega(self, cid, *textos):
+        """A IA escreve nesta conversa (o Resumo do dia, outro aparelho) e a tela lê o estado, como faz de tempos em tempos."""
+        S._acrescentar_tela("_", cid, [{"papel": "ia", "texto": t, "em": S.agora_iso(), "app": "CorrerIA", "app_id": "_ia"} for t in textos])
+        self.pg.evaluate("CORRERIA_TESTE.carregar()")
+
+    def leu(self):
+        """Espera o servidor saber que a tela mostrou as mensagens."""
+        for _ in range(60):
+            if not S.nao_lidas("_"):
+                return
+            self.pg.wait_for_timeout(100)
+        self.fail(f"continuam não lidas: {S.nao_lidas('_')}")
+
+    def numero(self, sel, n):
+        self.pg.wait_for_function("([s, n]) => { const e = document.querySelector(s); return !!e && !e.hidden && e.textContent === n; }", arg=[sel, str(n)])
+        self.assertEqual(self.pg.get_attribute(sel, "aria-label"), f"{n} mensagem não lida" if n == 1 else f"{n} mensagens não lidas")
+
+    def sem_numero(self, sel):
+        self.pg.wait_for_function("s => [...document.querySelectorAll(s)].every(e => !e.getClientRects().length)", arg=sel)
+
+    def test_no_menu_do_lado(self):
+        contas = self.conversa("Contas do mês")
+        self.abrir(largura=1280, altura=900)
+        self.pg.wait_for_selector(".ch-msg")
+        self.sem_numero(".n-atras")
+        self.pg.click('#lado [data-v="mais"]')
+        self.pg.wait_for_selector('body[data-tela="mais"]')
+        self.chega(contas, "A luz venceu ontem.", "A água vence hoje.")
+        self.numero(self.MENU, 2)
+        self.numero(".side-conv .n-atras", 2)  # e na linha da conversa
+        vermelho = self.pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--danger').trim()")
+        self.assertEqual(self.pg.eval_on_selector(self.MENU, "(e, c) => { const p = document.createElement('i'); p.style.color = c; e.append(p); const r = getComputedStyle(p).color === getComputedStyle(e).backgroundColor; p.remove(); return r; }", vermelho), True, "em vermelho")
+        fim = self.pg.eval_on_selector(self.MENU, "e => { const n = e.getBoundingClientRect(), b = e.closest('button').getBoundingClientRect(); return [Math.round(b.right - n.right), Math.round(n.height)]; }")
+        self.assertEqual(fim, [10, 20], "na ponta direita da linha, como o número do Agora dos outros apps")
+        self.contraste(self.MENU, ".side-conv .n-atras")
+        # abriu a Conversa: as duas estão na tela e o número sai
+        self.pg.click('#lado .side-link[data-v=""]')
+        self.ve("#ch-lista", "A luz venceu ontem.", "A água vence hoje.")
+        self.sem_numero(".n-atras")
+        self.leu()
+        # com ela à vista, a que chega aparece sozinha e não vira número
+        self.chega(contas, "O gás vence amanhã.")
+        self.ve("#ch-lista", "O gás vence amanhã.")
+        self.sem_numero(".n-atras")
+        self.leu()
+
+    def test_a_resposta_que_chega_com_a_pessoa_em_outra_tela(self):
+        self.publicar_app()
+        presas = []
+        self.abrir(largura=1280, altura=900, antes=lambda pg: pg.route("**/api/conversa", lambda r: presas.append(r) if r.request.method == "POST" else r.continue_()))
+        self.pg.fill("#ch-txt", "Quanto gastei?")
+        self.pg.click('[data-a="ch-enviar"]')
+        while not presas:
+            self.pg.wait_for_timeout(50)
+        self.pg.click('#lado [data-v="mais"]')
+        self.pg.wait_for_selector('body[data-tela="mais"]')
+        self.sem_numero(".n-atras")
+        presas.pop().continue_()
+        self.numero(self.MENU, 1)  # na hora, sem esperar a próxima leitura
+        # numa conversa nova, o número continua, no menu e na linha da que ficou
+        self.pg.click('#lado [data-a="ch-nova"]')
+        self.pg.wait_for_selector("#ch-txt")
+        self.numero(self.MENU, 1)
+        self.numero(".side-conv .n-atras", 1)
+        self.pg.click('.side-conv [data-a="conv-abrir"]')
+        self.pg.wait_for_selector(".ch-msg.ia")
+        self.sem_numero(".n-atras")
+        self.leu()
+
+    def test_a_resposta_que_a_pessoa_viu_chegar_ja_esta_lida(self):
+        """Perguntou, a resposta apareceu e ela saiu na hora: sem esperar o instante das outras, nenhum número."""
+        self.publicar_app()
+        self.abrir(largura=1280, altura=900)
+        # a saída no mesmo instante em que a resposta entra na tela, como um toque rápido
+        self.pg.evaluate("""() => new MutationObserver((m, o) => {
+          if (!document.querySelector('.ch-msg.ia .ch-bolha:not(.ch-pensando)')) return;
+          o.disconnect(); document.querySelector('#lado [data-v="mais"]').click();
+        }).observe(document.body, { childList: true, subtree: true })""")
+        self.pg.fill("#ch-txt", "Quanto gastei?")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_selector('body[data-tela="mais"]')
+        self.leu()
+        self.pg.evaluate("CORRERIA_TESTE.carregar()")
+        self.sem_numero(".n-atras")
+
+    def test_apagar_tira_o_numero(self):
+        contas, viagem = self.conversa("Contas do mês"), self.conversa("Viagem")
+        self.abrir(largura=1280, altura=900)
+        self.pg.wait_for_selector(f'.side-conv [data-v="{contas}"]')
+        self.chega(contas, "A luz venceu ontem.")
+        self.numero(self.MENU, 1)
+        self.assertEqual(S.conversa_aberta("_"), viagem)
+        self.pg.hover(f'.side-conv:has([data-v="{contas}"])')
+        self.pg.click(f'.side-conv [data-a="conv-apagar"][data-v="{contas}"]')
+        self.viu("Conversa apagada")
+        self.sem_numero(".n-atras")
+        self.pg.click("#toast button")  # o Desfazer: ela volta, com o número
+        self.pg.wait_for_selector(f'.side-conv [data-v="{contas}"]')
+        self.pg.evaluate("CORRERIA_TESTE.carregar()")
+        self.numero(self.MENU, 1)
+
+    def test_no_celular(self):
+        """Sem o menu do lado: no ‹ Conversa das outras telas, no botão Conversas e na linha da conversa."""
+        contas = self.conversa("Contas do mês")
+        self.abrir()
+        self.pg.wait_for_selector(".ch-msg")
+        self.pg.click('.cab-bts [data-a="mais"]')
+        self.pg.wait_for_selector('body[data-tela="mais"]')
+        self.chega(contas, "A luz venceu ontem.")
+        self.numero(".voltar .n-atras", 1)
+        self.contraste(".voltar .n-atras")
+        self.pg.click(".voltar")
+        self.ve("#ch-lista", "A luz venceu ontem.")
+        self.sem_numero(".n-atras")
+        self.leu()
+        self.pg.click('.cab-bts [data-a="ch-nova"]')
+        self.pg.wait_for_selector(".ch-msg", state="detached")
+        self.chega(contas, "A água vence hoje.")
+        self.numero('.cab-bts [data-a="conversas"] .n-atras', 1)
+        self.assertEqual(self.pg.get_attribute('.cab-bts [data-a="conversas"]', "aria-label"), "Conversas: 1 mensagem não lida")
+        self.contraste('.cab-bts [data-a="conversas"] .n-atras')
+        self.pg.click('.cab-bts [data-a="conversas"]')
+        self.numero(".conv-lista .n-atras", 1)
+        dentro = self.pg.eval_on_selector(".conv-lista .n-atras", "e => { const n = e.getBoundingClientRect(), b = e.closest('.conv').getBoundingClientRect(); return n.left > b.left && n.right <= b.right; }")
+        self.assertTrue(dentro, "o número na linha da conversa, com o nome dela")
+        self.pg.click('[data-a="conv-abrir"]')
+        self.ve("#ch-lista", "A água vence hoje.")
+        self.sem_numero(".n-atras")
+        self.leu()
+
+    def test_escondida_nao_conta_como_lida(self):
+        """Com a tela apagada (ou em outra aba do navegador), a resposta espera; na volta, a conversa mostra e o número sai."""
+        contas = self.conversa("Contas do mês")
+        self.abrir(largura=1280, altura=900)
+        self.pg.wait_for_selector(".ch-msg")
+        esconde = "v => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }"
+        self.pg.evaluate(esconde, True)
+        self.chega(contas, "A luz venceu ontem.")
+        self.numero(self.MENU, 1)
+        self.pg.wait_for_timeout(1100)
+        self.assertEqual(S.nao_lidas("_"), {contas: 1}, "ninguém viu")
+        self.pg.evaluate(esconde, False)
+        self.ve("#ch-lista", "A luz venceu ontem.")
+        self.sem_numero(".n-atras")
+        self.leu()
+
+    def test_na_tela_cheia(self):
+        """Recolhida, o número no botão de abrir; com os botões no alto do painel, a CronologIA recebe quantas são. A resposta de
+        um pedido feito na linha do painel aparece nele: já está lida."""
+        self.publicar_app()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        contas = self.conversa("Contas do mês")
+        for versao, no_painel in (("1.96.0", False), ("1.97.0", True)):
+            with self.subTest(versao=versao):
+                with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w") as f:
+                    json.dump({"app": "cronologia", "nome": "CronologIA", "versao": versao, "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+                self.abrir(largura=1440, altura=900, antes=lambda pg: (pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=self.PAINEL_FALSO, content_type="text/html")),
+                                                                      pg.add_init_script("Element.prototype.requestFullscreen = function () { return Promise.resolve(); };")))
+                self.pg.click('[data-a="cheia"]')
+                self.pg.wait_for_selector("body.cheia.recolhida #painel", state="attached")
+                if no_painel:
+                    fr = self.frame_do_painel()
+                    fr.wait_for_function("() => window.__c && window.__c.length")
+                    self.chega(contas, "A luz venceu ontem.", "A água vence hoje.")
+                    fr.wait_for_function("() => { const c = window.__c.at(-1); return c.novas === 2 && c.novidade; }")
+                    fr.evaluate("parent.postMessage({painel: 'pedir', texto: 'Quanto gastei?'}, location.origin)")
+                    fr.wait_for_function("() => window.__c.length > 3 && window.__c.at(-1).novas === 2")
+                    for _ in range(60):
+                        if len(S.conversa_tela("_")) >= 6 and sum(S.nao_lidas("_").values()) == 2:
+                            break
+                        self.pg.wait_for_timeout(100)
+                    self.assertEqual(sum(S.nao_lidas("_").values()), 2, "a resposta mostrada no painel não vira número")
+                    fr.evaluate("parent.postMessage({painel: 'conversa'}, location.origin)")
+                    fr.wait_for_function("() => window.__c.at(-1).aberta && !window.__c.at(-1).novas")
+                else:
+                    self.chega(contas, "A luz venceu ontem.")
+                    self.numero('[data-a="conversa-abrir"] .n-atras', 1)
+                    self.assertEqual(self.pg.get_attribute('[data-a="conversa-abrir"]', "aria-label"), "Abrir a Conversa: 1 mensagem não lida")
+                    self.contraste('[data-a="conversa-abrir"] .n-atras')
+                    self.pg.click('[data-a="conversa-abrir"]')
+                    self.ve("#ch-lista", "A luz venceu ontem.")
+                    self.sem_numero(".n-atras")
+                self.leu()
+
+    def test_sem_a_ia(self):
+        """A Conversa some com a IA desligada: nenhum número aponta para ela."""
+        contas = self.conversa("Contas do mês")
+        self.abrir(espera="#app h1", largura=1280, altura=900, antes=lambda pg: self.trocar("**/api/estado", lambda e: e.update(ia_on=False), pg))
+        self.chega(contas, "A luz venceu ontem.")
+        self.pg.wait_for_timeout(1000)
+        self.sem_numero(".n-atras")
+        self.assertEqual(S.nao_lidas("_"), {contas: 1}, "e ninguém leu")
 
 
 class PedidosDoPainel(Base):
@@ -3567,8 +3829,9 @@ class BotoesComEstadoVazio2(BotoesComEstadoVazio):
         self.estado("S.ch.enviando = false; S.ch.texto = ''; S.ch.anexo = null;")
         self.tocar("ch-enviar")  # nada escrito: nada vai
         self.estado("S.ch.msgs = undefined; S.ch.texto = 'Oi'; S.cheia = true; S.aberta = false;")
-        self.tocar("ch-enviar", espera=600)  # a resposta sem nada; com a Conversa recolhida, o ponto
-        self.assertTrue(self.S("ch.novidade"))
+        self.tocar("ch-enviar", espera=600)  # a resposta sem nada, com a Conversa recolhida: nenhuma mensagem, nenhum número
+        self.assertEqual(self.S("ch.msgs"), [])
+        self.assertEqual(self.S("ch.novas"), {})
         self.estado("S.cheia = false; S.tela = 'conversas';")
         self.tocar("ch-nova", espera=500)  # das Conversas sem a entrada no histórico: volta direto
         self.assertEqual(self.S("tela"), "")

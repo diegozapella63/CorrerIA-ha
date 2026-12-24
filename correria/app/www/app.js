@@ -6,6 +6,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const IC = {
+  blocks: '<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/>',
     // 1.53.0: o tempo (a cara de previsão do Agora) e o que é cada linha de Hoje nos apps
     'cloud-sun': '<path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/>',
     'cloud-rain': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>',
@@ -40,7 +41,7 @@
     youtube: '<path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/>',
     chrome: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="21.17" x2="12" y1="8" y2="8"/><line x1="3.95" x2="8.54" y1="6.06" y2="14"/><line x1="10.88" x2="15.46" y1="21.94" y2="15.88"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
-    chat: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"/>',
+    chat: '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
     layers: '<path d="m12 2 10 5-10 5L2 7l10-5Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
@@ -52,14 +53,14 @@
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-    send: '<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>',
+    send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
     clip: '<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8-8"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
     book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
     voltar: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-    baixar: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
-    subir: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
+    baixar: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+    subir: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
     // 1.68.0: a alça de arrastar (a do ResolvIA)
     'grip-vertical': '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
     // 1.140.0: a Ordem dos cartões (os do ResolvIA)
@@ -97,7 +98,7 @@
     phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
     chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
-    sparkles: '<path d="M9.9 15.5a2 2 0 0 0-1.4-1.4L2.4 12.5a.5.5 0 0 1 0-1l6.1-1.6a2 2 0 0 0 1.4-1.4l1.6-6.1a.5.5 0 0 1 1 0l1.6 6.1a2 2 0 0 0 1.4 1.4l6.1 1.6a.5.5 0 0 1 0 1l-6.1 1.6a2 2 0 0 0-1.4 1.4l-1.6 6.1a.5.5 0 0 1-1 0z"/><path d="M20 3v4M22 5h-4"/>',
+    sparkles: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
     archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
     'archive-restore': '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
     arquivo: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
@@ -152,14 +153,14 @@
   // tela: '' (a conversa, onde o app abre), 'mais' (o menu, como nos outros apps), 'opcoes' (Configurações) ou 'sobre';
   // aba: a de Configurações (fica guardada neste aparelho)
   // Opções (0.13.0): o Atalho no celular, como nos outros apps; só dentro do Home Assistant (fora dele, a aba some)
-  const ABAS = [['apps', 'Integrações', 'layers'], ['whatsapp', 'WhatsApp', 'chat'], ['mcp', 'MCP', 'plug'], ['dados', 'Dados', 'database'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle']];
+  const ABAS = [['apps', 'Integrações', 'blocks'], ['whatsapp', 'WhatsApp', 'chat'], ['mcp', 'MCP', 'plug'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle']];
   // 1.7.0: Opções sempre (as conversas velhas valem em qualquer lugar)
   const abasDe = () => ABAS;
   const guardada = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
   const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto', usoPor: guardada('correria-uso-por') || 'linha',
     rel: { periodo: '30d', ronda: '', dados: null, lendo: false },  // o Mostrar histórico: relHist()
-    ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '' } };
+    ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '', novas: {} } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
      CronologIA e no ResolvIA), em todas as telas: o app, Conversa e Mais, as conversas e a versão (pintarLado) */
   const DESK = window.matchMedia ? matchMedia('(min-width: 1000px)') : null;
@@ -183,8 +184,60 @@
     try { j = await r.json(); } catch (e) { /* sem corpo */ }
     if (!r.ok && j && j.erro) throw new Error(j.erro);
     if (!r.ok || !j) throw caiu(SEM_RESPOSTA);
+    contarNovas(j);
     return j;
   }
+  /* 1.158.0 (o dono, com o print do menu do lado: "deve mostrar do lado em vermelho a quantidade de mensagens não lidas na
+     conversa"): a resposta que chegou com a pessoa em outra tela (ou em outra conversa) e o Resumo do dia. O servidor guarda o
+     que cada pessoa não leu; aqui, S.ch.novas ({conversa: quantas}). O número vai no menu do lado, na lista das conversas e,
+     no celular, no botão Conversas e no ‹ Conversa; na Tela cheia, no botão de abrir. A conversa à vista não conta: um
+     instante na tela e ela está lida (o lerNovas); a resposta da pergunta que a pessoa acabou de fazer, na hora em que
+     chega */
+  const vendoConversa = () => !S.tela && !document.hidden && (!S.cheia || !!S.aberta) && iaOn(S.e);
+  function contarNovas(r) {  // uma resposta do servidor com as mensagens de uma conversa
+    if (!r.conversa || !Array.isArray(r.mensagens)) return;
+    const n = r.mensagens.filter(m => m.nova).length;
+    if (n) S.ch.novas[r.conversa] = n; else delete S.ch.novas[r.conversa];
+  }
+  function quantasNovas(id) {  // de uma conversa ou, sem o id, de todas
+    const { novas, conversa, msgs } = S.ch, vendo = vendoConversa();
+    if (vendo && msgs === null) return 0;  // abrindo: a conversa que vai aparecer é quem diz
+    return Object.keys(novas).reduce((t, k) => t + ((!id || k === id) && !(vendo && k === conversa) ? novas[k] : 0), 0);
+  }
+  const novasTxt = n => `${n} ${n === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`;
+  const nomeNovas = nome => (n => (n ? `${nome}: ${novasTxt(n)}` : nome))(quantasNovas());
+  const novasB = (id = '') => (n => `<em class="n-atras" data-novas="${esc(id)}"${n ? ` role="img" aria-label="${novasTxt(n)}" title="${novasTxt(n)}">${n > 99 ? '99+' : n}` : ' hidden>'}</em>`)(quantasNovas(id));
+  function pintarNovas() {  // só os números, sem desenhar a tela de novo (a conversa ficaria pulando)
+    const L = S.ch.lista;
+    if (L && !carregandoLista && Object.keys(S.ch.novas).some(id => !L.some(x => x.id === id))) carregarLista();  // o Resumo do dia abriu uma conversa
+    document.querySelectorAll('[data-novas]').forEach(x => { x.outerHTML = novasB(x.dataset.novas); });
+    document.querySelectorAll('[data-novas-nome]').forEach(b => b.setAttribute('aria-label', nomeNovas(b.dataset.novasNome)));
+    contarAoPainel();
+  }
+  function lida(conversa, lidas) {
+    const c = S.ch;
+    c.lendo = (c.lendo || 0) + 1;
+    return api.post('conversa/lida', { conversa, lidas }).then(r => { c.novas = r.nao_lidas || {}; }).catch(() => { /* a próxima leitura do estado traz o número de volta */ })
+      .then(() => { c.lendo -= 1; c.lidaEm = Date.now(); pintarNovas(); });
+  }
+  function lerNovas(ja) {
+    const c = S.ch, podeLer = () => c.novas[c.conversa] && c.msgs && vendoConversa() && !c.enviando && !c.trocando;
+    const marcar = () => {
+      c.vistaEm = clearTimeout(c.vistaEm);
+      const N = podeLer() ? c.msgs.filter(m => m.nova) : [];
+      if (!N.length) return;
+      const lidas = N.map(m => m.nova);
+      N.forEach(m => { delete m.nova; });
+      delete c.novas[c.conversa];
+      lida(c.conversa, lidas);
+    };
+    if (!podeLer()) return;
+    if (!c.msgs.some(m => m.nova)) {  // chegou depois de a conversa carregar: lê de novo
+      if (!c.relendo) { c.relendo = true; carregarConversa().then(() => { c.relendo = false; }); }
+    } else if (ja) marcar();
+    else if (!c.vistaEm) c.vistaEm = setTimeout(marcar, 800);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.e) { lerNovas(); pintarNovas(); } });
   /* 1.158.0: um valor não se parte em duas linhas: depois do R$ e do US$, o espaço que não quebra. O que chega pronto dos
      apps e do servidor só para mostrar passa pelo paraVer */
   const junto = t => String(t).replace(/(R\$|US\$) (?=[\d−-])/g, '$1\u00a0');
@@ -525,10 +578,10 @@
     const on = e.ia_on !== false;
     // 1.108.0 (o dono: "não seria melhor explicar os benefícios de ativar as opções?… parece que elas se justificam"): cada
     // frase embaixo de uma chave diz o que a pessoa ganha ao ligar, como no ResolvIA
-    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('spark', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas.</span></div>
+    const chave = `<div class="linha-sw" id="ia-chave"><div>${tituloLinha('sparkles', 'Usar IA')}<span>Você conversa com os apps aqui e no WhatsApp e usa o Resumo e as Rondas.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="ia-ligar" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
-    if (!on) return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}</section>`;
-    return `<section class="card" id="ia">${cab('spark', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}
+    if (!on) return `<section class="card" id="ia">${cab('sparkles', 'IA')}${chave}</section>`;
+    return `<section class="card" id="ia">${cab('sparkles', 'IA')}${chave}<div class="sub-op"><div class="sub-box">${stQuem || st}
       ${L.length || diretas.length ? caixa('f-ia', 'chat', 'Para conversar', 'data-ia-conversa', 'Padrão do Home Assistant', conv) + swSentido
         + caixa('f-ia-fotos', 'image', 'Para ler fotos e PDFs', 'data-ia-fotos', 'Igual à de conversar', fotos, true)
         + caixa('f-ia-pesquisa', 'globe', 'Para pesquisar na internet', 'data-ia-pesq', 'Igual à de conversar', pesq)
@@ -728,7 +781,7 @@
     const ver = (v, icone, nome) => `<button class="btn out" data-a="janela" data-v="${v}">${ic(icone, 'ic-s')}${nome}</button>`;
     return `<section class="card" id="dados-aviso">${cab('alert', 'Os dados não abriram')}
       <p class="lead">${d.nao_abriu ? NAO_ABRIU : `O arquivo ${esc(d.de || 'dos dados')} estragou. Voltei à versão de ${esc(dataCurta(d.voltou).replace(' ', ', '))}. O que mudou depois dela se perdeu.`}</p>
-      ${d.nao_abriu ? `<div class="dados-acoes">${ver('backups', 'refresh', 'Ver backups')}</div>`
+      ${d.nao_abriu ? `<div class="dados-acoes">${ver('backups', 'archive-restore', 'Ver backups')}</div>`
         : `<div class="dados-acoes dois"><button class="btn out" data-a="dados-entendi">${ic('check', 'ic-s')}Entendi</button>${ver('versoes', 'archive-restore', 'Ver versões')}</div>`}</section>`;
   }
   function opcoes(e) {
@@ -1319,8 +1372,8 @@
     return `<ul class="zips">${lista.map(x => {
       const chave = `${origem}:${x.nome}`;
       return `<li><span><b>${esc(dataAs(x.em))}</b><small>${esc(tamanho(x.tamanho))} · ${esc(origem === 'backup' ? x.nome : (x.motivo || 'automática'))}</small></span>
-        ${S.confirma === chave ? '' : `<button class="btn out peq" data-a="dados-pedir" data-v="${esc(chave)}">${ic('refresh', 'ic-s')}Restaurar</button>`}
-        ${S.confirma === chave ? confirma('dados-restaurar', `${origem === 'backup' ? 'Restaurar este backup' : 'Restaurar esta versão'}? Troca tudo o que há agora${menosIas()}.`, 'refresh', 'Restaurar', `data-origem="${origem}" data-nome="${esc(x.nome)}"`) : ''}</li>`;
+        ${S.confirma === chave ? '' : `<button class="btn out peq" data-a="dados-pedir" data-v="${esc(chave)}">${ic('archive-restore', 'ic-s')}Restaurar</button>`}
+        ${S.confirma === chave ? confirma('dados-restaurar', `${origem === 'backup' ? 'Restaurar este backup' : 'Restaurar esta versão'}? Troca tudo o que há agora${menosIas()}.`, 'archive-restore', 'Restaurar', `data-origem="${origem}" data-nome="${esc(x.nome)}"`) : ''}</li>`;
     }).join('')}</ul>`;
   }
   // 1.54.0 (o dono: "padronizar os nomes… mesma coisa as cores dos botões… cor só na parte importante"; "no correria faltou o
@@ -1340,7 +1393,7 @@
       <section class="card" id="backup">${cab('archive', 'Backup na pasta share')}
         <p class="lead">Cópia completa em <code>share/correria/backups</code>. Os backups do Home Assistant também incluem o CorrerIA.</p>
         <div class="dados-acoes dois"><button class="btn pri" data-a="dados-backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>
-          <button class="btn out" data-a="janela" data-v="backups">${ic('refresh', 'ic-s')}Ver backups</button></div></section>
+          <button class="btn out" data-a="janela" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div></section>
       <section class="card" id="importar">${cab('subir', 'Importar')}
         <p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${imp ? confirma('dados-importar', `Trocar tudo pelo arquivo ${imp.nome}${menosIas()}?`, 'subir', 'Importar')
@@ -1771,7 +1824,7 @@
     if (!S.lembrancas && !S.lembPedidas) { S.lembPedidas = true; carregarLembrancas(); }
     const L = S.lembrancas;
     // 1.60.0 (o dono: "busca rápida de memórias cadastradas vale para todos os apps"): o campo no alto da lista filtra as frases
-    return `<section class="card" id="memoria-ia">${cab('book', 'Memória da IA')}
+    return `<section class="card" id="memoria-ia">${cab('sparkles', 'Memória da IA')}
         <p class="lead">O que você escreve aqui a IA lembra em toda conversa, em todos os apps.</p>
         <div class="campo">${rotulo('lembrar-texto', 'nova', 'O que lembrar')}
           <textarea id="lembrar-texto" class="inp" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></div>
@@ -1857,11 +1910,11 @@
         <div class="rd-app-lista sub-op"><div class="sub-box">${E.leituras.length ? `<div class="campo">${rotulo('rd-livre', 'book', 'O que a IA lê')}<select id="rd-livre" class="inp" aria-label="O que a IA lê">${E.leituras.map(f => `<option value="${esc(f.id)}">${esc(f.nome_app)} · ${esc(f.titulo)}</option>`).join('')}</select></div>
           <div class="dados-acoes"><button class="btn nova" data-a="rd-add-livre">${ic('plus', 'ic-s')}Adicionar etapa livre</button></div>` : '<p class="vazio">Nenhum app ligado.</p>'}</div></div></div>` : '';
     const fim = S.confirma === 'rd-fim'
-      ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'refresh' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
+      ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'rotate-ccw' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
       // 1.97.4 (o dono: "apagar quadro fora do padrão lá na esquerda sem lable"): o Apagar é só a lixeira, à esquerda do
       // Salvar (o apagarPe); o Voltar ao original, que não apaga, continua embaixo, com o nome
       : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes${ed.id && ed.minha && !ed.mudada ? ' pe-apagar' : ed.id ? '' : ' dois outro-pe'}">${ed.id && ed.minha && !ed.mudada ? apagarPe('rd-fim', 'Apagar ronda') : ''}${ed.id ? '' : `<button class="btn out outro" data-a="rd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="rd-salvar">${ed.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>
-        ${ed.id && ed.mudada ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim">${ic('refresh', 'ic-s')}Voltar ao original</button></div>` : ''}`;
+        ${ed.id && ed.mudada ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim">${ic('rotate-ccw', 'ic-s')}Voltar ao original</button></div>` : ''}`;
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
         <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" aria-required="true"${ed.falta ? ' aria-invalid="true"' : ''} placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
@@ -2443,8 +2496,8 @@
     const ids = (e.sensores && e.sensores.lista) || Object.keys(SENSOR_DIZ);
     if (!ids.length) return '';
     const lista = ids.filter(id => SENSOR_DIZ[id]).map(id => [id, SENSOR_DIZ[id]]);
-    return `<section class="card" id="sensores">${cab('gauge', 'Sensores no Home Assistant')}
-      <div class="linha-sw"><div>${tituloLinha('gauge', 'Criar sensores')}<span>O que o CorrerIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
+    return `<section class="card" id="sensores">${cab('activity', 'Sensores no Home Assistant')}
+      <div class="linha-sw"><div>${tituloLinha('activity', 'Criar sensores')}<span>O que o CorrerIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-op"><div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div></div>` : ''}</section>`;
   }
@@ -2458,7 +2511,7 @@
     ['InventarIA', 'inventario-ha', 'package', 'Inventário da casa: cômodos, itens e valores.'],
     ['EconomIA', 'economia-ha', 'receipt', 'Lista de compras com o melhor preço perto de casa.'],
     ['MemorIA', 'memoria-ha', 'book-open', 'Cadernos de anotação que abrem na hora certa.'],
-    ['OdisseIA', 'odisseia', 'clapperboard', 'Filmes, séries e jogos: o que ver, jogar e onde.'],
+    ['OdisseIA', 'odisseia', 'clapperboard', 'Filmes, séries, jogos e livros da casa.'],
     ['CorrerIA', 'CorrerIA-ha', 'chat', 'Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.'],
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
@@ -2472,7 +2525,7 @@
      telas»): o ícone e o nome (no computador, na barra lateral) com o «Olá», o ‹ de voltar, o título com o ícone e, à
      direita, o Tela cheia e o Adicionar. */
   const eyebrowApp = () => `<p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${S.ch.ola ? `<span class="ola"><span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}</span>` : ''}</p>`;
-  const topoTela = (titulo, volta) => `<header class="cab cab-sub"><div class="cab-l">${eyebrowApp()}<div class="cab-tela">${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1>${tituloTela(titulo)}</h1></div></div>
+  const topoTela = (titulo, volta) => `<header class="cab cab-sub"><div class="cab-l">${eyebrowApp()}<div class="cab-tela">${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}${volta === 'Conversa' && !lateral() ? novasB() : ''}</button>` : ''}<h1>${tituloTela(titulo)}</h1></div></div>
         <div class="cab-bts">${S.e ? botaoCheia(S.e) + botaoAdicionar(S.e) : ''}</div></header>`;
   // 1.158.0: o Sobre é igual nos 8 apps, e os cartões dele não fecham (o semDobra, como no Relatório)
   function sobre(e) { semDobra = true; try { return sobreCorpo(e); } finally { semDobra = false; } }
@@ -2622,13 +2675,13 @@
         <button class="ch-op" role="menuitem" data-a="ch-anexar">${ic('arquivo', 'ic-s')}Escolher arquivo</button></div>` : '';
     const temMsgs = !!(M && M.length) || c.enviando, aviso = avisoDados(e);
     return `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Conversa')}</h1></div>
-        <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone" data-a="conversas" aria-label="Conversas" title="Conversas">${ic('conversas')}</button>
+        <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone aviso" data-a="conversas" data-novas-nome="Conversas" aria-label="${nomeNovas('Conversas')}" title="Conversas">${ic('conversas')}${novasB()}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
           ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Roteiros: ${nAtras(e)} ${nAtras(e) === 1 ? 'ronda atrasada' : 'rondas atrasadas'}` : 'Roteiros'}" title="Roteiros" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}${nAtrasB(nAtras(e))}</button>` : ''}
           ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
       ${pendentes(e)}${temMsgs ? '' : aviso}
       <div class="ch-lista" id="ch-lista" data-rolagem="fim">${corpo}${temMsgs ? aviso : ''}</div>
-      ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('spark', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe" data-rolagem-pe>
+      ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('sparkles', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe" data-rolagem-pe>
         ${faixaRonda()}
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
         ${c.anexos.length ? `<div class="ch-prevs">${c.anexos.map((x, i) => `<div class="ch-prev">${/^data:image\//.test(x.b64 || '') ? `<img src="${x.b64}" alt="" width="40" height="40" decoding="async">` : ic('clip', 'ic-s')}<span>${esc(x.nome)}</span><button data-a="ch-anexo-rm" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">${ic('x', 'ic-s')}</button></div>`).join('')}${c.anexos.length < MAX_ANEXOS && !f ? `<button class="ch-mais" data-a="ch-mais">${ic('plus', 'ic-s')}<span>Adicionar mais</span></button>` : ''}</div>` : ''}
@@ -2945,7 +2998,8 @@
   /* 1.4.0: com a CronologIA 1.97.0 ou mais nova (painel_cabecalho), os botões da Conversa e do Sair ficam no alto do
      painel, sem a faixa daqui: o painel fica com a tela toda e a Conversa aberta toma o lugar da folha (o painel diz onde,
      {painel: 'lugar', x, y, w, h}); ele avisa o toque nos botões ({painel: 'conversa' | 'sair'}) e aqui se conta se a
-     Conversa está aberta ou tem resposta nova ({conversa: {aberta, novidade}}). Só as mensagens do quadro, da mesma origem. */
+     Conversa está aberta ou tem resposta nova ({conversa: {aberta, novidade, novas: quantas}}). Só as mensagens do quadro, da
+     mesma origem. */
   const cabPainel = () => !!(S.cheia && S.e && S.e.painel_cabecalho);
   let esperaLugar = null;
   function contarAoPainel() {
@@ -2959,7 +3013,7 @@
     // (youtube: true) e abre o lugar com qualquer um dos dois; para a de antes, o YouTube aberto conta como a Conversa aberta e
     // fixada (o lugar abre e as Anotações abrem embaixo dele, sem mandar fechar)
     const ytA = !!(S.cheia && YT.aberto), comoConversa = ytA && !YT.botaoPainel;
-    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta || comoConversa, novidade: !!S.ch.novidade, pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e), fixa: fixa() || comoConversa, youtube: ytPode(S.e), youtube_aberto: ytA } }, location.origin); } catch (err) { /* fechou */ }
+    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta || comoConversa, novidade: quantasNovas() > 0, novas: quantasNovas(), pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e), fixa: fixa() || comoConversa, youtube: ytPode(S.e), youtube_aberto: ytA } }, location.origin); } catch (err) { /* fechou */ }
   }
   /* 1.51.0 (o dono: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações rápidas
      possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): o painel manda {painel: "pedir", texto};
@@ -3033,6 +3087,7 @@
       }
       c.lista = undefined;
       const m = (r.mensagens || []).findLast(x => x.papel === 'ia') || {};
+      if (m.nova) { const vista = m.nova; delete m.nova; contarNovas(r); lida(r.conversa, [vista]); }  // 1.158.0: a resposta aparece no painel: já está lida
       pedido = { enviando: false, texto, resposta: String(m.texto || ''), confirmar: !!m.confirmar && c.troca === troca };
     } catch (err) {
       if (c.troca === troca) c.msgs = c.msgs.slice(0, -1);
@@ -3157,7 +3212,6 @@
     // que acerta o histórico
     if (S.tela) abrirTela('');
     S.aberta = true;
-    S.ch.novidade = false;
     if (!tinhaLugar) esperarLugar();
     document.body.classList.remove('recolhida');
     render();
@@ -3174,7 +3228,7 @@
   }
   function trilho() {
     return `<div class="trilho">
-      <button class="tr-bt pri${S.ch.novidade ? ' novo' : ''}" data-a="conversa-abrir" aria-label="Abrir a Conversa" title="Abrir a Conversa">${ic('chat')}</button>
+      <button class="tr-bt pri" data-a="conversa-abrir" data-novas-nome="Abrir a Conversa" aria-label="${nomeNovas('Abrir a Conversa')}" title="Abrir a Conversa">${ic('chat')}${novasB()}</button>
       <span class="tr-nome" aria-hidden="true">Conversa</span><span class="tr-esp"></span>
       <button class="tr-bt" data-a="cheia" aria-label="Sair da tela cheia" title="Sair da tela cheia">${ic('minimize')}</button></div>`;
   }
@@ -3740,7 +3794,7 @@
     const L = achadas || S.ch.lista;
     return L === undefined ? '<p class="vazio">Carregando…</p>' : !L.length && FALTOU.conversas ? cardDeNovo('conversas') : !L.length ? '<p class="vazio">Nenhuma conversa.</p>'
       : `<ul class="conv-lista" data-resultados>${L.map(x => `<li class="conv${x.aberta ? ' aberta' : ''}"><button class="conv-abrir" data-a="conv-abrir" data-v="${esc(x.id)}"${x.aberta ? ' aria-current="true"' : ''}>
-          <b>${esc(x.titulo)}</b>${x.trecho ? `<i class="conv-trecho">${esc(x.trecho)}</i>` : ''}<span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
+          <b><i>${esc(x.titulo)}</i>${novasB(x.id)}</b>${x.trecho ? `<i class="conv-trecho">${esc(x.trecho)}</i>` : ''}<span>${esc(quando(x.atualizada))} · ${x.mensagens} ${x.mensagens === 1 ? 'mensagem' : 'mensagens'}${x.aberta ? ' · aberta' : ''}</span></button>
           <button class="bt-icone peq perigo" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></li>`).join('')}</ul>
         ${achadas ? '' : S.confirma === 'conv-todas' ? confirma('conv-apagar-todas', `Apagar ${L.length === 1 ? 'a conversa' : `as ${L.length} conversas`}?`, 'trash', 'Apagar todas')
           : `<div class="dados-acoes conv-todas"><button class="btn perigo" data-a="dados-pedir" data-v="conv-todas">${ic('trash', 'ic-s')}Apagar todas</button></div>`}`;
@@ -3795,7 +3849,7 @@
     if (comIA && S.ch.lista === undefined && !carregandoLista) carregarLista();
     const t = S.tela, naConversa = !t || t === 'conversas', L = S.ch.lista || [];
     // 1.65.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-    const link = (k, n, i, on) => `<button class="side-link" data-a="lado-ir" data-v="${k}" data-caminho="/${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`;
+    const link = (k, n, i, on, num = '') => `<button class="side-link" data-a="lado-ir" data-v="${k}" data-caminho="/${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${num}</button>`;
     // 1.62.0 (o dono: "no caso do correria o ronda que é para deixar na lateral em telas grandes é esse aqui", a escolha da ronda)
     const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
     // 1.63.2 (o dono: "No modo grande já aparece na barra lateral a rondas então pode tirar do topo da tela na direita"): o ponto dos atrasados vem para cá
@@ -3805,7 +3859,7 @@
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
     el.innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></button>
-      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa) + rondas + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}</nav>
+      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa, novasB()) + rondas + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>
       <div class="side-lista" id="lado-corpo" data-resultados>${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
@@ -3824,7 +3878,7 @@
     if (!L.length && FALTOU.conversas) return `<p class="side-vazio">${porque('conversas')}</p>${tentar('conversas')}`;
     if (!L.length) return '<p class="side-vazio">Nenhuma conversa.</p>';
     const itens = L.map(x => { const on = x.aberta && naConversa; return `<div class="side-conv${on ? ' on' : ''}"><button class="side-item" data-resultado data-a="conv-abrir" data-v="${esc(x.id)}" data-caminho="/conversa/${esc(encodeURIComponent(x.id))}"${on ? ' aria-current="page"' : ''}>
-          <span class="sl-nome">${esc(x.titulo)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
+          <span class="sl-l"><span class="sl-nome">${esc(x.titulo)}</span>${novasB(x.id)}</span>${x.trecho ? `<i class="sl-trecho">${esc(x.trecho)}</i>` : ''}<small>${esc(quando(x.atualizada))}</small></button>
           <button class="side-x" data-a="conv-apagar" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar ${esc(x.titulo)}" title="Apagar">${ic('trash', 'ic-s')}</button></div>`; }).join('');
     if (achadas) return itens;
     const n = L.length;
@@ -3966,6 +4020,7 @@
       }
     }
     contarAoPainel();
+    lerNovas();  // 1.158.0
     if (S.cheia) ytDesenhar();  // 1.120.0: a Conversa abriu ou recolheu: o YouTube divide o lugar ou fica com ele
     // as abas não cabem num celular estreito e rolam para o lado: a escolhida fica à vista (a tela é redesenhada)
     const aba = document.querySelector('.abas .on');
@@ -4352,8 +4407,8 @@
       toast(err.message);
     }
     c.enviando = false;
+    if (c.troca === troca) lerNovas(true);  // 1.158.0: a pessoa viu a resposta chegar: lida, mesmo que saia na hora
     seguirPasso(false);
-    if (S.cheia && !S.aberta) c.novidade = true;  // chegou com a Conversa recolhida: o ponto no botão de abrir
     render();
     armarRecolher();
     ytPedido();  // 1.120.0: «toca no YouTube…» abre na hora
@@ -4362,11 +4417,16 @@
   // na conversa, só redesenha quando muda o que ela mostra (um pedido para conectar, os apps): assim a lista não pula
   const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel, e.dados]));
   async function carregar() {
+    const saiu = Date.now(), c = S.ch;
     try {
-      const e = await api.get();
+      const { nao_lidas: novas = {}, ...e } = await api.get();
       const mudou = !S.e || assinatura(e) !== assinatura(S.e);
+      // 1.158.0: o que a pessoa não leu; a leitura que saiu antes de a tela marcar uma mensagem como lida não vale
+      const mudaram = !c.lendo && saiu >= (c.lidaEm || 0) && JSON.stringify(novas) !== JSON.stringify(c.novas);
+      if (mudaram) c.novas = novas;
       S.e = e; veio('abertura');
       if (mudou) render();
+      if (mudaram) { pintarNovas(); lerNovas(); }
       religar();
     } catch (err) {
       if (S.e) return;
@@ -5092,7 +5152,7 @@
       } catch (err) { toast(err.message); if (a === 'conv-abrir') carregarLista(); }
     } else if (a === 'conv-apagar-todas') {  // 1.59.0 (o dono: "botão de apagar todos")
       try {
-        const r = await api.post('conversa/apagar-todas', {}); S.ch.ronda = null; S.ch.rondas = null; S.confirma = ''; S.ladoTodas = false;
+        const r = await api.post('conversa/apagar-todas', {}); S.ch.ronda = null; S.ch.rondas = null; S.confirma = ''; S.ladoTodas = false; S.ch.novas = {};
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: null, lista: r.conversas || [] });
         trocou();
         render(); toast('Conversas apagadas');
@@ -5113,6 +5173,7 @@
         const id = el.dataset.v, achadas = S.convAchadas && S.convAchadas.lista, aberta = id === S.ch.conversa;
         const poe = (r, abre) => { S.ch.lista = r.conversas || []; if (abre) { Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null }); trocou(); } };
         const r = await api.post('conversa/apagar', { id });
+        delete S.ch.novas[id];
         if (aberta) { S.ch.ronda = null; S.ch.rondas = null; }
         poe(r, aberta);
         if (S.convAchadas) S.convAchadas.lista = S.convAchadas.lista.filter(x => x.id !== id);  // 1.61.0

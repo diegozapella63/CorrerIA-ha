@@ -14,6 +14,8 @@ Um App do Home Assistant que junta os apps da família num lugar só: a **Conver
 
 ## Instalação
 
+Precisa do Home Assistant 2025.8 ou mais novo.
+
 1. No Home Assistant: **Configurações → Aplicativos → Loja de aplicativos**.
 2. No menu **⋮ → Repositórios**, adicione:
    ```

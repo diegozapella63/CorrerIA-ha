@@ -1,22 +1,14 @@
 {
  "sobre": "Os casos fora do padrão de antes da conferência (tools/estilo.py). Só desce: corrigiu, rode python3 tools/estilo.py --base. Subir só com o sim do dono (--aceitar).",
  "arquivos": {
-  "correria/app/www/selectsheet.js": {
-   "letra|17px": 1
-  },
   "correria/app/www/styles.css": {
    "letra|10.5px": 1,
    "letra|10px": 1,
-   "letra|11.5px": 3,
    "letra|11px": 1,
    "letra|12.5px": 9,
    "letra|14.5px": 8,
    "letra|15.5px": 1,
-   "letra|17px": 4,
    "letra|18px": 2,
-   "letra|19px": 5,
-   "letra|21px": 2,
-   "letra|22px": 5,
    "letra|24px": 2,
    "letra|25px": 1,
    "letra|26px": 1,

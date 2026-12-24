@@ -1730,7 +1730,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         quadro = self.pg.frame_locator("#painel")
         fr = self.frame_do_painel()
         fr.wait_for_function("() => window.__c.length >= 1")
-        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "pedir": True, "recolher_ms": 180000, "adicionar": True,
+        self.assertEqual(fr.evaluate("window.__c.at(-1)"), {"aberta": False, "novidade": False, "novas": 0, "pedir": True, "recolher_ms": 180000, "adicionar": True,
                                                                 "fixa": False, "youtube": False, "youtube_aberto": False},
                          "conta ao painel: recolhida; 1.51.0: a linha de pedido vale; 1.85.0: o Recolher (3 minutos de início), para as Anotações; "
                          "1.120.0: o YouTube (desligado de início)")

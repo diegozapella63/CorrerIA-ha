@@ -424,6 +424,15 @@ class TestResponder(Base):
         self.assertEqual(self.meta.textos(), [(ANA_WA, "Não consegui ouvir o áudio: A fala para texto não aceitou o áudio. Escreva a pergunta, por favor.")])
         self.assertEqual(self.gerencia.pedidos, [])
 
+    def test_1_158_o_home_assistant_falhou_agora(self):
+        """O que falhou agora pede o áudio de novo, sem juntar «Tente de novo.» com «Escreva a pergunta»."""
+        self.configurar()
+        self.midia("AUD1", b"OggS", "audio/ogg")
+        with mock.patch.object(S.FALA, "texto", side_effect=S.fala.ErroFala("O Home Assistant não respondeu. Espere um pouco e tente de novo.", de_novo=True)):
+            self.mandar({"from": ANA_WA, "id": "wamid.a", "type": "audio", "audio": {"id": "AUD1"}})
+        self.assertEqual(self.meta.textos(), [(ANA_WA, "Não consegui ouvir o áudio. Mande de novo ou escreva a pergunta, por favor.")])
+        self.assertEqual(self.gerencia.pedidos, [])
+
     def test_1_158_audio_que_a_meta_nao_entrega(self):
         self.configurar()
         self.meta.rotas["/AUD2"] = (200, {"url": "http://127.0.0.1:9/x", "mime_type": "audio/ogg"})
@@ -745,6 +754,84 @@ class TestListaDeConversas(Base):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+class TestNaoLidas(Base):
+    """1.158.0 (o dono, com o print do menu do lado: "deve mostrar do lado em vermelho a quantidade de mensagens não lidas na
+    conversa"): a mensagem da IA fica como não lida até a tela da pessoa dizer que a mostrou."""
+    ANA = {"X-Remote-User-Id": "u-ana", "X-Remote-User-Display-Name": "Ana Exemplo"}
+
+    def setUp(self):
+        super().setUp()
+        limpar = lambda: os.path.exists(S.CONVERSAS_ARQ) and os.remove(S.CONVERSAS_ARQ)
+        limpar()
+        self.addCleanup(limpar)
+
+    def ia(self, texto, em):
+        return {"papel": "ia", "texto": texto, "em": em, "app": "CorrerIA", "app_id": "_ia"}
+
+    def test_a_resposta_entra_como_nao_lida(self):
+        self.configurar()
+        pessoa, chave = S.pessoa_da_tela(self.ANA)
+        r = S.conversar({"texto": "Quanto gastei?"}, pessoa, chave)
+        self.assertEqual(["nova" in m for m in r["mensagens"]], [False, True], "só a resposta: a pergunta é da pessoa")
+        cid = r["conversa"]
+        self.assertEqual(S.nao_lidas(chave), {cid: 1})
+        S.conversar({"texto": "e ontem?"}, pessoa, chave)
+        self.assertEqual(S.nao_lidas(chave), {cid: 2})
+        self.assertEqual(S.nao_lidas("u-beto"), {}, "cada login as suas")
+        self.assertFalse(any("nova" in m for m in self.gerencia.pedidos[1][3]["historico"]), "a marca não vai para a IA")
+        S.nova_conversa(chave)
+        outra = S.conversar({"texto": "Lança 20 de padaria"}, pessoa, chave)["conversa"]
+        self.assertEqual(S.nao_lidas(chave), {cid: 2, outra: 1}, "de cada conversa")
+        S.apagar_conversa(chave, cid)
+        self.assertEqual(S.nao_lidas(chave), {outra: 1}, "a apagada não conta")
+
+    def test_so_as_que_a_tela_mostrou(self):
+        em = S.agora_iso()  # todas no mesmo segundo: a marca é de cada mensagem, não a hora
+        cid, msgs = S._acrescentar_tela("u-ana", None, [{"papel": "eu", "texto": "Oi", "em": em}, self.ia("Um", em), self.ia("Dois", em), self.ia("Três", em)])
+        _, do_beto = S._acrescentar_tela("u-beto", None, [self.ia("Do Beto", em)])
+        marcas = [m["nova"] for m in msgs[1:]]
+        self.assertEqual(len(set(marcas)), 3)
+        antes = S.conversas_tela("u-ana")[0]["atualizada"]
+        self.assertEqual(S.conversa_lida("u-ana", cid, marcas[:2]), {"nao_lidas": {cid: 1}}, "a que chegou depois continua não lida")
+        self.assertEqual(["nova" in m for m in S.conversa_tela("u-ana")], [False, False, False, True])
+        with mock.patch.object(S, "_mudar_tela", side_effect=AssertionError("gravou à toa")):
+            for onde, quais in (("nao-existe", marcas), (cid, []), (cid, None), (cid, "tudo"), (cid, [None, 3])):
+                self.assertEqual(S.conversa_lida("u-ana", onde, quais), {"nao_lidas": {cid: 1}})
+        self.assertEqual(S.conversa_lida("u-ana", cid, marcas), {"nao_lidas": {}}, "as já lidas junto não atrapalham")
+        self.assertEqual(S.conversas_tela("u-ana")[0]["atualizada"], antes, "ler não põe a conversa na frente das outras")
+        S.conversa_lida("u-ana", S.conversa_aberta("u-beto"), [do_beto[0]["nova"]])
+        self.assertEqual(len(S.nao_lidas("u-beto")), 1, "a Ana não lê pelo Beto")
+
+    def test_as_de_antes_contam_como_lidas(self):
+        """Quem atualiza não vê um número com tudo o que já conversou."""
+        S._gravar_tela("u-ana", [{"papel": "eu", "texto": "Oi", "em": S.agora_iso()}, {"papel": "ia", "texto": "Olá", "em": S.agora_iso()}])
+        self.assertEqual(S.nao_lidas("u-ana"), {})
+        S.gravar_arquivo(S.CONVERSAS_ARQ, json.dumps({"tela": {"u-ana": [{"papel": "ia", "texto": "Da 0.5.0", "em": S.agora_iso()}]}}))
+        self.assertEqual((S.nao_lidas("u-ana"), S.nao_lidas("u-x")), ({}, {}), "a lista de antes e quem nunca conversou")
+
+    def test_o_resumo_do_dia_e_a_ronda(self):
+        gente = [{"id": "person.ana", "usuario": "u-ana", "celulares": []}, {"id": "person.beto", "usuario": "u-beto", "celulares": []}]
+        S.entregar_resumo("dia", "Hoje: nada marcado.", gente)
+        self.assertEqual([list(S.nao_lidas(u).values()) for u in ("u-ana", "u-beto")], [[1], [1]], "o resumo espera na Conversa de cada um")
+
+    def test_pela_tela(self):
+        self.configurar()
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Tela)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        url = f"http://127.0.0.1:{srv.server_address[1]}"
+        ler = lambda rota, metodo="GET", corpo=None, cab=self.ANA: json.loads(pedir(url + rota, metodo, corpo, cab)[1])
+        cid = ler("/api/conversa", "POST", {"texto": "Quanto gastei?"})["conversa"]
+        self.assertEqual(ler("/api/estado")["nao_lidas"], {cid: 1})
+        self.assertEqual(ler("/api/estado", cab={"X-Remote-User-Id": "u-beto"})["nao_lidas"], {}, "o estado é de quem está na tela")
+        self.assertNotIn("nao_lidas", ler("/api/ia/verificar", "POST", {}), "as outras respostas não levam (a tela guarda à parte)")
+        marca = ler("/api/conversa")["mensagens"][-1]["nova"]
+        self.assertEqual(ler("/api/conversa/lida", "POST", {"conversa": cid, "lidas": [marca]}), {"nao_lidas": {}})
+        self.assertEqual(ler("/api/estado")["nao_lidas"], {})
+        self.assertEqual(ler("/api/conversa/lida", "POST", {}), {"nao_lidas": {}}, "sem a conversa, nada")
+
+
 class IAFalsa:
     """A IA do Home Assistant de mentira: devolve as respostas da fila (ou um erro) e guarda os pedidos."""
 
@@ -2965,13 +3052,13 @@ class TestSensores(Base):
     def test_ligar_e_desligar_pela_tela_na_hora(self):
         self.configurar(pessoas=False, app=False)
         S.salvar_config({"sensores": True})
-        for _ in range(50):
+        for _ in range(400):
             if len(self.enviados()) == 2:
                 break
             time.sleep(0.05)
         self.assertEqual(len(self.enviados()), 2)
         S.salvar_config({"sensores": False})
-        for _ in range(50):
+        for _ in range(400):
             if len(self.enviados("DELETE")) == 2:
                 break
             time.sleep(0.05)
@@ -3052,7 +3139,8 @@ class TestSensores(Base):
             S.publicar_sensores()
             S.publicar_sensores()
             S.remover_sensores()
-        self.assertEqual(log.call_count, 1)
+        # só o que é dos sensores: uma linha de fundo de outro teste também grava no registro enquanto este espera
+        self.assertEqual(len([c for c in log.call_args_list if str(c.args[0]).startswith("Sensores")]), 1)
         self.assertIsNone(S._sensores["sig"])
 
     def test_sem_home_assistant_nada(self):

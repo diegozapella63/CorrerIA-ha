@@ -16,7 +16,10 @@ PCM_MAX = PCM_TAXA * 2 * 125    # um pouco mais de 2 minutos
 
 
 class ErroFala(Exception):
-    pass
+    """de_novo: foi o Home Assistant que falhou agora; o mesmo áudio, mandado de novo, pode dar certo."""
+    def __init__(self, texto, de_novo=False):
+        super().__init__(texto)
+        self.de_novo = de_novo
 
 
 class Fala:
@@ -133,11 +136,13 @@ class Fala:
         try:
             st, corpo = self._pedir("POST", "/stt/" + quote(m["id"]), audio, cab, timeout=90)
         except (OSError, http.client.HTTPException) as e:
-            raise ErroFala(f"A fala para texto do Home Assistant não respondeu ({e}).") from None
+            self.log(f"Fala para texto ({m['id']}): sem resposta ({e})")
+            raise ErroFala("O Home Assistant não respondeu. Espere um pouco e tente de novo.", de_novo=True) from None
         if not 200 <= st < 300:
             self.cache.pop(formato, None)
             self.log(f"Fala para texto ({m['id']}): {st} {corpo[:200]!r}")
-            raise ErroFala("A fala para texto não aceitou o áudio." if st in (400, 415) else f"A fala para texto do Home Assistant falhou ({st}).")
+            raise ErroFala("A fala para texto não aceitou o áudio. Tente de novo." if st in (400, 415)
+                           else "A fala para texto do Home Assistant falhou. Tente de novo.", de_novo=True)
         try:
             j = json.loads(corpo)
         except ValueError:

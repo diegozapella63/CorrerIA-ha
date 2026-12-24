@@ -146,7 +146,7 @@ class TestAgenteComFiltro(unittest.TestCase):
         self.assertNotIn("odisseia_buscar |", p1, "a OdisseIA não veio na primeira")
         self.assertIn(f"{I.MAIS_ID} | lê | CorrerIA: Traz todas as ferramentas de um app", p1)
         self.assertIn("chame correria_mais_ferramentas com o app", p1)
-        self.assertIn("- OdisseIA (filmes, séries e jogos", p1, "os apps de fora vão com o nome e o assunto")
+        self.assertIn("- OdisseIA (filmes, séries, jogos e livros", p1, "os apps de fora vão com o nome e o assunto")
         self.assertIn("Pronto: as ferramentas do OdisseIA estão na lista agora.", p3)
         self.assertIn("odisseia_buscar |", p3)
         self.assertIn("ERRO: esse app não está entre os que faltam", p4)

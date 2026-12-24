@@ -43,7 +43,7 @@ APPS = {
     "economia": ("EconomIA", "lista de compras com o melhor preço perto de casa",
                  [ferr("lista"), ferr("por_na_lista", grava=True)], {"lista": "TOTAL: 2\n- Café\n- Detergente"}),
     "memoria": ("MemorIA", "cadernos de anotação que abrem na hora certa", [ferr("resumo"), ferr("buscar")], {"resumo": "3 blocos."}),
-    "odisseia": ("OdisseIA", "filmes, séries e jogos: o que ver, jogar e onde", [ferr("resumo"), ferr("buscar")], {"resumo": "4 títulos."}),
+    "odisseia": ("OdisseIA", "filmes, séries, jogos e livros da casa", [ferr("resumo"), ferr("buscar")], {"resumo": "4 títulos."}),
 }
 
 CONVERSA = [

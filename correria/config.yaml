@@ -6,6 +6,7 @@ url: "https://github.com/diegozapella63/CorrerIA-ha/tree/main/correria"
 arch:
   - amd64
   - aarch64
+homeassistant: "2025.8.0"
 startup: application
 boot: auto
 ingress: true

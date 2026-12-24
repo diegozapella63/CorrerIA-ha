@@ -599,7 +599,7 @@ class TestImagem(unittest.TestCase):
         for n in ("build.yaml", "build.yml", "build.json"):
             self.assertFalse(os.path.exists(os.path.join(RAIZ, "correria", n)), f"sem o {n}: o Supervisor o chama de obsoleto")
         esperado = {"amd64": "ghcr.io/m1k1o/neko/intel-google-chrome:3.2.0", "aarch64": "python:3.12-alpine"}
-        arqs = re.findall(r"^  - (\w+)$", ler("correria", "config.yaml").split("\narch:", 1)[1].split("\n\S", 1)[0], re.M)
+        arqs = re.findall(r"^  - (\w+)$", ler("correria", "config.yaml").split("\narch:", 1)[1], re.M)
         self.assertEqual(sorted(arqs), sorted(esperado), "as arquiteturas do config.yaml")
         for arq in arqs:
             nome = f"Dockerfile.{arq}" if os.path.exists(os.path.join(RAIZ, "correria", f"Dockerfile.{arq}")) else "Dockerfile"

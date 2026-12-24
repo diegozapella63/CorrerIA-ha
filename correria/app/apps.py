@@ -94,7 +94,7 @@ FAMILIA = (
     ("gerencia", "GerencIA", "finanças da casa: caixa, gastos, contas a pagar, cartões, investimentos e patrimônio"),
     ("inventario", "InventarIA", "inventário da casa: cômodos, itens com valor, categorias e os bens"),
     ("memoria", "MemorIA", "anotações em blocos (cadernos): folhas, categorias e links"),
-    ("odisseia", "OdisseIA", "filmes, séries e jogos da casa: o que cada um quer ver (ou jogar) ou já viu (ou jogou), episódios, categorias e onde assistir"),
+    ("odisseia", "OdisseIA", "filmes, séries, jogos e livros da casa: o que cada um quer ver (jogar, ler) ou já viu (jogou, leu), episódios, categorias e onde assistir"),
     ("resolvia", "ResolvIA", "listas de tarefas da casa: o que fazer, prazos, compras, repetição e pontos"),
 )
 
