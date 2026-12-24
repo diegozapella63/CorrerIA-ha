@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.160.3
+
+- **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.
+
 ## 1.160.2
 
 - **Conversa**: se a conexão cai enquanto a IA pensa, como ao bloquear o celular, a resposta aparece quando ela volta. Antes, a mensagem voltava para o campo, e mandar de novo a punha em dobro. Numa ronda, o **Próxima** não pula etapa.

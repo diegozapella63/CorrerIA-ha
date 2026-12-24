@@ -179,10 +179,10 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .btn.larga { width: 100%; margin-top: 14px; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
-.sw { position: relative; width: 58px; height: 34px; border-radius: 999px; flex: none; background: var(--line-2); transition: background .15s; }
-.sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.sw { position: relative; width: 50px; height: 30px; border-radius: 999px; flex: none; background: var(--line-2); transition: background .15s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .sw.on { background: var(--accent); }
-.sw.on::after { transform: translateX(24px); }
+.sw.on::after { transform: translateX(20px); }
 .linha-sw { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .linha-sw > div { flex: 1; min-width: 0; }
 .linha-sw b { display: block; font-size: 16px; font-weight: 600; }
@@ -735,13 +735,13 @@ body.cheia.cab-painel:not(.recolhida) #app {
   position: fixed; z-index: 3; margin: 0;
   left: var(--lx, calc(100% - 556px)); top: var(--ly, 20px); width: var(--lw, 536px); height: var(--lh, calc(100% - 40px));
   padding: 12px 16px 0; overflow-y: auto; overscroll-behavior: contain;
-  background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 12px 34px rgba(0, 0, 0, .2);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 12px 34px rgba(0, 0, 0, .2);
 }
 body.cheia.cab-painel.espera-lugar #app { visibility: hidden; }
 body.cheia.cab-painel[data-tela="conversa"]:not(.recolhida) #app { display: flex; flex-direction: column; overflow: hidden; }
 body.cheia.cab-painel[data-tela="conversa"] .cab, body.cheia.cab-painel[data-tela="conversa"] #app > :not(.ch-lista):not(.ch-pe) { flex: none; }
 body.cheia.cab-painel #ch-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 2px 14px; }
-body.cheia.cab-painel .ch-pe { position: static; width: auto; flex: none; margin: 0 -16px; padding: 10px 16px 14px; background: transparent; border-radius: 0 0 22px 22px; }
+body.cheia.cab-painel .ch-pe { position: static; width: auto; flex: none; margin: 0 -16px; padding: 10px 16px 14px; background: transparent; border-radius: 0 0 var(--r-card) var(--r-card); }
 body.cheia.cab-painel .cab { flex-direction: row; align-items: center; gap: 10px; }
 body.cheia.cab-painel .cab-l { flex: 1; min-width: 0; }
 body.cheia.cab-painel .cab h1 { font-size: 28px; margin-top: 2px; }
@@ -1776,7 +1776,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 body.cheia.cab-painel.yt-on #yt {
   display: flex; flex-direction: column; position: fixed; z-index: 3; margin: 0; overflow: hidden;
   left: var(--lx, calc(100% - 556px)); top: var(--ly, 20px); width: var(--lw, 536px); height: var(--lh, calc(100% - 40px));
-  background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 12px 34px rgba(0, 0, 0, .2);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 12px 34px rgba(0, 0, 0, .2);
 }
 body.cheia.cab-painel.yt-on.yt-junto:not(.recolhida) #yt { height: var(--yh, 50%); }
 body.cheia.cab-painel.yt-on.yt-junto:not(.recolhida) #app { top: calc(var(--ly, 20px) + var(--yh, 50%) + 12px); height: calc(var(--lh, calc(100% - 40px)) - var(--yh, 50%) - 12px); }

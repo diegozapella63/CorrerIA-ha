@@ -664,6 +664,30 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.locator(".aviso-topo").count(), 0)
 
     # ---- Conversar com a IA
+    def test_cantos_e_chave_iguais_nos_8(self):
+        """"Igualar nos 8": o cartão com 20 px de canto (o painel da Tela cheia também); o botão, a escolha e o campo com 12;
+        a chave de ligar 50×30, com a bolinha branca de 24."""
+        medir = """() => { const um = (s) => [...document.querySelectorAll(s)].filter(e => e.offsetParent);
+            const r = (s) => um(s).map(e => getComputedStyle(e).borderTopLeftRadius);
+            return [r('#app .card'), r('#app .btn'), r('#app .temas button, #app .escolha, #app .seg button'), r('#app input.inp, #app select.inp'),
+              um('#app .sw').map(sw => { const b = getComputedStyle(sw, '::after');
+                return [sw.offsetWidth, sw.offsetHeight, b.width, b.height, b.top, b.left, b.backgroundColor].join(' '); })]; }"""
+        self.publicar_app()
+        for tema in ("light", "dark"):
+            self.abrir(tema=tema)
+            self.opcoes()
+            vistos = [set(), set(), set(), set(), set()]
+            for aba in ("apps", "whatsapp", "mcp", "dados", "aparencia"):
+                self.pg.click(f'.abas [data-v="{aba}"]')
+                self.pg.wait_for_selector(f'.abas [data-v="{aba}"].on')
+                for i, v in enumerate(self.pg.evaluate(medir)):
+                    vistos[i].update(v)
+            self.assertEqual(vistos, [{"20px"}, {"12px"}, {"12px"}, {"12px"}, {"50 30 24px 24px 3px 3px rgb(255, 255, 255)"}],
+                             f"{tema}: cartão, botão, escolha, campo e chave")
+            painel = self.pg.evaluate("""() => { document.body.classList.add('cheia', 'cab-painel');
+                return getComputedStyle(document.querySelector('#app')).borderTopLeftRadius; }""")
+            self.assertEqual(painel, "20px", f"{tema}: o painel da Tela cheia")
+
     def abrir_conversa(self):
         self.publicar_app()
         self.abrir()
