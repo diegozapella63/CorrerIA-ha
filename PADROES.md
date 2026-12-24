@@ -202,7 +202,11 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   sentido"): `tabindex="-1"` neles (o Voltar e o Ver mais, o `teclas.js` põe sozinho); o mouse e o dedo continuam iguais, e o Esc fecha a janela; numa busca com a lista de resultados embaixo (o dono: "quando eu escrevo tipo balança e aperto para seta para
   baixo, deveria navegar entre os itens, o tab não pode navegar dentro deles e sim somente ir para a próxima"), a seta para
   baixo vai do campo ao primeiro resultado, as setas andam entre eles (para cima no primeiro, volta ao campo) e o Tab pula
-  a lista (o app marca a lista com `data-resultados`); depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
+  a lista. Com os resultados em vários cartões, a seta passa de um cartão para o outro. Numa linha com mais de um botão (o
+  círculo, o lápis, a chave), as setas para cima e para baixo param no que abre o item, e as do lado andam entre os botões da
+  linha. Numa tela sem o campo de busca, a lista é comum e o Tab passa por ela. O app marca cada cartão da lista com
+  `data-resultados`, cada linha com `data-resultado` (não precisa em `li`, `tr` e `role="option"`) e, na linha em que o
+  primeiro botão não é o que abre, esse botão com `data-abre`. Depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
   abrir o adicionar, f4 ele clica no salvar"): o **F2** é o Adicionar do meio (o + da barra); o **F4** toca no botão
   verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. O **F1** põe o foco no
   **Procurar** da janela aberta ou, sem janela, no da tela (o dono: "F1 focar no campo 'PROCURAR' quando ele existir na
@@ -241,8 +245,8 @@ do app vira aba (o CorrerIA tem também WhatsApp e MCP).
   (`hatema.js`); os cinzas (linhas, campos) saem do cartão misturado com o texto (`color-mix`), nunca uma cor fixa. As
   cores saem sem transparência (o dono, com o print de uma janela que deixava ver a tela de trás: "Os menus de adicionar
   ficam muito feios no celular, pq?"): num tema «de vidro», o cartão é a cor dele pintada sobre o fundo.
-  Na tela, dois cartões: **Tema** («Cada aparelho guarda a sua escolha.»; Sistema, Claro e Escuro numa barra, o ícone ao
-  lado do nome, sem o ícone em 380 px ou menos) e **Cor do app** («Vale para todos os aparelhos.»; a chave **Cor do dia**,
+  Na tela, dois cartões: **Tema** («Cada aparelho guarda a sua escolha.»; Sistema, Claro e Escuro lado a lado, os três com
+  o ícone ao lado do nome) e **Cor do app** («Vale para todos os aparelhos.»; a chave **Cor do dia**,
   «Muda a cor do app todo dia.», e as 12 etiquetas com o nome embaixo, **4 por linha**, a escolhida com o contorno e o ✓).
 
 **A aba Dados** (o dono: "essa sessão inteira de dados é um padrão"; o modelo é o do ResolvIA): seis cartões, nesta

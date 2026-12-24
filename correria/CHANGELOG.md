@@ -10,6 +10,7 @@
 - **Rondas**: no **Editar ronda** e na **Nova ronda**, o **Nome** fica sempre à vista. O **Por cômodo** foi para **Opções**, no fim da janela.
 - **Novo quadro**: o **Nome do quadro** é o primeiro campo.
 - **Botões de escolha**: as linhas ocupam a largura toda, também quando sobra um botão só na última.
+- **Procurar pelo teclado**: no computador, a seta para baixo passa por todos os encontrados, de um cartão para o outro. As setas para o lado andam entre os botões da linha. O **Tab** pula a lista e vai para o que vem depois.
 - **Ícones**: no celular, os botões do **Tema** e do **Agrupar por** voltaram a ter ícone. O **Adicionar e abrir outro** tem a altura dos outros botões.
 - **Campos de número**: o que você escreve no **Outro** das rondas e dos quadros não se perde mais quando a tela se atualiza.
 
