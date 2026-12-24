@@ -161,6 +161,7 @@
   const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto', usoPor: guardada('correria-uso-por') || 'linha',
     rel: { periodo: '30d', ronda: '', dados: null, lendo: false },  // o Mostrar histórico: relHist()
     chTesta: {},  // 1.159.0: {gemini, claude}: o modelo que está respondendo ao teste
+    outro: {}, num: {},  // 1.159.0: o Outro aberto de cada tempo (TEMPOS) e o que se escreve no número dele, pelo id do campo
     ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '', novas: {} } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
      CronologIA e no ResolvIA), em todas as telas: o app, Conversa e Mais, as conversas e a versão (pintarLado) */
@@ -826,7 +827,38 @@
   }
 
   /* ---------- 1.107.0: Relatório das rondas (tela + Baixar PDF) */
-  const REL_PERIODOS = [['7d', 'Últimos 7 dias'], ['30d', 'Últimos 30 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90d', 'Últimos 3 meses'], ['tudo', 'Todo o histórico']];
+  /* 1.159.0 (o dono: "filtros por data também precisam de um Outro"; o PADROES.md, «O mesmo Período nos Gráficos e no
+     Relatório»): os nomes da família, na ordem dela, em botões, e no fim o Outro, com o De e o Até (S.rel.de e S.rel.ate,
+     AAAA-MM-DD; o S.rel.cal é o mês aberto de um dos dois: {lado, mes, meses}) */
+  const REL_PERIODOS = [['7d', 'Últimos 7 dias'], ['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['30d', 'Últimos 30 dias'], ['90d', 'Últimos 3 meses'], ['tudo', 'Tudo']];
+  const isoDia = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const diaBR = iso => iso.split('-').reverse().join('/');
+  const mesMais = (ym, n) => { const [y, m] = ym.split('-').map(Number); return isoDia(new Date(y, m - 1 + n, 1)).slice(0, 7); };
+  /* O mês no desenho da família (o do InventarIA e o do GerencIA), nunca a janela de data do navegador: as setas trocam o
+     mês, e o nome dele mostra os meses do ano, para uma data longe. c: o S.rel.cal; valor: o dia escolhido; ate: o último
+     dia que dá para escolher */
+  function calendario(c, valor, ate) {
+    const [y, m] = c.mes.split('-').map(Number), hoje = isoDia(new Date()), dois = n => String(n).padStart(2, '0');
+    const seta = (n, nome, pode) => `<button type="button" class="bt-icone peq" data-a="cal-mes" data-v="${n}" aria-label="${nome}"${pode ? '' : ' disabled'}>${ic(n < 0 ? 'back' : 'chev', 'ic-s')}</button>`;
+    const alto = (n, titulo, diz, volta, vai, pode) => `<div class="tcal-h">${seta(-n, volta, true)}<button type="button" class="tcal-t" data-a="cal-meses" aria-live="polite" aria-label="${titulo}: ${diz}">${titulo}</button>${seta(n, vai, pode)}</div>`;
+    const classe = (k, on, hj) => `${k}${on ? ' on' : ''}${hj ? ' hoje' : ''}`;
+    if (c.meses) {
+      return `<div class="tcal ${c.lado}" role="group" aria-label="Escolher o mês">${alto(12, String(y), 'voltar aos dias', 'Ano anterior', 'Próximo ano', y < Number(ate.slice(0, 4)))}
+        <div class="tcal-m">${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'].map((nome, k) => { const x = `${y}-${dois(k + 1)}`; return `<button type="button" class="${classe('tcal-mes', x === valor.slice(0, 7), x === hoje.slice(0, 7))}" data-a="cal-ir" data-v="${x}"${x > ate.slice(0, 7) ? ' disabled' : ''}>${nome}</button>`; }).join('')}</div></div>`;
+    }
+    const nome = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }), titulo = nome[0].toUpperCase() + nome.slice(1);
+    const dias = Array.from({ length: new Date(y, m, 0).getDate() }, (_, k) => `${c.mes}-${dois(k + 1)}`);
+    return `<div class="tcal ${c.lado}" role="group" aria-label="Escolher a data">${alto(1, titulo, 'escolher o mês e o ano', 'Mês anterior', 'Próximo mês', c.mes < ate.slice(0, 7))}
+      <div class="tcal-g">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<span class="tcal-w" aria-hidden="true">${d}</span>`).join('')}${'<span></span>'.repeat(new Date(y, m - 1, 1).getDay())}${dias.map((x, k) => `<button type="button" class="${classe('tcal-d', x === valor, x === hoje)}" data-a="cal-dia" data-v="${x}" aria-pressed="${x === valor}" aria-label="${diaBR(x)}"${x > ate ? ' disabled' : ''}>${k + 1}</button>`).join('')}</div></div>`;
+  }
+  function campoPeriodo() {
+    const R = S.rel;
+    const chip = (v, txt, icone) => `<button role="radio" aria-checked="${R.periodo === v}" class="chip${R.periodo === v ? ' on' : ''}" data-a="rel-periodo" data-v="${v}">${ic(icone, 'ic-s')}${txt}</button>`;
+    const lado = (v, txt) => `<button type="button" class="chip" id="rel-${v}" data-a="rel-dia" data-v="${v}" aria-expanded="${!!R.cal && R.cal.lado === v}">${ic('calendar', 'ic-s')}${txt} ${diaBR(R[v])}</button>`;
+    return `<div class="campo">${tituloLinha('calendar', 'Período')}
+        <div class="chips-tempo rel-per" id="rel-periodo" role="radiogroup" aria-label="Período">${REL_PERIODOS.map(([v, txt]) => chip(v, txt, 'calendar')).join('')}${chip('outro', 'Outro', 'nova')}</div>
+        ${R.periodo !== 'outro' ? '' : `<div class="sub-box rel-datas"><div class="chips-tempo" role="group" aria-label="As datas do período">${lado('de', 'De')}${lado('ate', 'Até')}${R.cal ? calendario(R.cal, R[R.cal.lado], isoDia(new Date())) : ''}</div></div>`}</div>`;
+  }
   /* 1.110.0 (o dono, com o print do Relatório de rondas: "opção de mostrar histórico, desmarcado por padrão"): a chave
      Mostrar histórico (o Mostrar itens dos outros apps), guardada no aparelho; desligada, a tela e o PDF sem o Histórico */
   const REL_HIST = 'correria.relHistorico';
@@ -834,6 +866,7 @@
   function relatorioQuery() {
     const q = new URLSearchParams();
     q.set('periodo', S.rel.periodo || '30d');
+    if (S.rel.periodo === 'outro') { q.set('de', S.rel.de); q.set('ate', S.rel.ate); }
     if (S.rel.ronda) q.set('ronda', S.rel.ronda);
     q.set('historico', relHist() ? '1' : '0');
     const hex = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
@@ -860,7 +893,7 @@
     if (S.casaG === undefined && S.e && S.e.apps.length) { S.casaG = null; carregarCasa(); }
     const d = S.rel.dados, opcoes = (d && d.opcoes) || [], qs = relatorioQuery();
     const filtros = `<section class="card"><div class="rel-tools">
-      <div class="campo">${rotulo('rel-periodo', 'calendar', 'Período')}<select id="rel-periodo" class="inp">${REL_PERIODOS.map(([k, l]) => `<option value="${k}"${S.rel.periodo === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${campoPeriodo()}
       <div class="campo">${rotulo('rel-ronda', 'ronda', 'Ronda')}<select id="rel-ronda" class="inp"><option value=""${!S.rel.ronda ? ' selected' : ''}>Todas as rondas</option>${opcoes.map(o => `<option value="${esc(o.id)}"${S.rel.ronda === o.id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>
       <button type="button" class="btn out rel-sw" data-a="rel-hist" role="switch" aria-checked="${relHist()}"><span class="rel-sw-l">${ic('clock', 'ic-s')}<span>Mostrar histórico</span></span><span class="sw${relHist() ? ' on' : ''}" aria-hidden="true"></span></button>
       <a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a>
@@ -891,7 +924,7 @@
         + (d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : '') + casaRel();
       corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps na Conversa, no WhatsApp e em outras IAs</p>
         <h2 class="rel-tit">Relatório</h2>
-        <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.inicio)} a ${esc(d.periodo.fim)} · ${quando}</p></div></header>
+        <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.texto)} · ${quando}</p></div></header>
         <section class="card" id="rel-resumo">${cab('gauge', 'Resumo', '', 'Resumo do relatório')}<div class="rel-kpis">
           <div class="rel-kpi"><span class="rel-kpi-ic">${ic('ronda', 'ic-s')}</span><span>Rondas feitas</span><b>${r.feitas}</b><small>${r.perguntas} ${r.perguntas === 1 ? 'etapa' : 'etapas'}</small></div>
           <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><span class="rel-kpi-ic">${ic('alert', 'ic-s')}</span><span>Atrasadas</span><b>${r.atrasadas}</b><small>${r.atrasadas === 1 ? 'precisa de atenção' : r.atrasadas ? 'precisam de atenção' : r.com_prazo ? 'tudo em dia' : 'nenhum prazo vencido'}</small></div>
@@ -1786,15 +1819,33 @@
   /* ---------- 1.5.0: Configurações › Opções › Tela cheia: em quanto tempo sem uso a Conversa recolhe sozinha */
   /* ---------- Configurações › Opções › Conversas (1.7.0): as conversas paradas há mais de tantos dias saem sozinhas (as da
      tela e as mensagens do WhatsApp), para não ficarem guardadas para sempre */
-  const APAGAR_DIAS = [7, 30, 90, 0];
-  function cardConversas(e) {
-    const d = APAGAR_DIAS.includes(e.apagar_dias) ? e.apagar_dias : 30;
+  /* 1.159.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+     cada quantos dias ela quer fazer/ quantas horas"): as prontas e, no fim, o Outro (o lápis), que abre o número embaixo,
+     como no prazo das rondas. Nada muda até o Salvar do lado dele (menos dias apagam conversas na hora). O guardado que não é
+     uma das prontas abre com o Outro marcado. O servidor aceita a mesma faixa (APAGAR_MAX e RECOLHER_MAX) */
+  const TEMPOS = {
+    apagar_dias: { a: 'apagar-dias', nome: 'Guardar as conversas por', icone: 'calendar', prontas: [7, 30, 90, 0], inicio: 30, de: 0, max: 3650, un: 'dias', rotulo: 'Dias', uns: ['dia', 'dias'],
+      dito: q => (q ? `As conversas sem uso por ${q} saem sozinhas` : 'As conversas ficam guardadas') },
+    recolher: { a: 'recolher', nome: 'Recolher a Conversa sozinha', icone: 'hourglass', prontas: [1, 3, 5, 10], inicio: 3, de: 1, max: 120, un: 'min', rotulo: 'Minutos', uns: ['minuto', 'minutos'],
+      dito: q => `Recolhe depois de ${q} sem uso` },
+  };
+  const tempoDe = k => { const n = (S.e || {})[k], T = TEMPOS[k]; return Number.isInteger(n) && n >= T.de && n <= T.max ? n : T.inicio; };
+  // o que se escreve no número fica no S.num: a tela redesenha sozinha a cada poucos segundos, e o campo nascia vazio de novo
+  const digitado = (id, guardado) => esc(S.num[id] != null ? S.num[id] : guardado);
+  function escolhaTempo(k) {
+    const T = TEMPOS[k], n = tempoDe(k), id = 'tempo-' + k, outro = !!S.outro[k] || !T.prontas.includes(n);
+    const chip = (v, txt, on, icone) => `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="${T.a}" data-k="${k}" data-v="${v}">${ic(icone, 'ic-s')}${txt}</button>`;
+    return `<div class="chips-tempo" role="radiogroup" aria-label="${T.nome}">${T.prontas.map(v => chip(v, v ? `${v} ${T.un}` : 'Sempre', !outro && n === v, v ? T.icone : 'check')).join('')}${chip('outro', 'Outro', outro, 'nova')}</div>
+        ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="${id}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="${String(T.max).length}" autocomplete="off" aria-label="${T.rotulo}" placeholder="${T.rotulo}" value="${digitado(id, T.prontas.includes(n) ? '' : n)}">
+          <button class="btn pri" id="${id}-ok" data-a="tempo-salvar" data-k="${k}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">De 1 a ${T.max} ${T.uns[1]}.</span>` : ''}`;
+  }
+  function cardConversas() {
     // 1.108.0 (o dono: "não entendi esse comentário lá embaixo, não é melhor dizer acima qual a função da opção?"): o que a
     // opção faz vai no lead, em cima do campo; embaixo, nada
     return `<section class="card" id="conversas-velhas">${cab('conversas', 'Conversas')}
       <p class="lead">Apaga sozinho as conversas paradas, da tela e do WhatsApp.</p>
       <div class="campo">${tituloLinha('clock', 'Guardar as conversas por')}
-        <div class="chips-tempo" role="radiogroup" aria-label="Guardar as conversas por">${APAGAR_DIAS.map(n => `<button role="radio" aria-checked="${d === n}" class="chip${d === n ? ' on' : ''}" data-a="apagar-dias" data-v="${n}">${ic(n ? 'calendar' : 'check', 'ic-s')}${n ? n + ' dias' : 'Sempre'}</button>`).join('')}</div></div></section>`;
+        ${escolhaTempo('apagar_dias')}</div></section>`;
   }
   /* ---------- Mais › Rondas (1.20.0; o dono: "como teremos várias rondas, cria uma aba chamada rondas que deve ficar junto de
      configurações e sobre"): um cartão por ronda (1.137.1, o dono: "tirar o botão começar daqui, para isto tem a outra aba": só o Editar; começar é em Roteiros), o aviso de cômodo sem ronda (uma chave, como
@@ -1925,16 +1976,19 @@
       : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes${ed.id && ed.minha && !ed.mudada ? ' pe-apagar' : ed.id ? '' : ' dois outro-pe'}">${ed.id && ed.minha && !ed.mudada ? apagarPe('rd-fim', 'Apagar ronda') : ''}${ed.id ? '' : `<button class="btn out outro" data-a="rd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="rd-salvar">${ed.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>
         ${ed.id && ed.mudada ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim">${ic('rotate-ccw', 'ic-s')}Voltar ao original</button></div>` : ''}`;
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
-      <section class="card" id="rd-ronda">${cab('ronda', 'Ronda')}
+      ${/* 1.159.0 (o dono: "o que foi não deve ser retraivel, os nomes principais de algo nunca podem ser retraidos"): o
+            cartão do Nome sem o título que fechava, que repetia o da janela */ ''}<section class="card" id="rd-ronda">
         <div class="campo">${rotulo('rd-nome', 'nova', 'Nome')}<textarea id="rd-nome" class="inp umalinha" rows="1" maxlength="40" aria-required="true"${ed.falta ? ' aria-invalid="true"' : ''} placeholder="Ronda da garagem">${esc(ed.nome)}</textarea></div>
-        <div class="campo">${rotulo('rd-objetivo', 'info', 'Objetivo')}<textarea id="rd-objetivo" class="inp umalinha" rows="1" maxlength="200" placeholder="Para que serve esta ronda">${esc(ed.resumo || '')}</textarea></div>
-        <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>A ronda passa cômodo por cômodo: você escolhe qual ao começar.</span></div>
-          <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
+        <div class="campo">${rotulo('rd-objetivo', 'info', 'Objetivo')}<textarea id="rd-objetivo" class="inp umalinha" rows="1" maxlength="200" placeholder="Para que serve esta ronda">${esc(ed.resumo || '')}</textarea></div></section>
       <section class="card" id="rd-etapas">${cab('layers', `Etapas${n ? ` (${n})` : ''}`)}
         ${n > 1 ? campoBusca('etapas', 'Procurar etapa', dobrarTudoB('.rd-cab > [aria-expanded]', '#rd-etapas')) : ''}
         <ul class="rd-etapas" data-resultados>${etapas || '<li class="vazio">Nenhuma etapa.</li>'}</ul>
         ${ed.add ? '' : `<div class="dados-acoes"><button class="btn nova" data-a="rd-abrir-add">${ic('plus', 'ic-s')}Adicionar etapa</button></div>`}</section>
       ${ed.add ? `<section class="card" id="rd-catalogo">${cab('plus', 'Adicionar etapa')}${Object.keys(porApp).length ? campoBusca('catalogo', 'Procurar etapa pronta', dobrarTudoB('.rd-app-h', '#rd-catalogo')) : ''}<div data-resultados>${catalogo}${livre}</div></section>` : ''}
+      ${/* 1.159.0 (o dono: "colocar em um retraivel Opções no final da tela"; o PADROES.md, «As chaves de uma janela ficam em
+            Opções»): fechado, o título diz as ligadas */ ''}<section class="card" id="rd-opcoes">${cab('toggle', `Opções<span class="fl-val"> · ${ed.onde ? 'Por cômodo' : 'Nenhuma'}</span>`, '', 'rd-opcoes')}
+        <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>A ronda passa cômodo por cômodo: você escolhe qual ao começar.</span></div>
+          <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
       <div class="rd-acoes" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps
   }
   function telaRondas(e) {
@@ -1950,7 +2004,7 @@
           <button class="sw${on ? ' on' : ''}" data-a="ronda-aviso" data-r="${esc(r.id)}" role="switch" aria-checked="${on}" aria-label="${nome}"></button></div>
         ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo">${tituloLinha('calendar', 'Há mais de')}
           <div class="chips-tempo" role="radiogroup" aria-label="Há mais de">${RONDA_DIAS.map(n => chip(n, n + ' dias', !outro && d === n, 'calendar')).join('')}${chip('outro', 'Outro', !!outro, 'nova')}</div>
-          ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="ronda-outro-${esc(r.id)}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="3" autocomplete="off" aria-label="Dias" placeholder="Dias" value="${RONDA_DIAS.includes(d) ? '' : d}">
+          ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="ronda-outro-${esc(r.id)}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="3" autocomplete="off" aria-label="Dias" placeholder="Dias" value="${digitado(`ronda-outro-${r.id}`, RONDA_DIAS.includes(d) ? '' : d)}">
             <button class="btn pri" data-a="ronda-outro" data-r="${esc(r.id)}">${ic('check', 'ic-s')}Salvar</button></div>` : ''}</div></div></div>` : ''}`;
     };
     const H = R.historico || [];
@@ -2020,13 +2074,13 @@
      do básico precisa ser ativado"): a chave, desligada de início; ligada, o Recolher no quadro embaixo e o Quadro de sensores */
   function cardTelaCheia(e) {
     if (!e.painel) return '';
-    const m = RECOLHER.includes(e.recolher) ? e.recolher : 3, on = !!e.cheia, yt = !!(e.youtube && e.youtube.ligado);
+    const on = !!e.cheia, yt = !!(e.youtube && e.youtube.ligado);
     return `<section class="card" id="tela-cheia">${cab('maximize', 'Tela cheia')}
       <div class="linha-sw" id="cheia-chave"><div>${tituloLinha('maximize', 'Usar a Tela cheia')}<span>Num monitor, o painel do CronologIA fica sempre à vista, com a Conversa ao lado.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="cheia-ligar" role="switch" aria-checked="${on}" aria-label="Usar a Tela cheia"></button></div>
       ${/* 1.108.0 (o dono: "pode tirar esse comentário inutil"): sem a dica embaixo do Recolher */ ''}
       ${on ? `<div class="sub-op"><div class="sub-box"><div class="campo" id="recolher">${tituloLinha('hourglass', 'Recolher a Conversa sozinha')}
-        <div class="chips-tempo" role="radiogroup" aria-label="Recolher a Conversa sozinha">${RECOLHER.map(n => `<button role="radio" aria-checked="${m === n}" class="chip${m === n ? ' on' : ''}" data-a="recolher" data-v="${n}">${ic('hourglass', 'ic-s')}${n} min</button>`).join('')}</div></div>
+        ${escolhaTempo('recolher')}</div>
         ${quadrosOn(e) ? `<div class="linha-sw" id="quadro-cheia"><div>${tituloLinha('gauge', 'Quadro no painel')}<span>Os seus quadros aparecem nos blocos do painel e se revezam sozinhos, para ver tudo de longe.</span></div>
           <button class="sw${e.quadro.ligado ? ' on' : ''}" data-a="qd-ligar" role="switch" aria-checked="${!!e.quadro.ligado}" aria-label="Quadro no painel"></button></div>` : ''}
         ${e.painel_cabecalho ? `<div class="linha-sw" id="yt-op"><div>${tituloLinha('youtube', 'YouTube')}<span>Um botão abre o YouTube no lugar da Conversa, para assistir sem sair da Tela cheia.</span></div>
@@ -2254,8 +2308,8 @@
         ${ls.length ? `<p class="lead qd-vis">${vis} de ${ls.length} à vista${vis > 1 ? ` · ${tempoTxt(seg)}` : ''}</p>` : ''}
         ${`<div class="qd-bloco-corpo">${vis > 1 ? `<div class="campo">${tituloLinha('clock', 'Trocar a cada')}
           <div class="chips-tempo tres" role="radiogroup" aria-label="${nome}: trocar a cada">${Q.tempos.map(t => `<button role="radio" aria-checked="${!outro && seg === t}" class="chip${!outro && seg === t ? ' on' : ''}" data-a="qd-tempo" data-b="${b}" data-v="${t}">${ic('clock', 'ic-s')}${tempoTxt(t)}</button>`).join('')}
-            <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('clock', 'ic-s')}Outro</button></div>
-          ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="4" autocomplete="off" aria-label="Segundos" placeholder="Segundos" value="${Q.tempos.includes(seg) ? '' : seg}">
+            <button role="radio" aria-checked="${outro}" class="chip${outro ? ' on' : ''}" data-a="qd-tempo-outro" data-b="${b}">${ic('nova', 'ic-s')}Outro</button></div>
+          ${outro ? `<div class="ch-ed-nova qd-outro"><input id="qd-outro-${b}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="4" autocomplete="off" aria-label="Segundos" placeholder="Segundos" value="${digitado(`qd-outro-${b}`, Q.tempos.includes(seg) ? '' : seg)}">
             <button class="btn pri" data-a="qd-tempo-salvar" data-b="${b}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">Em segundos, de 5 a 3600.</span>` : ''}</div>` : ''}
         ${ls.map(l => linhaQuadro(l, n, Q.listas.indexOf(l), true)).join('') || '<p class="vazio">Nenhum quadro aqui.</p>'}</div>`}</section>`;
     };
@@ -2349,7 +2403,7 @@
     return `${SEM_ESTILO.includes(pronta) ? '' : `<div class="campo" id="${p}estilo">${tituloLinha('layers', 'Como mostrar')}
           <div class="chips-tempo${proprios().includes(pronta) ? ' tres' : ''}" role="radiogroup" aria-label="Como mostrar">${[...(proprios().includes(pronta) ? [['proprio', 'Próprio', 'sparkles']] : []), ['linhas', 'Linhas', 'list-checks'], ['cartoes', 'Cartões', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${qd.estilo === v}" class="chip${qd.estilo === v ? ' on' : ''}" data-a="qd-estilo" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div></div>
         ${qd.estilo === 'proprio' && pronta !== 'ar' ? '' : `<div class="campo" id="${p}colunas">${tituloLinha('colunas', 'Colunas')}
-          <div class="chips-tempo" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}`}
+          <div class="chips-tempo tres" role="radiogroup" aria-label="Colunas">${[1, 2, 3].map(n => `<button role="radio" aria-checked="${qd.colunas === n}" class="chip${qd.colunas === n ? ' on' : ''}" data-a="qd-colunas" data-v="${n}">${ic('colunas', 'ic-s')}${n}</button>`).join('')}</div></div>`}`}
         ${pronta === 'placar' ? `<div class="campo" id="${p}tamanho">${tituloLinha('layers', 'Tamanho')}
           <div class="chips-tempo" role="radiogroup" aria-label="Tamanho">${[['conforto', 'Confortável', 'list-checks'], ['compacto', 'Compacto', 'colunas']].map(([v, t, i]) => `<button role="radio" aria-checked="${(qd.tamanho || 'conforto') === v}" class="chip${(qd.tamanho || 'conforto') === v ? ' on' : ''}" data-a="qd-tamanho" data-v="${v}">${ic(i, 'ic-s')}${t}</button>`).join('')}</div>
           <span class="dica">O compacto cabe num quadro menor.</span></div>` : ''}`;
@@ -2391,8 +2445,8 @@
       const autoLista = S.qdAuto || [];
       return `<div class="qd-editor" id="qd-editor">
         <div class="qd-campos">
+        ${/* 1.159.0 (o dono: "deixar o nome por primeiro"): o de um quadro da pessoa; o de um pronto é fixo */ ''}${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" aria-required="true"${qd.falta ? ' aria-invalid="true"' : ''} autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${escolha}${escolha && qd.lista ? '' : `<div class="campo qd-ver-linha"><button class="btn out" data-a="qd-ver">${ic('eye', 'ic-s')}Ver prévia</button></div>`}
-        ${pronta ? '' : `<div class="campo">${rotulo('qd-nome', 'gauge', 'Nome do quadro')}<input id="qd-nome" class="inp" maxlength="40" aria-required="true"${qd.falta ? ' aria-invalid="true"' : ''} autocomplete="off" value="${esc(qd.nome)}"></div>`}
         ${blocos ? `<div class="campo" id="qd-onde">${tituloLinha('colunas', 'Bloco na Tela cheia')}
           <div class="sub-op"><div class="sub-box"><div class="qd-grade" role="radiogroup" aria-label="Bloco na Tela cheia">${[['cima', 'Em cima'], ['meio', 'No meio'], ['baixo', 'Embaixo']].map(([r, rn]) => `<span class="qd-grade-l">${rn}</span>
             <div class="chips-tempo tres">${['esq', 'meio', 'dir'].map((c, k) => { const b = `${c}_${r}`, on = blocoDe(qd.bloco) === b; return `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="qd-bloco" data-v="${b}" aria-label="${BLOCOS_Q.find(x => x[0] === b)[1]}">${ic('lugar_' + b, 'ic-s')}${['Esquerda', 'Meio', 'Direita'][k]}</button>`; }).join('')}</div>`).join('')}</div></div></div></div>` : ''}
@@ -3022,7 +3076,7 @@
     // (youtube: true) e abre o lugar com qualquer um dos dois; para a de antes, o YouTube aberto conta como a Conversa aberta e
     // fixada (o lugar abre e as Anotações abrem embaixo dele, sem mandar fechar)
     const ytA = !!(S.cheia && YT.aberto), comoConversa = ytA && !YT.botaoPainel;
-    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta || comoConversa, novidade: quantasNovas() > 0, novas: quantasNovas(), pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheMs(), adicionar: temAdicionar(S.e), fixa: fixa() || comoConversa, youtube: ytPode(S.e), youtube_aberto: ytA } }, location.origin); } catch (err) { /* fechou */ }
+    try { q.contentWindow.postMessage({ conversa: { aberta: !!S.aberta || comoConversa, novidade: quantasNovas() > 0, novas: quantasNovas(), pedir: !!(S.e && S.e.ia_on !== false && S.e.apps.length), recolher_ms: recolheNoPainel(), adicionar: temAdicionar(S.e), fixa: fixa() || comoConversa, youtube: ytPode(S.e), youtube_aberto: ytA } }, location.origin); } catch (err) { /* fechou */ }
   }
   /* 1.51.0 (o dono: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações rápidas
      possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): o painel manda {painel: "pedir", texto};
@@ -3199,9 +3253,10 @@
   /* 1.3.0: na Tela cheia, a Conversa começa recolhida (uma faixa fina à direita, com o botão de abrir) e o painel fica com
      quase a tela toda; aberta, recolhe sozinha depois de 5 minutos sem uso, ou no Recolher. Fixada (o alfinete, guardado
      no aparelho), fica aberta e nunca recolhe. */
-  // 1.5.0: 3 minutos de início; Configurações › Opções › Tela cheia muda (1, 3, 5 ou 10)
-  const RECOLHER = [1, 3, 5, 10];
-  const recolheMs = () => (S.e && RECOLHER.includes(S.e.recolher) ? S.e.recolher : 3) * 60 * 1000;
+  // 1.5.0: 3 minutos de início; Configurações › Opções › Tela cheia muda (1, 3, 5, 10 ou, 1.159.0, o Outro: até 120)
+  const recolheMs = () => tempoDe('recolher') * 60 * 1000;
+  // o mesmo tempo vale para as Anotações da CronologIA, que aceita até uma hora (com mais, voltava aos 3 minutos dela)
+  const recolheNoPainel = () => Math.min(recolheMs(), 60 * 60 * 1000);
   const fixa = () => guardada('correria-conversa-fixa') === '1';
   let timerRecolhe = null;
   function armarRecolher() {
@@ -4068,6 +4123,7 @@
     if (S.tela === t) return;
     pararFala();
     S.busca = {}; S.convAchadas = null;  // 1.60.0: a busca rápida é da tela de onde se saiu
+    S.outro = {}; S.num = {};  // 1.159.0: o Outro que não foi salvo também
     // 1.31.4: a Conversa abre sempre no chat: o que ficou aberto nela (perguntas prontas, Editar perguntas, o menu do clipe) fecha ao sair
     if (t || S.tela === 'ronda-escolha') Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
     S.tela = t;
@@ -4565,8 +4621,20 @@
     } else if (a === 'casa') {
       const on = !!(S.e.casa && S.e.casa.ligado);
       await acao('config', { casa: !on }, on ? 'Casa desligada' : 'Casa ligada');
-    } else if (a === 'recolher') {
-      await acao('config', { recolher: Number(el.dataset.v) }, 'Salvo');
+    } else if (a === 'recolher' || a === 'apagar-dias' || a === 'tempo-salvar') {  // 1.159.0: com o Outro (TEMPOS)
+      const k = el.dataset.k, T = TEMPOS[k], id = 'tempo-' + k, campo = $('#' + id);
+      if (el.dataset.v === 'outro') {  // só abre o campo: nada muda até o Salvar
+        S.outro[k] = true; render();
+        const i = $('#' + id); if (i) i.focus({ preventScroll: true });
+        return;
+      }
+      const n = Number(a === 'tempo-salvar' ? campo && campo.value : el.dataset.v);
+      if (a === 'tempo-salvar' && !(n >= 1 && n <= T.max)) { recusar(campo); toast(`De 1 a ${T.max} ${T.uns[1]}.`); return; }
+      if (!await acao('config', { [k]: n }, T.dito(n && `${n} ${T.uns[n === 1 ? 0 : 1]}`))) return;  // não gravou: o que se escreveu fica
+      delete S.outro[k]; delete S.num[id];
+      if (k === 'apagar_dias') S.ch.lista = undefined;
+      render();
+      if (teclado() && document.activeElement === document.body) { const c = $(`[data-k="${k}"][aria-checked="true"]`); if (c) c.focus({ preventScroll: true }); }  // o número era um dos prontos: o Outro fechou
     } else if (a === 'ia-ligar') {  // 1.50.0
       const liga = S.e.ia_on === false;
       if (!liga) { Object.assign(S.ch, { rondas: null, ronda: null, rapidas: false, editando: null, menu: false }); pararFala(); }
@@ -4584,7 +4652,7 @@
       const liga = !S.e.quadro.ligado; S.qd = null;
       await mudarQuadro({ ligado: liga }, liga ? 'Quadro ligado' : 'Quadro desligado');
     } else if (a === 'qd-tempo') {
-      S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: false };
+      S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: false }; delete S.num['qd-outro-' + el.dataset.b];
       await mudarQuadro({ trocas: { [el.dataset.b]: Number(el.dataset.v) } }, 'Salvo');
     } else if (a === 'qd-tempo-outro') {  // 1.59.0: o Outro abre o campo dos segundos
       S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: true }; render();
@@ -4592,7 +4660,7 @@
     } else if (a === 'qd-tempo-salvar') {
       const n = Number(($(`#qd-outro-${el.dataset.b}`) || {}).value);
       if (!Number.isInteger(n) || n < 5 || n > 3600) { toast('Escolha de 5 a 3600 segundos.'); return; }
-      await mudarQuadro({ trocas: { [el.dataset.b]: n } }, `Troca a cada ${tempoTxt(n)}`);
+      if (await mudarQuadro({ trocas: { [el.dataset.b]: n } }, `Troca a cada ${tempoTxt(n)}`)) delete S.num['qd-outro-' + el.dataset.b];
     } else if (a === 'qd-bloco') {
       if (S.qd) { S.qd.bloco = el.dataset.v; render(); }
     } else if (a === 'qd-estilo') {  // 1.73.0: Linhas ou Cartões; as colunas voltam às de início do estilo
@@ -4712,14 +4780,14 @@
     } else if (a === 'ronda-dias') {  // 1.19.0
       const rid = el.dataset.r || 'casa';
       if (el.dataset.v === 'outro') { S.rondaOutro = rid; render(); const i = $('#ronda-outro-' + rid); if (i) i.focus({ preventScroll: true }); return; }
-      S.rondaOutro = false;
+      S.rondaOutro = false; delete S.num['ronda-outro-' + rid];
       const n = Number(el.dataset.v);
       await acao('config', { ronda_prazo: { ronda: rid, dias: n } }, `Aviso depois de ${n} dias sem ronda`);
     } else if (a === 'ronda-outro') {
       const rid = el.dataset.r || 'casa', n = Math.round(Number(($('#ronda-outro-' + rid) || {}).value));
       if (!(n >= 1 && n <= 365)) { toast('Escreva de 1 a 365 dias.'); return; }
       S.rondaOutro = false;
-      await acao('config', { ronda_prazo: { ronda: rid, dias: n } }, `Aviso depois de ${n} dias sem ronda`);
+      if (await acao('config', { ronda_prazo: { ronda: rid, dias: n } }, `Aviso depois de ${n} dias sem ronda`)) delete S.num['ronda-outro-' + rid];
     } else if (a === 'abrir-app') {  // 1.22.0: outro app, dentro do Home Assistant, sem recarregar (o Voltar volta para cá)
       if (irNoHA(el.getAttribute('href'))) ev.preventDefault();  // fora dele (outra origem em volta), o link abre sozinho
     } else if (a === 'adicionar') {  // 1.86.0: o menu dos apps; com o teclado, já no primeiro que pode criar
@@ -4752,10 +4820,6 @@
       document.body.appendChild(alvo); alvo.click(); alvo.remove();
     } else if (a === 'ad-novo') {
       adNovo(el.dataset.v, !!el.dataset.solo);
-    } else if (a === 'apagar-dias') {  // 1.7.0
-      const n = Number(el.dataset.v);
-      await acao('config', { apagar_dias: n }, n ? `As conversas sem uso por ${n} dias saem sozinhas` : 'As conversas ficam guardadas');
-      S.ch.lista = undefined;
     } else if (a === 'sensores') {
       const on = !!(S.e.sensores && S.e.sensores.ligado);
       await acao('config', { sensores: !on }, on ? 'Sensores desligados' : 'Sensores ligados');
@@ -5072,7 +5136,7 @@
       S.e.aparencia = Object.assign({}, S.e.aparencia, { cor_dia: on }); render();
       await acao('config', { cor_dia: on }, on ? 'Cor do dia ligada' : 'Cor do dia desligada');
     } else if (a === 'aba') {
-      S.aba = el.dataset.v; guardar('correria-aba', S.aba); render();
+      S.aba = el.dataset.v; guardar('correria-aba', S.aba); S.outro = {}; S.num = {}; render();
     } else if (a === 'voltar') {
       voltar();
     } else if (a === 'ch-enviar') {
@@ -5170,6 +5234,30 @@
       S.ladoTodas = true; render();
     } else if (a === 'lado-todas-nao') {
       S.ladoTodas = false; render();
+    } else if (a === 'rel-periodo') {  // 1.159.0: o Outro abre com as datas que estão na tela, e os números continuam os mesmos
+      const v = el.dataset.v, p = (S.rel.dados || {}).periodo, h = new Date();
+      if (v === S.rel.periodo) return;
+      if (v === 'outro') { S.rel.de = p ? p.de : isoDia(new Date(h.getFullYear(), h.getMonth(), h.getDate() - 29)); S.rel.ate = p ? p.ate : isoDia(h); }
+      S.rel.periodo = v; S.rel.cal = null;
+      carregarRelatorio(true);
+    } else if (a === 'rel-dia') {  // o De ou o Até: o mês abre embaixo dele, e outro toque fecha
+      const v = el.dataset.v, c = S.rel.cal;
+      S.rel.cal = c && c.lado === v ? null : { lado: v, mes: S.rel[v].slice(0, 7), meses: false };
+      render();
+      const t = $('.tcal'); if (t) t.scrollIntoView({ block: 'nearest' });
+    } else if ((a === 'cal-mes' || a === 'cal-meses' || a === 'cal-ir') && S.rel.cal) {
+      const c = S.rel.cal, v = el.dataset.v;
+      S.rel.cal = a === 'cal-mes' ? { ...c, mes: mesMais(c.mes, Number(v)) } : a === 'cal-ir' ? { ...c, mes: v, meses: false } : { ...c, meses: !c.meses };
+      render();
+      const t = $('.tcal-t');  // o mês escolhido e a seta que parou saíram da tela: o foco do teclado fica no título
+      if (t && teclado() && (a === 'cal-ir' || document.activeElement === document.body)) t.focus({ preventScroll: true });
+    } else if (a === 'cal-dia' && S.rel.cal) {
+      const R = S.rel, lado = R.cal.lado, dia = el.dataset.v;
+      R[lado] = dia;
+      if (R.de > R.ate) R[lado === 'de' ? 'ate' : 'de'] = dia;  // o outro lado acompanha
+      R.cal = null;
+      carregarRelatorio(true);
+      const b = $('#rel-' + lado); if (b) b.focus({ preventScroll: true });
     } else if (a === 'rel-hist') {  // 1.110.0: o Mostrar histórico do Relatório de rondas
       guardar(REL_HIST, relHist() ? '0' : '1');
       carregarRelatorio(true);
@@ -5236,7 +5324,7 @@
     const el = ev.target;
     // 1.153.0 (a skill padroes-tela, «Números sem as setas do navegador»): o campo de número é o de texto, e o que não é
     // número sai ao digitar
-    if (el.hasAttribute && el.hasAttribute('data-digitos')) { const v = el.value.replace(/\D/g, ''); if (v !== el.value) el.value = v; return; }
+    if (el.hasAttribute && el.hasAttribute('data-digitos')) { const v = el.value.replace(/\D/g, ''); if (v !== el.value) el.value = v; S.num[el.id] = v; return; }
     if (el.dataset.busca) { buscaMudou(el); return; }  // 1.60.0
     if (el.id === 'yt-q') {  // 1.120.0: o link ou a busca do YouTube
       YT.q = el.value;
@@ -5347,7 +5435,6 @@
   }
   document.addEventListener('change', async ev => {
     const el = ev.target;
-    if (el.id === 'rel-periodo') { S.rel.periodo = el.value; carregarRelatorio(true); return; }
     if (el.id === 'rel-ronda') { S.rel.ronda = el.value; carregarRelatorio(true); return; }
     if (el.type === 'file') { await arquivoEscolhido(el); return; }
     if (el.matches('[data-resumo-hora]')) {  // 1.42.0
@@ -5488,8 +5575,9 @@
      o mesmo em todos os apps), pelo painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por
      mensagem (home-assistant/properties); a tela abre pelo mesmo toque da barra lateral, depois de os dados chegarem */
   // 1.104.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra
-  // menor (o semcorte.js, o mesmo em todos os apps)
-  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .btn, .chip, .quem-p' });
+  // menor (o semcorte.js, o mesmo em todos os apps). 1.159.0: o ícone também só sai por ele, que mede, e nunca pelo CSS (o
+  // Tema e o Agrupar por ficavam sem ícone no celular mesmo com lugar)
+  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .temas > button, .btn, .chip, .quem-p' });
   if (window.abaNova) window.abaNova.ligar(document);
   if (window.parent !== window) {
     let visto = null;

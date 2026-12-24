@@ -46,7 +46,9 @@ def anel_svg(feitos, total):
     a = math.radians(-90 + 360 * p)
     return f'<path d="M12 2A10 10 0 {1 if p > 0.5 else 0} 1 {12 + 10 * math.cos(a):.3f} {12 + 10 * math.sin(a):.3f}"/>'
 
-_MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+# 1.159.0 (o PADROES.md, «O mesmo Período nos Gráficos e no Relatório»): os nomes da família, na ordem dela, os mesmos da tela
+# (REL_PERIODOS do app.js) e do PDF; e o Outro (o dono: "filtros por data também precisam de um Outro"), com as duas datas
+PERIODOS = {"7d": "Últimos 7 dias", "mes": "Este mês", "mes-passado": "Mês passado", "30d": "Últimos 30 dias", "90d": "Últimos 3 meses", "tudo": "Tudo"}
 
 
 def _br(d):
@@ -63,30 +65,38 @@ def _hora(iso):
         return str(iso or "")[:16], None
 
 
-def periodo_faixa(chave="30d", agora=None):
-    """Devolve (inicio_date ou None, fim_date, label)."""
+def periodo_faixa(chave="30d", agora=None, de="", ate=""):
+    """(o primeiro dia ou None, o último, o texto que diz o período): «Últimos 30 dias · 24/11/2026 a 23/12/2026», «Tudo» ou, no
+    outro (de e ate, AAAA-MM-DD), só as datas. ValueError quando elas não são um período."""
     hoje = (agora or datetime.now()).date()
-    if chave == "7d":
-        return hoje - timedelta(days=6), hoje, "Últimos 7 dias"
-    if chave == "mes":
+    ini, fim = hoje - timedelta(days=29), hoje
+    if chave == "outro":
+        try:
+            ini, fim = date.fromisoformat(str(de)[:10]), date.fromisoformat(str(ate)[:10])
+        except ValueError:
+            raise ValueError("Escolha o De e o Até do período.") from None
+        if ini > fim:
+            raise ValueError("O De precisa ser antes do Até.")
+    elif chave == "7d":
+        ini = hoje - timedelta(days=6)
+    elif chave == "mes":
         ini = hoje.replace(day=1)
-        return ini, hoje, f"{_MESES[hoje.month - 1].upper()}/{hoje.year}"
-    if chave == "mes-passado":
+    elif chave == "mes-passado":
         fim = hoje.replace(day=1) - timedelta(days=1)
         ini = fim.replace(day=1)
-        return ini, fim, f"{_MESES[ini.month - 1].upper()}/{ini.year}"
-    if chave == "90d":
-        return hoje - timedelta(days=89), hoje, "Últimos 3 meses"
-    if chave == "tudo":
-        return None, hoje, "Todo o histórico"
-    return hoje - timedelta(days=29), hoje, "Últimos 30 dias"
+    elif chave == "90d":
+        ini = hoje - timedelta(days=89)
+    elif chave == "tudo":
+        return None, hoje, PERIODOS["tudo"]
+    datas = _br(ini) if ini == fim else f"{_br(ini)} a {_br(fim)}"
+    return ini, fim, datas if chave == "outro" else f"{PERIODOS.get(chave, PERIODOS['30d'])} · {datas}"
 
 
-def dados_relatorio(historico, disps, com_prazo, prazos=None, nomes_rondas=None, periodo="30d", ronda_id="", agora=None):
+def dados_relatorio(historico, disps, com_prazo, prazos=None, nomes_rondas=None, periodo="30d", ronda_id="", agora=None, de="", ate=""):
     """Monta os dados estruturados do relatório das rondas. com_prazo (1.158.0; antes, só as atrasadas): as rondas e os cômodos
-    que têm prazo, [{ronda, nome, onde, dias, prazo, atrasada}] (o rondas_com_prazo do servidor)."""
+    que têm prazo, [{ronda, nome, onde, dias, prazo, atrasada}] (o rondas_com_prazo do servidor). de e ate: as datas do outro."""
     agora = agora or datetime.now()
-    ini, fim, label = periodo_faixa(periodo, agora)
+    ini, fim, texto = periodo_faixa(periodo, agora, de, ate)
     prazos = prazos or {}
     nomes = dict(nomes_rondas or {})
     for r in disps or []:
@@ -106,6 +116,7 @@ def dados_relatorio(historico, disps, com_prazo, prazos=None, nomes_rondas=None,
     por_comodo_map = {}
     por_pessoa_map = {}
     perguntas_total = 0
+    primeira = None  # o dia da primeira ronda do Tudo: é com ele que o Outro abre o De
 
     for x in reversed(historico or []):
         rid = str(x.get("ronda") or "")
@@ -118,6 +129,7 @@ def dados_relatorio(historico, disps, com_prazo, prazos=None, nomes_rondas=None,
             continue
         if fim and dt > fim:
             continue
+        primeira = min(primeira or dt, dt)
         onde = str(x.get("onde") or "")
         pessoa = str(x.get("pessoa") or "").strip() or "Sem nome"
         perg = int(x.get("perguntas") or 0)
@@ -160,9 +172,9 @@ def dados_relatorio(historico, disps, com_prazo, prazos=None, nomes_rondas=None,
     return {
         "periodo": {
             "chave": periodo,
-            "label": label,
-            "inicio": _br(ini) if ini else "Início",
-            "fim": _br(fim),
+            "texto": texto,
+            "de": (ini or primeira or fim).isoformat(),
+            "ate": fim.isoformat(),
         },
         "ronda": ronda_id,
         "ronda_nome": nomes.get(ronda_id, "Todas as rondas") if ronda_id else "Todas as rondas",
@@ -239,9 +251,16 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
     doc.texto(tx + w1 + pdf.largura("IA", 15, True) + 6, y + 24, f"· {O_QUE_E}", 10, False, muted)
     doc.texto(tx, y + 52, "Relatório", 22, True, ink)  # 1.139.0: o mesmo nome da tela
     contagem = f"{feitas} {'ronda feita' if feitas == 1 else 'rondas feitas'}"
-    quando = f"{per['inicio']} a {per['fim']} · {agora.strftime('%d/%m/%Y às %H:%M')}"
-    sub = (f"{dados['ronda_nome']} · " if dados.get("ronda") else "") + f"{contagem} · {quando}"
-    doc.texto(tx, y + 72, pdf.cortar(sub, M + W - 14 - tx, 10), 10, False, muted)
+    partes = [dados["ronda_nome"] if dados.get("ronda") else "", contagem, per["texto"], agora.strftime("%d/%m/%Y às %H:%M")]
+    linhas = [""]
+    for p in filter(None, partes):  # 1.159.0: com o nome do período, em duas linhas quando não cabe numa
+        junto = f"{linhas[-1]} · {p}" if linhas[-1] else p
+        if linhas[-1] and pdf.largura(junto, 10) > M + W - 14 - tx:
+            linhas.append(p)
+        else:
+            linhas[-1] = junto
+    for k, t in enumerate(linhas):
+        doc.texto(tx, y + (72 if len(linhas) == 1 else 67) + 13 * k, pdf.cortar(t, M + W - 14 - tx, 10), 10, False, muted)
     y += h + 14
 
     # KPIs

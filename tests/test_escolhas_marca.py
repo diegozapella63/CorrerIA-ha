@@ -4,6 +4,9 @@
   o Tema e o Quem recebe são botões com a borda, a marcada cheia na cor do app; as pessoas, duas por linha.
 - «O alto das telas» (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o
   nome do app, no alto e na barra lateral, são o botão que leva ao início (a Conversa ou, sem a IA, os Gráficos).
+
+1.159.0: nenhum CSS esconde o ícone de um botão (o dono: "Botões devem ter ícone"); se ele não cabe, quem mede e decide é o
+semcorte.js.
 """
 import os
 import re
@@ -44,6 +47,32 @@ class Escolhas(unittest.TestCase):
         on = regra(".quem-p.on")
         self.assertIn("background: var(--accent)", on)
         self.assertIn("color: var(--on-accent)", on)
+
+
+def icones_escondidos(css):
+    """Os seletores com display: none que terminam num ícone (o svg do ic(): a classe ic ou ic-s)."""
+    fora = r"(?![^()]*\))"  # a vírgula e o espaço de dentro de um :is(…) não separam
+    achados = []
+    for seletores, corpo in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        if re.search(r"(^|;)\s*display:\s*none", corpo):
+            for s in re.split("," + fora, seletores):
+                if re.search(r"(^svg|\.ic(-s)?)(?![\w-])", re.split(r"[\s>+~]+" + fora, s.strip())[-1]):
+                    achados.append(s.strip())
+    return achados
+
+
+class Icones(unittest.TestCase):
+    def test_nenhum_css_esconde_o_icone_de_um_botao(self):
+        """O Tema até 380 px e o Agrupar por do Uso da IA até 559 px ficavam sem ícone mesmo com lugar."""
+        self.assertEqual(icones_escondidos(CSS), [])
+        self.assertEqual(icones_escondidos(" ".join(re.findall(r"<style[^>]*>(.*?)</style>", ler("index.html"), re.S))), [])
+        self.assertIn(".temas > button", re.search(r"semCorte\.observar\(document, \{ botoes: '([^']+)'", APP).group(1), "o Tema também é medido")
+
+    def test_a_procura_acha_os_dois_que_havia(self):
+        self.assertEqual(icones_escondidos("@media (max-width: 380px) { .temas button .ic { display: none; } }"), [".temas button .ic"])
+        self.assertEqual(icones_escondidos(".a{color:red}.uso-por .chip > .ic-s { flex: none; display: none } .b { }"), [".uso-por .chip > .ic-s"])
+        self.assertEqual(icones_escondidos(".a, .b > svg:first-child, .c :is(.ic, .ic-s) { display:none!important; }"), [".b > svg:first-child", ".c :is(.ic, .ic-s)"])
+        self.assertEqual(icones_escondidos("/* .ic { display: none; } */ .icone, .ic + span, .x[hidden] { display: none; } .ic { display: block; }"), [])
 
 
 class Marca(unittest.TestCase):

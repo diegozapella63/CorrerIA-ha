@@ -363,8 +363,8 @@ def ler_config():
            # 8443 para a Meta e um domínio pelo túnel da Cloudflare para as IAs); quem atualiza começa com o mesmo nos dois
            "endereco_mcp": str(c["endereco_mcp"] or "") if isinstance(c.get("endereco_mcp"), str) else str(c.get("endereco") or ""),
            # 1.5.0: a casa do Home Assistant (o Assist) como um app, ligada de início; a Conversa da tela cheia recolhe
-           # sozinha depois de recolher minutos sem uso (1, 3, 5 ou 10; 3 de início)
-           "casa": c.get("casa") is not False, "recolher": c.get("recolher") if c.get("recolher") in RECOLHER else 3,
+           # sozinha depois de recolher minutos sem uso (de 1 a RECOLHER_MAX; 3 de início)
+           "casa": c.get("casa") is not False, "recolher": c.get("recolher") if inteiro(c.get("recolher"), 1, RECOLHER_MAX) else 3,
            # 1.50.0 (o dono: "Tela cheia deve virar uma opção liga desliga"; "Rondas também"; "Por padrão desligado... por padrão
            # o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado"): desligadas de início (migrar_opcoes)
            "cheia": c.get("cheia") is True, "rondas_on": c.get("rondas_on") is True,
@@ -400,7 +400,7 @@ def ler_config():
            # a IA é o básico daqui (a Conversa e o WhatsApp), ligada de início; o conector MCP e a Tela cheia não dependem dela
            "ia_on": c.get("ia_on") is not False,
            # 1.7.0: as conversas paradas há mais de tantos dias saem sozinhas (0: nunca; 30 de início)
-           "apagar_dias": c.get("apagar_dias") if c.get("apagar_dias") in APAGAR_DIAS else 30,
+           "apagar_dias": c.get("apagar_dias") if inteiro(c.get("apagar_dias"), 0, APAGAR_MAX) else 30,
            # 1.19.0: avisar quando um cômodo fica sem ronda há mais de tantos dias (0: nunca; 30 de início; até 365)
            # 1.21.0: o aviso no celular: a que horas (de meia em meia hora; 09:00 de início) e quem recebe (person.*)
            "ronda_hora": c["ronda_hora"] if HORA_RE.match(str(c.get("ronda_hora") or "")) else "09:00",
@@ -450,7 +450,17 @@ QUEM_RESPONDE = {"ha": "IA do Home Assistant", "claude": "Claude API", "gemini":
 GEMINI_CHAVE_RE = re.compile(r"^[A-Za-z0-9._-]{30,200}$")  # 1.131.0: a do Google AI Studio (AIza…, 39 letras)
 CLAUDE_CHAVE_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,250}$")  # e a do Claude Console (sk-ant-api03-…)
 STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80})?$")
-RECOLHER = (1, 3, 5, 10)
+# 1.159.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada
+# quantos dias ela quer fazer/ quantas horas"): a tela mostra as de sempre e o Outro; aqui vale qualquer número da faixa
+RECOLHER_MAX = 120  # em minutos: a Conversa da Tela cheia recolhe depois de tanto sem uso (a tela: 1, 3, 5 e 10)
+APAGAR_MAX = 3650  # em dias: as conversas paradas há mais que isso saem (a tela: 7, 30 e 90; 0: nunca)
+
+
+def inteiro(v, de, ate):
+    """Um número inteiro (o True não é o 1) de `de` a `ate`."""
+    return isinstance(v, int) and not isinstance(v, bool) and de <= v <= ate
+
+
 # 1.140.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
 # ordem dos cards»; à pergunta se o CorrerIA também ganha: «sim»): a Ordem dos cartões dos Gráficos, para a casa toda. Os
 # cartões: hoje (Hoje nos apps), q:<id> (um quadro) e casa:<id> (um gráfico da casa)
@@ -465,7 +475,8 @@ def cartoes(v):
         if isinstance(x, str) and CARTAO_RE.match(x) and x not in out:
             out.append(x)
     return out[:MAX_CARTOES]
-APAGAR_DIAS = (7, 30, 90, 0)  # 1.7.0: Apagar as conversas paradas há mais de (0: nunca)
+
+
 def wa_ligado(c):
     """0.17.0: o WhatsApp ligado no CorrerIA: o que a pessoa escolheu ou, sem escolha, ligado se já está configurado."""
     return c["whatsapp"] if isinstance(c.get("whatsapp"), bool) else bool(c["numero_id"] and c["token"])
@@ -543,12 +554,12 @@ def salvar_config(corpo):
                     raise ValueError("Ligado ou desligado.")
                 c[k] = corpo[k]
         if "recolher" in corpo:
-            if corpo.get("recolher") not in RECOLHER:
-                raise ValueError("Tempo desconhecido.")
+            if not inteiro(corpo.get("recolher"), 1, RECOLHER_MAX):
+                raise ValueError(f"De 1 a {RECOLHER_MAX} minutos.")
             c["recolher"] = corpo.get("recolher")
         if "apagar_dias" in corpo:
-            if corpo.get("apagar_dias") not in APAGAR_DIAS or isinstance(corpo.get("apagar_dias"), bool):
-                raise ValueError("Escolha 7, 30 ou 90 dias, ou nunca.")
+            if not inteiro(corpo.get("apagar_dias"), 0, APAGAR_MAX):
+                raise ValueError(f"De 1 a {APAGAR_MAX} dias, ou 0 para guardar sempre.")
             c["apagar_dias"] = corpo.get("apagar_dias")
         for k in ("graficos_ordem", "graficos_ocultos"):  # 1.140.0: a Ordem dos cartões dos Gráficos
             if k in corpo:
@@ -919,12 +930,16 @@ FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
 # ---------------------------------------------------------------- 1.131.0: o Claude e o Gemini direto, e a central dos apps
 def registrar_direta(tipo, modelo, uso_, segundos, erro):
     """Uma chamada direta (Claude ou Gemini) no Uso da IA e no custo. O uso.py (igual no OdisseIA) conta letras e divide
-    por 4: aqui vão os tokens de verdade vezes 4. 1.159.0: a que deu erro depois de cobrada também entra no custo."""
+    por 4: aqui vão os tokens de verdade vezes 4. 1.159.0: a que deu erro depois de cobrada também entra no custo; e sem lugar
+    no disco para guardar as contas, a resposta, que já veio e já foi paga, segue para quem pediu."""
     u = uso_ or {}
-    USO.registrar(tipo, (u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0)) * 4, u.get("saida", 0) * 4,
-                  segundos, erro, ia=modelo)
-    if not erro or u.get("entrada") or u.get("saida"):
-        CUSTOS.registrar(tipo, modelo, u)
+    try:
+        USO.registrar(tipo, (u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0)) * 4, u.get("saida", 0) * 4,
+                      segundos, erro, ia=modelo)
+        if not erro or u.get("entrada") or u.get("saida"):
+            CUSTOS.registrar(tipo, modelo, u)
+    except OSError as e:
+        log("Uso da IA: não consegui guardar as contas:", e)
 
 
 CENTRAL = central.Central(os.path.join(DATA_DIR, "central.json"), SHARE_DIR, log, registrar=registrar_direta)
@@ -1241,14 +1256,15 @@ OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, 
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
                                "tela_cheia (o botão da Tela cheia, com o painel do CronologIA), youtube (o YouTube da Tela cheia) e rondas (as Rondas: o botão, o aviso e a ronda "
-                               "pelo WhatsApp), quadros (as listas de sensores dos Gráficos e da Tela cheia), desligadas de início, apagar_conversas_dias (7, 30 ou 90; 0 = nunca), recolher_minutos (a Conversa na Tela cheia: 1, 3, 5 ou 10), "
+                               "pelo WhatsApp), quadros (as listas de sensores dos Gráficos e da Tela cheia), desligadas de início, apagar_conversas_dias (as conversas paradas há mais dias que isso saem na hora: de 1 a 3650; 0 = nunca), "
+                               "recolher_minutos (em quantos minutos sem uso a Conversa recolhe na Tela cheia: de 1 a 120), "
                                "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
                                "rondas atrasadas). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
                   "entrada": {"type": "object", "properties": {
                       "casa": {"type": "boolean"}, "sensores": {"type": "boolean"}, "tela_cheia": {"type": "boolean"}, "rondas": {"type": "boolean"},
                       "youtube": {"type": "boolean"},
-                      "quadros": {"type": "boolean"}, "apagar_conversas_dias": {"type": "integer", "enum": list(APAGAR_DIAS)},
-                      "recolher_minutos": {"type": "integer", "enum": list(RECOLHER)},
+                      "quadros": {"type": "boolean"}, "apagar_conversas_dias": {"type": "integer", "minimum": 0, "maximum": APAGAR_MAX},
+                      "recolher_minutos": {"type": "integer", "minimum": 1, "maximum": RECOLHER_MAX},
                       "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"}, "aviso_das_rondas": {"type": "boolean"},
                       "horario_resumo": _HORA, "resumo_para": _QUEM, "horario_rondas": _HORA, "rondas_para": _QUEM}, "additionalProperties": False}}
 ETAPAS_F = {"nome": "etapas_prontas", "titulo": "Etapas prontas das rondas", "grava": False, "apaga": False,
@@ -5364,7 +5380,8 @@ def mudar_opcoes(a):
             mud.append(f"{rot} {'ligad' if a[k] else 'desligad'}{fim}")
     if "apagar_conversas_dias" in a:
         corpo["apagar_dias"] = a["apagar_conversas_dias"]
-        mud.append("as conversas paradas " + ("nunca saem" if a["apagar_conversas_dias"] == 0 else f"saem em {a['apagar_conversas_dias']} dias"))
+        n = a["apagar_conversas_dias"]
+        mud.append("as conversas paradas " + ("nunca saem" if n == 0 else f"saem em {n} {'dia' if n == 1 else 'dias'}"))
     if "recolher_minutos" in a:
         corpo["recolher"] = a["recolher_minutos"]
         mud.append(f"a Conversa recolhe em {a['recolher_minutos']} min na Tela cheia")
@@ -5839,14 +5856,15 @@ def pessoas_do_aviso(usuario):
         return {"erro": "Não consegui ver as pessoas da casa."}
 
 
-def relatorio_rondas_dados(pessoa, periodo="30d", ronda_id=""):
-    """1.107.0: dados do relatório das rondas (histórico, atrasadas, por ronda, por cômodo e por pessoa)."""
+def relatorio_rondas_dados(pessoa, periodo="30d", ronda_id="", de="", ate=""):
+    """1.107.0: dados do relatório das rondas (histórico, atrasadas, por ronda, por cômodo e por pessoa). de e ate (AAAA-MM-DD):
+    as datas do período «outro» (1.159.0)."""
     disps = rondas_disponiveis(pessoa) if FERR.tem() else []
     c = ler_config()
     nomes = {rid: r.get("nome") or rid for rid, r in rondas.RONDAS.items()}
     return relatorio.dados_relatorio(
         historico_rondas(), disps, rondas_com_prazo(disps), prazos=c.get("ronda_prazos"), nomes_rondas=nomes,
-        periodo=periodo or "30d", ronda_id=ronda_id or "",
+        periodo=periodo or "30d", ronda_id=ronda_id or "", de=de, ate=ate,
     )
 
 
@@ -6215,7 +6233,10 @@ class Tela(BaseHTTPRequestHandler):
             periodo = (qs.get("periodo") or ["30d"])[0]
             ronda_id = (qs.get("ronda") or [""])[0]
             pessoa = pessoa_da_tela(self.headers)[0]
-            dados_r = relatorio_rondas_dados(pessoa, periodo=periodo, ronda_id=ronda_id)
+            try:
+                dados_r = relatorio_rondas_dados(pessoa, periodo=periodo, ronda_id=ronda_id, de=(qs.get("de") or [""])[0], ate=(qs.get("ate") or [""])[0])
+            except ValueError as e:  # 1.159.0: o Outro sem as duas datas, ou com o De depois do Até
+                return self.enviar(400, {"erro": str(e)})
             # 1.110.0 (o dono: "opção de mostrar histórico, desmarcado por padrão"): com historico=0 (a chave Mostrar
             # histórico desligada na tela), sem o Histórico; sem o parâmetro, como antes
             if (qs.get("historico") or ["1"])[0] == "0":

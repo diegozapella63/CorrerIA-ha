@@ -1924,6 +1924,18 @@ class TestFerramentas148(Base):
                          (True, "08:00", ["person.ana"], ["person.ana", "person.beto"], False))
         self.assertIn("nunca saem", self.fn["mudar_opcoes"]({"apagar_conversas_dias": 0, "casa": True, "resumo_para": []}, None))
         self.assertEqual(json.loads(self.fn["opcoes"]({}, None))["resumo_para"], [])
+        # 1.159.0: o mesmo Outro da tela pela IA: qualquer número da faixa; fora dela, a resposta diz qual é, e nada muda
+        self.assertEqual(self.fn["mudar_opcoes"]({"apagar_conversas_dias": 45, "recolher_minutos": 25}, None),
+                         "Opções mudadas: as conversas paradas saem em 45 dias; a Conversa recolhe em 25 min na Tela cheia.")
+        for args, erro in (({"apagar_conversas_dias": 3651}, "De 1 a 3650 dias, ou 0"), ({"apagar_conversas_dias": "45"}, "De 1 a 3650 dias"),
+                           ({"recolher_minutos": 0}, "De 1 a 120 minutos"), ({"recolher_minutos": 121, "apagar_conversas_dias": 7}, "De 1 a 120 minutos")):
+            with self.assertRaisesRegex(ValueError, erro):
+                self.fn["mudar_opcoes"](args, None)
+        o = json.loads(self.fn["opcoes"]({}, None))
+        self.assertEqual((o["apagar_conversas_dias"], o["recolher_minutos"]), (45, 25))
+        self.assertIn("saem em 1 dia.", self.fn["mudar_opcoes"]({"apagar_conversas_dias": 1}, None))
+        p = S.MUDAR_OPCOES_F["entrada"]["properties"]
+        self.assertEqual([(p[k]["type"], p[k]["minimum"], p[k]["maximum"]) for k in ("apagar_conversas_dias", "recolher_minutos")], [("integer", 0, 3650), ("integer", 1, 120)])
         for args, erro in (({}, "Nada a mudar"), ({"resumo_para": ["Zeca"]}, "não achei «Zeca»"), ({"resumo_para": "Ana"}, "uma lista"),
                            ({"horario_rondas": "08:15"}, "meia em meia"), ({"casa": "sim"}, "true ou false")):
             with self.assertRaisesRegex(ValueError, erro):

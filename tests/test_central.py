@@ -592,6 +592,18 @@ class TestErros(Base):
         with mock.patch.object(P, "CLAUDE_API", "http://127.0.0.1:9"):
             self.assertEqual(self.central("gerar", gerar)[0], 503)
 
+    def test_o_disco_cheio_nao_tira_a_resposta(self):
+        """1.159.0: sem lugar para guardar o uso ou o custo, a resposta, que já foi paga, chega ao app; o registro diz por quê."""
+        self.chaves()
+        for onde, contou in ((S.USO, 0), (S.CUSTOS, 1)):
+            diz = []
+            with mock.patch.object(onde, "registrar", side_effect=OSError(28, "No space left on device")), \
+                    mock.patch.object(S, "log", lambda *a: diz.append(" ".join(map(str, a)))):
+                st, r = self.central("buscar", {"pergunta": "preço do café 500 g"})
+            self.assertEqual((st, r.get("texto")), (200, "Achei: R$ 10,00 na Loja Exemplo."))
+            self.assertEqual(diz, ["Uso da IA: não consegui guardar as contas: [Errno 28] No space left on device"])
+            self.assertEqual((S.USO.resumo()["hoje"]["chamadas"], S.CUSTOS.resumo()["tipos"]), (contou, []))
+
     def test_sem_chave_nos_provedores(self):
         for f in (lambda: P.claude_pedir("", "GET", "/v1/models"), lambda: P.gemini_pedir("", "GET", "models")):
             with self.assertRaises(P.ErroProvedor) as x:

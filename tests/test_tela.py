@@ -801,13 +801,13 @@ class Tela(unittest.TestCase):
         self.pg.wait_for_selector("#tela-cheia")
         # 1.50.0: a Tela cheia é uma chave (aqui ligada, como numa casa que já usava); desligada, o resto do cartão some
         self.assertEqual(self.pg.get_attribute("#cheia-chave .sw", "aria-checked"), "true")
-        self.assertEqual(self.pg.locator("#recolher .chip").all_inner_texts(), ["1 min", "3 min", "5 min", "10 min"])
+        self.assertEqual(self.pg.locator("#recolher .chip").all_inner_texts(), ["1 min", "3 min", "5 min", "10 min", "Outro"])  # 1.159.0: e o Outro
         self.assertEqual(self.pg.locator('#recolher .chip[aria-checked="true"]').inner_text(), "3 min")
         self.pg.click('#recolher .chip[data-v="5"]')
         self.pg.wait_for_selector('#recolher .chip[data-v="5"][aria-checked="true"]')
         self.assertEqual(S.ler_config()["recolher"], 5)
         caixas = self.pg.evaluate("[...document.querySelectorAll('#recolher .chip')].map((b) => Math.round(b.getBoundingClientRect().width))")
-        self.assertEqual(len(set(caixas)), 1, f"os quatro do mesmo tamanho ({caixas})")
+        self.assertEqual((len(set(caixas[:4])), caixas[4] > 2 * caixas[0]), (1, True), f"os quatro do mesmo tamanho, e o Outro na linha toda ({caixas})")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
         # 1.6.1: o ícone na mesma linha do título; os tempos em duas linhas, cada um numa linha só
         tit = self.pg.evaluate("""(() => { const b = document.querySelector('#recolher > b'), i = b.querySelector('svg').getBoundingClientRect();
@@ -815,7 +815,7 @@ class Tela(unittest.TestCase):
           return Math.abs((i.top + i.bottom) / 2 - (t.top + t.bottom) / 2) < 6; })()""")
         self.assertTrue(tit, "o ícone ao lado do título")
         linhas = self.pg.evaluate("[...document.querySelectorAll('#recolher .chip')].map((b) => Math.round(b.getBoundingClientRect().top))")
-        self.assertEqual((linhas[0] == linhas[1], linhas[2] == linhas[3], linhas[2] > linhas[0]), (True, True, True), f"duas linhas ({linhas})")
+        self.assertEqual((linhas[0] == linhas[1], linhas[2] == linhas[3], linhas[4] > linhas[2] > linhas[0]), (True, True, True), f"duas linhas, e o Outro embaixo ({linhas})")
         alturas = self.pg.evaluate("[...document.querySelectorAll('#recolher .chip')].map((b) => Math.round(b.getBoundingClientRect().height))")
         self.assertEqual(len(set(alturas)), 1, f"o 10 min não quebra ({alturas})")
         self.pg.locator("#tela-cheia").screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-opcoes-tela-cheia.png"))
@@ -2002,7 +2002,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector("#rd-etapas .rd-etapa")
         # 1.54.0 (o dono: "abrir em nova janela, ficou feio abrindo na mesma, mesma coisa para a ronda"): o editor numa janela
         self.assertEqual(self.pg.locator("#janela .jn-cab h2").inner_text().strip(), "Editar ronda")
-        self.assertEqual([t.strip() for t in self.pg.locator("#janela section.card h2").all_inner_texts()], ["Ronda", "Etapas (2)"])
+        # 1.159.0: o cartão do Nome sem título que feche, e as Opções no fim (o tests/test_outro.py)
+        self.assertEqual([t.strip() for t in self.pg.locator("#janela section.card h2").all_inner_texts()], ["Etapas (2)", "Opções"])
         self.assertEqual(self.pg.locator("#app #rd-etapas").count(), 0, "a tela das Rondas continua embaixo")
         self.pg.screenshot(path=os.path.join(os.environ.get("CORRERIA_PRINTS", "/tmp"), "correria-editor-ronda.png"))
         self.assertEqual([t.strip() for t in self.pg.locator(".rd-cab b").all_inner_texts()], ["ResolvIA · Tarefas: Concluir", "InventarIA · Itens: Novo"])
@@ -2812,7 +2813,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator(".rel-cab .app-ic").count(), 1, "o ícone do app")
         self.assertEqual(self.texto(".rel-app"), "CorrerIA · os apps na Conversa, no WhatsApp e em outras IAs")
         self.assertEqual(self.texto(".rel-tit"), "Relatório")
-        self.assertRegex(self.texto(".rel-meta"), r"^2 rondas feitas · \d\d/\d\d/\d{4} a \d\d/\d\d/\d{4} · \d\d/\d\d/\d{4} às \d\d:\d\d$")
+        self.assertRegex(self.texto(".rel-meta"), r"^2 rondas feitas · Últimos 30 dias · \d\d/\d\d/\d{4} a \d\d/\d\d/\d{4} · \d\d/\d\d/\d{4} às \d\d:\d\d$")
         faixa = self.pg.evaluate("getComputedStyle(document.querySelector('.rel-cab')).borderLeftWidth")
         self.assertEqual(faixa, "6px", "a faixa na cor do app")
         self.assertEqual(self.pg.locator(".rel-eyebrow, .rel-hero").count(), 0, "o cabeçalho de antes saiu")
@@ -2845,11 +2846,13 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(sw.get_attribute("aria-checked"), "false", "desligado de início")
         self.assertEqual(self.pg.locator("#rel-hist").count(), 0, "sem o Histórico")
         self.assertIn("historico=0", self.pg.get_attribute(".rel-tools a.btn.pri", "href"))
-        # 1.158.0: o período e a ronda com a caixa, o título e o ícone dos outros campos, da altura dos botões; e nada dobra
+        # 1.158.0: a ronda com a caixa, o título e o ícone dos outros campos, da altura dos botões; e nada dobra. 1.159.0: o
+        # período em botões, com os nomes da família e o Outro (o tests/test_outro.py)
         alt = self.pg.evaluate("[...document.querySelectorAll('.rel-tools :is(select, .btn)')].map(e => Math.round(e.getBoundingClientRect().height))")
-        self.assertEqual(alt, [50, 50, 50, 50], "os botões e as caixas da mesma altura")
+        self.assertEqual(alt, [50, 50, 50], "os botões e a caixa da mesma altura")
         self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('.rel-tools .campo > label:has(> svg)')].map(l => [l.innerText, l.control.id, getComputedStyle(l.control).appearance])"),
-                         [["Período", "rel-periodo", "none"], ["Ronda", "rel-ronda", "none"]])
+                         [["Ronda", "rel-ronda", "none"]])
+        self.assertEqual(self.texto('#rel-periodo .chip[aria-checked="true"]'), "Últimos 30 dias")
         self.assertEqual(self.pg.locator(".rel-tools .dobra-campo").count(), 0)
         sw.click()
         self.pg.wait_for_selector("#rel-hist")
@@ -2876,7 +2879,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         presos = []
         rota = re.compile(r"/api/relatorio\?")
         self.pg.route(rota, lambda r: presos.append(r))
-        self.pg.select_option("#rel-periodo", "7d")
+        self.pg.click('#rel-periodo [data-v="7d"]')
         self.pg.wait_for_selector(".rel-cab.lendo")
         self.assertEqual(self.pg.locator(".skeleton").count(), 0, "sem o esqueleto ao filtrar")
         for sel in ("header.rel-cab", "#rel-resumo", "footer.rel-marca"):
@@ -3684,14 +3687,14 @@ parent.postMessage({painel: 'pronto'}, location.origin);
 
     def test_apagar_as_conversas_velhas(self):
         """1.7.0: Configurações › Opções › Conversas: as paradas há mais de 7, 30 ou 90 dias (30 de início) saem sozinhas, ou
-        nunca; os quatro do mesmo tamanho, em duas linhas."""
+        nunca; os quatro do mesmo tamanho, em duas linhas. 1.159.0: e o Outro, embaixo (o tests/test_outro.py)."""
         self.abrir()
         self.opcoes()
         self.pg.click('.abas [data-v="opcoes"]')
         self.pg.wait_for_selector("#conversas-velhas")
         self.assertEqual(self.texto("#conversas-velhas h2"), "Conversas")
         chips = [t.strip() for t in self.pg.locator("#conversas-velhas .chip").all_inner_texts()]
-        self.assertEqual(chips, ["7 dias", "30 dias", "90 dias", "Sempre"])
+        self.assertEqual(chips, ["7 dias", "30 dias", "90 dias", "Sempre", "Outro"])
         self.assertEqual(self.texto("#conversas-velhas .campo > b"), "Guardar as conversas por")
         self.assertEqual(self.texto('#conversas-velhas .chip[aria-checked="true"]'), "30 dias", "30 de início")
         self.pg.click('#conversas-velhas [data-v="0"]')
@@ -3701,7 +3704,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_selector('#conversas-velhas [data-v="7"][aria-checked="true"]')
         self.assertEqual(S.ler_config()["apagar_dias"], 7)
         caixas = self.pg.evaluate("[...document.querySelectorAll('#conversas-velhas .chip')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })")
-        self.assertEqual(len(set(map(tuple, caixas))), 1, f"os quatro do mesmo tamanho ({caixas})")
+        self.assertEqual(len(set(map(tuple, caixas[:4]))), 1, f"os quatro do mesmo tamanho ({caixas})")
         S.salvar_config({"apagar_dias": 30})
 
     def test_o_fundo_e_os_cartoes_do_tema_do_home_assistant(self):
@@ -5740,7 +5743,7 @@ def _relatorio_casa(self):
     lidos = []
     self.pg.on("request", lambda r: lidos.append(r.url) if "casa/graficos" in r.url else None)
     with self.pg.expect_response(lambda r: "/api/relatorio?" in r.url):
-        self.pg.select_option("#rel-periodo", "7d")
+        self.pg.click('#rel-periodo [data-v="7d"]')
     self.pg.wait_for_function("() => !document.querySelector('#app > .lendo') && document.querySelector('#rel-resumo')")
     self.assertEqual((lidos, self.pg.locator(".ag-casa").count()), ([], 5), "trocar o período não lê de novo os gráficos da casa")
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")

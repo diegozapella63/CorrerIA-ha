@@ -180,8 +180,19 @@ class TestConfig(Base):
         self.assertEqual((S.preco_kwh(50, calado=True), S.preco_kwh(True), S.preco_kwh("R$ 0,95")), (0, 0, 0.95))
         with self.assertRaises(ValueError):
             S.preco_kwh(50)
-        with self.assertRaises(ValueError):
-            S.salvar_config({"recolher": 7})
+        # 1.159.0 (o dono: «todos esses casos deve ter uma opção 'Outros'»): o Outro da tela, de 1 a 120 minutos
+        for v in (7, 45, 1, 120):
+            S.salvar_config({"recolher": v})
+            self.assertEqual((S.ler_config()["recolher"], S.estado()["recolher"]), (v, v))
+        for ruim in (0, 121, -3, True, "5", 2.5, None, [5]):
+            with self.assertRaisesRegex(ValueError, r"^De 1 a 120 minutos\.$"):
+                S.salvar_config({"recolher": ruim})
+        self.assertEqual(S.ler_config()["recolher"], 120, "o que não vale não muda nada")
+        cru = S.ler_json(S.CONFIG_ARQ)
+        self.addCleanup(S.gravar_config, cru)
+        for guardado in (0, 500, "3", True, None):
+            S.gravar_config(dict(cru, recolher=guardado))
+            self.assertEqual(S.ler_config()["recolher"], 3, f"mexido à mão ({guardado!r}): o de início")
 
     def test_token_de_verificacao_criado_uma_vez(self):
         v = S.ler_config()["verificacao"]
@@ -1591,13 +1602,37 @@ class TestComFerramentas(Base):
         self.assertEqual((c["tela"]["u-ana"]["atual"], "u-beto" in c["tela"], "u-antigo" in c["tela"]), (None, False, False))
         self.assertEqual(c["conversas"], {"5511999990000": [{"papel": "eu", "texto": "nova", "em": nova}]})
         self.assertEqual(S.limpar_conversas_velhas(), 0, "já limpo")
-        for ruim in (5, "30", True, None):
-            with self.assertRaisesRegex(ValueError, "7, 30 ou 90"):
+        for ruim in (-1, 3651, "30", True, None, 4.5):
+            with self.assertRaisesRegex(ValueError, r"^De 1 a 3650 dias, ou 0 para guardar sempre\.$"):
                 S.salvar_config({"apagar_dias": ruim})
-        self.assertEqual(S.estado()["apagar_dias"], 30)
+        self.assertEqual((S.estado()["apagar_dias"], [x["titulo"] for x in S.conversas_tela("u-ana")]), (30, ["Nova"]), "o que não vale não muda nem apaga nada")
         S.salvar_config({"apagar_dias": 7})
         self.assertEqual([x["titulo"] for x in S.conversas_tela("u-ana")], ["Nova"], "a de 2 dias fica com 7")
         S.salvar_config({"apagar_dias": 30})
+
+    def test_1_159_guardar_as_conversas_por_outro_tanto(self):
+        """1.159.0 (o dono: «todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total»): qualquer
+        número de 1 a 3650 dias: as paradas há mais que ele saem, as outras ficam; o guardado que não vale volta para 30."""
+        cru = S.ler_json(S.CONFIG_ARQ)
+        self.addCleanup(S.gravar_config, cru)
+
+        def conversa(dias):
+            em = (datetime.now() - timedelta(days=dias)).isoformat(timespec="seconds")
+            return {"id": f"c-{dias}", "titulo": f"De {dias} dias", "criada": em, "atualizada": em, "mensagens": [{"papel": "eu", "texto": "oi", "em": em}]}
+
+        def ficaram():
+            return [x["id"] for x in (S.ler_json(S.CONVERSAS_ARQ)["tela"].get("u-ana") or {"lista": []})["lista"]]
+
+        S._gravar_conversas({"tela": {"u-ana": {"atual": "c-50", "lista": [conversa(50), conversa(44), conversa(2), conversa(0)]}}, "conversas": {}})
+        S.salvar_config({"apagar_dias": 3650})
+        self.assertEqual(ficaram(), ["c-50", "c-44", "c-2", "c-0"])
+        S.salvar_config({"apagar_dias": 45})
+        self.assertEqual((S.estado()["apagar_dias"], ficaram()), (45, ["c-44", "c-2", "c-0"]))
+        S.salvar_config({"apagar_dias": 1})
+        self.assertEqual(ficaram(), ["c-0"])
+        for guardado in (99999, -5, "45", True, None):
+            S.gravar_config(dict(cru, apagar_dias=guardado))
+            self.assertEqual(S.ler_config()["apagar_dias"], 30, f"mexido à mão ({guardado!r}): o de início")
 
     def test_1_142_a_ia_de_cada_uso(self):
         """1.142.0 (o dono: «No correria ter a opção separada igual nos outros apps para quem conversa , para ler imagens e PDFs e
@@ -2308,6 +2343,34 @@ class TestTela(Base):
             with mock.patch.object(S.APPS, "lista", return_value=[]):
                 pedir(self.url + "/api/relatorio.pdf")
             self.assertEqual((cg.call_count, visto[-1]["casa"]), (1, []), "sem apps, sem perguntar")
+
+    def test_1_159_o_outro_periodo_do_relatorio(self):
+        """1.159.0 (o dono: «filtros por data também precisam de um Outro»): o Outro do Período, com o De e o Até, na tela e no PDF;
+        sem as duas datas, ou com elas ao contrário, a resposta diz o que falta, e nunca é o relatório de outro período."""
+        hist = [{"ronda": "casa", "onde": o, "em": f"{d}T23:59:00", "pessoa": "Ana", "perguntas": 2}
+                for o, d in (("Sala", "2026-03-10"), ("Cozinha", "2026-03-11"), ("Quarto", "2026-05-02"))]
+        visto, orig = [], S.relatorio.gerar_pdf
+
+        def le(q):
+            st, corpo = pedir(self.url + "/api/relatorio" + q)
+            return st, json.loads(corpo)
+
+        with mock.patch.object(S, "historico_rondas", return_value=hist), mock.patch.object(S.APPS, "lista", return_value=[]), \
+                mock.patch.object(S.relatorio, "gerar_pdf", side_effect=lambda d, cor: (visto.append(d), orig(d, cor=cor))[1]):
+            st, d = le("?periodo=outro&de=2026-03-01&ate=2026-03-11")
+            self.assertEqual((st, d["resumo"]["feitas"], [x["onde"] for x in d["historico"]]), (200, 2, ["Cozinha", "Sala"]), "o dia do Até entra inteiro")
+            self.assertEqual(d["periodo"], {"chave": "outro", "texto": "01/03/2026 a 11/03/2026", "de": "2026-03-01", "ate": "2026-03-11"})
+            st, d = le("?periodo=tudo")
+            self.assertEqual((st, d["resumo"]["feitas"], d["periodo"]["texto"], d["periodo"]["de"]), (200, 3, "Tudo", "2026-03-10"), "o Tudo começa na primeira ronda")
+            st, corpo = pedir(self.url + "/api/relatorio.pdf?periodo=outro&de=2026-05-02&ate=2026-05-02&historico=0")
+            self.assertEqual((st, corpo[:8]), (200, b"%PDF-1.4"))
+            self.assertEqual((visto[-1]["periodo"]["texto"], visto[-1]["resumo"]["feitas"], visto[-1]["historico"]), ("02/05/2026", 1, []))
+            falta, trocadas = {"erro": "Escolha o De e o Até do período."}, {"erro": "O De precisa ser antes do Até."}
+            for q, erro in (("", falta), ("&de=2026-03-01", falta), ("&ate=2026-03-01", falta), ("&de=2026-02-30&ate=2026-03-01", falta),
+                            ("&de=ontem&ate=hoje", falta), ("&de=2026-03-02&ate=2026-03-01", trocadas)):
+                self.assertEqual(le("?periodo=outro" + q), (400, erro), q)
+                self.assertEqual(le(".pdf?periodo=outro" + q), (400, erro), q)
+            self.assertEqual(len(visto), 1, "nenhum PDF com o período errado")
 
     def test_fala_da_tela(self):
         """O microfone da conversa: o áudio (PCM de 16 kHz) vira texto pela fala para texto; a tela manda o texto depois."""

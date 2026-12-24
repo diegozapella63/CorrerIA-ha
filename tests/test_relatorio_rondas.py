@@ -78,7 +78,7 @@ class TestRelatorioRondas(unittest.TestCase):
         self.assertIn("Correr", so)
         self.assertIn("IA", so)
         self.assertIn("· os apps na Conversa, no WhatsApp e em outras IAs", so)
-        self.assertIn("90 rondas feitas · 09/11/2026 a 08/12/2026 · 08/12/2026 às 20:00", so)
+        self.assertIn("90 rondas feitas · Últimos 30 dias · 09/11/2026 a 08/12/2026 · 08/12/2026 às 20:00", so)
         self.assertFalse(any("RELATÓRIO DE RONDAS" in s or s == "CorrerIA Code · CorrerIA" for s in so))
         n = so.count("DESENVOLVIMENTO DE SOFTWARES")
         self.assertGreater(n, 1)  # 90 rondas no histórico: mais de uma página, a marca em cada uma
@@ -105,6 +105,64 @@ class TestRelatorioRondas(unittest.TestCase):
         self.assertIn("DESENVOLVIMENTO DE SOFTWARES", textos)
         self.assertTrue(any(s.startswith("Ronda da casa · 1 ronda feita · ") for s in textos))
         self.assertFalse(any(s.startswith("página ") for s in textos))
+
+    def test_1_159_os_periodos(self):
+        """1.159.0: os nomes da família, com as datas de cada um; e o Outro, com as duas datas escolhidas."""
+        def f(chave, dia=datetime(2026, 12, 23, 23, 30), **k):
+            ini, fim, texto = relatorio.periodo_faixa(chave, dia, **k)
+            return ini and ini.isoformat(), fim.isoformat(), texto
+
+        self.assertEqual(list(relatorio.PERIODOS.values()), ["Últimos 7 dias", "Este mês", "Mês passado", "Últimos 30 dias", "Últimos 3 meses", "Tudo"])
+        self.assertEqual(f("7d"), ("2026-12-17", "2026-12-23", "Últimos 7 dias · 17/12/2026 a 23/12/2026"))
+        self.assertEqual(f("mes"), ("2026-12-01", "2026-12-23", "Este mês · 01/12/2026 a 23/12/2026"))
+        self.assertEqual(f("mes", datetime(2027, 1, 1, 8)), ("2027-01-01", "2027-01-01", "Este mês · 01/01/2027"), "um dia só: uma data")
+        self.assertEqual(f("mes-passado"), ("2026-11-01", "2026-11-30", "Mês passado · 01/11/2026 a 30/11/2026"))
+        self.assertEqual(f("mes-passado", datetime(2027, 1, 31, 8)), ("2026-12-01", "2026-12-31", "Mês passado · 01/12/2026 a 31/12/2026"), "na virada do ano")
+        self.assertEqual(f("30d"), ("2026-11-24", "2026-12-23", "Últimos 30 dias · 24/11/2026 a 23/12/2026"))
+        self.assertEqual(f("90d"), ("2026-09-25", "2026-12-23", "Últimos 3 meses · 25/09/2026 a 23/12/2026"))
+        self.assertEqual(f("tudo"), (None, "2026-12-23", "Tudo"))
+        self.assertEqual(f("um que não existe"), f("30d"), "um período que não existe vale como o de início")
+        self.assertEqual(f("outro", de="2024-02-29", ate="2026-03-01"), ("2024-02-29", "2026-03-01", "29/02/2024 a 01/03/2026"))
+        self.assertEqual(f("outro", de="2026-03-01", ate="2026-03-01"), ("2026-03-01", "2026-03-01", "01/03/2026"))
+        for de, ate, erro in (("", "", "Escolha o De e o Até"), ("2026-03-01", "", "Escolha o De e o Até"), (None, None, "Escolha o De e o Até"),
+                              ("2026-02-30", "2026-03-01", "Escolha o De e o Até"), ("2026-03-02", "2026-03-01", "O De precisa ser antes do Até")):
+            with self.assertRaisesRegex(ValueError, erro):
+                f("outro", de=de, ate=ate)
+
+    def test_1_159_o_cabecalho_do_pdf_em_duas_linhas(self):
+        """1.159.0: com o nome do período, a linha do cabeçalho passa para a de baixo quando não cabe, e nada é cortado."""
+        agora = datetime(2026, 12, 23, 23, 30)
+
+        def linhas(nome, **k):
+            hist = [{"ronda": "casa", "onde": "Sala", "em": f"2026-12-{1 + i % 20:02d}T18:30:00", "pessoa": "Ana", "perguntas": 1} for i in range(100)]
+            d = relatorio.dados_relatorio(hist, [{"id": "casa", "nome": nome}], [], ronda_id="casa", agora=agora, **k)
+            postos, orig = [], relatorio.pdf.Documento.texto
+            relatorio.pdf.Documento.texto = lambda doc, x, y, s, *a, **kk: (postos.append((len(doc.paginas), y, s)), orig(doc, x, y, s, *a, **kk))[1]
+            try:
+                relatorio.gerar_pdf(d, agora=agora)
+            finally:
+                relatorio.pdf.Documento.texto = orig
+            titulo = next(y for pag, y, s in postos if pag == 1 and s == "Relatório")
+            return [(y, s) for pag, y, s in postos if pag == 1 and titulo < y < titulo + 36]  # o que há entre o título e o fim do cartão
+
+        curta = linhas("Ronda da casa", periodo="outro", de="2026-12-01", ate="2026-12-20")
+        self.assertEqual([s for _, s in curta], ["Ronda da casa · 100 rondas feitas · 01/12/2026 a 20/12/2026 · 23/12/2026 às 23:30"])
+        nome = "Ronda de sábado de manhã, com as crianças e o cachorro"
+        longa = linhas(nome, periodo="30d")
+        self.assertEqual([s for _, s in longa], [f"{nome} · 100 rondas feitas", "Últimos 30 dias · 24/11/2026 a 23/12/2026 · 23/12/2026 às 23:30"])
+        self.assertGreater(longa[1][0] - longa[0][0], 11, "uma linha não passa por cima da outra")
+
+    def test_1_159_o_tudo_comeca_na_primeira_ronda(self):
+        """1.159.0: o Tudo diz o dia da primeira ronda (é com ele que o Outro abre o De); de uma ronda só, o da primeira dela."""
+        agora = datetime(2026, 12, 23, 9, 0)
+        hist = [{"ronda": "noite", "onde": "", "em": "2025-02-03T10:00:00", "pessoa": "Ana", "perguntas": 1},
+                {"ronda": "casa", "onde": "Sala", "em": "2026-01-05T10:00:00", "pessoa": "Ana", "perguntas": 1},
+                {"ronda": "casa", "onde": "Sala", "em": "isto não é data", "pessoa": "Ana", "perguntas": 1}]
+        disps = [{"id": "casa", "nome": "Ronda da casa"}, {"id": "noite", "nome": "Ronda da noite"}]
+        p = lambda h, **k: relatorio.dados_relatorio(h, disps, [], periodo="tudo", agora=agora, **k)["periodo"]
+        self.assertEqual(p(hist), {"chave": "tudo", "texto": "Tudo", "de": "2025-02-03", "ate": "2026-12-23"})
+        self.assertEqual(p(hist, ronda_id="casa")["de"], "2026-01-05")
+        self.assertEqual(p([])["de"], "2026-12-23", "sem nenhuma ronda: hoje")
 
 
 
