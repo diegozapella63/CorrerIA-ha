@@ -520,6 +520,21 @@ class TestBuscarCIMD(unittest.TestCase):
         with self.assertRaisesRegex(O.ErroOAuth, "porta 443"):
             O.buscar_cimd("https://cliente.exemplo:8443/cimd.json")
 
+    def test_tenta_cada_endereco_conferido(self):
+        """1.160.0: numa casa sem IPv6, o primeiro endereço não liga; o segundo, sim (antes, só o primeiro)."""
+        ligou = []
+
+        def liga(end, *r):
+            ligou.append(end)
+            raise OSError("sem rota")
+        with self.ips("2606:2800:220:1::1", "93.184.216.34"), mock.patch.object(O.socket, "create_connection", side_effect=liga), \
+                self.assertRaisesRegex(O.ErroOAuth, "Não consegui ler"):
+            O.buscar_cimd(DOC)
+        self.assertEqual(ligou, [("2606:2800:220:1::1", 443), ("93.184.216.34", 443)])
+        with mock.patch.object(O.socket, "create_connection", side_effect=[OSError("sem rota"), "ligado"]) as cc:
+            self.assertEqual(O._ligar(["2606:2800:220:1::1", "93.184.216.34"], 443, 5), "ligado")
+        self.assertEqual(cc.call_args.args, (("93.184.216.34", 443), 5))
+
     def test_nao_redireciona(self):
         self.assertIsNone(O._SemRedirecionar().redirect_request(None, None, 302, "Found", {}, "https://outro.com"))
 

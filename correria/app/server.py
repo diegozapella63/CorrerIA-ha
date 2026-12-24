@@ -34,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import administra
 import apps
 import casa
 import dados as copias  # com outro nome: aqui «dados» é nome de variável em vários lugares
@@ -300,6 +301,17 @@ def conferir_dados():
     cada cópia, que assim só leva o que abre."""
     for nome in copias.ARQUIVOS:
         ler_json(os.path.join(DATA_DIR, nome))
+
+
+# 1.160.0 (o dono, a «só quem administra a casa pode apagar tudo, importar e restaurar»: "sim para todos"): o que troca ou apaga os
+# dados de todos. Exportar e Criar backup continuam de qualquer pessoa da casa
+SO_ADMIN = {"/api/dados/importar": "importar", "/api/dados/restaurar": "restaurar", "/api/dados/zerar": "zerar"}
+
+
+def recusa_dados(caminho, user_id):
+    """None quando a pessoa pode fazer esse pedido; senão, (status, frase), o combinado dos 8 apps (administra.py)."""
+    acao = SO_ADMIN.get(caminho)
+    return administra.recusa(lambda cmd: haws.comando(HA_WS, TOKEN, cmd), user_id, acao, DEV) if acao else None
 
 
 def dados_aviso():
@@ -1436,6 +1448,15 @@ def ha_post(caminho, corpo, timeout=20):
         return json.loads(r.read() or b"{}")
 
 
+def contar_uso(*a, **k):
+    """Uma chamada à IA do Home Assistant, no Uso da IA. 1.160.0: sem lugar no disco para guardar a conta, a resposta, que já
+    veio, segue para quem pediu (como a do Claude e a do Gemini, no registrar_direta)."""
+    try:
+        USO.registrar(*a, **k)
+    except OSError as e:
+        log("Uso da IA: não consegui guardar a conta:", e)
+
+
 def chamar_ia(instrucoes):
     """A IA do Home Assistant (ai_task.generate_data, a entidade padrão de Configurações › Sistema › IA)."""
     if not TOKEN:
@@ -1444,9 +1465,9 @@ def chamar_ia(instrucoes):
     try:
         dados = _chamar_ia(instrucoes)
     except ia.ErroIA as e:
-        USO.registrar(tipo, len(instrucoes), 0, time.time() - comeco, e.tecnico, ia=(ESTADO["ia"] or {}).get("nome", ""))
+        contar_uso(tipo, len(instrucoes), 0, time.time() - comeco, e.tecnico, ia=(ESTADO["ia"] or {}).get("nome", ""))
         raise
-    USO.registrar(tipo, len(instrucoes), len(json.dumps(dados, ensure_ascii=False)), time.time() - comeco, ia=(ESTADO["ia"] or {}).get("nome", ""))
+    contar_uso(tipo, len(instrucoes), len(json.dumps(dados, ensure_ascii=False)), time.time() - comeco, ia=(ESTADO["ia"] or {}).get("nome", ""))
     return dados
 
 
@@ -1587,11 +1608,11 @@ def pesquisar_internet(pesquisa):
             raise ia.ErroIA(apps.FORA_DO_AR, SEM_RESPOSTA)
     except (urllib.error.URLError, OSError, ValueError, ia.ErroIA) as e:
         frase, msg = erro_ha(e)
-        USO.registrar("pesquisa", len(instr), 0, time.time() - comeco, msg, ia=nome)
+        contar_uso("pesquisa", len(instr), 0, time.time() - comeco, msg, ia=nome)
         log(f"IA ({nome or 'a padrão'}): a pesquisa na internet não deu certo: {msg}")
         raise ia.ErroIA(frase, msg) from None
     texto = dados if isinstance(dados, str) else json.dumps(dados, ensure_ascii=False)
-    USO.registrar("pesquisa", len(instr), len(texto), time.time() - comeco, ia=nome)
+    contar_uso("pesquisa", len(instr), len(texto), time.time() - comeco, ia=nome)
     return texto.strip()[:6000]
 
 
@@ -1660,7 +1681,7 @@ def ler_arquivo_ia(anexo, pergunta):
             raise ia.ErroIA(apps.FORA_DO_AR, SEM_RESPOSTA)
     except (urllib.error.URLError, OSError, ValueError, ia.ErroIA) as e:
         frase, msg = erro_ha(e)
-        USO.registrar("arquivo", len(instr), 0, time.time() - comeco, msg, ia=nome)
+        contar_uso("arquivo", len(instr), 0, time.time() - comeco, msg, ia=nome)
         log(f"IA ({nome or 'a padrão'}): a leitura do arquivo não deu certo: {msg}")
         raise ia.ErroIA(frase, msg) from None
     finally:
@@ -1670,7 +1691,7 @@ def ler_arquivo_ia(anexo, pergunta):
             except OSError:
                 pass
     texto = dados if isinstance(dados, str) else json.dumps(dados, ensure_ascii=False)
-    USO.registrar("arquivo", len(instr), len(texto), time.time() - comeco, ia=nome)
+    contar_uso("arquivo", len(instr), len(texto), time.time() - comeco, ia=nome)
     return texto.strip()[:6000]
 
 
@@ -5897,11 +5918,14 @@ def pessoas_do_aviso(usuario):
 def relatorio_rondas_dados(pessoa, periodo="30d", ronda_id="", de="", ate=""):
     """1.107.0: dados do relatório das rondas (histórico, atrasadas, por ronda, por cômodo e por pessoa). de e ate (AAAA-MM-DD):
     as datas do período «outro» (1.159.0)."""
+    historico = historico_rondas()
+    if nao_abriu(RONDAS_ARQ):  # 1.160.0: com o arquivo das rondas sem abrir, o relatório sairia de uma casa sem nenhuma feita
+        raise copias.ErroDados(NAO_ABRIU_TXT)
     disps = rondas_disponiveis(pessoa) if FERR.tem() else []
     c = ler_config()
     nomes = {rid: r.get("nome") or rid for rid, r in rondas.RONDAS.items()}
     return relatorio.dados_relatorio(
-        historico_rondas(), disps, rondas_com_prazo(disps), prazos=c.get("ronda_prazos"), nomes_rondas=nomes,
+        historico, disps, rondas_com_prazo(disps), prazos=c.get("ronda_prazos"), nomes_rondas=nomes,
         periodo=periodo or "30d", ronda_id=ronda_id or "", de=de, ate=ate,
     )
 
@@ -6093,23 +6117,31 @@ class Tela(BaseHTTPRequestHandler):
             log("Central:", self.headers.get("X-App") or "?", self.caminho(), status, resp.get("erro"))
         return self.enviar(status, resp, extra=extra)
 
-    def corpo_json(self):
+    def tamanho(self):
+        """O tamanho do que veio no pedido; -1 quando não é um número."""
         try:
-            n = int(self.headers.get("Content-Length") or 0)
+            return int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            n = -1
+            return -1
+
+    def descartar(self, n):
+        """Lê e joga fora o que veio no pedido (até 64 MB), para a resposta chegar sem cortar a conexão no meio do envio."""
+        resto = min(n, 64 * 1024 * 1024)
+        while resto > 0:
+            pedaco = self.rfile.read(min(resto, 1024 * 1024))
+            if not pedaco:
+                break
+            resto -= len(pedaco)
+
+    def corpo_json(self):
+        n = self.tamanho()
         if n < 0:
             raise ValueError("Pedido inválido.")
         if n > (42 * 1024 * 1024 if self.caminho() == "/api/dados/importar" else 22 * 1024 * 1024 if self.caminho() == "/api/conversa"
                 else 30 * 1024 * 1024 if self.caminho() == "/api/central/gerar"
                 else 4 * 1024 * 1024 if self.caminho() == "/api/nfce/ler" else 1024 * 1024):  # a conversa leva foto ou PDF; o
             # Importar, o .zip do backup; 1.131.0: o gerar da central, até 20 MB de anexos (em base64)
-            resto = min(n, 64 * 1024 * 1024)
-            while resto > 0:  # lê e joga fora, para a resposta chegar (sem cortar a conexão no meio do envio)
-                pedaco = self.rfile.read(min(resto, 1024 * 1024))
-                if not pedaco:
-                    break
-                resto -= len(pedaco)
+            self.descartar(n)
             raise ValueError("Pedido grande demais.")
         try:
             v = json.loads(self.rfile.read(n) or b"{}")
@@ -6278,7 +6310,7 @@ class Tela(BaseHTTPRequestHandler):
             pessoa = pessoa_da_tela(self.headers)[0]
             try:
                 dados_r = relatorio_rondas_dados(pessoa, periodo=periodo, ronda_id=ronda_id, de=(qs.get("de") or [""])[0], ate=(qs.get("ate") or [""])[0])
-            except ValueError as e:  # 1.159.0: o Outro sem as duas datas, ou com o De depois do Até
+            except ValueError as e:  # 1.159.0: o Outro sem as duas datas, ou com o De depois do Até; 1.160.0: os dados sem abrir
                 return self.enviar(400, {"erro": str(e)})
             # 1.110.0 (o dono: "opção de mostrar histórico, desmarcado por padrão"): com historico=0 (a chave Mostrar
             # histórico desligada na tela), sem o Histórico; sem o parâmetro, como antes
@@ -6337,19 +6369,11 @@ class Tela(BaseHTTPRequestHandler):
 
     def fala(self):
         """POST /api/fala: o microfone da conversa (PCM de 16 kHz, 16 bits, mono, como o Assist) -> {texto}."""
-        try:
-            n = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            n = -1
+        n = self.tamanho()
         if n < 0:
             return self.enviar(400, {"erro": "Pedido inválido."})
         if n > fala.PCM_MAX:
-            resto = min(n, 64 * 1024 * 1024)
-            while resto > 0:  # lê e joga fora, para a resposta chegar
-                pedaco = self.rfile.read(min(resto, 1024 * 1024))
-                if not pedaco:
-                    break
-                resto -= len(pedaco)
+            self.descartar(n)
             return self.enviar(413, {"erro": "Fale até 2 minutos de cada vez."})
         audio = self.rfile.read(n) if n > 0 else b""
         try:
@@ -6371,6 +6395,10 @@ class Tela(BaseHTTPRequestHandler):
             return self.fala()
         if p == "/chrome" or p.startswith("/chrome/"):  # 1.122.0: o login e a API do neko
             return self.chrome()
+        nao = recusa_dados(p, str(self.headers.get("X-Remote-User-Id") or ""))
+        if nao:  # 1.160.0: antes de olhar o que veio
+            self.descartar(self.tamanho())
+            return self.enviar(nao[0], {"erro": nao[1]})
         try:
             c = self.corpo_json()
             if p == "/api/config":

@@ -327,7 +327,7 @@ Para não guardar conversas para sempre, em **Configurações › Opções › C
 
 ## Dados: exportar, backup, importar e começar do zero
 
-Em **Configurações › Dados**:
+Em **Configurações › Dados** (o **Importar**, as **Versões anteriores**, o **Ver backups** e o **Começar do zero** aparecem só para quem administra o Home Assistant; exportar e criar backup são de todos):
 
 - **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share) nem o login do Gemini Notebook (entre com o Google de novo).
 - **Backup na pasta share**: o **Criar backup** grava o mesmo arquivo em `share/correria/backups` (os 10 últimos); o **Ver backups** abre a lista, cada um com a data, o tamanho e o **Restaurar**.

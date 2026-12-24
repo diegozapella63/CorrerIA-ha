@@ -1,4 +1,6 @@
 """A Memória da IA (memoria_ia.py, igual nos apps em Python): uma lista só, da casa, na pasta share, que todo app lê e escreve."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -58,6 +60,9 @@ class TestMemoria(unittest.TestCase):
         with open(self.arq, "w", encoding="utf-8") as f:
             f.write('{"lista": "não é lista"}')
         self.assertEqual(M.ler(self.arq, fresco=True), [])
+        # 1.160.0: o motivo (o texto do programa, em inglês) vai para o Registro, e não para a tela
+        ler, gravar = r"^Não consegui ler a memória na pasta share\. Nada mudou\. Veja o motivo no Registro do app\.$", \
+            r"^Não consegui gravar a memória na pasta share\. Veja o motivo no Registro do app\.$"
         # a revisão: o arquivo existe e não abre: gravar recusa, e as frases que estão nele ficam (antes, a lista vazia
         # mais a frase nova ia por cima de todas)
         for conteudo in ("{estragado", '{"lista": "não é lista"}', "[1, 2]"):
@@ -65,19 +70,21 @@ class TestMemoria(unittest.TestCase):
                 f.write(conteudo)
             for grava in (lambda: M.lembrar("Não grava", "X", arquivo=self.arq), lambda: M.esquecer("a1", self.arq),
                           lambda: M.juntar(["Não grava"], "X", self.arq)):
-                with self.subTest(conteudo=conteudo), self.assertRaisesRegex(
-                        M.ErroMemoria, r"Não consegui ler a memória na pasta share \(arquivo estragado\)\. Nada mudou\."):
+                with self.subTest(conteudo=conteudo), contextlib.redirect_stdout(io.StringIO()) as registro, self.assertRaisesRegex(M.ErroMemoria, ler):
                     grava()
+                self.assertIn(f"[memória da IA] não abri {self.arq}: arquivo estragado", registro.getvalue())
             with open(self.arq, encoding="utf-8") as f:
                 self.assertEqual(f.read(), conteudo)
         with mock.patch.object(M, "open", side_effect=PermissionError(13, "Permission denied"), create=True), \
-                self.assertRaisesRegex(M.ErroMemoria, r"\(Permission denied\)\. Nada mudou\."):
+                contextlib.redirect_stdout(io.StringIO()) as registro, self.assertRaisesRegex(M.ErroMemoria, ler):
             M.lembrar("Não grava", "X", arquivo=self.arq)
+        self.assertIn("Permission denied", registro.getvalue())
         os.remove(self.arq)
-        # a pasta share só para leitura: o erro diz
+        # a pasta share só para leitura
         with mock.patch.object(M.os, "replace", side_effect=OSError(30, "Read-only file system")), \
-                self.assertRaisesRegex(M.ErroMemoria, "Não consegui gravar a memória na pasta share \\(Read-only file system\\)"):
+                contextlib.redirect_stdout(io.StringIO()) as registro, self.assertRaisesRegex(M.ErroMemoria, gravar):
             M.lembrar("Não grava", "X", arquivo=self.arq)
+        self.assertIn(f"[memória da IA] não gravei {self.arq}: Read-only file system", registro.getvalue())
 
     def test_juntar_o_que_um_app_guardava_antes(self):
         M.lembrar("A feira é no sábado", "ResolvIA", arquivo=self.arq)

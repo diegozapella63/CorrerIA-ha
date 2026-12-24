@@ -375,6 +375,11 @@ class Configuracoes(Base):
         self.ve("#apps", "Nenhum app ligado", "Desligados (1)")
         self.ve("#ia", "A IA escolhida não está mais no Home Assistant", "Escolha outra abaixo.")
         self.ve("#falar", "Sem fala para texto", "Como configurar")
+        # 1.160.0: o Home Assistant não respondeu: os passos de instalar não ajudam
+        self.com_estado(lambda e: (saiu(e), e.update(fala_tela={"pronta": False, "sem_motor": False, "fora": True, "opcoes": [], "motivo": "Não consegui falar com o Home Assistant. Toque em Verificar de novo."}))[0])
+        self.aba("apps")
+        self.ve("#falar", "Sem fala para texto", "Não consegui falar com o Home Assistant. Toque em Verificar de novo.")
+        self.assertEqual(self.pg.locator("#falar .como, #falar .passos").count(), 0)
 
         def respondeu(e):
             e["ias"] = {"lista": [{"id": "ai_task.uma", "nome": "Uma IA"}]}
@@ -1086,7 +1091,7 @@ class SemConexao(Base):
         self.publicar_app()
         S._gravar_tela("_", [{"papel": "eu", "texto": "Quanto gastei?", "em": S.agora_iso()}, {"papel": "ia", "texto": "Você gastou R$ 10,00.", "em": S.agora_iso()}])
         self.abrir(espera="div.boot", antes=self.cair)
-        self.assertEqual(self.texto(".boot .lead"), "Não consegui abrir o CorrerIA. " + self.FRASE)
+        self.assertEqual(self.texto(".boot .lead"), self.FRASE)
         self.pg.click('.boot [data-a="de-novo"]')
         self.pg.wait_for_selector("div.boot")  # continua sem rede: a frase de novo
         self.voltar()
@@ -1100,6 +1105,16 @@ class SemConexao(Base):
         self.assertEqual(self.texto(".boot .lead"), "O CorrerIA não respondeu.")
         self.pg.unroute("**/api/**")
         self.pg.wait_for_selector("#ch-txt", timeout=9000)  # lê de novo sozinha, a cada 4 s
+        # 1.160.0: a frase inteira no aviso (o que fazer); a sessão do Home Assistant que acabou, em qualquer lugar da tela
+        self.opcoes("aparencia")
+        self.pg.route("**/api/**", lambda r: r.fulfill(status=502, body="502: Bad Gateway"))
+        self.pg.click('#cor [data-a="cor"]:not(.on), [data-a="cor"][aria-checked="false"]')
+        self.viu("O CorrerIA não respondeu. Espere um pouco e tente de novo.")
+        self.pg.unroute("**/api/**")
+        self.pg.route("**/api/**", lambda r: r.fulfill(status=401, content_type="text/plain", body="401: Unauthorized"))
+        self.pg.click('.abas [data-v="dados"]')
+        self.pg.click('[data-a="janela"][data-v="versoes"]')
+        self.ve("#janela", "A sessão do Home Assistant expirou. Recarregue a página.", "Tentar de novo")
 
     def test_o_que_grava_diz_em_portugues(self):
         self.abrir()
@@ -1299,6 +1314,84 @@ addEventListener('location-changed', () => __rotas.push(location.pathname));</sc
         app.evaluate("postMessage({type: 'home-assistant/properties', route: {path: '/mais'}}, '*')")  # de outro lugar: nada
         self.pg.wait_for_timeout(200)
         self.assertEqual(fr.locator(".mais-menu").count(), 0, "só o painel em volta manda")
+
+
+class SoQuemAdministra(Base):
+    """1.160.0 (o combinado dos 8 apps; o dono: "sim para todos"): quem não administra o Home Assistant não vê o Importar, as Versões
+    anteriores, o Começar do zero nem o Ver backups; sem saber quem é, tudo aparece (o servidor confere)."""
+    TODOS = ["exportar", "backup", "importar", "versoes", "onde", "zerar"]
+
+    def na_casa(self, usuario, largura=390, estado=None):
+        """O CorrerIA dentro do Home Assistant, com essa pessoa; devolve o quadro do app já nas Configurações › Dados."""
+        casa = QuadroDoHomeAssistant.CASA.replace("darkMode: false }", "darkMode: false }" + (f", user: {json.dumps(usuario)}" if usuario else "")).replace("width:390px", f"width:{largura}px")
+
+        def antes(pg):
+            pg.route("**/casa-falsa.html", lambda r: r.fulfill(body=casa, content_type="text/html"))
+            pg.add_init_script("localStorage.setItem('correria-aba', 'dados')")
+            if estado:
+                self.trocar("**/api/estado", lambda e: e.update(dados=estado), pg)
+        self.abrir(espera=None, largura=largura, antes=antes)
+        self.pg.goto(self.url + "casa-falsa.html")
+        fr = self.pg.frame_locator("#app")
+        fr.locator('#lado [data-v="mais"]' if largura >= 1000 else "[data-a='mais']").first.click()
+        fr.locator(".mais-menu [data-a='opcoes']").click()
+        fr.locator("#exportar").wait_for()
+        return fr, next(f for f in self.pg.frames if f != self.pg.main_frame)
+
+    def cartoes(self, app):
+        return app.evaluate("[...document.querySelectorAll('#app section.card')].map(s => s.id)")
+
+    def test_quem_nao_administra(self):
+        for largura in (320, 390, 1280):
+            with self.subTest(largura=largura):
+                fr, app = self.na_casa({"id": "u-beto", "is_admin": False}, largura)
+                self.assertEqual(self.cartoes(app), ["exportar", "backup", "onde"])
+                self.assertEqual([t.strip() for t in fr.locator("#app section.card .btn").all_inner_texts()], ["Baixar ZIP", "Criar backup"])
+                bt, cartao = (app.evaluate(f"(() => {{ const r = document.querySelector('{s}').getBoundingClientRect(); return [r.left, r.width]; }})()") for s in ("[data-a=dados-backup]", "#backup"))
+                self.assertAlmostEqual(bt[1], 280 if largura == 1280 else cartao[1] - 2 * (bt[0] - cartao[0]), delta=1.5, msg="sozinho, como os outros botões do cartão")
+                self.assertTrue(app.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                # a busca das Configurações não acha o que não está na tela
+                self.assertNotRegex(app.evaluate("document.querySelector('#app').textContent"), "Apagar tudo|Importar|Versões anteriores|Ver backups")
+
+    def test_quem_administra_e_quem_nao_se_sabe(self):
+        for usuario in ({"id": "u-ana", "is_admin": True}, {"id": "u-ana"}, None):
+            with self.subTest(usuario=usuario):
+                fr, app = self.na_casa(usuario)
+                self.assertEqual(self.cartoes(app), self.TODOS)
+                self.assertEqual(fr.locator("#backup .btn").count(), 2)
+
+    def test_o_recado_dos_dados_que_nao_abriram(self):
+        frase = "Não consegui abrir os dados guardados. Nada foi apagado. "
+        for adm, fim, botoes in ((False, "Quem administra o Home Assistant pode restaurar uma versão.", []), (True, "Restaure um backup ou importe um arquivo.", ["Ver backups"])):
+            with self.subTest(adm=adm):
+                fr, app = self.na_casa({"id": "u-1", "is_admin": adm}, estado={"nao_abriu": True})
+                self.assertEqual(fr.locator("#nao-abriu .lead").first.inner_text(), frase + fim)
+                app.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.tela = ''; T.render(); }")
+                fr.locator("#dados-aviso").wait_for()
+                self.assertEqual((fr.locator("#dados-aviso .lead").inner_text(), fr.locator("#dados-aviso .btn").all_inner_texts()), (frase + fim, botoes))
+        for adm, botoes in ((False, ["Entendi"]), (True, ["Entendi", "Ver versões"])):
+            with self.subTest(voltou=adm):
+                fr, app = self.na_casa({"id": "u-1", "is_admin": adm}, estado={"voltou": "2026-12-22T22:10:00", "de": "das conversas"})
+                app.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.tela = ''; T.render(); }")
+                fr.locator("#dados-aviso").wait_for()
+                self.assertEqual(fr.locator("#dados-aviso .btn").all_inner_texts(), botoes)
+
+    def test_a_recusa_do_servidor_aparece_inteira(self):
+        """Sem saber quem é, os botões aparecem; o servidor recusa e a tela diz a frase dele, sem mais nada."""
+        frase = "Só quem administra o Home Assistant apaga tudo."
+        self.abrir()
+        self.opcoes("dados")
+        self.pg.route("**/api/dados/zerar", lambda r: r.fulfill(status=403, json={"erro": frase}))
+        self.pg.click("#zerar [data-a='dados-pedir']")
+        self.pg.click("[data-a='dados-zerar']")
+        self.viu(frase)
+
+    def test_o_agrupar_por_com_um_nome_comprido(self):
+        """O valor comprido termina em «…» dentro da linha: a grade não cresce com ele."""
+        self.abrir(largura=320)
+        self.assertEqual(self.pg.evaluate("""() => { const d = document.createElement('div'); d.style.width = '280px'; document.body.append(d);
+            d.innerHTML = '<div class="agrupar"><button class="agrupar-l"><span>Agrupar por</span><span class="agrupar-val">· Um nome comprido demais para caber numa linha só do celular</span></button></div>';
+            const b = d.querySelector('.agrupar-l').getBoundingClientRect().width, v = d.querySelector('.agrupar-val'); const r = [b <= 280.5, v.scrollWidth > v.clientWidth]; d.remove(); return r; }"""), [True, True])
 
 
 class QuadroDoHomeAssistant2(Base):

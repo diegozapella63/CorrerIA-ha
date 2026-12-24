@@ -60,7 +60,7 @@ sai da escala.
    nas marcas do relatório e do Sobre.
 2. **Ícone em cima do texto** num botão de escolha, com a letra menor, ao lado de botões com o ícone ao lado. Sem lugar, quem
    resolve é o `semcorte.js`: o texto quebra entre as palavras, a letra da fileira desce até 80%, e só então a fileira toda
-   perde os ícones.
+   perde os ícones (e a letra volta ao maior tamanho que cabe).
 3. **Tamanho de letra avulso**: meio pixel (12.5, 14.5, 15.5, 11.5), `em`, `rem`, `clamp` num texto comum, um tamanho fora
    da escala ou o mesmo papel com dois tamanhos na mesma tela ("Observação parece que tá com fonte maior fora do padrão").
 4. **`style="…px"` na marcação** (margem, padding, gap, fonte): o vão vem da classe do papel ("Os espaçamentos não estão no

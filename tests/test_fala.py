@@ -60,10 +60,32 @@ class TestFala(unittest.TestCase):
         self.ha.rotas["/api/states"] = (200, [{"entity_id": "light.sala"}])
         self.assertEqual(self.f.status()["motivo"], "O Home Assistant não tem fala para texto (Configurações › Assistentes de voz).")
         # sem o motor, a tela diz «Veja abaixo como ligar.»; fora do Home Assistant ou sem resposta, o motivo
-        self.assertTrue(self.f.status()["sem_motor"])
+        self.assertEqual((self.f.status()["sem_motor"], self.f.status()["fora"]), (True, False))
         self.assertFalse(F.Fala("http://x/api", None, print).status()["sem_motor"])
         self.assertIn("Fora do Home Assistant", F.Fala("http://x/api", None, print).status()["motivo"])
         self.assertIn("Não consegui falar com o Home Assistant", F.Fala(f"http://127.0.0.1:{porta_livre()}/api", "t", print).status()["motivo"])
+
+    def test_o_home_assistant_reiniciando(self):
+        """1.160.0: um 502 (ou uma resposta que não é a lista) não é uma casa sem fala para texto: a tela diz que o Home Assistant
+        não respondeu, sem o Como configurar (fora), e o app olha de novo em 30 segundos, e não em 5 minutos."""
+        normal = self.ha.rotas["/api/states"]
+        for ruim in ((502, "Bad Gateway"), (200, "quebrado"), (200, {"message": "x"})):
+            with self.subTest(ruim=ruim):
+                self.f.cache.clear()
+                self.ha.rotas["/api/states"] = ruim
+                st = self.f.status()
+                self.assertEqual((st["pronta"], st["sem_motor"], st["fora"], st["motivo"]),
+                                 (False, False, True, "Não consegui falar com o Home Assistant. Toque em Verificar de novo."))
+        self.ha.rotas["/api/states"] = normal
+        self.assertTrue(self.f.status()["fora"], "guardado por um instante")
+        quando, r = self.f.cache["ogg"]
+        self.f.cache["ogg"] = (quando - 31, r)
+        self.assertTrue(self.f.status()["pronta"], "o Home Assistant voltou")
+        quando, r = self.f.cache["ogg"]
+        self.f.cache["ogg"] = (quando - 31, r)
+        n = len(self.ha.pedidos)
+        self.f.status()
+        self.assertEqual(len(self.ha.pedidos), n, "com a resposta, 5 minutos")
 
     def test_erros_ao_ouvir(self):
         self.f.motor()

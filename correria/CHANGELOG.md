@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.160.0
+
+- **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.
+- **Modelo do Gemini**: a lista mostra cada modelo uma vez só. O Helium aparecia em dobro, e **o mais capaz** e **o mais barato** tinham sumido do lado dos nomes. Os Omni, que criam vídeo, saíram.
+- **Falar**: com o Home Assistant reiniciando, o cartão diz que ele não respondeu e volta sozinho. Antes, dizia por 5 minutos que a casa não tinha fala para texto.
+- **Sessão do Home Assistant**: quando ela expira, a tela pede para recarregar a página. Se o CorrerIA não responde, a tela diz isso e tem o **Tentar de novo**.
+- **Conector MCP**: uma IA se conecta também quando o primeiro endereço do site dela não responde, como numa casa sem IPv6.
+- **Relatório**: se os dados das rondas não abrirem, a tela e o PDF dizem isso, em vez de mostrar uma casa sem nenhuma ronda feita.
+- **Disco cheio**: a resposta da IA aparece mesmo quando não há lugar para guardar o Uso da IA.
+
 ## 1.159.1
 
 - **Nota fiscal parcelada**: o gasto que o InventarIA lança no GerencIA soma o total da nota. Uma nota de R$ 100,00 em 3 vezes entrava como R$ 99,99. Precisa do GerencIA 1.192.0 e do InventarIA 1.216.0.

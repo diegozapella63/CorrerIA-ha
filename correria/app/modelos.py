@@ -8,7 +8,8 @@ estragado, vale a última que veio ou a do provedores.py (a ordem, os nomes e o 
 
 - Do Claude: o mais novo de cada linha (Fable, Opus, Sonnet, Haiku) que faz o que os apps pedem: o esforço, a resposta no
   formato, a foto e o PDF.
-- Do Gemini: os que conversam e pensam, um por família (o de número maior), sem os de uso especial, as prévias e os 2.x."""
+- Do Gemini: os que conversam e pensam, um por família (o de número maior), sem os de uso especial (a foto, a voz, o Omni), as
+  prévias e os 2.x."""
 import re
 import threading
 import time
@@ -23,10 +24,12 @@ FIXOS = {"gemini": P.GEMINI_MODELOS, "claude": P.CLAUDE_MODELOS}
 PADRAO = {"gemini": P.GEMINI_PADRAO, "claude": P.CLAUDE_PADRAO}
 LINHAS = ("fable", "opus", "sonnet", "haiku")  # do Claude, na ordem do campo: do mais capaz ao mais barato
 # do Gemini: os de uso especial, as prévias e os que têm versão no fim do id; e os que saem do ar ou têm outro no lugar
-FORA_RE = re.compile(r"(?:^|-)(?:image|nano-banana|tts|live|translate|audio|embedding|robotics|computer-use|preview|exp|experimental|latest|customtools)(?:-|$)|-\d{3,}$")
+FORA_RE = re.compile(r"(?:^|-)(?:image|nano-banana|tts|live|translate|audio|embedding|robotics|computer-use|preview|exp|experimental|latest|customtools|omni[\d.]*)(?:-|$)|-\d{3,}$")
 ESCONDIDOS_RE = re.compile(r"^gemini-(?:4-argon|4-hydrogen|2(?:\.\d+)?(?:-.*)?)$")
 FAMILIA_RE = re.compile(r"^gemini-(\d+(?:\.\d+)*)(?:-(.+))?$")
 COMPARA = {"gemini-4-carbon": "o mais capaz", "gemini-3.5-flash-lite": "o mais barato"}
+# 1.160.0: a lista do Google traz o mesmo modelo com o número (gemini-4-helium) e sem ele (gemini-helium): o campo mostra um só
+SEM_NUMERO = {"gemini-helium": (4,)}
 
 
 def vale(prov, modelo):
@@ -78,16 +81,16 @@ def do_gemini(brutos):
     """(a lista do campo, tudo o que ainda responde), do que o Google mandou."""
     meus = [(str(m.get("name") or "").removeprefix("models/"), m) for m in brutos]
     meus = [(i, m) for i, m in meus if vale("gemini", i)]
-    familias = {}
+    familias, ordem = {}, [i for i, _ in P.GEMINI_MODELOS]
     for i, m in meus:
         metodos = m.get("supportedGenerationMethods")
         if m.get("thinking") is not True or "generateContent" not in (metodos if isinstance(metodos, list) else ()) or FORA_RE.search(i) or ESCONDIDOS_RE.match(i):
             continue
-        f = FAMILIA_RE.match(i)  # sem número (o Helium), cada um é uma família
-        familia, numero = (f.group(2) or "", tuple(int(n) for n in f.group(1).split("."))) if f else (i, ())
-        if familia not in familias or numero > familias[familia][0]:
+        f = FAMILIA_RE.match(i)  # sem número (o Helium), a família é o nome dele
+        familia, numero = (f.group(2) or "", tuple(int(n) for n in f.group(1).split("."))) if f else (i.removeprefix("gemini-"), SEM_NUMERO.get(i, ()))
+        antes = familias.get(familia)
+        if not antes or (numero, i in ordem) > (antes[0], antes[1]["id"] in ordem):  # com o mesmo número, o que o app conhece
             familias[familia] = (numero, {"id": i, "nome": _nome(m.get("displayName"), i)})
-    ordem = [i for i, _ in P.GEMINI_MODELOS]
     out = sorted(familias.values(), key=lambda x: x[0], reverse=True)  # os que o app não conhece vêm antes, o número maior primeiro
     out.sort(key=lambda x: ordem.index(x[1]["id"]) if x[1]["id"] in ordem else -1)
     return [x for _, x in out], [i for i, _ in meus]

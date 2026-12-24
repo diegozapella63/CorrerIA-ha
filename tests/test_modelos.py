@@ -66,6 +66,19 @@ class TestEscolha(unittest.TestCase):
         self.assertEqual({x["id"]: x["nome"] for x in lista}["gemini-5"], "Gemini 5", "sem o nome, o tirado do id")
         self.assertEqual(compara(MD.comparar("gemini", lista)), {}, "com um que o app não conhece, nenhuma comparação")
 
+    def test_do_gemini_o_helium_uma_vez_e_sem_o_omni(self):
+        """1.160.0: o que o Google manda desde 24/12: o Helium com o número e sem ele, e os Omni, que são de uso especial. A lista
+        fica com as cinco famílias que o app conhece, e o mais capaz e o mais barato voltam a aparecer."""
+        hoje = [modelo_gemini("gemini-4-helium"), modelo_gemini("gemini-omni-1.1-flash"), modelo_gemini("gemini-omni-1.2-flash")] + LISTA_GEMINI
+        certa = ["gemini-helium", "gemini-4-neon", "gemini-4-carbon", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+        for lista in (hoje, hoje[::-1]):
+            self.assertEqual(ids(MD.do_gemini(lista)[0]), certa)
+            self.assertEqual(compara(MD.comparar("gemini", MD.do_gemini(lista)[0])), {"gemini-4-carbon": "o mais capaz", "gemini-3.5-flash-lite": "o mais barato"})
+        self.assertIn("gemini-4-helium", MD.do_gemini(hoje)[1], "quem já escolheu esse continua com ele")
+        self.assertEqual(ids(MD.do_gemini([modelo_gemini("gemini-4-helium")])[0]), ["gemini-4-helium"], "sozinho, vale")
+        self.assertEqual(ids(MD.do_gemini(hoje + [modelo_gemini("gemini-5-helium")])[0])[:2], ["gemini-5-helium", "gemini-4-neon"], "o próximo Helium entra no lugar")
+        self.assertEqual(MD.do_gemini([modelo_gemini("gemini-omni"), modelo_gemini("gemini-5-omni-flash"), modelo_gemini("gemini-omni2-flash")])[0], [])
+
     def test_do_gemini_fora_da_lista(self):
         fora = ("gemini-4-neon-image", "gemini-4-nano-banana", "gemini-4-neon-tts", "gemini-4-neon-live", "gemini-4-neon-live-translate", "gemini-4-neon-native-audio",
                 "gemini-embedding-2", "gemini-4-robotics-er", "gemini-4-computer-use", "gemini-5-neon-preview", "gemini-5-neon-preview-12-2026", "gemini-exp-1206", "gemini-flash-latest",

@@ -169,8 +169,10 @@
   const lateral = () => !!(DESK && DESK.matches && !S.cheia);
   let carregandoLista = false;
   /* 1.158.0 (a revisão final): sem rede, o navegador responde em inglês («Failed to fetch»); com o app reiniciando, sem corpo
-     («Erro 502»). As frases da casa, num lugar só: todo pedido ao servidor passa por aqui */
-  const SEM_REDE = 'Sem conexão com o Home Assistant. Tente de novo.', SEM_RESPOSTA = 'O CorrerIA não respondeu. Tente de novo.';
+     («Erro 502»). As frases da casa, num lugar só: todo pedido ao servidor passa por aqui. 1.160.0: a sessão do Home Assistant
+     que acabou tem a sua, porque tentar de novo não adianta */
+  const SEM_REDE = 'Sem conexão com o Home Assistant. Tente de novo.', SEM_RESPOSTA = 'O CorrerIA não respondeu. Espere um pouco e tente de novo.',
+    SEM_SESSAO = 'A sessão do Home Assistant expirou. Recarregue a página.';
   const caiu = txt => Object.assign(new Error(txt), { caiu: true });
   const pedir = (rota, op = { cache: 'no-store' }) => fetch('api/' + rota, op).catch(() => { throw caiu(SEM_REDE); }).then(ok);
   const api = {
@@ -185,7 +187,7 @@
     let j = null;
     try { j = await r.json(); } catch (e) { /* sem corpo */ }
     if (!r.ok && j && j.erro) throw new Error(j.erro);
-    if (!r.ok || !j) throw caiu(SEM_RESPOSTA);
+    if (!r.ok || !j) throw caiu(r.status === 401 || r.status === 403 ? SEM_SESSAO : SEM_RESPOSTA);
     contarNovas(j);
     return j;
   }
@@ -252,7 +254,7 @@
     casa: () => carregarCasa(), relatorio: () => carregarRelatorio(true), rondas: () => carregarRondas(), escolha: () => (S.ch.rondas ? lerEscolhaRondas() : veio('escolha')),
     dados: () => carregarDados(), memoria: () => carregarLembrancas() };
   const veio = k => { delete FALTOU[k]; };
-  const porque = k => esc(FALTOU[k].message.replace(/ Tente de novo\.$/, ''));  // o botão já diz
+  const porque = k => esc(FALTOU[k].message.replace(/ (Espere um pouco e tente|Tente) de novo\.$/, ''));  // o botão já diz
   // 1.158.0: o caminho para ligar um app da família, o mesmo na Conversa vazia, em Rondas, em Roteiros e nos Gráficos
   const LIGAR_APPS = 'Em cada app, ligue Mais › Configurações › Integrações › CorrerIA.';
   const tentar = k => `<button class="btn out" data-a="de-novo" data-v="${k}">${ic('refresh', 'ic-s')}Tentar de novo</button>`;
@@ -283,6 +285,14 @@
       }
     } catch (e) { /* fora do Home Assistant */ }
     return window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  /* 1.160.0 (o combinado dos 8 apps; o dono: "sim para todos"): importar, restaurar e começar do zero são de quem administra o
+     Home Assistant. Para os outros, esses cartões e botões não aparecem; sem saber quem é, aparecem, e o servidor decide */
+  function administra() {
+    try {
+      const ha = window.parent !== window && window.parent.document.querySelector('home-assistant');
+      return !(ha && ha.hass && ha.hass.user && ha.hass.user.is_admin === false);
+    } catch (e) { return true; }  // fora do Home Assistant
   }
   function aplicarTema() {
     const t = S.tema === 'claro' ? 'light' : S.tema === 'escuro' ? 'dark' : temaHA();
@@ -695,7 +705,7 @@
       ${ops.length ? `<div class="campo">${rotulo('f-fala', 'mic', 'Fala para texto')}<select id="f-fala" class="inp" data-fala aria-label="Fala para texto">
         <option value=""${escolha ? '' : ' selected'}>Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
       <button class="btn out larga" data-a="fala-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button>
-      ${f.pronta ? '' : `<div class="como">${tituloLinha('info', 'Como configurar')}</div><ol class="passos">
+      ${f.pronta || f.fora ? '' : `<div class="como">${tituloLinha('info', 'Como configurar')}</div><ol class="passos">
         <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
         <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
         <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol>`}
@@ -781,15 +791,15 @@
      da casa tocar em Entendi) ou, sem nenhuma, não grava nada por cima até restaurar, importar ou começar do zero. O cartão
      fica no alto de onde o app começa (a Conversa ou, sem a IA, os Gráficos); numa conversa com mensagens, embaixo da última,
      que é onde a tela abre. */
-  const NAO_ABRIU = 'Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.';
+  const naoAbriu = () => `Não consegui abrir os dados guardados. Nada foi apagado. ${administra() ? 'Restaure um backup ou importe um arquivo.' : 'Quem administra o Home Assistant pode restaurar uma versão.'}`;
   function avisoDados(e) {
     const d = e.dados || {};
     if (!d.nao_abriu && !d.voltou) return '';
-    const ver = (v, icone, nome) => `<button class="btn out" data-a="janela" data-v="${v}">${ic(icone, 'ic-s')}${nome}</button>`;
+    const dono = administra(), ver = (v, icone, nome) => `<button class="btn out" data-a="janela" data-v="${v}">${ic(icone, 'ic-s')}${nome}</button>`;
     return `<section class="card" id="dados-aviso">${cab('alert', 'Os dados não abriram')}
-      <p class="lead">${d.nao_abriu ? NAO_ABRIU : `O arquivo ${esc(d.de || 'dos dados')} estragou. Voltei à versão de ${esc(dataCurta(d.voltou).replace(' ', ', '))}. O que mudou depois dela se perdeu.`}</p>
-      ${d.nao_abriu ? `<div class="dados-acoes">${ver('backups', 'archive-restore', 'Ver backups')}</div>`
-        : `<div class="dados-acoes dois"><button class="btn out" data-a="dados-entendi">${ic('check', 'ic-s')}Entendi</button>${ver('versoes', 'archive-restore', 'Ver versões')}</div>`}</section>`;
+      <p class="lead">${d.nao_abriu ? naoAbriu() : `O arquivo ${esc(d.de || 'dos dados')} estragou. Voltei à versão de ${esc(dataCurta(d.voltou).replace(' ', ', '))}. O que mudou depois dela se perdeu.`}</p>
+      ${d.nao_abriu ? (dono ? `<div class="dados-acoes">${ver('backups', 'archive-restore', 'Ver backups')}</div>` : '')
+        : `<div class="dados-acoes${dono ? ' dois' : ''}"><button class="btn out" data-a="dados-entendi">${ic('check', 'ic-s')}Entendi</button>${dono ? ver('versoes', 'archive-restore', 'Ver versões') : ''}</div>`}</section>`;
   }
   function opcoes(e) {
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
@@ -1420,10 +1430,10 @@
   // versões numa janela (Ver backups, Ver versões)
   function cardDados(e) {
     if (!S.dados && !S.dadosPedidos) { S.dadosPedidos = true; carregarDados(); }
-    const imp = S.importar, ruim = !!(e.dados || {}).nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP';
+    const imp = S.importar, ruim = !!(e.dados || {}).nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP', dono = administra();
     // 1.158.0: com os dados sem abrir, o Exportar e o Criar backup guardariam uma casa vazia: apagados, com o porquê em cima
     return `${ruim ? `<section class="card" id="nao-abriu">${cab('alert', 'Os dados não abriram')}
-        <p class="lead">${NAO_ABRIU}</p>
+        <p class="lead">${naoAbriu()}</p>
         <p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.</p></section>
       ` : ''}<section class="card" id="exportar">${cab('baixar', 'Exportar')}
         <p class="lead">Leva as configurações, as conversas e as suas chaves (WhatsApp, Gemini, Claude e YouTube): guarde como uma senha. O Gemini Notebook, você liga de novo.</p>
@@ -1431,23 +1441,23 @@
           ${ruim ? `<button class="btn out" disabled>${zip}</button>` : `<a class="btn out" href="api/dados/exportar" download>${zip}</a>`}</div></section>
       <section class="card" id="backup">${cab('archive', 'Backup na pasta share')}
         <p class="lead">Cópia completa em <code>share/correria/backups</code>. Os backups do Home Assistant também incluem o CorrerIA.</p>
-        <div class="dados-acoes dois"><button class="btn pri" data-a="dados-backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>
-          <button class="btn out" data-a="janela" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div></section>
-      <section class="card" id="importar">${cab('subir', 'Importar')}
+        <div class="dados-acoes${dono ? ' dois' : ''}"><button class="btn pri" data-a="dados-backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>
+          ${dono ? `<button class="btn out" data-a="janela" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button>` : ''}</div></section>
+      ${dono ? `<section class="card" id="importar">${cab('subir', 'Importar')}
         <p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${imp ? confirma('dados-importar', `Trocar tudo pelo arquivo ${imp.nome}${menosIas()}?`, 'subir', 'Importar')
           : `<div class="dados-acoes"><button class="btn out" data-a="dados-escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}
         <input type="file" id="dados-arquivo" accept=".zip,application/zip" hidden></section>
       <section class="card" id="versoes">${cab('archive-restore', 'Versões anteriores')}
         <p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
-        <div class="dados-acoes"><button class="btn out" data-a="janela" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div></section>
+        <div class="dados-acoes"><button class="btn out" data-a="janela" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div></section>` : ''}
       <section class="card" id="onde">${cab('database', 'Onde ficam os dados')}
         <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
         <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
-      <section class="card" id="zerar">${cab('trash', 'Começar do zero')}
+      ${dono ? `<section class="card" id="zerar">${cab('trash', 'Começar do zero')}
         <p class="lead">Apaga as conversas, as rondas feitas, as que você criou ou mudou e o Uso da IA. As configurações e as IAs conectadas ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
         ${S.confirma === 'zerar' ? confirma('dados-zerar', 'Apagar tudo, menos as configurações?', 'trash', 'Apagar tudo')
-          : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}</section>`;
+          : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}</section>` : ''}`;
   }
   /* 1.54.0 (o dono: "só clicar no quadro para editar ele, abrir em nova janela, ficou feio abrindo na mesma, mesma coisa para
      a ronda"): a janela da família, por cima da tela (embaixo no celular, no meio no computador): os backups, as versões
@@ -1496,7 +1506,7 @@
   const mudouEditor = () => !!((S.tela === 'ronda-editor' && S.ed && S.ed.orig !== sigEd(S.ed)) || (S.tela === 'quadros' && S.qd && S.qd.orig !== sigQd(S.qd)));
   const perguntaSair = () => `<div class="sair-fundo" id="sair" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t">
       <div class="jn-cab"><span class="rot-ic">${ic('alert')}</span><h2 id="sair-t">Salvar as mudanças?</h2></div>
-      <p>Você mudou e ainda não salvou.</p>
+      <p>Você mudou e não salvou.</p>
       <div class="dados-acoes dois"><button class="btn perigo" data-a="sair-descartar">${ic('x', 'ic-s')}Descartar</button><button class="btn pri" data-a="sair-salvar">${ic('check', 'ic-s')}Salvar</button></div></div></div>`;
   function descartarEditor() {
     S.sair = false;
@@ -4496,7 +4506,7 @@
     } catch (err) {
       if (S.e) return;
       FALTOU.abertura = err;
-      $('#app').innerHTML = `<div class="boot">${deNovo('abertura', err.message === SEM_RESPOSTA ? '' : 'Não consegui abrir o CorrerIA. ')}</div>`;
+      $('#app').innerHTML = `<div class="boot">${deNovo('abertura', err.caiu ? '' : 'Não consegui abrir o CorrerIA. ')}</div>`;
     }
   }
   async function acao(rota, corpo, msg) {

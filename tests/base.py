@@ -27,6 +27,22 @@ ANA_WA = "551187650001"   # como o WhatsApp manda (sem o 9)
 BETO = "5521912340002"
 
 
+# 1.160.0: quem administra o Home Assistant de mentira (a resposta do config/auth/list): a Ana; o Beto, não
+CASA_ADM = [{"id": "u-ana", "is_owner": True, "group_ids": ["system-admin"]}, {"id": "u-beto", "is_owner": False, "group_ids": ["system-users"]}]
+
+
+def diz_quem_administra(teste, servidor, usuarios=None):
+    """O Home Assistant de mentira responde quem administra a casa (CASA_ADM) ou, com um erro em usuarios, não responde."""
+    def comando(url, token, cmd, timeout=10):
+        assert cmd == {"type": "config/auth/list"}, cmd
+        if isinstance(usuarios, Exception):
+            raise usuarios
+        return CASA_ADM if usuarios is None else usuarios
+    p = mock.patch.object(servidor.haws, "comando", comando)
+    p.start()
+    teste.addCleanup(p.stop)
+
+
 _PASTAS = []  # as pastas sem um teste dono: saem no fim dos testes
 
 

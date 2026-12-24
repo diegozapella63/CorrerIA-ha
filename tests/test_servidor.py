@@ -1401,7 +1401,7 @@ class TestComFerramentas(Base):
         S.migrar_lembrancas()  # sem nada de antes: nada a fazer
         # a pasta share sem gravar: fica onde está, para tentar de novo
         S.gravar_arquivo(S.LEMBRANCAS_ARQ, json.dumps({"lista": [{"id": "v3", "texto": "Outra coisa"}]}))
-        with mock.patch.object(M, "_gravar", side_effect=M.ErroMemoria("Não consegui gravar a memória na pasta share (só leitura).")):
+        with mock.patch.object(M, "_gravar", side_effect=M.ErroMemoria("Não consegui gravar a memória na pasta share. Veja o motivo no Registro do app.")):
             S.migrar_lembrancas()
         self.assertTrue(os.path.exists(S.LEMBRANCAS_ARQ))
 
@@ -1878,6 +1878,17 @@ class TestComFerramentas(Base):
             m, p, h, c = ha.pedidos[-1]
             self.assertEqual((p, h["Authorization"], c), ("/api/services/ai_task/generate_data?return_response", "Bearer t", {"task_name": "CorrerIA", "instructions": "Pergunta", "structure": S.ESTRUTURA}))
             self.assertTrue(S.estado()["ia"]["ok"])
+            # 1.160.0: o disco cheio não guarda a conta, e a resposta, que já veio, segue (a da pesquisa e a do arquivo também)
+            foto = {"nome": "lista.jpg", "tipo": "image/jpeg", "b64": "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff").decode()}
+            media = pasta_temp()
+            self.addCleanup(apagar_pasta, media)
+            with mock.patch.object(S.USO, "registrar", side_effect=OSError(28, "No space left on device")) as conta, \
+                    mock.patch.object(S, "MEDIA_ROOT", media), mock.patch.object(S, "log") as registro:
+                self.assertEqual(S.chamar_ia("Pergunta"), {"resposta": "ok"})
+                self.assertEqual(S.pesquisar_internet("y"), '{"resposta": "ok"}')
+                self.assertEqual(S.ler_arquivo_ia(foto, "x"), '{"resposta": "ok"}')
+            self.assertEqual(conta.call_count, 3)
+            self.assertIn("não consegui guardar a conta", " ".join(str(a) for c in registro.call_args_list for a in c.args))
             # 1.158.0: sem nenhuma IA no Home Assistant, a frase diz o que fazer; o que ele respondeu fica no Uso da IA
             ha.rotas["/api/services/ai_task/generate_data"] = (400, {"message": "No default AI Task entity."})
             ha.rotas["/api/states"] = (200, [])

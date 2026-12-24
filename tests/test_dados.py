@@ -12,6 +12,7 @@ from unittest import mock
 
 import urllib.request
 
+from tests.base import diz_quem_administra
 from tests.test_rondas import Base, S
 
 D = S.copias
@@ -123,6 +124,7 @@ class TestPelaTela(Base):
         self.addCleanup(S.memoria_ia._GUARDADO.clear)
         import time
         S._versao_auto["t"] = time.time()  # 1.54.0: nenhuma versão automática no meio do teste (o conjunto todo passa de 10 minutos)
+        diz_quem_administra(self, S)
 
     def test_exportar_backup_importar_restaurar_e_zerar(self):
         S.salvar_config({"numero_id": "123456", "token": "token-inventado-1234", "segredo": "chave-inventada-5678"})
@@ -180,6 +182,43 @@ class TestPelaTela(Base):
             self.assertEqual(self.j("/api/dados/backup", {}), (400, {"erro": "Não consegui gravar na pasta share (Read-only file system)."}))
 
 
+    def test_1_160_so_quem_administra_importa_restaura_e_apaga(self):
+        """O combinado dos 8 apps (o dono: "sim para todos"): o servidor confere antes de olhar o que veio, e nada muda."""
+        S.salvar_config({"cor": "azul"})
+        S.editar_rondas({"acao": "salvar", "ronda": {"nome": "Garagem", "etapas": [{"de": "casa.item_novo"}]}})
+        st, r = self.j("/api/dados/backup", {})
+        backup, zip_ = r["backups"][0]["nome"], base64.b64encode(S.exportar_zip()).decode()
+        self.j("/api/dados/restaurar", {"origem": "backup", "nome": backup})  # a Ana pode, e fica uma versão de antes
+        versao = S.copias.listar(S.VERSOES_DIR)[0]["nome"]
+        S.salvar_config({"cor": "verde"})
+        agora = lambda: (S.ler_config()["cor"], sorted(r["nome"] for r in S.ler_minhas()["rondas"].values()), [x["nome"] for x in S.copias.listar(S.VERSOES_DIR)])  # noqa: E731
+        antes = agora()
+        so = "Só quem administra o Home Assistant "
+        pedidos = (("importar", {"zip": zip_}, "importa dados."), ("importar", {"zip": "isto não é base64!"}, "importa dados."), ("importar", {"zip": "A" * (5 << 20)}, "importa dados."),
+                   ("restaurar", {"origem": "backup", "nome": backup}, "restaura uma cópia."), ("restaurar", {"origem": "versao", "nome": versao}, "restaura uma cópia."),
+                   ("zerar", {"confirmar": True}, "apaga tudo."), ("zerar", {}, "apaga tudo."))
+        self.CAB = {"X-Remote-User-Id": "u-beto", "X-Remote-User-Display-Name": "Beto Exemplo"}
+        for rota, corpo, fim in pedidos:
+            with self.subTest(rota=rota, corpo=str(corpo)[:40]):
+                self.assertEqual((self.j("/api/dados/" + rota, corpo), agora()), ((403, {"erro": so + fim}), antes))
+        self.assertEqual(self.j("/api/dados/backup", {})[0], 200, "criar o backup é de todos")
+        st, cab, corpo = self.get_cru("/api/dados/exportar")
+        self.assertEqual((st, cab["Content-Type"]), (200, "application/zip"), "e exportar também")
+        # quem o Home Assistant não conhece, e um pedido sem ninguém (fora do computador de quem programa)
+        self.CAB = {"X-Remote-User-Id": "u-que-saiu"}
+        self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 403)
+        self.CAB = {}
+        with mock.patch.object(S, "DEV", False):
+            self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 403)
+        # sem a resposta do Home Assistant, ninguém apaga na dúvida
+        self.CAB = Base.CAB
+        diz_quem_administra(self, S, OSError("caiu"))
+        for rota, corpo, _ in pedidos:
+            self.assertEqual(self.j("/api/dados/" + rota, corpo), (503, {"erro": "Não consegui conferir quem administra o Home Assistant. Espere um pouco e tente de novo."}))
+        self.assertEqual(agora(), antes)
+        diz_quem_administra(self, S)
+        self.assertEqual((self.j("/api/dados/zerar", {"confirmar": True})[0], agora()[:2]), (200, ("verde", [])), "a Ana administra")
+
     def test_1_54_versao_automatica_a_cada_10_minutos_de_uso(self):
         """1.54.0 (o dono: "no correria faltou o recurso de versões anteriores"): a cada 10 minutos de uso, antes de gravar,
         uma cópia do que havia (motivo vazio: «automática»); antes disso, nenhuma."""
@@ -212,6 +251,7 @@ class TestArquivoEstragado(Base):
         self.addCleanup(self.limpar)
         import time
         S._versao_auto["t"] = time.time()
+        diz_quem_administra(self, S)
 
     def limpar(self):
         for pasta in (S.BACKUPS_DIR, S.VERSOES_DIR):
@@ -303,6 +343,16 @@ class TestArquivoEstragado(Base):
         self.assertEqual((st, r["versoes"]), (200, []), "a versão de antes seria uma casa vazia")
         self.assertEqual((S.ler_config()["token"], self.j("/api/estado")[1]["dados"]), ("token-inventado-1234", {}))
         self.assertEqual(self.j("/api/config", {"cor": "azul"})[0], 200)
+
+    def test_1_160_o_relatorio_com_as_rondas_sem_abrir(self):
+        """O Relatório e o PDF sairiam de uma casa sem nenhuma ronda feita: dizem que os dados não abriram."""
+        S.gravar_arquivo(S.RONDAS_ARQ, json.dumps({"historico": [{"ronda": "manha", "em": S.agora_iso(), "pessoa": "Ana", "onde": "", "perguntas": 1}]}))
+        self.assertEqual(self.j("/api/relatorio")[0], 200)
+        ruim = self.estragar("rondas.json")
+        frase = {"erro": "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup em Mais › Configurações › Dados."}
+        self.assertEqual(self.j("/api/relatorio"), (400, frase))
+        self.assertEqual(self.j("/api/relatorio.pdf"), (400, frase))
+        self.assertEqual(self.bruto("rondas.json"), ruim)
 
     def test_as_conversas_sem_versao_boa(self):
         S.salvar_config({"cor": "verde"})

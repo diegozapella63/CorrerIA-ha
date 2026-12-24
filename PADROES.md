@@ -73,7 +73,11 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   alto do Agora (no CorrerIA, onde a casa vê primeiro), no cartão **Os dados não abriram**: «O arquivo dos dados estragou.
   Voltei à versão de 22/12/2026, 22:10. O que mudou depois dela se perdeu.», com **Ver versões** e **Entendi**. Sem nenhuma
   versão que abra, nada é gravado por cima até alguém restaurar, importar ou começar do zero; o cartão diz isso, com o
-  **Ver backups**, e o Criar backup e o Exportar ficam desligados.
+  **Ver backups**, e o Criar backup, o Exportar e o PDF do Relatório ficam desligados.
+- **A mesma mudança vale uma vez só** (a revisão da primeira versão): a conexão pode cair depois de o app gravar e antes de a
+  resposta chegar, e a pessoa toca em Salvar de novo; dois aparelhos podem confirmar a mesma coisa. Nos dois casos o app
+  reconhece o que já foi feito e não repete. O que o outro aparelho mudou fica, e o que ele apagou não volta. Quando não dá
+  para juntar, a janela mostra os valores de agora e diz «Os dados mudaram em outro aparelho. Confira e tente de novo.»
 
 ## A tela
 
@@ -275,6 +279,12 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   leva isso junto, e restaurar cria de novo. O texto diz isso numa frase; o **Apagar tudo**, com o contorno e o texto em
   vermelho.
 - Restaurar, Importar e Apagar tudo pedem a confirmação antes; depois, o aviso curto («Versão restaurada»).
+- **Só quem administra** o Home Assistant importa, restaura e apaga tudo (a revisão da primeira versão; o dono: "sim para
+  todos"). Para os outros, a tela não mostra o Importar, as Versões anteriores, o Começar do zero nem o Ver backups
+  (`hass.user.is_admin`; sem saber quem é, aparecem), e o servidor confere antes de tudo (o `administra.py`, igual nos cinco
+  em Python, e o `lib/administra.js`, igual nos três em Node: a lista dos usuários do Home Assistant). A recusa: «Só quem
+  administra o Home Assistant importa dados.», «… restaura uma cópia.», «… apaga tudo.»; sem a resposta dele, «Não consegui
+  conferir quem administra o Home Assistant. Espere um pouco e tente de novo.». Exportar e Criar backup são de todos.
 
 **Seções e ícones**
 - Cada seção principal é um cartão (fundo, borda, cantos arredondados), sem linha no fim. Entre as linhas de opções não
@@ -412,7 +422,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **O texto de um botão nunca é cortado** (o dono, com o print do Lançamentos e do Recebimento: "os textos nunca devem
   cortar nos botões, em todos os apps, coloca no padrão"): com a letra maior do celular ou a tela estreita, o nome vai
   primeiro para a linha de baixo, entre as palavras; se ainda não cabe, a letra da fileira diminui, até 80%; só então os
-  botões da fileira perdem o ícone, todos juntos; por último, a palavra quebra. Nunca «…» nem a letra comida pela borda.
+  botões da fileira perdem o ícone, todos juntos, e a letra volta ao maior tamanho que cabe sem ele; por último, a palavra
+  quebra. Nunca «…» nem a letra comida pela borda.
   Encostar também é cortar: entre o nome e a borda ficam pelo menos 6 px de cada lado.
   **Todo botão com texto tem o ícone** (o dono: "Cadê os ícones no botão adicionar? Todo. Botões devem ter ícone"):
   nenhum CSS esconde o ícone de um botão por falta de lugar; só o `semcorte.js` tira, e só no fim. O `semcorte.js` (igual em todos) confere quando a tela muda e quando a largura muda.
@@ -522,7 +533,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   em cima, e todos os botões de uma fileira têm a mesma letra, o mesmo ícone (17 a 18 px) e a mesma altura. Botão de
   escolha: 50 px, borda de 1,5 px, os cantos do app, 14 px peso 500, ícone de 17 px e 6 px entre o ícone e o texto. Quando
   não cabem, é o **O texto de um botão nunca é cortado** que resolve (quebra entre as palavras, a letra da fileira desce até
-  80%, a fileira toda perde os ícones), nunca um CSS que vira o botão em coluna.
+  80%, a fileira toda perde os ícones e a letra volta ao que cabe), nunca um CSS que vira o botão em coluna.
 - **Números sem as setas do navegador** (o dono, com as Parcelas da Nota fiscal do InventarIA: "campo de parcelas
   totalmente fora do padrão dos apps"): um campo de número (parcelas, dias, anos, pontos, pessoas) é o campo de texto do
   app com `inputmode="numeric"`, do mesmo tamanho dos outros (50 px, 16 px); o que não é número sai ao digitar, e o limite é
@@ -684,6 +695,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   em inglês na tela):
   - Sem conexão: «Sem conexão com o Home Assistant. Tente de novo.» Onde a tela não carregou, a primeira frase e, embaixo, o
     botão **Tentar de novo**, com contorno. Quando a conexão volta, a tela carrega sozinha.
+  - O app parado ou reiniciando: «O GerencIA não respondeu. Espere um pouco e tente de novo.», com o nome do app. A sessão que
+    acabou (401 ou 403): «A sessão do Home Assistant expirou. Recarregue a página.» Uma página no lugar dos dados (a de
+    entrar, a do Home Assistant fora do ar) é um desses dois casos, nunca «Unexpected token» nem «Erro 502».
+  - O que um cartão busca sozinho e não chegou: a frase e o **Tentar de novo** no lugar dele, nunca um vazio que não é verdade
+    («Nenhuma senha cadastrada.») nem um Carregando que não acaba. Ele não pede de novo a cada desenho da tela.
   - A busca que não acha: «Nada com esse nome. Tente outra palavra.» e, embaixo, o botão **Limpar**, com contorno.
   - A IA: «A IA chegou ao limite de uso por agora. Tente de novo mais tarde.» ou «A IA não respondeu. Tente de novo.» Quando o
     app sabe que o problema é do lado dela (os erros 500, 503 e 529): «A IA está fora do ar ou sobrecarregada agora. Tente de

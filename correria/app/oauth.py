@@ -92,20 +92,31 @@ class _SemRedirecionar(urllib.request.HTTPRedirectHandler):
         return None
 
 
-class _NoIP(urllib.request.HTTPSHandler):
-    """A revisão: conecta no IP que foi conferido (o certificado continua sendo o do nome). Antes, o urllib resolvia o nome
-    de novo, e um DNS que muda de resposta (DNS rebinding) levava o pedido para a rede da casa."""
+def _ligar(ips, porta, *r):
+    """Um endereço de cada vez, como o socket.create_connection faz com os de um nome. 1.160.0: antes, só o primeiro; numa casa
+    sem IPv6, a IA que responde um IPv6 na frente nunca ligava."""
+    for ip in ips[:-1]:
+        try:
+            return socket.create_connection((ip, porta), *r)
+        except OSError:
+            continue
+    return socket.create_connection((ips[-1], porta), *r)
 
-    def __init__(self, ip):
+
+class _NosIPs(urllib.request.HTTPSHandler):
+    """A revisão: conecta nos IPs que foram conferidos (o certificado continua sendo o do nome). Antes, o urllib resolvia o
+    nome de novo, e um DNS que muda de resposta (DNS rebinding) levava o pedido para a rede da casa."""
+
+    def __init__(self, ips):
         super().__init__()
-        self.ip = ip
+        self.ips = ips
 
     def https_open(self, req):
-        ip = self.ip
+        ips = self.ips
 
         class Conexao(http.client.HTTPSConnection):
             def connect(self):
-                sock = socket.create_connection((ip, self.port), self.timeout)
+                sock = _ligar(ips, self.port, self.timeout)
                 self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
         return self.do_open(Conexao, req, context=self._context)
 
@@ -124,7 +135,7 @@ def buscar_cimd(url):
         raise ErroOAuth("invalid_client", "O endereço do cliente não é da internet.")
     pedido = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "CorrerIA"})
     try:
-        with urllib.request.build_opener(_SemRedirecionar, _NoIP(ips[0])).open(pedido, timeout=5) as r:
+        with urllib.request.build_opener(_SemRedirecionar, _NosIPs(ips)).open(pedido, timeout=5) as r:
             corpo = r.read(CIMD_MAX + 1)
     except (OSError, ValueError):
         raise ErroOAuth("invalid_client", "Não consegui ler o documento do cliente.") from None

@@ -58,12 +58,13 @@ class Fala:
         return next((m for m in r["lista"] if escolha and m["id"] == escolha), r["lista"][0])
 
     def todos(self, formato="ogg"):
-        """{lista: os motores que aceitam o áudio, o automático primeiro} ou {lista: [], motivo}. Guardado por 5 minutos."""
+        """{lista: os motores que aceitam o áudio, o automático primeiro} ou {lista: [], motivo}. Guardado por 5 minutos; sem a
+        resposta do Home Assistant (fora: ele está reiniciando), por 30 segundos."""
         if self.simulada:
             return {"lista": [{"id": "stt.simulada", "nome": "Fala simulada (teste)", "idioma": "pt-BR", "taxa": 16000},
                               {"id": "stt.outra_simulada", "nome": "Outra fala simulada", "idioma": "pt-BR", "taxa": 16000}]}
         guardado = self.cache.get(formato)
-        if guardado and time.time() - guardado[0] < 300:
+        if guardado and time.time() - guardado[0] < (30 if guardado[1].get("fora") else 300):
             return guardado[1]
         r = self._achar(formato)
         self.cache[formato] = (time.time(), r)
@@ -74,11 +75,13 @@ class Fala:
             return {"lista": [], "motivo": "Fora do Home Assistant não há fala para texto."}
         try:
             st, corpo = self._pedir("GET", "/states")
-            estados = json.loads(corpo) if st == 200 else []
+            estados = json.loads(corpo) if st == 200 else None
+            if not isinstance(estados, list):  # um 502 do Supervisor não é um Home Assistant sem fala para texto
+                raise ValueError(f"resposta {st}")
         except (OSError, http.client.HTTPException, ValueError) as e:
             if self.log:  # 1.137.1: o erro técnico no registro; a tela diz o que fazer
                 self.log(f"Fala para texto: não consegui falar com o Home Assistant ({e}).")
-            return {"lista": [], "motivo": "Não consegui falar com o Home Assistant. Toque em Verificar de novo."}
+            return {"lista": [], "fora": True, "motivo": "Não consegui falar com o Home Assistant. Toque em Verificar de novo."}
         ents = [e for e in estados if isinstance(e, dict) and str(e.get("entity_id", "")).startswith("stt.")]
         if not ents:
             return {"lista": [], "sem_motor": True, "motivo": "O Home Assistant não tem fala para texto (Configurações › Assistentes de voz)."}
@@ -111,8 +114,9 @@ class Fala:
         """Pronta ou o motivo; com a lista para escolher, o automático (o nome do primeiro) e se a escolhida sumiu."""
         r = self.todos(formato)
         if not r.get("lista"):
-            # sem_motor: o Home Assistant responde, mas não tem fala para texto; a tela diz «Veja abaixo como ligar.»
-            return {"pronta": False, "motivo": r["motivo"], "opcoes": [], "sem_motor": bool(r.get("sem_motor"))}
+            # sem_motor: o Home Assistant responde, mas não tem fala para texto; a tela diz «Veja abaixo como ligar.» fora: ele não
+            # respondeu; a tela não mostra o Como configurar, que não ajuda
+            return {"pronta": False, "motivo": r["motivo"], "opcoes": [], "sem_motor": bool(r.get("sem_motor")), "fora": bool(r.get("fora"))}
         m = self.motor(formato, escolha)
         return {"pronta": True, "nome": m["nome"], "automatico": r["lista"][0]["nome"],
                 "opcoes": [{"id": x["id"], "nome": x["nome"]} for x in r["lista"]],
