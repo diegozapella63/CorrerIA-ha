@@ -603,6 +603,14 @@ class TestErros(Base):
             self.assertEqual((st, r.get("texto")), (200, "Achei: R$ 10,00 na Loja Exemplo."))
             self.assertEqual(diz, ["Uso da IA: não consegui guardar as contas: [Errno 28] No space left on device"])
             self.assertEqual((S.USO.resumo()["hoje"]["chamadas"], S.CUSTOS.resumo()["tipos"]), (contou, []))
+        ditas = []
+
+        def diz(*a):
+            ditas.append(str(a[0]).split(":")[0])
+        with mock.patch.object(os, "replace", side_effect=OSError(28, "No space left on device")), mock.patch.object(S, "log", diz), \
+                mock.patch.object(S.CENTRAL, "log", diz):  # nenhum arquivo do app grava
+            st, r = self.central("buscar", {"pergunta": "preço do café 500 g"})
+        self.assertEqual((st, r.get("texto"), sorted(ditas)), (200, "Achei: R$ 10,00 na Loja Exemplo.", ["Central", "Uso da IA"]))
 
     def test_sem_chave_nos_provedores(self):
         for f in (lambda: P.claude_pedir("", "GET", "/v1/models"), lambda: P.gemini_pedir("", "GET", "models")):

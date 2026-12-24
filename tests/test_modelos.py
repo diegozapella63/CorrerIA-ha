@@ -293,6 +293,31 @@ class TestPedidos(unittest.TestCase):
         self.assertEqual((e.exception.status, e.exception.uso["entrada"]), (502, 2000))
         self.assertEqual(len(self.f.pedidos("claude", "/v1/messages")), 4, "não insiste")
 
+    def test_a_resposta_que_nao_serve_ja_foi_cobrada(self):
+        """Vazia ou fora do formato: a pessoa lê o que houve, e o erro leva o que já foi gasto."""
+        estrutura = {"nome": {"selector": {"text": {}}}}
+
+        def google(*partes):
+            self.f.google.rotas["/models/gemini-helium:generateContent"] = 200, {
+                "candidates": [{"content": {"parts": list(partes)}}], "usageMetadata": {"promptTokenCount": 50, "candidatesTokenCount": 10}}
+
+        def claude(*blocos):
+            self.f.claude.rotas["/v1/messages"] = 200, {"model": "claude-opus-5-6", "stop_reason": "end_turn", "content": list(blocos),
+                                                       "usage": {"input_tokens": 50, "output_tokens": 10}}
+        for quem, resposta, funcao, formato, frase in (
+                (google, (), P.gerar_gemini, (), "O Gemini não devolveu resposta."),
+                (google, ({"text": "{nome: sem aspas}"},), P.gerar_gemini, (estrutura,), "O Gemini respondeu fora do formato pedido."),
+                (google, (), P.buscar, (), "O Gemini não devolveu resposta."),
+                (google, ({"text": "Achei a furadeira."},), P.pesquisar_gemini, (estrutura,), "O Gemini respondeu fora do formato pedido."),
+                (claude, (), P.gerar_claude, (), "O Claude não devolveu resposta."),
+                (claude, ({"type": "text", "text": "[1, 2]"},), P.gerar_claude, (estrutura,), "O Claude respondeu fora do formato pedido."),
+                (claude, (), P.buscar_claude, (), "O Claude não devolveu resposta.")):
+            quem(*resposta)
+            chave, modelo = (GEMINI, "gemini-helium") if quem is google else (CLAUDE, "claude-opus-5-6")
+            with self.subTest(funcao=funcao.__name__, formato=bool(formato)), self.assertRaises(P.ErroProvedor) as e:
+                funcao(chave, modelo, "Leia.", *formato)
+            self.assertEqual((e.exception.status, str(e.exception), e.exception.uso["entrada"], e.exception.uso["saida"]), (502, frase, 50, 10))
+
     def test_o_preco_de_cada_um(self):
         self.assertEqual(P.PRECOS_DE, "2026-12")
         for m, _ in P.GEMINI_MODELOS + P.CLAUDE_MODELOS:
@@ -422,6 +447,10 @@ class TestCasa(Casa):
         S.conferir_modelos(ao_ligar=True)
         self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-3.8-flash", "sem resposta, não troca")
         self.assertTrue(any("não consegui conferir o Gemini 3.8 Flash" in x for x in self.logs))
+        self.f.modelos_google[:] = [modelo_gemini("gemini-3.8-flash")]
+        S.renovar_modelos("gemini", True)
+        self.assertEqual((S.ler_config()["gemini_modelo"], self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")), ("gemini-3.8-flash", []),
+                         "só ele na lista: ninguém para entrar no lugar, e nada se gasta")
 
     def test_sem_internet_ao_ligar_e_com_a_chave_recusada(self):
         self.da_1_158()

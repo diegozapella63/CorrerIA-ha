@@ -1,5 +1,18 @@
 # Mudanças
 
+## 1.159.0
+
+- **Modelo da IA**: em **Configurações › Integrações**, o campo **Modelo** do **Gemini** e do **Claude** mostra sozinho os modelos novos do Google e da Anthropic, sem esperar uma versão do app. Ao escolher um, o CorrerIA faz um teste antes de trocar: se o modelo não funciona com a sua chave, continua o de antes.
+- **Modelo que sai do ar**: outro entra no lugar na hora, e a frase embaixo do campo diz qual saiu e qual entrou. Nos outros apps, não há nada para mudar.
+- **Uso da IA**: quando falta o preço de um modelo novo, o cartão diz o nome do modelo e que o custo não está somado.
+- **Outro**: em **Guardar as conversas por** e **Recolher a Conversa sozinha**, o **Outro** aceita o número que você quiser, de 1 a 3650 dias e de 1 a 120 minutos. O número só vale depois do **Salvar**.
+- **Relatório**: o **Período** virou botões, com os nomes dos outros apps. O **Outro** abre o **De** e o **Até** no calendário. O **Baixar PDF** usa as mesmas datas.
+- **Rondas**: no **Editar ronda** e na **Nova ronda**, o **Nome** fica sempre à vista. O **Por cômodo** foi para **Opções**, no fim da janela.
+- **Novo quadro**: o **Nome do quadro** é o primeiro campo.
+- **Botões de escolha**: as linhas ocupam a largura toda, também quando sobra um botão só na última.
+- **Ícones**: no celular, os botões do **Tema** e do **Agrupar por** voltaram a ter ícone. O **Adicionar e abrir outro** tem a altura dos outros botões.
+- **Campos de número**: o que você escreve no **Outro** das rondas e dos quadros não se perde mais quando a tela se atualiza.
+
 ## 1.158.0
 
 - **Mensagens não lidas**: um número em vermelho ao lado da **Conversa** diz quantas respostas você não leu, como o Resumo do dia ou a resposta que chegou com você em outra tela. Na lista, cada conversa mostra as dela. No celular, o número fica no botão **Conversas**.

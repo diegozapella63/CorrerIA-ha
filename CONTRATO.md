@@ -38,12 +38,14 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
 
 - **O arquivo** `share/correria/central.json` (gravado de uma vez, sem segredo; some quando o CorrerIA fica sem chave
   nenhuma; gravado de novo ao ligar e quando uma chave, um modelo ou a chave **Os apps podem usar estas chaves** muda):
-  `{"versao": 1, "url": "http://<host>:8099", "ip_url": "http://<ip>:8099", "embeddings": {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"}, "buscar": {"modelo": "<o modelo do Gemini ou, sem a chave dele, o do Claude>", "rota": "/api/central/buscar", "ia": ["correria.claude", "correria.gemini"]}, "gerar": {"rota": "/api/central/gerar", "pesquisar": true}, "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "claude-opus-5-5"}, {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-3.8-flash"}], "gravado_em": "<ISO 8601 com o fuso>"}`.
+  `{"versao": 1, "url": "http://<host>:8099", "ip_url": "http://<ip>:8099", "embeddings": {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"}, "buscar": {"modelo": "<o modelo do Gemini ou, sem a chave dele, o do Claude>", "rota": "/api/central/buscar", "ia": ["correria.claude", "correria.gemini"]}, "gerar": {"rota": "/api/central/gerar", "pesquisar": true}, "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "claude-opus-5-6"}, {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-helium"}], "gravado_em": "<ISO 8601 com o fuso>"}`.
   `embeddings` só com a chave do Gemini; `buscar` (1.138.0) com a chave do Gemini ou a do Claude, e o `buscar.ia` lista
   as IAs que podem buscar; `gerar` e `ia` só com os provedores que têm chave (cada um entra nas
   caixas de seleção das IAs do app, ao lado das do Home Assistant); com a chave **Os apps podem usar estas chaves**
   desligada, só `versao`, `url`, `ip_url` (e `gravado_em`). O `url` sai do nome do contêiner (`CORRERIA_URL_INTERNA`
   troca, fora do Home Assistant); o app tenta o `url` e, sem resposta, o `ip_url`.
+  O `modelo` (1.159.0) é o escolhido no CorrerIA, da lista que o Google e a Anthropic mandam: um id que nenhum app conhece
+  pode chegar a qualquer dia, e o CorrerIA troca sozinho o que sai do ar. O app só o mostra; não compara com uma lista dele.
 - **Quem chama**: todo pedido leva `Authorization: Bearer <a chave do share/<app>/correria.json do app>` e `X-App: <o id do
   app>` (um dos 7 de `apps.FAMILIA`). A chave é comparada em tempo constante. As rotas não passam pelo ingress (a porta
   8099 da rede interna); as outras rotas da tela continuam só pelo ingress.
@@ -69,7 +71,7 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
   `dados` só com `formato` json e um objeto JSON na resposta. A busca com fonte só funciona com o faturamento ligado no
   projeto do Google.
 - `POST /api/central/gerar` `{"ia": "correria.claude"|"correria.gemini", "task_name": "…", "instructions": "…", "structure"?: {…},
-  "anexos"?: [{"nome", "tipo", "base64"}]}` → `{"data", "ia", "modelo", "uso": {"entrada", "saida", "custo_usd"}}`. É o
+  "anexos"?: [{"nome", "tipo", "base64"}]}` → `{"data", "ia", "modelo", "uso": {"entrada", "saida", "custo_usd", "precos_de", "sem_preco"?}}`. É o
   mesmo pedido do `ai_task.generate_data` do Home Assistant: o app troca só o caminho. `structure` é a mesma do ai_task
   (cada campo com `selector` text, number, boolean, select com `options`, object com `fields`; `multiple` vira lista;
   `required` e `description` valem) e vira JSON Schema (Claude: `output_config.format` json_schema; Gemini:
@@ -78,7 +80,9 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
   `application/pdf` (o `base64` aceita o começo `data:…;base64,`). `"pesquisar": true` (CorrerIA 1.138.0; o `central.json`
   diz `"gerar": {"rota", "pesquisar": true}`) é a IA de pesquisar na internet: o Claude com a busca na web, o Gemini com
   a Busca do Google; o formato vai escrito no pedido e a resposta volta igual; sem anexos (400). `modelo` é o que respondeu (no Claude, pode ser o da
-  reserva automática quando o modelo escolhido recusa); `custo_usd` é a estimativa pela tabela de preços do CorrerIA.
+  reserva automática quando o modelo escolhido recusa); `custo_usd` é a estimativa pela tabela de preços do CorrerIA (a de
+  `precos_de`, ano e mês). `"sem_preco": true` (1.159.0) só vem quando um modelo que respondeu não está na tabela: os tokens
+  estão certos, e o `custo_usd` não soma o dele (0 quando foi só ele).
 - **O que nunca sai**: em todo texto que vai para o Google ou para a Anthropic, o IMEI, o número de série e o telefone
   viram `[…]` (`provedores.limpar`); no `buscar`, uma pergunta em que ainda sobra um número desses volta 400.
 - **No CorrerIA**: o **Uso da IA** conta cada pedido como «<App>: comparar pelo sentido», «<App>: busca com fonte» e
