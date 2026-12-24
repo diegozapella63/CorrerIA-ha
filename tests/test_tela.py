@@ -1908,7 +1908,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(caixas[0], caixas[1], "do mesmo tamanho, lado a lado")
         self.pg.click('.ch-sim [data-v="Sim"]')
         self.pg.wait_for_selector(".ch-msg.ia >> text=Feito!")
-        self.assertEqual(enviados, [{"texto": "Sim", "mudanca": "1a2b3c4d"}], "1.158.0: o Sim diz de qual mudança é")
+        self.assertEqual([{k: v for k, v in q.items() if k != "pedido"} for q in enviados], [{"texto": "Sim", "mudanca": "1a2b3c4d"}], "1.158.0: o Sim diz de qual mudança é")
         self.assertEqual(self.pg.locator(".ch-sim").count(), 0, "respondido: sem os botões")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
@@ -2514,7 +2514,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.wait_for_function("document.querySelector('#ch-passo') && document.querySelector('#ch-passo').textContent === 'Consultando o GerencIA…'")
         presas[0].fulfill(status=200, content_type="application/json", body=_json.dumps({"mensagens": msgs[:1] + [{"papel": "ia", "texto": "Vou fazer isto:\n- Apagar a Feira", "em": agora, "confirmar": True}], "conversa": "c1"}))
         self.pg.wait_for_selector(".ch-sim")
-        self.assertEqual(pedidos, [{"texto": "Desfazer", "desfazer": True}])
+        self.assertEqual([{k: v for k, v in q.items() if k != "pedido"} for q in pedidos], [{"texto": "Desfazer", "desfazer": True}])
         self.assertEqual(self.pg.locator(".ch-desfazer").count(), 0)
         # um Feito de mais de 10 minutos atrás não tem o Desfazer
         msgs[1]["em"] = "2026-01-01T10:00:00"
@@ -2631,7 +2631,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(caixas[0], caixas[1], "lado a lado, do mesmo tamanho")
         self.pg.locator(".ch-outros .btn").first.click()
         self.pg.wait_for_function("!document.querySelector('.ch-outros')")
-        self.assertEqual(pedidos, [{"texto": "É para o InventarIA.", "para": "inventario"}])
+        self.assertEqual([{k: v for k, v in q.items() if k != "pedido"} for q in pedidos], [{"texto": "É para o InventarIA.", "para": "inventario"}])
 
     def test_ronda_da_casa(self):
         """1.18.0: o botão Rondas no alto da Conversa abre a escolha (a ronda e os cômodos do InventarIA); o cômodo começa a

@@ -62,6 +62,7 @@ import provedores
 import modelos
 import direto
 import pessoas_cor
+import uma_vez
 
 def cor_ok(cor) -> dict:
     """1.151.0 (o dono, com o print da Nota fiscal do InventarIA: "as categorias (e acho que até os bancos tem cores)
@@ -3990,6 +3991,22 @@ def _mudanca():
     return {"mudanca": CANAL.mudanca} if getattr(CANAL, "mudanca", None) else {}
 
 
+# 1.160.2 (a revisão final): com a resposta perdida no caminho (o celular bloqueou com a IA pensando, a rede trocou, o túnel cortou a
+# espera), a tela manda de novo com o mesmo número: a mensagem não entra em dobro nem vai duas vezes à IA, e a ronda não pula etapa
+TELA_UMA_VEZ = uma_vez.UmaVez()
+
+
+def conversar_uma_vez(corpo, pessoa, chave):
+    return TELA_UMA_VEZ.fazer(("conversa", chave), corpo.get("pedido"), lambda: conversar(corpo, pessoa, chave),
+                              lambda: {"mensagens": conversa_tela(chave)[-MAX_TELA:], "conversa": conversa_aberta(chave)})
+
+
+def ronda_uma_vez(corpo, pessoa, chave):
+    return TELA_UMA_VEZ.fazer(("ronda", chave), corpo.get("pedido"), lambda: ronda_passo(corpo, pessoa, chave),
+                              lambda: {"mensagens": conversa_tela(chave)[-MAX_TELA:], "conversa": conversa_aberta(chave),
+                                       "ronda": rondas_estado(chave)})
+
+
 def conversar(corpo, pessoa, chave):
     try:
         return _conversar(corpo, pessoa, chave)
@@ -6442,7 +6459,7 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, estado())
             if p == "/api/conversa":
                 pessoa, chave = pessoa_da_tela(self.headers)
-                return self.enviar(200, dict(conversar(c, pessoa, chave), ronda=rondas_estado(chave)))
+                return self.enviar(200, dict(conversar_uma_vez(c, pessoa, chave), ronda=rondas_estado(chave)))
             if p == "/api/dados/entendi":  # 1.158.0: o aviso de que os dados voltaram a uma versão sai, para a casa toda
                 esquecer_volta()
                 return self.enviar(200, estado())
@@ -6482,7 +6499,7 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, testar_aviso_ronda(self.headers.get("X-Remote-User-Id") or ""))
             if p == "/api/ronda":  # 1.18.0: começar, próxima etapa, voltar ou sair
                 pessoa, chave = pessoa_da_tela(self.headers)
-                return self.enviar(200, ronda_passo(c, pessoa, chave))
+                return self.enviar(200, ronda_uma_vez(c, pessoa, chave))
             if p in ("/api/conversa/limpar", "/api/conversa/nova", "/api/conversa/abrir", "/api/conversa/apagar-todas"):
                 RONDAS_ATIVAS.pop(pessoa_da_tela(self.headers)[1], None)  # 1.18.0: a ronda é da conversa em que começou
             if p == "/api/conversa/limpar":  # apaga a conversa aberta (o botão antigo; hoje a lista tem o Apagar de cada uma)

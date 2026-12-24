@@ -3154,7 +3154,7 @@
     render();
     let pedido;
     try {
-      const r = await api.post('conversa', { texto });
+      const r = await chMandar('conversa', { texto });
       if (c.troca === troca) {
         c.msgs = r.mensagens || [];
         c.conversa = r.conversa || null;
@@ -4293,7 +4293,7 @@
     const troca = c.troca;
     render();
     try {
-      const r = await api.post('ronda', { acao: corpo.acao, ronda: corpo.ronda, onde: corpo.onde });
+      const r = await chMandar('ronda', { acao: corpo.acao, ronda: corpo.ronda, onde: corpo.onde });
       if (c.troca === troca) {
         c.msgs = r.mensagens || [];
         c.conversa = r.conversa || null;
@@ -4449,6 +4449,29 @@
   // conversa em que a pergunta foi feita, e a tela não a desenha por cima da que está aberta agora
   function trocou() { S.ch.troca = (S.ch.troca || 0) + 1; }
 
+  /* 1.160.2 (a revisão final): a resposta que se perde no caminho (o celular bloqueou com a IA pensando, a rede trocou, o túnel cortou
+     a espera): o servidor já fez o que foi pedido e guardou. A tela manda de novo, com o mesmo número, e ele faz uma vez só (o
+     uma_vez.py): a mensagem não entra em dobro, e a ronda não pula etapa. Se nem assim vier, o texto volta para o campo, e o Enviar
+     leva o mesmo número. Trocou de conversa no meio: não manda mais (iria para a conversa nova) */
+  const CH_ESPERAS = [600, 1800, 4000];
+  let chPerdida = null;  // {oQue, pedido}: o que ficou sem resposta
+  async function chMandar(rota, corpo) {
+    const c = S.ch, troca = c.troca;
+    const oQue = JSON.stringify([rota, c.conversa, corpo], (k, v) => (typeof v === 'string' && v.length > 4000 ? v.length + v.slice(-80) : v));  // um arquivo, pelo tamanho e o fim
+    const pedido = chPerdida && chPerdida.oQue === oQue ? chPerdida.pedido : Date.now().toString(36) + Math.random().toString(36).slice(2);
+    for (let i = 0; ; i++) {
+      try {
+        const r = await api.post(rota, { ...corpo, pedido });
+        chPerdida = null;
+        return r;
+      } catch (err) {
+        chPerdida = err.caiu ? { oQue, pedido } : null;
+        if (!err.caiu || err.message === SEM_SESSAO || i >= CH_ESPERAS.length || c.troca !== troca) throw err;
+        await new Promise(foi => setTimeout(foi, CH_ESPERAS[i]));
+      }
+    }
+  }
+
   async function enviarConversa(texto, para, desfazer) {
     const c = S.ch;
     texto = String(texto == null ? c.texto : texto).trim();
@@ -4471,7 +4494,7 @@
     try {
       seguirPasso(true);
       // 1.99.0: as fotos vão todas juntas (até 6); uma só continua como antes
-      const r = await api.post('conversa', { texto, ...(anexos.length === 1 ? { anexo: anexos[0] } : anexos.length ? { anexos } : {}), ...(para ? { para } : {}), ...(desfazer ? { desfazer: true } : {}), ...(mudanca ? { mudanca } : {}) });
+      const r = await chMandar('conversa', { texto, ...(anexos.length === 1 ? { anexo: anexos[0] } : anexos.length ? { anexos } : {}), ...(para ? { para } : {}), ...(desfazer ? { desfazer: true } : {}), ...(mudanca ? { mudanca } : {}) });
       if (r.aviso) toast(r.aviso);
       if (c.troca === troca) {
         c.msgs = r.mensagens || [];

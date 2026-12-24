@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.160.2
+
+- **Conversa**: se a conexão cai enquanto a IA pensa, como ao bloquear o celular, a resposta aparece quando ela volta. Antes, a mensagem voltava para o campo, e mandar de novo a punha em dobro. Numa ronda, o **Próxima** não pula etapa.
+- **Quadros em cartões**, no celular: o nome aparece inteiro e o número fica embaixo dele, com a letra maior. **Entrou no mês** saía cortado, e **R$ 14.759,50** ficava miúdo.
+- **Listas**: o nome comprido de uma tarefa, de uma pessoa, de um aparelho ou de um app aparece inteiro, em mais de uma linha.
+
 ## 1.160.1
 
 - **Nova ronda**: se a conexão cai na hora de salvar e você toca em **Salvar** de novo, a ronda entra uma vez só. Antes, podia aparecer em dobro.

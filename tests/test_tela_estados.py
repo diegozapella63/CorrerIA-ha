@@ -991,6 +991,69 @@ class Medidas(Base):
         self.assertEqual(self.texto("#youtube .yt-cota-r"), "Acabou")
 
 
+class NomesInteiros(Base):
+    """1.160.2 (o dono: "os nomes principais de algo nunca podem ser retraidos… revisar em todos os APPS"): o nome de cada linha
+    sai inteiro, em até duas linhas, no celular de 390 e no de 320 px, também com a letra um pouco mais larga (a do iPhone)."""
+    TAREFA, PESSOA, APARELHO = "Revisão do ar-condicionado da sala de estar", "Maria Aparecida dos Santos Oliveira", "Ar-condicionado do quarto das visitas"
+    CASA = {"graficos": [
+        {"id": "saude_da_casa", "titulo": "Saúde da casa", "frase": "Quase tudo em dia.", "nota": 80, "sinal": "atencao", "apps": [{"nome": "InventarIA", "total": 5, "ruins": 1}], "linhas": []},
+        {"id": "carga_por_pessoa", "titulo": "Carga por pessoa", "frase": "Bem dividida.", "pessoas": [
+            {"nome": PESSOA, "numeros": [{"id": "feitas_30_dias", "valor": 12}], "texto": "12 feitas em 30 dias"}]},
+        {"id": "orcamento_realizado", "titulo": "Orçamento × realizado", "frase": "Passou do combinado.", "linhas": [
+            {"titulo": "Manutenção da casa e do jardim", "realizado": 1300, "orcamento": 950, "texto_realizado": "R$ 1.300", "texto_orcamento": "R$ 950", "acima": True}]}]}
+    DINHEIRO = [("Saldo nas contas", "R$ 14.759,50", "dinheiro"), ("Entrou no mês", "R$ 8.000,00", "entrada"), ("Saiu no mês", "R$ 4.759,50", "saida"), ("Gastos previstos no mês", "R$ 6.300,00", "dinheiro")]
+    AGORA = {"em": AGORA, "em_dia": [], "apps": [{"app": "cronologia", "nome": "CronologIA", "abrir": "/app/abc_cronologia", "total": 1, "linhas": [{"texto": TAREFA, "detalhe": "amanhã às 08:30", "tipo": "conta"}]}],
+             "paginas": [{"id": "portas", "titulo": "Portas e janelas", "linhas": [{"nome": "Janela grande da área de serviço", "valor": "fechada"}]},
+                         {"id": "dinheiro", "titulo": "Dinheiro do mês", "estilo": "cartoes", "colunas": 2, "ic": "dinheiro", "linhas": [{"nome": n, "valor": v, "cartao": {"ic": i}} for n, v, i in DINHEIRO]},
+                         {"id": "energia", "titulo": "Energia agora", "energia": {"total": 3000}, "linhas": [
+                             {"nome": "Agora", "valor": "3 kW", "destaque": True, "n": 3000}, {"nome": APARELHO, "valor": "1,50 kW", "n": 1500}, {"nome": "Geladeira", "valor": "200 W", "n": 200}]}]}
+    CORTADOS = """s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2))
+      .map(e => `${e.className || e.tagName}: ${e.textContent.trim()}`)"""
+
+    def larguras(self, sel, quantos):
+        """Nada cortado e nada passando da tela a 390, 360 e 320 px, com a letra de costume e com a mais larga."""
+        self.pg.wait_for_selector(sel.split(",")[0])
+        self.assertGreaterEqual(self.pg.locator(sel).count(), quantos, sel)
+        for larga in (False, True):
+            if larga:
+                self.pg.add_style_tag(content="* { letter-spacing: .3px !important }")
+            for w in (390, 360, 320):
+                with self.subTest(largura=w, larga=larga):
+                    self.pg.set_viewport_size({"width": w, "height": 800})
+                    self.pg.wait_for_timeout(120)
+                    self.assertEqual(self.pg.evaluate(self.CORTADOS, sel), [])
+                    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "nada sai da tela")
+
+    def test_nos_graficos_e_nos_quadros(self):
+        self.publicar_app()
+        self.abrir(antes=lambda pg: (self.responder("**/api/agora*", self.AGORA, pg), self.responder("**/api/casa/graficos*", self.CASA, pg)))
+        Graficos.graficos(self)
+        self.pg.wait_for_selector("#cg-carga_por_pessoa .cg-pn")
+        self.larguras("#ag-apps .ag-t, dl.ag-qd dt, ul.en-leg .en-n, .cg-an, .cg-pn, .cg-on, .qd-c-n, .qd-c-g", 13)
+        # dois cartões por linha no celular: o número embaixo do nome, na largura toda, com a letra que se lê
+        self.pg.set_viewport_size({"width": 390, "height": 800})
+        letra = self.pg.evaluate("() => [...document.querySelectorAll('.qd-c-g')].map(e => Math.round(parseFloat(getComputedStyle(e).fontSize)))")
+        self.assertTrue(len(letra) == 4 and min(letra) >= 20, f"{letra}: ao lado do ícone, o número de cinco casas ficava com 12 px")
+        # um cartão por linha: o respiro de baixo igual ao de cima (sobravam 18 px)
+        self.pg.set_viewport_size({"width": 360, "height": 800})
+        sobra = self.pg.evaluate("""() => [...document.querySelectorAll('.qd-card')].map(c => { const r = c.getBoundingClientRect(), f = [...c.children].map(e => e.getBoundingClientRect());
+          return Math.round(r.bottom - Math.max(...f.map(q => q.bottom)) - (Math.min(...f.map(q => q.top)) - r.top)); })""")
+        self.assertTrue(all(abs(n) <= 1 for n in sobra), f"{sobra}")
+
+    def test_nas_configuracoes(self):
+        self.publicar_app()
+
+        def casa(e):
+            e["config"]["whatsapp"] = True
+            e["pessoas"] = [{"id": "person.maria", "nome": self.PESSOA, "numero": "5511900000000"}]
+            e["mcp"].update(ligado=True, url="https://casa-exemplo.duckdns.org/mcp", conexoes=[{"id": "1", "nome": "Assistente de Programação do Trabalho", "pessoa": "Ana", "usado": AGORA}])
+        self.abrir(antes=lambda pg: self.trocar("**/api/estado", casa, pg))
+        self.aba("whatsapp")
+        self.larguras("#pessoas .pessoa b", 1)
+        self.pg.click('.abas [data-v="mcp"]')
+        self.larguras("#mcp .conexao-t b", 1)
+
+
 class Falhas(Base):
     def test_cada_pedido_que_falha_avisa(self):
         """Cada leitura que falha diz o porquê e a tela continua: a conversa, a lista das conversas, os Dados, a Memória da IA,
@@ -1838,6 +1901,7 @@ class Conversa(Base):
         self.pg.fill("#ch-txt", "")
         self.pg.click('.ch-outros [data-a="ch-para"]')
         self.pg.wait_for_selector("text=Mandei para o InventarIA.")
+        self.assertTrue(respostas[-1].pop("pedido"), "1.160.2: com o número, a resposta que se perde no caminho não dobra a mensagem")
         self.assertEqual(respostas[-1], {"texto": "É para o InventarIA.", "para": "inventario"})
         self.pg.click('[data-a="ronda-proxima"]')
         self.pg.wait_for_selector('[data-a="ronda-proxima"]:has-text("Concluir")')
@@ -1914,6 +1978,7 @@ class Rondas(Base):
         self.pg.fill("#ch-ronda-onde", "Varanda")
         self.pg.click('[data-a="ronda-ir"][data-v="livre"]')
         self.pg.wait_for_selector("text=Começou.")
+        self.assertTrue(comecou[-1].pop("pedido"), "1.160.2: com o número, a ronda não pula etapa")
         self.assertEqual(comecou[-1], {"acao": "iniciar", "ronda": "livre", "onde": "Varanda"})
         self.ve(".ch-ronda", "Concluir")
 
@@ -2615,6 +2680,39 @@ class NaoLidas(Base):
         self.pg.wait_for_selector(".ch-msg.ia")
         self.sem_numero(".n-atras")
         self.leu()
+
+    def test_a_resposta_que_se_perde_no_caminho(self):
+        """1.160.2: o celular bloqueou com a IA pensando: a mensagem voltava para o campo como se não tivesse ido, e mandar de novo a
+        punha em dobro. A tela manda de novo sozinha, com o mesmo número, e o servidor responde uma vez só."""
+        self.publicar_app()
+        foram, perde = [], [1]
+
+        def caminho(r):
+            if r.request.method != "POST":
+                return r.continue_()
+            foram.append(r.request.post_data_json["pedido"])
+            if perde[0] > 0:  # o servidor fez, e a resposta não chegou
+                perde[0] -= 1
+                r.fetch()
+                return r.abort()
+            r.continue_()
+        self.abrir(antes=lambda pg: pg.route("**/api/conversa", caminho))
+        self.pg.fill("#ch-txt", "Quanto gastei?")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_selector(".ch-msg.ia .ch-bolha:not(.ch-pensando)")
+        self.assertEqual((len(foram), len(set(foram))), (2, 1), "o mesmo número nas duas")
+        self.assertEqual((self.pg.input_value("#ch-txt"), self.pg.locator(".ch-msg.eu").count()), ("", 1))
+        self.assertFalse(self.pg.locator("#toast.on").count(), "sem aviso nenhum: a resposta veio")
+        # nenhuma volta: o texto fica no campo, com o aviso, e o Enviar leva o mesmo número; a mensagem não entra em dobro
+        foram.clear()
+        perde[0] = 4
+        self.pg.fill("#ch-txt", "E ontem?")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_function("document.querySelector('#ch-txt').value === 'E ontem?'", timeout=20000)
+        self.pg.wait_for_selector("#toast.on >> text=Sem conexão com o Home Assistant.")
+        self.pg.click('[data-a="ch-enviar"]')
+        self.pg.wait_for_function("document.querySelectorAll('.ch-msg.ia').length === 2 && document.querySelector('#ch-txt').value === ''")
+        self.assertEqual((len(foram), len(set(foram)), self.pg.locator(".ch-msg.eu").count()), (5, 1, 2))
 
     def test_a_resposta_que_a_pessoa_viu_chegar_ja_esta_lida(self):
         """Perguntou, a resposta apareceu e ela saiu na hora: sem esperar o instante das outras, nenhum número."""

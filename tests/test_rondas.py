@@ -549,6 +549,31 @@ class TestLinksEMais(Base):
         self.assertEqual([rondas.vazio(rid, e["id"], n) for n in (0, 4)], [f"Nada encontrado no {e['nome_app']}.", f"4 resultados no {e['nome_app']}."])
 
 
+class TestRespostaPerdida(Base):
+    """1.160.2: o celular bloqueou com a IA pensando, e a resposta não chegou: a tela manda de novo, com o mesmo número."""
+
+    def test_a_ronda_nao_pula_etapa(self):
+        self.casa()
+        with mock.patch.object(S, "responder_ia", return_value=("TOTAL: 5\nVocê tem 5 tarefas.", ["ResolvIA"], False)):
+            st, um = self.j("/api/ronda", {"acao": "iniciar", "ronda": "casa", "onde": "Sala", "pedido": "n1"})
+            self.assertEqual(st, 200, um)
+            r = self.j("/api/ronda", {"acao": "proxima", "pedido": "n2"})[1]
+            de_novo = self.j("/api/ronda", {"acao": "proxima", "pedido": "n2"})[1]
+            outra = self.j("/api/ronda", {"acao": "proxima", "pedido": "n3"})[1]
+        n = lambda x: x["ronda"]["ativa"]["n"]
+        self.assertEqual((n(de_novo), len(de_novo["mensagens"]), de_novo["conversa"]), (n(r), len(r["mensagens"]), r["conversa"]))
+        self.assertGreater(len(outra["mensagens"]), len(r["mensagens"]), "outro número é outra etapa")
+
+    def test_a_mensagem_entra_uma_vez_so(self):
+        self.casa()
+        with mock.patch.object(S, "responder_ia", return_value=("Anotado.", ["ResolvIA"], False)) as ia:
+            r = self.j("/api/conversa", {"texto": "põe leite na lista", "pedido": "n1"})[1]
+            de_novo = self.j("/api/conversa", {"texto": "põe leite na lista", "pedido": "n1"})[1]
+        self.assertEqual(ia.call_count, 1)
+        self.assertEqual([m["texto"] for m in de_novo["mensagens"]], ["põe leite na lista", "Anotado."])
+        self.assertEqual((de_novo["mensagens"], de_novo["conversa"]), (r["mensagens"], r["conversa"]))
+
+
 class TestArquivoNaRonda(Base):
     """1.23.0 (o dono: mandou a foto de um consumível no meio da ronda e respondeu o GerencIA, "zero sentido"): no meio de uma
     ronda o arquivo é da etapa: a ferramenta do app da etapa que o recebe, ou a resposta de que ali não dá. Nunca outro app."""
