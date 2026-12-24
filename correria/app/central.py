@@ -13,6 +13,7 @@ app>. 401: a chave não confere; 403: a chave «Os apps podem usar estas chaves�
 dia (gerar, buscar) ou do minuto (embeddings) de cada app; 503 {erro}: sem a chave ou o provedor fora; 502 {erro}: o
 provedor recusou ou respondeu fora do formato; 400 {erro}: o pedido. O contrato inteiro está no CONTRATO.md («Central do
 CorrerIA (v1)»). Só biblioteca padrão."""
+import contextlib
 import hmac
 import json
 import math
@@ -48,10 +49,15 @@ def limites(v):
 def _gravar_json(arq, d, modo=0o600):
     os.makedirs(os.path.dirname(arq), exist_ok=True)
     tmp = f"{arq}.{os.getpid()}.{threading.get_ident()}.tmp"
-    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, modo), "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False)
-    os.chmod(tmp, modo)
-    os.replace(tmp, arq)
+    try:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, modo), "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.chmod(tmp, modo)
+        os.replace(tmp, arq)
+    except BaseException:
+        with contextlib.suppress(OSError):  # 1.159.0: a que falha não deixa o temporário na pasta
+            os.remove(tmp)
+        raise
 
 
 def _ler_json(arq):

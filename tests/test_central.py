@@ -4,6 +4,7 @@ erros e o que nunca sai (IMEI, série, telefone). Sem rede: um Google e uma Anth
 import json
 import os
 import shutil
+import tempfile
 import threading
 import time
 import unittest
@@ -255,6 +256,19 @@ class TestArquivo(Base):
         with mock.patch.object(C, "_gravar_json", side_effect=OSError("cheio")), mock.patch.object(S.CENTRAL, "log") as log:
             self.assertIsNone(S.publicar_central())
             log.assert_called()
+
+
+class TestGravar(unittest.TestCase):
+    def test_a_gravacao_que_falha_nao_deixa_o_temporario(self):
+        """1.159.0: com o disco cheio (ou o arquivo preso), o .tmp ficava na pasta dos dados."""
+        pasta = tempfile.mkdtemp()
+        self.addCleanup(apagar_pasta, pasta)
+        arq = os.path.join(pasta, "central.json")
+        C._gravar_json(arq, {"a": 1})
+        with mock.patch.object(C.os, "replace", side_effect=OSError("cheio")), self.assertRaises(OSError):
+            C._gravar_json(arq, {"a": 2})
+        self.assertEqual(os.listdir(pasta), ["central.json"])
+        self.assertEqual(C._ler_json(arq), {"a": 1}, "o de antes continua")
 
 
 class TestChaves(Base):

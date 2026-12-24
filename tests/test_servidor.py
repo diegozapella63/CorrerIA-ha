@@ -2734,7 +2734,8 @@ class TestGravarJuntos(Base):
         with open(S.CONFIG_ARQ, encoding="utf-8") as f:
             self.assertEqual(set(json.load(f)), {"n", "i"})
         pasta = os.path.dirname(S.CONFIG_ARQ)
-        self.assertEqual([x for x in os.listdir(pasta) if x.endswith(".tmp")], [], "nenhum temporário sobra")
+        nome = os.path.basename(S.CONFIG_ARQ)  # só os dele: um fio de outro teste pode estar gravando outro arquivo agora
+        self.assertEqual([x for x in os.listdir(pasta) if x.startswith(nome) and x.endswith(".tmp")], [], "nenhum temporário sobra")
 
 
 
