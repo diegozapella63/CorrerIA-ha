@@ -100,7 +100,8 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   fim o último de cada coluna estica até o mais comprido (o dono: "sempre respeitando quem é maior para deixar mais
   harmonioso"), com o conteúdo ancorado em cima: só a borda cresce (o dono, antes "para que entre as linhas os botões fiquem
   alinhados", depois: "não deve ficar ancorado embaixo, deve ficar anchorado em cima, só aumentando a borda mesmo"); um
-  fechado fica só com o título; um cartão sozinho (a busca que deixou um) usa a largura toda. As rondas e os cartões de cada aba das **Configurações** (o
+  fechado fica só com o título; um cartão sozinho (a busca que deixou um) usa a largura toda. As rondas, os **Gráficos** do
+  GerencIA (o dono: "cards desalinahdos, considerar igual dos outors apps") e os cartões de cada aba das **Configurações** (o
   dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config.") ficam em linhas de dois, na ordem de
   sempre (o dono: "deixar os cards sempre alinhados igual fizemos no ronda lá e no agora onde os cards nunca ficam
   desalinhados entre si um do lado do outro, eles sempre 'encerram' junto seus cards"): os dois de uma linha começam e
@@ -503,7 +504,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   campos, o Tema, o Agrupar por, uma barra de duas ou três opções) é feita de botões com a borda, do mesmo tamanho, lado
   a lado; a marcada fica cheia na cor do app. Nunca a barra cinza com a escolhida em branco (essa é só das **Abas**). A grade estica até a borda do
   campo, sem vão no fim da linha (o dono: "deveriam ter as larguras padrões dos outros apps para ocupar a largura da
-  tela"). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
+  tela"; "botões devem ocupar a largura inteira da tela."): a última escolha, quando sobra sozinha numa linha, ocupa a linha
+  toda. As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
   participa… não fica com os botões na largura grande da tela?"); no computador, numa linha só quando cabem (veja
   **Numa linha quando cabem**).
 - **O Outro em toda escolha de tempo** (o dono, com O placar fecha e o Avisar de novo se não tomar do CronologIA: "todos
