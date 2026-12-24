@@ -160,6 +160,7 @@
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
   const S = { e: null, salvando: false, form: {}, tela: '', busca: {}, aba: guardada('correria-aba') || 'apps', tema: guardada('correria-tema') || 'auto', usoPor: guardada('correria-uso-por') || 'linha',
     rel: { periodo: '30d', ronda: '', dados: null, lendo: false },  // o Mostrar histórico: relHist()
+    chTesta: {},  // 1.159.0: {gemini, claude}: o modelo que está respondendo ao teste
     ch: { msgs: null, texto: '', anexos: [], enviando: false, pessoa: '', ola: '', conversa: null, lista: undefined, fala: '', novas: {} } };
   /* 1.8.0: no computador (1000 px ou mais, fora da Tela cheia), a barra lateral da família (como no GerencIA, no
      CronologIA e no ResolvIA), em todas as telas: o app, Conversa e Mais, as conversas e a versão (pintarLado) */
@@ -619,21 +620,26 @@
   };
   function cardChave(e, prov) {
     const C = (e.central || {})[prov] || {}, X = CH[prov], M = C.modelos || [];
-    const ops = M.map(m => `<option value="${esc(m.id)}"${m.id === C.modelo ? ' selected' : ''}>${esc(soModelo(m))}</option>`).join('');
+    // 1.159.0 (o dono, a este campo: «já não tem modelos novos aqui?»; «não tem como ser dinamico? pq tipo em cada troca de agente
+    // vamos ter que codar aqui?»): as opções são as que o Google e a Anthropic servem hoje. O escolhido só fica depois de
+    // responder a um teste (o campo espera), e o app diz quando o de antes saiu do ar e qual entrou no lugar
+    const testa = S.chTesta[prov];
+    const ops = M.map(m => `<option value="${esc(m.id)}"${m.id === (testa || C.modelo) ? ' selected' : ''}>${esc(soModelo(m))}</option>`).join('');
+    const dica = testa ? `Testando o ${(M.find(m => m.id === testa) || { nome: testa }).nome}…` : C.saiu ? `O ${C.saiu.de} saiu do ar, e o ${C.saiu.para} entrou no lugar.` : '';
     return `<section class="card" id="ch-${prov}">${cab(X.ic, X.nome)}<p class="lead">${X.lead}</p>
       ${C.chave ? `<div class="status">Chave ${esc(C.chave)} · funcionando</div>` : ''}
       <div class="campo">${rotulo('f-ch-' + prov, 'key', 'Chave da API')}
         <input id="f-ch-${prov}" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="${C.chave ? esc(C.chave) + ' · cole outra para trocar' : 'Cole aqui'}"></div>
-      ${C.chave && M.length ? `<div class="campo">${rotulo('f-ch-' + prov + '-modelo', X.ic, 'Modelo')}<select id="f-ch-${prov}-modelo" class="inp" data-ch-modelo="${prov}" aria-label="Modelo do ${X.nome}">${ops}</select></div>` : ''}
+      ${C.chave && M.length ? `<div class="campo">${rotulo('f-ch-' + prov + '-modelo', X.ic, 'Modelo')}<select id="f-ch-${prov}-modelo" class="inp" data-ch-modelo="${prov}" aria-label="Modelo do ${X.nome}"${testa ? ' disabled' : ''}>${ops}</select>${dica ? `<span class="dica">${esc(dica)}</span>` : ''}</div>` : ''}
       ${C.chave ? `<details class="uso-ult ch-como" data-v="${prov}"${(S.chComo || {})[prov] ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('key', 'ic-s')}Como criar outra chave</summary>${X.passos()}</details>` : X.passos()}
       ${X.nota ? `<p class="uso-nota">${X.nota}</p>` : ''}
       <div class="dados-acoes${C.chave ? ' dois' : ''}">${C.chave ? `<button class="btn perigo" data-a="ch-apagar" data-v="${prov}">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="ch-salvar" data-v="${prov}">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
   const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'reconhecer o mesmo produto' };
-  // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara, como no Gemini, no lugar do preço por milhão de tokens.
-  // 1.158.0: sem o nome da IA (o do cartão) nem o «(padrão)» (é o primeiro): inteiro, a caixa do celular cortava a comparação
-  const CLAUDE_COMPARA = { 'claude-opus-5-5': 'o mais capaz', 'claude-haiku-5-5': 'o mais barato' };
-  const soModelo = m => [m.nome.replace(/^(Claude|Gemini) /, '').replace(/ \((.+)\)$/, ' · $1'), CLAUDE_COMPARA[m.id]].filter(Boolean).join(' · ');
+  // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara («o mais capaz», «o mais barato») no lugar do preço por
+  // milhão de tokens; 1.159.0: ela vem do servidor. 1.158.0: sem o nome da IA (o do cartão): inteiro, a caixa do celular
+  // cortava a comparação
+  const soModelo = m => [m.nome.replace(/^(Claude|Gemini) /, ''), m.compara].filter(Boolean).join(' · ');
   const resta = n => (n > 0 ? `${n === 1 ? 'Resta' : 'Restam'} ${n}` : 'Acabou');
   // 1.146.0: faixa colorida de uso/cota (mesmo visual do YouTube: verde < 70%, amarelo 70–89%, vermelho >= 90% ou cheio)
   function faixaCota(rotulo, usado, limite, unidade, extra, tomForcado) {
@@ -1627,6 +1633,7 @@
     'conversa:gemini': 'Conversa por chat (Gemini API)', 'whatsapp:gemini': 'Responder no WhatsApp (Gemini API)',  // 1.133.0
     'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'pesquisa:claude': 'Pesquisa na internet (Claude API)',
     arquivo: 'Ler fotos e PDFs', 'arquivo:claude': 'Ler fotos e PDFs (Claude API)', 'arquivo:gemini': 'Ler fotos e PDFs (Gemini API)',  // 1.142.0
+    'teste:claude': 'Testar o modelo escolhido (Claude API)', 'teste:gemini': 'Testar o modelo escolhido (Gemini API)',  // 1.159.0
     'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Entender de qual app é cada pergunta (Gemini API)' };
   // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
@@ -1648,7 +1655,7 @@
   // app e tipo (uma linha cada, como antes), só por app (quem gasta), por IA ou só pelo tipo (o que gasta)
   const AGRUPAR_USO = [['linha', 'App e tipo', 'list-checks'], ['app', 'App', 'package'], ['ia', 'IA', 'sparkles'], ['tipo', 'Tipo', 'tag']];
   const TIPO_GRUPO = { conversa: 'Conversa por chat', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
-    arquivo: 'Ler fotos e PDFs', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', direta: 'Pedidos antigos sem descrição' };
+    arquivo: 'Ler fotos e PDFs', teste: 'Testar o modelo escolhido', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', direta: 'Pedidos antigos sem descrição' };
   const maiuscula = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
   function grupoUso(k, por, ia) {
     const s = String(k || ''), m = /^(sentido|busca|direta):([a-z0-9]+)(?::(?:claude|gemini))?(?::(.+))?$/.exec(s);
@@ -1683,9 +1690,11 @@
       x.buscas += t.buscas || 0;
     }
     const linhas = Object.values(grupos).sort((a, b) => b.usd - a.usd);
+    // 1.159.0: um modelo novo pode chegar antes de o app saber quanto ele custa: os tokens contam, e o custo diz o que falta
+    const sp = c.sem_preco || [], falta = sp.length ? `<p class="uso-nota">Sem preço na tabela: ${esc(sp.length > 1 ? `${sp.slice(0, -1).join(', ')} e ${sp[sp.length - 1]}` : sp[0])}. O custo ${sp.length > 1 ? 'deles' : 'dele'} não está somado.</p>` : '';
     // 1.152.0 (o dono: "renomear para Custo do mês do ...")
     return `<div class="como">${tituloLinha('wallet', 'Custo do mês do Claude API e do Gemini API')}</div>
-      <div class="uso-ts">${tile('Hoje', c.hoje)}${tile('7 dias', c.semana)}${tile('Este mês', c.mes)}</div>
+      <div class="uso-ts">${tile('Hoje', c.hoje)}${tile('7 dias', c.semana)}${tile('Este mês', c.mes)}</div>${falta}
       <div class="alto-card uso-agrupar"><div class="agrupar${agF ? ' fechado' : ''}"><button class="agrupar-l" id="uso-por-l" data-a="uso-por-dobra" aria-expanded="${!agF}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${agF ? `<span class="agrupar-val">· ${AGRUPAR_USO.find(([k]) => k === por)[1]}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
       <div class="chips-tempo quatro uso-por" role="radiogroup" aria-labelledby="uso-por-l"${agF ? ' hidden' : ''}>${AGRUPAR_USO.map(([k, n, i]) => `<button role="radio" aria-checked="${por === k}" class="chip${por === k ? ' on' : ''}" data-a="uso-por" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div></div>
       <ul class="uso-custo" aria-label="Custo neste mês">${linhas.map(t => `<li><b>${esc(t.nome)}</b><span class="v">${usd(t.usd)}</span><span class="t">${mil(t.tokens)} tokens${pedidos(t)}${t.buscas ? ` · ${t.buscas} ${t.buscas === 1 ? 'busca' : 'buscas'}` : ''}</span></li>`).join('')}</ul>`;
@@ -5354,9 +5363,15 @@
       await acao('config', { fala: el.value }, 'Fala para texto: ' + (x ? x.nome : 'automático'));
       return;
     }
-    if (el.matches('[data-ch-modelo]')) {  // 1.131.0: o modelo do Gemini ou do Claude
+    if (el.matches('[data-ch-modelo]')) {  // 1.131.0: o modelo do Gemini ou do Claude; 1.159.0: depois de responder a um teste
       const prov = el.dataset.chModelo, x = (((S.e.central || {})[prov] || {}).modelos || []).find(o => o.id === el.value);
-      await acao('config', { [prov + '_modelo']: el.value }, 'Modelo: ' + (x ? x.nome : el.value));
+      S.chTesta[prov] = el.value;
+      render();
+      await acao('central/modelo', { provedor: prov, modelo: el.value }, 'Modelo: ' + (x ? x.nome : el.value));
+      delete S.chTesta[prov];
+      render();  // sem resposta, o campo volta para o de antes
+      const campo = $(`#f-ch-${prov}-modelo`);
+      if (campo && document.activeElement === document.body) campo.focus({ preventScroll: true });  // desligado, ele perdeu o foco do teclado
       return;
     }
     if (el.matches('[data-ch-limite]')) {  // os limites de cada app na central

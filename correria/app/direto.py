@@ -13,7 +13,9 @@ Claude (o HTTP é o do provedores.py, só biblioteca padrão).
 - O que grava não roda aqui: vira o pedido do sim (o Agente) e a vez acaba.
 - Na tela, a busca na web do Claude (até 3 por mensagem, no Brasil, sem cidade); as fontes citadas viram links embaixo
   da resposta. No WhatsApp, a IA fica nos apps (a regra da Meta).
-- Sem temperatura, top_p, top_k e thinking; o effort escrito; o fallback do servidor no Opus e no Sonnet (claude_corpo)."""
+- Sem temperatura, top_p, top_k e thinking; o effort escrito; o fallback do servidor (claude_corpo).
+- 1.159.0: o Claude pode pedir uma ferramenta daqui com uma busca dele ainda no meio. Até o resultado dela chegar, a mensagem
+  da pessoa só pode ter resultados de ferramentas: as notas das guardas e o ULTIMA esperam a rodada seguinte (guardadas)."""
 import hashlib
 import json
 import os
@@ -144,6 +146,7 @@ class Claude:
         self.log = log
         self.fontes, self.letras, self.msgs, self.ids, self.rodadas = [], 0, [], [], 0
         self.tools, self.system, self.de_nome, self.para_nome = [], [], {}, {}
+        self.abertas, self.guardadas, self.leituras = [], [], set()  # as buscas do Claude sem resultado, os textos que esperam e o que só lê
 
     def busca_web(self, canal):
         return canal != "whatsapp"
@@ -164,6 +167,7 @@ class Claude:
         self.system = [{"type": "text", "text": self.trocar(sistema), "cache_control": CACHE}]
         self.msgs = mensagens(historico, nota, self.trocar)
         self.ids, self.rodadas, self.fontes = [], 0, []
+        self.abertas, self.guardadas, self.leituras = [], [], {f["id"] for f in lista if not f["grava"]}
 
     def _com_marca(self):
         """As mensagens com o cache_control no último bloco da mensagem da pessoa mais nova (a pergunta ou os resultados)."""
@@ -209,28 +213,50 @@ class Claude:
         """A mensagem da pessoa com um tool_result para cada chamada da resposta anterior (as notas das guardas depois)."""
         por_id, notas = self._juntar(devolver)
         blocos = [{"type": "tool_result", "tool_use_id": i, "content": por_id[i][0] or "(vazio)", "is_error": por_id[i][1]} for i in self.ids]
-        blocos += [{"type": "text", "text": self.trocar(n)} for n in notas]
-        if ultima:
-            blocos.append({"type": "text", "text": ULTIMA})
+        self.guardadas += [self.trocar(n) for n in notas]
+        if ultima and ULTIMA not in self.guardadas:
+            self.guardadas.append(ULTIMA)
+        if self.abertas:
+            return blocos
+        blocos += [{"type": "text", "text": t} for t in self.guardadas]
+        self.guardadas = []
         return blocos or [{"type": "text", "text": SEM_TEXTO}]
+
+    def _guardar(self, r):
+        """A resposta entra na conversa, igual, e as buscas do Claude que ela deixou sem resultado ficam em abertas. Cortada no meio
+        de uma busca (max_tokens), ela fica fora: o Claude recusaria a conversa."""
+        blocos = [b for b in r.get("content") or [] if isinstance(b, dict)]
+        abertas = list(self.abertas)
+        for b in blocos:
+            if b.get("type") in ("server_tool_use", "mcp_tool_use"):
+                abertas.append(b.get("id"))
+            elif b.get("tool_use_id") in abertas:
+                abertas.remove(b["tool_use_id"])
+        if not abertas or r.get("stop_reason") in ("tool_use", "pause_turn"):
+            self.abertas = abertas
+            self.msgs.append({"role": "assistant", "content": r.get("content") if isinstance(r.get("content"), list) else []})
+        return blocos
 
     def rodada(self, devolver, ultima):
         """Uma ida e volta: o que a rodada anterior devolveu vai numa mensagem só; volta {chamar, resposta} como o JSON da IA
         do Home Assistant (cada chamada com o _id do tool_use)."""
         if self.rodadas:
-            self.msgs.append({"role": "user", "content": self._resultados(devolver, ultima)})
+            blocos = self._resultados(devolver, ultima)
+            if blocos:  # só com uma busca deles aberta e nada a devolver, vai como no pause_turn: sem mensagem nova
+                self.msgs.append({"role": "user", "content": blocos})
         elif ultima:
             self.msgs[-1]["content"].append({"type": "text", "text": ULTIMA})
         self.rodadas += 1
         conteudo = []
         for _ in range(MAX_PAUSAS + 1):
             r = self._pedir()
-            blocos = [b for b in r.get("content") or [] if isinstance(b, dict)]
-            self.msgs.append({"role": "assistant", "content": r.get("content") if isinstance(r.get("content"), list) else []})
-            conteudo += blocos
+            conteudo += self._guardar(r)
             if r.get("stop_reason") != "pause_turn":  # o servidor parou no meio (a busca): volta igual, sem mensagem nova
                 break
-        return self._ler(r, conteudo)
+        saida = self._ler(r, conteudo)
+        if ultima and self.guardadas and not self.abertas and saida["chamar"] and all(c["ferramenta"] in self.leituras for c in saida["chamar"]):
+            return self.rodada([], True)  # o ULTIMA esperava a busca, e o Claude quis ler mais: agora ele vai
+        return saida
 
     def _ler(self, r, conteudo):
         self.ids = []
@@ -455,7 +481,7 @@ class Gemini(Claude):
         try:
             r = P.buscar(self.chave, self.modelo, P.limpar(pergunta), instrucoes=GEMINI_PESQUISA)
         except P.ErroProvedor as e:
-            self.registrar("pesquisa:gemini", self.modelo, {}, time.time() - comeco, e.tecnico)
+            self.registrar("pesquisa:gemini", self.modelo, e.uso, time.time() - comeco, e.tecnico)
             raise ia.ErroIA(frase(e), e.tecnico) from None
         self.registrar("pesquisa:gemini", self.modelo, r["uso"], time.time() - comeco, None)
         for x in r["fontes"]:
@@ -483,7 +509,7 @@ class Gemini(Claude):
         self.letras = len(json.dumps(corpo, ensure_ascii=False))
         comeco = time.time()
         try:
-            r = P.gemini_post(self.chave, f"models/{self.modelo}:generateContent", corpo, timeout=150)
+            r = P.gemini_gerar(self.chave, self.modelo, corpo, timeout=150)
         except P.ErroProvedor as e:
             self.registrar(self.tipo, self.modelo, {}, time.time() - comeco, e.tecnico)
             raise

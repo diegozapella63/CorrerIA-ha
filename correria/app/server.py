@@ -58,6 +58,7 @@ import notebook
 import indicadores
 import central
 import provedores
+import modelos
 import direto
 import pessoas_cor
 
@@ -386,9 +387,10 @@ def ler_config():
            # Gemini e do Claude só aqui (na tela, só o fim), o modelo de cada um e a central dos outros apps (ligada de início:
            # «Os apps podem usar estas chaves»), com os limites de cada app
            "gemini_chave": str(c.get("gemini_chave") or "") if GEMINI_CHAVE_RE.match(str(c.get("gemini_chave") or "")) else "",
-           "gemini_modelo": c["gemini_modelo"] if c.get("gemini_modelo") in dict(provedores.GEMINI_MODELOS) else provedores.GEMINI_PADRAO,
+           # 1.159.0: o modelo é qualquer um no formato certo (a lista vem do provedor); quem já usava continua no que tem
+           "gemini_modelo": c["gemini_modelo"] if modelos.vale("gemini", c.get("gemini_modelo")) else provedores.GEMINI_PADRAO,
            "claude_chave": str(c.get("claude_chave") or "") if CLAUDE_CHAVE_RE.match(str(c.get("claude_chave") or "")) else "",
-           "claude_modelo": c["claude_modelo"] if c.get("claude_modelo") in dict(provedores.CLAUDE_MODELOS) else provedores.CLAUDE_PADRAO,
+           "claude_modelo": c["claude_modelo"] if modelos.vale("claude", c.get("claude_modelo")) else provedores.CLAUDE_PADRAO,
            "central_apps": c.get("central_apps") is not False, "central_limites": central.limites(c.get("central_limites")),
            # 1.132.0 (o dono: «Claude direto e Gemini direto»): quem responde na Conversa (a da tela e a do WhatsApp): a IA do
            # Home Assistant (ha, de início) ou o Claude direto, com a chave daqui
@@ -625,8 +627,8 @@ def salvar_config(corpo):
                 if v and not rx.match(v):
                     raise ValueError("Essa chave parece incompleta.")
                 c[f"{prov}_chave"] = v
-            if f"{prov}_modelo" in corpo:
-                if corpo.get(f"{prov}_modelo") not in dict(getattr(provedores, prov.upper() + "_MODELOS")):
+            if f"{prov}_modelo" in corpo:  # 1.159.0: um dos que o campo mostra
+                if corpo[f"{prov}_modelo"] not in [m["id"] for m in MODELOS.lista(prov, c[f"{prov}_modelo"])]:
                     raise ValueError("Modelo desconhecido.")
                 c[f"{prov}_modelo"] = corpo[f"{prov}_modelo"]
         if "conversa_ia" in corpo:  # 1.132.0: quem responde na Conversa (o Claude direto só com a chave dele)
@@ -652,6 +654,11 @@ def salvar_config(corpo):
         threading.Thread(target=publicar_sensores if c["sensores"] else remover_sensores, daemon=True).start()
     if any(k in corpo for k in CENTRAL_CHAVES):  # 1.131.0: o central.json dos outros apps muda junto
         publicar_central(c)
+    for prov in modelos.FIXOS:  # 1.159.0: a lista de modelos sai com a chave; e a escolha tira o aviso do que saiu do ar
+        if f"{prov}_chave" in corpo and not c[f"{prov}_chave"]:
+            MODELOS.apagar(prov)
+        elif f"{prov}_modelo" in corpo:
+            MODELOS.escolheu(prov)
     if "apagar_dias" in corpo:  # 1.7.0: as velhas saem na hora
         limpar_conversas_velhas()
     if "ronda_dias" in corpo or "ronda_prazo" in corpo:  # 1.19.0: confere na hora (a tela já recebe os atrasados do prazo novo)
@@ -912,17 +919,18 @@ FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
 # ---------------------------------------------------------------- 1.131.0: o Claude e o Gemini direto, e a central dos apps
 def registrar_direta(tipo, modelo, uso_, segundos, erro):
     """Uma chamada direta (Claude ou Gemini) no Uso da IA e no custo. O uso.py (igual no OdisseIA) conta letras e divide
-    por 4: aqui vão os tokens de verdade vezes 4."""
+    por 4: aqui vão os tokens de verdade vezes 4. 1.159.0: a que deu erro depois de cobrada também entra no custo."""
     u = uso_ or {}
     USO.registrar(tipo, (u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0)) * 4, u.get("saida", 0) * 4,
                   segundos, erro, ia=modelo)
-    if not erro:
+    if not erro or u.get("entrada") or u.get("saida"):
         CUSTOS.registrar(tipo, modelo, u)
 
 
 CENTRAL = central.Central(os.path.join(DATA_DIR, "central.json"), SHARE_DIR, log, registrar=registrar_direta)
 CUSTOS = central.Custos(os.path.join(DATA_DIR, "custo_ia.json"))
 CENTRAL_CHAVES = ("gemini_chave", "gemini_modelo", "claude_chave", "claude_modelo", "central_apps")
+MODELOS = modelos.Modelos(os.path.join(DATA_DIR, "modelos.json"), log)  # 1.159.0: os modelos que o Google e a Anthropic servem
 
 
 def endereco_interno():
@@ -1011,35 +1019,159 @@ def publicar_chrome(c=None):
         return None
 
 
+def _provedor(corpo):
+    prov = corpo.get("provedor")
+    if prov not in modelos.FIXOS:
+        raise ValueError("Provedor desconhecido.")
+    return prov
+
+
 def central_chave(corpo):
     """Configurações › Integrações › Gemini ou Claude: Salvar e testar (o Gemini faz um vetor; o Claude lê a lista de
-    modelos, que não gasta) e guarda; vazio apaga."""
-    prov = corpo.get("provedor")
-    if prov not in ("gemini", "claude"):
-        raise ValueError("Provedor desconhecido.")
+    modelos, que não gasta) e guarda; vazio apaga. 1.159.0: a lista de modelos vem junto; a chave nova começa no modelo padrão."""
+    prov = _provedor(corpo)
     v = str(corpo.get("chave") or "").strip()
-    if v:
-        if not (GEMINI_CHAVE_RE if prov == "gemini" else CLAUDE_CHAVE_RE).match(v):
-            raise ValueError("Essa chave parece incompleta." + (" Ela começa com AIza." if prov == "gemini" else " Ela começa com sk-ant-."))
+    if not v:
+        with TRAVA_MODELOS:
+            salvar_config({f"{prov}_chave": ""})
+        return estado()
+    if not (GEMINI_CHAVE_RE if prov == "gemini" else CLAUDE_CHAVE_RE).match(v):
+        raise ValueError("Essa chave parece incompleta." + (" Ela começa com AIza." if prov == "gemini" else " Ela começa com sk-ant-."))
+    lista = []
+    try:
+        if prov == "claude":
+            lista = provedores.listar_claude(v)
+        else:
+            provedores.testar_gemini(v)
+    except provedores.ErroProvedor as e:
+        raise ValueError(str(e)) from None
+    if prov == "gemini":
         try:
-            (provedores.testar_gemini if prov == "gemini" else provedores.testar_claude)(v)
+            lista = provedores.listar_gemini(v)
+        except provedores.ErroProvedor as e:  # a chave vale (o vetor veio): a lista fica para a próxima hora
+            log(f"Modelos: não consegui ler a lista do Gemini agora: {e.tecnico}")
+    with TRAVA_MODELOS:
+        nova = not ler_config()[f"{prov}_chave"]
+        if lista:
+            MODELOS.guardar(prov, lista)
+        salvar_config({f"{prov}_chave": v, **({f"{prov}_modelo": MODELOS.padrao(prov)} if nova else {})})
+    if not nova:
+        _trocar_se_saiu(prov, v)  # a outra chave pode não ter o modelo de antes
+    return estado()
+
+
+# ---------- 1.159.0: o campo Modelo com a lista do Google e da Anthropic (modelos.py) ----------
+TRAVA_MODELOS = threading.Lock()  # quem muda o modelo ou a chave confere e grava aqui; sempre antes da TRAVA e nunca com um pedido no meio
+_LENDO_MODELOS = {prov: threading.Lock() for prov in modelos.FIXOS}  # uma leitura de cada vez por provedor
+_RELIDO_EM = {}  # provedor → quando um modelo que não existe mandou ler a lista de novo
+
+
+def _trocar_se_saiu(prov, chave):
+    """Se o modelo escolhido saiu do ar, entra o da mesma linha (Claude) ou o padrão, com uma linha no registro e o aviso
+    embaixo do campo. Na dúvida (sem lista, sem resposta), fica o que está."""
+    atual = ler_config()[f"{prov}_modelo"]
+    novo = MODELOS.sucessor(prov, atual)
+    if not novo or MODELOS.serve(prov, atual):
+        return
+    try:
+        if provedores.no_ar(prov, chave, atual):
+            return
+    except provedores.ErroProvedor as e:
+        log(f"Modelos: não consegui conferir o {MODELOS.nome(prov, atual)} agora: {e.tecnico}")
+        return
+    with TRAVA_MODELOS:
+        c = ler_config()
+        if (c[f"{prov}_chave"], c[f"{prov}_modelo"]) != (chave, atual):  # a pessoa mudou enquanto isso
+            return
+        salvar_config({f"{prov}_modelo": novo})
+        MODELOS.trocou(prov, atual, novo)
+    log(f"Modelos: o {MODELOS.nome(prov, atual)} saiu do ar, e o {MODELOS.nome(prov, novo)} entrou no lugar.")
+
+
+def renovar_modelos(prov):
+    """Lê a lista de modelos de novo. Sem internet, com a chave recusada ou com a lista vazia, fica a de antes."""
+    if not _LENDO_MODELOS[prov].acquire(blocking=False):
+        return
+    try:
+        chave = ler_config()[f"{prov}_chave"]
+        if not chave:
+            return
+        lista = (provedores.listar_claude if prov == "claude" else provedores.listar_gemini)(chave)
+        with TRAVA_MODELOS:
+            if ler_config()[f"{prov}_chave"] != chave or not MODELOS.guardar(prov, lista):
+                return
+        _trocar_se_saiu(prov, chave)
+    except provedores.ErroProvedor as e:
+        log(f"Modelos: não consegui ler a lista do {central.NOME_IA[prov]} agora: {e.tecnico}")
+    except Exception as e:  # noqa: BLE001
+        log("Modelos:", e)
+    finally:
+        _LENDO_MODELOS[prov].release()
+
+
+def conferir_modelos(ao_ligar=False):
+    """Ao ligar o app e de hora em hora: a lista de cada chave, quando a guardada tem mais de 12 horas."""
+    for prov in modelos.FIXOS:
+        if ao_ligar or MODELOS.velha(prov):
+            renovar_modelos(prov)
+
+
+def modelo_sumiu(prov):
+    """Um pedido respondeu que o modelo não existe: lê a lista na hora, sem segurar a resposta, no máximo uma vez por minuto."""
+    agora = time.time()
+    if agora - _RELIDO_EM.get(prov, 0) >= 60:
+        _RELIDO_EM[prov] = agora
+        threading.Thread(target=renovar_modelos, args=(prov,), daemon=True).start()
+
+
+provedores.ao_sumir = modelo_sumiu
+
+
+def central_modelo(corpo):
+    """O campo Modelo: um pedido de verdade bem pequeno no escolhido e, se ele responde, fica. Se não, continua o de antes (a
+    conta pode não ter aquele modelo, ou a chave grátis pode não valer nele)."""
+    prov, modelo = _provedor(corpo), corpo.get("modelo")
+    c = ler_config()
+    chave, atual = c[f"{prov}_chave"], c[f"{prov}_modelo"]
+    if not chave:
+        raise ValueError(falta_chave(prov))
+    if modelo not in [m["id"] for m in MODELOS.lista(prov, atual)]:
+        raise ValueError("Modelo desconhecido.")
+    if modelo != atual:
+        comeco = time.time()
+        try:
+            u = provedores.testar_modelo(prov, chave, modelo)
         except provedores.ErroProvedor as e:
-            raise ValueError(str(e)) from None
-    salvar_config({f"{prov}_chave": v})
+            registrar_direta(f"teste:{prov}", modelo, e.uso, time.time() - comeco, e.tecnico)
+            log(f"Modelos: o {MODELOS.nome(prov, modelo)} não respondeu ao teste: {e.tecnico}")
+            porque = f"O {MODELOS.nome(prov, modelo)} não funcionou com esta chave." if e.codigo in (400, 404) else str(e)
+            raise ValueError(f"{porque} Continua o {MODELOS.nome(prov, atual)}.") from None
+        registrar_direta(f"teste:{prov}", u.get("modelo") or modelo, u, time.time() - comeco, None)
+    with TRAVA_MODELOS:
+        if ler_config()[f"{prov}_chave"] != chave:
+            raise ValueError(f"A chave do {central.NOME_IA[prov]} mudou. Escolha o modelo de novo.")
+        salvar_config({f"{prov}_modelo": modelo})
     return estado()
 
 
 def central_estado(c):
-    """O que a tela vê da central: só o fim das chaves, os modelos (com o preço do Claude), a chave dos apps, os limites e
-    quem usou."""
-    precos = {m: provedores.preco(m) for m, _ in provedores.CLAUDE_MODELOS}
-    real = lambda n: f"{n:.2f}".replace(".", ",").removesuffix(",00")
-    return {"gemini": {"chave": _fim(c["gemini_chave"]), "modelo": c["gemini_modelo"],
-                       "modelos": [{"id": m, "nome": n} for m, n in provedores.GEMINI_MODELOS]},
-            "claude": {"chave": _fim(c["claude_chave"]), "modelo": c["claude_modelo"],
-                       "modelos": [{"id": m, "nome": n, "preco": f"US$ {real(precos[m][0])} / {real(precos[m][1])}"} for m, n in provedores.CLAUDE_MODELOS]},
+    """O que a tela vê da central: só o fim das chaves, os modelos (1.159.0: os que o Google e a Anthropic servem) e o que saiu do
+    ar, a chave dos apps, os limites e quem usou."""
+    def cartao(prov):
+        m = c[f"{prov}_modelo"]
+        saiu = MODELOS.saiu(prov, m)
+        return {"chave": _fim(c[f"{prov}_chave"]), "modelo": m, "modelos": MODELOS.lista(prov, m), **({"saiu": saiu} if saiu else {})}
+    return {**{prov: cartao(prov) for prov in modelos.FIXOS},
             "apps": c["central_apps"], "limites": c["central_limites"], "opcoes": {k: list(v) for k, v in central.LIMITES_OPCOES.items()},
             "usado": CENTRAL.usado(), "precos_de": provedores.PRECOS_DE}
+
+
+def custo_estado():
+    """O custo do mês para a tela, com o nome dos modelos que ainda não estão na tabela de preços."""
+    r = CUSTOS.resumo()
+    return dict(r, sem_preco=[MODELOS.nome("claude" if m.startswith("claude") else "gemini", m) for m in r["sem_preco"]])
+
+
 SO_TEXTO = "Por enquanto eu entendo texto, áudio, foto e PDF."
 NAO_LE = "Esse tipo de arquivo eu ainda não leio. Mande uma foto ou um PDF."
 ROTULO = {"image": "foto", "document": "arquivo", "audio": "áudio"}
@@ -1382,7 +1514,7 @@ def pesquisar_direto(c, prov, pesquisa):
         busca = provedores.buscar_claude if prov == "claude" else provedores.buscar
         r = busca(c[f"{prov}_chave"], modelo, provedores.limpar(pesquisa), instrucoes=direto.GEMINI_PESQUISA)
     except provedores.ErroProvedor as e:
-        registrar_direta(f"pesquisa:{prov}", modelo, {}, time.time() - comeco, e.tecnico)
+        registrar_direta(f"pesquisa:{prov}", e.uso.get("modelo") or modelo, e.uso, time.time() - comeco, e.tecnico)
         log(f"IA ({modelo}): a pesquisa na internet não deu certo: {e.tecnico}")
         raise ia.ErroIA(direto.frase(e), e.tecnico) from None
     registrar_direta(f"pesquisa:{prov}", r.get("modelo") or modelo, r["uso"], time.time() - comeco, None)
@@ -1451,8 +1583,8 @@ def ler_arquivo_ia(anexo, pergunta):
             else:
                 texto, uso_ = provedores.gerar_gemini(c["gemini_chave"], modelo, instr, anexos=anexos)
         except (provedores.ErroProvedor, ValueError) as e:
-            tecnico = getattr(e, "tecnico", str(e))
-            registrar_direta(f"arquivo:{prov}", modelo, {}, time.time() - comeco, tecnico)
+            tecnico, gasto = getattr(e, "tecnico", str(e)), getattr(e, "uso", {})
+            registrar_direta(f"arquivo:{prov}", gasto.get("modelo") or modelo, gasto, time.time() - comeco, tecnico)
             log(f"IA ({modelo}): a leitura do arquivo não deu certo: {tecnico}")
             raise ia.ErroIA(direto.frase(e) if isinstance(e, provedores.ErroProvedor) else str(e), tecnico) from None
         registrar_direta(f"arquivo:{prov}", modelo, uso_, time.time() - comeco, None)
@@ -1948,8 +2080,6 @@ def uso_pedido():
 
 
 VETORES_ARQ = os.path.join(DATA_DIR, "vetores_ferramentas.json")  # 1.133.0: os vetores das ferramentas (o Sentido)
-MODELO_NOME = {"claude": lambda c: dict(provedores.CLAUDE_MODELOS)[c["claude_modelo"]],
-               "gemini": lambda c: dict(provedores.GEMINI_MODELOS)[c["gemini_modelo"]].split(" (")[0]}
 
 
 def quem_responde(c=None):
@@ -2746,6 +2876,8 @@ def laco_sensores():
                 conferir_rondas()
             except Exception as e:  # noqa: BLE001
                 log("Rondas:", e)
+        if volta % 60 == 0:  # 1.159.0: ao ligar e de hora em hora, a lista de modelos do Google e da Anthropic, sem segurar o resto
+            threading.Thread(target=conferir_modelos, args=(volta == 0,), daemon=True).start()
         if volta % 60 == 0:  # 1.7.0: de hora em hora (e ao começar), as conversas velhas saem
             try:
                 limpar_conversas_velhas()
@@ -3244,7 +3376,7 @@ def estado(chave=None):
         "ia": ESTADO["ia"] or {"ok": None, "erro": "", "em": None, "simulada": AGENTE.simulada, "nome": nome_da_ia(c)},
         "ias": {"lista": ias_ha(), "escolhida": c["ia_entidade"], "pesquisa": c["ia_pesquisa"], "fotos": c["ia_fotos"]},
         # 1.132.0: «Quem responde na Conversa»: as opções (o Claude direto só com a chave dele) e o modelo de cada uma
-        "conversa_ia": {"escolhida": quem_responde(c), "opcoes": [{"id": q, "nome": n, **({"modelo": MODELO_NOME[q](c)} if q in MODELO_NOME else {})}
+        "conversa_ia": {"escolhida": quem_responde(c), "opcoes": [{"id": q, "nome": n, **({"modelo": MODELOS.nome(q, c[f"{q}_modelo"])} if q != "ha" else {})}
                                                                 for q, n in QUEM_RESPONDE.items() if q == "ha" or c[f"{q}_chave"]],
                         "sentido": {"pode": bool(c["gemini_chave"]), "ligado": sentido_ligado(c)}},  # 1.134.0
         "sensores": {"ligado": c["sensores"], "lista": sensores_validos(c)},
@@ -3262,7 +3394,7 @@ def estado(chave=None):
         # 1.123.0: o Gemini Notebook (o cliente só pelo fim; nenhum token volta)
         "notebook": dict(NB.publico(), ligado=c["notebook_on"]),
         # 1.131.0: as chaves do Gemini e do Claude (só o fim), a central dos apps e o custo das chamadas diretas
-        "central": central_estado(c), "custo_ia": CUSTOS.resumo(),
+        "central": central_estado(c), "custo_ia": custo_estado(),
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
         "quadro": dict(c["quadro"], disponivel=bool(TOKEN or DEV), usar=c["quadros_on"], tempos=list(quadro.SEGUNDOS), max_sensores=quadro.MAX_SENSORES,
                        max_listas=quadro.MAX_LISTAS, max_pronta=quadro.MAX_PRONTA, modelos=quadro_modelos(),
@@ -6197,6 +6329,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, nfce_enviar(c, pessoa))
             if p == "/api/central/chave":  # 1.131.0: o Salvar e testar das chaves do Gemini e do Claude
                 return self.enviar(200, central_chave(c))
+            if p == "/api/central/modelo":  # 1.159.0: o campo Modelo: testa o escolhido e, se ele responde, guarda
+                return self.enviar(200, central_modelo(c))
             if p.startswith("/api/notebook/"):  # 1.123.0
                 return self.enviar(200, notebook_post(p, c))
             if p == "/api/pessoa":

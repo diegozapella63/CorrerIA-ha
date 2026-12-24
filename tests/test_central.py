@@ -7,6 +7,7 @@ import shutil
 import threading
 import time
 import unittest
+import urllib.parse
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
@@ -15,12 +16,40 @@ from tests.test_servidor import pedir
 
 S = importar_servidor()
 import central as C  # noqa: E402
+import modelos as MD  # noqa: E402
 import provedores as P  # noqa: E402
 
 GEMINI = "teste-gemini-chave-de-mentira_" + "x" * 14
 CLAUDE = "sk-ant-api03-chave-de-teste-" + "y" * 30
 CHAVE_APP = "chave-da-economia-" + "z" * 24
 ROTA_VETOR = f"/models/{P.VETOR_MODELO}:batchEmbedContents"
+HELIUM = "/models/gemini-helium:generateContent"  # o Gemini de uma casa nova
+
+
+def modelo_claude(id_, linha, criado, serve=True, **extra):
+    """Um modelo como a Anthropic manda na lista (GET /v1/models)."""
+    ok = {"supported": serve}
+    return dict({"type": "model", "id": id_, "display_name": MD.nome_do_id(id_), "created_at": criado + "T00:00:00Z", "lifecycle": "active", "line": linha,
+                 "max_input_tokens": 1000000, "max_tokens": 64000,
+                 "capabilities": {"effort": {"supported": serve, "low": ok, "medium": ok, "high": ok}, "structured_outputs": ok, "image_input": ok, "pdf_input": ok}}, **extra)
+
+
+def modelo_gemini(id_, **extra):
+    """Um modelo como o Google manda na lista (GET /v1beta/models)."""
+    return dict({"name": "models/" + id_, "displayName": MD.nome_do_id(id_), "supportedGenerationMethods": ["generateContent", "countTokens"], "thinking": True,
+                 "inputTokenLimit": 1048576, "outputTokenLimit": 65536}, **extra)
+
+
+# as listas de dezembro de 2026, do jeito que cada um manda (a do Claude, do mais novo para o mais velho)
+LISTA_CLAUDE = [modelo_claude("claude-sonnet-5-6", "sonnet", "2026-12-15"), modelo_claude("claude-opus-5-6", "opus", "2026-12-11"),
+                modelo_claude("claude-fable-5-2", "fable", "2026-12-01"), modelo_claude("claude-haiku-5-5", "haiku", "2026-11-07"),
+                modelo_claude("claude-opus-5-5", "opus", "2026-10-02"), modelo_claude("claude-sonnet-5-5", "sonnet", "2026-10-01"),
+                modelo_claude("claude-haiku-4-5-20251001", "haiku", "2025-10-01", serve=False),
+                modelo_claude("claude-opus-4-1", "opus", "2025-08-05", lifecycle="deprecated"), modelo_claude("claude-opus-3", "opus", "2024-02-29", lifecycle="retired")]
+LISTA_GEMINI = [modelo_gemini(i) for i in ("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-pro-preview", "gemini-3.1-flash-lite",
+                                           "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-argon", "gemini-4-hydrogen", "gemini-4-carbon",
+                                           "gemini-4-neon", "gemini-helium", "gemini-4-neon-image", "gemini-3.8-flash-tts", "gemini-3.8-flash-001")] \
+    + [modelo_gemini("gemini-embedding-001", supportedGenerationMethods=["embedContent"], thinking=False), modelo_gemini("gemma-3-27b-it", thinking=False)]
 
 
 def vetor(t):
@@ -31,10 +60,32 @@ def vetor(t):
 
 
 class Falsos:
-    """O Google e a Anthropic de mentira; .modo troca a resposta."""
+    """O Google e a Anthropic de mentira; .modo troca a resposta. 1.159.0: as listas de modelos (.modelos_google e
+    .modelos_claude), em páginas de modo["pagina"]; modo["lista"]: o erro das listas; modo["quebra"]: a página que dá erro."""
 
     def __init__(self):
         self.modo = {}
+        self.modelos_google, self.modelos_claude = list(LISTA_GEMINI), list(LISTA_CLAUDE)
+
+        def pagina(h, lista, marca):
+            """(os modelos desta página, a marca da próxima, ou o erro)"""
+            busca = urllib.parse.parse_qs(urllib.parse.urlsplit(h.path).query)
+            n, de = self.modo.get("pagina") or 1000, int((busca.get(marca) or ["p0"])[0].split("p")[-1])
+            if self.modo.get("lista") or self.modo.get("quebra") == de:
+                return None, None, (self.modo.get("lista") or 500, {"error": {"message": "sem lista"}})
+            return lista[de * n:(de + 1) * n], f"p{de + 1}" if len(lista) > (de + 1) * n or self.modo.get("sem_fim") else "", None
+
+        def lista_google(h, c):
+            if h.headers.get("x-goog-api-key") != GEMINI:
+                return 400, {"error": {"code": 400, "status": "INVALID_ARGUMENT", "details": [{"reason": "API_KEY_INVALID"}]}}
+            ms, prox, erro = pagina(h, self.modelos_google, "pageToken")
+            return erro or (200, {"models": ms, **({"nextPageToken": prox} if prox else {})})
+
+        def lista_claude(h, c):
+            if h.headers.get("x-api-key") != CLAUDE:
+                return 401, {"error": {"message": "invalid"}}
+            ms, prox, erro = pagina(h, self.modelos_claude, "after_id")
+            return erro or (200, {"data": ms, "has_more": bool(prox), "first_id": "p0", "last_id": prox})
 
         def embed(h, c):
             if h.headers.get("x-goog-api-key") != GEMINI:
@@ -50,6 +101,11 @@ class Falsos:
         def gerar(h, c):
             if self.modo.get("gemini") == 403:
                 return 403, {"error": {"status": "PERMISSION_DENIED"}}
+            if self.modo.get("gemini") == 404:
+                return 404, {"error": {"status": "NOT_FOUND", "message": "models/x is not found"}}
+            basico = "thinkingConfig" not in (c.get("generationConfig") or {}) and "documentMetadata" not in json.dumps(c["contents"])
+            if self.modo.get("gemini") == 400 or (self.modo.get("gemini") == "basico" and not basico):  # um modelo que não aceita os opcionais
+                return 400, {"error": {"status": "INVALID_ARGUMENT", "message": "Unknown field"}}
             if self.modo.get("gemini") == "vazio":
                 return 200, {"candidates": [{"finishReason": "SAFETY"}]}
             if "tools" in c:  # a busca com fonte
@@ -60,7 +116,7 @@ class Falsos:
                         {"web": {"uri": "https://loja-exemplo.com.br/p", "title": "repetida"}},
                         {"web": {"uri": "javascript:alert(1)", "title": "ruim"}}, {"retrievedContext": {}}]}}],
                     "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 20, "thoughtsTokenCount": 5}}
-            if "generationConfig" in c:
+            if "responseSchema" in (c.get("generationConfig") or {}):
                 return 200, {"candidates": [{"content": {"parts": [{"text": "pensando", "thought": True},
                                                                    {"text": json.dumps({"nome": "Furadeira", "extra": "{\"cor\": \"azul\"}"})}]}}],
                              "usageMetadata": {"promptTokenCount": 50, "candidatesTokenCount": 10}}
@@ -77,11 +133,16 @@ class Falsos:
                 return 429, {"type": "error", "error": {"type": "rate_limit_error", "message": "limite"}}, {"retry-after": "7"}
             if m == 400:
                 return 400, {"type": "error", "error": {"type": "invalid_request_error", "message": "estranho"}}
+            if m == 404:
+                return 404, {"type": "error", "error": {"type": "not_found_error", "message": "model: " + c["model"]}}
             if m == "recusa":
                 return 200, {"model": c["model"], "stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber"}, "content": []}
             if m == "corte":
                 return 200, {"model": c["model"], "stop_reason": "max_tokens", "content": [{"type": "text", "text": "{"}]}
             uso = {"input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+            if self.modo.get("formato"):  # 1.159.0: a resposta que não seguiu o formato (cobrada e sem conteúdo), tantas vezes
+                self.modo["formato"] -= 1
+                return 200, {"model": c["model"], "stop_reason": "schema_enforcement_failed", "usage": uso, "content": []}
             if any(t.get("name") == "web_search" for t in c.get("tools") or []):  # 1.138.0: a IA de pesquisar
                 busca = {"type": "server_tool_use", "id": "s1", "name": "web_search", "input": {"query": "furadeira"}}
                 if m == "pausa" and len(c["messages"]) == 1:
@@ -98,15 +159,14 @@ class Falsos:
                     {"type": "text", "text": "Vou pesquisar {antes}."}, busca, {"type": "web_search_tool_result", "tool_use_id": "s1", "content": achou},
                     {"type": "text", "text": txt, **({"citations": cita} if cita else {})}]}
             if (c.get("output_config") or {}).get("format"):
-                return 200, {"model": c["model"], "stop_reason": "end_turn", "usage": uso, "content": [
+                return 200, {"model": self.modo.get("respondeu") or c["model"], "stop_reason": "end_turn", "usage": uso, "content": [
                     {"type": "thinking", "thinking": "", "signature": "x"},
                     {"type": "text", "text": json.dumps({"nome": "Furadeira", "itens": [{"qual": "{\"a\": 1}"}], "ok": True})}]}
             return 200, {"model": c["model"], "stop_reason": "end_turn", "usage": uso, "content": [{"type": "text", "text": "Olá, Beto."}]}
 
-        self.google = ServidorFalso({ROTA_VETOR: embed, "/models/gemini-3.8-flash:generateContent": gerar,
-                                     "/models/gemini-4-carbon:generateContent": gerar})
-        self.claude = ServidorFalso({"/v1/messages": mensagens, "/v1/models": lambda h, c: (200, {"data": []}) if h.headers.get("x-api-key") == CLAUDE
-                                     else (401, {"error": {"message": "invalid"}})})
+        self.google = ServidorFalso({ROTA_VETOR: embed, "/models": lista_google, **{f"/models/{i}:generateContent": gerar for i in
+                                     ("gemini-helium", "gemini-4-neon", "gemini-4-carbon", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-xenon", "gemini-2.5-flash")}})
+        self.claude = ServidorFalso({"/v1/messages": mensagens, "/v1/models": lista_claude})
 
     def fechar(self):
         self.google.fechar()
@@ -118,9 +178,11 @@ class Falsos:
 
 class Base(unittest.TestCase):
     def setUp(self):
-        for arq in (S.CONFIG_ARQ, S.CENTRAL.arq, S.CUSTOS.arq, S.USO.arquivo):
+        for arq in (S.CONFIG_ARQ, S.CENTRAL.arq, S.CUSTOS.arq, S.USO.arquivo, S.MODELOS.arq):
             remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         S.CENTRAL.minuto.clear()
+        S._RELIDO_EM.clear()
+        P.SO_O_BASICO.clear()
         apagar_pasta(S.SHARE_DIR)
         os.makedirs(os.path.join(S.SHARE_DIR, "economia"))
         with open(os.path.join(S.SHARE_DIR, "economia", "correria.json"), "w") as f:
@@ -165,17 +227,17 @@ class TestArquivo(Base):
         d = self.publico
         self.assertEqual((d["versao"], d["url"], d["ip_url"]), (1, "http://a1b2c3d4-correria:8099", None))
         self.assertEqual(d["embeddings"], {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"})
-        self.assertEqual(d["buscar"], {"modelo": "gemini-3.8-flash", "rota": "/api/central/buscar", "ia": ["correria.gemini"]})
-        self.assertEqual(d["ia"], [{"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-3.8-flash"}])
+        self.assertEqual(d["buscar"], {"modelo": "gemini-helium", "rota": "/api/central/buscar", "ia": ["correria.gemini"]})
+        self.assertEqual(d["ia"], [{"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-helium"}])
         self.assertNotIn(GEMINI, json.dumps(d))  # nenhum segredo
-        S.salvar_config({"claude_chave": CLAUDE, "claude_modelo": "claude-sonnet-5-5", "gemini_modelo": "gemini-4-carbon"})
+        S.salvar_config({"claude_chave": CLAUDE, "claude_modelo": "claude-sonnet-5-6", "gemini_modelo": "gemini-4-carbon"})
         d = self.publico
-        self.assertEqual([(i["id"], i["modelo"]) for i in d["ia"]], [("correria.claude", "claude-sonnet-5-5"), ("correria.gemini", "gemini-4-carbon")])
+        self.assertEqual([(i["id"], i["modelo"]) for i in d["ia"]], [("correria.claude", "claude-sonnet-5-6"), ("correria.gemini", "gemini-4-carbon")])
         self.assertEqual(d["gerar"], {"rota": "/api/central/gerar", "pesquisar": True})
         S.salvar_config({"gemini_chave": ""})  # sem a do Gemini: sem embeddings; 1.138.0: a busca com fonte pelo Claude
         d = self.publico
         self.assertEqual(sorted(k for k in d if k != "gravado_em"), ["buscar", "gerar", "ia", "ip_url", "url", "versao"])
-        self.assertEqual(d["buscar"], {"modelo": "claude-sonnet-5-5", "rota": "/api/central/buscar", "ia": ["correria.claude"]})
+        self.assertEqual(d["buscar"], {"modelo": "claude-sonnet-5-6", "rota": "/api/central/buscar", "ia": ["correria.claude"]})
         S.salvar_config({"central_apps": False})  # desligada: só o endereço
         self.assertEqual(sorted(k for k in self.publico if k != "gravado_em"), ["ip_url", "url", "versao"])
         S.salvar_config({"claude_chave": ""})
@@ -228,9 +290,8 @@ class TestChaves(Base):
     def test_modelos_e_limites(self):
         self.chaves()
         e = S.estado()["central"]
-        self.assertEqual([m["id"] for m in e["claude"]["modelos"]], ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
-        self.assertEqual([m["preco"] for m in e["claude"]["modelos"]], ["US$ 4 / 20", "US$ 2 / 10", "US$ 0,10 / 0,50"])
-        self.assertEqual((e["claude"]["modelo"], e["gemini"]["modelo"], e["apps"]), ("claude-opus-5-5", "gemini-3.8-flash", True))
+        self.assertEqual([m["id"] for m in e["claude"]["modelos"]], ["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"])
+        self.assertEqual((e["claude"]["modelo"], e["gemini"]["modelo"], e["apps"]), ("claude-opus-5-6", "gemini-helium", True))
         self.assertEqual(e["limites"], {"gerar": 200, "buscar": 30, "embeddings": 600})
         with self.assertRaisesRegex(ValueError, "Modelo"):
             S.salvar_config({"claude_modelo": "claude-opus-5-5-20260101"})
@@ -346,8 +407,8 @@ class TestServicos(Base):
         self.assertEqual(st, 200)
         self.assertEqual(r["texto"], "Achei: R$ 10,00 na Loja Exemplo.")
         self.assertEqual(r["fontes"], [{"titulo": "Loja Exemplo", "url": "https://loja-exemplo.com.br/p"}])
-        self.assertEqual((r["modelo"], "dados" in r, "uso" in r), ("gemini-3.8-flash", False, False))
-        pedido = self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")[-1][3]
+        self.assertEqual((r["modelo"], "dados" in r, "uso" in r), ("gemini-helium", False, False))
+        pedido = self.f.pedidos("google", HELIUM)[-1][3]
         self.assertEqual(pedido["tools"], [{"google_search": {}}])
         st, r = self.central("buscar", {"pergunta": "preço do café", "formato": "json"})
         self.assertEqual(r["dados"], {"preco": 10})
@@ -362,7 +423,7 @@ class TestServicos(Base):
             self.assertEqual(st, 400, perg)
             self.assertIn("IMEI", r["erro"])
         self.assertEqual(self.central("buscar", {"pergunta": "feriados de 2026-12-25 a 01/01/2027 às 10:30"})[0], 200)
-        self.assertEqual(len(self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")), 1)
+        self.assertEqual(len(self.f.pedidos("google", HELIUM)), 1)
 
     def test_gerar_pelo_claude(self):
         self.chaves()
@@ -375,7 +436,7 @@ class TestServicos(Base):
                                        "structure": estrutura, "anexos": [foto, pdf]})
         self.assertEqual(st, 200, r)
         self.assertEqual(r["data"], {"nome": "Furadeira", "itens": [{"qual": {"a": 1}}], "ok": True})
-        self.assertEqual((r["ia"], r["modelo"], r["uso"]["entrada"], r["uso"]["saida"]), ("correria.claude", "claude-opus-5-5", 1000, 200))
+        self.assertEqual((r["ia"], r["modelo"], r["uso"]["entrada"], r["uso"]["saida"]), ("correria.claude", "claude-opus-5-6", 1000, 200))
         self.assertAlmostEqual(r["uso"]["custo_usd"], (1000 * 4 + 200 * 20) / 1e6)
         self.assertEqual(r["uso"]["precos_de"], P.PRECOS_DE, "1.141.0: o mês da tabela de preços, para a nota do custo dos apps")
         _, _, cab, corpo = self.f.pedidos("claude", "/v1/messages")[-1]
@@ -391,12 +452,11 @@ class TestServicos(Base):
         self.assertEqual([b["type"] for b in blocos], ["image", "document", "text"])
         self.assertEqual(blocos[0]["source"], {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AAQ"})
         self.assertEqual(blocos[2]["text"], "Leia. Fone […].")
-        S.salvar_config({"claude_modelo": "claude-haiku-5-5"})  # o Haiku não tem o fallback; sem estrutura, o texto
+        S.salvar_config({"claude_modelo": "claude-haiku-5-5"})  # 1.159.0: o Haiku também leva o fallback; sem estrutura, o texto
         st, r = self.central("gerar", {"ia": "correria.claude", "instructions": "Diga oi."})
         self.assertEqual(r["data"], "Olá, Beto.")
         _, _, cab, corpo = self.f.pedidos("claude", "/v1/messages")[-1]
-        self.assertNotIn("fallbacks", corpo)
-        self.assertNotIn("Anthropic-Beta", cab)
+        self.assertEqual((cab["Anthropic-Beta"], corpo["fallbacks"], corpo["model"]), ("server-side-fallback-2026-07-01", "default", "claude-haiku-5-5"))
         # 1.152.0: o que o app pediu (o task_name) vai junto, para o Uso da IA dizer o que gasta; sem ele, como antes
         self.assertEqual(S.USO.resumo()["hoje"]["tipos"], {"direta:economia:claude:inventário": 1, "direta:economia:claude": 1})
 
@@ -409,8 +469,8 @@ class TestServicos(Base):
                                        "anexos": [{"tipo": "image/png", "base64": "iVBORw0KGgo="}]})
         self.assertEqual(st, 200, r)
         self.assertEqual(r["data"], {"nome": "Furadeira", "extra": {"cor": "azul"}})
-        self.assertEqual((r["modelo"], r["uso"]["entrada"], r["uso"]["saida"]), ("gemini-3.8-flash", 50, 10))
-        corpo = self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")[-1][3]
+        self.assertEqual((r["modelo"], r["uso"]["entrada"], r["uso"]["saida"]), ("gemini-helium", 50, 10))
+        corpo = self.f.pedidos("google", HELIUM)[-1][3]
         g = corpo["generationConfig"]
         self.assertEqual(g["responseMimeType"], "application/json")
         self.assertEqual(g["responseSchema"]["properties"]["tipo"], {"type": "ARRAY", "items": {"type": "STRING", "enum": ["a", "b"]}})
@@ -429,7 +489,7 @@ class TestServicos(Base):
         self.assertEqual(st, 200, r)
         self.assertEqual(r["texto"], "Achei a Furadeira por R$ 199.")
         self.assertEqual(r["fontes"], [{"titulo": "Manual da Furadeira", "url": "https://fabricante-exemplo.com.br/manual"}])
-        self.assertEqual((r["modelo"], "uso" in r), ("claude-opus-5-5", False))
+        self.assertEqual((r["modelo"], "uso" in r), ("claude-opus-5-6", False))
         corpo = self.f.pedidos("claude", "/v1/messages")[-1][3]
         self.assertEqual((corpo["tools"], corpo["system"]), ([P.BUSCA_WEB], "Só do Brasil."))
         st, r = self.central("buscar", {"pergunta": "manual da furadeira", "formato": "json", "ia": "correria.claude"})
@@ -439,7 +499,7 @@ class TestServicos(Base):
         self.assertEqual(c["ia"], "claude")
         self.assertEqual((c["chamadas"], c["buscas"]), (2, 2))
         self.assertEqual(self.central("buscar", {"pergunta": "café", "ia": "outra"})[0], 400)
-        self.assertEqual(len(self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")), 0, "o Gemini nem foi chamado")
+        self.assertEqual(len(self.f.pedidos("google", HELIUM)), 0, "o Gemini nem foi chamado")
         S.salvar_config({"gemini_chave": ""})  # só o Claude: sem ia, vai por ele
         st, r = self.central("buscar", {"pergunta": "café"})
         self.assertEqual((st, r["texto"]), (200, "Achei a Furadeira por R$ 199."))
@@ -472,7 +532,7 @@ class TestServicos(Base):
         st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Preço da furadeira?", "structure": {"preco": {"selector": {"number": {}}}},
                                        "pesquisar": True})
         self.assertEqual((st, r["data"]), (200, {"preco": 10}))
-        corpo = self.f.pedidos("google", "/models/gemini-3.8-flash:generateContent")[-1][3]
+        corpo = self.f.pedidos("google", HELIUM)[-1][3]
         self.assertEqual(corpo["tools"], [{"google_search": {}}])
         st, r = self.central("gerar", {"ia": "correria.gemini", "instructions": "Preço?", "pesquisar": True})
         self.assertEqual(r["data"], "Achei: R$ 10,00 na Loja Exemplo.")
@@ -533,7 +593,7 @@ class TestErros(Base):
             self.assertEqual(self.central("gerar", gerar)[0], 503)
 
     def test_sem_chave_nos_provedores(self):
-        for f in (lambda: P.claude_pedir("", "GET", "/v1/models"), lambda: P.gemini_post("", "x", {})):
+        for f in (lambda: P.claude_pedir("", "GET", "/v1/models"), lambda: P.gemini_pedir("", "GET", "models")):
             with self.assertRaises(P.ErroProvedor) as x:
                 f()
             self.assertEqual(x.exception.status, 503)

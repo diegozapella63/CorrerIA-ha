@@ -214,9 +214,9 @@ class Central:
         try:
             out, uso = fazer()
         except P.ErroProvedor as e:
-            self.registrar(tipo, modelo, {}, self.agora() - comeco, e.tecnico)
+            self.registrar(tipo, e.uso.get("modelo") or modelo, e.uso, self.agora() - comeco, e.tecnico)
             raise _erro(e.status if e.status in (400, 429, 502) else 503, str(e), **({"espera": e.espera or 60} if e.status == 429 else {})) from None
-        self.registrar(tipo, modelo, uso, self.agora() - comeco, None)
+        self.registrar(tipo, uso.get("modelo") or modelo, uso, self.agora() - comeco, None)  # 1.159.0: o que respondeu
         return out
 
     # embeddings
@@ -311,17 +311,21 @@ class Central:
             return dados, uso
         t = tarefa(app, p["task_name"])
         dados = self._chamar(app, f"direta:{app}:{prov}" + (f":{t}" if t else ""), modelo, 1, "gerar", cfg, fazer)
-        u = usado["uso"]
-        return {"data": dados, "ia": p["ia"], "modelo": usado.get("modelo") or modelo,
+        u, quem = usado["uso"], usado.get("modelo") or modelo
+        usd, sem_preco = P.conta(quem, u)
+        return {"data": dados, "ia": p["ia"], "modelo": quem,
                 "uso": {"entrada": u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0), "saida": u.get("saida", 0),
-                        "custo_usd": P.custo(usado.get("modelo") or modelo, u),
+                        "custo_usd": usd,
                         # 1.141.0 (o dono, sobre a nota do custo nos outros apps: «Pode colocar o mês»): o mês da tabela de preços
-                        "precos_de": P.PRECOS_DE}}
+                        "precos_de": P.PRECOS_DE,
+                        # 1.159.0: um modelo que a tabela ainda não tem: o custo_usd não conta tudo
+                        **({"sem_preco": True} if sem_preco else {})}}
 
 
 class Custos:
     """O custo estimado das chamadas diretas (o Claude e o Gemini daqui, a central dos apps e, depois, a Conversa), em
-    /data/custo_ia.json: por dia e por tipo, os tokens (entrada, saída, cache lido e gravado), as buscas e os US$."""
+    /data/custo_ia.json: por dia e por tipo, os tokens (entrada, saída, cache lido e gravado), as buscas e os US$. 1.159.0: e os
+    modelos que responderam sem estar na tabela de preços (sem_preco): os tokens deles contam, o custo não."""
     CAMPOS = ("chamadas", "entrada", "saida", "cache_lida", "cache_gravada", "buscas")
 
     def __init__(self, arq):
@@ -329,7 +333,7 @@ class Custos:
 
     def registrar(self, tipo, modelo, uso, agora=None):
         agora = agora or datetime.now()
-        usd = P.custo(modelo, uso, agora.date())
+        usd, sem_preco = P.conta(modelo, uso, agora.date())
         with self.trava:
             d = _ler_json(self.arq)
             dias = d.get("dias") if isinstance(d.get("dias"), dict) else {}
@@ -337,6 +341,8 @@ class Custos:
             for k in self.CAMPOS:
                 t[k] = int(t.get(k) or 0) + (1 if k == "chamadas" else int((uso or {}).get(k) or 0))
             t["usd"] = round(float(t.get("usd") or 0) + usd, 6)
+            if sem_preco:
+                t["sem_preco"] = sorted({*(t.get("sem_preco") or []), *sem_preco})
             ia = next((p for p in ("claude", "gemini") if str(modelo or "").lower().startswith(p)), "")
             if ia:  # 1.151.0: a IA de cada tipo (o Agrupar por IA do Uso da IA)
                 t["ia"] = ia
@@ -346,13 +352,14 @@ class Custos:
         return usd
 
     def resumo(self, hoje=None):
-        """{hoje, semana, mes: US$; tipos: [{tipo, chamadas, entrada, saida, cache_lida, cache_gravada, buscas, usd, ia?}] do mês}."""
+        """{hoje, semana, mes: US$; tipos: [{tipo, chamadas, entrada, saida, cache_lida, cache_gravada, buscas, usd, ia?}] do mês;
+        sem_preco: os ids dos modelos do mês que não estão na tabela}."""
         hoje = hoje or date.today()
         dias = _ler_json(self.arq).get("dias") or {}
         soma = lambda ks: round(sum(float(t.get("usd") or 0) for k in ks for t in (dias.get(k) or {}).values() if isinstance(t, dict)), 4)
         semana = [(hoje - timedelta(days=i)).isoformat() for i in range(7)]
         mes = [k for k in dias if k[:7] == hoje.isoformat()[:7]]
-        tipos = {}
+        tipos, sem_preco = {}, set()
         for k in mes:
             for tipo, t in (dias.get(k) or {}).items():
                 if isinstance(t, dict):
@@ -362,6 +369,7 @@ class Custos:
                     x["usd"] = round(x["usd"] + float(t.get("usd") or 0), 4)
                     if t.get("ia") in ("claude", "gemini"):
                         x["ia"] = t["ia"]
+                    sem_preco.update(t.get("sem_preco") or [])
         # 1.152.0: o custo de cada dia do mês até hoje (o Custo por dia do cartão Uso da IA nos Gráficos)
-        return {"hoje": soma([hoje.isoformat()]), "semana": soma(semana), "mes": soma(mes), "precos_de": P.PRECOS_DE,
+        return {"hoje": soma([hoje.isoformat()]), "semana": soma(semana), "mes": soma(mes), "precos_de": P.PRECOS_DE, "sem_preco": sorted(sem_preco),
                 "tipos": sorted(tipos.values(), key=lambda x: -x["usd"])}

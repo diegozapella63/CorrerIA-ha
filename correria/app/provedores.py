@@ -4,9 +4,12 @@ meio, com as chaves que ficam só no /data do CorrerIA (config.json, 600). Só b
 
 - Gemini (Google AI Studio): os vetores de sentido (batchEmbedContents), a pergunta com a Busca do Google (generateContent
   com google_search; as fontes do groundingMetadata) e o gerar (generateContent, com responseSchema quando há estrutura).
-- Claude (Anthropic): o gerar (POST /v1/messages, com output_config.format quando há estrutura) e o teste da chave (GET
-  /v1/models). Nada de temperature, top_p nem top_k (a versão 2026-10-21 recusa); o effort vai sempre escrito; sem o
-  thinking (o adaptativo é o padrão). Opus e Sonnet levam o fallback do servidor (fallbacks: default).
+- Claude (Anthropic): o gerar (POST /v1/messages, com output_config.format quando há estrutura) e o teste da chave, que
+  também traz a lista de modelos (GET /v1/models). Nada de temperature, top_p nem top_k (a versão 2026-10-21 recusa); o
+  effort vai sempre escrito; sem o thinking (o adaptativo é o padrão). Todos levam o fallback do servidor (fallbacks:
+  default), e a resposta diz qual modelo respondeu.
+- Os modelos (1.159.0): o que cada chave pode usar vem do Google e da Anthropic (listar_gemini e listar_claude); quem escolhe
+  o que aparece no campo Modelo é o modelos.py.
 
 Nenhum texto sai sem o limpar(): o IMEI, o número de série e o telefone viram «[…]». Os preços (US$ por milhão de tokens)
 ficam num lugar só, o PRECOS, com a data de quando foram conferidos."""
@@ -14,65 +17,119 @@ import base64
 import binascii
 import json
 import math
+import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date
 
-GEMINI_API = "https://generativelanguage.googleapis.com/v1beta"  # os testes trocam por um Google de mentira
-CLAUDE_API = "https://api.anthropic.com"                        # e por uma Anthropic de mentira
+# os testes trocam os dois: por um Google e uma Anthropic de mentira ou, pelo ambiente, por um endereço que não responde
+GEMINI_API = os.environ.get("CORRERIA_GEMINI_API") or "https://generativelanguage.googleapis.com/v1beta"
+CLAUDE_API = os.environ.get("CORRERIA_CLAUDE_API") or "https://api.anthropic.com"
 dormir = time.sleep  # a espera entre as tentativas (os testes trocam)
 
+
+def ao_sumir(prov):
+    """1.159.0: um pedido respondeu que o modelo não existe (404); o servidor troca esta função pela que lê a lista de novo."""
+
+
 # ---------------------------------------------------------------- os modelos (a escolha de cada chave)
-# Gemini (aistudio.google.com/docs/models, dezembro de 2026): o Flash estável mais novo (o padrão) e o Gemini 4 Carbon, o
-# mais capaz e estável (não há um «Pro» estável: o gemini-3.1-pro-preview é prévia e as prévias saem do ar)
-GEMINI_MODELOS = (("gemini-3.8-flash", "Gemini 3.8 Flash"), ("gemini-4-carbon", "Gemini 4 Carbon (o mais capaz)"))
-GEMINI_PADRAO = GEMINI_MODELOS[0][0]
+# 1.159.0 (o dono, ao campo Modelo: «não tem como ser dinamico? pq tipo em cada troca de agente vamos ter que codar aqui?»): a
+# lista vem do Google e da Anthropic (modelos.py). Estas ficam para a ordem, os nomes e a casa sem internet; o padrão é o de
+# uma chave nova. Gemini (aistudio.google.com/docs/models, dezembro de 2026)
+GEMINI_MODELOS = (("gemini-helium", "Gemini Helium"), ("gemini-4-neon", "Gemini 4 Neon"), ("gemini-4-carbon", "Gemini 4 Carbon"),
+                  ("gemini-3.8-flash", "Gemini 3.8 Flash"), ("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite"))
+GEMINI_PADRAO = "gemini-helium"
 # os vetores: o gemini-embedding-001 aceita o taskType (o gemini-embedding-2 pede a tarefa escrita no texto); 768 dimensões
 VETOR_MODELO = "gemini-embedding-001"
 DIM = 768
 TIPOS_VETOR = ("SEMANTIC_SIMILARITY", "RETRIEVAL_QUERY", "RETRIEVAL_DOCUMENT")
-# Claude: os ids exatos, sem data no fim
-CLAUDE_MODELOS = (("claude-opus-5-5", "Claude Opus 5.5"), ("claude-sonnet-5-5", "Claude Sonnet 5.5"), ("claude-haiku-5-5", "Claude Haiku 5.5"))
-CLAUDE_PADRAO = CLAUDE_MODELOS[0][0]
+# Claude: os ids exatos, sem data no fim (platform.claude.com, dezembro de 2026)
+CLAUDE_MODELOS = (("claude-fable-5-2", "Claude Fable 5.2"), ("claude-opus-5-6", "Claude Opus 5.6"), ("claude-sonnet-5-6", "Claude Sonnet 5.6"),
+                  ("claude-haiku-5-5", "Claude Haiku 5.5"))
+CLAUDE_PADRAO = "claude-opus-5-6"
 CLAUDE_VERSAO = "2026-10-21"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-SEM_FALLBACK = {"claude-haiku-5-5"}  # o Haiku não tem o fallback do servidor
 MAX_TOKENS = 16000
-ESFORCO = "medium"
+ESFORCO = "medium"  # o effort do Claude e o thinkingLevel do Gemini
+PAGINAS = 10        # as listas de modelos vêm de mil em mil; mais que isso, algo está errado
 
-# ---------------------------------------------------------------- os preços (preços de 2026-11)
-PRECOS_DE = "2026-11"
+
+def sem_data(modelo):
+    """O id sem a data do fim (claude-haiku-4-5-20251001 → claude-haiku-4-5)."""
+    return re.sub(r"-\d{8}$", "", str(modelo or ""))
+
+
+# ---------------------------------------------------------------- os preços (preços de 2026-12)
+PRECOS_DE = "2026-12"
 # US$ por milhão de tokens: (entrada, saída, cache lido, cache gravado de 5 min). Claude: platform.claude.com (o cache
-# gravado é 1,25 × a entrada; o lido do Haiku, 0,1 ×). Gemini: aistudio.google.com/docs/models (a saída conta o pensamento;
-# o cache do Gemini vem dentro da entrada e é cobrado como ela, uma estimativa por cima)
+# gravado é 1,25 × a entrada), com os modelos que respondem no lugar do escolhido (o fallback). Gemini:
+# aistudio.google.com/docs/models (a saída conta o pensamento; o cache do Gemini vem dentro da entrada e é cobrado como ela,
+# uma estimativa por cima). As listas de modelos não trazem o preço: o que não está aqui conta os tokens, e o Uso da IA diz
+# que o custo dele não está somado
 PRECOS = {
+    "claude-fable-5-2": (8.00, 40.00, 0.20, 10.00),
+    "claude-mythos-5-2": (8.00, 40.00, 0.20, 10.00),
+    "claude-fable-5-1": (10.00, 50.00, 0.25, 12.50),
+    "claude-opus-5-6": (4.00, 20.00, 0.20, 5.00),
     "claude-opus-5-5": (4.00, 20.00, 0.20, 5.00),
+    "claude-opus-5": (5.00, 25.00, 0.50, 6.25),
+    "claude-opus-4-8": (5.00, 25.00, 0.50, 6.25),
+    "claude-opus-4-7": (5.00, 25.00, 0.50, 6.25),
+    "claude-opus-4-6": (5.00, 25.00, 0.50, 6.25),
+    "claude-sonnet-5-6": (2.00, 10.00, 0.10, 2.50),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10, 2.50),
+    "claude-sonnet-5": (2.00, 10.00, 0.20, 2.50),
+    "claude-sonnet-4-6": (3.00, 15.00, 0.30, 3.75),
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
-    "gemini-3.8-flash": (0.75, 3.75, 0.0, 0.0),
+    "claude-haiku-4-5": (1.00, 5.00, 0.10, 1.25),
+    "gemini-helium": (1.50, 7.50, 0.0, 0.0),
+    "gemini-4-neon": (3.00, 15.00, 0.0, 0.0),
     "gemini-4-carbon": (4.00, 20.00, 0.0, 0.0),
+    "gemini-4-hydrogen": (1.50, 7.50, 0.0, 0.0),
+    "gemini-3.8-flash": (0.75, 3.75, 0.0, 0.0),
+    "gemini-3.5-flash-lite": (0.30, 2.50, 0.0, 0.0),
     "gemini-embedding-001": (0.15, 0.0, 0.0, 0.0),
 }
 PRECOS_2027 = {"gemini-3.8-flash": (1.50, 7.50, 0.0, 0.0)}  # o Google dobra o 3.8 Flash em 1º de janeiro de 2027
+# o pedido grande: acima de tantos tokens de entrada (com o cache) num pedido só, ele inteiro sai por este preço
+PRECOS_GRANDE = {"claude-haiku-5-5": (100_000, (0.50, 2.50, 0.05, 0.625))}
 BUSCA_CLAUDE = 10.00 / 1000  # a busca na web do Claude, por busca
 BUSCA_GEMINI = 14.00 / 1000  # a Busca do Google, por consulta, depois das 5.000 grátis do mês (aqui, sempre pelo preço cheio)
 
 
 def preco(modelo, dia=None):
-    dia = dia or date.today()
-    if dia >= date(2027, 1, 1) and modelo in PRECOS_2027:
-        return PRECOS_2027[modelo]
-    return PRECOS.get(modelo) or PRECOS.get(next((m for m in PRECOS if str(modelo or "").startswith(m)), ""), (0.0, 0.0, 0.0, 0.0))
+    """O preço do modelo (com ou sem a data no fim do id); None: não está na tabela."""
+    dia, m = dia or date.today(), sem_data(modelo)
+    if dia >= date(2027, 1, 1) and m in PRECOS_2027:
+        return PRECOS_2027[m]
+    return PRECOS.get(m)
 
 
 def custo(modelo, uso, dia=None):
-    """O custo estimado de uma chamada, em US$: uso = {entrada, saida, cache_lida, cache_gravada, buscas}."""
-    e, s, cl, cg = preco(modelo, dia)
+    """O custo estimado de um pedido, em US$: uso = {entrada, saida, cache_lida, cache_gravada, buscas}; None: o modelo não está
+    na tabela."""
+    p = preco(modelo, dia)
+    if p is None:
+        return None
     u = {k: int((uso or {}).get(k) or 0) for k in ("entrada", "saida", "cache_lida", "cache_gravada", "buscas")}
+    grande = PRECOS_GRANDE.get(sem_data(modelo))
+    if grande and u["entrada"] + u["cache_lida"] + u["cache_gravada"] > grande[0]:
+        p = grande[1]
+    e, s, cl, cg = p
     busca = BUSCA_CLAUDE if str(modelo).startswith("claude") else BUSCA_GEMINI
     return round((u["entrada"] * e + u["saida"] * s + u["cache_lida"] * cl + u["cache_gravada"] * cg) / 1e6 + u["buscas"] * busca, 6)
+
+
+def conta(modelo, uso, dia=None):
+    """(US$, os modelos sem preço na tabela) de uma chamada: a soma dos pedidos dela (o _somar do Claude) ou, com um pedido só, o
+    custo pelo modelo que respondeu. 1.159.0: sem preço, o custo não vira zero calado."""
+    if isinstance((uso or {}).get("usd"), float):
+        return uso["usd"], list(uso.get("sem_preco") or [])
+    usd = custo(modelo, uso, dia)
+    return (0.0, [sem_data(modelo)]) if usd is None else (usd, [])
 
 
 # ---------------------------------------------------------------- o que nunca sai daqui
@@ -101,11 +158,12 @@ def sobra(texto):
 class ErroProvedor(Exception):
     """status: 400 (o pedido), 429 (espera: segundos), 502 (o provedor recusou ou respondeu fora do formato) ou 503 (sem a
     chave, a chave recusada ou o provedor fora do ar). tecnico (1.158.0): o que o provedor disse (em inglês), só para o
-    registro e o Uso da IA."""
+    registro e o Uso da IA. 1.159.0: codigo, o HTTP que veio (0: nenhum), e uso, o que já foi cobrado antes do erro."""
 
-    def __init__(self, status, msg, espera=0, tecnico=""):
+    def __init__(self, status, msg, espera=0, tecnico="", codigo=0, uso=None):
         super().__init__(msg)
         self.status, self.msg, self.espera, self.tecnico = status, msg, int(espera or 0), tecnico or msg
+        self.codigo, self.uso = codigo, uso or {}
 
 
 def _ler_erro(corpo):
@@ -128,19 +186,20 @@ def erro_google(code, corpo):
     err = _ler_erro(corpo)
     msg, status = str(err.get("message") or "")[:200], str(err.get("status") or "")
     if code == 429 or status == "RESOURCE_EXHAUSTED":
-        return ErroProvedor(429, "O Google pediu para esperar (a cota da chave do Gemini).", _espera_google(err))
+        return ErroProvedor(429, "O Google pediu para esperar (a cota da chave do Gemini).", _espera_google(err), codigo=code)
     if code in (401, 403) or "API_KEY_INVALID" in json.dumps(err) or status in ("PERMISSION_DENIED", "UNAUTHENTICATED"):
-        return ErroProvedor(503, "O Google recusou a chave do Gemini: confira a chave em Configurações › Integrações › Gemini.")
+        return ErroProvedor(503, "O Google recusou a chave do Gemini: confira a chave em Configurações › Integrações › Gemini.", codigo=code)
     if 400 <= code < 500:
-        return ErroProvedor(502, "O Google não aceitou o pedido.", tecnico=f"O Google recusou o pedido ({code}): {msg}".rstrip(": "))
-    return ErroProvedor(503, "O Google não respondeu agora.", tecnico=f"O Google não respondeu direito ({code}): {msg}".rstrip(": "))
+        return ErroProvedor(502, "O Google não aceitou o pedido.", tecnico=f"O Google recusou o pedido ({code}): {msg}".rstrip(": "), codigo=code)
+    return ErroProvedor(503, "O Google não respondeu agora.", tecnico=f"O Google não respondeu direito ({code}): {msg}".rstrip(": "), codigo=code)
 
 
 # ---------------------------------------------------------------- o Gemini
-def gemini_post(chave, caminho, corpo, timeout=60):
+def gemini_pedir(chave, metodo, caminho, corpo=None, timeout=60):
     if not chave:
         raise ErroProvedor(503, "Falta a chave do Gemini em Configurações › Integrações › Gemini.")
-    req = urllib.request.Request(f"{GEMINI_API}/{caminho}", data=json.dumps(corpo, ensure_ascii=False).encode(), method="POST",
+    dados = json.dumps(corpo, ensure_ascii=False).encode() if corpo is not None else None
+    req = urllib.request.Request(f"{GEMINI_API}/{caminho}", data=dados, method=metodo,
                                  headers={"Content-Type": "application/json", "x-goog-api-key": chave})  # a chave nunca no endereço
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -156,6 +215,47 @@ def gemini_post(chave, caminho, corpo, timeout=60):
         raise ErroProvedor(503, "O Google não respondeu agora.") from None
 
 
+# 1.159.0: o que nem todo modelo do Gemini aceita (o Google muda isso a cada família)
+SEM_PENSAR_RE = re.compile(r"^gemini-2(?:[.-]|$)|-lite(?:-|$)")        # os 2.x não têm o thinkingLevel; os Flash-Lite, o deles é o mínimo
+PDF_COM_TEXTO_RE = re.compile(r"^gemini-(?:[23](?:[.-]|$)|4-)")        # estes leem o texto do PDF sozinhos
+SO_O_BASICO = set()  # (modelo, os opcionais que ele recusou): não pergunta de novo até o app reiniciar
+
+
+def _opcionais(modelo, corpo):
+    """(o corpo com os opcionais, a marca deles): o thinkingLevel escrito (sem ele, cada modelo tem o seu, e os novos gastam o
+    máximo) e o texto do PDF (o Helium só vê a imagem das páginas). Sem nenhum dos dois, o corpo como veio e None."""
+    pdf = lambda p: (p.get("inline_data") or {}).get("mime_type") == "application/pdf"
+    novo, quais = dict(corpo), []
+    if not SEM_PENSAR_RE.search(modelo):
+        quais.append("esforço")
+        novo["generationConfig"] = dict(corpo.get("generationConfig") or {}, thinkingConfig={"thinkingLevel": ESFORCO})
+    if not PDF_COM_TEXTO_RE.match(modelo) and any(pdf(p) for m in corpo["contents"] for p in m["parts"]):
+        quais.append("PDF")
+        novo["contents"] = [dict(m, parts=[dict(p, documentMetadata={"contentLayers": ["PAGE_IMAGE", "PAGE_TEXT"]}) if pdf(p) else p for p in m["parts"]])
+                            for m in corpo["contents"]]
+    marca = (modelo, *quais)
+    return (novo, marca) if quais and marca not in SO_O_BASICO else (corpo, None)
+
+
+def gemini_gerar(chave, modelo, corpo, timeout=150):
+    """Todo generateContent passa por aqui: a busca, o gerar e a Conversa. Recusado com os opcionais (400), vai uma vez sem eles;
+    se assim deu certo, o modelo fica sem eles (um PDF que não abre não tira o esforço dos outros pedidos)."""
+    caminho, (com, marca) = f"models/{modelo}:generateContent", _opcionais(modelo, corpo)
+    try:
+        try:
+            return gemini_pedir(chave, "POST", caminho, com, timeout)
+        except ErroProvedor as e:
+            if marca is None or e.codigo != 400 or e.status != 502:  # o 400 da chave que não vale é 503
+                raise
+        r = gemini_pedir(chave, "POST", caminho, corpo, timeout)
+        SO_O_BASICO.add(marca)
+        return r
+    except ErroProvedor as e:
+        if e.codigo == 404:
+            ao_sumir("gemini")
+        raise
+
+
 def normalizar(v):
     n = math.sqrt(sum(x * x for x in v)) or 1.0
     return [round(x / n, 6) for x in v]
@@ -164,9 +264,9 @@ def normalizar(v):
 def vetores(chave, textos, tipo="SEMANTIC_SIMILARITY", timeout=20):
     """Os vetores de sentido (768, normalizados), na ordem dos textos (já conferidos e limpos por quem chama)."""
     modelo = f"models/{VETOR_MODELO}"
-    r = gemini_post(chave, f"{modelo}:batchEmbedContents",
-                    {"requests": [{"model": modelo, "content": {"parts": [{"text": t}]}, "taskType": tipo, "outputDimensionality": DIM}
-                                  for t in textos]}, timeout)
+    r = gemini_pedir(chave, "POST", f"{modelo}:batchEmbedContents",
+                     {"requests": [{"model": modelo, "content": {"parts": [{"text": t}]}, "taskType": tipo, "outputDimensionality": DIM}
+                                   for t in textos]}, timeout)
     vs = [(e or {}).get("values") if isinstance(e, dict) else None for e in r.get("embeddings") or []]
     if len(vs) != len(textos) or any(not isinstance(v, list) or len(v) != DIM for v in vs):
         raise ErroProvedor(502, "O Google devolveu os vetores fora do formato.")
@@ -176,6 +276,22 @@ def vetores(chave, textos, tipo="SEMANTIC_SIMILARITY", timeout=20):
 def testar_gemini(chave):
     """O Salvar e testar: um vetor só."""
     vetores(chave, ["teste da chave"])
+
+
+def _itens(v):
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def listar_gemini(chave):
+    """1.159.0: os modelos que a chave pode usar, como o Google manda (GET /v1beta/models, todas as páginas)."""
+    out, pagina = [], ""
+    for _ in range(PAGINAS):
+        r = gemini_pedir(chave, "GET", "models?pageSize=1000" + (f"&pageToken={urllib.parse.quote(pagina, safe='')}" if pagina else ""), timeout=20)
+        out += _itens(r.get("models"))
+        pagina = str(r.get("nextPageToken") or "")
+        if not pagina:
+            return out
+    raise ErroProvedor(502, "O Google não terminou de mandar a lista de modelos.")
 
 
 def _uso_gemini(r):
@@ -212,10 +328,10 @@ def buscar(chave, modelo, pergunta, instrucoes="", formato="texto", timeout=90):
     corpo = {"contents": [{"role": "user", "parts": [{"text": pergunta}]}], "tools": [{"google_search": {}}]}
     if instrucoes:
         corpo["systemInstruction"] = {"parts": [{"text": instrucoes}]}
-    r = gemini_post(chave, f"models/{modelo}:generateContent", corpo, timeout)
+    r = gemini_gerar(chave, modelo, corpo, timeout)
     cand, texto = _candidato(r)
     if not texto:
-        raise ErroProvedor(502, "O Gemini não devolveu resposta.")
+        raise ErroProvedor(502, "O Gemini não devolveu resposta.", uso=_uso_gemini(r))
     meta = cand.get("groundingMetadata") if isinstance(cand.get("groundingMetadata"), dict) else {}
     fontes, vistas = [], set()
     for ch in meta.get("groundingChunks") or []:
@@ -368,16 +484,16 @@ def gerar_gemini(chave, modelo, instrucoes, estrutura=None, anexos=(), timeout=1
     if estrutura:
         s, livres = esquema(estrutura)
         corpo["generationConfig"] = {"responseMimeType": "application/json", "responseSchema": para_gemini(s)}
-    r = gemini_post(chave, f"models/{modelo}:generateContent", corpo, timeout)
+    r = gemini_gerar(chave, modelo, corpo, timeout)
     cand, texto = _candidato(r)
     if not texto:
         motivo = str(cand.get("finishReason") or (r.get("promptFeedback") or {}).get("blockReason") or "")
-        raise ErroProvedor(502, "O Gemini não devolveu resposta" + (f" ({motivo})." if motivo else "."))
+        raise ErroProvedor(502, "O Gemini não devolveu resposta" + (f" ({motivo})." if motivo else "."), uso=_uso_gemini(r))
     if not estrutura:
         return texto, _uso_gemini(r)
     dados = json_do_texto(texto)
     if not isinstance(dados, dict):
-        raise ErroProvedor(502, "O Gemini respondeu fora do formato pedido.")
+        raise ErroProvedor(502, "O Gemini respondeu fora do formato pedido.", uso=_uso_gemini(r))
     return restaurar(dados, livres), _uso_gemini(r)
 
 
@@ -411,20 +527,43 @@ def claude_pedir(chave, metodo, caminho, corpo=None, beta=None, timeout=120, ten
                 continue
             msg = str(err.get("message") or "")[:200]
             if e.code == 429:
-                raise ErroProvedor(429, "A Anthropic pediu para esperar (o limite da chave do Claude).", espera) from None
+                raise ErroProvedor(429, "A Anthropic pediu para esperar (o limite da chave do Claude).", espera, codigo=e.code) from None
             if e.code in (401, 403):
-                raise ErroProvedor(503, "A Anthropic recusou a chave do Claude: confira em Configurações › Integrações › Claude.") from None
+                raise ErroProvedor(503, "A Anthropic recusou a chave do Claude: confira em Configurações › Integrações › Claude.", codigo=e.code) from None
             if 400 <= e.code < 500:
-                raise ErroProvedor(502, "A Anthropic não aceitou o pedido.", tecnico=f"A Anthropic recusou o pedido ({e.code}): {msg}".rstrip(": ")) from None
-            raise ErroProvedor(503, "O Claude está fora do ar ou sobrecarregado agora.", tecnico=f"O Claude não respondeu direito ({e.code}): {msg}".rstrip(": ")) from None
+                if e.code == 404 and caminho == "/v1/messages":  # 1.159.0: o modelo saiu do ar
+                    ao_sumir("claude")
+                raise ErroProvedor(502, "A Anthropic não aceitou o pedido.", tecnico=f"A Anthropic recusou o pedido ({e.code}): {msg}".rstrip(": "), codigo=e.code) from None
+            raise ErroProvedor(503, "O Claude está fora do ar ou sobrecarregado agora.", tecnico=f"O Claude não respondeu direito ({e.code}): {msg}".rstrip(": "), codigo=e.code) from None
         except (urllib.error.URLError, OSError, ValueError):
             raise ErroProvedor(503, "A Anthropic não respondeu agora.") from None
     raise ErroProvedor(503, "O Claude está fora do ar agora.")  # pragma: no cover (o laço sempre devolve ou levanta)
 
 
-def testar_claude(chave):
-    """O Salvar e testar: GET /v1/models (não gasta tokens)."""
-    claude_pedir(chave, "GET", "/v1/models?limit=1", tentativas=1, timeout=20)
+def listar_claude(chave):
+    """1.159.0: os modelos que a chave pode usar, como a Anthropic manda, do mais novo para o mais velho (GET /v1/models, todas as
+    páginas). É também o teste da chave no Salvar e testar (não gasta tokens)."""
+    out, depois = [], ""
+    for _ in range(PAGINAS):
+        r = claude_pedir(chave, "GET", "/v1/models?limit=1000" + (f"&after_id={urllib.parse.quote(depois, safe='')}" if depois else ""), tentativas=1, timeout=20)
+        out += _itens(r.get("data"))
+        depois = str(r.get("last_id") or "") if r.get("has_more") else ""
+        if not depois:
+            return out
+    raise ErroProvedor(502, "A Anthropic não terminou de mandar a lista de modelos.")
+
+
+def no_ar(prov, chave, modelo):
+    """1.159.0: o modelo que não veio na lista ainda responde? A lista pode vir pela metade, e o apelido sem a data não está nela.
+    Só o 404 (ou, no Claude, o retired) quer dizer que ele saiu; outro erro sobe."""
+    m = urllib.parse.quote(modelo, safe="")
+    try:
+        r = claude_pedir(chave, "GET", "/v1/models/" + m, tentativas=1, timeout=20) if prov == "claude" else gemini_pedir(chave, "GET", "models/" + m, timeout=20)
+    except ErroProvedor as e:
+        if e.codigo == 404:
+            return False
+        raise
+    return r.get("lifecycle") != "retired"
 
 
 def uso_claude(r):
@@ -435,19 +574,26 @@ def uso_claude(r):
             "buscas": int(st.get("web_search_requests") or 0)}
 
 
+def _somar(uso, r, modelo):
+    """O uso de uma chamada com mais de um pedido (a busca longa, o formato que falhou): os tokens somados e o custo de cada pedido
+    pelo modelo que respondeu (com o fallback, pode ser outro)."""
+    u, quem = uso_claude(r), str(r.get("model") or modelo)
+    usd = custo(quem, u)
+    out = {k: uso.get(k, 0) + v for k, v in u.items()}
+    out.update(usd=round(uso.get("usd", 0.0) + (usd or 0.0), 6), modelo=quem,
+               sem_preco=sorted({*uso.get("sem_preco", ()), *([sem_data(quem)] if usd is None else [])}))
+    return out
+
+
 def claude_corpo(modelo, mensagens, **extra):
-    """O corpo do /v1/messages, sem temperatura nem thinking, com o effort escrito e o fallback no Opus e no Sonnet; e o beta."""
-    corpo = {"model": modelo, "max_tokens": MAX_TOKENS, "messages": mensagens, "output_config": {"effort": ESFORCO}}
+    """O corpo do /v1/messages, sem temperatura nem thinking, com o effort escrito e o fallback do servidor; e o beta dele."""
+    corpo = {"model": modelo, "max_tokens": MAX_TOKENS, "messages": mensagens, "output_config": {"effort": ESFORCO}, "fallbacks": "default"}
     for k, v in extra.items():
         if k == "formato" and v:
             corpo["output_config"]["format"] = v
         elif v is not None and k != "formato":
             corpo[k] = v
-    beta = None
-    if modelo not in SEM_FALLBACK:
-        corpo["fallbacks"] = "default"
-        beta = FALLBACK_BETA
-    return corpo, beta
+    return corpo, FALLBACK_BETA
 
 
 def recusa(r):
@@ -476,22 +622,36 @@ def _texto_final(conteudo):
     return "".join(str(b.get("text") or "") for b in conteudo[i + 1:] if b.get("type") == "text").strip()
 
 
-def _claude_pausas(chave, corpo, msgs, beta, timeout):
+FORA_DO_FORMATO = "O Claude respondeu fora do formato pedido."
+
+
+def _claude_pausas(chave, corpo, msgs, beta, timeout, tentativas=3):
     """O pedido ao Claude com as voltas do pause_turn (uma busca longa): (o conteúdo de todas as voltas, o uso somado, a
-    última resposta). A recusa e a resposta cortada viram ErroProvedor 502."""
-    conteudo, uso = [], {}
-    for _ in range(PAUSAS + 1):
-        r = claude_pedir(chave, "POST", "/v1/messages", corpo, beta=beta, timeout=timeout)
-        blocos = [b for b in r.get("content") or [] if isinstance(b, dict)]
+    última resposta). A recusa, a resposta cortada e a que não seguiu o formato (1.159.0: o schema_enforcement_failed, que vai
+    fora e pede uma vez de novo) viram ErroProvedor 502, com o que já foi cobrado."""
+    conteudo, uso, pausas, falhou = [], {}, 0, False
+    while True:
+        try:
+            r = claude_pedir(chave, "POST", "/v1/messages", corpo, beta=beta, timeout=timeout, tentativas=tentativas)
+        except ErroProvedor as e:
+            e.uso = uso
+            raise
+        uso, parada = _somar(uso, r, corpo["model"]), r.get("stop_reason")
+        if parada == "schema_enforcement_failed":
+            if falhou:
+                raise ErroProvedor(502, FORA_DO_FORMATO, uso=uso)
+            falhou = True
+            continue
+        blocos = _itens(r.get("content"))
         conteudo += blocos
-        uso = {k: uso.get(k, 0) + v for k, v in uso_claude(r).items()}
-        if r.get("stop_reason") != "pause_turn":
+        if parada != "pause_turn" or pausas == PAUSAS:
             break
+        pausas += 1
         msgs.append({"role": "assistant", "content": blocos})  # o servidor parou no meio da busca: volta igual
     if recusa(r):
-        raise ErroProvedor(502, recusa(r))
-    if r.get("stop_reason") == "max_tokens":
-        raise ErroProvedor(502, "A resposta do Claude ficou grande demais e foi cortada.")
+        raise ErroProvedor(502, recusa(r), uso=uso)
+    if parada == "max_tokens":
+        raise ErroProvedor(502, "A resposta do Claude ficou grande demais e foi cortada.", uso=uso)
     return conteudo, uso, r
 
 
@@ -523,7 +683,7 @@ def buscar_claude(chave, modelo, pergunta, instrucoes="", formato="texto", timeo
     conteudo, uso, r = _claude_pausas(chave, corpo, msgs, beta, timeout)
     texto = _texto_final(conteudo)
     if not texto:
-        raise ErroProvedor(502, "O Claude não devolveu resposta.")
+        raise ErroProvedor(502, "O Claude não devolveu resposta.", uso=uso)
     out = {"texto": texto, "fontes": _fontes_claude(conteudo), "modelo": str(r.get("model") or modelo), "uso": uso}
     if formato == "json":
         dados = json_do_texto(texto)
@@ -532,7 +692,7 @@ def buscar_claude(chave, modelo, pergunta, instrucoes="", formato="texto", timeo
     return out
 
 
-def gerar_claude(chave, modelo, instrucoes, estrutura=None, anexos=(), timeout=150, pesquisar=False):
+def gerar_claude(chave, modelo, instrucoes, estrutura=None, anexos=(), timeout=150, pesquisar=False, tentativas=3):
     """O generate_data pelo Claude: (data: texto, ou o objeto quando há estrutura; uso; o modelo que respondeu). 1.138.0:
     pesquisar liga a busca na web; o formato vai escrito no pedido (as citações da busca não andam com o
     output_config.format)."""
@@ -547,16 +707,16 @@ def gerar_claude(chave, modelo, instrucoes, estrutura=None, anexos=(), timeout=1
             formato = {"type": "json_schema", "schema": s}
     msgs = [{"role": "user", "content": blocos + [{"type": "text", "text": instrucoes}]}]
     corpo, beta = claude_corpo(modelo, msgs, formato=formato, tools=[dict(BUSCA_WEB)] if pesquisar else None)
-    conteudo, uso, r = _claude_pausas(chave, corpo, msgs, beta, timeout)
+    conteudo, uso, r = _claude_pausas(chave, corpo, msgs, beta, timeout, tentativas)
     texto = _texto_final(conteudo)
     if not texto:
-        raise ErroProvedor(502, "O Claude não devolveu resposta.")
+        raise ErroProvedor(502, "O Claude não devolveu resposta.", uso=uso)
     usado = str(r.get("model") or modelo)
     if not estrutura:
         return texto, uso, usado
     dados = json_do_texto(texto)
     if not isinstance(dados, dict):
-        raise ErroProvedor(502, "O Claude respondeu fora do formato pedido.")
+        raise ErroProvedor(502, FORA_DO_FORMATO, uso=uso)
     return restaurar(dados, livres), uso, usado
 
 
@@ -571,5 +731,14 @@ def pesquisar_gemini(chave, modelo, instrucoes, estrutura=None, timeout=90):
     if not estrutura:
         return r["texto"], r["uso"]
     if not isinstance(r.get("dados"), dict):
-        raise ErroProvedor(502, "O Gemini respondeu fora do formato pedido.")
+        raise ErroProvedor(502, "O Gemini respondeu fora do formato pedido.", uso=r["uso"])
     return restaurar(r["dados"], livres), r["uso"]
+
+
+def testar_modelo(prov, chave, modelo):
+    """1.159.0: o modelo escolhido no campo Modelo, num pedido de verdade bem pequeno, com o que os apps pedem (o formato, o esforço
+    e, no Claude, o fallback): devolve o uso ou levanta ErroProvedor."""
+    pedido, estrutura = "Teste do modelo: responda com ok verdadeiro.", {"ok": {"selector": {"boolean": {}}}}
+    if prov == "claude":
+        return gerar_claude(chave, modelo, pedido, estrutura, timeout=60, tentativas=1)[1]
+    return gerar_gemini(chave, modelo, pedido, estrutura, timeout=60)[1]

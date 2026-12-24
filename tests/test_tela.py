@@ -68,7 +68,7 @@ class Tela(unittest.TestCase):
         cls.addClassCleanup(cls.nav.close)
 
     def setUp(self):
-        for arq in (S.CONFIG_ARQ, S.CONVERSAS_ARQ, S.MCP_ARQ, S.USO.arquivo, S.CENTRAL.arq, S.CUSTOS.arq):  # 1.131.0: a central e o custo
+        for arq in (S.CONFIG_ARQ, S.CONVERSAS_ARQ, S.MCP_ARQ, S.USO.arquivo, S.CENTRAL.arq, S.CUSTOS.arq, S.MODELOS.arq):  # 1.131.0: a central e o custo
             remover(arq)  # o servidor de um teste anterior ainda pode tê-lo aberto (WinError 32)
         S.AUT.pedidos.clear()
         S.AUT.codigos.clear()
@@ -5822,16 +5822,18 @@ def _central_cartoes(self):
     self.assertEqual(self.texto("#ch-gemini .status"), f"Chave ••••{TC.GEMINI[-4:]} · funcionando")
     self.assertFalse(self.pg.eval_on_selector("#ch-gemini .ch-como", "d => d.open"), "com a chave, os passos na dobra fechada")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ch-gemini-modelo option", "os => os.map(o => o.textContent)"),
-                     ["3.8 Flash", "4 Carbon · o mais capaz"], "1.158.0: sem o nome da IA, que está no cartão")
+                     ["Helium", "4 Neon", "4 Carbon · o mais capaz", "3.8 Flash", "3.5 Flash-Lite · o mais barato"], "1.158.0: sem o nome da IA, que está no cartão")
+    self.assertEqual(self.pg.input_value("#f-ch-gemini-modelo"), "gemini-helium")
     self.pg.select_option("#f-ch-gemini-modelo", "gemini-4-carbon")
-    self.aviso("Modelo: Gemini 4 Carbon (o mais capaz)")
+    self.aviso("Modelo: Gemini 4 Carbon")
     self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-4-carbon")
     self.pg.fill("#f-ch-claude", TC.CLAUDE)
     self.pg.click('[data-a="ch-salvar"][data-v="claude"]')
     self.aviso("Chave do Claude funcionando")
     self.pg.wait_for_selector("#f-ch-claude-modelo")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ch-claude-modelo option", "os => os.map(o => o.textContent)"),
-                     ["Opus 5.5 · o mais capaz", "Sonnet 5.5", "Haiku 5.5 · o mais barato"])
+                     ["Fable 5.2 · o mais capaz", "Opus 5.6", "Sonnet 5.6", "Haiku 5.5 · o mais barato"])
+    self.assertEqual(self.pg.input_value("#f-ch-claude-modelo"), "claude-opus-5-6")
     # as Chaves para os apps: ligada de início, os limites e quem usou
     self.pg.wait_for_selector('#central [data-a="central-ligar"][aria-checked="true"]')
     self.pg.select_option("#f-lim-buscar", "10")
@@ -5950,7 +5952,7 @@ def _gemini_na_conversa(self):
     self.pg.select_option("#f-ia", "gemini")
     self.aviso("IA para conversar: Gemini API")
     self.assertEqual(S.ler_config()["conversa_ia"], "gemini")
-    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Gemini API, com o Gemini 3.8 Flash')")
+    self.pg.wait_for_function("() => document.querySelector('#ia .status').textContent.includes('Gemini API, com o Gemini Helium')")
     self.assertIn("o Gemini pode responder na Conversa", self.texto("#ch-gemini .lead"))
     self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "390 px: nada sai da tela")
     conteudo = self.pg.content()
@@ -5959,6 +5961,87 @@ def _gemini_na_conversa(self):
 
 
 Tela.test_1_133_gemini_direto_na_conversa = _gemini_na_conversa
+
+
+def _campo_modelo(self):
+    """1.159.0 (o dono, ao campo Modelo: «já não tem modelos novos aqui?»; «não tem como ser dinamico? pq tipo em cada troca de
+    agente vamos ter que codar aqui?»): um modelo que o app não conhece aparece sozinho; o escolhido só fica depois de responder
+    a um teste (o campo espera, também quando a tela se redesenha); sem resposta, volta o de antes; o que saiu do ar diz quem
+    entrou no lugar, até a pessoa escolher; e o Uso da IA diz de qual modelo o custo não está somado."""
+    from tests import test_central as TC
+    import provedores as P
+    f = TC.Falsos()
+    self.addCleanup(f.fechar)
+    f.modelos_google.append(TC.modelo_gemini("gemini-xenon"))
+    for k, v in (("GEMINI_API", f.google.url), ("CLAUDE_API", f.claude.url), ("dormir", lambda s: None)):
+        p = mock.patch.object(P, k, v)
+        p.start()
+        self.addCleanup(p.stop)
+    S.gravar_config(dict(S.ler_config(), gemini_chave=TC.GEMINI, claude_chave=TC.CLAUDE, gemini_modelo="gemini-3.8-flash", claude_modelo="claude-opus-5-5"))
+    S.conferir_modelos(ao_ligar=True)
+    self.publicar_app()
+    self.abrir()
+    self.pg.set_viewport_size({"width": 320, "height": 800})
+    self.opcoes()
+    campo, dica = "#f-ch-gemini-modelo", "#ch-gemini .campo:has(select) .dica"
+    opcoes = lambda prov: self.pg.eval_on_selector_all(f"#f-ch-{prov}-modelo option", "os => os.map(o => o.textContent)")  # noqa: E731
+    self.pg.wait_for_selector(campo)
+    self.assertEqual(opcoes("gemini"), ["Xenon", "Helium", "4 Neon", "4 Carbon", "3.8 Flash", "3.5 Flash-Lite"], "com um que o app não conhece, sem a comparação")
+    self.assertEqual(opcoes("claude"), ["Fable 5.2 · o mais capaz", "Opus 5.6", "Opus 5.5", "Sonnet 5.6", "Haiku 5.5 · o mais barato"], "o escolhido de antes continua na lista")
+    self.assertEqual((self.pg.input_value(campo), self.pg.input_value("#f-ch-claude-modelo")), ("gemini-3.8-flash", "claude-opus-5-5"))
+    self.assertEqual(self.pg.locator(dica).count(), 0)
+    # escolheu: o campo espera o teste, com o escolhido à vista
+    solta, verdade = threading.Event(), f.google.rotas["/models/gemini-xenon:generateContent"]
+    self.addCleanup(solta.set)
+    f.google.rotas["/models/gemini-xenon:generateContent"] = lambda h, c: (solta.wait(10), verdade(h, c))[1]
+    self.pg.focus(campo)
+    self.pg.select_option(campo, "gemini-xenon")
+    self.pg.wait_for_selector(campo + ":disabled")
+    for _ in range(2):
+        self.assertEqual((self.texto(dica), self.pg.input_value(campo), self.pg.is_disabled(campo)), ("Testando o Gemini Xenon…", "gemini-xenon", True))
+        self.pg.evaluate("window.CORRERIA_TESTE.carregar()")  # a leitura de cada poucos segundos, no meio do teste
+    self.assertFalse(self.pg.is_disabled("#f-ch-claude-modelo"), "só o campo que está testando")
+    self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-3.8-flash", "ainda não ficou")
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "320 px: nada sai da tela")
+    solta.set()
+    self.aviso("Modelo: Gemini Xenon")
+    self.pg.wait_for_selector(campo + ":enabled")
+    self.assertEqual((self.pg.input_value(campo), self.pg.locator(dica).count(), S.ler_config()["gemini_modelo"]), ("gemini-xenon", 0, "gemini-xenon"))
+    self.assertEqual(self.pg.evaluate("document.activeElement.id"), campo[1:], "o foco do teclado volta para o campo")
+    # não respondeu: volta o de antes, e o aviso diz
+    f.modo["gemini"] = 403
+    self.pg.select_option(campo, "gemini-4-neon")
+    self.pg.wait_for_function("() => document.querySelector('#toast .toast-t').textContent.endsWith('Continua o Gemini Xenon.')")
+    self.pg.wait_for_selector(campo + ":enabled")
+    self.assertEqual((self.pg.input_value(campo), S.ler_config()["gemini_modelo"]), ("gemini-xenon", "gemini-xenon"))
+    f.modo["gemini"] = None
+    # o custo do que não está na tabela
+    self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+    self.pg.wait_for_selector("#uso .uso-custo")
+    self.assertEqual(self.texto("#uso .uso-ts + .uso-nota"), "Sem preço na tabela: Gemini Xenon. O custo dele não está somado.")
+    self.assertEqual(self.pg.evaluate("() => { const b = s => document.querySelector(s).getBoundingClientRect(), n = b('#uso .uso-ts + .uso-nota'); return [Math.round(n.top - b('#uso .uso-ts:has(+ .uso-nota)').bottom), Math.round(b('#uso .uso-agrupar').top - n.bottom)]; }"),
+                     [12, 12], "o mesmo respiro em cima e embaixo")
+    self.assertIn("CorrerIA: Testar o modelo escolhido (Gemini API)", self.texto("#uso .uso-custo"))
+    self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.e.custo_ia.sem_preco = ['Gemini Argônio', 'Gemini Xenon', 'Claude Lince']; T.S.usoPor = 'tipo'; T.render(); }")
+    self.assertEqual(self.texto("#uso .uso-ts + .uso-nota"), "Sem preço na tabela: Gemini Argônio, Gemini Xenon e Claude Lince. O custo deles não está somado.")
+    self.assertIn("Testar o modelo escolhido", self.texto("#uso .uso-custo"))
+    # saiu do ar
+    f.modelos_google[:] = [m for m in f.modelos_google if m["name"] != "models/gemini-xenon"]
+    S.conferir_modelos(ao_ligar=True)
+    self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+    self.pg.wait_for_selector(dica)
+    self.assertEqual(self.texto(dica), "O Gemini Xenon saiu do ar, e o Gemini Helium entrou no lugar.")
+    self.assertEqual(self.pg.input_value(campo), "gemini-helium")
+    self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), "320 px: nada sai da tela")
+    self.pg.select_option(campo, "gemini-4-neon")
+    self.aviso("Modelo: Gemini 4 Neon")
+    self.assertEqual(self.pg.locator(dica).count(), 0, "a pessoa escolheu: a frase sai")
+    conteudo = self.pg.content()
+    self.assertNotIn(TC.GEMINI, conteudo)
+    self.assertNotIn(TC.CLAUDE, conteudo)
+
+
+Tela.test_1_159_o_campo_modelo = _campo_modelo
 
 
 def _sentido_na_ia_do_ha(self):

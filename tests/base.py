@@ -12,11 +12,15 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(RAIZ, "correria", "app")
 if APP not in sys.path:
     sys.path.insert(0, APP)
+# 1.159.0: nenhum teste fala com o Google nem com a Anthropic de verdade, nem o que esquece de pôr os de mentira (o main() lê a
+# lista de modelos sozinho): sem eles, os dois ficam num endereço que não responde
+os.environ["CORRERIA_GEMINI_API"] = os.environ["CORRERIA_CLAUDE_API"] = "http://127.0.0.1:9"
 
 ANA = "5511987650001"     # com o 9 do celular
 ANA_WA = "551187650001"   # como o WhatsApp manda (sem o 9)
@@ -35,6 +39,23 @@ def apagar_pasta(pasta, prazo=5.0):
         if not os.path.exists(pasta) or time.monotonic() > fim:
             return
         time.sleep(0.05)
+
+
+def troca_insistente():
+    """Para os testes de pedidos ao mesmo tempo: no Windows, trocar um arquivo que outro pedido está lendo dá «acesso negado» (WinError
+    5), e aqui a troca tenta de novo até ele soltar. No add-on (Linux), quem lê não segura ninguém."""
+    trocar = os.replace
+
+    def insiste(de, para):
+        fim = time.monotonic() + 5
+        while True:
+            try:
+                return trocar(de, para)
+            except PermissionError:
+                if time.monotonic() > fim:
+                    raise
+                time.sleep(0.005)
+    return mock.patch.object(os, "replace", insiste)
 
 
 def remover(arquivo, prazo=5.0):

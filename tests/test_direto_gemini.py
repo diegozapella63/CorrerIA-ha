@@ -78,6 +78,7 @@ class Base(unittest.TestCase):
         self.ferr = F.Ferramentas(A.Apps(self.share, print, cache=0), print)
         self.registros, self.logs = [], []
         self.arq = os.path.join(self.dados, "vetores_ferramentas.json")
+        P.SO_O_BASICO.clear()
 
     def google(self, *fila):
         self.srv = Google(*fila)
@@ -101,6 +102,18 @@ class Base(unittest.TestCase):
 
 
 class TestGemini(Base):
+    def test_1_159_o_esforco_vai_escrito_e_sai_no_modelo_que_nao_aceita(self):
+        """Sem o thinkingLevel, cada modelo do Gemini tem o seu (os novos, o máximo). O que não aceita responde 400: vai de novo sem
+        ele, e as mensagens seguintes já vão sem."""
+        recusou = (400, {"error": {"status": "INVALID_ARGUMENT", "message": "Unknown field: thinkingLevel"}})
+        srv = self.google(resposta({"text": "Oi, Ana."}), recusou, resposta({"text": "Tudo bem."}), resposta({"text": "Até mais."}))
+        esperado = {"maxOutputTokens": 16000, "thinkingConfig": {"thinkingLevel": "medium"}}
+        self.assertEqual(self.responder("oi de novo")["resposta"], "Oi, Ana.")
+        self.assertEqual(self.responder("tudo bem?")["resposta"], "Tudo bem.")
+        self.assertEqual(self.responder("tchau")["resposta"], "Até mais.")
+        self.assertEqual([c["generationConfig"] for c in srv.corpos()], [esperado, esperado, {"maxOutputTokens": 16000}, {"maxOutputTokens": 16000}])
+        self.assertEqual(len(self.registros), 3, "a recusa que se resolveu não conta como um pedido com erro")
+
     def test_chama_a_funcao_e_devolve_o_resultado(self):
         pensou = {"text": "", "thought": True, "thoughtSignature": "assinatura-de-mentira"}
         srv = self.google(resposta(pensou, chamada("gerencia__resumo", thoughtSignature="sig-2")), resposta({"text": "Hoje são 3 contas."}))
@@ -278,7 +291,7 @@ class TestServidor(unittest.TestCase):
         S.salvar_config({"gemini_chave": GEMINI, "conversa_ia": "gemini"})
         e = S.estado()["conversa_ia"]
         self.assertEqual(e["escolhida"], "gemini")
-        self.assertIn({"id": "gemini", "nome": "Gemini API", "modelo": "Gemini 3.8 Flash"}, e["opcoes"])
+        self.assertIn({"id": "gemini", "nome": "Gemini API", "modelo": "Gemini Helium"}, e["opcoes"])
         m = S.motor_conversa("whatsapp")
         self.assertIsInstance(m, D.Gemini)
         self.assertEqual(m.tipo, "whatsapp:gemini")

@@ -23,7 +23,7 @@ PROCURAR = {"nome": "procurar", "titulo": "Procurar", "descricao": "Procura um g
 
 
 def resposta(*conteudo, parada="end_turn", **extra):
-    return dict({"model": "claude-opus-5-5", "stop_reason": parada, "usage": USO, "content": list(conteudo)}, **extra)
+    return dict({"model": "claude-opus-5-6", "stop_reason": parada, "usage": USO, "content": list(conteudo)}, **extra)
 
 
 def texto(t, **extra):
@@ -68,7 +68,7 @@ class Base(unittest.TestCase):
         self.addCleanup(p.stop)
         return self.srv
 
-    def motor(self, modelo="claude-opus-5-5"):
+    def motor(self, modelo="claude-opus-5-6"):
         return D.Claude(CHAVE, modelo, registrar=lambda *a: self.registros.append(a), log=self.logs.append, tipo="conversa:claude")
 
     def responder(self, texto_, canal="correria", historico=None, motor=None, **kw):
@@ -134,14 +134,15 @@ class TestPedido(Base):
         self.assertEqual(self.registros[0][2]["cache_lida"], 700)
         self.assertTrue(any("700 lidos do cache" in x for x in self.logs))
 
-    def test_whatsapp_sem_a_busca_na_web_e_haiku_sem_o_fallback(self):
+    def test_whatsapp_sem_a_busca_na_web_e_o_haiku_com_o_fallback(self):
+        """1.159.0: o fallback do servidor vale para todos os modelos, o Haiku também."""
         srv = self.anthropic(resposta(texto("Oi, Ana.")))
         r = self.responder("oi de novo", canal="whatsapp", motor=self.motor("claude-haiku-5-5"))
         self.assertEqual(r["resposta"], "Oi, Ana.")
         c = srv.corpos()[0]
         self.assertNotIn(D.BUSCA_WEB, c["tools"])
-        self.assertNotIn("fallbacks", c)
-        self.assertNotIn("anthropic-beta", {k.lower() for k in srv.pedidos[0][2]})
+        self.assertEqual((c["model"], c["fallbacks"]), ("claude-haiku-5-5", "default"))
+        self.assertEqual({k.lower(): v for k, v in srv.pedidos[0][2].items()}["anthropic-beta"], P.FALLBACK_BETA)
         self.assertIn("pelo WhatsApp", c["system"][0]["text"])
 
     def test_varias_leituras_voltam_numa_mensagem_so_e_o_erro_com_is_error(self):
@@ -271,9 +272,74 @@ class TestPartes(unittest.TestCase):
         self.assertEqual(m, [{"role": "user", "content": [{"type": "text", "text": "(nota)"}, {"type": "text", "text": "(sem texto)"}]}])
 
     def test_sem_nada_a_devolver_pede_texto(self):
-        c = D.Claude(CHAVE, "claude-opus-5-5")
+        c = D.Claude(CHAVE, "claude-opus-5-6")
         self.assertEqual(c._resultados([], False), [{"type": "text", "text": D.SEM_TEXTO}])
         self.assertEqual(c.trocar("x"), "x")
+
+
+BUSCA = {"type": "server_tool_use", "id": "srv_1", "name": "web_search", "input": {"query": "preço do pão"}}
+ACHOU = {"type": "web_search_tool_result", "tool_use_id": "srv_1", "content": [{"type": "web_search_result", "url": "https://padaria-exemplo.com.br", "title": "Padaria"}]}
+
+
+class TestBuscaAberta(Base):
+    """1.159.0: o Claude pede uma ferramenta daqui com uma busca dele ainda sem o resultado (o Opus 5.6 faz isso mais vezes). Até
+    o resultado chegar, a mensagem da pessoa só pode ter resultados de ferramentas: com um texto junto, a Anthropic recusa."""
+
+    def comecar(self, *fila):
+        srv = self.anthropic(*fila)
+        self.m = self.motor()
+        self.m.comecar(self.ferr.todas(), [{"papel": "eu", "texto": "quanto está o pão?"}], "sistema", "(nota)")
+        return srv
+
+    def test_na_conversa_inteira(self):
+        srv = self.anthropic(resposta(PENSOU, BUSCA, chamada("gerencia__resumo"), parada="tool_use"), resposta(ACHOU, texto("São 3 contas, e o pão está R$ 10,00.")))
+        r = self.responder("as contas de hoje e o preço do pão")
+        self.assertEqual(r["resposta"], "São 3 contas, e o pão está R$ 10,00.")
+        self.assertEqual([b["type"] for b in srv.corpos()[1]["messages"][-1]["content"]], ["tool_result"])
+
+    def test_o_texto_espera_a_busca_e_vai_na_rodada_seguinte(self):
+        srv = self.comecar(resposta(BUSCA, chamada("gerencia__resumo"), parada="tool_use"), resposta(ACHOU, chamada("gerencia__resumo", i="t2"), parada="tool_use"),
+                           resposta(texto("O pão está R$ 10,00.")))
+        c = self.m.rodada([], False)["chamar"][0]
+        r = self.m.rodada([(c, "3 contas", False), (None, "ERRO: confira o gerencia_resumo.", True)], False)
+        ultima = srv.corpos()[1]["messages"][-1]
+        self.assertEqual((ultima["role"], [b["type"] for b in ultima["content"]]), ("user", ["tool_result"]))
+        self.assertEqual(ultima["content"][0]["content"], "3 contas")
+        self.m.rodada([(r["chamar"][0], "3 contas de novo", False)], False)
+        ultima = srv.corpos()[2]["messages"][-1]["content"]
+        self.assertEqual([b["type"] for b in ultima], ["tool_result", "text"], "a busca respondeu: a nota vai junto do resultado")
+        self.assertEqual(ultima[1]["text"], "ERRO: confira o gerencia__resumo.")
+
+    def test_na_ultima_rodada_o_pedido_de_fechar_ainda_chega(self):
+        srv = self.comecar(resposta(BUSCA, chamada("gerencia__resumo"), parada="tool_use"), resposta(ACHOU, texto("Vou ver mais."), chamada("gerencia__resumo", i="t2"), parada="tool_use"),
+                           resposta(texto("O pão está R$ 10,00.")))
+        c = self.m.rodada([], False)["chamar"][0]
+        r = self.m.rodada([(c, "3 contas", False)], True)
+        self.assertEqual(r, {"chamar": [], "resposta": "O pão está R$ 10,00."})
+        ultima = srv.corpos()[2]["messages"][-1]["content"]
+        self.assertEqual([b["type"] for b in ultima], ["tool_result", "text"])
+        self.assertEqual((ultima[0]["tool_use_id"], ultima[0]["content"], ultima[1]["text"]), ("t2", D.NAO_FEITA, D.ULTIMA))
+
+    def test_na_ultima_rodada_uma_gravacao_nao_se_perde(self):
+        srv = self.comecar(resposta(BUSCA, chamada("gerencia__resumo"), parada="tool_use"),
+                           resposta(ACHOU, chamada("gerencia__lancar", {"descricao": "Pão", "valor": 10}, i="t2"), parada="tool_use"))
+        c = self.m.rodada([], False)["chamar"][0]
+        r = self.m.rodada([(c, "3 contas", False)], True)
+        self.assertEqual([x["ferramenta"] for x in r["chamar"]], ["gerencia_lancar"], "a gravação segue para o pedido do sim")
+        self.assertEqual(len(srv.corpos()), 2)
+
+    def test_so_a_busca_aberta_vai_sem_mensagem_nova(self):
+        srv = self.comecar(*[resposta(texto("Procurando."), BUSCA, parada="pause_turn")] * (D.MAX_PAUSAS + 1), resposta(ACHOU, texto("Está R$ 10,00.")))
+        self.assertEqual(self.m.rodada([], False)["chamar"], [])
+        r = self.m.rodada([(None, "ERRO: diga o preço.", True)], False)
+        self.assertEqual(r["resposta"], "Está R$ 10,00.")
+        self.assertEqual(srv.corpos()[-1]["messages"][-1]["role"], "assistant", "volta como estava, sem mensagem da pessoa")
+
+    def test_cortada_no_meio_da_busca_fica_fora_da_conversa(self):
+        srv = self.comecar(resposta(texto("O pão"), BUSCA, parada="max_tokens"), resposta(texto("Está R$ 10,00.")))
+        self.assertIn("cortada", self.m.rodada([], False)["resposta"])
+        self.m.rodada([(None, "ERRO: responda de novo.", True)], False)
+        self.assertEqual([m["role"] for m in srv.corpos()[1]["messages"]], ["user", "user"], "a resposta pela metade não volta")
 
 
 S = importar_servidor()
@@ -294,7 +360,7 @@ class TestServidor(unittest.TestCase):
         S.salvar_config({"claude_chave": CHAVE, "conversa_ia": "claude"})
         e = S.estado()["conversa_ia"]
         self.assertEqual(e["escolhida"], "claude")
-        self.assertEqual(e["opcoes"][1], {"id": "claude", "nome": "Claude API", "modelo": "Claude Opus 5.5"})
+        self.assertEqual(e["opcoes"][1], {"id": "claude", "nome": "Claude API", "modelo": "Claude Opus 5.6"})
         self.assertIsInstance(S.motor_conversa("whatsapp"), D.Claude)
         self.assertEqual(S.motor_conversa("whatsapp").tipo, "whatsapp:claude")
         S.salvar_config({"claude_chave": ""})  # sem a chave, volta para a IA do Home Assistant

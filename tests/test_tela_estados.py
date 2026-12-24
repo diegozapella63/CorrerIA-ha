@@ -974,7 +974,7 @@ class Medidas(Base):
         """Quanto falta de cada cota numa frase curta («Restam 88», «Resta 1», «Acabou», «Cheio»), e a opção do Modelo sem o nome
         da IA, que já é o do cartão."""
         def mudar(e):
-            e["central"] = {"gemini": {"chave": "••••abcd", "modelo": "b", "modelos": [{"id": "a", "nome": "Gemini 3.8 Flash"}, {"id": "b", "nome": "Gemini 4 Carbon (o mais capaz)"}]},
+            e["central"] = {"gemini": {"chave": "••••abcd", "modelo": "b", "modelos": [{"id": "a", "nome": "Gemini 3.8 Flash"}, {"id": "b", "nome": "Gemini 4 Carbon", "compara": "o mais capaz"}]},
                             "apps": True, "limites": {"gerar": 100, "buscar": 10}, "opcoes": {"gerar": [100], "buscar": [10]},
                             "usado": [{"nome": "EconomIA", "servico": "gerar", "hoje": 12, "quando": AGORA}, {"nome": "EconomIA", "servico": "buscar", "hoje": 9, "quando": AGORA}]}
             e["cheia"], e["youtube"] = True, {"ligado": True, "chave": "••••wxyz", "cota": {"usadas": 100, "limite": 100}}
