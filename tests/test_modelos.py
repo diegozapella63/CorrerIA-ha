@@ -502,15 +502,55 @@ class TestCasa(Casa):
         self.f.modelos_google[:] = [m for m in LISTA_GEMINI if m["name"] != "models/gemini-3.8-flash"]
         self.f.modo["gemini"] = 404
         gerar = {"ia": "correria.gemini", "instructions": "Oi"}
-        self.assertEqual(self.central("gerar", gerar)[0], 502)
-        self.assertEqual(self.central("gerar", gerar)[0], 502)
         fim = time.time() + 10
-        while S.ler_config()["gemini_modelo"] != "gemini-helium" and time.time() < fim:
-            time.sleep(0.02)
+        with troca_insistente():
+            self.assertEqual(self.central("gerar", gerar)[0], 502)
+            self.assertEqual(self.central("gerar", gerar)[0], 502)
+            while S.ler_config()["gemini_modelo"] != "gemini-helium" and time.time() < fim:
+                time.sleep(0.02)
         self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-helium")
         self.assertEqual(len(self.f.pedidos("google", "/models")), 1)
         self.f.modo["gemini"] = None
         self.assertEqual(self.central("gerar", gerar)[1]["modelo"], "gemini-helium", "o pedido seguinte já vai no que entrou no lugar")
+
+    def test_a_lista_ainda_mostra_o_que_nao_responde(self):
+        """O modelo está na lista, e um pedido diz que ele não existe: dois pedidos pequenos decidem (ele e o que vai entrar)."""
+        self.da_1_158()
+        rotas, velho, novo = self.f.google.rotas, "/models/gemini-3.8-flash:generateContent", "/models/gemini-helium:generateContent"
+        responde, nao_ha = rotas[novo], (404, {"error": {"status": "NOT_FOUND", "message": "is no longer available"}})
+        S.renovar_modelos("gemini", True)
+        self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-3.8-flash", "ele responde: fica")
+        rotas[velho] = rotas[novo] = nao_ha
+        S.renovar_modelos("gemini", True)
+        self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-3.8-flash", "nenhum dos dois responde: não pula de um para outro")
+        rotas[novo] = (500, {})
+        S.renovar_modelos("gemini", True)
+        self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-3.8-flash", "na dúvida, fica")
+        self.assertTrue(any("não consegui conferir o Gemini 3.8 Flash" in x for x in self.logs))
+        rotas[novo] = responde
+        S.conferir_modelos(ao_ligar=True)
+        self.assertEqual(S.ler_config()["gemini_modelo"], "gemini-3.8-flash", "sem um pedido que falhou, vale a lista, e nada se gasta")
+        gerar = {"ia": "correria.gemini", "instructions": "Oi"}
+        self.assertEqual(S._RELIDO_EM, {}, "os pedidos pequenos da conferência não gastam o minuto nem abrem outra leitura")
+        fim = time.time() + 10
+        with troca_insistente():
+            self.assertEqual(self.central("gerar", gerar)[0], 502)
+            while "saiu" not in S.estado()["central"]["gemini"] and time.time() < fim:
+                time.sleep(0.02)
+        self.assertEqual(S.estado()["central"]["gemini"]["saiu"], {"de": "Gemini 3.8 Flash", "para": "Gemini Helium"})
+        self.assertEqual(self.central("gerar", gerar)[1]["modelo"], "gemini-helium", "o pedido seguinte já vai no que entrou no lugar")
+        self.assertEqual(S.USO.resumo()["hoje"]["tipos"]["teste:gemini"], 7, "os pedidos pequenos aparecem no Uso da IA: 1, 2, 2 e 2")
+
+    def test_o_apelido_que_o_pedido_nao_acha(self):
+        """Fora da lista, a Anthropic ainda diz que o modelo existe, e o pedido diz que não."""
+        self.da_1_158(claude="claude-haiku-4-5")
+        self.f.claude.rotas["/v1/models/claude-haiku-4-5"] = (200, {"id": "claude-haiku-4-5-20251001", "lifecycle": "deprecated"})
+        mensagens = self.f.claude.rotas["/v1/messages"]
+        self.f.claude.rotas["/v1/messages"] = lambda h, c: (404, {"error": {"type": "not_found_error", "message": "model"}}) if c["model"] == "claude-haiku-4-5" else mensagens(h, c)
+        S.renovar_modelos("claude")
+        self.assertEqual(S.ler_config()["claude_modelo"], "claude-haiku-4-5")
+        S.renovar_modelos("claude", True)
+        self.assertEqual(S.ler_config()["claude_modelo"], "claude-haiku-5-5", "o mais novo da mesma linha")
 
     def test_a_pessoa_muda_enquanto_a_lista_vem(self):
         self.da_1_158()

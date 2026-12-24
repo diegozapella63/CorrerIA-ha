@@ -1081,18 +1081,45 @@ _LENDO_MODELOS = {prov: threading.Lock() for prov in modelos.FIXOS}  # uma leitu
 _RELIDO_EM = {}  # provedor → quando um modelo que não existe mandou ler a lista de novo
 
 
-def _trocar_se_saiu(prov, chave):
+def testar_modelo(prov, chave, modelo):
+    """Um pedido de verdade bem pequeno no modelo, com o que os apps pedem; gasta, e entra no Uso da IA. ErroProvedor: não
+    respondeu."""
+    comeco = time.time()
+    try:
+        u = provedores.testar_modelo(prov, chave, modelo)
+    except provedores.ErroProvedor as e:
+        registrar_direta(f"teste:{prov}", modelo, e.uso, time.time() - comeco, e.tecnico)
+        raise
+    registrar_direta(f"teste:{prov}", u.get("modelo") or modelo, u, time.time() - comeco, None)
+
+
+def _existe(prov, chave, modelo):
+    """O modelo responde a um pedido? Só o 404 quer dizer que não; outro erro sobe."""
+    try:
+        testar_modelo(prov, chave, modelo)
+    except provedores.ErroProvedor as e:
+        if e.codigo != 404:
+            raise
+        return False
+    return True
+
+
+def _trocar_se_saiu(prov, chave, sumiu=False):
     """Se o modelo escolhido saiu do ar, entra o da mesma linha (Claude) ou o padrão, com uma linha no registro e o aviso
-    embaixo do campo. Na dúvida (sem lista, sem resposta), fica o que está."""
+    embaixo do campo. Na dúvida (sem lista, sem resposta), fica o que está. sumiu: um pedido acabou de responder que ele não
+    existe; se a lista ainda o mostra, dois pedidos pequenos decidem: ele não responde, e o que vai entrar responde."""
     atual = ler_config()[f"{prov}_modelo"]
     novo = MODELOS.sucessor(prov, atual)
-    if not novo or MODELOS.serve(prov, atual):
+    if not novo:
         return
     try:
-        if provedores.no_ar(prov, chave, atual):
-            return
+        fica = MODELOS.serve(prov, atual) or provedores.no_ar(prov, chave, atual)
+        if fica and sumiu:
+            fica = _existe(prov, chave, atual) or not _existe(prov, chave, novo)
     except provedores.ErroProvedor as e:
         log(f"Modelos: não consegui conferir o {MODELOS.nome(prov, atual)} agora: {e.tecnico}")
+        return
+    if fica:
         return
     with TRAVA_MODELOS:
         c = ler_config()
@@ -1103,8 +1130,9 @@ def _trocar_se_saiu(prov, chave):
     log(f"Modelos: o {MODELOS.nome(prov, atual)} saiu do ar, e o {MODELOS.nome(prov, novo)} entrou no lugar.")
 
 
-def renovar_modelos(prov):
-    """Lê a lista de modelos de novo. Sem internet, com a chave recusada ou com a lista vazia, fica a de antes."""
+def renovar_modelos(prov, sumiu=False):
+    """Lê a lista de modelos de novo. Sem internet, com a chave recusada ou com a lista vazia, fica a de antes. sumiu: um
+    pedido respondeu que o modelo escolhido não existe."""
     if not _LENDO_MODELOS[prov].acquire(blocking=False):
         return
     try:
@@ -1115,7 +1143,7 @@ def renovar_modelos(prov):
         with TRAVA_MODELOS:
             if ler_config()[f"{prov}_chave"] != chave or not MODELOS.guardar(prov, lista):
                 return
-        _trocar_se_saiu(prov, chave)
+        _trocar_se_saiu(prov, chave, sumiu)
     except provedores.ErroProvedor as e:
         log(f"Modelos: não consegui ler a lista do {central.NOME_IA[prov]} agora: {e.tecnico}")
     except Exception as e:  # noqa: BLE001
@@ -1132,11 +1160,12 @@ def conferir_modelos(ao_ligar=False):
 
 
 def modelo_sumiu(prov):
-    """Um pedido respondeu que o modelo não existe: lê a lista na hora, sem segurar a resposta, no máximo uma vez por minuto."""
+    """Um pedido respondeu que o modelo não existe: lê a lista na hora, sem segurar a resposta, no máximo uma vez por minuto.
+    Com uma leitura no meio, nada: os pedidos pequenos dela também passam por aqui, e o minuto fica para o próximo que falhar."""
     agora = time.time()
-    if agora - _RELIDO_EM.get(prov, 0) >= 60:
+    if agora - _RELIDO_EM.get(prov, 0) >= 60 and not _LENDO_MODELOS[prov].locked():
         _RELIDO_EM[prov] = agora
-        threading.Thread(target=renovar_modelos, args=(prov,), daemon=True).start()
+        threading.Thread(target=renovar_modelos, args=(prov, True), daemon=True).start()
 
 
 provedores.ao_sumir = modelo_sumiu
@@ -1153,15 +1182,12 @@ def central_modelo(corpo):
     if modelo not in [m["id"] for m in MODELOS.lista(prov, atual)]:
         raise ValueError("Modelo desconhecido.")
     if modelo != atual:
-        comeco = time.time()
         try:
-            u = provedores.testar_modelo(prov, chave, modelo)
+            testar_modelo(prov, chave, modelo)
         except provedores.ErroProvedor as e:
-            registrar_direta(f"teste:{prov}", modelo, e.uso, time.time() - comeco, e.tecnico)
             log(f"Modelos: o {MODELOS.nome(prov, modelo)} não respondeu ao teste: {e.tecnico}")
             porque = f"O {MODELOS.nome(prov, modelo)} não funcionou com esta chave." if e.codigo in (400, 404) else str(e)
             raise ValueError(f"{porque} Continua o {MODELOS.nome(prov, atual)}.") from None
-        registrar_direta(f"teste:{prov}", u.get("modelo") or modelo, u, time.time() - comeco, None)
     with TRAVA_MODELOS:
         if ler_config()[f"{prov}_chave"] != chave:
             raise ValueError(f"A chave do {central.NOME_IA[prov]} mudou. Escolha o modelo de novo.")
