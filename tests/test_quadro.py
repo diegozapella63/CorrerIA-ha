@@ -272,6 +272,29 @@ class TestQuadrosProntos(unittest.TestCase):
         self.assertEqual((len(compras), compras[-1]["nome"]), (8, "E mais 4"))
         self.assertEqual(Q.linhas_modelo("agenda", [], {}, apps), [], "o app fora: sem o quadro")
 
+    def test_consumiveis_e_garantias_so_com_os_dois(self):
+        """1.159.1: o agora do InventarIA 1.215.0 traz também os recalls, as notas por lançar e as novidades para ler: o quadro
+        Consumíveis e garantias mostra e conta só o que o nome dele diz, e cada linha tem o ícone do tipo."""
+        def inv(n_cons, notas=0, novas=0):
+            linhas = ([{"texto": "Aspirador", "detalhe": "Recall da bateria", "tom": "atrasado", "tipo": "recall"}] if novas else [])
+            linhas += [{"texto": f"Consumível {i}", "detalhe": "acaba amanhã", "tipo": "garantia" if i == 1 else "consumivel"} for i in range(min(8, n_cons))]
+            linhas += [{"texto": "Mercado Exemplo", "detalhe": "nota por lançar", "tipo": "nota"}] * min(4, notas)
+            linhas += [{"texto": "Televisão", "detalhe": "novidade: som novo", "tipo": "novidade"}] * max(0, min(4, novas) - 1)
+            v = {"linhas": linhas, "total": n_cons + notas + novas, **({"notas_por_lancar": notas} if notas else {}), **({"novidades_para_ler": novas} if novas else {})}
+            return {"inventario": S.limpar_agora(v)}
+        tres = Q.linhas_modelo("estoque", [], {}, inv(3, 2, 3))
+        self.assertEqual([(l["nome"], l["cartao"]["ic"]) for l in tres], [("Consumível 0", "consumivel"), ("Consumível 1", "garantia"), ("Consumível 2", "consumivel")])
+        self.assertEqual(Q.linhas_modelo("estoque", [], {}, inv(0, 2, 3)), [{"nome": "Tudo em dia", "valor": "", "nada": True}], "nem acabando, nem vencendo")
+        muitos = Q.linhas_modelo("estoque", [], {}, inv(20))
+        self.assertEqual((len(muitos), muitos[-1]["nome"]), (8, "E mais 13"), "as primeiras 7, e o resto na conta")
+        # com as outras linhas junto (o recall na frente tira o lugar da oitava), a conta não inclui as notas nem as novidades
+        juntos = Q.linhas_modelo("estoque", [], {}, inv(20, 2, 3))
+        self.assertEqual((len(juntos), juntos[-1]["nome"], juntos[-2]["nome"]), (8, "E mais 13", "Consumível 6"))
+        self.assertEqual(S.limpar_agora({"linhas": [], "total": 5, "notas_por_lancar": True, "novidades_para_ler": -1}), {"linhas": [], "total": 5})
+        self.assertEqual(S.limpar_agora({"linhas": [], "total": 5, "notas_por_lancar": 2, "novidades_para_ler": 3}), {"linhas": [], "total": 5, "outros": 5})
+        # o Atenção agora leva o recall, com o ícone dele
+        self.assertEqual([(l["nome"], (l.get("cartao") or {}).get("ic")) for l in Q._atencao(inv(2, 0, 1))][1:], [("Aspirador", "recall")])
+
     def test_adicionar_apagar_e_a_ia(self):
         q = Q.limpar({"listas": [{"id": "x", "pronta": "luzes", "nome": "qualquer", "sensores": ["sensor.a"]}, {"id": "luzes", "pronta": "luzes"}]})
         l = [x for x in q["listas"] if x.get("pronta") == "luzes"]

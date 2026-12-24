@@ -968,7 +968,7 @@
   const TIPO_IC = { remedio: 'pill', rotina: 'spray-can', conta: 'receipt', manutencao: 'wrench', evento: 'calendar', tarefa: 'list-checks',
     lista: 'list-checks', compras: 'cart', repor: 'refresh', consumivel: 'package', garantia: 'shield', fatura: 'mail', aviso: 'alert',
     beneficio: 'gift', oportunidade: 'chart', saldo: 'wallet', bloco: 'book-open', serie: 'tv', filme: 'clapperboard', jogo: 'gamepad', livro: 'book',
-    horas: 'clock' };
+    horas: 'clock', nota: 'receipt', novidade: 'sparkles', recall: 'alert' };
   /* 1.137.0 (o dono, com o print do Adicionar nas Horas de dezembro: "gráfico só deve mostrar e não dar opção de alterar
      algo"): a linha do Hoje nos apps sem o Adicionar da 1.105.0, e sem o Em dia (o dono: "pode tirar essa info daqui") */
   function cardHojeApps(A) {

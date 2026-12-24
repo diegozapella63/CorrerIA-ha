@@ -4981,6 +4981,15 @@ def _uma_linha(v, n=90):
     return " ".join(str(v or "").split())[:n]
 
 
+def ferramenta_aceita(app, nome, campo):
+    """1.159.1: a ferramenta do app tem esse campo na entrada? Sem a lista (o app fora do ar ou de antes), não."""
+    try:
+        f = next((x for x in APPS.ferramentas(app)["ferramentas"] if x["nome"] == nome), None)
+    except Exception:  # noqa: BLE001 (sem a lista, vale o de antes: quem chama usa a ferramenta e ouve o erro dela)
+        return False
+    return bool(f and campo in (f["entrada"].get("properties") or {}))
+
+
 def limpar_agora(v):
     """O que a ferramenta agora de um app devolveu, só o que vale ({linhas, total}); None quando não é o formato."""
     if not isinstance(v, dict) or not isinstance(v.get("linhas"), list):
@@ -5000,7 +5009,10 @@ def limpar_agora(v):
             break
     tot = v.get("total")
     total = tot if isinstance(tot, int) and not isinstance(tot, bool) and tot >= len(linhas) else len(linhas)
-    return {"linhas": linhas, "total": min(total, 9999)}
+    # 1.159.1: quantos do total são notas por lançar e novidades para ler (o InventarIA 1.215.0): o quadro Consumíveis e
+    # garantias não conta esses no «E mais»
+    outros = sum(v[k] for k in ("notas_por_lancar", "novidades_para_ler") if isinstance(v.get(k), int) and not isinstance(v[k], bool) and v[k] > 0)
+    return {"linhas": linhas, "total": min(total, 9999), **({"outros": min(outros, 9999)} if outros else {})}
 
 
 def limpar_placar(v):
@@ -6184,6 +6196,11 @@ class Tela(BaseHTTPRequestHandler):
                     if 2 <= parc <= 120:
                         args["parcelas"] = parc
                         args["parcela_atual"] = 1
+                        # 1.159.1: o total da nota, para as parcelas somarem o total (R$ 100,00 em 3 vezes dava R$ 99,99). Um
+                        # GerencIA de antes da 1.192.0 não conhece o valor_total e recusaria o lançamento: fica o valor de cada uma
+                        total = round(float(c.get("valor_total") or 0), 2)
+                        if total > 0 and ferramenta_aceita(ger, "lancar", "valor_total"):
+                            args["valor_total"] = total
                 obs = " ".join(str(c.get("obs") or "").split())[:240]
                 if obs:
                     args["obs"] = obs

@@ -181,6 +181,9 @@ FILTRO = {
     "episodios": (lambda l: l.get("tipo") == "serie", "Nenhum episódio novo"),
     "manutencoes": (lambda l: l.get("tipo") == "manutencao", "Nenhuma manutenção para agora"),  # 1.77.0
     "garantias": (lambda l: l.get("tipo") == "garantia", "Nenhuma garantia vencendo"),
+    # 1.159.1: o agora do InventarIA traz também as notas por lançar e as novidades para ler (1.215.0): aqui, só o que o nome diz.
+    # O True: o total do app conta (menos os outros), porque ele manda só as primeiras linhas
+    "estoque": (lambda l: l.get("tipo") in ("consumivel", "garantia"), "Tudo em dia", True),
 }
 # 1.72.0: os quadros prontos que leem outra ferramenta do app (não o agora): (app, ferramenta, argumentos); o texto de cada
 # uma chega em apps["<app>:<ferramenta>"] (o server.py busca, guardado 10 minutos)
@@ -314,7 +317,8 @@ IC_PAGINA = {"piorou": "aviso", "acaba": "consumivel", "orcamento": "saldo", "pe
              "atencao": "aviso", "amados": "consumivel"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
-           "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro")
+           "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro",
+           "horas", "nota", "novidade", "recall")  # 1.159.1: as horas do GerencIA e o que é novo no InventarIA
 
 
 def estilo_de(l):
@@ -878,10 +882,11 @@ def so_nada(pagina):
     return bool(ls) and not (pagina or {}).get("placar") and all(isinstance(l, dict) and l.get("nada") for l in ls)
 
 
-def _do_app(app, apps, filtro=None, vazio="Tudo em dia"):
+def _do_app(app, apps, filtro=None, vazio="Tudo em dia", pelo_total=False):
     """1.68.0: o quadro pronto de um app: as linhas da ferramenta agora dele ({linhas: [{texto, detalhe?, tom?}], total});
     nada para agora, «Tudo em dia»; o app fora (não ligado no CorrerIA ou sem resposta), nenhuma linha. 1.72.0: filtro, só
-    as linhas de um tipo (FILTRO), e vazio, o que diz sem nenhuma."""
+    as linhas de um tipo (FILTRO), e vazio, o que diz sem nenhuma. 1.159.1: pelo_total, o «E mais» conta pelo total do app,
+    menos os outros (o que ele diz que não é deste quadro)."""
     v = (apps or {}).get(app)
     if not isinstance(v, dict):
         return []
@@ -889,9 +894,12 @@ def _do_app(app, apps, filtro=None, vazio="Tudo em dia"):
     # 1.73.0: o tipo da linha (remédio, conta, série…) vira o ícone dela no cartão
     linhas = [{"nome": l["texto"], "valor": l.get("detalhe") or "", **({"tom": l["tom"]} if l.get("tom") else {}),
                **({"cartao": {"ic": l["tipo"]}} if l.get("tipo") in IC_TIPO else {})} for l in todas][:MAX_SENSORES]
-    falta = (v.get("total") or 0) - len(linhas) if not filtro else len(todas) - len(linhas)
+    total = (v.get("total") or 0) - (v.get("outros") or 0 if filtro else 0) if pelo_total or not filtro else len(todas)
+    falta = total - len(linhas)
     if falta > 0 and len(linhas) == MAX_SENSORES:
         linhas[-1] = {"nome": f"E mais {falta + 1}", "valor": ""}
+    elif falta > 0 and pelo_total and linhas:  # um recall na frente tirou o lugar da última
+        linhas.append({"nome": f"E mais {falta}", "valor": ""})
     return linhas or [_nada(vazio)]
 
 

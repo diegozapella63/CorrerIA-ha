@@ -438,6 +438,29 @@ class TestChromeCdpEServer(unittest.TestCase):
                     self.assertEqual(ger_chamadas[-1][1]["cartao"], True)
                     self.assertEqual(ger_chamadas[-1][1]["parcelas"], 2)
 
+                    # 1.159.1: o total da nota vai junto só quando o GerencIA conhece o valor_total (da 1.192.0 em diante)
+                    def lancar(**mais):
+                        c = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+                        c.request("POST", "/api/central/gerencia/lancar",
+                                  body=json.dumps({"descricao": "Mercado Central", "valor": 33.33, "conta": "k-azul", "cartao": True, **mais}).encode(),
+                                  headers={"X-App": "inventario", "Authorization": "Bearer chave-inv-teste", "Content-Type": "application/json"})
+                        r = c.getresponse()
+                        self.assertEqual((r.status, json.loads(r.read())["ok"]), (200, True))
+                        c.close()
+                        return ger_chamadas[-1][1]
+
+                    def conhece(*campos):
+                        return {"instrucoes": "", "ferramentas": [{"nome": "lancar", "entrada": {"type": "object", "properties": {k: {} for k in campos}}}]}
+                    with mock.patch.object(S.APPS, "ferramentas", return_value=conhece("valor", "parcelas", "valor_total")):
+                        a = lancar(parcelas=3, valor_total=100)
+                        self.assertEqual((a["valor"], a["parcelas"], a["parcela_atual"], a["valor_total"]), (33.33, 3, 1, 100.0))
+                        self.assertNotIn("valor_total", lancar(parcelas=3), "a nota de um InventarIA de antes, sem o total")
+                        self.assertNotIn("valor_total", lancar(valor_total=100), "sem parcelas, o valor já é o total")
+                    with mock.patch.object(S.APPS, "ferramentas", return_value=conhece("valor", "parcelas")):
+                        self.assertNotIn("valor_total", lancar(parcelas=3, valor_total=100), "um GerencIA de antes recusaria o argumento")
+                    with mock.patch.object(S.APPS, "ferramentas", side_effect=apps.SemResposta("O GerencIA não respondeu.")):
+                        self.assertNotIn("valor_total", lancar(parcelas=3, valor_total=100), "sem a lista das ferramentas, o de antes")
+
                 # 1.150.1: o GerencIA sem responder vira a resposta certa (antes, um nome errado no except dava erro 500)
                 with mock.patch.object(S.APPS, "lista", return_value=[ger_app]), \
                      mock.patch.object(S.APPS, "usar", side_effect=apps.ErroApp("O GerencIA não respondeu a tempo.")):

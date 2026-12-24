@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.159.1
+
+- **Nota fiscal parcelada**: o gasto que o InventarIA lança no GerencIA soma o total da nota. Uma nota de R$ 100,00 em 3 vezes entrava como R$ 99,99. Precisa do GerencIA 1.192.0 e do InventarIA 1.216.0.
+- **Quadro Consumíveis e garantias**: mostra só os consumíveis que acabam e as garantias que vencem, também com o InventarIA 1.215.0.
+- **Hoje nos apps**: as notas por lançar, as novidades para ler e os recalls do InventarIA têm cada um o seu ícone.
+
 ## 1.159.0
 
 - **Modelo da IA**: em **Configurações › Integrações**, o campo **Modelo** do **Gemini** e do **Claude** mostra sozinho os modelos novos do Google e da Anthropic, sem esperar uma versão do app. Ao escolher um, o CorrerIA faz um teste antes de trocar: se o modelo não funciona com a sua chave, continua o de antes.

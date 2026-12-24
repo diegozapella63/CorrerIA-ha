@@ -685,9 +685,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   - Sem conexão: «Sem conexão com o Home Assistant. Tente de novo.» Onde a tela não carregou, a primeira frase e, embaixo, o
     botão **Tentar de novo**, com contorno. Quando a conexão volta, a tela carrega sozinha.
   - A busca que não acha: «Nada com esse nome. Tente outra palavra.» e, embaixo, o botão **Limpar**, com contorno.
-  - A IA: «A IA chegou ao limite de uso por agora. Tente de novo mais tarde.» ou «A IA não respondeu. Tente de novo.» O texto
-    técnico vai para o Registro, nunca para a tela.
-  - O Home Assistant demorou: «O Home Assistant não respondeu. Espere um pouco e tente de novo.»
+  - A IA: «A IA chegou ao limite de uso por agora. Tente de novo mais tarde.» ou «A IA não respondeu. Tente de novo.» Quando o
+    app sabe que o problema é do lado dela (os erros 500, 503 e 529): «A IA está fora do ar ou sobrecarregada agora. Tente de
+    novo daqui a pouco.» O texto técnico vai para o Registro, nunca para a tela.
+  - O Home Assistant demorou: «O Home Assistant não respondeu. Espere um pouco e tente de novo.» Respondeu que não (um erro
+    que não é o limite de uso): «O Home Assistant recusou o pedido. Tente de novo.»
   - O microfone: «Não consegui abrir o microfone. Tente de novo.»
 - O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
   agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
@@ -826,9 +828,9 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
 - **Pessoas, não aparelhos**: os avisos vão para as pessoas (`person.*`); os celulares de cada uma são os do app Home
   Assistant entre os rastreadores dela. Nada de escolher um celular nem mostrar nome de aparelho. O título começa pelo
   nome do app, uma vez só («ResolvIA · 📅 Vence hoje»), o ícone pequeno é o do app (`notification_icon`) e o canal e o
-  grupo ficam como estão. O componente: a chave, o Horário (de meia em meia hora) e o A cada lado a lado, o Quem recebe
-  (um botão por pessoa) e o **Testar no meu celular**, na largura toda (o dono: "botão testar no meu celular deixar na
-  largura completa"), num quadro recuado embaixo da chave.
+  grupo ficam como estão. O componente: a chave, o Horário (de meia em meia hora), o A cada embaixo dele (em botões, com o
+  Outro no fim), o Quem recebe (um botão por pessoa) e o **Testar no meu celular**, na largura toda (o dono: "botão testar no
+  meu celular deixar na largura completa"), num quadro recuado embaixo da chave.
 - **Sensores** do Home Assistant: opcionais (desligados de início), no fim de Integrações, com a lista do que o app cria.
 
 ## Arquivos iguais
