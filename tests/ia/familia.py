@@ -25,36 +25,36 @@ NOMES = {
     "gerencia": ("resumo agora lancamentos comparar_meses fora_do_padrao previsao_mes indicadores conta_de_luz cambio projecao "
                  "contas_a_pagar investimentos cadastros bancos_do_brasil faturas_do_email beneficios metas gastos_mes assinaturas "
                  "oportunidades dicas ler_arquivo identificar_beneficios horas conferir_agora procurar_beneficios beneficios_sozinho "
-                 "depreciacao salario_por_hora mes_fecha",
+                 "depreciacao salario_por_hora mes_fecha cotas",
                  "fazer_backup lancar editar_lancamento alterar_lancamentos apagar_lancamento marcar_pago atualizar_investimento "
                  "transferir_investimento apagar_investimento novo_investimento ajustar_saldo lancar_fatura_do_email "
                  "ignorar_fatura_do_email editar_fixo encerrar_fixo usar_beneficio novo_beneficio editar_beneficio nova_meta editar_meta "
                  "novo_programa_milhas atualizar_milhas nova_categoria editar_categoria editar_banco regra_remetente dispensar_dica "
-                 "lancar_horas apagar_horas novo_banco novo_fixo"),
+                 "lancar_horas apagar_horas nao_trabalhei avisos_do_que_vence novo_banco novo_fixo"),
     "economia": ("lista indicadores agora preco escolher_marca avaliar_produto historico_precos cep combustivel carrinho ofertas "
-                 "promocoes roteiro cupons reposicao ler_arquivo lojas buscar_agora opcoes clube",
-                 "por_na_lista tirar_da_lista comprei repor repor_dias reposto mudar_item nova_lista guardar_cupom mudar_loja "
+                 "promocoes roteiro cupons reposicao ler_arquivo lojas buscar_agora opcoes clube cotas preco_bom reclame_aqui",
+                 "por_na_lista por_acabando tirar_da_lista comprei repor repor_dias reposto mudar_item nova_lista guardar_cupom mudar_loja "
                  "mudar_opcoes esconder_oferta nunca_mostrar desconto_loja escolher_loja apagar_cupom tirar_da_reposicao editar_lista "
                  "fazer_backup"),
     "inventario": ("resumo agora indicadores buscar_itens novidades ver_item anexos ler_arquivo avaliar pareceres recursos fipe "
-                   "tarefas_do_item vendas amados_e_odiados opcoes buscar_recursos avaliar_varios",
+                   "tarefas_do_item vendas amados_e_odiados opcoes buscar_recursos avaliar_varios preco_mercado cotas apagados",
                    "cadastrar_itens editar_item mover_itens alterar_itens conferir_novidades criar_tarefa_do_item concluir_tarefa_do_item "
                    "apagar_item novo_comodo comprei substituir_consumivel substituir_por_foto arquivar_consumivel gosto_consumivel "
                    "odiar_marca editar_comodo categoria cadastrar_por_foto anexar_foto apagar_pesquisa por_a_venda marcar_vendido "
                    "desfazer_venda receber_venda apagar_vendido duplicar_item tirar_fotos ordenar_comodos mudar_opcoes apps_novidades "
-                   "apps_computador fazer_backup"),
+                   "apps_computador juntar_itens trazer_de_volta fazer_backup"),
     "cronologia": ("resumo agenda cadastros placar ler_arquivo ferias calendarios opcoes recompensas avisos pessoas anexos indicadores "
-                   "feriados agora rotinas_esquecidas",
+                   "feriados agora rotinas_esquecidas apagados voos cotas informacoes_medicas",
                    "criar_compromisso editar_compromisso apagar_compromisso marcar_feito pular mudar_dia dar_pontos definir_premio "
                    "premio_entregue alterar_rotinas mudar_extrato demeritos mudar_calendario mudar_opcoes levar_para_resolvia "
-                   "trazer_tarefas fazer_backup"),
+                   "trazer_tarefas trazer_de_volta copias_antigas gerenciar_voo remedio_em_casa fazer_backup"),
     "resolvia": ("resumo tarefas repeticoes pontos ler_arquivo comece_por_aqui relatorio opcoes anexos agora indicadores por_pessoa",
                  "criar_tarefa editar_tarefa concluir_tarefa apagar_tarefa anexar_foto nova_lista editar_lista alterar_tarefas "
                  "apagar_tarefas mudar_opcoes tirar_fotos apagar_repeticoes fazer_backup"),
     "memoria": ("resumo buscar ler_bloco ler_folha ler_arquivo opcoes agora lembretes_hoje indicadores",
                 "nova_folha acrescentar editar_folha adicionar_link apagar_folha novo_bloco editar_bloco nova_categoria apagar_bloco "
                 "editar_categoria marcar_no_agora alterar_blocos mudar_opcoes fazer_backup mandar_ao_notebook"),
-    "odisseia": ("resumo agora buscar ver lista_pronta sugerir lendo buscar_livro proximo_episodio opcoes graficos indicadores novidades",
+    "odisseia": ("resumo agora buscar ver lista_pronta sugerir lendo buscar_livro proximo_episodio opcoes graficos indicadores novidades biblioteca precos cotas",
                  "adicionar adicionar_colecao marcar marcar_varios categoria apagar_varios apagar mudar_opcoes atualizar_titulo "
                  "desfazer_apagar fazer_backup"),
 }

@@ -1219,7 +1219,7 @@
            mesmo tamanho; o resumo, sozinho na largura toda */
         const k = l.destaque ? Math.min(40, Math.floor(190 / Math.max(4, grande.length))) : 0;
         return `<div class="vis-n${l.destaque ? ' hero' : ''}${l.tom ? ` ${l.tom}` : ''}"${k ? ` style="--k:${k}"` : ''}><span class="vis-n-t">${ic(visIc(l, p), 'ic-s')}<span>${esc(l.nome)}</span></span>
-          <b class="vis-n-g">${esc(grande)}</b>${resto ? `<small>${esc(resto)}</small>` : ''}</div>`;
+          <span class="vis-n-c"><b class="vis-n-g">${esc(grande)}</b>${resto ? `<small>${esc(resto)}</small>` : ''}</span></div>`;
       };
       const grandes = p.linhas.filter(l => !l.destaque).map(l => { const ps = Array.isArray(l.partes) ? l.partes.filter(x => x && x.texto) : [];
         return String((l.cartao && l.cartao.grande) || (ps[0] && ps[0].texto) || visSegs(l.valor)[0] || ''); });

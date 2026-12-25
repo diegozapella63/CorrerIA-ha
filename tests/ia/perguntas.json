@@ -62,6 +62,16 @@
     {"n": 24, "pergunta": "Mandei uma foto.", "foto": "image/jpeg", "apps": ["economia"], "ferramentas": ["economia_ler_arquivo"],
      "errado": "Mandar para o GerencIA como fatura. Depois de ler: economia_comprei e gerencia_lancar."},
     {"n": 25, "pergunta": "Qual a cotação do dólar?", "apps": ["internet"], "ferramentas": ["internet_pesquisar"],
-     "errado": "Responder de memória. Pelo WhatsApp, dizer que ali só ajuda com os apps."}
+     "errado": "Responder de memória. Pelo WhatsApp, dizer que ali só ajuda com os apps."},
+    {"n": 26, "pergunta": "Quantos comprimidos de cálcio restam em casa?", "apps": ["cronologia"], "ferramentas": ["cronologia_remedio_em_casa"],
+     "errado": "Procurar o cálcio só no InventarIA."},
+    {"n": 27, "pergunta": "Apaguei a consulta da Ana sem querer, traz de volta", "apps": ["cronologia"],
+     "ferramentas": ["cronologia_apagados", "cronologia_trazer_de_volta"], "errado": "Criar outra consulta."},
+    {"n": 28, "pergunta": "Emprestei a furadeira para o Davi", "apps": ["inventario"], "ferramentas": ["inventario_buscar_itens", "inventario_editar_item"],
+     "errado": "Pôr a furadeira nos vendidos."},
+    {"n": 29, "pergunta": "A Loja Neblina é confiável?", "apps": ["economia"], "ferramentas": ["economia_reclame_aqui"],
+     "errado": "Responder de memória."},
+    {"n": 30, "pergunta": "De quem é a vez de lavar a louça?", "apps": ["cronologia"], "ferramentas": ["cronologia_agenda", "cronologia_cadastros"],
+     "errado": "Escolher uma pessoa sem olhar a ordem."}
   ]
 }

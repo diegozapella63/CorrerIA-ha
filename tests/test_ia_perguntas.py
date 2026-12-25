@@ -41,7 +41,7 @@ class TestPerguntas(unittest.TestCase):
         return familia.ferramentas(desligados=q.get("desligados", ()), fora_do_ar=q.get("fora_do_ar", ()), proprias=self.proprias)
 
     def test_sao_as_25_com_o_esperado(self):
-        self.assertEqual([q["n"] for q in self.lista], list(range(1, 26)))
+        self.assertEqual([q["n"] for q in self.lista], list(range(1, 31)))
         for q in self.lista:
             self.assertTrue(q["pergunta"] and isinstance(q["apps"], list) and isinstance(q["ferramentas"], list) and q["errado"], q["n"])
 

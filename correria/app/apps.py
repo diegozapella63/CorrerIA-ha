@@ -38,17 +38,18 @@ PALAVRAS = {
     "gerencia": "gast* paguei pag* conta contas fatura* cartao cartoes sald* dinheiro real reais investi* rend* patrimonio salario receb* "
                 "mercado banco bancos despesa* caixa compra compras boleto* pix lanca lancar lancei lancou lancamento* orcament* parcel* "
                 "juros emprestimo* divida* credito debito beneficio* milhas meta metas assinatura* cambio dolar* euro euros cotac* luz kwh "
-                "previs* financ* comprometid* sobra sobrou",
+                "previs* financ* comprometid* sobra sobrou extrato* limite*",
     "cronologia": "agend* compromisso* evento* remedio* rotina* lembrete* consulta* aniversari* calendario* amanha semana horario* feriado* "
                   "ponte pontes ferias placar recompensa* premio* demerito* dentista medic* reuniao reunioes viage* viajar marcar marcado "
-                  "marcada manutenc* vacina*",
+                  "marcada manutenc* vacina* comprimido* capsula* dose doses reveza* revezam",
     "resolvia": "tarefa* lista listas fazer pendente* pontos limpar limpeza afazer* atrasad* concluir conclui* repeticao repeticoes "
                 "responsave* faxina arrumar",
     "inventario": "item itens comodo* inventari* seguro garantia* equipamento* consumive* cadastra cadastrar cadastre estoque duracao dura "
-                  "guardad* guardei movel moveis eletrodomestico* eletronico* aparelho* objeto* fipe veiculo* venda vender vendi vendido*",
+                  "guardad* guardei movel moveis eletrodomestico* eletronico* aparelho* objeto* fipe veiculo* venda vender vendi vendido* "
+                  "emprestei emprestou emprestamos emprestad* devolve* devolvi* etiqueta* validade* duplicad*",
     "economia": "oferta* preco* cupo* encarte* farmacia* supermercado* reposic* repor promoc* barat* caro caros custa custam custo* loja lojas "
                 "produto* marca marcas gasolina etanol diesel combustive* posto postos frete carrinho feira* padaria acougue hortifruti "
-                "desconto* mercado mercados comprei comprar",
+                "desconto* mercado mercados comprei comprar reclam* confiavel confiaveis",
     "memoria": "anotacao anotacoes anota anote anotar nota notas folha folhas bloco blocos caderno* escrev* link links ideia ideias receita receitas",
     "odisseia": "filme* serie* episodio* temporada* assistir assisti assistindo vendo vi netflix streaming colecao saga* livro* jogo* jogar "
                 "jogando lendo leitura anime* documentario* cinema",
@@ -65,6 +66,7 @@ FRASES = {
                              r"\b(?:tenho|temos) (?:um|uma|algum|alguma|alguns|algumas)\b|\bem casa\b"),
     "economia": re.compile(r"\blistas? de compras?\b|\bnota fiscal\b|\bcupom fiscal\b|\bnotinha\b|\bmais barat"),
     "resolvia": re.compile(r"\b(?:para|por|a) fazer\b"),
+    "cronologia": re.compile(r"\bde quem e a vez\b|\ba vez (?:e )?de quem\b|\bultimo dia (?:util )?do mes\b"),  # 1.169.0
     "gerencia": re.compile(r"\bconta de (?:luz|agua|gas|internet|telefone|celular)\b|\bquanto (?:gastei|gastamos|paguei|pagamos|devo|tenho|sobra)\b"),
 }
 FRASE_VALE = 2

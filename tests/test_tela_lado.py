@@ -59,8 +59,8 @@ class Lado(Base):
         pg.click("#lado .side-link:has-text('Mais')")
         pg.click("#app >> text=Configurações")
         pg.wait_for_selector("#busca-config:focus")  # a tela abre com o cursor no Procurar
-        pg.evaluate("document.activeElement.blur()")
-        self.assertTrue(pg.is_visible("#busca-config ~ kbd"))
+        # a tela pode ser desenhada de novo com o que chega do servidor: tira o cursor até a dica aparecer
+        pg.wait_for_function("() => { const i = document.getElementById('busca-config'); if (!i) return false; if (document.activeElement === i) i.blur(); return i.parentElement.querySelector('kbd').offsetParent !== null; }")
         pg.keyboard.press("/")
         self.assertEqual(pg.evaluate(foco), ["busca-config", ""])
         self.assertFalse(pg.is_visible("#busca-config ~ kbd"))

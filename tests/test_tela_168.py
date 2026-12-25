@@ -229,6 +229,16 @@ class PorFazer(Base):
                 self.assertEqual(sorted(t for t in self.pg.inner_text("#ag-por_fazer").split("\n") if t.strip()), sorted(["InventarIA: por fazer", *quer]))
                 alto = self.pg.locator("#ag-por_fazer .vis-n-g").evaluate_all("ns => ns.map(n => Math.round(n.getBoundingClientRect().top))")
                 self.assertEqual(len(set(alto)), 1, "os dois números na mesma altura, a 390 px")
+                if len(alto) == 2:  # 1.169.0: também com um nome de duas linhas, e sem sobra embaixo
+                    m = self.pg.evaluate("""() => { const q = [...document.querySelectorAll('#ag-por_fazer .vis-n')], cx = e => e.getBoundingClientRect();
+                      q[0].querySelector('.vis-n-t > span').textContent = 'Notas do mercado e da farmácia por lançar';
+                      const n = q.map(x => cx(x.querySelector('.vis-n-g')).top), c = q.map(x => cx(x)), r = document.createRange(); r.selectNodeContents(q[0].querySelector('.vis-n-t > span'));
+                      return { linhas: Math.round(r.getBoundingClientRect().height / 18), dif: Math.abs(n[0] - n[1]), altura: Math.abs(c[0].height - c[1].height),
+                        em_cima: Math.round(cx(q[0].querySelector('.vis-n-t')).top - c[0].top), embaixo: Math.round(Math.min(...q.map((x, i) => c[i].bottom - cx(x.querySelector('.vis-n-c')).bottom))) }; }""")
+                    self.assertGreaterEqual(m["linhas"], 2, m)
+                    self.assertLess(m["dif"], 1, m)
+                    self.assertLess(m["altura"], 1, m)
+                    self.assertLessEqual(abs(m["em_cima"] - m["embaixo"]), 2, m)
 
     def test_sem_os_numeros_nao_ha_o_que_escolher(self):
         for versao, recursos in (("1.214.9", {}), ("1.222.0", {"areas": False, "consumiveis": False, "novidades": False})):
