@@ -810,6 +810,23 @@ body.cheia .bt-icone { width: 40px; height: 40px; }
 .side-conv:hover .side-x, .side-x:focus-visible, .side-conv.on .side-x { opacity: 1; }
 .side-vazio { margin: 0; padding: 6px 10px; color: var(--muted); font-size: 14px; }
 .side-foot { margin: auto 0 0; padding: 18px 10px 0; font-size: 13px; color: var(--muted); }
+/* 1.161.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o nome do app e o
+   botão que recolhe a barra do lado. Recolhida (.lado-curto, só no computador), ficam os ícones, com o nome da tela na dica, e o
+   número no canto do ícone; as listas, o Procurar e a versão voltam com a barra aberta */
+.side-alto { display: flex; align-items: center; gap: 4px; padding-bottom: 8px; }
+.side-alto > .side-brand { flex: 1; min-width: 0; padding: 4px 10px; }
+.side-dobra { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; color: var(--muted); }
+.side-dobra .ic { width: 20px; height: 20px; }
+@media (min-width: 1000px) {
+  body.lado.lado-curto { --side-w: 72px; }
+  body.lado.lado-curto #lado { padding-left: 14px; padding-right: 13px; }
+  .lado-curto #lado > :not(.side-alto, .side-nav) { display: none; }
+  .lado-curto .side-alto { flex-direction: column; }
+  .lado-curto .side-alto > .side-brand { flex: none; width: auto; padding: 4px 0; }
+  .lado-curto .side-link { position: relative; justify-content: center; padding: 8px 0; }
+  .lado-curto .side-link > span:not(.n-atras) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lado-curto .side-link > .n-atras { position: absolute; top: 0; left: calc(50% + 2px); margin: 0; box-shadow: 0 0 0 2px var(--bg); }
+}
 /* 1.68.0 (o dono, com o print da barra lateral: "não deve criar scroll ali embaixo, na mensagem lá da conversa colocar ...
    se não cabe, mas não criar scroll"): a coluna da grade não cresce com o título da conversa (minmax(0, 1fr)); o título e o
    trecho terminam em «…», e a barra nunca rola para o lado */

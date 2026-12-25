@@ -57,6 +57,8 @@
     clip: '<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8-8"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    'panel-left-close': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+    'panel-left-open': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
     book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
     voltar: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     baixar: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
@@ -3919,25 +3921,38 @@
     }
     aplicarBuscas();
   }
+  /* 1.161.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o botão ao lado do
+     nome recolhe a barra para só os ícones das telas e o de Nova conversa, e a tela ganha a largura; o aparelho lembra */
+  const LADO_CURTO = 'correria.ladoCurto';
+  let CURTO = guardada(LADO_CURTO) === '1';
+  const dicaLado = nome => (CURTO ? ` title="${nome}"` : '');
+  const dobraLado = () => { const n = CURTO ? 'Abrir o menu' : 'Recolher o menu'; return `<button type="button" class="side-dobra" data-a="lado-dobrar" tabindex="-1" aria-label="${n}" title="${n}">${ic(CURTO ? 'panel-left-open' : 'panel-left-close')}</button>`; };
+  function dobrarLado() {
+    CURTO = !CURTO;
+    guardar(LADO_CURTO, CURTO ? '1' : '0');
+    pintarLado();
+    window.dispatchEvent(new Event('resize'));  // o mosaico, as abas e os gráficos na largura nova
+  }
   function pintarLado() {
     let el = document.getElementById('lado');
+    document.body.classList.toggle('lado-curto', CURTO && lateral());
     if (!lateral()) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('aside'); el.id = 'lado'; el.setAttribute('aria-label', 'Menu'); document.body.prepend(el); }
     const comIA = iaOn(S.e);  // 1.52.0: sem a IA, o Agora no lugar da Conversa, e sem a lista das conversas
     if (comIA && S.ch.lista === undefined && !carregandoLista) carregarLista();
     const t = S.tela, naConversa = !t || t === 'conversas', L = S.ch.lista || [];
     // 1.65.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-    const link = (k, n, i, on, num = '') => `<button class="side-link" data-a="lado-ir" data-v="${k}" data-caminho="/${k}"${on ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${num}</button>`;
+    const link = (k, n, i, on, num = '') => `<button class="side-link" data-a="lado-ir" data-v="${k}" data-caminho="/${k}"${on ? ' aria-current="page"' : ''}${dicaLado(n)}>${ic(i)}<span>${n}</span>${num}</button>`;
     // 1.62.0 (o dono: "no caso do correria o ronda que é para deixar na lateral em telas grandes é esse aqui", a escolha da ronda)
     const comRondas = comIA && S.e && (S.e.apps || []).length && rondasOn(S.e), naEscolha = t === 'ronda-escolha';
     // 1.63.2 (o dono: "No modo grande já aparece na barra lateral a rondas então pode tirar do topo da tela na direita"): o ponto dos atrasados vem para cá
-    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Roteiros: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'ronda atrasada' : 'rondas atrasadas'}"` : ''}>${ic('ronda')}<span>Roteiros</span>${nAtrasB(nAtras(S.e))}</button>` : '';
+    const rondas = comRondas ? `<button class="side-link${nAtras(S.e) ? ' aviso' : ''}" data-a="rondas-lado" data-caminho="/rondas"${naEscolha ? ' aria-current="page"' : ''}${nAtras(S.e) ? ` aria-label="Roteiros: ${nAtras(S.e)} ${nAtras(S.e) === 1 ? 'ronda atrasada' : 'rondas atrasadas'}"` : ''}${dicaLado('Roteiros')}>${ic('ronda')}<span>Roteiros</span>${nAtrasB(nAtras(S.e))}</button>` : '';
     const rel = comRondas ? link('relatorio', 'Relatório', 'relatorio', t === 'relatorio') : '';
     // o campo que está com o foco (a busca das conversas) volta com o cursor onde estava
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
     const fid = foco && foco.id, pos = foco && foco.selectionStart;
-    el.innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início"><span class="side-raio" aria-hidden="true">${ic('zap')}</span><span>Correr<b>IA</b></span></button>
-      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa, novasB()) + rondas + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}</nav>
+    el.innerHTML = `<div class="side-alto"><button type="button" class="side-brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início"><span class="side-raio" aria-hidden="true">${ic('zap')}</span>${CURTO ? '' : '<span>Correr<b>IA</b></span>'}</button>${dobraLado()}</div>
+      <nav class="side-nav" aria-label="Seções">${comIA ? link('', 'Conversa', 'chat', naConversa, novasB()) + rondas + link('agora', 'Gráficos', 'chart', t === 'agora') : link('', 'Gráficos', 'chart', !t)}${rel}${link('mais', 'Mais', 'mais', comIA ? !naConversa && t !== 'agora' && !naEscolha && t !== 'relatorio' : !!t && t !== 'relatorio')}${CURTO && comIA ? `<button class="side-link" data-a="ch-nova" title="Nova conversa">${ic('nova')}<span>Nova conversa</span></button>` : ''}</nav>
       ${comIA ? `<div class="side-h"><span>Conversas</span><button class="side-nova" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova', 'ic-s')}</button></div>
       <div class="side-busca">${campoBusca('conv', 'Procurar nas conversas')}</div>
       <div class="side-lista" id="lado-corpo" data-resultados>${ladoLista(naConversa)}</div>` : '<div class="side-lista"></div>'}
@@ -5159,6 +5174,8 @@
       abrirTela('agora');
     } else if (a === 'opcoes' || a === 'sobre' || a === 'mais') {
       abrirTela(a);
+    } else if (a === 'lado-dobrar') {
+      dobrarLado();
     } else if (a === 'lado-ir') {  // 1.8.0: Conversa e Mais, na barra lateral
       abrirTela(el.dataset.v);
       if (el.dataset.v === 'relatorio') carregarRelatorio(true);
