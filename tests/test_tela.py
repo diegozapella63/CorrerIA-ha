@@ -1070,7 +1070,8 @@ class Tela(unittest.TestCase):
         self.assertEqual(self.pg.get_attribute("#ag-apps .ag-linhas li:first-child", "class"), "atrasado")
         self.assertEqual(self.texto("#ag-apps .ag-mais"), "e mais 2")
         self.assertEqual(self.pg.locator("#ag-apps .ag-em-dia").count(), 0, "1.137.0: sem o Em dia")
-        self.assertEqual(self.pg.get_attribute("#ag-apps .ag-abrir", "href"), "/app/abc_cronologia")
+        soltos = "[...document.querySelectorAll('.ag-grade .card')].flatMap(c => [...c.querySelectorAll('a, button, input, [data-a], [role=button]')].filter(e => !e.closest('.rot')).map(e => c.id + ': ' + e.outerHTML.slice(0, 80)))"
+        self.assertEqual(self.pg.evaluate(soltos), [], "1.160.4: nada para clicar dentro dos gráficos")
         self.assertEqual([self.texto(f"#ag-{i} .rot h2") for i in ("tempo", "energia", "comodos", "placar")], ["Tempo", "Energia agora", "Energia por cômodo", "Placar"])
         # 1.53.0: o ícone de cada linha pelo tipo (sem o tipo, o do app); o Tempo com cara de previsão
         ics = self.pg.evaluate("[...document.querySelectorAll('#ag-apps .ag-linhas .ag-l-ic svg')].map(s => s.innerHTML)")
@@ -2867,8 +2868,17 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator("#app section.card > .rot[data-dobra], #app section.card .dobra-ic, #app section.card.fechada").count(), 0, "o Relatório sem a seta")
         self.pg.click("#rel-resumo > .rot")
         self.assertTrue(self.pg.locator("#rel-resumo .rel-kpis").is_visible(), "o toque no título não fecha")
-        # 1.110.0 (o dono: "opção de mostrar histórico, desmarcado por padrão"): a chave em botão ao lado do Baixar PDF;
-        # desligada, a tela e o PDF sem o Histórico
+        # 1.160.4 (o dono: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do
+        # retrair"): o que se escolhe no Filtros, que fecha pelo título (no celular, começa fechado); o Baixar PDF fora, embaixo
+        fil = lambda: self.pg.evaluate("""() => { const q = s => document.querySelector(s), c = q('.rel-tools > .alto-card').getBoundingClientRect(), p = q('.rel-tools > .btn').getBoundingClientRect();
+            return [q('#rel-filtros').innerText.replace(/\\s+/g, ' ').trim(), q('#rel-filtros').getAttribute('aria-expanded'), !!q('#rel-periodo'), Math.round(p.top - c.bottom), Math.round(p.width - c.width), Math.round(p.height)]; }""")  # noqa: E731
+        self.assertEqual(fil(), ["Filtros · Últimos 30 dias", "false", False, 18, 0, 50])
+        self.pg.click("#rel-filtros")
+        self.pg.wait_for_selector("#rel-periodo")
+        self.assertEqual(fil(), ["Filtros", "true", True, 18, 0, 50])
+        self.assertEqual(self.pg.evaluate("localStorage.getItem('correria.relFiltrosFechado')"), "0", "o aparelho lembra")
+        # 1.110.0 (o dono: "opção de mostrar histórico, desmarcado por padrão"): a chave em botão no Filtros; desligada, a tela
+        # e o PDF sem o Histórico
         sw = self.pg.locator('.rel-tools [data-a="rel-hist"]')
         self.assertEqual(sw.get_attribute("aria-checked"), "false", "desligado de início")
         self.assertEqual(self.pg.locator("#rel-hist").count(), 0, "sem o Histórico")
@@ -2911,7 +2921,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.pg.locator(".skeleton").count(), 0, "sem o esqueleto ao filtrar")
         for sel in ("header.rel-cab", "#rel-resumo", "footer.rel-marca"):
             self.assertEqual(self.pg.get_attribute(f"#app > {sel}", "aria-busy"), "true", sel)
-        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.rel-tools').closest('section')).opacity"), "1", "os filtros não apagam")
+        self.assertEqual(self.pg.evaluate("getComputedStyle(document.querySelector('.rel-tools')).opacity"), "1", "os filtros não apagam")
         self.pg.wait_for_function("() => getComputedStyle(document.querySelector('#rel-resumo')).opacity < 0.9", timeout=3000)
         for r in presos:
             r.continue_()
@@ -3557,7 +3567,12 @@ parent.postMessage({painel: 'pronto'}, location.origin);
                          "0.7.2: o chat com qualquer app, não só o WhatsApp")
         self.assertEqual(self.pg.get_attribute(".sb-app.aqui", "href"), "https://github.com/diegozapella63/CorrerIA-ha")
         self.assertEqual(self.pg.get_attribute(".sb-github", "target"), "_blank")
-        self.assertEqual((self.pg.locator("#app .card > .rot").count(), self.pg.locator("#app .rot[aria-expanded]").count()), (2, 0), "1.158.0: os cartões do Sobre não fecham")
+        # 1.160.4: os cartões do Sobre fecham pelo título, com a seta e o Fechar tudo no alto
+        self.assertEqual((self.pg.locator("#app .card > .rot[aria-expanded=true]").count(), self.texto("#app .dobrar-tudo")), (2, "Fechar tudo"))
+        self.pg.click("#app .card > .rot >> nth=0")
+        self.assertFalse(self.pg.locator(".sb-txt").is_visible())
+        self.pg.click("#app .card > .rot >> nth=0")
+        self.assertTrue(self.pg.locator(".sb-txt").is_visible())
         self.pg.go_back()
         self.pg.wait_for_selector(".mais-menu")
 
@@ -5657,8 +5672,7 @@ def _casa_graficos(self):
     self.assertEqual([t.split("\n")[0] for t in self.pg.locator("#cg-saude_da_casa .cg-lin .cg-t b").all_inner_texts()],
                      ["Renda comprometida", "Fim do mês", "Rotinas atrasadas"])
     self.assertEqual(self.texto("#cg-saude_da_casa .cg-falta"), "Atualize o InventarIA para ver os números dele.")
-    self.assertEqual((self.pg.get_attribute("#cg-saude_da_casa .cg-abrir", "href"), self.texto("#cg-saude_da_casa .cg-abrir")),
-                     ("/app/abc_gerencia", "Abrir o GerencIA"))
+    self.assertEqual(self.pg.locator(".ag-casa a, .ag-casa .ag-abrir").count(), 0, "1.160.4: sem o Abrir")
     self.assertEqual(self.texto("#cg-carga_por_pessoa .cg-frase"), "Ana fez 83% do que foi feito em 30 dias: dá para dividir melhor.")
     self.assertEqual(self.pg.locator("#cg-carga_por_pessoa .cg-pn").all_inner_texts(), ["Ana", "Beto", "Carla", "Davi"])
     self.assertEqual(self.pg.locator("#cg-carga_por_pessoa li small").all_inner_texts(),
@@ -5770,6 +5784,8 @@ def _relatorio_casa(self):
     lidos = []
     self.pg.on("request", lambda r: lidos.append(r.url) if "casa/graficos" in r.url else None)
     with self.pg.expect_response(lambda r: "/api/relatorio?" in r.url):
+        if not self.pg.locator('#rel-periodo').count():  # 1.160.4: os Filtros do Relatório dobram
+            self.pg.click('#rel-filtros')
         self.pg.click('#rel-periodo [data-v="7d"]')
     self.pg.wait_for_function("() => !document.querySelector('#app > .lendo') && document.querySelector('#rel-resumo')")
     self.assertEqual((lidos, self.pg.locator(".ag-casa").count()), ([], 5), "trocar o período não lê de novo os gráficos da casa")

@@ -873,6 +873,7 @@
      Mostrar histórico (o Mostrar itens dos outros apps), guardada no aparelho; desligada, a tela e o PDF sem o Histórico */
   const REL_HIST = 'correria.relHistorico';
   const relHist = () => guardada(REL_HIST) === '1';
+  const REL_FECHADO = 'correria.relFiltrosFechado', relFechado = () => { const v = guardada(REL_FECHADO); return v === null ? !lateral() : v === '1'; };
   function relatorioQuery() {
     const q = new URLSearchParams();
     q.set('periodo', S.rel.periodo || '30d');
@@ -902,12 +903,15 @@
   function telaRelatorioCorpo() {
     if (S.casaG === undefined && S.e && S.e.apps.length) { S.casaG = null; carregarCasa(); }
     const d = S.rel.dados, opcoes = (d && d.opcoes) || [], qs = relatorioQuery();
-    const filtros = `<section class="card"><div class="rel-tools">
-      ${campoPeriodo()}
-      <div class="campo">${rotulo('rel-ronda', 'ronda', 'Ronda')}<select id="rel-ronda" class="inp"><option value=""${!S.rel.ronda ? ' selected' : ''}>Todas as rondas</option>${opcoes.map(o => `<option value="${esc(o.id)}"${S.rel.ronda === o.id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>
-      <button type="button" class="btn out rel-sw" data-a="rel-hist" role="switch" aria-checked="${relHist()}"><span class="rel-sw-l">${ic('clock', 'ic-s')}<span>Mostrar histórico</span></span><span class="sw${relHist() ? ' on' : ''}" aria-hidden="true"></span></button>
-      <a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a>
-    </div></section>`;
+    // 1.160.4 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"):
+    // o que se escolhe fica no Filtros, que fecha pelo título (o aparelho lembra; de início, fechado só no celular)
+    const fechado = relFechado(), per = REL_PERIODOS.find(([k]) => k === S.rel.periodo);
+    const val = [per ? per[1] : `${diaBR(S.rel.de)} a ${diaBR(S.rel.ate)}`, (opcoes.find(o => o.id === S.rel.ronda) || {}).nome, relHist() && 'com o histórico'].filter(Boolean).join(', ');
+    const filtros = `<div class="rel-tools"><div class="alto-card"><div class="agrupar${fechado ? ' fechado' : ''}"><button type="button" class="agrupar-l" id="rel-filtros" tabindex="-1" data-a="rel-filtros" aria-expanded="${!fechado}">${ic('sliders-horizontal', 'ic-s')}<span>Filtros</span>${fechado ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
+      ${fechado ? '' : `<div class="rel-fil">${campoPeriodo()}
+        <div class="campo">${rotulo('rel-ronda', 'ronda', 'Ronda')}<select id="rel-ronda" class="inp"><option value=""${!S.rel.ronda ? ' selected' : ''}>Todas as rondas</option>${opcoes.map(o => `<option value="${esc(o.id)}"${S.rel.ronda === o.id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>
+        <button type="button" class="btn out rel-sw" data-a="rel-hist" role="switch" aria-checked="${relHist()}"><span class="rel-sw-l">${ic('clock', 'ic-s')}<span>Mostrar histórico</span></span><span class="sw${relHist() ? ' on' : ''}" aria-hidden="true"></span></button></div>`}</div></div>
+      <a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a></div>`;
     let corpo = '';
     if (FALTOU.relatorio) corpo = cardDeNovo('relatorio');
     // 1.111.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): o esqueleto só na primeira vez; ao
@@ -979,11 +983,11 @@
     lista: 'list-checks', compras: 'cart', repor: 'refresh', consumivel: 'package', garantia: 'shield', fatura: 'mail', aviso: 'alert',
     beneficio: 'gift', oportunidade: 'chart', saldo: 'wallet', bloco: 'book-open', serie: 'tv', filme: 'clapperboard', jogo: 'gamepad', livro: 'book',
     horas: 'clock', nota: 'receipt', novidade: 'sparkles', recall: 'alert' };
-  /* 1.137.0 (o dono, com o print do Adicionar nas Horas de dezembro: "gráfico só deve mostrar e não dar opção de alterar
+  /* 1.160.4 (o dono: "nada de dentro dos gráficos opção de clicar, gráfico é gráfico"): sem o Abrir, aqui e nos gráficos da casa.
+     1.137.0 (o dono, com o print do Adicionar nas Horas de dezembro: "gráfico só deve mostrar e não dar opção de alterar
      algo"): a linha do Hoje nos apps sem o Adicionar da 1.105.0, e sem o Em dia (o dono: "pode tirar essa info daqui") */
   function cardHojeApps(A) {
-    const app = a => `<div class="ag-app" data-app="${esc(a.app)}"><div class="ag-app-h"><span class="rot-ic">${ic(icApp(a.app))}</span><b>${marcaNome(a.nome)}</b>
-        ${a.abrir ? `<a class="ag-abrir" data-a="abrir-app" href="${esc(a.abrir)}" target="_top">Abrir${ic('chev', 'ic-s')}</a>` : ''}</div>
+    const app = a => `<div class="ag-app" data-app="${esc(a.app)}"><div class="ag-app-h"><span class="rot-ic">${ic(icApp(a.app))}</span><b>${marcaNome(a.nome)}</b></div>
       <ul class="ag-linhas">${a.linhas.map(l => `<li${l.tom ? ` class="${l.tom}"` : ''}><span class="ag-l-ic" aria-hidden="true">${ic(TIPO_IC[l.tipo] || icApp(a.app))}</span><span class="ag-t">${esc(l.texto)}</span>${l.detalhe ? `<small>${esc(l.detalhe)}</small>` : ''}</li>`).join('')}</ul>
       ${a.total > a.linhas.length ? `<p class="ag-mais">e mais ${a.total - a.linhas.length}</p>` : ''}</div>`;
     // 1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): os apps na .ag-apps-cols (.duas com dois
@@ -1278,8 +1282,7 @@
   function cardCasaG(g) {  // 1.124.0 (o cardCasa é o da Casa nas Configurações)
     const corpo = g.vazio ? g.vazio.map(v => `<p class="cg-vazio">${ic('info', 'ic-s')}${esc(v)}</p>`).join('') : `${cgFrase(g)}${(CASA_CORPO[g.id] || (() => ''))(g)}`;
     return `<section class="card ag-casa" id="cg-${esc(g.id)}">${cab(CASA_IC[g.id] || 'chart', esc(g.titulo))}${corpo}
-      ${(g.faltam || []).map(v => `<p class="cg-falta">${ic('info', 'ic-s')}${esc(v)}</p>`).join('')}
-      ${g.link ? `<a class="ag-abrir cg-abrir" data-a="abrir-app" href="${esc(g.link.href)}" target="_top">${esc(g.link.texto)}${ic('chev', 'ic-s')}</a>` : ''}</section>`;
+      ${(g.faltam || []).map(v => `<p class="cg-falta">${ic('info', 'ic-s')}${esc(v)}</p>`).join('')}</section>`;
   }
   // 1.125.0: o gráfico da casa que também é um quadro ligado (Saúde, O que piorou, O que acaba, Orçamento) aparece uma vez só
   const CASA_QUADRO = { saude_da_casa: 'saude', o_que_piorou: 'piorou', acaba_14_dias: 'acaba', orcamento_realizado: 'orcamento' };
@@ -2602,11 +2605,10 @@
   const eyebrowApp = () => `<p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${S.ch.ola ? `<span class="ola"><span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}</span>` : ''}</p>`;
   const topoTela = (titulo, volta) => `<header class="cab cab-sub"><div class="cab-l">${eyebrowApp()}<div class="cab-tela">${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}${volta === 'Conversa' && !lateral() ? novasB() : ''}</button>` : ''}<h1>${tituloTela(titulo)}</h1></div></div>
         <div class="cab-bts">${S.e ? botaoCheia(S.e) + botaoAdicionar(S.e) : ''}</div></header>`;
-  // 1.158.0: o Sobre é igual nos 8 apps, e os cartões dele não fecham (o semDobra, como no Relatório)
-  function sobre(e) { semDobra = true; try { return sobreCorpo(e); } finally { semDobra = false; } }
-  function sobreCorpo(e) {
+  function sobre(e) {
     const aqui = r => r === 'CorrerIA-ha';
     return `${topoTela('Sobre', 'Mais')}
+      ${dobrarTudoBt('.card > .rot')}
       <div class="sobre-topo"><span class="sb-raio" aria-hidden="true">${ic('zap')}</span>
         <h2 class="sb-nome">Correr<span>IA</span> Code</h2><p class="sb-oque">desenvolvimento de softwares</p><p class="sb-lema">Feito na correria, rodado pela IA.</p></div>
       <section class="card">${cab('hourglass', 'Por que CorrerIA?')}
@@ -3982,7 +3984,7 @@
     if (!camOk()) {
       CAM.status = 'erro';
       CAM.erro = window.isSecureContext === false
-        ? 'A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher.'
+        ? 'A câmera não abre aqui. Escolha uma foto.'
         : 'Este navegador não deixa usar a câmera aqui. Dá para tirar a foto pelo celular e escolher.';
       return pintarCamera();
     }
@@ -5334,6 +5336,8 @@
     } else if (a === 'uso-por') {  // 1.151.0: Uso da IA › Custo: o agrupamento, guardado neste aparelho
       // 1.152.0 (o dono: "quando clico no agrupar por ele fica mudando o scroll da tela e sobe pra cima"): no mesmo lugar
       S.usoPor = el.dataset.v; guardar('correria-uso-por', S.usoPor); semPular('#uso .uso-agrupar', render);
+    } else if (a === 'rel-filtros') {
+      guardar(REL_FECHADO, relFechado() ? '0' : '1'); semPular('.rel-tools', render);
     } else if (a === 'uso-por-dobra') {  // o Agrupar por fecha e abre; o aparelho lembra
       guardar('correria-uso-por-fechado', guardada('correria-uso-por-fechado') === '1' ? '0' : '1'); semPular('#uso .uso-agrupar', render);
     } else if (a === 'limpar') {

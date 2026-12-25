@@ -101,6 +101,9 @@ class SemCorte(E.Base):
         self.abrir(largura=320)
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.click('.mais-menu [data-a="tela-relatorio"]')
+        self.pg.wait_for_selector("#rel-filtros")
+        if self.pg.get_attribute("#rel-filtros", "aria-expanded") == "false":  # 1.160.4: no celular, o Filtros do Relatório começa fechado
+            self.pg.click("#rel-filtros")
         self.pg.wait_for_selector("#rel-periodo")
         self.pg.click('#rel-periodo [data-v="outro"]')
         self.pg.wait_for_selector("#rel-ate")

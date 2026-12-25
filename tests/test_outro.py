@@ -236,6 +236,8 @@ class Outro(E.Base):
         self.pg.click('.cab-bts [data-a="mais"]')
         self.pg.click('.mais-menu [data-a="tela-relatorio"]')
         self.pg.wait_for_selector(".rel-cab")
+        if self.pg.get_attribute("#rel-filtros", "aria-expanded") == "false":  # 1.160.4: no celular, o Filtros do Relatório começa fechado
+            self.pg.click("#rel-filtros")
 
     def cabecalho(self, *comeco):
         """A linha do cabeçalho do relatório já com o que se espera (o de antes fica apagado até o novo chegar)."""

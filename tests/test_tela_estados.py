@@ -644,7 +644,7 @@ class Graficos(Base):
         self.graficos()
         t = self.ve("#ag-apps", "Conta de luz", "R$\u00a0120,00", "e mais 3", "OutroIA")
         self.assertNotIn("Em dia", t, "1.137.0: a linha Em dia saiu")
-        self.assertEqual(self.pg.get_attribute("#ag-apps .ag-abrir", "href"), "/app/abc_gerencia")
+        self.assertEqual(self.pg.locator("#ag-apps a").count(), 0, "1.160.4: sem o Abrir")
         self.ve("#ag-placar", "Ana na frente por 7 pontos", "Sorvete", "Esta semana")  # 1.137.0: o desenho da CronologIA
         t = self.ve("#ag-placar2 .pl-rank", "Ana", "Beto")
         self.assertEqual(self.pg.locator("#ag-placar2 .pl-pe").count(), 0, "o compacto não tem a linha de baixo")
@@ -930,15 +930,13 @@ class Medidas(Base):
         self.pg.wait_for_selector(".ch-ed-abrir")
         self.assertEqual(alto(".ch-ed-abrir"), [40])
         self.graficos()
-        self.pg.wait_for_selector("#cg-orcamento_realizado .cg-abrir")
-        self.assertEqual(alto("#ag-apps .ag-abrir, .cg-abrir"), [40, 40])
+        self.pg.wait_for_selector("#cg-orcamento_realizado .cg-orc li")
         m = self.pg.evaluate("""() => { const R = e => e.getBoundingClientRect(), T = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects()[0]; }, q = s => document.querySelector(s);
-          const l = q('#ag-apps .ag-linhas > li'), i = R(l.querySelector('.ag-l-ic')), t = T(l.querySelector('.ag-t')), c = q('#cg-orcamento_realizado');
-          return [T(q('.ag-mais')).left - t.left, (i.top + i.bottom - t.top - t.bottom) / 2, R(q('#ag-apps .ag-app-h')).height, R(c).bottom - T(c.querySelector('.cg-abrir')).bottom]; }""")
+          const l = q('#ag-apps .ag-linhas > li'), i = R(l.querySelector('.ag-l-ic')), t = T(l.querySelector('.ag-t'));
+          return [T(q('.ag-mais')).left - t.left, (i.top + i.bottom - t.top - t.bottom) / 2, R(q('#ag-apps .ag-app-h')).height]; }""")
         self.assertLessEqual(abs(m[0]), 1, "o «e mais» alinhado")
         self.assertLessEqual(abs(m[1]), 1, "o ícone no meio da primeira linha")
         self.assertEqual(round(m[2]), 32, "o alto do app não cresceu")
-        self.assertLessEqual(abs(m[3] - 24), 2, "o pé do cartão como o dos outros")
 
     def test_1_158_a_letra_do_mais_e_nenhuma_menor_que_12(self):
         """As linhas do Mais com a letra dos outros apps (17 px) e o voltar na cor do texto; e no styles.css nenhuma letra menor
@@ -1365,7 +1363,8 @@ addEventListener('location-changed', () => __rotas.push(location.pathname));</sc
         mandar = lambda p: self.pg.evaluate("p => document.querySelector('#app').contentWindow.postMessage({type: 'home-assistant/properties', route: {path: p}}, '*')", p)
         mandar("/agora/")
         fr.locator(".ag-grade").wait_for()
-        fr.locator('#ag-apps .ag-abrir').click()
+        # 1.160.4: sem o Abrir nos Gráficos; o link de um app é o da etapa de uma ronda, na Conversa
+        app.evaluate("() => { const a = document.createElement('a'); a.dataset.a = 'abrir-app'; a.href = '/app/abc_gerencia'; a.textContent = 'Abrir'; document.querySelector('.ag-grade').append(a); a.click(); }")
         self.pg.wait_for_function("() => window.__rotas.includes('/app/abc_gerencia')")
         mandar("/mais")
         fr.locator(".mais-menu").wait_for()
@@ -3769,7 +3768,7 @@ class MicrofoneSemNome(Base):
         self.pg.evaluate("Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })")
         self.pg.click('[data-a="ch-menu"]')
         self.pg.click('[data-a="ch-camera"]')
-        self.ve("#camera .cam-msg", "endereço seguro (https)")
+        self.ve("#camera .cam-msg", "A câmera não abre aqui. Escolha uma foto.")
         self.pg.click('#camera [data-a="cam-fechar"]')
         self.pg.wait_for_selector("#camera", state="detached")
 

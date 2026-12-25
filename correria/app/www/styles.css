@@ -988,7 +988,6 @@ body[data-tela="agora"] .cab { margin-bottom: 18px; }
 .ag-app-h { display: flex; align-items: center; gap: 10px; }
 .ag-app-h .rot-ic { width: 32px; height: 32px; border-radius: 9px; }
 .ag-app-h b { flex: 1; min-width: 0; font: 600 19px/1.1 var(--font-d); }
-.ag-abrir { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin: -4px -8px; padding: 0 8px; color: var(--accent-text); font-weight: 600; font-size: 14px; text-decoration: none; }
 ul.ag-linhas { list-style: none; margin: 8px 0 0; padding: 0 0 0 42px; }
 /* 1.53.0: o ícone do que é cada linha (o remédio, a conta, a lista de compras…), na cor do tom, no lugar do pontinho */
 ul.ag-linhas > li { display: grid; padding: 5px 0 5px 30px; position: relative; }
@@ -1640,10 +1639,13 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 /* 1.107.0: Relatório de rondas */
 /* 1.159.0: o Período em botões, na largura toda; a Ronda, o Mostrar histórico e o Baixar PDF embaixo: um por linha no celular,
    a Ronda e os dois botões e, a partir de 1200 px, numa linha só */
-.rel-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 10px; align-items: end; container-type: inline-size; }
-.rel-tools > .campo { margin: 0; min-width: 0; }
-@media (min-width: 560px) { .rel-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rel-tools > .campo { grid-column: 1 / -1; } }
-@media (min-width: 1200px) { .rel-tools { grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, auto); } .rel-tools > .campo + .campo { grid-column: auto; } }
+/* 1.160.4: o cartão do Filtros e, embaixo, o Baixar PDF: a largura toda no celular, 280 px à direita no computador */
+.rel-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 18px; }
+.rel-tools > .alto-card { margin: 0; }
+@media (min-width: 1000px) { .rel-tools > .btn { justify-self: end; width: 280px; } }
+.rel-fil { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 10px; align-items: end; container-type: inline-size; }
+.rel-fil > .campo { margin: 0; min-width: 0; }
+@media (min-width: 560px) { .rel-fil { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rel-fil > .campo:first-child { grid-column: 1 / -1; } }
 /* com lugar, os sete períodos em duas linhas cheias (quatro e três); o semcorte.js põe numa só quando todos cabem */
 @container (min-width: 560px) {
   .rel-per:not(.sc-linha) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
@@ -1940,7 +1942,6 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
 .cg-vazio + .cg-vazio { margin-top: 6px; }
 .cg-falta { margin-top: 12px; font-size: 13px; }
 .cg-vazio .ic-s, .cg-falta .ic-s { flex: none; margin-top: 2px; }
-.ag-casa > .cg-abrir { margin: 5px -8px -10px; }
 
 /* 1.138.0: o Pular da ronda que vence hoje, embaixo dos cômodos */
 .ronda-pular { margin-top: 10px; }

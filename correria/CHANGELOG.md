@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.160.4
+
+- **Relatório**: o período, a ronda e o **Mostrar histórico** ficam no **Filtros**, que fecha pelo título. O **Baixar PDF** fica fora, sempre à vista.
+- **Sobre**: os cartões **Por que CorrerIA?** e **Os apps** voltam a fechar pelo título, com a seta, e o **Fechar tudo** fica no alto.
+- **Gráficos**: agora só mostram. Saíram os links **Abrir** dos apps.
+- **Câmera**: quando ela não abre, o aviso é curto e traz o **Escolher foto**.
+
 ## 1.160.3
 
 - **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.
