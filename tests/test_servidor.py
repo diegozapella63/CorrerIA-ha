@@ -3144,7 +3144,7 @@ class TestSensores(Base):
         self.assertEqual(len(self.enviados()), 2)
         S.salvar_config({"sensores": False})
         for _ in range(400):
-            if len(self.enviados("DELETE")) == 2:
+            if len(self.enviados("DELETE")) == len(S.SENSORES):
                 break
             time.sleep(0.05)
         self.assertEqual(set(self.enviados("DELETE")), set(S.SENSORES))

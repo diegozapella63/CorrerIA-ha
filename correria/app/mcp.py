@@ -30,11 +30,14 @@ def muda(f):
     return bool(f["grava"] or f["apaga"] or f.get("age"))
 
 
-def ferramenta_mcp(f):
-    """Uma ferramenta de app no formato do MCP, com o app no nome, no título e na descrição."""
+def ferramenta_mcp(f, no_celular=False):
+    """Uma ferramenta de app no formato do MCP, com o app no nome, no título e na descrição. no_celular (1.168.0): o Aprovar no
+    celular está ligado."""
     nome_app = f["app"]["nome"]
     # direto: a ferramenta da casa (casa_comando), que na Conversa faz na hora menos o que espera o sim
-    so_la = " Por este conector, o que espera o sim não é feito: diga para a pessoa pedir na Conversa do CorrerIA." if f.get("direto") else ""
+    so_la = ("" if not f.get("direto") else
+             " Por este conector, o que espera o sim vai ao celular de quem aprova, e o que volta daqui diz se a pessoa deixou." if no_celular else
+             " Por este conector, o que espera o sim não é feito: diga para a pessoa pedir na Conversa do CorrerIA.")
     return {"name": f["id"], "title": f"{f['titulo']} ({nome_app})", "description": f"{nome_app}: {f['descricao']}{so_la}",
             "inputSchema": f["entrada"],
             "annotations": {"title": f"{f['titulo']} ({nome_app})", "readOnlyHint": not f["grava"], "destructiveHint": bool(f["apaga"]),
@@ -42,18 +45,20 @@ def ferramenta_mcp(f):
 
 
 class Servidor:
-    """tratar(mensagem, quem) → a resposta (ou None para notificações). quem: {pessoa, cliente, so_ver} da conexão."""
+    """tratar(mensagem, quem) → a resposta (ou None para notificações). quem: {id, pessoa, cliente, so_ver} da conexão."""
 
-    def __init__(self, ferramentas, versao, instrucoes_base, ao_gravar=None, lembrancas=None, espera_sim=None):
-        self.ferr, self.versao, self.base = ferramentas, versao, instrucoes_base
+    def __init__(self, ferramentas, versao, instrucoes_base, ao_gravar=None, lembrancas=None, espera_sim=None, aprovacoes=None):
+        self.ferr, self.versao, self.base = ferramentas, versao, instrucoes_base  # base: o texto, ou uma função que o devolve
         self.lembrancas = lembrancas  # 1.28.0: lembrancas() -> o que a casa pediu para lembrar, também para a IA conectada
         self.ao_gravar = ao_gravar  # ao_gravar(quem, ferramenta, argumentos, texto, erro): o registro da tela
         self.espera_sim = espera_sim  # 1.158.0: espera_sim(ferramenta, argumentos) -> este pedido só com o Sim da pessoa?
+        self.aprovacoes = aprovacoes  # 1.168.0 (CO-R44): aprovar.Aprovacoes, o Sim no celular; sem ele, a recusa de sempre
 
     def instrucoes(self, so_ver=False):
         apps = self.ferr.instrucoes()
         fatos = [x for x in (self.lembrancas() if self.lembrancas else []) if str(x).strip()]
-        return ((SO_VER_INSTRUCOES + "\n\n" if so_ver else "") + self.base + ("\n\nOs apps:\n" + apps if apps else "\n\nNenhum app ligado ainda: em cada app, ligue a opção CorrerIA.")
+        base = self.base() if callable(self.base) else self.base
+        return ((SO_VER_INSTRUCOES + "\n\n" if so_ver else "") + base + ("\n\nOs apps:\n" + apps if apps else "\n\nNenhum app ligado ainda: em cada app, ligue a opção CorrerIA.")
                 + ("\n\nO que a casa pediu para lembrar (vale em toda conversa):\n" + "\n".join(f"- {x}" for x in fatos) if fatos else ""))
 
     def tratar(self, msg, quem):
@@ -86,7 +91,8 @@ class Servidor:
         if metodo == "tools/list":
             # 1.17.0: as que recebem a foto da conversa ficam de fora: por aqui não há como mandar a foto
             # 1.99.0: a de anexo opcional (criar uma tarefa) também vai: por aqui ela só não leva foto
-            return {"tools": [ferramenta_mcp(f) for f in self.ferr.todas() if (not f.get("anexo") or f.get("anexo_opcional")) and not (so_ver and muda(f))]}
+            no_celular = bool(self.aprovacoes) and self.aprovacoes.ligado()
+            return {"tools": [ferramenta_mcp(f, no_celular) for f in self.ferr.todas() if (not f.get("anexo") or f.get("anexo_opcional")) and not (so_ver and muda(f))]}
         if metodo == "tools/call":
             nome, args = params.get("name"), params.get("arguments")
             if args is not None and not isinstance(args, dict):
@@ -95,13 +101,15 @@ class Servidor:
             if not f:
                 raise Erro(-32602, f"Ferramenta desconhecida: {nome}.")
             recusada = so_ver and muda(f)
+            anotar = f["grava"] or recusada
             if recusada:
                 texto, erro = SO_VER, True
             elif self.espera_sim and self.espera_sim(f, args or {}):
-                texto, erro = SO_NA_CONVERSA, True
+                # 1.168.0: com o Aprovar no celular, o Sim ou o Não de quem aprova; quem foi perguntado ele mesmo anota
+                texto, erro, anotar = (self.aprovacoes and self.aprovacoes.pedir(quem, (args or {}).get("pedido"))) or (SO_NA_CONVERSA, True, True)
             else:
                 texto, erro = self.ferr.usar(f, args or {}, quem.get("pessoa"), quem.get("cliente") or "MCP")
-            if (f["grava"] or recusada) and self.ao_gravar:
+            if anotar and self.ao_gravar:
                 self.ao_gravar(quem, f, args or {}, texto, erro)
             return {"content": [{"type": "text", "text": texto}], "isError": bool(erro)}
         if metodo in ("resources/list", "resources/templates/list"):

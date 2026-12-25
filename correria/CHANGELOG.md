@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.168.0
+
+- **Aprovar no celular**: quando uma IA conectada pede para abrir uma porta ou mexer no alarme, o celular pergunta: **Sim**
+  ou **Não**. Sem o Sim em 5 minutos, nada acontece. Vem desligado. Para ligar e escolher **Quem aprova**, vá em
+  **Mais › Configurações › Opções**, em **IAs conectadas**.
+- **Mapa da Tela cheia**: no alto de **Mais › Quadros**, um desenho mostra o que está em cada lugar da Tela cheia. Toque num
+  lugar para ver os quadros de lá.
+- **InventarIA: por fazer**: um quadro pronto com as notas por lançar e as novidades para ler. Está em **Mais › Quadros**, no
+  **Novo quadro**.
+- **Consumíveis e garantias**: o «mais» no fim do quadro não conta mais as notas e as novidades do InventarIA.
+- **Portas e alarme**: um pedido escrito com letras escondidas, ou de outro alfabeto, também espera o Sim.
+
 ## 1.167.0
 
 - **App parado**: quando um app da casa fica 30 minutos sem responder, aparece um aviso no sino do Home Assistant. O aviso

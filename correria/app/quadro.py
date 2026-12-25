@@ -163,6 +163,8 @@ MODELOS = (
     # 1.146.0 (o dono: "sim, pode colocar"): painel único de atrasados + lista rápida de itens amados e odiados
     ("atencao", "Atenção agora", "Só o que está atrasado agora: remédios, rotinas, contas e tarefas.", ""),
     ("amados", "Amados e odiados", "Os itens amados e odiados do InventarIA, para acertar nas compras.", "inventario"),
+    # 1.168.0 (CO-R50): os dois números que o agora do InventarIA manda desde a 1.215.0 dele
+    ("por_fazer", "InventarIA: por fazer", "As notas por lançar e as novidades para ler.", "inventario"),
 )
 MODELO = {m[0]: m for m in MODELOS}
 # 1.121.0: o recurso do app de que cada quadro pronto depende (o recursos do correria.json): desligado no app, o quadro fica
@@ -278,6 +280,7 @@ VIS = {
     # 1.146.0
     "atencao": "lista",
     "amados": "estado",
+    "por_fazer": "numeros",  # 1.168.0
 }
 COLUNAS = (1, 2, 3)
 SEM_ESTILO = ("placar", "tempo", "energia", "aseguir", "depois", "tarefasdia", "folha", "agora")  # desenhadas do jeito delas (o placar, a previsão, a rosca, a CronologIA)
@@ -314,7 +317,9 @@ IC_PAGINA = {"piorou": "aviso", "acaba": "consumivel", "orcamento": "saldo", "pe
              # 1.144.0
              "cotas": "sensor", "voo": "voo",
              # 1.146.0
-             "atencao": "aviso", "amados": "consumivel"}
+             "atencao": "aviso", "amados": "consumivel",
+             # 1.168.0
+             "por_fazer": "tarefa"}
 # os tipos das linhas do agora dos apps que viram o ícone do cartão (os mesmos do Hoje nos apps)
 IC_TIPO = ("remedio", "rotina", "conta", "manutencao", "evento", "tarefa", "lista", "compras", "repor", "consumivel", "garantia", "fatura",
            "aviso", "beneficio", "oportunidade", "saldo", "bloco", "serie", "filme", "jogo", "livro",
@@ -2153,6 +2158,25 @@ def _amados(texto):
     return linhas
 
 
+def _por_fazer(v):
+    """1.168.0 (CO-R50): InventarIA: por fazer: quantas notas faltam lançar e quantas novidades ninguém leu (o por_fazer que o
+    limpar_agora do server.py tira do agora do InventarIA), cada número com os dois primeiros nomes. Um recall no meio das
+    novidades deixa o número em vermelho. Os dois em zero, uma linha só; o app fora, nenhuma."""
+    if not isinstance(v, dict):
+        return []
+    out = []
+    for k, nome, icone in (("notas", "Notas por lançar", "nota"), ("novidades", "Novidades", "novidade")):  # os dois nomes cabem numa linha no quadrinho do celular
+        x = (v.get("por_fazer") or {}).get(k)
+        if not x:
+            continue
+        nomes, n = x.get("nomes") or [], x["n"]
+        # um nome só, ou dois; com mais, os que couberam e quantos faltam
+        quem = "" if not nomes else " e ".join(nomes) if n <= len(nomes) else f"{', '.join(nomes)} e mais\u00a0{n - len(nomes)}"
+        out.append({"nome": nome, "valor": f"{n} · {quem}" if quem else str(n), **({"tom": "atrasado"} if x.get("recall") else {}),
+                    "cartao": {"ic": "recall" if x.get("recall") else icone, "grande": str(n), **({"pequeno": quem} if quem else {})}})
+    return out or [dict(_nada("Notas e novidades"), valor="Em dia")]
+
+
 def linhas_modelo(tipo, estados, mapa=None, apps=None):
     """1.68.0: as linhas de um quadro pronto (MODELOS)."""
     mapa = mapa or {}
@@ -2194,6 +2218,8 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
         return _cotas((apps or {}).get("correria:cotas"))
     if tipo == "atencao":  # 1.146.0
         return _atencao(apps)
+    if tipo == "por_fazer":  # 1.168.0
+        return _por_fazer((apps or {}).get("inventario"))
     if tipo in CASA_Q:  # 1.125.0
         return CASA_Q[tipo]((apps or {}).get("correria:casa"))
     apps = apps or {}

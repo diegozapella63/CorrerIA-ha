@@ -64,6 +64,7 @@ import modelos
 import direto
 import pessoas_cor
 import uma_vez
+import aprovar
 import vigia
 
 def cor_ok(cor) -> dict:
@@ -448,6 +449,9 @@ def _config_de(c):
            "resumo": c.get("resumo") is True, "resumo_semana": c.get("resumo_semana") is True,
            "resumo_hora": c["resumo_hora"] if HORA_RE.match(str(c.get("resumo_hora") or "")) else "07:30",
            "resumo_para": _quem_recebe(c.get("resumo_para")),
+           # 1.168.0 (CO-R44): o Aprovar no celular, desligado de início, e Quem aprova (vazio: quem conectou a IA que pede)
+           "aprovar": c.get("aprovar") is True,
+           "aprovar_para": _quem_recebe(c.get("aprovar_para")),
            # 0.17.0: o WhatsApp liga e desliga como o conector MCP; quem já tinha configurado continua ligado
            "whatsapp": c["whatsapp"] if isinstance(c.get("whatsapp"), bool) else None,  # None: ligado se já está configurado (wa_ligado)
            # a IA que conversa (uma entidade ai_task do Home Assistant); vazio: a padrão de lá (Configurações › Sistema › IA)
@@ -697,6 +701,15 @@ def salvar_config(corpo):
             if any(k not in central.LIMITES_OPCOES or v not in central.LIMITES_OPCOES[k] for k, v in novos.items()):
                 raise ValueError("Limite desconhecido.")
             c["central_limites"] = dict(c["central_limites"], **novos)
+        if "aprovar" in corpo:  # 1.168.0: só pela tela: nenhuma IA liga nem escolhe quem aprova (texto_opcoes)
+            if not isinstance(corpo["aprovar"], bool):
+                raise ValueError("O Aprovar no celular liga ou desliga.")
+            c["aprovar"] = corpo["aprovar"]
+        if "aprovar_para" in corpo:
+            para = corpo.get("aprovar_para")
+            if not isinstance(para, list) or not all(isinstance(p, str) and PESSOA_RE.match(p) for p in para) or len(para) > 30:
+                raise ValueError("Quem aprova: as pessoas da casa (person.*).")
+            c["aprovar_para"] = list(dict.fromkeys(para))
         gravar_config(c)
     if any(k in corpo for k in ("numero_id", "token")):
         ESTADO.update(conta=None, conta_em=None)
@@ -1394,7 +1407,8 @@ OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, 
             "descricao": "As opções de agora do CorrerIA: a Casa do Home Assistant, os sensores, em quantos dias as conversas paradas saem, "
                          "em quantos minutos a Conversa recolhe na Tela cheia, o Resumo do dia e da semana (o horário e quem recebe), o aviso "
                          "das rondas (o horário e quem recebe), o aviso de app parado, o de modelo novo de IA (e quem recebe), O mais novo da "
-                         "lista de modelos do Claude e do Gemini, o backup sozinho e as pessoas da casa. Mude com correria_mudar_opcoes."}
+                         "lista de modelos do Claude e do Gemini, o backup sozinho, o Aprovar no celular (e quem aprova o que uma IA "
+                         "conectada pede para abrir) e as pessoas da casa. Mude com correria_mudar_opcoes."}
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
                                "tela_cheia (o botão da Tela cheia, com o painel do CronologIA), youtube (o YouTube da Tela cheia) e rondas (as Rondas: o botão, o aviso e a ronda "
@@ -3175,8 +3189,15 @@ def laco_sensores():
 INSTRUCOES_MCP = ("CorrerIA: os apps da CorrerIA Code num lugar só. Cada ferramenta tem o app na frente do nome "
                   "(gerencia_..., cronologia_...). Leia antes de gravar: os ids vêm das ferramentas de leitura. Antes de uma "
                   "ferramenta que grava ou apaga, diga à pessoa o que vai ser feito. Abrir ou destrancar uma porta, o portão ou a "
-                  "garagem e mexer no alarme não são feitos por aqui: diga para a pessoa pedir na Conversa do CorrerIA. "
+                  "garagem e mexer no alarme {abrir} "
                   "Datas no formato AAAA-MM-DD; valores em reais.")
+ABRIR_NAO = "não são feitos por aqui: diga para a pessoa pedir na Conversa do CorrerIA."
+ABRIR_NO_CELULAR = "esperam o Sim no celular de quem aprova: chame casa_comando com o pedido e diga para a pessoa a resposta que voltar."
+
+
+def instrucoes_mcp():
+    """O que a IA conectada lê ao entrar. 1.168.0: com o Aprovar no celular, o que abre a casa também se pede por aqui."""
+    return INSTRUCOES_MCP.format(abrir=ABRIR_NO_CELULAR if APROVACOES.ligado() else ABRIR_NAO)
 
 
 def espera_sim_mcp(f, args):
@@ -3229,8 +3250,81 @@ def _tentar(fn, *args):
         log("Home Assistant:", e)
 
 
-MCP = mcp.Servidor(FERR, VERSAO, INSTRUCOES_MCP, ao_gravar=registrar_mcp, lembrancas=lambda: [x["texto"] for x in lembrancas()],
-                   espera_sim=espera_sim_mcp)
+# ---------------------------------------------------------------- 1.168.0 (CO-R44): o Aprovar no celular (aprovar.py)
+
+def aprovar_ligado():
+    """O que a casa.precisa_sim segura vai ao celular de quem aprova? Só com a chave, com a Casa e dentro do Home Assistant."""
+    c = ler_config()
+    return bool(TOKEN) and c["aprovar"] and c["casa"]
+
+
+def quem_aprova(quem):
+    """As pessoas que podem aprovar o que esta conexão pede, com os celulares: as de Quem aprova ou, sem nenhuma, quem a conectou."""
+    ids = ler_config()["aprovar_para"] or [(quem.get("pessoa") or {}).get("id")]
+    return [p for p in pessoas_com_celular(True) if p["id"] in ids]
+
+
+def aprovacao_vale(quem, pessoa):
+    """Na hora do Sim, de novo: "" quando o pedido desta conexão ainda pode ser feito com o Sim desta pessoa; senão, o porquê."""
+    c = ler_config()
+    if not aprovar_ligado() or not c["mcp"]:
+        return "o Aprovar no celular foi desligado depois do pedido"
+    con = next((x for x in AUT.conexoes() if x["id"] == quem.get("id")), None)
+    if not con or con.get("saiu") or con.get("so_ver"):
+        return "a IA que pediu foi desconectada ou passou para Só ver"
+    if pessoa not in (c["aprovar_para"] or [(quem.get("pessoa") or {}).get("id")]):
+        return "Quem aprova mudou depois do pedido"
+    return ""
+
+
+def fazer_aprovado(texto, quem):
+    """O pedido com o Sim, para o Assist: (o que ele disse, erro)."""
+    try:
+        return CASA.usar("comando", {"pedido": texto}, quem.get("pessoa")), False
+    except casa.ErroCasa as e:
+        return str(e), True
+
+
+def mandar_aprovar(celular, corpo):
+    """Manda, troca ou tira o aviso de um celular; o Home Assistant aceitou? No registro, nunca o corpo, que leva o segredo."""
+    try:
+        ha_post(f"/services/notify/{celular}", corpo)
+        return True
+    except Exception as e:  # noqa: BLE001
+        log(f"Aviso (Aprovar no celular) para {celular}:", e)
+        return False
+
+
+def anotar_aprovacao(quem, texto, resposta, erro):
+    """Nas Últimas mudanças, só quem pediu, o quê e a resposta."""
+    nome = (quem.get("pessoa") or {}).get("nome")
+    try:
+        registrar("erro" if erro else "mcp", quem.get("cliente") + (f" · {nome}" if nome else ""), f"«{texto}» · {resposta}", canal="mcp")
+    except Exception as e:  # noqa: BLE001 - a resposta chega a quem pediu mesmo sem a linha
+        log("Aprovar no celular: não consegui guardar nas Últimas mudanças:", repr(e))
+
+
+APROVACOES = aprovar.Aprovacoes(ligado=lambda: aprovar_ligado(), quem_aprova=lambda quem: quem_aprova(quem), mandar=lambda cel, corpo: mandar_aprovar(cel, corpo),
+                                fazer=lambda texto, quem: fazer_aprovado(texto, quem), vale=lambda quem, pessoa: aprovacao_vale(quem, pessoa),
+                                anotar=lambda *a: anotar_aprovacao(*a), url=lambda: atalho(), log=log,
+                                ouvir=lambda *a: haws.ouvir(HA_WS, TOKEN, aprovar.EVENTO, *a))
+
+
+def testar_aprovar(usuario):
+    """O Testar no meu celular: um aviso com o Sim e o Não, sem nada para fazer, para os celulares de quem está na tela."""
+    eu = next((p for p in pessoas_com_celular(True) if usuario and p["usuario"] == usuario), None)
+    if not eu:
+        raise ValueError("Você não é uma pessoa da casa no Home Assistant.")
+    if not eu["celulares"]:
+        raise ValueError("Sem celular ligado a você no Home Assistant.")
+    falha = APROVACOES.testar(eu)
+    if falha:
+        raise ValueError("O Home Assistant não aceitou o aviso." if falha == aprovar.NAO_FOI else "Não consegui falar com o Home Assistant. Tente de novo.")
+    return {"ok": True, "celulares": len(eu["celulares"])}
+
+
+MCP = mcp.Servidor(FERR, VERSAO, instrucoes_mcp, ao_gravar=registrar_mcp, lembrancas=lambda: [x["texto"] for x in lembrancas()],
+                   espera_sim=espera_sim_mcp, aprovacoes=APROVACOES)
 
 
 def _gravar_mcp(caminho, texto):
@@ -3422,7 +3516,7 @@ class Webhook(BaseHTTPRequestHandler):
             meta = f'{self.base()}/.well-known/oauth-protected-resource/mcp'
             aviso = f'Bearer resource_metadata="{meta}"' + (', error="invalid_token"' if token else "")
             return self.json(401, {"erro": "Conecte pelo CorrerIA (aprovado no Home Assistant)."}, {"WWW-Authenticate": aviso})
-        status, resp = MCP.http(corpo, {"pessoa": con.get("pessoa") or {}, "cliente": con.get("nome") or "MCP", "so_ver": con.get("so_ver") is True})
+        status, resp = MCP.http(corpo, {"id": con["id"], "pessoa": con.get("pessoa") or {}, "cliente": con.get("nome") or "MCP", "so_ver": con.get("so_ver") is True})
         if resp is None:
             return self.responder(status)
         return self.json(status, resp)
@@ -3698,6 +3792,7 @@ def estado(chave=None):
                    **_atrasados_para_tela(ESTADO.get("rondas_atrasadas")),
                    "historico": [{"ronda": rondas.RONDAS[x["ronda"]]["nome"], "onde": x.get("onde") or "", "em": x["em"], "pessoa": x.get("pessoa") or "", "perguntas": x.get("perguntas") or 0} for x in historico_rondas()[-30:][::-1]]},
         "resumo": {"dia": c["resumo"], "semana": c["resumo_semana"], "hora": c["resumo_hora"], "para": c["resumo_para"]},  # 1.42.0
+        "aprovar": {"ligado": c["aprovar"], "para": c["aprovar_para"]},  # 1.168.0
         "pronto": bool(c["numero_id"] and c["token"] and c["segredo"]),
         "conta": ESTADO["conta"],
         "webhook": {"https": bool(cc), "certificado": os.path.basename(cc[0]) if cc else "", "porta": PORTA_WEBHOOK,
@@ -4862,7 +4957,8 @@ QUADRO_APPS_EXEMPLO = {
 
 
 def _guardar_apps(lista):
-    _apps_cache.update(t=time.time(), v={a["app"]: {"linhas": a["linhas"], "total": a["total"]} for a in lista})
+    # 1.168.0: também o outros (sem ele, o «E mais» do Consumíveis e garantias contava as notas e as novidades) e o por_fazer
+    _apps_cache.update(t=time.time(), v={a["app"]: {k: a[k] for k in ("linhas", "total", "outros", "por_fazer") if k in a} for a in lista})
 
 
 def _buscar_apps():
@@ -5233,7 +5329,25 @@ def quadro_cotas(forcar=False):
 
 def quadro_desligado(tipo, lista=None):
     """1.121.0: o quadro pronto cujo recurso está desligado no app (quadro.SO_COM e o recursos do correria.json)."""
-    return not apps.recurso_ligado(APPS.lista() if lista is None else lista, quadro.SO_COM.get(tipo, ""))
+    lista = APPS.lista() if lista is None else lista
+    if tipo == "por_fazer":
+        return bool(sem_por_fazer(lista))
+    return not apps.recurso_ligado(lista, quadro.SO_COM.get(tipo, ""))
+
+
+INVENTARIA_CONTA = (1, 215, 0)  # a versão em que o agora do InventarIA passou a mandar as notas por lançar e as novidades para ler
+
+
+def sem_por_fazer(lista):
+    """1.168.0 (CO-R50): por que o InventarIA daqui não manda nenhum dos dois números do quadro InventarIA: por fazer; "" quando
+    manda. As notas são dos itens da casa e dos consumíveis; as novidades, da IA dele (o recursos do correria.json). Sem o app
+    na lista, quem chama já diz que ele está desligado."""
+    a = next((x for x in lista if x["app"] == "inventario"), None)
+    if not a:
+        return ""
+    if versao_tupla(a.get("versao")) < INVENTARIA_CONTA:
+        return "Atualize o InventarIA."
+    return "" if any(apps.recurso_ligado(lista, f"inventario.{r}") for r in ("areas", "consumiveis", "novidades")) else "Desligado no InventarIA."
 
 
 def quadro_extras(tipos):
@@ -5266,7 +5380,8 @@ def quadro_extras(tipos):
 def quadro_modelos():
     """1.68.0: o catálogo dos quadros prontos para a tela: [{tipo, nome, sub, app, disponivel}] (o do app, com ele ligado aqui).
     1.121.0: porque, quando não está disponível: «App desligado» (o app sem o CorrerIA ligado) ou «Desligado no <app>» (o
-    recurso do quadro desligado lá); a lista que já estava no quadro fica, com o porquê no lugar da linha de baixo."""
+    recurso do quadro desligado lá); a lista que já estava no quadro fica, com o porquê no lugar da linha de baixo.
+    1.168.0: fora, o que nem aparece no Novo quadro quando não está disponível (o InventarIA: por fazer sem os dois números)."""
     lista = APPS.lista()
     ligados, nomes, out = {a["app"] for a in lista}, {k: n for k, n, _ in apps.FAMILIA}, []
     for t, n, sub, app in quadro.MODELOS:
@@ -5274,7 +5389,8 @@ def quadro_modelos():
         desligado = not sem_app and quadro_desligado(t, lista)
         out.append({"tipo": t, "nome": n, "sub": sub, "app": app, "disponivel": not sem_app and not desligado,
                     "porque": f"App desligado: o {nomes.get(app, app)} sem o CorrerIA ligado." if sem_app
-                    else f"Desligado no {nomes.get(app, app)}." if desligado else ""})
+                    else sem_por_fazer(lista) if desligado and t == "por_fazer" else f"Desligado no {nomes.get(app, app)}." if desligado else "",
+                    **({"fora": True} if t == "por_fazer" and (sem_app or desligado) else {})})
     return out
 
 
@@ -5304,7 +5420,7 @@ def quadro_texto():
     q = ler_config()["quadro"]
     dos_apps = any(l.get("pronta") in quadro.MODELO and quadro.MODELO[l["pronta"]][3] for l in q["listas"])
     return quadro.texto(q, est, mapa, quadro_energia(est), tempo_previsao(est), quadro_apps() if dos_apps else None,
-                        {a["app"] for a in APPS.lista()}, {t for t in quadro.SO_COM if quadro_desligado(t)})
+                        {a["app"] for a in APPS.lista()}, {t for t in (*quadro.SO_COM, "por_fazer") if quadro_desligado(t)})
 
 
 # 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da tela
@@ -5350,8 +5466,18 @@ def limpar_agora(v):
     total = tot if isinstance(tot, int) and not isinstance(tot, bool) and tot >= len(linhas) else len(linhas)
     # 1.159.1: quantos do total são notas por lançar e novidades para ler (o InventarIA 1.215.0): o quadro Consumíveis e
     # garantias não conta esses no «E mais»
-    outros = sum(v[k] for k in ("notas_por_lancar", "novidades_para_ler") if isinstance(v.get(k), int) and not isinstance(v[k], bool) and v[k] > 0)
-    return {"linhas": linhas, "total": min(total, 9999), **({"outros": min(outros, 9999)} if outros else {})}
+    # 1.168.0 (CO-R50): e cada um deles, com os dois primeiros nomes, para o quadro InventarIA: por fazer. Os nomes saem de todas
+    # as linhas que o app mandou: as notas e as novidades vêm no fim, depois das AGORA_LINHAS que ficam aqui
+    fazer = {}
+    for k, campo, tipos in (("notas", "notas_por_lancar", ("nota",)), ("novidades", "novidades_para_ler", ("recall", "novidade"))):
+        n = v.get(campo)
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            continue
+        dele = [l for l in v["linhas"] if isinstance(l, dict) and l.get("tipo") in tipos and _uma_linha(l.get("texto"))]
+        nomes = list(dict.fromkeys(_uma_linha(l["texto"], 40) for l in dele))[:2]
+        fazer[k] = {"n": min(n, 9999), **({"nomes": nomes} if nomes else {}), **({"recall": True} if any(l["tipo"] == "recall" for l in dele) else {})}
+    outros = sum(x["n"] for x in fazer.values())
+    return {"linhas": linhas, "total": min(total, 9999), **({"outros": min(outros, 9999), "por_fazer": fazer} if fazer else {})}
 
 
 def limpar_placar(v):
@@ -5570,7 +5696,8 @@ def previa_exemplo():
                                   {"texto": "Trocar o filtro do ar", "detalhe": "vence hoje", "tipo": "manutencao", "tom": "hoje"}], "total": 3},
         "memoria": {"linhas": [{"texto": "Ideias para o fim de semana", "detalhe": "agora", "tipo": "bloco"}, {"texto": "Receitas", "detalhe": "às 18:00", "tipo": "bloco"}], "total": 2},
         "inventario": {"linhas": [{"texto": "Filtro de água", "detalhe": "acaba em 3 dias", "tipo": "consumivel"},
-                                  {"texto": "Geladeira", "detalhe": f"garantia até {(hoje + timedelta(days=20)):%d/%m}", "tipo": "garantia"}], "total": 2},
+                                  {"texto": "Geladeira", "detalhe": f"garantia até {(hoje + timedelta(days=20)):%d/%m}", "tipo": "garantia"}], "total": 2,
+                       "por_fazer": {"notas": {"n": 2, "nomes": ["Mercado Exemplo", "Farmácia Exemplo"]}, "novidades": {"n": 4, "nomes": ["Televisão", "Aspirador"]}}},
         "economia": {"linhas": [{"texto": "Café em pó", "detalhe": "hora de repor", "tipo": "repor"}, {"texto": "Leite integral", "detalhe": "2 unidades", "tipo": "compras"}, {"texto": "Pão de forma", "detalhe": "R$ 8,90 · Mercado do bairro", "tipo": "compras"}], "total": 7},
         "odisseia": {"linhas": [{"texto": "Série Exemplo", "detalhe": "episódio novo hoje", "tipo": "serie"}, {"texto": "Filme Exemplo", "detalhe": "estreia sexta", "tipo": "filme"}], "total": 2},
         **QUADRO_EXTRAS_EXEMPLO,
@@ -5741,7 +5868,8 @@ def texto_opcoes():
         "aviso_app_parado": c["avisa_parado"], "aviso_modelo_novo": c["modelo_aviso"], "modelo_novo_para": _nomes_de(c["modelo_para"]),
         **{f"{prov}_{k}": v for prov in modelos.FIXOS if c[f"{prov}_chave"] for k, v in (("modelo", MODELOS.nome(prov, c[f"{prov}_modelo"])), ("mais_novo", c[f"{prov}_novo"]))},
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
-        "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
+        "aprovar_no_celular": c["aprovar"], "quem_aprova": _nomes_de(c["aprovar_para"]) or "quem conectou a IA",
+        "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o Aprovar no celular, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
 
 
 def mudar_opcoes(a):
@@ -6261,6 +6389,7 @@ def pessoas_do_aviso(usuario):
     try:
         cores = pessoas_cor.ler(os.path.join(SHARE_DIR, "cronologia", "integracao.json"))
         return {"pessoas": [dict({"id": p["id"], "nome": p["nome"], "celular": bool(p["celulares"]), "eu": bool(usuario) and p["usuario"] == usuario},
+                                 **({} if p["usuario"] else {"sem_login": True}),  # 1.168.0: sem login, a pessoa não aprova
                                  **({"cor": c} if (c := pessoas_cor.cor_de(p["nome"], cores)) else {})) for p in pessoas_com_celular()]}
     except (urllib.error.URLError, OSError, ValueError) as e:
         log("Não consegui ver os celulares das pessoas:", e)
@@ -6887,6 +7016,8 @@ class Tela(BaseHTTPRequestHandler):
                     cv["registro"] = [r for r in cv["registro"] if canal_de(r) != canal]
                     _gravar_conversas(cv)
                 return self.enviar(200, estado())
+            if p == "/api/aprovar/testar":  # 1.168.0: o Testar no meu celular do Aprovar no celular
+                return self.enviar(200, testar_aprovar(self.headers.get("X-Remote-User-Id") or ""))
             return self.enviar(404, {"erro": "não encontrado"})
         except (ValueError, LookupError, whatsapp.ErroWhatsApp) as e:
             return self.enviar(400, {"erro": str(e)})

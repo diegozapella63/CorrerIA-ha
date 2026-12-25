@@ -1,9 +1,10 @@
 """1.50.0: uma pergunta à API WebSocket do Home Assistant (a Energia: energy/get_prefs), falada à mão, só com a biblioteca
 padrão. O resto do CorrerIA usa a API REST; o que só o WebSocket tem passa por aqui. Feito a partir do ConexaoWS do GerencIA
-(gerencia/app/voz.py), sem a parte de ficar escutando eventos."""
+(gerencia/app/voz.py). 1.168.0: e fica ouvindo um evento (ouvir): o toque num botão de aviso do celular."""
 import base64
 import json
 import os
+import select
 import socket
 import ssl
 import struct
@@ -64,7 +65,8 @@ class Conexao:
                                     else bytes([0x80 | 127]) + struct.pack(">Q", n))
         self.s.sendall(cab + mascara + bytes(c ^ mascara[i % 4] for i, c in enumerate(dados)))
 
-    def ler(self):
+    def ler(self, solto=False):
+        """A próxima mensagem. solto (1.168.0): depois de responder a um ping, devolve None em vez de esperar por outra."""
         texto = b""
         while True:
             b1, b2 = self._receber(2)
@@ -81,10 +83,17 @@ class Conexao:
                 raise ErroWS("O Home Assistant fechou a conexão.")
             if op == 9:
                 self.enviar(dados, 10)  # ping: responde pong
+                if solto and not texto:
+                    return None
                 continue
             texto += dados
             if b1 & 0x80:
                 return json.loads(texto.decode("utf-8"))
+
+    def chegou(self, espera):
+        """1.168.0: a mensagem que chegar em até `espera` segundos, ou None: quem fica ouvindo não perde a conexão no silêncio."""
+        guardado = self.buf or isinstance(self.s, ssl.SSLSocket) and self.s.pending()
+        return self.ler(solto=True) if guardado or select.select([self.s], [], [], espera)[0] else None
 
     def fechar(self):
         for f in (lambda: self.enviar(b"", 8), self.s.close):
@@ -105,5 +114,25 @@ def comando(url, token, cmd, timeout=10):
                 if not m.get("success"):
                     raise ErroWS((m.get("error") or {}).get("message") or "O Home Assistant recusou o pedido.")
                 return m.get("result")
+    finally:
+        c.fechar()
+
+
+def ouvir(url, token, evento, pronto, chegou, segue, timeout=10):
+    """1.168.0: ouve um tipo de evento do Home Assistant. pronto(): ele aceitou, e daqui em diante nada se perde; chegou(o evento)
+    a cada um; segue() de segundo em segundo, e quando ele diz False, acaba. ErroWS ou OSError quando a conexão cai."""
+    c = Conexao(url, token, timeout)
+    try:
+        c.enviar({"id": 1, "type": "subscribe_events", "event_type": evento})
+        while segue():
+            m = c.chegou(1.0)
+            if not isinstance(m, dict) or m.get("id") != 1:
+                continue
+            if m.get("type") == "result":
+                if not m.get("success"):
+                    raise ErroWS((m.get("error") or {}).get("message") or "O Home Assistant recusou o pedido.")
+                pronto()
+            elif m.get("type") == "event" and isinstance(m.get("event"), dict):
+                chegou(m["event"])
     finally:
         c.fechar()

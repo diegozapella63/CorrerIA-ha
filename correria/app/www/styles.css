@@ -964,6 +964,7 @@ ul.ronda-hist li { padding: 10px 0; border-bottom: 1px solid var(--line); }
 ul.ronda-hist li:last-child { border-bottom: 0; }
 /* 1.21.0: Quem recebe e Testar no meu celular (os mesmos dos outros apps) */
 .quem { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.quem.um { grid-template-columns: minmax(0, 1fr); margin-bottom: 8px; }  /* 1.168.0: Quem conectou a IA, na largura toda, em cima das pessoas */
 .quem-p { display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; min-height: 50px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
 .quem-p b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .quem-p { flex-wrap: wrap; row-gap: 0; }
@@ -1391,6 +1392,18 @@ ul.en-leg li.outros .en-n { color: var(--text-2); }
 .card.qd-bloco.fechada.buscando > .qd-bloco-corpo { display: block !important; }
 .qd-bloco.buscando > .qd-vis, .qd-bloco.buscando .qd-bloco-corpo > .campo, .qd-bloco.buscando .qd-bloco-corpo > .dica, .qd-bloco.buscando .qd-bloco-corpo > .vazio { display: none; }
 .qd-bloco.buscando .qd-bloco-corpo > :not(.qd-lista) + .qd-lista { border-top: 0; }
+/* 1.168.0 (CO-R01): o mapa da Tela cheia: três colunas e três linhas iguais, na cor do app clarinha (a do quadradinho do ícone);
+   o lugar vazio só com o contorno tracejado; o nome que não cabe acaba em «…» */
+.qd-mapa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(66px, 1fr)); gap: 6px; }
+.qd-lugar { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 8px; border-radius: var(--r-ctl);
+  background: var(--accent-soft); color: var(--text); font: 500 13px/1.3 var(--font); }
+.qd-lugar.vazio { background: none; border: 1.5px dashed var(--line-2); }
+.qd-lugar > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.qd-lugar.duas > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.qd-lugar-mais { color: var(--text-2); font-weight: 400; }
+.qd-bloco { scroll-margin-top: 12px; }
+@media (max-width: 359px) { .qd-mapa { gap: 4px; } .qd-lugar { padding: 6px 3px; font-size: 12px; } }
+@media (min-width: 1000px) { .qd-lugar { font-size: 14px; } body.lado #quadro-listas.qd-blocos > #qd-mapa { grid-column: 1 / -1; } }
 /* 1.111.0 (o dono, com o print de Mais › Quadros no computador: "separar em 2 colunas em telas grandes"); 1.113.0: os cartões
    dos blocos em duas colunas, da esquerda para a direita, como as Rondas (os dois de uma linha com a altura do maior; o
    fechado só com o título); o Novo quadro na largura toda. Sem os blocos, os quadros do cartão também em duas colunas. */

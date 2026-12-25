@@ -291,7 +291,8 @@ class TestQuadrosProntos(unittest.TestCase):
         juntos = Q.linhas_modelo("estoque", [], {}, inv(20, 2, 3))
         self.assertEqual((len(juntos), juntos[-1]["nome"], juntos[-2]["nome"]), (8, "E mais 13", "Consumível 6"))
         self.assertEqual(S.limpar_agora({"linhas": [], "total": 5, "notas_por_lancar": True, "novidades_para_ler": -1}), {"linhas": [], "total": 5})
-        self.assertEqual(S.limpar_agora({"linhas": [], "total": 5, "notas_por_lancar": 2, "novidades_para_ler": 3}), {"linhas": [], "total": 5, "outros": 5})
+        self.assertEqual(S.limpar_agora({"linhas": [], "total": 5, "notas_por_lancar": 2, "novidades_para_ler": 3}),
+                         {"linhas": [], "total": 5, "outros": 5, "por_fazer": {"notas": {"n": 2}, "novidades": {"n": 3}}})  # 1.168.0: e cada um deles
         # o Atenção agora leva o recall, com o ícone dele
         self.assertEqual([(l["nome"], (l.get("cartao") or {}).get("ic")) for l in Q._atencao(inv(2, 0, 1))][1:], [("Aspirador", "recall")])
 

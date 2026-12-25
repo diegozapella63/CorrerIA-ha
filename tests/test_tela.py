@@ -56,7 +56,9 @@ class Tela(unittest.TestCase):
         for p in cls.patches:
             p.start()
             cls.addClassCleanup(p.stop)
-        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Tela)
+        # a fila do app (128): com a de fábrica (5), a página que pede muitos arquivos juntos levava uma conexão recusada no Windows
+        with mock.patch.object(ThreadingHTTPServer, "request_queue_size", S._ServidorTela.request_queue_size):
+            cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Tela)
         cls.srv.daemon_threads = True
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.addClassCleanup(cls.srv.server_close)

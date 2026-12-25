@@ -37,8 +37,10 @@ NOTA_EXPOR = " A IA só vê o que está exposto ao Assist (Configurações › A
 
 def precisa_sim(pedido):
     """O pedido abre a casa (uma porta, o portão, a garagem, a fechadura) ou mexe no alarme: espera o sim."""
-    t = dobrar(pedido)
-    if SEMPRE.search(t):
+    # 1.168.0: uma letra invisível no meio de «abre» ou a mesma letra noutro desenho (ａ, ⓐ) não esconde o pedido, e o que vem
+    # em letra de outro alfabeto (o «а» russo, igual ao nosso) também espera
+    t = dobrar(a_vista(unicodedata.normalize("NFKC", str(pedido or ""))))
+    if SEMPRE.search(t) or any(c.isalpha() and "LATIN" not in unicodedata.name(c, "") for c in t):
         return True
     if ABRIR.search(t):
         return not (CORTINA.search(t) and not PORTA.search(t))
@@ -146,6 +148,12 @@ NAO_RESPONDEU = "O Home Assistant não respondeu. Espere um pouco e tente de nov
 def dobrar(s):
     s = unicodedata.normalize("NFD", str(s or "")).lower()
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
+
+
+def a_vista(s):
+    """1.168.0: só o que a pessoa vê: sem as letras invisíveis, as de controle e as que mudam a direção do texto (as categorias C
+    do Unicode), e com um espaço de cada vez."""
+    return " ".join("".join(c for c in str(s or "") if c.isspace() or unicodedata.category(c)[0] != "C").split())
 
 
 def estado_txt(s):

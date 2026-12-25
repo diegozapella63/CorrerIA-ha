@@ -853,7 +853,7 @@
   function opcoes(e) {
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
-      : aba === 'dados' ? cardDados(e) : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardAvisos(e) + cardTelaCheia(e) + cardAtalho(e)
+      : aba === 'dados' ? cardDados(e) : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardAvisos(e) + cardTelaCheia(e) + cardAtalho(e) + cardAprovar(e)
         : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardChave(e, 'gemini') + cardChave(e, 'claude') + cardCentral(e) + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
@@ -2209,6 +2209,35 @@
       <details class="uso-ult ronda-ult"${S.rondaUltAberta ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimas rondas${H.length ? ` (${H.length})` : ''}</summary><ul>${ult || '<li>Nenhuma ronda.</li>'}</ul></details>
     </section>`;
   }
+  /* 1.168.0 (CO-R44): Configurações › Opções › IAs conectadas, com o conector MCP e a Casa ligados: o Aprovar no celular,
+     desligado de início. Ligado, Quem aprova (sem ninguém marcado, quem conectou a IA que pede) e o Testar no meu celular */
+  function cardAprovar(e) {
+    if (!(e.mcp && e.mcp.ligado && e.casa && e.casa.ligado)) return '';
+    if (S.rondas == null && !S.rondasPedidas) { S.rondasPedidas = true; carregarRondas(); }  // traz também as pessoas da casa
+    const A = e.aprovar || {};
+    return `<section class="card" id="aprovar">${cab('plug', 'IAs conectadas')}
+      <div class="linha-sw" id="aprovar-chave"><div>${tituloLinha('lock', 'Aprovar no celular')}<span>Quando uma IA conectada pede para abrir uma porta ou mexer no alarme, o celular pergunta: Sim ou Não.</span></div>
+        <button class="sw${A.ligado ? ' on' : ''}" data-a="aprovar-ligar" role="switch" aria-checked="${!!A.ligado}" aria-label="Aprovar no celular"></button></div>
+      ${A.ligado ? `<div class="sub-op"><div class="sub-box" id="aprovar-quem">${quemAprova(e)}</div></div>` : ''}</section>`;
+  }
+  function quemAprova(e) {
+    const P = S.avisoPessoas, G = P && P.pessoas, para = new Set((e.aprovar || {}).para || []), eu = G && G.find(p => p.eu);
+    let h = `<div class="campo">${tituloLinha('users', 'Quem aprova')}`, porque = '';
+    if (!G) h += `<span class="dica">${P === undefined ? 'Procurando as pessoas da casa…' : esc((P && P.erro) || 'Não consegui ver as pessoas da casa.')}</span>`;
+    else {
+      const corP = p => PALETA.find(c => c.id === p.cor), falta = p => (p.sem_login ? 'sem login' : p.celular ? '' : 'sem celular');
+      const botao = (v, on, icone, nome, embaixo, cor) => `<button class="quem-p${on ? ' on' : ''}${cor ? ' pcor' : ''}" data-a="aprovar-pessoa" data-v="${esc(v)}" aria-pressed="${on}"${cor ? ` style="--c:${cor.fill}"` : ''}>${icone}<b>${esc(nome)}</b>${embaixo ? `<span>${embaixo}</span>` : ''}</button>`;
+      h += `<div class="quem um">${botao('', !para.size, ic('plug', 'ic-s'), 'Quem conectou a IA')}</div><div class="quem">${G.map(p => botao(p.id, para.has(p.id), corP(p) ? '<i class="pdot" aria-hidden="true"></i>' : ic('user', 'ic-s'), p.nome, falta(p), corP(p))).join('')}</div>`;
+      // o que falta para quem vai receber: as pessoas marcadas ou, sem nenhuma, quem conectou cada IA
+      const recebem = G.filter(p => (para.size ? para.has(p.id) : (e.mcp.conexoes || []).some(c => c.pessoa === p.nome && !c.so_ver && !c.saiu)));
+      const nomes = f => recebem.filter(p => falta(p) === f).map(p => p.nome).join(', ');
+      if (nomes('sem login')) h += `<span class="dica">Sem login para ${esc(nomes('sem login'))}: ligue um usuário à pessoa no Home Assistant, em Configurações › Pessoas.</span>`;
+      if (nomes('sem celular')) h += `<span class="dica">Sem celular para ${esc(nomes('sem celular'))}: ligue o celular à pessoa no Home Assistant.</span>`;
+      if (para.size && !recebem.length) h += '<span class="dica">Quem aprovava saiu do Home Assistant. Escolha outra pessoa.</span>';
+      porque = !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : !eu.celular ? 'Nenhum celular ligado a você no Home Assistant.' : '';
+    }
+    return h + `</div><button class="btn out op-testar" data-a="aprovar-testar"${eu && eu.celular ? '' : ' disabled'}>${ic('send', 'ic-s')}Testar no meu celular</button>${porque ? `<p class="dica op-porque">${esc(porque)}</p>` : ''}`;
+  }
   const dataCurta = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : ''; };
   /* 1.50.0 (o dono: "Tela cheia deve virar uma opção liga desliga"; "por padrão o básico deve funcionar, qualquer coisa acima
      do básico precisa ser ativado"): a chave, desligada de início; ligada, o Recolher no quadro embaixo e o Quadro de sensores */
@@ -2387,7 +2416,9 @@
     // 1.128.0
     subiram: 'trending-up', precos: 'tag', compras_semana: 'cart', feriados: 'calendar-days',
     // 1.144.0 e 1.146.0
-    cotas: 'gauge', voo: 'plane', atencao: 'alert', amados: 'heart' };
+    cotas: 'gauge', voo: 'plane', atencao: 'alert', amados: 'heart',
+    // 1.168.0
+    por_fazer: 'list-checks' };
   const modeloDe = p => ((S.e && S.e.quadro && S.e.quadro.modelos) || []).find(m => m.tipo === p);
   const IC_FIXO = { aseguir: 'clock', depois: 'calendar-days', tarefasdia: 'list-checks', folha: 'book', agora: 'activity' };
   const SUB_FIXO = { aseguir: 'O próximo compromisso do CronologIA.', depois: 'O resto do dia, do CronologIA.', tarefasdia: 'As rotinas e tarefas de hoje, do CronologIA.', folha: 'A folha de agora do MemorIA.',
@@ -2429,6 +2460,57 @@
         <span class="abre-sep${abre ? '' : ' oculto'}" aria-hidden="true"></span>
         <button class="sw${l.ligada ? ' on' : ''}" data-a="qd-lista" data-v="${esc(l.id)}" role="switch" aria-checked="${!!l.ligada}" aria-label="Mostrar ${esc(l.nome)}"></button></div>`;
   }
+  /* 1.168.0 (CO-R01: «ver de uma vez o que aparece em cada canto da TV»): o mapa da Tela cheia, no alto da tela Quadros: as três
+     colunas com o nome dos quadros à vista de cada lugar. A Tela cheia não desenha um lugar vazio: quem fica com o espaço é o
+     vizinho da coluna (a folha do MemorIA primeiro, que enche o que sobra; senão o de cima, ou o de baixo quando não há nenhum
+     em cima); numa coluna sem nenhum quadro, os três lugares vazios. O toque leva ao cartão do lugar. */
+  const juntarE = xs => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0] || '');
+  function lugaresQuadro(e) {
+    const ls = listasQuadro(e, e.quadro.listas).filter(l => l.ligada && !porqueLista(l));
+    return [0, 1, 2].flatMap(col => {
+      const tr = [0, 1, 2].map(i => ({ b: BLOCOS_Q[col * 3 + i][0], nome: BLOCOS_Q[col * 3 + i][1], col, de: i, ate: i, tambem: [], ls: ls.filter(l => blocoDe(l.bloco) === BLOCOS_Q[col * 3 + i][0]) }));
+      const cheios = tr.filter(x => x.ls.length);
+      if (!cheios.length) return tr;
+      tr.filter(x => !x.ls.length).forEach(v => {
+        const cima = cheios.filter(x => x.de < v.de).pop(), baixo = cheios.find(x => x.de > v.de);
+        const dono = [cima, baixo].find(x => x && x.ls.some(l => l.pronta === 'folha')) || cima || baixo;
+        dono.tambem.push(v);
+      });
+      cheios.forEach(x => { x.ate = Math.max(x.de, ...x.tambem.map(v => v.de)); x.de = Math.min(x.de, ...x.tambem.map(v => v.de)); });
+      return cheios;
+    });
+  }
+  function mapaQuadros(e) {
+    // na ordem das linhas (a seta para o lado vai ao lugar do lado); cada linha do mapa tem lugar para três linhas de texto:
+    // três nomes, ou um só em até duas (um nome comprido aparece inteiro no celular)
+    const lugar = x => {
+      const nomes = x.ls.map(l => l.nome), cabem = 3 * (x.ate - x.de + 1), a = nomes.length > cabem ? nomes.slice(0, cabem - 1) : nomes;
+      const onde = juntarE([x.nome, ...x.tambem.map(v => v.nome)]);
+      return `<button type="button" class="qd-lugar${nomes.length ? '' : ' vazio'}${a.length * 2 <= cabem ? ' duas' : ''}" data-a="qd-mapa" data-v="${x.b}" style="grid-area:${x.de + 1} / ${x.col + 1} / ${x.ate + 2} / auto" aria-label="${esc(`${onde}: ${juntarE(nomes) || 'nenhum quadro'}`)}">${a.map(n => `<span>${esc(n)}</span>`).join('')}${a.length < nomes.length ? `<span class="qd-lugar-mais">mais ${nomes.length - a.length}</span>` : ''}</button>`;
+    };
+    return `<section class="card" id="qd-mapa" data-bq-grupo="quadros">${cab('maximize', 'Mapa da Tela cheia', '', 'qd-mapa')}
+        <div class="qd-mapa" role="group" aria-label="Mapa da Tela cheia">${lugaresQuadro(e).sort((x, y) => x.de - y.de || x.col - y.col).map(lugar).join('')}</div></section>`;
+  }
+  // as setas no mapa vão ao vizinho na direção delas: os lugares têm alturas diferentes, e a conta do teclas.js, pelo meio de
+  // cada botão, pulava de coluna. Sem vizinho ali, a página rola como sempre. (Antes do tecladoComputador, no mesmo window.)
+  window.addEventListener('keydown', ev => {
+    const a = ev.target, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+    if (!d || !a.matches || !a.matches('.qd-lugar')) return;
+    ev.stopImmediatePropagation();
+    document.documentElement.setAttribute('data-foco', 'teclado');
+    const L = lugaresQuadro(S.e), x = L.find(y => y.b === a.dataset.v);
+    const v = d[0] ? L.find(y => y.col === x.col + d[0] && y.de <= x.de && y.ate >= x.de) : L.find(y => y.col === x.col && (d[1] > 0 ? y.de === x.ate + 1 : y.ate === x.de - 1));
+    if (v) { ev.preventDefault(); $(`.qd-lugar[data-v="${v.b}"]`).focus(); }
+  }, true);
+  // do mapa ao cartão do lugar: aberto, no alto da tela e com o foco no título
+  function irAoBloco(b) {
+    const F = fechadas();
+    if (F.delete('qd-bloco-' + b)) { guardar('correria-fechadas', JSON.stringify([...F])); render(); }
+    const c = document.getElementById('qd-' + b);
+    if (!c) return;
+    c.scrollIntoView({ block: 'start' });
+    c.querySelector('.rot').focus({ preventScroll: true });
+  }
   function blocoQuadro(e) {
     const Q = e.quadro;
     if (!Q || !Q.disponivel) return '';
@@ -2455,7 +2537,7 @@
     };
     // sem os blocos (a Tela cheia ou o Quadro no painel desligados), um cartão só: os quadros dos Gráficos
     return `<div id="quadro-listas" class="${blocos ? 'qd-blocos' : 'qd-um'}" data-resultados>
-        ${blocos ? BLOCOS_Q.map(bloco).join('') : `<section class="card" id="quadro">${cab('chart', 'Nos Gráficos', '', 'qd-graficos')}<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div></section>`}
+        ${blocos ? mapaQuadros(e) + BLOCOS_Q.map(bloco).join('') : `<section class="card" id="quadro">${cab('chart', 'Nos Gráficos', '', 'qd-graficos')}<div class="qd-sem-blocos">${listasQuadro(e, Q.listas).map(l => linhaQuadro(l, n, Q.listas.indexOf(l), false)).join('')}</div></section>`}
           ${/* 1.109.0 (o dono: "o botão novo quadro, deve sumir lá de baixo e o adicionar deve abrir ela"): com o Adicionar do
               alto à vista, só sem nenhum quadro */ ''}${Q.listas.length < Q.max_listas && (!Q.listas.length || !comAddAqui(e)) ? `<div class="dados-acoes nova-fim"><button class="btn nova" data-a="qd-nova">${ic('plus', 'ic-s')}Novo quadro</button></div>` : ''}</div>`;
   }
@@ -2576,7 +2658,7 @@
       const pronta = qd.pronta || '', auto = pronta && pronta !== 'placar' && !modelo && qd.modo !== 'escolher', teto = pronta ? Q.max_pronta : Q.max_sensores;
       // 1.68.0: no Novo quadro, primeiro o que mostrar: um quadro pronto (os que ainda não estão no quadro; o de um app só com
       // ele ligado aqui) ou Meus sensores (a lista da pessoa, como sempre)
-      const livres = (Q.modelos || []).filter(m => !Q.listas.some(l => l.pronta === m.tipo));
+      const livres = (Q.modelos || []).filter(m => !m.fora && !Q.listas.some(l => l.pronta === m.tipo));  // 1.168.0: fora, o InventarIA: por fazer sem os números
       const escolha = !qd.id && livres.length ? escolhaQuadro(qd, livres) : '';
       const achados = (S.qdAchados || []).filter(s => !qd.sensores.some(x => x.id === s.id));
       const lista = xs => `<ul class="qd-esc">${xs.map((s, i) => `<li data-ordem="${i}"><span class="qd-n"><b>${esc(s.nome || s.rotulo || s.id)}</b><small>${esc([s.valor, s.area].filter(Boolean).join(' · ') || s.id)}</small></span>
@@ -4886,6 +4968,8 @@
     } else if (a === 'qd-ligar') {  // 1.47.0: o Quadro da Tela cheia
       const liga = !S.e.quadro.ligado; S.qd = null;
       await mudarQuadro({ ligado: liga }, liga ? 'Quadro ligado' : 'Quadro desligado');
+    } else if (a === 'qd-mapa') {  // 1.168.0
+      irAoBloco(el.dataset.v);
     } else if (a === 'qd-tempo') {
       S.qdOutro = { ...(S.qdOutro || {}), [el.dataset.b]: false }; delete S.num['qd-outro-' + el.dataset.b];
       await mudarQuadro({ trocas: { [el.dataset.b]: Number(el.dataset.v) } }, 'Salvo');
@@ -5025,6 +5109,18 @@
       el.disabled = false;
     } else if (a === 'ronda-testar' || a === 'modelo-testar') {
       try { await api.post(a === 'ronda-testar' ? 'ronda/testar' : 'modelo/testar', {}); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
+    } else if (a === 'aprovar-ligar') {  // 1.168.0: o Aprovar no celular
+      const on = !!(S.e.aprovar || {}).ligado;
+      await acao('config', { aprovar: !on }, 'Aprovar no celular ' + (on ? 'desligado' : 'ligado'));
+    } else if (a === 'aprovar-pessoa') {  // o primeiro botão, Quem conectou a IA, é a lista vazia
+      const G = (S.avisoPessoas || {}).pessoas || [];  // quem saiu do Home Assistant sai também da lista
+      const para = new Set(el.dataset.v ? ((S.e.aprovar || {}).para || []).filter(id => G.some(p => p.id === id)) : []);
+      if (para.has(el.dataset.v)) para.delete(el.dataset.v); else if (el.dataset.v) para.add(el.dataset.v);
+      await acao('config', { aprovar_para: [...para] });
+    } else if (a === 'aprovar-testar') {
+      el.disabled = true;
+      try { await api.post('aprovar/testar', {}); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
+      el.disabled = false;
     } else if (a === 'ronda-dias') {  // 1.19.0
       const rid = el.dataset.r || 'casa';
       if (el.dataset.v === 'outro') { S.rondaOutro = rid; render(); const i = $('#ronda-outro-' + rid); if (i) i.focus({ preventScroll: true }); return; }
