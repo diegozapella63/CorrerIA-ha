@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.165.1
+
+- **Estreias de hoje**: a ronda conta também os filmes da lista que estreiam hoje, com o OdisseIA 0.85.0 ou mais novo.
+
 ## 1.165.0
 
 - **Proteção**: o Home Assistant só deixa o app abrir as pastas dele e rodar os programas de que precisa. O Chrome

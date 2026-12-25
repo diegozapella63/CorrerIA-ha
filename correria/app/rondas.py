@@ -348,7 +348,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "com duração que ainda não estão na reposição (o nome e a duração; até 8; o TOTAL é o desses).",
        so_com="consumiveis", se_tem=True, tambem=("economia_reposicao", "inventario_buscar_itens")),
     _e("sai_hoje", "Estreias de hoje", "Sai hoje", "odisseia", "OdisseIA", "odisseia_resumo", "Quer ver algum desses hoje?",
-       "Use odisseia_resumo e conte só os episódios e os jogos que saem hoje (o nome e o episódio; o TOTAL é só o dos de hoje).", se_tem=True),
+       "Use odisseia_resumo e conte só os episódios, os filmes e os jogos que saem hoje (o nome e o episódio; o TOTAL é só o dos de hoje).", se_tem=True),
     _e("energia_ontem", "Consumo", "Energia de ontem", "casa", "Home Assistant", "casa_historico", "Quer ver a que horas algum desses ficou ligado?",
        "Use casa_historico com tipo energia e dia ontem e conte o consumo de ontem de cada medidor, com o do dia anterior (até 8; do maior para o menor).", se_tem=True),
     _e("dicas", "Dicas", "Dicas de economia", "gerencia", "GerencIA", "gerencia_dicas", "Quer seguir alguma dessas dicas?",
