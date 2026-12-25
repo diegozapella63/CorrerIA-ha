@@ -13,11 +13,16 @@ rastreador ligado nos arquivos de `correria/app/*.py`, desde a importação, e m
 teste percorre (`--minimo 95` falha abaixo de 95%). O servidor da tela do `test_tela.py` roda numa thread do próprio teste,
 então entra na conta. Na 0.10.1, 99,6% das linhas (o GitHub exige 95%; só ficam de fora o `if __name__` e uns poucos ramos de defesa).
 
+**No GitHub** (1.169.0), cinco máquinas ao mesmo tempo: cada uma fica com os arquivos de teste dela (`da_parte`: arquivos inteiros, do
+mais pesado para o mais leve; o que abre a tela num navegador pesa 5 vezes), roda cada teste uma vez só, já medindo o servidor e a tela, e guarda o que
+mediu; o trabalho **Cobertura do servidor e da tela** soma as cinco e confere os 95%. Para repetir aqui a parte 2:
+`COBERTURA_TELA=medidas/tela python3 tools/cobertura.py --parte 2 --partes 5 --guardar medidas`. Um teste pulado reprova.
+
 **Cobertura da tela**: `python3 tools/cobertura_tela.py` (`--linhas`, `--funcoes`) roda os testes que desenham a tela no
 Chromium (`tests/test_tela*.py`) e mostra as linhas, os caminhos e as funções do `www/app.js` que eles percorrem. Quem mede
 é o `tests/cobertura_tela.py` (o mesmo nos apps em Python da família): com `COBERTURA_TELA=<pasta>`, cada página liga a
 cobertura do V8 pelo CDP (`Profiler.startPreciseCoverage`) e grava na pasta ao fechar; os caminhos são os blocos do V8 (cada
-lado de um if, de um `?:` e de um `||`, cada função), como o c8 e o `node --test` contam. No GitHub, o passo dos testes já
+lado de um if, de um `?:` e de um `||`, cada função), como o c8 e o `node --test` contam. No GitHub, cada parte dos testes já
 mede (`COBERTURA_TELA`) e o `--juntar` só junta.
 
 | Arquivo | O que testa |

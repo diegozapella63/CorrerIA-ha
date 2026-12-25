@@ -89,7 +89,8 @@ tests/                      testes (ver tests/README.md); tests/ia/: as 25 pergu
                             mentira (familia.py) e o rodar.py (a IA de verdade, à mão, com CORRERIA_TESTE_HA e CORRERIA_TESTE_TOKEN); o
                             central_real.py (1.131.0: o Gemini e o Claude de verdade, só com GEMINI_API_KEY ou ANTHROPIC_API_KEY)
 tools/prints_readme.py      refaz as capturas do README (docs/*.png) com uma casa inventada
-tools/cobertura.py          a cobertura de linhas dos testes (tests/run.sh --cobertura), só biblioteca padrão
+tools/cobertura.py          a cobertura de linhas dos testes (tests/run.sh --cobertura), só biblioteca padrão; no GitHub, os testes em
+                            cinco partes ao mesmo tempo (--parte, --partes, --guardar), somadas no fim (--juntar)
 tools/cobertura_tela.py     a cobertura da tela (www/app.js): linhas, caminhos e funções nos tests/test_tela*.py (a medida é a do
                             tests/cobertura_tela.py, o V8 pelo CDP, igual nos apps em Python da família)
 ```

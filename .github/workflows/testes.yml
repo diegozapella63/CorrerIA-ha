@@ -7,9 +7,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  # 1.169.0: cinco máquinas ao mesmo tempo, cada uma com os arquivos de teste dela (da_parte, no tools/cobertura.py), e cada teste
+  # uma vez só, já com a cobertura medida (eram duas passadas numa fila, de 40 a 80 minutos). Falha também se algum for pulado
   unit:
-    name: Servidor e tela
+    name: Servidor e tela, parte ${{ matrix.parte }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,21 +24,43 @@ jobs:
           python-version: "3.12"
       # os testes da tela (tests/test_tela.py) abrem a tela num Chromium; o openssl faz o certificado do teste do https
       - run: pip install playwright && python -m playwright install --with-deps chromium
-      - name: Testes (falha também se algum for pulado)
+      - name: Testes desta parte
         env:
           TZ: America/Sao_Paulo
-          COBERTURA_TELA: cobertura-tela  # a tela (www/app.js) medida nos testes que a desenham (tests/cobertura_tela.py)
-        run: |
-          set -o pipefail
-          python -m unittest discover -s tests -t . -v 2>&1 | tee saida.txt
-          ! tail -3 saida.txt | grep -q "skipped"
+          COBERTURA_TELA: medidas/tela  # a tela (www/app.js) medida nos testes que a desenham (tests/cobertura_tela.py)
+        run: python tools/cobertura.py --parte ${{ matrix.parte }} --partes ${{ strategy.job-total }} --guardar medidas
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medidas-${{ matrix.parte }}
+          path: medidas
+          retention-days: 7
+
+  cobertura:
+    name: Cobertura do servidor e da tela
+    needs: unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: medidas-*
+          path: partes
       # só a medida, sem reprovar: o mínimo de 95% (linhas, caminhos e funções) entra quando a tela chegar lá
       - name: Cobertura da tela (linhas, caminhos e funções do app.js)
-        run: python tools/cobertura_tela.py --juntar cobertura-tela --resumo "$GITHUB_STEP_SUMMARY"
+        run: |
+          mkdir -p tela/fontes
+          for p in partes/medidas-*; do
+            if [ -d "$p/tela" ]; then
+              cp -n "$p"/tela/fontes/* tela/fontes/ || true
+              for f in "$p"/tela/*.json; do cp "$f" "tela/${p##*-}-${f##*/}"; done
+            fi
+          done
+          python tools/cobertura_tela.py --juntar tela --resumo "$GITHUB_STEP_SUMMARY"
       - name: Cobertura de linhas do servidor (mínimo 95%)
-        env:
-          TZ: America/Sao_Paulo
-        run: python tools/cobertura.py --minimo 95 --linhas --resumo "$GITHUB_STEP_SUMMARY"
+        run: python tools/cobertura.py --juntar partes --partes 5 --minimo 95 --linhas --resumo "$GITHUB_STEP_SUMMARY"
 
   # 1.123.0: as imagens do app, como o Home Assistant monta (aqui não há o Docker: uma imagem quebrada só aparecia na casa
   # do dono). No amd64, a do neko com o Chrome virtual (o Dockerfile.amd64); nos outros, a do Python (o Dockerfile).
