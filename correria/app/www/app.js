@@ -641,9 +641,12 @@
     // 1.159.0 (o dono, a este campo: «já não tem modelos novos aqui?»; «não tem como ser dinamico? pq tipo em cada troca de agente
     // vamos ter que codar aqui?»): as opções são as que o Google e a Anthropic servem hoje. O escolhido só fica depois de
     // responder a um teste (o campo espera), e o app diz quando o de antes saiu do ar e qual entrou no lugar
-    const testa = S.chTesta[prov];
-    const ops = M.map(m => `<option value="${esc(m.id)}"${m.id === (testa || C.modelo) ? ' selected' : ''}>${esc(soModelo(m))}</option>`).join('');
-    const dica = testa ? `Testando o ${(M.find(m => m.id === testa) || { nome: testa }).nome}…` : C.saiu ? `O ${C.saiu.de} saiu do ar, e o ${C.saiu.para} entrou no lugar.` : '';
+    // 1.167.0 (CO-R48): no alto, O mais novo: o app troca sozinho para o do mesmo tipo do escolhido, depois do mesmo teste. O campo
+    // fechado diz qual é (Opus 5.6 · o mais novo); a frase e a etiqueta da lista entram ao abrir (arrumarLista)
+    const testa = S.chTesta[prov], vale = testa || (C.novo ? NOVO : C.modelo), nomeDe = id => (M.find(m => m.id === id) || { nome: id }).nome;
+    const ops = `<option value="${NOVO}"${vale === NOVO ? ' selected' : ''}>${vale === NOVO ? `${esc(soNome(nomeDe(testa ? C.mais_novo : C.modelo)))} · o mais novo` : 'O mais novo'}</option>`
+      + M.map(m => `<option value="${esc(m.id)}"${m.id === vale ? ' selected' : ''}>${esc(soModelo(m))}</option>`).join('');
+    const dica = testa ? `Testando o ${nomeDe(testa === NOVO ? C.mais_novo : testa)}…` : C.saiu ? `O ${C.saiu.de} saiu do ar, e o ${C.saiu.para} entrou no lugar.` : C.novo ? TROCA_SOZINHO : '';
     return `<section class="card" id="ch-${prov}">${cab(X.ic, X.nome)}<p class="lead">${X.lead}</p>
       ${C.chave ? `<div class="status">Chave ${esc(C.chave)} · funcionando</div>` : ''}
       <div class="campo">${rotulo('f-ch-' + prov, 'key', 'Chave da API')}
@@ -657,7 +660,33 @@
   // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara («o mais capaz», «o mais barato») no lugar do preço por
   // milhão de tokens; 1.159.0: ela vem do servidor. 1.158.0: sem o nome da IA (o do cartão): inteiro, a caixa do celular
   // cortava a comparação
-  const soModelo = m => [m.nome.replace(/^(Claude|Gemini) /, ''), m.compara].filter(Boolean).join(' · ');
+  const soNome = nome => nome.replace(/^(Claude|Gemini) /, '');
+  const soModelo = m => [soNome(m.nome), m.compara].filter(Boolean).join(' · ');
+  /* 1.167.0 (CO-R48 e CO-R49): a lista de modelos é a folha de opções da família (o selectsheet.js, igual nos 8 apps, que só
+     conhece o nome de cada opção). Assim que ela abre, entram a frase do O mais novo e a etiqueta Melhor custo-benefício, e o que
+     saiu já foi visto: a linha do alto some (CO-R47) */
+  const NOVO = 'novo', TROCA_SOZINHO = 'Troca sozinho quando sai um novo do mesmo tipo.';
+  function arrumarLista(folha) {
+    const prov = Object.keys(CH).find(p => folha.querySelector(`.ss-sheet[aria-label="Modelo do ${CH[p].nome}"]`)), C = prov && (S.e.central || {})[prov];
+    if (!C) return;
+    folha.querySelectorAll('.ss-opt > span').forEach((x, i) => {
+      const m = C.modelos[i - 1];
+      if (!i) x.innerHTML = `O mais novo<small class="ss-frase">${TROCA_SOZINHO}</small>`;
+      else if (m && m.indicado) x.innerHTML = `${esc(soModelo(m))} <em class="ss-selo">Melhor custo-benefício</em>`;
+    });
+    if (C.linhas) api.post('central/vistos', { provedor: prov }).then(e => { mudou(e); render(); }).catch(() => { /* fica para a próxima vez */ });
+  }
+  /* 1.167.0: com uma caixa de escolha aberta, a tela só é refeita depois de ela fechar: refeita por baixo, a escolha ia para o campo
+     que já tinha saído da página e se perdia */
+  let refazer = false;
+  const folhaAberta = () => !!(window.__selectSheet && window.__selectSheet.isOpen());
+  new MutationObserver(ms => ms.forEach(m => {
+    const folha = nos => [...nos].find(n => n.classList && n.classList.contains('ss-wrap')), abriu = folha(m.addedNodes);
+    if (abriu) arrumarLista(abriu);
+    if (folha(m.removedNodes) && refazer) render();
+  })).observe(document.body, { childList: true });
+  // 1.167.0 (CO-R47): o que saiu, no alto dos Gráficos e da Conversa, até alguém abrir a lista. Só conta uma novidade: não entra no número
+  const linhasModelos = e => Object.keys(CH).flatMap(p => (((e.central || {})[p] || {}).linhas || []).map(t => `<button class="aviso-topo novo" data-a="ir-modelos" data-v="${p}">${ic('sparkles', 'ic-s')}<span>${esc(t)}</span>${ic('chev', 'ic-s')}</button>`)).join('');
   const resta = n => (n > 0 ? `${n === 1 ? 'Resta' : 'Restam'} ${n}` : 'Acabou');
   // 1.146.0: faixa colorida de uso/cota (mesmo visual do YouTube: verde < 70%, amarelo 70–89%, vermelho >= 90% ou cheio)
   function faixaCota(rotulo, usado, limite, unidade, extra, tomForcado) {
@@ -824,7 +853,7 @@
   function opcoes(e) {
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
-      : aba === 'dados' ? cardDados(e) : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardTelaCheia(e) + cardAtalho(e)
+      : aba === 'dados' ? cardDados(e) : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardAvisos(e) + cardTelaCheia(e) + cardAtalho(e)
         : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardChave(e, 'gemini') + cardChave(e, 'claude') + cardCentral(e) + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
@@ -888,6 +917,14 @@
     return `<div class="campo">${tituloLinha('calendar', 'Período')}
         <div class="chips-tempo rel-per" id="rel-periodo" role="radiogroup" aria-label="Período">${REL_PERIODOS.map(([v, txt]) => chip(v, txt, 'calendar')).join('')}${chip('outro', 'Outro', 'nova')}</div>
         ${R.periodo !== 'outro' ? '' : `<div class="sub-box rel-datas"><div class="chips-tempo" role="group" aria-label="As datas do período">${lado('de', 'De')}${lado('ate', 'Até')}${R.cal ? calendario(R.cal, R[R.cal.lado], isoDia(new Date())) : ''}</div></div>`}</div>`;
+  }
+  /* 1.167.0 (o dono, com o print de um Filtros numa caixa fechada: "nao deveria ser assim a lsita, deveria aparecer todas na
+     tela, conforme padrão"): a Ronda em botões, todas à vista, com Todas na frente; com uma só, não há o que escolher */
+  function campoRonda(opcoes) {
+    if (opcoes.length < 2 && !S.rel.ronda) return '';
+    const chip = (v, nome, icone) => `<button role="radio" aria-checked="${S.rel.ronda === v}" class="chip${S.rel.ronda === v ? ' on' : ''}" data-a="rel-ronda" data-v="${esc(v)}">${ic(icone, 'ic-s')}<span>${esc(nome)}</span></button>`;
+    return `<div class="campo">${tituloLinha('ronda', 'Ronda')}
+        <div class="chips-tempo rel-qual" id="rel-ronda" role="radiogroup" aria-label="Ronda">${chip('', 'Todas', 'layers')}${opcoes.map(o => chip(o.id, o.nome, 'ronda')).join('')}</div></div>`;
   }
   /* 1.110.0 (o dono, com o print do Relatório de rondas: "opção de mostrar histórico, desmarcado por padrão"): a chave
      Mostrar histórico (o Mostrar itens dos outros apps), guardada no aparelho; desligada, a tela e o PDF sem o Histórico */
@@ -959,11 +996,13 @@
     // o que se escolhe fica no Filtros, que fecha pelo título (o aparelho lembra; de início, fechado só no celular)
     const fechado = relFechado(), per = REL_PERIODOS.find(([k]) => k === S.rel.periodo);
     const val = [per ? per[1] : `${diaBR(S.rel.de)} a ${diaBR(S.rel.ate)}`, (opcoes.find(o => o.id === S.rel.ronda) || {}).nome, relHist() && 'com o histórico'].filter(Boolean).join(', ');
+    // 1.167.0: com todos os cartões escondidos, o PDF sairia vazio: o Baixar PDF fica apagado
+    const visiveis = d ? cartoesRelatorio(S.e, d).filter(x => x.html && !x.off) : [], pdf = ic('baixar', 'ic-s') + 'Baixar PDF';
     const filtros = `<div class="rel-tools"><div class="alto-card"><div class="agrupar${fechado ? ' fechado' : ''}"><button type="button" class="agrupar-l" id="rel-filtros" tabindex="-1" data-a="rel-filtros" aria-expanded="${!fechado}">${ic('sliders-horizontal', 'ic-s')}<span>Filtros</span>${fechado ? `<span class="agrupar-val">· ${esc(val)}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
       ${fechado ? '' : `<div class="rel-fil">${campoPeriodo()}
-        <div class="campo">${rotulo('rel-ronda', 'ronda', 'Ronda')}<select id="rel-ronda" class="inp"><option value=""${!S.rel.ronda ? ' selected' : ''}>Todas as rondas</option>${opcoes.map(o => `<option value="${esc(o.id)}"${S.rel.ronda === o.id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>
+        ${campoRonda(opcoes)}
         <button type="button" class="btn out rel-sw" data-a="rel-hist" role="switch" aria-checked="${relHist()}"><span class="rel-sw-l">${ic('clock', 'ic-s')}<span>Mostrar histórico</span></span><span class="sw${relHist() ? ' on' : ''}" aria-hidden="true"></span></button></div>`}</div></div>
-      <a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a></div>`;
+      ${d && !visiveis.length ? `<button type="button" class="btn pri" disabled>${pdf}</button>` : `<a class="btn pri" href="api/relatorio.pdf?${esc(qs)}" download="correria-rondas.pdf">${pdf}</a>`}</div>`;
     let corpo = '';
     if (FALTOU.relatorio) corpo = cardDeNovo('relatorio');
     // 1.111.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): o esqueleto só na primeira vez; ao
@@ -981,7 +1020,7 @@
       // (Por ronda, Por cômodo, Por pessoa e os da casa) na grade dos Gráficos, em duas colunas no computador (o mosaico);
       // 1.166.0: os que ficam seguidos na Ordem dos cartões, na mesma grade
       const blocos = [];
-      cartoesRelatorio(S.e, d).filter(x => x.html && !x.off).forEach(x => {
+      visiveis.forEach(x => {
         const ult = blocos[blocos.length - 1];
         if (x.grafico && ult && ult.grade) ult.html += x.html(); else blocos.push({ grade: !!x.grafico, html: x.html() });
       });
@@ -990,7 +1029,7 @@
       corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps na Conversa, no WhatsApp e em outras IAs</p>
         <h2 class="rel-tit">Relatório</h2>
         <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.texto)} · ${quando}</p></div></header>
-        ${cartoes.join('') || '<section class="card" id="rel-nada"><p class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p></section>'}
+        ${cartoes.join('') || `<section class="card" id="rel-nada"><p class="vazio">${SEM_CARTOES}</p></section>`}
         <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>${botaoOrdem('rel')}`;
       // cada bloco do relatório de antes (o cabeçalho, os cartões e a marca, filhos do #app) com o .lendo e o aria-busy
       if (S.rel.lendo) corpo = corpo.replace(/<(header|section|footer) class="/g, '<$1 aria-busy="true" class="lendo ');
@@ -1341,11 +1380,24 @@
     rows.forEach((r, i) => { if (!pos.has(r.id)) out.splice(Math.min(i, out.length), 0, r); });
     return out;
   }
+  /* 1.167.0: a ordem que se grava leva também o cartão que não está na janela agora (sem dado, os Quadros desligados): ele
+     continua depois do mesmo vizinho. Antes, arrastar outro tirava esse da ordem. O quadro apagado sai. */
+  function ordemInteira(ids, salvo) {
+    const tudo = [...ids], ha = id => !id.startsWith('q:') || S.e.quadro.listas.some(l => 'q:' + l.id === id);
+    salvo.forEach((id, i) => {
+      if (tudo.includes(id) || !ha(id)) return;
+      let antes = i - 1;
+      while (antes >= 0 && !tudo.includes(salvo[antes])) antes -= 1;
+      tudo.splice(antes < 0 ? 0 : tudo.indexOf(salvo[antes]) + 1, 0, id);
+    });
+    return tudo;
+  }
   /* 1.166.0: a mesma janela para os Gráficos e o Relatório: o que cada um ordena, a ordem guardada e as chaves dela no config */
   const ORDEM = {
     gr: { diz: 'A ordem dos Gráficos e quais cartões aparecem, para todos da casa.', rows: e => (S.ag ? cartoesGraficos(e, S.ag) : []), abrindo: () => !S.ag, de: e => e.graficos || {}, ordem: 'graficos_ordem', ocultos: 'graficos_ocultos' },
     rel: { diz: 'A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa.', rows: e => (S.rel.dados ? cartoesRelatorio(e, S.rel.dados) : []), abrindo: () => !S.rel.dados, de: e => e.relatorio || {}, ordem: 'relatorio_ordem', ocultos: 'relatorio_ocultos' },
   };
+  const SEM_CARTOES = 'Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.';
   const botaoOrdem = g => `<button type="button" class="ordem-fim" data-a="${g}-ordem-abrir">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
   function ordemCorpo(g, e) {
     const O = ORDEM[g], rows = O.rows(e);
@@ -1393,11 +1445,13 @@
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
     const falta = !A && !!FALTOU.agora;  // 1.158.0: não carregou: o porquê no alto e, embaixo, o que veio (o Uso da IA, os da casa)
-    if (!A && !falta) return `${topo}<p class="vazio">Abrindo…</p>`;
+    const saiu = linhasModelos(e);  // 1.167.0
+    if (!A && !falta) return `${topo}${saiu}<p class="vazio">Abrindo…</p>`;
     // 1.76.0: os da CronologIA só na Tela cheia; 1.140.0: na Ordem dos cartões, sem os escondidos
     const rows = cartoesGraficos(e, A || { paginas: [], apps: [], em_dia: [] }), cards = rows.filter(r => r.html && !r.off).map(r => r.html()).join('');
+    const escondidos = e.apps.length && rows.length && rows.every(r => r.off);  // 1.167.0: a frase da família, a do Relatório
     const hora = S.agEm ? new Date(S.agEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
-    return `${topo}${falta ? cardDeNovo('agora') : ''}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : falta ? '' : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : `Nenhum app ligado. ${LIGAR_APPS}`}</p>
+    return `${topo}${saiu}${falta ? cardDeNovo('agora') : ''}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : falta ? '' : escondidos ? `<section class="card" id="ag-nada"><p class="vazio">${SEM_CARTOES}</p></section>` : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : `Nenhum app ligado. ${LIGAR_APPS}`}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
       ${falta ? '' : casaErro()}${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}
       ${rows.length ? botaoOrdem('gr') : ''}`;
@@ -2118,6 +2172,20 @@
         ${quemRecebe(R, 'resumo-pessoa', 'resumo-testar')}</div></div>` : ''}
     </section>`;
   }
+  /* 1.167.0: o aviso no sino de um app que parou (CO-R46, ligado de início: avisa defeito) e o de um modelo novo no celular (CO-R47,
+     desligado de início); cada um só com o que ele olha: um app ligado, a chave do Claude ou do Gemini */
+  function cardAvisos(e) {
+    const A = e.avisos || {}, ias = ['claude', 'gemini'].filter(p => ((e.central || {})[p] || {}).chave).map(p => CH[p].nome);
+    if (!e.apps.length && !ias.length) return '';
+    if (ias.length && S.rondas == null && !S.rondasPedidas) { S.rondasPedidas = true; carregarRondas(); }  // com as pessoas do Quem recebe
+    const chave = (a, on, icone, nome, frase, rot) => `<div class="linha-sw"><div>${tituloLinha(icone, nome)}<span>${frase}</span></div>
+        <button class="sw${on ? ' on' : ''}" data-a="${a}" role="switch" aria-checked="${!!on}" aria-label="${rot}"></button></div>`;
+    return `<section class="card" id="avisos">${cab('bell', 'Avisos')}
+      ${e.apps.length ? chave('aviso-parado', A.parado, 'plug', 'App parado', 'Depois de 30 minutos sem resposta de um app, avisa no sino do Home Assistant.', 'Aviso de app parado') : ''}
+      ${ias.length ? chave('aviso-modelo', A.modelo, 'sparkles', 'Modelo novo de IA', `Quando sai um modelo do ${ias.join(' ou do ')}, avisa no celular quem você escolher.`, 'Aviso de modelo novo de IA') : ''}
+      ${ias.length && A.modelo ? `<div class="sub-op"><div class="sub-box" id="modelo-aviso">${quemRecebe(A, 'modelo-pessoa', 'modelo-testar')}</div></div>` : ''}
+    </section>`;
+  }
   function cardRondas(e) {
     if (!e.apps.length) return '';
     if (S.rondas == null && !S.rondasPedidas) { S.rondasPedidas = true; carregarRondas(); }
@@ -2836,14 +2904,14 @@
         <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera', 'ic-s')}Tirar foto</button>
         <button class="ch-op" role="menuitem" data-a="ch-galeria">${ic('image', 'ic-s')}Escolher fotos</button>
         <button class="ch-op" role="menuitem" data-a="ch-anexar">${ic('arquivo', 'ic-s')}Escolher arquivo</button></div>` : '';
-    const temMsgs = !!(M && M.length) || c.enviando, aviso = avisoDados(e);
+    const temMsgs = !!(M && M.length) || c.enviando, aviso = (S.cheia ? '' : linhasModelos(e)) + avisoDados(e);
     return `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone aviso" data-a="conversas" data-novas-nome="Conversas" aria-label="${nomeNovas('Conversas')}" title="Conversas">${ic('conversas')}${novasB()}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
           ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Roteiros: ${nAtras(e)} ${nAtras(e) === 1 ? 'ronda atrasada' : 'rondas atrasadas'}` : 'Roteiros'}" title="Roteiros" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}${nAtrasB(nAtras(e))}</button>` : ''}
           ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
       ${pendentes(e)}${temMsgs ? '' : aviso}
-      <div class="ch-lista" id="ch-lista" data-rolagem="fim">${corpo}${temMsgs ? aviso : ''}</div>
+      <div class="ch-lista" id="ch-lista"${temMsgs ? ' data-rolagem="fim"' : ''}>${corpo}${temMsgs ? aviso : ''}</div>
       ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('sparkles', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe" data-rolagem-pe>
         ${faixaRonda()}
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
@@ -4161,11 +4229,14 @@
   function render() {
     const e = S.e;
     if (!e) return;
+    refazer = folhaAberta();  // 1.167.0
+    if (refazer) return;
     const ativo = document.activeElement && document.activeElement.id;
     const sel = ativo && 'selectionStart' in document.activeElement ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     // 1.61.1 (o dono: "quando clico em editar perguntas ele vai lá para o final; não deveria abrir no começo?"): editando as
     // perguntas, a tela fica onde está (cada toque redesenha); ao abrir, o começo do Editar perguntas
     const rapAntes = document.querySelector('.ch-rapidas'), rapTopo = rapAntes ? rapAntes.scrollTop : 0, yAntes = window.scrollY;
+    const comMsgs = () => !!document.querySelector('#ch-lista .ch-msg'), tinhaMsgs = comMsgs();
     if (!iaOn(e) && S.tela === 'conversas') S.tela = '';  // 1.52.0: sem a IA, não há conversas
     document.body.dataset.tela = S.tela || (iaOn(e) ? 'conversa' : 'agora');
     acertarHistorico();
@@ -4200,6 +4271,10 @@
       } else if (ed) {  // editando: fica onde estava
         if (rap) rap.scrollTop = rapTopo;
         window.scrollTo(0, yAntes);
+      } else if (!comMsgs()) {
+        // 1.167.0: sem mensagens, o começo: num celular pequeno, a tela ia para o fim das perguntas prontas, com a saudação e
+        // os avisos do alto fora da vista
+        window.scrollTo(0, tinhaMsgs ? 0 : yAntes);
       } else {
         window.scrollTo(0, document.body.scrollHeight);
         const l = cabPainel() && $('#ch-lista');  // 1.4.0: no lugar da folha, a lista rola dentro do quadro
@@ -4628,16 +4703,21 @@
 
   // na conversa, só redesenha quando muda o que ela mostra (um pedido para conectar, os apps): assim a lista não pula
   const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel, e.dados]));
+  /* 1.167.0: a leitura de cada poucos segundos que saiu antes de uma mudança e chegou depois traz o que havia antes dela: a chave que
+     a pessoa acabou de ligar voltava atrás até a leitura seguinte. Essa não vale, e a tela lê de novo */
+  let mudouEm = 0;
+  const mudou = e => { S.e = e; mudouEm = Date.now(); };
   async function carregar() {
     const saiu = Date.now(), c = S.ch;
     try {
       const { nao_lidas: novas = {}, ...e } = await api.get();
-      const mudou = !S.e || assinatura(e) !== assinatura(S.e);
+      if (saiu < mudouEm) return carregar();
+      const outro = !S.e || assinatura(e) !== assinatura(S.e);
       // 1.158.0: o que a pessoa não leu; a leitura que saiu antes de a tela marcar uma mensagem como lida não vale
       const mudaram = !c.lendo && saiu >= (c.lidaEm || 0) && JSON.stringify(novas) !== JSON.stringify(c.novas);
       if (mudaram) c.novas = novas;
       S.e = e; veio('abertura');
-      if (mudou) render();
+      if (outro) render();
       if (mudaram) { pintarNovas(); lerNovas(); }
       religar();
     } catch (err) {
@@ -4649,7 +4729,7 @@
   async function acao(rota, corpo, msg) {
     try {
       const r = await api.post(rota, corpo);
-      if (r && r.versao) S.e = r;
+      if (r && r.versao) mudou(r);
       if (rota === 'config') { S.agEm = 0; veio('agora'); }  // 1.53.0: o Agora lê de novo assim que se volta a ele (o servidor também limpa o dele)
       if (msg) toast(msg);
       render();
@@ -4686,6 +4766,9 @@
     ev.preventDefault();
     const sc = rolante(linha), doc = sc === (document.scrollingElement || document.documentElement), sc0 = sc.scrollTop;
     const rects = linhas.map(r => r.getBoundingClientRect()), meios = rects.map(r => r.top + r.height / 2 + sc0);
+    // 1.167.0: os vizinhos abrem o espaço da linha levada (a altura dela e o vão), não o deles: com um nome de duas linhas, encostava
+    const passo = rects[de].height + (de ? rects[de].top - rects[de - 1].bottom : rects[1].top - rects[0].bottom);
+    const maximo = sc.scrollHeight - sc.clientHeight;  // medido antes: a linha que passa do fim faria a janela crescer
     const st = { y: ev.clientY, ly: ev.clientY, alvo: de, raf: 0 };
     try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
     linha.classList.add('arrastando');
@@ -4699,14 +4782,17 @@
       linhas.forEach((r, i) => {
         if (i === de) return;
         const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
-        r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : '';
+        r.style.transform = vai ? `translateY(${vai * passo}px)` : '';
       });
     };
     const rolar = () => {  // perto da borda de cima ou de baixo, a tela (ou a janela) rola sozinha
       const pe = !doc && sc.querySelector(':scope > .jn-pe');  // 1.166.0: o fim da janela é em cima dos botões presos
       const box = doc ? { top: 0, bottom: innerHeight } : { top: sc.getBoundingClientRect().top, bottom: (pe || sc).getBoundingClientRect()[pe ? 'top' : 'bottom'] }, borda = 70;
-      const dy = st.ly < box.top + borda ? -Math.ceil((box.top + borda - st.ly) / 6) : st.ly > box.bottom - borda ? Math.ceil((st.ly - (box.bottom - borda)) / 6) : 0;
-      if (dy) { sc.scrollTop += dy; pos(); }
+      // 1.167.0: só para o lado em que a linha foi: pegar a que já está na borda não rola nada
+      const alto = Math.min(st.y, box.top + borda), baixo = Math.max(st.y, box.bottom - borda);
+      const dy = st.ly < alto ? -Math.ceil((alto - st.ly) / 6) : st.ly > baixo ? Math.ceil((st.ly - baixo) / 6) : 0;
+      const vai = Math.max(0, Math.min(maximo, sc.scrollTop + dy));
+      if (dy && vai !== sc.scrollTop) { sc.scrollTop = vai; pos(); }
       st.raf = requestAnimationFrame(rolar);
     };
     st.raf = requestAnimationFrame(rolar);
@@ -4728,10 +4814,11 @@
     } else if (g === 'qds' && S.qd) { moverEm(S.qd.sensores, de, para); render(); }  // os sensores do quadro na janela
     else if (g === 'rd' && S.ed) { moverEm(S.ed.etapas, de, para); render(); }  // as etapas da ronda no editor
     else if (ORDEM[g]) {  // 1.140.0: a Ordem dos cartões dos Gráficos; 1.166.0: e a do Relatório
-      const rows = ORDEM[g].rows(S.e);
-      if (!rows[de] || !rows[para]) return;
-      moverEm(rows, de, para);
-      await acao('config', { [ORDEM[g].ordem]: rows.map(r => r.id) }, 'Salvo');
+      const O = ORDEM[g], ids = O.rows(S.e).map(r => r.id);
+      if (!ids[de] || !ids[para]) return;
+      const ordem = ordemInteira(ids, O.de(S.e).ordem || []);
+      moverEm(ordem, ordem.indexOf(ids[de]), ordem.indexOf(ids[para]));
+      await acao('config', { [O.ordem]: ordem }, 'Salvo');
     }
   }
   document.addEventListener('pointerdown', ev => {
@@ -4910,6 +4997,16 @@
       // como nos outros apps: ligar sem ninguém escolhido começa com você
       await acao('config', { ronda_aviso: liga, ...(liga && !(S.e.rondas.para || []).length && eu ? { ronda_para: [eu.id] } : {}) },
         liga ? 'Aviso no celular ligado' : 'Aviso no celular desligado');
+    } else if (a === 'aviso-parado') {  // 1.167.0 (CO-R46)
+      const liga = !(S.e.avisos || {}).parado;
+      await acao('config', { avisa_parado: liga }, `Aviso de app parado ${liga ? 'ligado' : 'desligado'}`);
+    } else if (a === 'aviso-modelo') {  // 1.167.0 (CO-R47): ligar sem ninguém escolhido começa com você
+      const A = S.e.avisos || {}, liga = !A.modelo, P = S.avisoPessoas, eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
+      await acao('config', { modelo_aviso: liga, ...(liga && !(A.para || []).length && eu ? { modelo_para: [eu.id] } : {}) }, `Aviso de modelo novo ${liga ? 'ligado' : 'desligado'}`);
+    } else if (a === 'modelo-pessoa') {
+      const para = new Set((S.e.avisos || {}).para || []);
+      if (para.has(el.dataset.v)) para.delete(el.dataset.v); else para.add(el.dataset.v);
+      await acao('config', { modelo_para: [...para] });
     } else if (a === 'ronda-pessoa') {  // 1.21.0: quem recebe o aviso no celular
       const para = new Set(S.e.rondas.para || []);
       if (para.has(el.dataset.v)) para.delete(el.dataset.v); else para.add(el.dataset.v);
@@ -4926,8 +5023,8 @@
       toast('Montando o resumo…');
       try { await api.post('resumo/testar', {}); toast('Resumo enviado para o seu celular'); carregarConversa(); } catch (err) { toast(err.message); }
       el.disabled = false;
-    } else if (a === 'ronda-testar') {
-      try { await api.post('ronda/testar', {}); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
+    } else if (a === 'ronda-testar' || a === 'modelo-testar') {
+      try { await api.post(a === 'ronda-testar' ? 'ronda/testar' : 'modelo/testar', {}); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
     } else if (a === 'ronda-dias') {  // 1.19.0
       const rid = el.dataset.r || 'casa';
       if (el.dataset.v === 'outro') { S.rondaOutro = rid; render(); const i = $('#ronda-outro-' + rid); if (i) i.focus({ preventScroll: true }); return; }
@@ -4996,6 +5093,16 @@
       S.aba = 'apps'; guardar('correria-aba', 'apps');
       if (S.tela !== 'opcoes') abrirTela('opcoes'); else render();
       const c = $('#ia'); if (c) c.scrollIntoView({ block: 'start' });
+    } else if (a === 'ir-modelos') {  // 1.167.0 (CO-R47): da linha (ou do aviso no celular) para a lista de modelos, já aberta
+      const C = S.e.central || {}, prov = el.dataset.v || Object.keys(CH).find(p => (C[p] || {}).linhas) || Object.keys(CH).find(p => (C[p] || {}).chave);
+      S.aba = 'apps'; guardar('correria-aba', 'apps');
+      if (S.tela !== 'opcoes') abrirTela('opcoes'); else render();
+      const fechado = $(`#ch-${prov} > .rot[aria-expanded="false"]`);
+      if (fechado) fechado.click();
+      const campo = $(`#f-ch-${prov}-modelo`);
+      if (!campo) return;
+      $('#ch-' + prov).scrollIntoView({ block: 'start' });
+      window.__selectSheet.open(campo);
     } else if (a === 'ir-mcp') {
       S.aba = 'mcp'; guardar('correria-aba', 'mcp');
       if (S.tela !== 'opcoes') abrirTela('opcoes'); else render();
@@ -5405,6 +5512,10 @@
       if (v === 'outro') { S.rel.de = p ? p.de : isoDia(new Date(h.getFullYear(), h.getMonth(), h.getDate() - 29)); S.rel.ate = p ? p.ate : isoDia(h); }
       S.rel.periodo = v; S.rel.cal = null;
       carregarRelatorio(true);
+    } else if (a === 'rel-ronda') {  // 1.167.0: a Ronda em botões
+      if (el.dataset.v === S.rel.ronda) return;
+      S.rel.ronda = el.dataset.v;
+      carregarRelatorio(true);
     } else if (a === 'rel-dia') {  // o De ou o Até: o mês abre embaixo dele, e outro toque fecha
       const v = el.dataset.v, c = S.rel.cal;
       S.rel.cal = c && c.lado === v ? null : { lado: v, mes: S.rel[v].slice(0, 7), meses: false };
@@ -5600,7 +5711,6 @@
   }
   document.addEventListener('change', async ev => {
     const el = ev.target;
-    if (el.id === 'rel-ronda') { S.rel.ronda = el.value; carregarRelatorio(true); return; }
     if (el.type === 'file') { await arquivoEscolhido(el); return; }
     if (el.matches('[data-resumo-hora]')) {  // 1.42.0
       acao('config', { resumo_hora: el.value }, `Resumo às ${el.value}`);
@@ -5616,10 +5726,10 @@
       return;
     }
     if (el.matches('[data-ch-modelo]')) {  // 1.131.0: o modelo do Gemini ou do Claude; 1.159.0: depois de responder a um teste
-      const prov = el.dataset.chModelo, x = (((S.e.central || {})[prov] || {}).modelos || []).find(o => o.id === el.value);
+      const prov = el.dataset.chModelo, C = (S.e.central || {})[prov] || {}, novo = el.value === NOVO, id = novo ? C.mais_novo : el.value, x = (C.modelos || []).find(o => o.id === id);
       S.chTesta[prov] = el.value;
       render();
-      await acao('central/modelo', { provedor: prov, modelo: el.value }, 'Modelo: ' + (x ? x.nome : el.value));
+      await acao('central/modelo', { provedor: prov, modelo: el.value }, `Modelo: ${x ? x.nome : id}${novo ? ', o mais novo' : ''}`);
       delete S.chTesta[prov];
       render();  // sem resposta, o campo volta para o de antes
       const campo = $(`#f-ch-${prov}-modelo`);
@@ -5757,6 +5867,7 @@
       const m = /^\/conversa\/(.+)$/.exec(p);
       if (m) { let id = m[1]; try { id = decodeURIComponent(id); } catch (e) { /* como veio */ } tocar('conv-abrir', id); }
       else if (p === '/rondas') tocar('rondas-lado');
+      else if (/^\/modelos(\/(gemini|claude))?$/.test(p)) tocar('ir-modelos', p.slice(9));  // 1.167.0: o aviso de um modelo novo
       else if (p === '/agora' || p === '/mais') tocar('lado-ir', p.slice(1));
     };
     window.addEventListener('message', e => {

@@ -52,6 +52,12 @@ TIPOS_VETOR = ("SEMANTIC_SIMILARITY", "RETRIEVAL_QUERY", "RETRIEVAL_DOCUMENT")
 CLAUDE_MODELOS = (("claude-fable-5-2", "Claude Fable 5.2"), ("claude-opus-5-6", "Claude Opus 5.6"), ("claude-sonnet-5-6", "Claude Sonnet 5.6"),
                   ("claude-haiku-5-5", "Claude Haiku 5.5"))
 CLAUDE_PADRAO = "claude-opus-5-6"
+# 1.167.0 (CO-R49): a etiqueta Melhor custo-benefício da lista de modelos, um indicado por provedor, a partir de cada dia. A regra,
+# revista a cada versão do app: a nota do Artificial Analysis no nível de esforço que o app usa (o médio) contra o preço da tabela
+# PRECOS; quem tira menos da metade da nota do melhor não entra (o Haiku 5.5); na dúvida entre dois, o padrão de cima. O 3.8 Flash
+# passa para o Helium no dia em que os dois passam a custar o mesmo (PRECOS_2027). A etiqueta não muda o modelo de uma chave nova
+INDICADOS = {"claude": ((date(2026, 12, 1), "claude-sonnet-5-6"),),
+             "gemini": ((date(2026, 12, 1), "gemini-3.8-flash"), (date(2027, 1, 1), "gemini-helium"))}
 CLAUDE_VERSAO = "2026-10-21"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_TOKENS = 16000
@@ -62,6 +68,12 @@ PAGINAS = 10        # as listas de modelos vêm de mil em mil; mais que isso, al
 def sem_data(modelo):
     """O id sem a data do fim (claude-haiku-4-5-20251001 → claude-haiku-4-5)."""
     return re.sub(r"-\d{8}$", "", str(modelo or ""))
+
+
+def indicado(prov, dia=None):
+    """O modelo do melhor custo-benefício neste dia (com o relógio do aparelho atrasado, o primeiro)."""
+    dia = dia or date.today()
+    return next((m for desde, m in reversed(INDICADOS[prov]) if dia >= desde), INDICADOS[prov][0][1])
 
 
 # ---------------------------------------------------------------- os preços (preços de 2026-12)

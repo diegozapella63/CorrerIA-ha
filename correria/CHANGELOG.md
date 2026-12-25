@@ -1,5 +1,24 @@
 # Mudanças
 
+## 1.167.0
+
+- **App parado**: quando um app da casa fica 30 minutos sem responder, aparece um aviso no sino do Home Assistant. O aviso
+  some quando o app volta. Vem ligado. Para desligar, vá em **Mais › Configurações › Opções**, em **Avisos**.
+- **Modelo novo de IA**: quando sai um modelo do Claude ou do Gemini, uma linha na Conversa e nos Gráficos diz o nome. O
+  toque abre a lista de modelos. Para receber também no celular, ligue em **Avisos**.
+- **O mais novo**: com essa opção, no alto da lista de modelos, o app troca sozinho quando sai um novo do mesmo tipo. Se o
+  preço muda, a Conversa e os Gráficos mostram o de antes e o de depois.
+- **Melhor custo-benefício**: na lista de modelos, uma etiqueta mostra o indicado de cada IA.
+- **Relatório**: no **Filtros**, a ronda agora se escolhe em botões, todas à vista. Com todos os cartões escondidos, o
+  **Baixar PDF** fica desligado.
+- **Ordem dos cartões**: ao arrastar, o espaço que abre é do tamanho certo, e a lista rola até o fim. O cartão que hoje está
+  sem dados guarda o lugar.
+- **Gráficos**: com todos os cartões escondidos, a tela diz onde mostrar de novo.
+- **Backup**: as rondas que você pulou também entram no backup.
+- **Conversa**: sem mensagens, a tela agora abre no começo. Num celular pequeno, a saudação ficava fora da vista.
+- **Escolhas**: com uma lista aberta, a tela não se refaz mais por baixo, e o toque na opção sempre vale. Uma chave
+  recém-ligada também não aparece mais desligada por uns segundos.
+
 ## 1.166.0
 
 - **Só ver**: ao aprovar uma IA, escolha o que ela pode fazer: **Ver e mudar** ou **Só ver**. Em Só ver, ela lê os apps e

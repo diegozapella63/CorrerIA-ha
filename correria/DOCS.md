@@ -190,6 +190,15 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   - Quando o modelo escolhido sai do ar ou não vale mais para a sua chave, entra o mais novo da mesma linha (no Gemini, o
     Helium). A frase embaixo do campo diz qual saiu e qual entrou.
   - Os outros apps usam o modelo escolhido aqui. Não há nada para mudar em cada um.
+  - **O mais novo**, no alto da lista (1.167.0), troca sozinho quando sai um novo do mesmo tipo: um Flash pelo Flash seguinte,
+    um Sonnet pelo Sonnet seguinte. Antes de trocar, o CorrerIA faz o mesmo pedido pequeno. Sem resposta, continua o de antes,
+    e o CorrerIA tenta de novo no dia seguinte. Escolher um modelo da lista desliga O mais novo.
+  - A etiqueta **Melhor custo-benefício** mostra o indicado de cada lista: o Claude Sonnet 5.6 e, no Gemini, o 3.8 Flash até o
+    fim de 2026. Em 1º de janeiro de 2027, o 3.8 Flash passa a custar o mesmo que o Helium, e a etiqueta vai para o Helium. O
+    indicado é revisto a cada versão do app, pela nota nos testes públicos contra o preço.
+  - Quando sai um modelo, uma linha na Conversa e no alto dos Gráficos diz o nome («Saiu o Gemini 4 Flash.»). O toque abre a
+    lista, e a linha some. Se O mais novo trocou e o preço mudou, a linha mostra o de antes e o de depois. As listas do Google e da
+    Anthropic não trazem o preço: enquanto o app não souber o do modelo novo, a linha manda conferir no site.
 - Só o fim da chave aparece depois (••••1234); **Apagar** tira a chave. Os passos com os links ficam abertos sem a chave e
   na dobra **Como criar outra chave** com ela.
 - **Chaves para os apps** (aparece com uma das chaves): **Dividir com os outros apps** (ligada de início): os outros
@@ -338,13 +347,13 @@ Para não guardar conversas para sempre, em **Configurações › Opções › C
 
 Em **Configurações › Dados** (o **Importar**, as **Versões anteriores**, o **Ver backups** e o **Começar do zero** aparecem só para quem administra o Home Assistant; exportar e criar backup são de todos):
 
-- **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share) nem o login do Gemini Notebook (entre com o Google de novo), nem a ronda que está no meio.
+- **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share) nem o login do Gemini Notebook (entre com o Google de novo), nem a ronda que está no meio.
 - **Backup na pasta share**: o **Criar backup** grava o mesmo arquivo em `share/correria/backups` (os 10 últimos); o **Ver backups** abre a lista, cada um com a data, o tamanho e o **Restaurar**.
 - **Criar backup sozinho**, no mesmo cartão (ligado de início): um backup por semana, o mesmo arquivo, quando há o que guardar. Um backup criado pelo botão também conta. Ficam os 10 últimos. Com menos de 2 GB livres no Home Assistant, ele espera, e o cartão avisa; o **Criar backup** continua valendo.
 - **Importar**: o **Escolher arquivo** troca tudo o que há agora pelo arquivo escolhido.
 - **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3 automáticas e as 3 de antes mais recentes: uma cópia automática nunca tira a de antes de uma mudança). O **Ver versões** abre a lista, com o porquê de cada uma e o **Restaurar**.
 - **As IAs conectadas** não mudam ao restaurar ou importar: a que você desconectou não volta com um backup antigo. Só numa instalação nova, que nunca teve uma, vêm as do backup.
-- **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas e as que você criou) e o Uso da IA. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
+- **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
 
 O **Backup na pasta share** também sai pela conversa («faz um backup do CorrerIA»). Restaurar, importar e começar do zero, só aqui.
 
@@ -386,13 +395,20 @@ O texto inteiro fica também na Conversa de cada pessoa, e dali dá para seguir 
 
 **Nota de compra**: mande na Conversa a foto da nota ou do cupom dizendo que é a nota ("a nota do mercado", "nota fiscal da farmácia"). Com o EconomIA 1.62.0, a IA lê a loja, o dia, o total e os preços e propõe, num pedido só, lançar o gasto no GerencIA e anotar a compra dos itens da sua lista com o preço pago. Você confere e responde Sim.
 
-Pela conversa dá para ver e mudar as opções: ligar o resumo, o horário e quem recebe, o horário e quem recebe o aviso das rondas, em quantos dias as conversas paradas saem, a Casa e os sensores. O WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só aqui na tela.
+Pela conversa dá para ver e mudar as opções: ligar o resumo, o horário e quem recebe, o horário e quem recebe o aviso das rondas, em quantos dias as conversas paradas saem, o aviso de app parado, o de modelo novo de IA e quem recebe, O mais novo do Claude e do Gemini, a Casa e os sensores. O WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só aqui na tela.
+
+## Avisos
+
+Em **Mais › Configurações › Opções › Avisos**:
+
+- **App parado** (ligado de início): depois de 30 minutos seguidos sem resposta de um app, aparece um aviso no sino do Home Assistant: «O GerencIA não responde desde as 14:10. Abra Configurações › Aplicativos e veja se está ligado.» É um aviso por parada, e ele some sozinho quando o app volta. Reiniciar o Home Assistant ou o CorrerIA e atualizar um app levam menos que isso e não avisam. Um app com a opção **CorrerIA** desligada não é conferido.
+- **Modelo novo de IA** (desligado de início; aparece com a chave do Claude ou do Gemini): quando sai um modelo, um aviso no celular de **Quem recebe**, e o toque abre a lista de modelos. Contam só os modelos que a lista oferece: prévias e modelos de imagem ou de voz não avisam. **Testar no meu celular** manda um exemplo só para você.
 
 ## Rondas
 
 **Revisão do mês e as etapas dos números** (1.125.0): a **Revisão do mês** é uma ronda para o começo do mês (para o lembrete, ponha 30 dias no prazo dela, em **Rondas**). Ela lê os números de cada app (a mesma ferramenta `indicadores` dos Gráficos da casa) e passa pela saúde da casa, pelo que piorou, pelo caixa dos próximos 14 dias, pela renda comprometida, pelo cartão, pelo que mais subiu, pelas tarefas atrasadas e velhas, pelas rotinas puladas e esquecidas, pelos remédios tomados com atraso, pelo diário parado, pelos checklists abertos e pelo que acaba em 14 dias. Cada etapa só pergunta o que dá para fazer: com nada para fazer (o TOTAL 0), a pergunta não aparece. As mesmas etapas estão no **Adicionar etapa** e nas rondas em que cabem (a da semana, a das finanças, a das anotações, a de compras e a do lazer). Uma etapa some quando o app não tem a ferramenta dela (as **Mais puladas** e as **Esquecidas** precisam do CronologIA 1.191.0; a **Conta com boleto**, dos Anexos 1.193.0) ou quando o recurso está desligado no app (os remédios, as contas, os prazos do ResolvIA, a busca nas lojas e a reposição do EconomIA, os jogos do OdisseIA). A **Garantias vencendo** (nas rondas do mês, do patrimônio e na Revisão do mês) diz também se a nota fiscal ou a garantia está anexada no InventarIA (Anexos, 1.180.0) e some com o **Controlar garantia** desligado lá.
 
-**Relatório** (em **Mais**; no computador, na barra lateral, logo abaixo de **Roteiros** e dos **Gráficos**): em cima, o **Filtros**, que fecha pelo título, com o **Período** (**Últimos 7 dias**, **Este mês**, **Mês passado**, **Últimos 30 dias**, **Últimos 3 meses**, **Tudo** ou **Outro**, que abre o **De** e o **Até** no calendário), a ronda e a chave **Mostrar histórico** (desligada de início; o aparelho guarda); embaixo dele, sempre à vista, o **Baixar PDF**, que sai igual à tela, com os mesmos ícones e o anel do Em dia. Embaixo, o cabeçalho, o cartão **Resumo** com os números (os cartões do Relatório não fecham; o **Em dia** conta só o que tem prazo: cada ronda com o aviso ligado e, na Ronda da casa, cada cômodo), as rondas atrasadas, as barras por ronda, por cômodo e por pessoa, os **Gráficos da casa** (os cinco dos Gráficos, com os números de agora de cada app: o período e a ronda não mudam eles; no PDF também); no computador, as barras e os gráficos da casa ficam em duas colunas, como nos Gráficos e, com o Mostrar histórico ligado, o **Histórico** das rondas feitas.
+**Relatório** (em **Mais**; no computador, na barra lateral, logo abaixo de **Roteiros** e dos **Gráficos**): em cima, o **Filtros**, que fecha pelo título, com o **Período** (**Últimos 7 dias**, **Este mês**, **Mês passado**, **Últimos 30 dias**, **Últimos 3 meses**, **Tudo** ou **Outro**, que abre o **De** e o **Até** no calendário), a **Ronda** (**Todas** ou uma delas) e a chave **Mostrar histórico** (desligada de início; o aparelho guarda); embaixo dele, sempre à vista, o **Baixar PDF** (desligado com todos os cartões escondidos), que sai igual à tela, com os mesmos ícones e o anel do Em dia. Embaixo, o cabeçalho, o cartão **Resumo** com os números (os cartões do Relatório não fecham; o **Em dia** conta só o que tem prazo: cada ronda com o aviso ligado e, na Ronda da casa, cada cômodo), as rondas atrasadas, as barras por ronda, por cômodo e por pessoa, os **Gráficos da casa** (os cinco dos Gráficos, com os números de agora de cada app: o período e a ronda não mudam eles; no PDF também); no computador, as barras e os gráficos da casa ficam em duas colunas, como nos Gráficos e, com o Mostrar histórico ligado, o **Histórico** das rondas feitas.
 
 No fim do Relatório, **Ordem dos cartões** abre a lista: os números (**Resumo**), as rondas atrasadas, as barras, cada gráfico da casa e o **Histórico**. Arraste um cartão pela alça para mudar a ordem e desligue a chave dele para escondê-lo. Vale para a casa toda e para o PDF; a chave do Histórico é a mesma do **Mostrar histórico**, só deste aparelho. A ordem dos Gráficos é outra: mudar uma não muda a outra.
 

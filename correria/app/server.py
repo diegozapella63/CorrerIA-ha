@@ -64,6 +64,7 @@ import modelos
 import direto
 import pessoas_cor
 import uma_vez
+import vigia
 
 def cor_ok(cor) -> dict:
     """1.151.0 (o dono, com o print da Nota fiscal do InventarIA: "as categorias (e acho que até os bancos tem cores)
@@ -228,8 +229,8 @@ VOLTOU_ARQ = os.path.join(DATA_DIR, "voltou.json")
 NAO_ABRIU = set()
 NAO_ABRIU_TXT = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup em Mais › Configurações › Dados."
 _RUINS = {}  # o arquivo ruim que já foi copiado e procurado nas versões: {nome: (data, tamanho)}
-SO_CONTAS = ("uso_ia.json", "custo_ia.json", "youtube.json")  # sem versão boa, recomeçam (a cópia fica ao lado)
-DE_QUE = {"config.json": "das configurações", "conversas.json": "das conversas", "rondas.json": "das rondas", "rondas_minhas.json": "das rondas",
+SO_CONTAS = ("uso_ia.json", "custo_ia.json", "youtube.json", "ronda_pulos.json")  # sem versão boa, recomeçam (a cópia fica ao lado)
+DE_QUE = {"config.json": "das configurações", "conversas.json": "das conversas", "rondas.json": "das rondas", "rondas_minhas.json": "das rondas", "ronda_pulos.json": "das rondas",
           "mcp.json": "das IAs conectadas", "uso_ia.json": "do Uso da IA", "custo_ia.json": "do Uso da IA"}
 
 
@@ -375,6 +376,11 @@ def preco_kwh(v, calado=False):
     return round(n, 4)
 
 
+def _quem_recebe(v):
+    """As pessoas (person.*) guardadas de um aviso no celular, até 30."""
+    return [p for p in v if isinstance(p, str) and PESSOA_RE.match(p)][:30] if isinstance(v, list) else []
+
+
 def _config_de(c):
     """As configurações inteiras, a partir do que está guardado em c (de nada, as de início)."""
     out = {"numero_id": str(c.get("numero_id") or ""), "token": str(c.get("token") or ""), "segredo": str(c.get("segredo") or ""),
@@ -408,6 +414,10 @@ def _config_de(c):
            "relatorio_ordem": cartoes(c.get("relatorio_ordem"), RELATORIO_RE), "relatorio_ocultos": cartoes(c.get("relatorio_ocultos"), RELATORIO_RE),
            # 1.166.0 (CO-R43): o Criar backup sozinho, um por semana, ligado de início
            "backup_auto": c.get("backup_auto") is not False,
+           # 1.167.0: o aviso no sino de um app que parou (CO-R46), ligado de início, e o de um modelo novo no celular (CO-R47), desligado
+           "avisa_parado": c.get("avisa_parado") is not False, "modelo_aviso": c.get("modelo_aviso") is True, "modelo_para": _quem_recebe(c.get("modelo_para")),
+           # 1.167.0 (CO-R48): O mais novo da lista de modelos de cada um: troca sozinho; desligado de início, e só com a chave
+           "gemini_novo": c.get("gemini_novo") is True and bool(c.get("gemini_chave")), "claude_novo": c.get("claude_novo") is True and bool(c.get("claude_chave")),
            # 1.131.0 (o dono: «Claude direto e Gemini direto»; «o correria seja a central dessa configuração»): as chaves do
            # Gemini e do Claude só aqui (na tela, só o fim), o modelo de cada um e a central dos outros apps (ligada de início:
            # «Os apps podem usar estas chaves»), com os limites de cada app
@@ -429,7 +439,7 @@ def _config_de(c):
            # 1.19.0: avisar quando um cômodo fica sem ronda há mais de tantos dias (0: nunca; 30 de início; até 365)
            # 1.21.0: o aviso no celular: a que horas (de meia em meia hora; 09:00 de início) e quem recebe (person.*)
            "ronda_hora": c["ronda_hora"] if HORA_RE.match(str(c.get("ronda_hora") or "")) else "09:00",
-           "ronda_para": [p for p in c.get("ronda_para") or [] if isinstance(p, str) and PESSOA_RE.match(p)][:30] if isinstance(c.get("ronda_para"), list) else [],
+           "ronda_para": _quem_recebe(c.get("ronda_para")),
            # 1.57.1 (o dono: "a parte de avisos deve ser uma opção, igual os outros apps"): o aviso no celular tem a chave dele,
            # desligada de início; uma casa que já tinha quem recebe fica com ele ligado
            "ronda_aviso": c["ronda_aviso"] if isinstance(c.get("ronda_aviso"), bool) else bool(c.get("ronda_para")),
@@ -437,7 +447,7 @@ def _config_de(c):
            # 1.42.0: o Resumo do dia e o da semana (aos domingos) no celular, desligados de início; o horário e quem recebe
            "resumo": c.get("resumo") is True, "resumo_semana": c.get("resumo_semana") is True,
            "resumo_hora": c["resumo_hora"] if HORA_RE.match(str(c.get("resumo_hora") or "")) else "07:30",
-           "resumo_para": [p for p in c.get("resumo_para") or [] if isinstance(p, str) and PESSOA_RE.match(p)][:30] if isinstance(c.get("resumo_para"), list) else [],
+           "resumo_para": _quem_recebe(c.get("resumo_para")),
            # 0.17.0: o WhatsApp liga e desliga como o conector MCP; quem já tinha configurado continua ligado
            "whatsapp": c["whatsapp"] if isinstance(c.get("whatsapp"), bool) else None,  # None: ligado se já está configurado (wa_ligado)
            # a IA que conversa (uma entidade ai_task do Home Assistant); vazio: a padrão de lá (Configurações › Sistema › IA)
@@ -580,7 +590,7 @@ def salvar_config(corpo):
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
         if "quadro_mudar" in corpo:  # 1.158.0: só o que mudou (a tela manda assim), na lista de agora
             c["quadro"] = quadro.aplicar(c["quadro"], corpo["quadro_mudar"])
-        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on", "backup_auto"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook; 1.166.0: o Criar backup sozinho
+        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on", "backup_auto", "avisa_parado", "modelo_aviso", "gemini_novo", "claude_novo"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook; 1.166.0: o Criar backup sozinho
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError("Ligado ou desligado.")
@@ -608,11 +618,6 @@ def salvar_config(corpo):
             if not HORA_RE.match(str(corpo.get("resumo_hora") or "")):
                 raise ValueError("O horário vale de meia em meia hora (07:00, 07:30…).")
             c["resumo_hora"] = corpo["resumo_hora"]
-        if "resumo_para" in corpo:
-            para = corpo.get("resumo_para")
-            if not isinstance(para, list) or not all(isinstance(p, str) and PESSOA_RE.match(p) for p in para) or len(para) > 30:
-                raise ValueError("Quem recebe: as pessoas da casa (person.*).")
-            c["resumo_para"] = list(dict.fromkeys(para))
         if "ronda_aviso" in corpo:  # 1.57.1
             if not isinstance(corpo["ronda_aviso"], bool):
                 raise ValueError("O aviso das rondas liga ou desliga.")
@@ -621,11 +626,12 @@ def salvar_config(corpo):
             if not HORA_RE.match(str(corpo.get("ronda_hora") or "")):
                 raise ValueError("O horário vale de meia em meia hora (09:00, 09:30…).")
             c["ronda_hora"] = corpo["ronda_hora"]
-        if "ronda_para" in corpo:
-            para = corpo.get("ronda_para")
-            if not isinstance(para, list) or not all(isinstance(p, str) and PESSOA_RE.match(p) for p in para) or len(para) > 30:
-                raise ValueError("Quem recebe: as pessoas da casa (person.*).")
-            c["ronda_para"] = list(dict.fromkeys(para))
+        for k in ("resumo_para", "ronda_para", "modelo_para"):  # quem recebe cada aviso; 1.167.0: o do modelo novo
+            if k in corpo:
+                para = corpo[k]
+                if not isinstance(para, list) or not all(isinstance(p, str) and PESSOA_RE.match(p) for p in para) or len(para) > 30:
+                    raise ValueError("Quem recebe: as pessoas da casa (person.*).")
+                c[k] = list(dict.fromkeys(para))
         if "ronda_dias" in corpo:  # 1.19.0 (o prazo da Ronda da casa; 1.32.0: o de cada ronda vem em ronda_prazo)
             n = corpo.get("ronda_dias")
             if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= 365:
@@ -715,6 +721,8 @@ def salvar_config(corpo):
         publicar_chrome(c)
     if "notebook_on" in corpo:  # 1.123.0: o estado.json dos apps diz na hora se o notebook vale
         NB.escrever_estado()
+    if "avisa_parado" in corpo:  # 1.167.0: desligado, os avisos de app parado saem do sino na hora
+        threading.Thread(target=vigiar_apps, daemon=True).start()
     return c
 
 
@@ -1117,7 +1125,7 @@ def central_chave(corpo):
     with TRAVA_MODELOS:
         nova = not ler_config()[f"{prov}_chave"]
         if lista:
-            MODELOS.guardar(prov, lista)
+            MODELOS.guardar(prov, lista, outra_chave=ler_config()[f"{prov}_chave"] != v)
         salvar_config({f"{prov}_chave": v, **({f"{prov}_modelo": MODELOS.padrao(prov)} if nova else {})})
     if not nova:
         _trocar_se_saiu(prov, v)  # a outra chave pode não ter o modelo de antes
@@ -1179,6 +1187,50 @@ def _trocar_se_saiu(prov, chave, sumiu=False):
     log(f"Modelos: o {MODELOS.nome(prov, atual)} saiu do ar, e o {MODELOS.nome(prov, novo)} entrou no lugar.")
 
 
+O_MAIS_NOVO = "novo"  # a primeira escolha do campo Modelo, no lugar do id de um modelo
+
+
+def _subir_o_mais_novo(prov, chave):
+    """1.167.0 (CO-R48): com O mais novo ligado, o do mesmo tipo que acabou de sair entra sozinho depois de responder a um teste,
+    como na troca à mão. Não respondeu: fica o de antes, e o app tenta de novo no dia seguinte."""
+    c = ler_config()
+    atual = c[f"{prov}_modelo"]
+    alvo = MODELOS.mais_novo(prov, atual) if c[f"{prov}_novo"] else atual
+    if alvo == atual or not MODELOS.pode_tentar(prov, alvo):
+        return
+    try:
+        testar_modelo(prov, chave, alvo)
+    except provedores.ErroProvedor as e:
+        MODELOS.nao_respondeu(prov, alvo)
+        log(f"Modelos: o {MODELOS.nome(prov, alvo)} não respondeu ao teste, e fica o {MODELOS.nome(prov, atual)}: {e.tecnico}")
+        return
+    with TRAVA_MODELOS:
+        c = ler_config()
+        if (c[f"{prov}_chave"], c[f"{prov}_modelo"], c[f"{prov}_novo"]) != (chave, atual, True):  # a pessoa mudou enquanto isso
+            return
+        salvar_config({f"{prov}_modelo": alvo})
+        MODELOS.subiu(prov, atual, alvo)
+    log(f"Modelos: o {MODELOS.nome(prov, alvo)} entrou no lugar do {MODELOS.nome(prov, atual)} (O mais novo).")
+
+
+def avisar_modelos():
+    """1.167.0 (CO-R47): um aviso só no celular de quem recebe, com o que saiu desde o último. Com o aviso desligado, o que sai conta
+    como avisado: ligar depois não conta o que passou. O que o Home Assistant não aceitou fica para a hora seguinte."""
+    c = ler_config()
+    falta = {prov: frases for prov in modelos.FIXOS if (frases := MODELOS.linhas(prov, c[f"{prov}_modelo"], por_avisar=True))}
+    if falta and TOKEN and c["modelo_aviso"] and c["modelo_para"]:
+        try:
+            alvos = [cel for p in pessoas_com_celular(True) if p["id"] in c["modelo_para"] for cel in p["celulares"]]
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            log("Aviso de modelo novo: não consegui ver os celulares das pessoas:", e)
+            return
+        texto = " ".join(t for frases in falta.values() for t in frases)
+        if alvos and not mandar_aviso(list(dict.fromkeys(alvos)), TITULO_MODELO, texto, "correria-modelo", grupo="correria-modelo", canal="Modelos de IA", abrir=f"/modelos/{next(iter(falta))}"):
+            return
+    for prov in falta:
+        MODELOS.avisou(prov)
+
+
 def renovar_modelos(prov, sumiu=False):
     """Lê a lista de modelos de novo. Sem internet, com a chave recusada ou com a lista vazia, fica a de antes. sumiu: um
     pedido respondeu que o modelo escolhido não existe."""
@@ -1192,6 +1244,7 @@ def renovar_modelos(prov, sumiu=False):
         with TRAVA_MODELOS:
             if ler_config()[f"{prov}_chave"] != chave or not MODELOS.guardar(prov, lista):
                 return
+        _subir_o_mais_novo(prov, chave)
         _trocar_se_saiu(prov, chave, sumiu)
     except provedores.ErroProvedor as e:
         log(f"Modelos: não consegui ler a lista do {central.NOME_IA[prov]} agora: {e.tecnico}")
@@ -1202,10 +1255,11 @@ def renovar_modelos(prov, sumiu=False):
 
 
 def conferir_modelos(ao_ligar=False):
-    """Ao ligar o app e de hora em hora: a lista de cada chave, quando a guardada tem mais de 12 horas."""
+    """Ao ligar o app e de hora em hora: a lista de cada chave, quando a guardada tem mais de 12 horas, e o aviso do que saiu."""
     for prov in modelos.FIXOS:
         if ao_ligar or MODELOS.velha(prov):
             renovar_modelos(prov)
+    avisar_modelos()
 
 
 def modelo_sumiu(prov):
@@ -1222,13 +1276,16 @@ provedores.ao_sumir = modelo_sumiu
 
 def central_modelo(corpo):
     """O campo Modelo: um pedido de verdade bem pequeno no escolhido e, se ele responde, fica. Se não, continua o de antes (a
-    conta pode não ter aquele modelo, ou a chave grátis pode não valer nele)."""
+    conta pode não ter aquele modelo, ou a chave grátis pode não valer nele). 1.167.0 (CO-R48): O mais novo é o do mesmo tipo do
+    escolhido, e o app troca sozinho a partir daí; escolher um modelo desliga."""
     prov, modelo = _provedor(corpo), corpo.get("modelo")
     c = ler_config()
     chave, atual = c[f"{prov}_chave"], c[f"{prov}_modelo"]
     if not chave:
         raise ValueError(falta_chave(prov))
-    if modelo not in [m["id"] for m in MODELOS.lista(prov, atual)]:
+    if (novo := modelo == O_MAIS_NOVO):
+        modelo = MODELOS.mais_novo(prov, atual)
+    elif modelo not in [m["id"] for m in MODELOS.lista(prov, atual)]:
         raise ValueError("Modelo desconhecido.")
     if modelo != atual:
         try:
@@ -1240,17 +1297,26 @@ def central_modelo(corpo):
     with TRAVA_MODELOS:
         if ler_config()[f"{prov}_chave"] != chave:
             raise ValueError(f"A chave do {central.NOME_IA[prov]} mudou. Escolha o modelo de novo.")
-        salvar_config({f"{prov}_modelo": modelo})
+        salvar_config({f"{prov}_modelo": modelo, f"{prov}_novo": novo})
+    return estado()
+
+
+def central_vistos(corpo):
+    """1.167.0: alguém abriu a lista de modelos: o que saiu e a troca do O mais novo já foram vistos."""
+    MODELOS.viu(_provedor(corpo))
     return estado()
 
 
 def central_estado(c):
     """O que a tela vê da central: só o fim das chaves, os modelos (1.159.0: os que o Google e a Anthropic servem) e o que saiu do
-    ar, a chave dos apps, os limites e quem usou."""
+    ar, a chave dos apps, os limites e quem usou. 1.167.0: O mais novo (novo: ligado; mais_novo: qual é), o indicado de cada provedor
+    (a etiqueta Melhor custo-benefício) e as linhas de um modelo que saiu, até alguém abrir a lista."""
     def cartao(prov):
-        m = c[f"{prov}_modelo"]
-        saiu = MODELOS.saiu(prov, m)
-        return {"chave": _fim(c[f"{prov}_chave"]), "modelo": m, "modelos": MODELOS.lista(prov, m), **({"saiu": saiu} if saiu else {})}
+        m, indicado = c[f"{prov}_modelo"], provedores.indicado(prov)
+        saiu, linhas = MODELOS.saiu(prov, m), MODELOS.linhas(prov, m)
+        return {"chave": _fim(c[f"{prov}_chave"]), "modelo": m, "novo": c[f"{prov}_novo"], "mais_novo": MODELOS.mais_novo(prov, m),
+                "modelos": [dict(x, indicado=True) if provedores.sem_data(x["id"]) == indicado else x for x in MODELOS.lista(prov, m)],
+                **({"saiu": saiu} if saiu else {}), **({"linhas": linhas} if linhas else {})}
     return {**{prov: cartao(prov) for prov in modelos.FIXOS},
             "apps": c["central_apps"], "limites": c["central_limites"], "opcoes": {k: list(v) for k, v in central.LIMITES_OPCOES.items()},
             "usado": CENTRAL.usado(), "precos_de": provedores.PRECOS_DE}
@@ -1327,14 +1393,19 @@ _QUEM = {"type": "array", "items": {"type": "string"}, "description": "Os nomes 
 OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
             "descricao": "As opções de agora do CorrerIA: a Casa do Home Assistant, os sensores, em quantos dias as conversas paradas saem, "
                          "em quantos minutos a Conversa recolhe na Tela cheia, o Resumo do dia e da semana (o horário e quem recebe), o aviso "
-                         "das rondas (o horário e quem recebe), o backup sozinho e as pessoas da casa. Mude com correria_mudar_opcoes."}
+                         "das rondas (o horário e quem recebe), o aviso de app parado, o de modelo novo de IA (e quem recebe), O mais novo da "
+                         "lista de modelos do Claude e do Gemini, o backup sozinho e as pessoas da casa. Mude com correria_mudar_opcoes."}
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
                                "tela_cheia (o botão da Tela cheia, com o painel do CronologIA), youtube (o YouTube da Tela cheia) e rondas (as Rondas: o botão, o aviso e a ronda "
                                "pelo WhatsApp), quadros (as listas de sensores dos Gráficos e da Tela cheia), desligadas de início, apagar_conversas_dias (as conversas paradas há mais dias que isso saem na hora: de 1 a 3650; 0 = nunca), "
                                "recolher_minutos (em quantos minutos sem uso a Conversa recolhe na Tela cheia: de 1 a 120), "
                                "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
-                               "rondas atrasadas) e backup_sozinho (um backup por semana na pasta share, ligado de início). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
+                               "rondas atrasadas), backup_sozinho (um backup por semana na pasta share, ligado de início), aviso_app_parado (no sino do "
+                               "Home Assistant, depois de 30 minutos sem resposta de um app, ligado de início), aviso_modelo_novo e "
+                               "modelo_novo_para (no celular, quando sai um modelo do Claude ou do Gemini), claude_mais_novo e gemini_mais_novo "
+                               "(com a chave do provedor, o modelo escolhido troca sozinho quando sai um novo do mesmo tipo, depois de responder "
+                               "a um teste, que gasta um pouco). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
                   "entrada": {"type": "object", "properties": {
                       "casa": {"type": "boolean"}, "sensores": {"type": "boolean"}, "tela_cheia": {"type": "boolean"}, "rondas": {"type": "boolean"},
                       "youtube": {"type": "boolean"},
@@ -1342,7 +1413,8 @@ MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA"
                       "recolher_minutos": {"type": "integer", "minimum": 1, "maximum": RECOLHER_MAX},
                       "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"}, "aviso_das_rondas": {"type": "boolean"},
                       "horario_resumo": _HORA, "resumo_para": _QUEM, "horario_rondas": _HORA, "rondas_para": _QUEM,
-                      "backup_sozinho": {"type": "boolean"}}, "additionalProperties": False}}
+                      "backup_sozinho": {"type": "boolean"}, "aviso_app_parado": {"type": "boolean"}, "aviso_modelo_novo": {"type": "boolean"},
+                      "modelo_novo_para": _QUEM, "claude_mais_novo": {"type": "boolean"}, "gemini_mais_novo": {"type": "boolean"}}, "additionalProperties": False}}
 ETAPAS_F = {"nome": "etapas_prontas", "titulo": "Etapas prontas das rondas", "grava": False, "apaga": False,
             "descricao": "As etapas prontas que dá para pôr numa ronda (a de cada app: o código, o app, o título e a pergunta), como o "
                          "Adicionar etapa da tela. Só as dos apps ligados, salvo com todas true; app e busca filtram.",
@@ -3030,6 +3102,36 @@ def rodada_sensores(agora=None):
     publicar_sensores(forcar)
 
 
+# ---------- 1.167.0 (CO-R46): o app da família que parou de responder (vigia.py) ----------
+VIGIA = vigia.Vigia(os.path.join(DATA_DIR, "apps_parados.json"), log)
+
+
+def _sino(servico, **dados):
+    """Um aviso do sino do Home Assistant (create ou dismiss): foi aceito?"""
+    try:
+        ha_post("/services/persistent_notification/" + servico, dados)
+        return True
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        log("Home Assistant:", e)
+        return False
+
+
+def vigiar_apps():
+    """A cada 5 minutos (e quando a chave muda): quem respondeu agora. Com um app travado, a resposta demora: a chave é lida de
+    novo depois dela."""
+    if not TOKEN:
+        return
+    tirar = lambda app: _sino("dismiss", notification_id=f"correria_parado_{app}")  # noqa: E731
+    try:
+        if ler_config()["avisa_parado"]:
+            respostas = FERR.respondem()
+            if ler_config()["avisa_parado"]:
+                return VIGIA.conferir(respostas, lambda app, texto: _sino("create", notification_id=f"correria_parado_{app}", title="CorrerIA", message=texto), tirar)
+        VIGIA.parar(tirar)
+    except Exception as e:  # noqa: BLE001
+        log("Apps parados:", e)
+
+
 def laco_sensores():
     volta = 0
     while True:
@@ -3057,6 +3159,8 @@ def laco_sensores():
                 log("Criar backup sozinho:", e)
         if volta % 60 == 0:  # 1.159.0: ao ligar e de hora em hora, a lista de modelos do Google e da Anthropic, sem segurar o resto
             threading.Thread(target=conferir_modelos, args=(volta == 0,), daemon=True).start()
+        if volta % 5 == 0:  # 1.167.0 (CO-R46): um app que parou de responder; um app travado segura a resposta, e o resto não espera
+            threading.Thread(target=vigiar_apps, daemon=True).start()
         if volta % 60 == 0:  # 1.7.0: de hora em hora (e ao começar), as conversas velhas saem
             try:
                 limpar_conversas_velhas()
@@ -3617,6 +3721,7 @@ def estado(chave=None):
         "registro_mcp": [r for r in reg if canal_de(r) == "mcp"][:30],
         "dados": dados_aviso(),  # 1.158.0: um arquivo dos dados que estragou
         "backup_auto": c["backup_auto"],  # 1.166.0
+        "avisos": {"parado": c["avisa_parado"], "modelo": c["modelo_aviso"], "para": c["modelo_para"]},  # 1.167.0
         "aparencia": {"cor": c["cor"], "cor_dia": c["cor_dia"]},
         "atalho": atalho(),
         "uso_ia": USO.resumo(),
@@ -5633,6 +5738,8 @@ def texto_opcoes():
         "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "youtube": c["youtube_on"], "rondas": rondas_ligadas(c), "quadros": c["quadros_on"], "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
         "resumo_do_dia": c["resumo"], "resumo_da_semana": c["resumo_semana"], "horario_resumo": c["resumo_hora"],
         "resumo_para": _nomes_de(c["resumo_para"]), "aviso_das_rondas": c["ronda_aviso"], "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]), "backup_sozinho": c["backup_auto"],
+        "aviso_app_parado": c["avisa_parado"], "aviso_modelo_novo": c["modelo_aviso"], "modelo_novo_para": _nomes_de(c["modelo_para"]),
+        **{f"{prov}_{k}": v for prov in modelos.FIXOS if c[f"{prov}_chave"] for k, v in (("modelo", MODELOS.nome(prov, c[f"{prov}_modelo"])), ("mais_novo", c[f"{prov}_novo"]))},
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
         "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
 
@@ -5643,7 +5750,8 @@ def mudar_opcoes(a):
     for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("tela_cheia", "cheia", "a Tela cheia"),
                       ("youtube", "youtube_on", "o YouTube da Tela cheia"),
                       ("rondas", "rondas_on", "as Rondas"), ("quadros", "quadros_on", "os Quadros"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana"),
-                      ("aviso_das_rondas", "ronda_aviso", "o aviso das rondas no celular"), ("backup_sozinho", "backup_auto", "o Criar backup sozinho")):
+                      ("aviso_das_rondas", "ronda_aviso", "o aviso das rondas no celular"), ("backup_sozinho", "backup_auto", "o Criar backup sozinho"),
+                      ("aviso_app_parado", "avisa_parado", "o aviso de app parado"), ("aviso_modelo_novo", "modelo_aviso", "o aviso de modelo novo de IA")):
         if k in a:
             if not isinstance(a[k], bool):
                 raise ValueError(f"{k}: true ou false.")
@@ -5661,13 +5769,30 @@ def mudar_opcoes(a):
         if k in a:
             corpo[c] = a[k]
             mud.append(f"{rot} às {a[k]}")
-    for k, c, rot in (("resumo_para", "resumo_para", "o Resumo"), ("rondas_para", "ronda_para", "o aviso das rondas")):
+    for k, c, rot in (("resumo_para", "resumo_para", "o Resumo"), ("rondas_para", "ronda_para", "o aviso das rondas"),
+                      ("modelo_novo_para", "modelo_para", "o aviso de modelo novo de IA")):
         if k in a:
             corpo[c] = _pessoas_por_nomes(a[k], k)
             mud.append(f"{rot} para {', '.join(_nomes_de(corpo[c])) or 'ninguém'}")
-    if not corpo:
+    ligar = []  # 1.167.0 (CO-R48): O mais novo do Claude e do Gemini, pelo mesmo teste do campo Modelo
+    for prov in modelos.FIXOS:
+        k = f"{prov}_mais_novo"
+        if k in a:
+            if not isinstance(a[k], bool):
+                raise ValueError(f"{k}: true ou false.")
+            if a[k] and not ler_config()[f"{prov}_chave"]:
+                raise ValueError(falta_chave(prov))
+            if a[k]:
+                ligar.append(prov)
+            else:
+                corpo[f"{prov}_novo"] = False
+            mud.append(f"O mais novo do {central.NOME_IA[prov]} {'ligado' if a[k] else 'desligado'}")
+    if not corpo and not ligar:
         raise ValueError("Nada a mudar: mande ao menos uma opção. As de agora estão em correria_opcoes.")
-    salvar_config(corpo)
+    for prov in ligar:  # primeiro o que pode falhar: sem a resposta do modelo, as outras opções não mudam
+        central_modelo({"provedor": prov, "modelo": O_MAIS_NOVO})
+    if corpo:
+        salvar_config(corpo)
     return "Opções mudadas: " + "; ".join(mud) + "."
 
 
@@ -5873,12 +5998,13 @@ def ha_texto(caminho, corpo, timeout=15):
         return r.read().decode("utf-8", "replace")
 
 
-def mandar_aviso(alvos, titulo, mensagem, tag, grupo="correria-rondas", canal="Rondas"):
-    """Manda para estes celulares; devolve quantos o Home Assistant aceitou. O toque abre o app (/app/<slug>)."""
-    n = 0
+def mandar_aviso(alvos, titulo, mensagem, tag, grupo="correria-rondas", canal="Rondas", abrir=""):
+    """Manda para estes celulares; devolve quantos o Home Assistant aceitou. O toque abre o app (/app/<slug>) ou, com abrir, uma tela
+    dele (o caminho que o app.js lê, como o /rondas)."""
+    n, url = 0, atalho()
     for alvo in alvos:
         try:
-            ha_post(f"/services/notify/{alvo}", avisos.corpo(titulo, mensagem, tag, atalho(), grupo=grupo, canal=canal))
+            ha_post(f"/services/notify/{alvo}", avisos.corpo(titulo, mensagem, tag, url and url + abrir, grupo=grupo, canal=canal))
             n += 1
             log(f"Aviso ({canal}) para {alvo}")
         except Exception as e:  # noqa: BLE001
@@ -5902,6 +6028,19 @@ PEDIDOS_RESUMO = {
                "rotinas, os consumíveis que acabam nos próximos 7 dias e a energia de ontem contra o dia anterior. " + _SO_LER
                + " Até 10 linhas. Sem nada em nenhum assunto, responda só «Semana tranquila: nada pendente.»")}
 RESUMO_APPS = {"cronologia", "resolvia", "gerencia", "inventario", "casa"}  # 1.126.0: os apps dos assuntos do resumo (escopo.py)
+TITULO_MODELO = "✨ Modelo novo de IA"  # 1.167.0
+
+
+def _meu_celular(usuario):
+    """Quem está na tela, para o Testar no meu celular; ValueError sem a pessoa ou sem o celular."""
+    eu = next((p for p in pessoas_com_celular(True) if usuario and p["usuario"] == usuario), None)
+    if not eu:
+        raise ValueError("Você não é uma pessoa da casa no Home Assistant.")
+    if not eu["celulares"]:
+        raise ValueError("Sem celular ligado a você no Home Assistant.")
+    return eu
+
+
 TITULOS_RESUMO = {"dia": "☀️ Resumo do dia", "semana": "🗓️ Resumo da semana"}
 # 1.158.0: o aviso do dia que falhou na hora (a IA ou o Home Assistant fora do ar) vai de novo a cada 10 minutos, por até 2
 # horas; antes, uma falha no minuto do aviso deixava o dia sem ele
@@ -6009,11 +6148,7 @@ def avisar_resumo(agora=None):
 
 def testar_resumo(usuario):
     """O Testar no meu celular: o resumo de hoje, montado agora, só para quem está na tela."""
-    eu = next((p for p in pessoas_com_celular(True) if usuario and p["usuario"] == usuario), None)
-    if not eu:
-        raise ValueError("Você não é uma pessoa da casa no Home Assistant.")
-    if not eu["celulares"]:
-        raise ValueError("Sem celular ligado a você no Home Assistant.")
+    eu = _meu_celular(usuario)
     texto = gerar_resumo("dia")
     if not texto:
         raise ValueError("A IA não montou o resumo agora. Confira se há um app ligado e a IA do Home Assistant, e tente de novo.")
@@ -6105,12 +6240,16 @@ def avisar_rondas(agora=None):
 
 def testar_aviso_ronda(usuario):
     """O Testar no meu celular: um aviso de exemplo para os celulares de quem está na tela."""
-    eu = next((p for p in pessoas_com_celular(True) if usuario and p["usuario"] == usuario), None)
-    if not eu:
-        raise ValueError("Você não é uma pessoa da casa no Home Assistant.")
-    if not eu["celulares"]:
-        raise ValueError("Sem celular ligado a você no Home Assistant.")
+    eu = _meu_celular(usuario)
     if not mandar_aviso(eu["celulares"], "🧭 Ronda da casa", "Teste: é assim que chega o aviso de cômodo sem ronda.", "correria-ronda-teste"):
+        raise ValueError("O Home Assistant não aceitou o aviso.")
+    return {"ok": True, "celulares": len(eu["celulares"])}
+
+
+def testar_aviso_modelo(usuario):
+    """1.167.0 (CO-R47): o mesmo, do aviso de modelo novo."""
+    eu = _meu_celular(usuario)
+    if not mandar_aviso(eu["celulares"], TITULO_MODELO, "Teste: é assim que chega o aviso de modelo novo.", "correria-modelo-teste", grupo="correria-modelo", canal="Modelos de IA", abrir="/modelos"):
         raise ValueError("O Home Assistant não aceitou o aviso.")
     return {"ok": True, "celulares": len(eu["celulares"])}
 
@@ -6643,6 +6782,10 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, central_chave(c))
             if p == "/api/central/modelo":  # 1.159.0: o campo Modelo: testa o escolhido e, se ele responde, guarda
                 return self.enviar(200, central_modelo(c))
+            if p == "/api/central/vistos":  # 1.167.0: a lista de modelos foi aberta
+                return self.enviar(200, central_vistos(c))
+            if p == "/api/modelo/testar":  # 1.167.0: o Testar no meu celular do aviso de modelo novo
+                return self.enviar(200, testar_aviso_modelo(self.headers.get("X-Remote-User-Id") or ""))
             if p.startswith("/api/notebook/"):  # 1.123.0
                 return self.enviar(200, notebook_post(p, c))
             if p == "/api/pessoa":

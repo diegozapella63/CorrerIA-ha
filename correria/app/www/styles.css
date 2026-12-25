@@ -255,6 +255,16 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .aviso-topo { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 18px; padding: 11px 13px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); background: color-mix(in srgb, var(--terc) 12%, var(--card)); color: var(--terc); font: 650 14px/1.35 var(--font); text-align: left; }
 .aviso-topo span { flex: 1; min-width: 0; }
+/* 1.167.0: uma novidade (um modelo de IA que saiu): nada a resolver, então sem a cor de alerta */
+.aviso-topo.novo { border-color: var(--line-2); background: var(--card); color: var(--text); font-weight: 500; }
+.aviso-topo.novo > .ic-s:first-child { color: var(--accent-text); }
+.aviso-topo.novo > .ic-s:last-child { color: var(--muted); }
+/* 1.167.0: na lista de modelos (a folha do selectsheet.js), a frase embaixo do O mais novo e a etiqueta ao lado do nome, que desce
+   inteira quando não cabe */
+.ss-opt .ss-frase { display: block; margin-top: 2px; color: var(--ss-mut); font-size: 13.5px; font-weight: 400; line-height: 1.35; }
+.ss-opt.on .ss-frase { color: color-mix(in srgb, var(--ss-mut) 65%, var(--ss-fg)); }
+.ss-opt .ss-selo { display: inline-block; margin-left: 4px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--good) 14%, var(--ss-bg));
+  color: color-mix(in srgb, var(--good) 75%, var(--ss-fg)); font: 600 12px/1.4 var(--font); white-space: nowrap; }
 /* 1.149.1 (PADROES.md: Faixa de alerta e alerta retrátil): padrão unificado da família */
 .aviso-det { background: color-mix(in srgb, var(--terc) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); border-radius: 12px; overflow: hidden; }
 .aviso-det > summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; list-style: none; font: 650 14px/1.35 var(--font); color: var(--terc); -webkit-tap-highlight-color: transparent; }
@@ -333,6 +343,7 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 /* ---------- Conversar com a IA */
 body[data-tela="conversa"] #app { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 .ch-lista { display: flex; flex-direction: column; gap: 12px; }
+.ch-lista > .aviso-topo { margin: 0; }
 .ch-msg { display: flex; flex-direction: column; gap: 4px; max-width: 88%; }
 .ch-msg.eu { align-self: flex-end; align-items: flex-end; }
 .ch-msg.ia { align-self: flex-start; }
@@ -1692,20 +1703,28 @@ body:not(.cheia) .cab-sub { margin-bottom: 18px; }
 .vis-vp-f { flex: none; font: 700 13.5px/1 var(--font-d); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
 
 /* 1.107.0: Relatório de rondas */
-/* 1.159.0: o Período em botões, na largura toda; a Ronda, o Mostrar histórico e o Baixar PDF embaixo: um por linha no celular,
-   a Ronda e os dois botões e, a partir de 1200 px, numa linha só */
+/* 1.159.0: o Período em botões; 1.167.0: a Ronda também, e o Mostrar histórico embaixo, cada um na largura toda */
 /* 1.160.4: o cartão do Filtros e, embaixo, o Baixar PDF: a largura toda no celular, 280 px à direita no computador */
 .rel-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 18px; }
 .rel-tools > .alto-card { margin: 0; }
 @media (min-width: 1000px) { .rel-tools > .btn { justify-self: end; width: 280px; } }
 .rel-fil { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 10px; align-items: end; container-type: inline-size; }
 .rel-fil > .campo { margin: 0; min-width: 0; }
-@media (min-width: 560px) { .rel-fil { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rel-fil > .campo:first-child { grid-column: 1 / -1; } }
 /* com lugar, os sete períodos em duas linhas cheias (quatro e três); o semcorte.js põe numa só quando todos cabem */
 @container (min-width: 560px) {
   .rel-per:not(.sc-linha) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .rel-per:not(.sc-linha) > .chip { grid-column: span 3; }
   .chips-tempo.rel-per:not(.sc-linha) > .chip:nth-child(n + 5) { grid-column: span 4; }
+}
+/* 1.167.0: a Ronda, uma por botão, com as medidas do Período: duas por linha e, com lugar, quatro; as que sobram na última
+   linha enchem a largura. O nome comprido vai para a linha de baixo */
+.rel-qual > .chip { white-space: normal; overflow-wrap: anywhere; }
+@container (min-width: 560px) {
+  .rel-qual:not(.sc-linha) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .chips-tempo.rel-qual:not(.sc-linha) > .chip { grid-column: span 3; }
+  .chips-tempo.rel-qual:not(.sc-linha) > .chip:nth-child(4n + 1):nth-last-child(3), .chips-tempo.rel-qual:not(.sc-linha) > .chip:nth-child(4n + 1):nth-last-child(3) ~ .chip { grid-column: span 4; }
+  .chips-tempo.rel-qual:not(.sc-linha) > .chip:nth-child(4n + 1):nth-last-child(2), .chips-tempo.rel-qual:not(.sc-linha) > .chip:nth-child(4n + 1):nth-last-child(2) ~ .chip { grid-column: span 6; }
+  .chips-tempo.rel-qual:not(.sc-linha) > .chip:nth-child(4n + 1):last-child { grid-column: 1 / -1; }
 }
 /* o De e o Até do Outro e o mês que abre embaixo de cada um (o calendário do InventarIA) */
 .rel-datas { margin-top: 10px; }

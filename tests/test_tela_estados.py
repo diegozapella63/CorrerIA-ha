@@ -5,6 +5,7 @@ armazenamento. Pessoas, números e valores inventados (Ana, Beto)."""
 import base64
 import json
 import os
+import time
 import unittest
 from unittest import mock
 from datetime import datetime, timezone
@@ -96,6 +97,13 @@ class Base(unittest.TestCase):
     def viu(self, texto):
         """O aviso apareceu (agora ou antes, mesmo que outro tenha vindo logo depois)."""
         self.pg.wait_for_function("t => (window.__avisos || []).includes(t)", arg=texto)
+
+    def quando(self, chegou, segundos=30):
+        """Espera o que a tela muda no servidor (chegou diz se já mudou). O limite é só para um defeito de verdade: com o computador
+        cheio, um pedido passa de 5 s."""
+        fim = time.monotonic() + segundos
+        while not chegou() and time.monotonic() < fim:
+            self.pg.wait_for_timeout(50)
 
     # o menor contraste da letra com o fundo dela (os fundos transparentes, um sobre o outro), entre os elementos do seletor
     CONTRASTE = """s => {
@@ -719,6 +727,7 @@ class Graficos(Base):
         self.ve(".ag-vazio", "Escolha os quadros em Mais › Quadros.")
         self.pg.click('.ag-vazio [data-a="ir-quadro"]')
         self.pg.wait_for_selector("#quadro-listas")
+        self.assertEqual(self.texto(".cab-tela h1"), "Quadros", "1.60.0: a tela dos Quadros")
         # os Quadros desligados: «Nada para mostrar.» e o botão leva às Configurações › Opções
         S.gravar_config({"quadros_on": False})
         self.recarregar()
@@ -985,7 +994,7 @@ class Medidas(Base):
         self.aba("apps")
         self.pg.wait_for_selector("#central .yt-cota-r")
         self.assertEqual(self.pg.locator("#central .yt-cota-r").all_inner_texts(), ["Restam 88", "Resta 1"])
-        self.assertEqual(self.pg.locator("#f-ch-gemini-modelo option").all_text_contents(), ["3.8 Flash", "4 Carbon · o mais capaz"])
+        self.assertEqual(self.pg.locator("#f-ch-gemini-modelo option").all_text_contents(), ["O mais novo", "3.8 Flash", "4 Carbon · o mais capaz"])
         self.assertEqual(self.texto("#youtube .yt-cota-r"), "Acabou")
 
 
@@ -1071,6 +1080,10 @@ class Falhas(Base):
         self.opcoes("apps")
         self.ve("#memoria-ia", "Falhou a memória.", "Tentar de novo")
         self.pg.click('.abas [data-v="dados"]')
+        self.pg.click('[data-a="janela"][data-v="versoes"]')
+        self.ve("#janela", "Versões anteriores", "Falhou os dados.", "Tentar de novo")
+        self.assertNotIn("Nenhuma versão", self.texto("#janela"))
+        self.pg.click('[data-a="janela-fechar"]')
         self.pg.click('[data-a="janela"][data-v="backups"]')
         self.ve("#janela", "Falhou os dados.", "Tentar de novo")
         self.assertNotIn("Nenhum backup.", self.texto("#janela"))
@@ -2618,11 +2631,8 @@ class NaoLidas(Base):
 
     def leu(self):
         """Espera o servidor saber que a tela mostrou as mensagens."""
-        for _ in range(60):
-            if not S.nao_lidas("_"):
-                return
-            self.pg.wait_for_timeout(100)
-        self.fail(f"continuam não lidas: {S.nao_lidas('_')}")
+        self.quando(lambda: not S.nao_lidas("_"))
+        self.assertEqual(S.nao_lidas("_"), {}, "continuam não lidas")
 
     def numero(self, sel, n):
         self.pg.wait_for_function("([s, n]) => { const e = document.querySelector(s); return !!e && !e.hidden && e.textContent === n; }", arg=[sel, str(n)])
@@ -2802,6 +2812,7 @@ class NaoLidas(Base):
                     json.dump({"app": "cronologia", "nome": "CronologIA", "versao": versao, "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
                 self.abrir(largura=1440, altura=900, antes=lambda pg: (pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=self.PAINEL_FALSO, content_type="text/html")),
                                                                       pg.add_init_script("Element.prototype.requestFullscreen = function () { return Promise.resolve(); };")))
+                self.pg.set_default_timeout(30000)  # só o limite de um defeito, como no quando()
                 self.pg.click('[data-a="cheia"]')
                 self.pg.wait_for_selector("body.cheia.recolhida #painel", state="attached")
                 if no_painel:
@@ -2811,10 +2822,7 @@ class NaoLidas(Base):
                     fr.wait_for_function("() => { const c = window.__c.at(-1); return c.novas === 2 && c.novidade; }")
                     fr.evaluate("parent.postMessage({painel: 'pedir', texto: 'Quanto gastei?'}, location.origin)")
                     fr.wait_for_function("() => window.__c.length > 3 && window.__c.at(-1).novas === 2")
-                    for _ in range(60):
-                        if len(S.conversa_tela("_")) >= 6 and sum(S.nao_lidas("_").values()) == 2:
-                            break
-                        self.pg.wait_for_timeout(100)
+                    self.quando(lambda: len(S.conversa_tela("_")) >= 6 and sum(S.nao_lidas("_").values()) == 2)
                     self.assertEqual(sum(S.nao_lidas("_").values()), 2, "a resposta mostrada no painel não vira número")
                     fr.evaluate("parent.postMessage({painel: 'conversa'}, location.origin)")
                     fr.wait_for_function("() => window.__c.at(-1).aberta && !window.__c.at(-1).novas")
@@ -2901,7 +2909,7 @@ class DeslizarEntreConversas(Base):
                 return route.fulfill(status=500, json={"erro": "Essa conversa sumiu."})
             presos.append(route)
         self.abrir(has_touch=True, reduced_motion="reduce", antes=lambda pg: (self.responder("**/api/conversas*", lista, pg), pg.route("**/api/conversa/abrir", abrir)))
-        self.pg.wait_for_selector("#ch-lista", state="attached")
+        self.pg.wait_for_selector("#ch-lista .ch-vazio")  # a conversa já veio: antes dela, o deslize não troca
         self.pg.evaluate(self.DESLIZA, [-120, None])
         self.viu("Essa conversa sumiu.")
         self.pg.evaluate(self.DESLIZA, [-120, None])

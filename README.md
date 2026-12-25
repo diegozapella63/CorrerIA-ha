@@ -38,6 +38,7 @@ Precisa do Home Assistant 2025.8 ou mais novo.
 - **Tela cheia**: num monitor ou tablet, o painel do CronologIA com a Conversa ao lado e os quadros trocando sozinhos. A linha **Pedir algo…** manda um pedido curto sem abrir a Conversa. O botão **YouTube** abre o YouTube no lugar da Conversa (o link, a busca e os Recentes), ou o **Chrome virtual**: um Chrome inteiro no servidor, com a sua conta (nos computadores Intel/AMD, pelo [neko](https://github.com/m1k1o/neko)).
 - **Adicionar pelo CorrerIA**: o botão **Adicionar** mostra os apps da casa e o que dá para criar em cada um (um item do InventarIA, um compromisso do CronologIA, uma despesa do GerencIA…); um toque abre a janela de cadastro do próprio app ali mesmo.
 - **Resumo do dia e da semana**: a IA lê os apps e manda um aviso curto para o celular de quem você escolher.
+- **Avisos**: no sino do Home Assistant, quando um app para de responder; no celular de quem você escolher, quando sai um modelo novo do Claude ou do Gemini.
 - **WhatsApp**: as pessoas da casa conversam com os apps pelo WhatsApp, também por áudio e foto.
 - **Qualquer IA com MCP**: o conector, com login aprovado no painel do Home Assistant (pela porta 443 do roteador ou pelo túnel da Cloudflare). Você escolhe se cada uma pode mudar os apps ou só ver.
 - **Memória da IA**: uma memória só, da casa, compartilhada por todos os apps.

@@ -182,6 +182,31 @@ class TestPelaTela(Base):
             self.assertEqual(self.j("/api/dados/backup", {}), (400, {"erro": "Não consegui gravar na pasta share (Read-only file system)."}))
 
 
+    def test_1_167_as_rondas_puladas_vao_e_voltam(self):
+        """O ronda_pulos.json no Exportar, no backup e no Restaurar, e fora depois do Começar do zero. Um backup de antes, sem ele,
+        continua valendo."""
+        self.addCleanup(lambda: os.path.exists(S.PULOS_ARQ) and os.remove(S.PULOS_ARQ))
+        hoje = S.datetime.now().isoformat(timespec="seconds")
+        S.gravar_arquivo(S.PULOS_ARQ, json.dumps({"casa": {"Sala": hoje}, "semana": {"": hoje}}))
+        self.assertEqual(S.pulos_rondas(), {"casa": {"Sala": 0}, "semana": {"": 0}})
+        corpo = self.get_cru("/api/dados/exportar")[2]
+        self.assertEqual(json.loads(D.ler_zip(corpo)[0]["ronda_pulos.json"]), {"casa": {"Sala": hoje}, "semana": {"": hoje}})
+        backup = self.j("/api/dados/backup", {})[1]["backups"][0]["nome"]
+        S.gravar_arquivo(S.PULOS_ARQ, json.dumps({"mes": {"": hoje}}))
+        self.assertEqual(self.j("/api/dados/restaurar", {"origem": "backup", "nome": backup})[0], 200)
+        self.assertEqual(S.pulos_rondas(), {"casa": {"Sala": 0}, "semana": {"": 0}})
+        # um backup de antes da 1.167.0: vale, e os pulos de agora saem com o resto dos dados
+        velho = io.BytesIO()
+        with zipfile.ZipFile(velho, "w") as z:
+            z.writestr("correria.json", json.dumps({"app": "correria", "versao": "1.166.0"}))
+            z.writestr("config.json", D.ler_zip(corpo)[0]["config.json"])
+        self.assertEqual(self.j("/api/dados/importar", {"zip": base64.b64encode(velho.getvalue()).decode()})[0], 200)
+        self.assertEqual(S.pulos_rondas(), {})
+        self.assertEqual(self.j("/api/dados/importar", {"zip": base64.b64encode(corpo).decode()})[0], 200)
+        self.assertEqual(S.pulos_rondas()["semana"], {"": 0}, "o de agora traz de volta")
+        self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 200)
+        self.assertEqual((S.pulos_rondas(), os.path.exists(S.PULOS_ARQ)), ({}, False))
+
     def test_1_160_so_quem_administra_importa_restaura_e_apaga(self):
         """O combinado dos 8 apps (o dono: "sim para todos"): o servidor confere antes de olhar o que veio, e nada muda."""
         S.salvar_config({"cor": "azul"})
@@ -376,6 +401,12 @@ class TestArquivoEstragado(Base):
         self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 200)
         self.assertEqual(self.j("/api/config", {"cor": "azul"})[0], 200)
         self.assertEqual((S.ler_config()["cor"], len(self.ruins("config.json"))), ("azul", 1))
+
+    def test_1_167_as_rondas_puladas_estragadas_nao_param_o_app(self):
+        """Sem versão boa, os pulos recomeçam (a cópia fica ao lado): o prazo volta a contar da última vez feita."""
+        S.gravar_arquivo(S.PULOS_ARQ, json.dumps({"casa": {"Sala": S.datetime.now().isoformat(timespec="seconds")}}))
+        self.estragar("ronda_pulos.json")
+        self.assertEqual((S.pulos_rondas(), S.NAO_ABRIU, len(self.ruins("ronda_pulos.json"))), ({}, set(), 1))
 
     def test_na_abertura_todos_os_arquivos(self):
         """O conferir_dados do começo: os que outros módulos leem (as IAs conectadas, o Uso da IA) também."""

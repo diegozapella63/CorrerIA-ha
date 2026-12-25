@@ -280,11 +280,11 @@ class Tela166(Base):
     def cartoes(self):
         return self.pg.evaluate(self.CARTOES)
 
-    def no_pdf(self):
-        """Os títulos do PDF que o Baixar PDF da tela pede, na ordem."""
+    def no_pdf(self, pede=None):
+        """Os títulos do PDF que o Baixar PDF da tela pede (ou o deste endereço), na ordem."""
         ditos, orig = [], S.relatorio.pdf.Documento.texto
         with mock.patch.object(S.relatorio.pdf.Documento, "texto", lambda doc, x, y, s, *a, **k: (ditos.append(s), orig(doc, x, y, s, *a, **k))[1]):
-            r = self.pg.request.get(self.url + self.pg.get_attribute('.rel-tools a[href^="api/relatorio.pdf"]', "href"))
+            r = self.pg.request.get(self.url + (pede or self.pg.get_attribute('.rel-tools a[href^="api/relatorio.pdf"]', "href")))
         self.assertEqual((r.status, r.body()[:4]), (200, b"%PDF"))
         nomes = {"Rondas feitas": "Resumo"}
         ditos = [nomes.get(s, "Histórico" if s.startswith("Histórico (") else s) for s in ditos]
@@ -370,12 +370,14 @@ class Tela166(Base):
         self.ir("relatorio")
         self.pg.wait_for_selector("#rel-nada")
         self.assertEqual(self.texto("#rel-nada"), S.relatorio.SEM_CARTOES)
-        self.assertEqual(self.no_pdf(), [])
-        self.assertTrue(self.pg.locator(".rel-cab").is_visible() and self.pg.locator('.rel-tools a[href^="api/relatorio.pdf"]').is_visible(), "o cabeçalho e o Baixar PDF ficam")
+        self.assertEqual(self.no_pdf("api/relatorio.pdf?periodo=30d&historico=0"), [])
+        self.assertTrue(self.pg.locator(".rel-cab").is_visible(), "o cabeçalho fica")
+        baixar = self.pg.locator('.rel-tools a[href^="api/relatorio.pdf"]')
+        self.assertEqual((baixar.count(), self.pg.locator(".rel-tools button.btn.pri:disabled").inner_text().strip()), (0, "Baixar PDF"), "1.167.0: o PDF sairia vazio")
         self.pg.click(".ordem-fim")
         self.pg.click(".janela .gr-linha[data-cartao='resumo'] .sw")
         self.pg.wait_for_selector("#rel-resumo")
-        self.assertEqual(self.pg.locator("#rel-nada").count(), 0)
+        self.assertEqual((self.pg.locator("#rel-nada").count(), baixar.count()), (0, 1), "com um cartão, o PDF volta")
 
     # ------------------------------------------------------------------------------------------------ as Novidades da versão
     def test_novidades_da_versao(self):

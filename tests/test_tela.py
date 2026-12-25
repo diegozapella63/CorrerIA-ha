@@ -1176,7 +1176,8 @@ class Tela(unittest.TestCase):
         # 1.55.2 (o dono: "energia por cômodo era para deixar como estava, só o energia agora era para mudar"): as barras
         # 1.97.0: o desenho próprio da Energia por cômodo são as barras (vis barras)
         self.assertEqual((self.pg.locator("#ag-comodos .en-rosca").count(), self.pg.locator("#ag-comodos .vis-bar .vis-b-t").count() > 0), (0, True))
-        # sem nada para mostrar: o caminho para o Quadro
+        # com os quadros desligados e as Cotas escondidas: 1.167.0, a frase da família e o caminho para a Ordem dos cartões (o botão
+        # Quadros, de quando não há dado nenhum, está no test_sem_nada_sem_apps_e_quando_falha)
         q = S.ler_config()["quadro"]
         # 1.150.1: as Cotas aparecem com algum app ligado; escondidas na Ordem dos cartões, a tela fica vazia
         S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]]), "graficos_ocultos": ["cotas"]})
@@ -1184,11 +1185,11 @@ class Tela(unittest.TestCase):
         S._agora_cache.update(t=0.0, v=None)
         self.recarregar()
         self.pg.click('#lado [data-a="lado-ir"][data-v="agora"]')
-        self.pg.wait_for_selector(".ag-vazio")
-        self.assertIn("Escolha os quadros em Mais › Quadros.", self.texto(".ag-vazio"))
-        self.pg.click('.ag-vazio [data-a="ir-quadro"]')
-        self.pg.wait_for_selector("#quadro-listas .qd-lista")
-        self.assertEqual(self.texto(".cab-tela h1"), "Quadros", "1.60.0: a tela dos Quadros")
+        self.pg.wait_for_selector("#ag-nada")
+        self.assertEqual(self.texto("#ag-nada"), "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.")
+        self.pg.click("#app .ordem-fim")
+        self.pg.wait_for_selector(".janela .gr-linha")
+        self.assertEqual(self.pg.locator(".janela .gr-linha .sw.on").count(), 0, "todos desligados, e cada um liga ali")
         self.assertEqual(self.erros, [])
 
     def test_1_79_a_janela_do_quadro_nao_pula(self):
@@ -2806,10 +2807,13 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             self.addCleanup(p.stop)
         self.addCleanup(S.salvar_config, {"resumo": False, "resumo_semana": False, "resumo_para": [], "resumo_hora": "07:30"})
         self.abrir()
+        self.pg.set_default_timeout(30000)  # só o limite de um defeito: com o computador cheio, a resposta passa de 5 s
         self.pg.click('[data-a="mais"]')
         self.pg.click('[data-a="opcoes"]')
         self.pg.click('[data-a="aba"][data-v="opcoes"]')
         self.pg.wait_for_selector("#resumo")
+        # os cartões da aba leem as rondas e desenham a tela de novo: um toque no meio disso cai no botão que saiu
+        self.pg.wait_for_function("() => CORRERIA_TESTE.S.rondas && CORRERIA_TESTE.S.editor")
         self.assertEqual(self.pg.locator("#resumo .linha-sw b, #resumo .linha-sw .tit-l").first.inner_text().strip(), "Resumo do dia")
         self.assertEqual(self.pg.locator("#resumo .sw.on").count(), 0, "desligados de início")
         self.assertEqual(self.pg.locator("#resumo-aviso").count(), 0)
@@ -2835,9 +2839,8 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(S.ler_config()["resumo_para"], ["person.ana"])
         self.assertEqual(S.ler_config()["ronda_para"], [], "o Quem recebe do resumo não mexe no das rondas")
         self.pg.evaluate("(() => { const s = document.querySelector('#resumo-hora'); s.value = '06:30'; s.dispatchEvent(new Event('change', { bubbles: true })); })()")
-        self.pg.wait_for_function("document.querySelector('#resumo-hora').value === '06:30'")
-        self.pg.wait_for_timeout(300)
-        self.assertEqual(S.ler_config()["resumo_hora"], "06:30")
+        self.aviso("Resumo às 06:30")  # o servidor guardou
+        self.assertEqual((self.pg.input_value("#resumo-hora"), S.ler_config()["resumo_hora"]), ("06:30", "06:30"))
         self.pg.click('[data-a="resumo-testar"]')
         self.pg.wait_for_function("document.body.innerText.includes('Resumo enviado para o seu celular')")
         self.assertEqual(len(testes), 1)
@@ -2913,12 +2916,12 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(sw.get_attribute("aria-checked"), "false", "desligado de início")
         self.assertEqual(self.pg.locator("#rel-hist").count(), 0, "sem o Histórico")
         self.assertIn("historico=0", self.pg.get_attribute(".rel-tools a.btn.pri", "href"))
-        # 1.158.0: a ronda com a caixa, o título e o ícone dos outros campos, da altura dos botões; e nada dobra. 1.159.0: o
-        # período em botões, com os nomes da família e o Outro (o tests/test_outro.py)
-        alt = self.pg.evaluate("[...document.querySelectorAll('.rel-tools :is(select, .btn)')].map(e => Math.round(e.getBoundingClientRect().height))")
-        self.assertEqual(alt, [50, 50, 50], "os botões e a caixa da mesma altura")
-        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('.rel-tools .campo > label:has(> svg)')].map(l => [l.innerText, l.control.id, getComputedStyle(l.control).appearance])"),
-                         [["Ronda", "rel-ronda", "none"]])
+        # 1.158.0: os botões da mesma altura; e nada dobra. 1.159.0: o período em botões, com os nomes da família e o Outro (o
+        # tests/test_outro.py); 1.167.0: a ronda também, nenhuma caixa fechada num filtro (o tests/test_tela_167.py)
+        alt = self.pg.evaluate("[...document.querySelectorAll('.rel-tools .btn')].map(e => Math.round(e.getBoundingClientRect().height))")
+        self.assertEqual(alt, [50, 50], "os botões da mesma altura")
+        self.assertEqual(self.pg.locator(".rel-tools select").count(), 0)
+        self.assertEqual([t.strip() for t in self.pg.locator(".rel-fil .campo > .tit-l, .rel-fil .campo > b, .rel-fil .campo > label").all_inner_texts()], ["Período", "Ronda"])
         self.assertEqual(self.texto('#rel-periodo .chip[aria-checked="true"]'), "Últimos 30 dias")
         self.assertEqual(self.pg.locator(".rel-tools .dobra-campo").count(), 0)
         sw.click()
@@ -2939,7 +2942,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.assertEqual(self.texto(".rel-marca small").upper(), "DESENVOLVIMENTO DE SOFTWARES")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
         # uma ronda escolhida: o nome dela antes da contagem
-        self.pg.select_option("#rel-ronda", "casa")
+        self.pg.click('#rel-ronda [data-v="casa"]')
         self.pg.wait_for_function("() => (document.querySelector('.rel-meta') || {}).textContent?.startsWith('Ronda da casa · 2 rondas feitas')")
         # 1.111.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): ao filtrar, o relatório de antes
         # fica à vista, apagado (.lendo, aria-busy), até o novo chegar; o esqueleto, só na primeira vez
@@ -4254,6 +4257,7 @@ window.modo = (dark, bg, card) => { document.querySelector("home-assistant").has
         para baixo se eu subi"): na Conversa, o botão do teclas.js é o Ir para o fim, com a seta para baixo; aparece só
         quando a pessoa sobe, fica acima da caixa de escrever e leva à última mensagem. Nas outras telas, o de sempre."""
         self.publicar_app()  # 1.158.0: sem nenhum app, a caixa de escrever fica apagada
+        S._gravar_tela("_", [{"papel": "eu", "texto": "Quanto gastei?", "em": S.agora_iso()}])  # 1.167.0: sem mensagens, o de sempre
         self.abrir()
         btn = ".mwg-topo"
         # no celular rola a página; no computador, a lista da Conversa rola dentro dela
@@ -5899,7 +5903,7 @@ def _central_cartoes(self):
     self.assertEqual(self.texto("#ch-gemini .status"), f"Chave ••••{TC.GEMINI[-4:]} · funcionando")
     self.assertFalse(self.pg.eval_on_selector("#ch-gemini .ch-como", "d => d.open"), "com a chave, os passos na dobra fechada")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ch-gemini-modelo option", "os => os.map(o => o.textContent)"),
-                     ["Helium", "4 Neon", "4 Carbon · o mais capaz", "3.8 Flash", "3.5 Flash-Lite · o mais barato"], "1.158.0: sem o nome da IA, que está no cartão")
+                     ["O mais novo", "Helium", "4 Neon", "4 Carbon · o mais capaz", "3.8 Flash", "3.5 Flash-Lite · o mais barato"], "1.158.0: sem o nome da IA, que está no cartão")
     self.assertEqual(self.pg.input_value("#f-ch-gemini-modelo"), "gemini-helium")
     self.pg.select_option("#f-ch-gemini-modelo", "gemini-4-carbon")
     self.aviso("Modelo: Gemini 4 Carbon")
@@ -5909,7 +5913,7 @@ def _central_cartoes(self):
     self.aviso("Chave do Claude funcionando")
     self.pg.wait_for_selector("#f-ch-claude-modelo")
     self.assertEqual(self.pg.eval_on_selector_all("#f-ch-claude-modelo option", "os => os.map(o => o.textContent)"),
-                     ["Fable 5.2 · o mais capaz", "Opus 5.6", "Sonnet 5.6", "Haiku 5.5 · o mais barato"])
+                     ["O mais novo", "Fable 5.2 · o mais capaz", "Opus 5.6", "Sonnet 5.6", "Haiku 5.5 · o mais barato"])
     self.assertEqual(self.pg.input_value("#f-ch-claude-modelo"), "claude-opus-5-6")
     # as Chaves para os apps: ligada de início, os limites e quem usou
     self.pg.wait_for_selector('#central [data-a="central-ligar"][aria-checked="true"]')
@@ -6063,8 +6067,8 @@ def _campo_modelo(self):
     campo, dica = "#f-ch-gemini-modelo", "#ch-gemini .campo:has(select) .dica"
     opcoes = lambda prov: self.pg.eval_on_selector_all(f"#f-ch-{prov}-modelo option", "os => os.map(o => o.textContent)")  # noqa: E731
     self.pg.wait_for_selector(campo)
-    self.assertEqual(opcoes("gemini"), ["Xenon", "Helium", "4 Neon", "4 Carbon", "3.8 Flash", "3.5 Flash-Lite"], "com um que o app não conhece, sem a comparação")
-    self.assertEqual(opcoes("claude"), ["Fable 5.2 · o mais capaz", "Opus 5.6", "Opus 5.5", "Sonnet 5.6", "Haiku 5.5 · o mais barato"], "o escolhido de antes continua na lista")
+    self.assertEqual(opcoes("gemini"), ["O mais novo", "Xenon", "Helium", "4 Neon", "4 Carbon", "3.8 Flash", "3.5 Flash-Lite"], "com um que o app não conhece, sem a comparação")
+    self.assertEqual(opcoes("claude"), ["O mais novo", "Fable 5.2 · o mais capaz", "Opus 5.6", "Opus 5.5", "Sonnet 5.6", "Haiku 5.5 · o mais barato"], "o escolhido de antes continua na lista")
     self.assertEqual((self.pg.input_value(campo), self.pg.input_value("#f-ch-claude-modelo")), ("gemini-3.8-flash", "claude-opus-5-5"))
     self.assertEqual(self.pg.locator(dica).count(), 0)
     # escolheu: o campo espera o teste, com o escolhido à vista

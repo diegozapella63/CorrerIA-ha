@@ -92,6 +92,10 @@ class Ferramentas:
             return [(a, lidas[a["app"]]) if a["app"] in lidas else ler(a) for a in lista]
         return [ler(a) for a in lista]
 
+    def respondem(self):
+        """1.167.0 (CO-R46): {app: (o nome, respondeu)} dos apps ligados que publicam ferramentas. Quem responde com um erro está no ar."""
+        return {a["app"]: (a["nome"], not isinstance(r, A.SemResposta)) for a, r in self._lidas() if a["ferramentas"]}
+
     def todas(self):
         """[{id: "gerencia_lancar", app: {...}, nome, titulo, descricao, entrada, grava, apaga}] de todos os apps ligados."""
         out = []
