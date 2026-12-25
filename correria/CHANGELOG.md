@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.165.0
+
+- **Proteção**: o Home Assistant só deixa o app abrir as pastas dele e rodar os programas de que precisa. O Chrome
+  virtual não enxerga as pastas da casa.
+- **Toque**: no celular, ficou mais fácil acertar os botões e as linhas pequenas. A área do toque cresceu; o tamanho, não.
+- **Letras**: o coral e o laranja no tema claro e o vermelho no tema escuro ficaram mais fáceis de ler.
+- **Apps desligados**: o nome de um app desligado ficou mais fácil de ler.
+
 ## 1.164.0
 
 - **Falar pelo Gemini**: com a chave do Gemini, a **Fala para texto** (Configurações › Integrações › Falar) tem mais uma

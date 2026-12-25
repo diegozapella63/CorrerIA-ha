@@ -492,3 +492,7 @@ O campo de busca fica no alto das **Rondas**, da escolha da ronda (pelo nome da 
 No editor de uma ronda e no de um quadro, se você mudou algo e toca no X, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**: **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta continua editando; o Voltar de novo fecha sem salvar.
 
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
+
+## Segurança
+
+O Home Assistant só deixa o CorrerIA abrir as pastas dele (`/data`, `share/correria` e `media/correria`), a Memória da IA (`share/familia`), o certificado em `ssl`, só para ler, e o que os outros apps deixam em `share` para ele. O Chrome virtual só abre o perfil dele: não enxerga as pastas da casa.

@@ -1,0 +1,77 @@
+# A proteção do CorrerIA no Home Assistant (AppArmor): as pastas, os programas e a rede que o app pode usar. O resto é barrado.
+# O Home Assistant carrega este arquivo sozinho, ao instalar e ao atualizar, e troca o nome do perfil pelo do app.
+# Antes de cada versão, a ação Publicar liga o app com este perfil (.github/ligar.sh) e reprova se ele barrar alguma coisa.
+# Pasta, programa ou conexão nova no código entra aqui também.
+#include <tunables/global>
+
+profile correria flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # a rede, sem pacotes crus
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+  network netlink raw,
+  unix,
+
+  signal,
+  capability chown,
+  capability dac_override,
+  capability dac_read_search,
+  capability fowner,
+  capability fsetid,
+
+  # só o Python roda: nenhum outro programa, nem um terminal
+  /{,usr/}sbin/docker-init rix,
+  /usr/{,local/}bin/python3* rix,
+
+  # o Chrome virtual da Tela cheia
+  /etc/neko/supervisord/google-chrome.conf rw,
+  /usr/bin/{supervisord,vainfo,chown,add-render-group.sh} cx -> chrome,
+
+  # para achar a placa de vídeo, que o Chrome virtual usa na imagem
+  /dev/ r,
+  /dev/dri/{,**} r,
+
+  # a imagem do app, só para ler
+  / r,
+  /{app,bin,etc,lib,lib64,opt,run,sbin,usr,var}/{,**} r,
+  /{lib,usr/lib,usr/local/lib}/** mr,
+  @{PROC}/{,**} r,
+  /sys/{,**} r,
+  /dev/{null,zero,full,tty} rw,
+  /dev/{random,urandom} r,
+  /dev/pts/{,**} rw,
+
+  # os dados do app e, nas pastas da casa, só o que é dele, a memória da IA, a
+  # ligação de cada app e os envios ao Gemini Notebook; os certificados, só para ler
+  /data/{,**} rwkl,
+  /tmp/{,**} rwk,
+  /share/ r,
+  /share/correria/{,**} rwkl,
+  /share/familia/{,**} rwk,
+  /share/*/ r,
+  /share/*/{correria,integracao}.json r,
+  /share/*/notebook/{,**} rwk,
+  /media/ r,
+  /media/correria/{,**} rwk,
+  /ssl/{,**} r,
+
+  # O Chrome virtual abre sites de fora: ele não vê as pastas da casa nem os dados do CorrerIA, só o perfil do navegador.
+  profile chrome flags=(attach_disconnected,mediate_deleted) {
+    #include <abstractions/base>
+
+    network,
+    unix,
+    signal,
+    ptrace,
+    capability,
+
+    /{,app/,data/} r,
+    /{bin,etc,home,lib,lib64,opt,root,run,sbin,tmp,usr,var}/{,**} mrwlkix,
+    /{dev,sys}/{,**} mrwlk,
+    @{PROC}/{,**} mrwlk,
+    /data/chrome/{,**} mrwlk,
+  }
+}

@@ -302,7 +302,7 @@
     if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
   }
   // a paleta da família: as 12 cores, nesta ordem e com estes nomes, em todos os apps (a do CronologIA)
-  const PALETA = [['vermelho', 'Vermelho', '#FF5A4F', '#C42A1F'], ['coral', 'Coral', '#FF8A65', '#C2410C'], ['laranja', 'Laranja', '#FFA23E', '#B45309'],
+  const PALETA = [['vermelho', 'Vermelho', '#FF5A4F', '#C42A1F'], ['coral', 'Coral', '#FF8A65', '#B23909'], ['laranja', 'Laranja', '#FFA23E', '#A34A07'],
     ['ouro', 'Ouro', '#F2C14E', '#8A6100'], ['verde', 'Verde', '#8BD45F', '#3F7A17'], ['menta', 'Menta', '#4ED3A6', '#0E7A57'],
     ['turquesa', 'Turquesa', '#3CCBDA', '#0B7285'], ['azul', 'Azul', '#62B5FF', '#0B67A8'], ['indigo', 'Índigo', '#8F9BFF', '#3D4BC2'],
     ['lilas', 'Lilás', '#B99BFF', '#6D3FD6'], ['rosa', 'Rosa', '#FF77A9', '#BE185D'], ['grafite', 'Grafite', '#B5B9C2', '#4E5560']]
@@ -322,6 +322,7 @@
     const c = PALETA.find(x => x.id === corAtual()), r = document.documentElement.style;
     r.setProperty('--accent', c.fill);
     r.setProperty('--accent-ink', c.ink);
+    r.setProperty('--accent-claro', c.id === 'vermelho' ? '#FF7268' : c.fill); // a letra no tema escuro: a do vermelho, mais clara, se lê sobre o fundo clarinho dele
     if (S.e && S.e.aparencia) guardar('correria-cor', JSON.stringify(S.e.aparencia));
   }
   aplicarTema();

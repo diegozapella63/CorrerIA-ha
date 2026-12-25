@@ -20,7 +20,7 @@
   --line-2: color-mix(in srgb, var(--card) 81%, var(--text));
   --text: #eef2f6; --text-2: #b6bfcb; --muted: #8a94a2;
   --terc: #F5B14C; --danger: #FF7A6B; --on-danger: #1a0806; --good: #4CD3A5; --chuva: #4a9fe0;
-  --accent-text: var(--accent);
+  --accent-text: var(--accent-claro, var(--accent));
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   --bolha: #1f2c25;
 }
@@ -214,7 +214,9 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .app-l small.le { color: var(--text-2); margin-top: 2px; }
 .app-l small.le.erro { color: var(--danger); }
 /* 1.15.0: um app da família com a integração desligada: apagado, depois dos ligados */
-.app-l.off .rot-ic, .app-l.off b { opacity: .55; }
+.app-l.off .rot-ic { opacity: .55; }
+.app-l.off b, .app-l.off b span { color: var(--muted); }  /* 1.165.0: era a cor do app pela metade, com 2,6 de contraste */
+.app-l.off .app-st { color: var(--text-2); }
 /* 1.50.0: Ligado (verde) ou Desligado ao lado do nome; a linha fina entre os apps; os desligados embaixo de Desligados (n) */
 .app-l + .app-l { border-top: 1px solid var(--line); }
 .app-n { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1192,6 +1194,7 @@ ul.tp-dias > li:first-child { background: color-mix(in srgb, var(--accent) 12%, 
 ul.tp-dias > li.chove .tp-dic { color: var(--chuva); }
 .tp-mx { font-weight: 700; }
 .tp-mn { color: var(--muted); font-size: 14px; }
+ul.tp-dias > li.chove .tp-mn { color: var(--text-2); }  /* 1.165.0: sobre o azul da chuva, 4,5 ou mais */
 .tp-ch { display: inline-flex; align-items: center; gap: 1px; font-size: 12.5px; min-height: 16px; }
 .tp-ch .ic { width: 12px; height: 12px; }
 
@@ -1994,4 +1997,15 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
 @media (min-width: 1000px) {
   .comeco-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .comeco-acts:not(.sc-linha) > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}
+
+/* 40 px para o dedo (o tests/regua.py confere): a área do toque cresce em volta do que é pequeno, sem mudar o desenho */
+@media (max-width: 999.98px), (pointer: coarse) {
+  :where(.dobrar-tudo, .sw, .btn.fino, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary) { position: relative; }
+  :where(.dobrar-tudo, .sw, .btn.fino, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
+  :where(.card > .rot[role="button"]) { position: relative; z-index: 0; } /* têm botões dentro: a área fica atrás deles */
+  :where(.card > .rot[role="button"])::before { content: ""; position: absolute; inset: -1px 0; z-index: -1; }
+  /* o nome do app no alto: a linha mais alta conta para o toque, e a margem devolve o lugar dele */
+  .cab:not(:has(.bt-icone:nth-child(3))) .eyebrow { max-height: 42px; padding-block: 8px; margin-block: -8px; }
+  .eyebrow .brand.ir-inicio { max-height: 41px; line-height: 41px; margin-block: -9px -8px; }
 }

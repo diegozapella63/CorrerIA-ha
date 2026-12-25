@@ -324,8 +324,9 @@ class Tela(unittest.TestCase):
         self.assertEqual([x[:2] for x in linhas], [["GerencIA", False], ["CronologIA", True], ["EconomIA", True], ["InventarIA", True], ["MemorIA", True], ["OdisseIA", True], ["ResolvIA", True]])
         self.assertEqual((linhas[0][2], {x[2] for x in linhas[1:]}), ("Ligado", {"Desligado"}))
         self.assertEqual(self.texto("#apps .apps-off-t"), "Desligados (6)\nLigue no app: Mais › Configurações › Integrações › CorrerIA.")
-        op = self.pg.evaluate("[...document.querySelectorAll('#apps .app-l')].map(l => getComputedStyle(l.querySelector('b')).opacity)")
-        self.assertEqual((op[0], set(op[1:])), ("1", {"0.55"}), "os desligados, apagados")
+        ver = self.pg.evaluate("[...document.querySelectorAll('#apps .app-l')].map(l => [getComputedStyle(l.querySelector('.rot-ic')).opacity, getComputedStyle(l.querySelector('b')).color])")
+        self.assertEqual((ver[0][0], {x[0] for x in ver[1:]}), ("1", {"0.55"}), "os desligados, com o ícone apagado")
+        self.assertEqual(len({x[1] for x in ver[1:]} - {ver[0][1]}), 1, "1.165.0: e o nome em cinza, que dá para ler")
         self.assertEqual(self.pg.locator("#apps .status").count(), 0, "0.15.0: o áudio é do WhatsApp, fica na aba dele")
         self.assertEqual(self.pg.locator(".sync").count(), 0, "o estado do WhatsApp só na aba dele")
 
