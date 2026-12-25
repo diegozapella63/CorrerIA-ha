@@ -114,7 +114,7 @@ Abra `http://localhost:8099` (Ana e Beto aparecem como pessoas de exemplo). A po
 3. Subir a versão num lugar só: `correria/config.yaml` (`version:`). O servidor lê de lá (`VERSAO`, pelo `ler_versao`; na imagem, o Dockerfile copia o config.yaml para /app) e a tela recebe pelo `/api/estado`; o `tests/test_versao.py` confere, e também a seção do CHANGELOG. Correção = patch (0.1.0 → 0.1.1); novidade = minor (0.1.x → 0.2.0).
 4. `correria/CHANGELOG.md`: nova seção no topo, em português, do ponto de vista de quem usa.
 5. `correria/DOCS.md` quando muda o comportamento ou aparece algo novo.
-6. Commit em `main` com mensagem em português ("CorrerIA 0.2.0: ..."), `git pull --rebase` e push. O GitHub roda todos os testes a cada push (aba Actions).
+6. Commit em `main` com mensagem em português ("CorrerIA 0.2.0: ..."), `git pull --rebase` e push no ramo `pronto` (`git push origin HEAD:pronto`): o `main` anda sozinho quando a imagem do app está guardada (`PADROES.md`, **Toda mudança**). O GitHub roda todos os testes a cada push (aba Actions).
 
 ## Arquivos iguais em todos os apps
 

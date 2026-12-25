@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.163.0
+
+- **Instalar e atualizar**: o app chega montado, e o seu Home Assistant só baixa. Atualizar fica mais rápido, e a
+  versão nova só aparece quando já dá para instalar.
+
 ## 1.162.0
 
 - **Vamos começar**: sem nenhuma IA ou sem nenhum app ligado, a Conversa mostra um cartão só, igual nos 8 apps, com o passo que falta.
