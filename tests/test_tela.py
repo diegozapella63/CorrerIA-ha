@@ -601,7 +601,7 @@ class Tela(unittest.TestCase):
         self.opcoes("mcp")
         self.assertEqual(self.texto("#mcp h2"), "Conector MCP")
         self.assertNotRegex(self.texto("#mcp"), "Claude|Gemini|ChatGPT", "termos genéricos, sem marcas")
-        self.assertIn("As IAs conectadas leem e mudam os apps, com a sua aprovação.", self.texto("#mcp"))
+        self.assertIn("As IAs que você aprovar leem os apps e, se você deixar, mudam.", self.texto("#mcp"))
         self.assertEqual(self.pg.locator("#f-mcp").count(), 0)
         self.pg.click('[data-a="mcp"]')
         self.aviso("Conector ligado")
@@ -1725,8 +1725,8 @@ class Tela(unittest.TestCase):
         self.pg.click(f'.qd-lista[data-qd="{rede}"] [data-a="qd-editar"]')
         self.pg.wait_for_selector("#qd-editor")
         self.assertEqual(self.pg.input_value("#qd-nome"), "Rede")
-        self.pg.click('#qd-editor [data-a="dados-pedir"]')
-        self.pg.click('#qd-editor [data-a="qd-apagar"]')
+        self.pg.click('#qd-acoes [data-a="dados-pedir"]')
+        self.pg.click('#qd-acoes [data-a="qd-apagar"]')
         self.aviso("Quadro apagado")
         # as prontas de sempre, os fixos da CronologIA (1.76.0) e as Luzes acesas, posta acima: a Rede saiu
         FICAM = ["agora", "aseguir", "comodos", "depois", "energia", "folha", "luzes", "placar", "tarefasdia", "tempo"]
@@ -2934,7 +2934,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         # no fim, a marca da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code, desenvolvimento de softwares)
         marca = self.pg.locator("#app > .rel-marca")
         self.assertEqual(marca.count(), 1)
-        self.assertEqual(self.pg.evaluate("document.querySelector('#app').lastElementChild.className"), "rel-marca", "por último")
+        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#app > *')].slice(-2).map(e => e.className)"), ["rel-marca", "ordem-fim"], "a marca e, 1.166.0, a Ordem dos cartões")
         self.assertEqual(self.texto(".rel-marca .sb-wm"), "CorrerIA Code")
         self.assertEqual(self.texto(".rel-marca small").upper(), "DESENVOLVIMENTO DE SOFTWARES")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
@@ -2957,7 +2957,7 @@ parent.postMessage({painel: 'pronto'}, location.origin);
             r.continue_()
         self.pg.unroute(rota)
         self.pg.wait_for_function("() => !document.querySelector('#app > .lendo') && document.querySelector('#rel-resumo')")
-        self.assertEqual(self.pg.evaluate("document.querySelector('#app').lastElementChild.className"), "rel-marca")
+        self.assertEqual(self.pg.evaluate("document.querySelector('#app').lastElementChild.className"), "ordem-fim")
 
     def test_rondas_historico_e_aviso(self):
         """1.20.0: Mais › Rondas: o aviso de cômodo sem ronda (uma chave e o prazo: 15, 30, 45 ou Outro) e as últimas
@@ -3033,10 +3033,9 @@ parent.postMessage({painel: 'pronto'}, location.origin);
         self.pg.fill("#ronda-outro-casa", "20")
         self.pg.click('#ronda-casa [data-a="ronda-outro"]')
         self.pg.wait_for_function("document.querySelector('#ronda-outro-casa') && document.querySelector('#ronda-outro-casa').value === '20'")
-        for _ in range(50):  # o campo já diz 20 antes de o servidor guardar: espera o guardado
-            if S.ler_config()["ronda_dias"] == 20:
-                break
-            self.pg.wait_for_timeout(100)
+        # o campo já diz 20 antes de o servidor guardar: espera o aviso, que é a tela já com o guardado (1.166.0: só o arquivo não
+        # bastava: com o computador cheio, a chave ainda guardava o prazo de antes, o 45)
+        self.aviso("Aviso depois de 20 dias sem ronda")
         self.assertEqual(S.ler_config()["ronda_dias"], 20)
         self.assertEqual(self.pg.locator('#ronda-casa .chip[aria-checked="true"]').all_inner_texts(), ["Outro"], "um prazo fora dos prontos é o Outro")
         self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
@@ -3597,11 +3596,13 @@ parent.postMessage({painel: 'pronto'}, location.origin);
                          "0.7.2: o chat com qualquer app, não só o WhatsApp")
         self.assertEqual(self.pg.get_attribute(".sb-app.aqui", "href"), "https://github.com/diegozapella63/CorrerIA-ha")
         self.assertEqual(self.pg.get_attribute(".sb-github", "target"), "_blank")
-        # 1.160.4: os cartões do Sobre fecham pelo título, com a seta e o Fechar tudo no alto
-        self.assertEqual((self.pg.locator("#app .card > .rot[aria-expanded=true]").count(), self.texto("#app .dobrar-tudo")), (2, "Fechar tudo"))
-        self.pg.click("#app .card > .rot >> nth=0")
+        # 1.160.4: os cartões do Sobre fecham pelo título, com a seta e o Fechar tudo no alto. 1.166.0: são três, com as Novidades da versão
+        self.pg.wait_for_selector("#novidades")
+        self.assertEqual((self.pg.locator("#app .card > .rot[aria-expanded=true]").count(), self.texto("#app .dobrar-tudo")), (3, "Fechar tudo"))
+        titulo = "#app .card:has(.sb-txt) > .rot"
+        self.pg.click(titulo)
         self.assertFalse(self.pg.locator(".sb-txt").is_visible())
-        self.pg.click("#app .card > .rot >> nth=0")
+        self.pg.click(titulo)
         self.assertTrue(self.pg.locator(".sb-txt").is_visible())
         self.pg.go_back()
         self.pg.wait_for_selector(".mais-menu")

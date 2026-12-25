@@ -219,7 +219,9 @@ def importar_servidor(**env):
     os.environ.setdefault("CORRERIA_ALBUM_SEG", "0")  # 1.99.0: sem esperar o álbum do WhatsApp (o teste dele liga)
     os.environ.pop("SUPERVISOR_TOKEN", None)
     os.environ.update(env)
-    return importlib.import_module("server")
+    s = importlib.import_module("server")
+    s.ESPACO_DE_VERDADE, s.espaco_livre = s.espaco_livre, lambda: 10 ** 12  # 1.166.0: nenhum teste depende do disco deste computador
+    return s
 
 
 FERRAMENTAS_FALSAS = [

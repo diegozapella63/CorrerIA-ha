@@ -353,8 +353,9 @@ class Autorizacao:
             return [{"id": p["id"], "nome": p["nome"], "host": p["host"], "codigo": p["codigo"], "em": _iso(p["criado"])}
                     for p in sorted(self.pedidos.values(), key=lambda x: x["criado"]) if p["estado"] == "esperando" and t - p["criado"] <= PEDIDO_VALE]
 
-    def decidir(self, pid, aprovar, pessoa):
-        """Aprovar (ou recusar) no painel. A página do pedido vê na próxima consulta e volta para a IA."""
+    def decidir(self, pid, aprovar, pessoa, so_ver=False):
+        """Aprovar (ou recusar) no painel. A página do pedido vê na próxima consulta e volta para a IA. so_ver (1.166.0, CO-R41):
+        a conexão lê e não muda nada (o mcp.py confere)."""
         with self.trava:
             p = self.pedidos.get(str(pid or ""))
             if not p or p["estado"] != "esperando" or self.agora() - p["criado"] > PEDIDO_VALE:
@@ -362,12 +363,12 @@ class Autorizacao:
             if aprovar:
                 code = secrets.token_urlsafe(32)
                 self.codigos[_hash(code)] = {"cliente": p["cliente"], "nome": p["nome"], "redirect_uri": p["redirect_uri"], "desafio": p["desafio"],
-                                             "pessoa": pessoa or {}, "expira": self.agora() + CODIGO_VALE}
+                                             "pessoa": pessoa or {}, "so_ver": so_ver is True, "expira": self.agora() + CODIGO_VALE}
                 p.update(estado="aprovado", ir=_com_params(p["redirect_uri"], code=code, state=p["state"] or None))
             else:
                 p.update(estado="recusado", ir=_com_params(p["redirect_uri"], error="access_denied", error_description="Recusado no CorrerIA.",
                                                           state=p["state"] or None))
-        self.log("Conector MCP:", p["nome"], "aprovado" if aprovar else "recusado", f"por {(pessoa or {}).get('nome') or 'alguém'}")
+        self.log("Conector MCP:", p["nome"], "aprovado" if aprovar else "recusado", f"por {(pessoa or {}).get('nome') or 'alguém'}" + (", só ver" if aprovar and so_ver else ""))
         return p
 
     def situacao(self, pid):
@@ -417,6 +418,8 @@ class Autorizacao:
                 self._autenticado(d, c["cliente"], segredo)
                 agora = self.agora()
                 con = {"cliente": c["cliente"], "nome": c["nome"], "pessoa": c["pessoa"], "criado": int(agora), "usado": int(agora)}
+                if c.get("so_ver"):  # sem ele, a conexão é de Ver e mudar (as de antes da 1.166.0 também)
+                    con["so_ver"] = True
                 conid = "x-" + secrets.token_hex(6)
                 d["conexoes"][conid] = con
                 if len(d["conexoes"]) > MAX_CONEXOES:
@@ -479,8 +482,23 @@ class Autorizacao:
         vivas = [(k, c, c.get("pessoa") or {}) for k, c in d["conexoes"].items() if c.get("renovar_expira", 0) >= self.agora()]
         saiu = {pid: self.saiu(p) for pid, p in {p.get("id"): p for _k, _c, p in vivas}.items()}  # uma pergunta por pessoa
         lista = [{"id": k, "nome": c.get("nome", ""), "pessoa": p.get("nome", ""), "criado": _iso(c.get("criado")),
-                  "usado": _iso(c.get("usado")), **({"saiu": True} if saiu[p.get("id")] else {})} for k, c, p in vivas]
+                  "usado": _iso(c.get("usado")), **({"so_ver": True} if c.get("so_ver") is True else {}), **({"saiu": True} if saiu[p.get("id")] else {})} for k, c, p in vivas]
         return sorted(lista, key=lambda c: c["usado"] or "", reverse=True)
+
+    def escolher(self, conid, so_ver):
+        """1.166.0 (CO-R41): Só ver ou Ver e mudar numa conexão que já existe; vale na chamada seguinte dela."""
+        with self.trava:
+            d = self._ler()
+            c = d["conexoes"].get(str(conid or ""))
+            if not c:
+                raise LookupError("Essa conexão não existe mais.")
+            if (c.get("so_ver") is True) != (so_ver is True):
+                c.pop("so_ver", None)
+                if so_ver is True:
+                    c["so_ver"] = True
+                self._salvar(d)
+        self.log("Conector MCP:", c.get("nome"), "em", "Só ver" if so_ver is True else "Ver e mudar")
+        return c
 
     def desconectar(self, conid):
         with self.trava:
@@ -493,13 +511,17 @@ class Autorizacao:
         return c
 
     def esquecer_tudo(self):
-        """Desliga: as conexões e os pedidos saem (para voltar, conecta de novo)."""
+        """O Desconectar todas (1.166.0, CO-R42): as conexões, os pedidos e os códigos aprovados que ninguém trocou saem; para
+        voltar, cada IA conecta de novo. Devolve quantas eram."""
         with self.trava:
             d = self._ler()
+            n = len(d["conexoes"])
             d["conexoes"] = {}
             self._salvar(d)
             self.pedidos.clear()
             self.codigos.clear()
+        self.log("Conector MCP: todas as IAs desconectadas", f"({n})")
+        return n
 
 
 def pagina(titulo, corpo, script=""):

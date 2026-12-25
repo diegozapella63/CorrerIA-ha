@@ -28,7 +28,7 @@
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
   --text: #121820; --text-2: #3d4754; --muted: #5f6977;
-  --terc: #a85f00; --danger: #c63d2f; --on-danger: #fff; --good: #0f8a5f; --chuva: #1d6aa8;
+  --terc: #8a4c00; --danger: #c63d2f; --on-danger: #fff; --good: #0f8a5f; --chuva: #1d6aa8;
   --accent-text: var(--accent-ink, color-mix(in srgb, var(--accent) 50%, #000));
   --bolha: #e3f3e6;
 }
@@ -237,16 +237,21 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .pedido-t { margin-bottom: 12px; }
 .pedido-t b { display: block; font-weight: 600; }
 .pedido-t span { color: var(--text-2); font-size: 14px; }
+/* 1.166.0: a explicação de cada escolha embaixo do botão dela, na coluna dele */
+.mcp-pode > .dica { margin: 0; color: var(--text-2); line-height: 1.35; }
+.pedido > .mcp-pode { gap: 8px 10px; margin: 0 0 14px; }  /* na linha do Recusar e do Aprovar */
 .pedido .cod { display: inline; font: 700 18px/1 var(--font-d); letter-spacing: .08em; color: var(--accent-text); }
-.conexao { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.conexao:first-of-type { border-top: 0; }
+.conexao { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.lbl + .conexao { padding-top: 4px; border-top: 0; }
 .conexao .av { background: var(--accent-soft); color: var(--accent-text); }
+.conexao > .mcp-pode { flex: 1 0 100%; margin: 0; }
+.conexao + .dados-acoes, .conexao + .dados-conf { margin-top: 6px; }
 .conexao-t { flex: 1; min-width: 0; }
 .conexao-t b { display: block; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
 .conexao-t span { display: block; color: var(--muted); font-size: 13px; }
 .conexao-t .saiu { color: var(--danger); }
 /* 1.158.0: no celular, o Desconectar na linha de baixo: ao lado, o nome da IA e o último uso sumiam */
-@media (max-width: 480px) { .conexao { flex-wrap: wrap; } .conexao > .btn { width: 100%; } }
+@media (max-width: 480px) { .conexao > .btn { order: 1; width: 100%; } .conexao + .dados-conf > .dados-acoes.dois { grid-template-columns: 1fr; } }
 .aviso-topo { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 18px; padding: 11px 13px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--terc) 32%, transparent); background: color-mix(in srgb, var(--terc) 12%, var(--card)); color: var(--terc); font: 650 14px/1.35 var(--font); text-align: left; }
 .aviso-topo span { flex: 1; min-width: 0; }
@@ -308,6 +313,12 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .sb-oque { margin: 0; color: var(--muted); font: 600 13px/1.4 var(--font); letter-spacing: .14em; text-transform: uppercase; }
 .sb-lema { margin: 14px 0 0; font-size: 16px; font-style: italic; }
 .sb-txt { margin: 0; font-size: 15.5px; line-height: 1.55; }
+/* 1.166.0: o Novidades da versão: «Versão X» como o título de um campo e uma linha por item, com o marcador na cor do app */
+.nov-v { margin: 0 0 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); }
+.nov-l { display: grid; gap: 8px; margin: 0; padding: 0 0 0 20px; font-size: 15px; line-height: 1.55; }
+.nov-l li::marker { color: var(--accent-text); }
+.nov-l + .nov-v { margin-top: 18px; }
+.nov-antes { margin-top: 12px; }
 .sb-apps { list-style: none; margin: 0; padding: 0; }
 .sb-app { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
 .sb-apps > li:first-child > .sb-app { border-top: 0; }
@@ -354,7 +365,7 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .btn.rd-pronta span { min-width: 0; overflow-wrap: anywhere; }
 .btn.rd-pronta small, .ch-ed-dobra small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
 .btn.rd-pronta:disabled { opacity: .5; }
-.rd-fim { margin-top: 10px; }
+.jn-pe > .rd-erro { margin-top: 0; }
 .rd-av { margin: 16px 0 0; }
 /* 1.29.0: Configurações › Dados: os botões na largura do cartão (dois lado a lado dividem a linha; no computador, 280 px),
    a lista dos backups e das versões e a confirmação no lugar do botão */
@@ -369,6 +380,8 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 @media (min-width: 1000px) { .dados-acoes { grid-template-columns: 280px; justify-content: end; } .dados-acoes.dois { grid-template-columns: 280px 280px; } }
 /* 1.158.0: «Os dados não abriram» na coluna da Conversa ao lado da Tela cheia: os dois botões dividem a linha dela */
 body.cheia #dados-aviso .dados-acoes.dois { grid-template-columns: 1fr 1fr; justify-content: stretch; }
+.dados-acoes + .linha-sw { margin-top: 18px; }
+#backup .status { margin: 18px 0; }  /* 1.166.0: o backup sozinho parado, sem espaço */
 /* 1.118.0: o Adicionar e abrir outro e o Adicionar, do mesmo tamanho, na largura da janela; o nome longo quebra a linha */
 .dados-acoes.outro-pe, .janela .dados-acoes.outro-pe { grid-template-columns: 1fr 1fr; }
 /* 1.159.0: o nome em duas linhas justas, nos 50 px dos outros botões (eram 62), como no ResolvIA */
@@ -504,6 +517,13 @@ ul.zips .dados-conf { flex-basis: 100%; }
 #toast .toast-a { display: inline-flex; align-items: center; gap: 6px; flex: none; color: color-mix(in srgb, var(--accent) 58%, #000); font: inherit; font-weight: 700; padding: 6px 2px; min-height: 40px; }
 :root[data-theme="light"] #toast .toast-a { color: var(--accent); }
 body[data-tela="conversa"] #toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+/* 1.166.0: com uma janela aberta, embaixo ficam os botões dela: o aviso vai para o alto. No computador, com altura para isso,
+   fica embaixo da janela (que vai até 86% da tela), sem encostar nos botões */
+body.com-janela #toast { top: calc(16px + env(safe-area-inset-top, 0px)); bottom: auto; }
+@media (min-width: 1000px) and (min-height: 620px) {
+  body.com-janela #toast { top: auto; bottom: 12px; }
+  body.com-janela #toast.com-acao { padding-block: 5px; }
+}
 .boot { color: var(--muted); padding: 40px 0; text-align: center; }
 .boot .dados-acoes { justify-content: center; }  /* 1.158.0: o Tentar de novo da abertura, no meio */
 
@@ -674,7 +694,8 @@ select.inp { appearance: none; -webkit-appearance: none; padding-right: 42px; co
 /* 0.16.3 (padrão da família): o que depende de uma chave fica num quadro recuado logo abaixo dela (no Conector MCP: os
    pedidos, os endereços, os conectados e as Últimas mudanças) */
 .sub-op { padding: 0 0 4px 26px; }
-.sub-box { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+/* 1.166.0: aqui o fundo já não é o do cartão: com a cor do app mais clara, a letra dela (o código do pedido) se lê nas 11 cores */
+.sub-box { --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent); padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
 .sub-box > :first-child { margin-top: 0; }
 .sub-box > :last-child { margin-bottom: 0; }
 .sub-op + .campo { margin-top: 18px; }  /* 1.158.0: o campo depois de um quadro recuado, com o respiro dos outros */
@@ -952,9 +973,6 @@ ul.ronda-hist li:last-child { border-bottom: 0; }
 .rd-q-diz { display: block; margin-top: 6px; }
 .rd-q-diz:empty { display: none; }
 
-/* 1.33.0: o Salvar e o Cancelar do editor de rondas no fim da tela, fora de cartão (um cartão fecha, e eles não podem sumir) */
-.rd-acoes { margin: 18px 0 8px; }
-
 /* 1.36.0: o cartão Rondas em Configurações › Opções: as Últimas rondas no tamanho das Últimas chamadas do Uso da IA */
 #rondas .rd-av { margin: 0 0 16px; }
 #ronda-aviso { margin-top: 14px; }
@@ -1136,7 +1154,7 @@ ul.pl-rank .pl-pts { min-width: 40px; text-align: right; font: 700 22px/1 var(--
   .cfg-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
   .cfg-grade > .card { margin: 0; }
   .cfg-grade > .card.fechada { align-self: start; }
-  .cfg-grade.mos-um > * { grid-column: 1 / -1; }
+  .cfg-grade.mos-um > *, .ag-grade.mos-um > * { grid-column: 1 / -1; }  /* 1.166.0: também um gráfico sozinho entre dois cartões do Relatório */
   /* 1.156.0 (o dono: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas"): o Uso da IA na
      largura toda; dentro, o histórico à esquerda e os Últimos pedidos à direita, com o vão de 18 px das colunas */
   .cfg-grade > #uso { grid-column: 1 / -1; }
@@ -1204,6 +1222,24 @@ body.com-janela { overflow: hidden; }
 .janela { width: 100%; max-width: 640px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; background: var(--bg);
   border-radius: 22px 22px 0 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); }
 .janela > .card:last-child { margin-bottom: 0; }
+/* 1.166.0 (o dono, com o do MemorIA: "Levar aos 7"; o PADROES.md, «O Salvar sempre à vista»): os botões da janela ficam presos no
+   fim dela, com o fundo dela, e o que rola passa por trás. Os 20 px de baixo da janela vão para dentro do pé: o grudado conta a
+   partir deles */
+.janela:has(> .jn-pe) { scroll-padding: 72px 0 96px; }
+.janela > .jn-pe { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom, 0px)); z-index: 5; margin: 18px -16px calc(-20px - env(safe-area-inset-bottom, 0px));
+  padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--bg);
+  /* o respiro em cima dos botões é uma sombra: o vão até o último campo continua o de sempre (18 px) */
+  --pe-alto: -12px; box-shadow: 0 var(--pe-alto) 0 var(--bg), 0 calc(var(--pe-alto) - 1px) 0 transparent; }
+/* a linha em cima do pé só enquanto há mais coisa para baixo (onde o navegador sabe contar a rolagem) */
+@supports (animation-timeline: scroll()) {
+  .janela > .jn-pe { animation: pe-linha linear both; animation-timeline: scroll(nearest block); }
+  @keyframes pe-linha {
+    0%, 97% { box-shadow: 0 var(--pe-alto) 0 var(--bg), 0 calc(var(--pe-alto) - 1px) 0 var(--line); }
+    100% { box-shadow: 0 var(--pe-alto) 0 var(--bg), 0 calc(var(--pe-alto) - 1px) 0 transparent; }
+  }
+}
+/* com o teclado aberto numa tela baixa, o pé rola com o resto e deixa o lugar para o que se escreve */
+@media (max-height: 420px) { .janela > .jn-pe { position: static; } .janela:has(> .jn-pe) { scroll-padding-bottom: 0; } }
 /* 1.158.0: o alto das janelas igual ao dos outros apps: o título em 22 px, o quadrado do ícone com 32 px, a linha embaixo e
    sempre à vista ao rolar (o X e o Abrir tudo subiam com o conteúdo) */
 .jn-cab { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; margin: 0 -16px 16px; padding: 14px 12px 12px 16px;
@@ -1979,7 +2015,7 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
 .gr-nome b { display: block; font-size: 16px; font-weight: 600; }
 .gr-nome small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
 .gr-linha.off .gr-nome b { color: var(--muted); }
-.gr-voltar { width: 100%; margin-top: 14px; justify-content: center; }
+.gr-voltar { width: 100%; justify-content: center; }
 /* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
 .uso-onde { margin: 10px 0 0; }
 .uso-onde .uso-nota:first-of-type { margin-top: 4px; }

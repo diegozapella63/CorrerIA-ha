@@ -119,6 +119,9 @@
     trofeu: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
     colunas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>',
     calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+    // 1.166.0: o Criar backup sozinho (Dados) e o Novidades da versão (o Sobre)
+    'calendar-clock': '<path d="M16 14v2.2l1.6 1"/><path d="M16 2v3"/><path d="M21 7.338V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h2.338"/><path d="M3 9h5.859"/><path d="M8 2v3"/><circle cx="16" cy="16" r="6"/>',
+    megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
     toggle: '<rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="3"/>',
     unlink: '<path d="m18.8 13.4 1.8-1.8a5 5 0 0 0-7.1-7.1l-1.8 1.8M5.2 10.6l-1.8 1.8a5 5 0 0 0 7.1 7.1l1.8-1.8M8 2v3M2 8h3M16 22v-3M22 16h-3"/>',
@@ -719,20 +722,31 @@
   }
 
   // o conector MCP (para qualquer IA que aceite um, sem nome de marca na tela): o endereço, os pedidos esperando aprovação e quem está conectado
+  /* 1.166.0 (CO-R41): o que cada IA conectada pode fazer, escolhido no pedido e trocado nos Conectados. Em Só ver, as
+     ferramentas que gravam ou agem na casa nem aparecem para ela, e o servidor recusa a que ela chamar direto (o mcp.py) */
+  const MCP_PODE = [['', 'Ver e mudar', 'nova', 'Lê os apps e faz o que você pedir.'], ['ver', 'Só ver', 'eye', 'Só lê os apps. Não muda nada.']];
+  const mcpPode = (toque, id, nome, soVer, diz) => `<div class="chips-tempo mcp-pode" role="radiogroup" aria-label="O que ${esc(nome)} pode fazer">
+        ${MCP_PODE.map(([v, txt, i]) => { const on = !!v === !!soVer; return `<button type="button" role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="${toque}" data-v="${esc(id)}" data-pode="${v}"${diz ? ` aria-describedby="mcp-diz-${v || 'mudar'}-${esc(id)}"` : ''}>${ic(i, 'ic-s')}${txt}</button>`; }).join('')}
+        ${diz ? MCP_PODE.map(([v, , , frase]) => `<span class="dica" id="mcp-diz-${v || 'mudar'}-${esc(id)}">${frase}</span>`).join('') : ''}</div>`;
   function cardMcp(e) {
     const m = e.mcp || {};
-    const sw = `<div class="linha-sw"><div>${tituloLinha('plug', 'Ligar o conector')}<span>As IAs conectadas leem e mudam os apps, com a sua aprovação.</span></div>
+    const sw = `<div class="linha-sw"><div>${tituloLinha('plug', 'Ligar o conector')}<span>As IAs que você aprovar leem os apps e, se você deixar, mudam.</span></div>
         <button class="sw${m.ligado ? ' on' : ''}" data-a="mcp" role="switch" aria-checked="${!!m.ligado}" aria-label="Ligar o conector"></button></div>`;
     // 1.108.0: o lead diz para que serve (antes: «Os apps dentro de outras IAs, como um conector.»)
     const lead = 'Pergunte e peça aos apps de dentro de qualquer IA que aceite um conector MCP.';
     if (!m.ligado) return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
       <p class="lead">${lead}</p>${sw}</section>`;
     const pedidos = (m.pedidos || []).map(p => `<div class="pedido"><div class="pedido-t"><b>${esc(p.nome)} quer se conectar</b><span>Código <b class="cod">${esc(p.codigo)}</b> · ${esc(p.host)}</span></div>
+        ${mcpPode('mcp-pode', p.id, p.nome, (S.mcpVer || {})[p.id], true)}
         <div class="btns"><button class="btn out" data-a="mcp-recusar" data-v="${esc(p.id)}">${ic('x', 'ic-s')}Recusar</button><button class="btn pri" data-a="mcp-aprovar" data-v="${esc(p.id)}">${ic('check', 'ic-s')}Aprovar</button></div></div>`).join('');
-    const conexoes = (m.conexoes || []).map(c => `<div class="conexao"><span class="av">${esc((c.nome || '?').slice(0, 1).toUpperCase())}</span>
+    const C = m.conexoes || [], conexoes = C.map(c => `<div class="conexao"><span class="av">${esc((c.nome || '?').slice(0, 1).toUpperCase())}</span>
         <div class="conexao-t"><b>${esc(c.nome)}</b>${c.saiu ? `<span class="saiu">${esc(c.pessoa || 'Quem aprovou')} não está mais no Home Assistant, e esta IA não entra mais.</span>`
           : `<span>${[c.pessoa, c.usado ? 'usou ' + quando(c.usado) : ''].filter(Boolean).map(esc).join(' · ')}</span>`}</div>
-        <button class="btn peq out" data-a="mcp-desconectar" data-v="${esc(c.id)}">${ic('unlink', 'ic-s')}Desconectar</button></div>`).join('');
+        <button class="btn peq out" data-a="mcp-desconectar" data-v="${esc(c.id)}">${ic('unlink', 'ic-s')}Desconectar</button>${c.saiu ? '' : mcpPode('mcp-escolher', c.id, c.nome, c.so_ver)}</div>`).join('');
+    // 1.166.0 (CO-R42): com duas ou mais, todas de uma vez; é de quem administra o Home Assistant, como o servidor confere
+    const todas = C.length < 2 || !administra() ? '' : S.confirma === 'mcp-todas'
+      ? confirma('mcp-desconectar-todas', `Desconectar as ${C.length} IAs? Cada uma vai pedir para conectar de novo.`, 'unlink', 'Desconectar todas')
+      : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="mcp-todas">${ic('unlink', 'ic-s')}Desconectar todas</button></div>`;
     const w = e.webhook || {};  // 0.15.0: o endereço público e o certificado aqui também (antes: "Escreva o endereço público na aba WhatsApp")
     // 1.14.0: o endereço público do conector é dele (antes era o mesmo campo do webhook, nas duas abas)
     const publico = `<div class="campo">${rotulo('f-endereco-mcp', 'globe', 'Endereço da casa na internet')}
@@ -763,7 +777,7 @@
     return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
       <p class="lead">${lead} O endereço, como o do ${DUCK()}, precisa abrir de fora, na porta 443. No roteador, mande a 443 para a ${w.porta}, ou ligue o túnel da ${NUVEM()}.</p>${sw}
       <div class="sub-op"><div class="sub-box">${pedidos}${publico}${tunel}${endereco}
-        ${conexoes ? `<div class="lbl">${ic('users', 'ic-s')}Conectados</div>${conexoes}` : ''}
+        ${conexoes ? `<div class="lbl">${ic('users', 'ic-s')}Conectados</div>${conexoes}${todas}` : ''}
         ${mudancas}</div></div>
     </section>`;
   }
@@ -890,6 +904,11 @@
     if (/^#[0-9a-f]{6}$/i.test(hex)) q.set('cor', hex);
     return q.toString();
   }
+  function trocarHist() {
+    guardar(REL_HIST, relHist() ? '0' : '1');
+    carregarRelatorio(true);
+    render();
+  }
   function carregarRelatorio(forcar) {
     const qs = relatorioQuery();
     if (!forcar && S.rel.qs === qs && (S.rel.dados || S.rel.lendo)) return;
@@ -902,7 +921,34 @@
      os mesmos dos Gráficos (a mesma leitura, api/casa/graficos, guardada 10 minutos), os cinco, depois do Por pessoa; são os
      números de agora, e o período e a ronda não mudam eles */
   // 1.137.0 (o dono, com o print: "trirar esse texto perdido aqui"): sem a nota «Gráficos da casa» em cima
-  const casaRel = () => (S.casaG || []).map(cardCasaG).join('');
+  /* 1.166.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): os cartões do Relatório, na ordem da Ordem
+     dos cartões dele (relatorio.ordem e relatorio.ocultos, para a casa toda); o PDF segue a mesma (o em_ordem do relatorio.py).
+     O que não tem nada neste período fica na janela, para dar para pôr no lugar. A chave do Histórico é a do Mostrar histórico
+     do Filtros, a mesma deste aparelho: uma chave só para a mesma coisa. */
+  function cartoesRelatorio(e, d) {
+    const G = e.relatorio || { ordem: [], ocultos: [] }, oc = new Set(G.ocultos), r = d.resumo;
+    const cartao = (id, icone, nome, tem, html, mais) => ({ id, ic: icone, nome, off: oc.has(id), sub: tem ? '' : 'Sem nada neste período', html: tem ? html : null, ...mais });
+    const barras = (id, icone, titulo, lista) => cartao(id, icone, titulo, lista.length, () => {
+      const mx = Math.max(1, ...lista.map(x => x.vezes));
+      return `<section class="card" id="rel-${id}">${cab(icone, titulo)}<div class="rel-bars">${lista.map(x => `<div class="rel-bar">
+          <div class="rel-bar-top"><b>${esc(x.nome)}</b><span>${x.vezes}x${x.ultima ? ` · ${esc(x.ultima.slice(0, 10))}` : ''}</span></div>
+          <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round((x.vezes / mx) * 100))}%"></i></div></div>`).join('')}</div></section>`;
+    }, { grafico: true });
+    return ordenarCartoes([
+      cartao('resumo', 'gauge', 'Resumo', true, () => `<section class="card" id="rel-resumo">${cab('gauge', 'Resumo', '', 'Resumo do relatório')}<div class="rel-kpis">
+          <div class="rel-kpi"><span class="rel-kpi-ic">${ic('ronda', 'ic-s')}</span><span>Rondas feitas</span><b>${r.feitas}</b><small>${r.perguntas} ${r.perguntas === 1 ? 'etapa' : 'etapas'}</small></div>
+          <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><span class="rel-kpi-ic">${ic('alert', 'ic-s')}</span><span>Atrasadas</span><b>${r.atrasadas}</b><small>${r.atrasadas === 1 ? 'precisa de atenção' : r.atrasadas ? 'precisam de atenção' : r.com_prazo ? 'tudo em dia' : 'nenhum prazo vencido'}</small></div>
+          <div class="rel-kpi${r.com_prazo ? ' com-anel' : ''}"><span class="rel-kpi-ic">${ic('check', 'ic-s')}</span><span>Em dia</span><b>${r.em_dia}</b>${r.com_prazo ? anel(r.em_dia, r.com_prazo, r.atrasadas ? 'bad' : '') : ''}<small>${r.com_prazo ? `de ${r.com_prazo} com prazo` : 'nenhuma com prazo'}</small></div>
+          <div class="rel-kpi"><span class="rel-kpi-ic">${ic('casa', 'ic-s')}</span><span>Cômodos</span><b>${r.comodos}</b><small>checados no período</small></div>
+        </div></section>`),
+      cartao('atrasadas', 'alert', 'Rondas atrasadas', d.atrasadas.length, () => `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} ${a.prazo === 1 ? 'dia' : 'dias'}</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>`),
+      barras('rondas', 'ronda', 'Por ronda', d.por_ronda),
+      barras('comodos', 'casa', 'Por cômodo', d.por_comodo),
+      barras('pessoas', 'users', 'Por pessoa', d.por_pessoa.length > 1 ? d.por_pessoa : []),
+      ...(S.casaG || []).map(g => cartao('casa:' + g.id, CASA_IC[g.id] || 'chart', g.titulo, true, () => cardCasaG(g), { grafico: true })),
+      cartao('historico', 'clock', 'Histórico', true, () => (d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'), { off: !relHist(), nota: 'Só neste aparelho' }),
+    ], G.ordem);
+  }
   // 1.142.0 (o dono, com o print do Relatório: «Tirar opção de retrair, relatório não deve ter essa opção»): os cartões do
   // Relatório sem a seta, como na Prévia do quadro (o semDobra)
   function telaRelatorio() { semDobra = true; try { return telaRelatorioCorpo(); } finally { semDobra = false; } }
@@ -925,13 +971,6 @@
     else if (!d) corpo = '<section class="card"><p class="sr-only">Montando relatório das rondas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div></section>';
     else {
       const r = d.resumo;
-      const barras = (id, icone, titulo, lista) => {
-        if (!lista.length) return '';
-        const mx = Math.max(1, ...lista.map(x => x.vezes));
-        return `<section class="card" id="${id}">${cab(icone, titulo)}<div class="rel-bars">${lista.map(x => `<div class="rel-bar">
-          <div class="rel-bar-top"><b>${esc(x.nome)}</b><span>${x.vezes}x${x.ultima ? ` · ${esc(x.ultima.slice(0, 10))}` : ''}</span></div>
-          <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round((x.vezes / mx) * 100))}%"></i></div></div>`).join('')}</div></section>`;
-      };
       /* 1.108.0 (o dono: "e o relatório do correria que parece estar mais fora do padrão"; o PADROES.md, «Relatórios»):
          o cabeçalho dos relatórios dos apps, como o do InventarIA: o cartão com a faixa na cor do app, o ícone, Correr**IA**
          · o que é o app, o título, a contagem e quando; os números; e, no fim, a marca da CorrerIA Code como no Sobre */
@@ -939,22 +978,20 @@
       const quando = `${dd(agora.getDate())}/${dd(agora.getMonth() + 1)}/${agora.getFullYear()} às ${dd(agora.getHours())}:${dd(agora.getMinutes())}`;
       const contagem = `${r.feitas} ${r.feitas === 1 ? 'ronda feita' : 'rondas feitas'}`;
       // 1.137.0 (o dono, com o print do Relatório: "não está otimizado para 2 colunas igual os outros apps"): os gráficos
-      // (Por ronda, Por cômodo, Por pessoa e os da casa) na grade dos Gráficos, em duas colunas no computador (o mosaico)
-      const graf = barras('rel-rondas', 'ronda', 'Por ronda', d.por_ronda) + barras('rel-comodos', 'casa', 'Por cômodo', d.por_comodo)
-        + (d.por_pessoa.length > 1 ? barras('rel-pessoas', 'users', 'Por pessoa', d.por_pessoa) : '') + casaRel();
+      // (Por ronda, Por cômodo, Por pessoa e os da casa) na grade dos Gráficos, em duas colunas no computador (o mosaico);
+      // 1.166.0: os que ficam seguidos na Ordem dos cartões, na mesma grade
+      const blocos = [];
+      cartoesRelatorio(S.e, d).filter(x => x.html && !x.off).forEach(x => {
+        const ult = blocos[blocos.length - 1];
+        if (x.grafico && ult && ult.grade) ult.html += x.html(); else blocos.push({ grade: !!x.grafico, html: x.html() });
+      });
+      const falta = casaErro(), grades = blocos.map(b => b.grade), cartoes = blocos.map((b, i) => (b.grade ? `<div class="ag-grade"${i === grades.indexOf(true) ? ' id="rel-graficos"' : ''}>${b.html}</div>` : b.html));
+      if (falta) cartoes.splice(grades.includes(true) ? grades.lastIndexOf(true) + 1 : cartoes.length, 0, falta);
       corpo = `<header class="card rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Correr<span>IA</span></span> · os apps na Conversa, no WhatsApp e em outras IAs</p>
         <h2 class="rel-tit">Relatório</h2>
         <p class="rel-meta">${d.ronda ? `${esc(d.ronda_nome)} · ` : ''}${contagem} · ${esc(d.periodo.texto)} · ${quando}</p></div></header>
-        <section class="card" id="rel-resumo">${cab('gauge', 'Resumo', '', 'Resumo do relatório')}<div class="rel-kpis">
-          <div class="rel-kpi"><span class="rel-kpi-ic">${ic('ronda', 'ic-s')}</span><span>Rondas feitas</span><b>${r.feitas}</b><small>${r.perguntas} ${r.perguntas === 1 ? 'etapa' : 'etapas'}</small></div>
-          <div class="rel-kpi${r.atrasadas ? ' perigo' : ''}"><span class="rel-kpi-ic">${ic('alert', 'ic-s')}</span><span>Atrasadas</span><b>${r.atrasadas}</b><small>${r.atrasadas === 1 ? 'precisa de atenção' : r.atrasadas ? 'precisam de atenção' : r.com_prazo ? 'tudo em dia' : 'nenhum prazo vencido'}</small></div>
-          <div class="rel-kpi${r.com_prazo ? ' com-anel' : ''}"><span class="rel-kpi-ic">${ic('check', 'ic-s')}</span><span>Em dia</span><b>${r.em_dia}</b>${r.com_prazo ? anel(r.em_dia, r.com_prazo, r.atrasadas ? 'bad' : '') : ''}<small>${r.com_prazo ? `de ${r.com_prazo} com prazo` : 'nenhuma com prazo ainda'}</small></div>
-          <div class="rel-kpi"><span class="rel-kpi-ic">${ic('casa', 'ic-s')}</span><span>Cômodos</span><b>${r.comodos}</b><small>checados no período</small></div>
-        </div></section>
-        ${d.atrasadas.length ? `<section class="card" id="rel-atras">${cab('alert', 'Rondas atrasadas')}<ul class="rel-list">${d.atrasadas.map(a => `<li class="atras"><span class="rel-m"><b>${esc(a.nome)}${a.onde ? ` — ${esc(a.onde)}` : ''}</b><small>Prazo: ${a.prazo} ${a.prazo === 1 ? 'dia' : 'dias'}</small></span><span class="rel-r">${a.dias == null ? 'nunca feita' : `há ${a.dias} dias`}</span></li>`).join('')}</ul></section>` : ''}
-        ${graf ? `<div class="ag-grade" id="rel-graficos">${graf}</div>` : ''}${casaErro()}
-        ${!relHist() ? '' : d.historico.length ? `<section class="card" id="rel-hist">${cab('clock', `Histórico (${d.historico_total})`)}<ul class="rel-list">${d.historico.map(h => `<li><span class="rel-m"><b>${esc(h.nome)}${h.onde ? ` · ${esc(h.onde)}` : ''}</b><small>${esc(h.pessoa)}${h.perguntas ? ` · ${h.perguntas} etapas` : ''}</small></span><span class="rel-r">${esc(h.quando)}</span></li>`).join('')}</ul></section>` : '<section class="card"><p class="vazio">Nenhuma ronda concluída nesse período.</p></section>'}
-        <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
+        ${cartoes.join('') || '<section class="card" id="rel-nada"><p class="vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p></section>'}
+        <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>${botaoOrdem('rel')}`;
       // cada bloco do relatório de antes (o cabeçalho, os cartões e a marca, filhos do #app) com o .lendo e o aria-busy
       if (S.rel.lendo) corpo = corpo.replace(/<(header|section|footer) class="/g, '<$1 aria-busy="true" class="lendo ');
     }
@@ -1304,6 +1341,22 @@
     rows.forEach((r, i) => { if (!pos.has(r.id)) out.splice(Math.min(i, out.length), 0, r); });
     return out;
   }
+  /* 1.166.0: a mesma janela para os Gráficos e o Relatório: o que cada um ordena, a ordem guardada e as chaves dela no config */
+  const ORDEM = {
+    gr: { diz: 'A ordem dos Gráficos e quais cartões aparecem, para todos da casa.', rows: e => (S.ag ? cartoesGraficos(e, S.ag) : []), abrindo: () => !S.ag, de: e => e.graficos || {}, ordem: 'graficos_ordem', ocultos: 'graficos_ocultos' },
+    rel: { diz: 'A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa.', rows: e => (S.rel.dados ? cartoesRelatorio(e, S.rel.dados) : []), abrindo: () => !S.rel.dados, de: e => e.relatorio || {}, ordem: 'relatorio_ordem', ocultos: 'relatorio_ocultos' },
+  };
+  const botaoOrdem = g => `<button type="button" class="ordem-fim" data-a="${g}-ordem-abrir">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
+  function ordemCorpo(g, e) {
+    const O = ORDEM[g], rows = O.rows(e);
+    // 1.140.2 (o dono: «E em todos os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o
+    // mesmo do resolvia»): o Voltar sempre à vista (1.166.0: preso no fim da janela); na ordem de sempre, apagado
+    return `<p class="lead gr-nota">${O.diz}</p>
+        ${O.abrindo() ? '<p class="vazio">Abrindo…</p>' : ''}<ol class="gr-ordem">${rows.map((r, i) => `<li class="gr-linha${r.off || r.sub ? ' off' : ''}" data-ordem="${i}" data-cartao="${esc(r.id)}"><span class="rot-ic">${ic(r.ic)}</span>
+          <div class="gr-nome"><b>${esc(r.nome)}</b>${r.sub || r.nota ? `<small>${r.sub || r.nota}</small>` : ''}</div>${rows.length > 1 ? alca(g, r.nome) : ''}
+          <button class="sw${r.off ? '' : ' on'}" data-a="${g}-mostrar" data-v="${esc(r.id)}" role="switch" aria-checked="${!r.off}" aria-label="Mostrar ${esc(r.nome)}"></button></li>`).join('')}</ol>
+        <div class="jn-pe"><button class="btn out gr-voltar" data-a="${g}-ordem-voltar"${(O.de(e).ordem || []).length ? '' : ' disabled'}>${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button></div>`;
+  }
   function cartoesGraficos(e, A) {
     const G = e.graficos || { ordem: [], ocultos: [] }, oc = new Set(G.ocultos), rows = [];
     if (A.apps.length) rows.push({ id: 'hoje', ic: 'layers', nome: 'Hoje nos apps', off: oc.has('hoje'), html: () => cardHojeApps(A) });
@@ -1347,7 +1400,7 @@
     return `${topo}${falta ? cardDeNovo('agora') : ''}${cards ? `${dobrarTudoBt('.ag-grade .card > .rot')}<div class="ag-grade">${cards}</div>` : falta ? '' : `<div class="ch-vazio ag-vazio"><p>${e.apps.length ? (quadrosOn(e) ? 'Nada para mostrar. Escolha os quadros em Mais › Quadros.' : 'Nada para mostrar.') : `Nenhum app ligado. ${LIGAR_APPS}`}</p>
         <button class="btn out" data-a="ir-quadro">${e.apps.length && quadrosOn(e) ? `${ic('gauge', 'ic-s')}Quadros` : `${ic('gear', 'ic-s')}Configurações`}</button></div>`}
       ${falta ? '' : casaErro()}${cards && hora ? `<p class="ag-em">Atualizado às ${hora}</p>` : ''}
-      ${rows.length ? `<button type="button" class="ordem-fim" data-a="gr-ordem-abrir">${ic('sliders-horizontal')}Ordem dos cartões</button>` : ''}`;
+      ${rows.length ? botaoOrdem('gr') : ''}`;
   }
   setInterval(() => {
     if (naAgora() && !document.hidden && Date.now() - agTentou >= AGORA_MS) carregarAgora();
@@ -1417,12 +1470,13 @@
   const tamanho = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   // a confirmação fica no lugar do botão: Cancelar e o botão que faz, lado a lado
   // 1.54.0 (PADROES.md: "botões de apagar devem ser sempre assim nesse tom vermelho"): o Apagar da confirmação em vermelho
+  // (1.166.0: e o Desconectar todas)
   // 1.97.4: o Apagar do pé de uma janela que edita (o quadro, a ronda): só a lixeira, à esquerda do Salvar, com o nome no
   // aria-label e no title (como no OdisseIA e no InventarIA)
   const apagarPe = (v, nome) => `<button class="btn perigo so-ic" data-a="dados-pedir" data-v="${v}" aria-label="${nome}" title="${nome}">${ic('trash', 'ic-s')}</button>`;
   const confirma = (id, texto, icone, rotuloBotao, dados2) => `<div class="dados-conf"><p>${esc(texto)}</p><div class="dados-acoes dois">
       <button class="btn out" data-a="dados-cancelar">${ic('x', 'ic-s')}Cancelar</button>
-      <button class="btn ${/^Apagar/.test(rotuloBotao) ? 'perigo' : 'pri'}" data-a="${id}" ${dados2 || ''}>${ic(icone, 'ic-s')}${esc(rotuloBotao)}</button></div></div>`;
+      <button class="btn ${/^(Apagar|Desconectar)/.test(rotuloBotao) ? 'perigo' : 'pri'}" data-a="${id}" ${dados2 || ''}>${ic(icone, 'ic-s')}${esc(rotuloBotao)}</button></div></div>`;
   // 1.54.0 (PADROES.md, A aba Dados): a data «às» hora em negrito; embaixo, o tamanho e o arquivo (backup) ou o porquê (versão)
   const dataAs = iso => dataCurta(iso).replace(' ', ' às ');
   const menosIas = () => ((S.dados || {}).ias_ficam ? ', menos as IAs conectadas' : '');  // 1.158.0: a que foi desconectada não volta
@@ -1438,7 +1492,8 @@
   // recurso de versões anteriores"): os seis cartões da família, na ordem e com os nomes de todos os apps; os backups e as
   // versões numa janela (Ver backups, Ver versões)
   function cardDados(e) {
-    if (!S.dados && !S.dadosPedidos) { S.dadosPedidos = true; carregarDados(); }
+    // 1.166.0: relidos a cada vez que se entra na aba: o app cria backup e versão sozinho, e o espaço que faltava pode ter voltado
+    if (!S.dadosPedidos) { S.dadosPedidos = true; carregarDados(); }
     const imp = S.importar, ruim = !!(e.dados || {}).nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP', dono = administra();
     // 1.158.0: com os dados sem abrir, o Exportar e o Criar backup guardariam uma casa vazia: apagados, com o porquê em cima
     return `${ruim ? `<section class="card" id="nao-abriu">${cab('alert', 'Os dados não abriram')}
@@ -1451,7 +1506,10 @@
       <section class="card" id="backup">${cab('archive', 'Backup na pasta share')}
         <p class="lead">Cópia completa em <code>share/correria/backups</code>. Os backups do Home Assistant também incluem o CorrerIA.</p>
         <div class="dados-acoes${dono ? ' dois' : ''}"><button class="btn pri" data-a="dados-backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>
-          ${dono ? `<button class="btn out" data-a="janela" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button>` : ''}</div></section>
+          ${dono ? `<button class="btn out" data-a="janela" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button>` : ''}</div>
+        ${e.backup_auto && (S.dados || {}).sem_espaco ? '<div class="status erro" role="status"><span>O backup sozinho está parado: há menos de 2&nbsp;GB livres no Home Assistant. Libere espaço.</span></div>' : ''}
+        <div class="linha-sw"><div>${tituloLinha('calendar-clock', 'Criar backup sozinho')}<span>Um por semana. Ficam os 10 últimos.</span></div>
+          <button class="sw${e.backup_auto ? ' on' : ''}" data-a="backup-auto" role="switch" aria-checked="${!!e.backup_auto}" aria-label="Criar backup sozinho"${ruim ? ' disabled' : ''}></button></div></section>
       ${dono ? `<section class="card" id="importar">${cab('subir', 'Importar')}
         <p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${imp ? confirma('dados-importar', `Trocar tudo pelo arquivo ${imp.nome}${menosIas()}?`, 'subir', 'Importar')
@@ -1478,16 +1536,8 @@
     const cabJ = (icone, titulo, dobrar = '') => `<div class="jn-cab"><span class="rot-ic">${ic(icone)}</span><h2>${esc(titulo)}</h2>${dobrar.replace('class="dobrar-tudo"', 'class="dobrar-tudo dt-cab"')}<button class="bt-icone" data-a="janela-fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>`;
     if (S.tela === 'ronda-editor' && S.ed) return { larga: true, titulo: S.ed.id ? 'Editar ronda' : 'Nova ronda', html: cabJ('ronda', S.ed.id ? 'Editar ronda' : 'Nova ronda', dobrarTudoB('.rot, .rd-app-h, .dobra-campo', '#janela .janela')) + telaEditor(true) };
     if (S.qd && S.tela === 'quadros') return { larga: true, titulo: S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', html: cabJ(icLista(S.qd), S.qd.id ? S.qd.nome || 'Quadro' : 'Novo quadro', dobrarTudoB('.rot, .rd-app-h, .dobra-campo', '#janela .janela')) + editorQuadro(e) };
-    if (S.janela === 'gr-ordem') {  // 1.140.0: a Ordem dos cartões dos Gráficos
-      const rows = S.ag ? cartoesGraficos(e, S.ag) : [], G = e.graficos || { ordem: [] };
-      return { titulo: 'Ordem dos cartões', html: cabJ('grip-vertical', 'Ordem dos cartões') + `<p class="lead gr-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p>
-        ${S.ag ? '' : '<p class="vazio">Abrindo…</p>'}<ol class="gr-ordem">${rows.map((r, i) => `<li class="gr-linha${r.off || r.sub ? ' off' : ''}" data-ordem="${i}" data-cartao="${esc(r.id)}"><span class="rot-ic">${ic(r.ic)}</span>
-          <div class="gr-nome"><b>${esc(r.nome)}</b>${r.sub ? `<small>${r.sub}</small>` : ''}</div>${rows.length > 1 ? alca('gr', r.nome) : ''}
-          <button class="sw${r.off ? '' : ' on'}" data-a="gr-mostrar" data-v="${esc(r.id)}" role="switch" aria-checked="${!r.off}" aria-label="Mostrar ${esc(r.nome)}"></button></li>`).join('')}</ol>
-        <button class="btn out gr-voltar" data-a="gr-ordem-voltar"${G.ordem.length ? '' : ' disabled'}>${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button>` };
-      // 1.140.2 (o dono: «E em todos os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o
-      // mesmo do resolvia»): o Voltar sempre à vista; na ordem de sempre, apagado
-    }
+    const daOrdem = /^(gr|rel)-ordem$/.exec(S.janela || '');  // 1.140.0: a dos Gráficos; 1.166.0: e a do Relatório
+    if (daOrdem) return { titulo: 'Ordem dos cartões', html: cabJ('grip-vertical', 'Ordem dos cartões') + ordemCorpo(daOrdem[1], e) };
     if (S.janela === 'backups') return { titulo: 'Backups', html: cabJ('archive', 'Backups') + (FALTOU.dados ? deNovo('dados') : d.backups.length ? listaZips('backup', d.backups) : `<p class="vazio">Nenhum backup. ${(e.dados || {}).nao_abriu ? 'Importe um arquivo em Mais › Configurações › Dados' : 'Toque em Criar backup'}.</p>`) };
     if (S.janela === 'versoes') return { titulo: 'Versões anteriores', html: cabJ('archive-restore', 'Versões anteriores') + (FALTOU.dados ? deNovo('dados') : d.versoes.length ? listaZips('versao', d.versoes) : '<p class="vazio">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>') };
     return null;
@@ -1577,8 +1627,8 @@
       campo.scrollIntoView({ block: 'center' });
       return 'foco';
     }
-    const r = campo.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > (win.innerHeight || 0)) { campo.scrollIntoView({ block: 'center' }); return 'rolou'; }
+    const r = campo.getBoundingClientRect(), pe = campo.closest && campo.closest('.janela') && document.querySelector('#janela .jn-pe');  // 1.166.0: ou atrás do pé
+    if (r.top < 0 || r.bottom > (pe ? pe.getBoundingClientRect().top : win.innerHeight || 0)) { campo.scrollIntoView({ block: 'center' }); return 'rolou'; }
     return '';
   }
   const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
@@ -1994,9 +2044,8 @@
     const fim = S.confirma === 'rd-fim'
       ? confirma('rd-apagar', ed.mudada ? 'Voltar esta ronda ao que era?' : 'Apagar esta ronda?', ed.mudada ? 'rotate-ccw' : 'trash', ed.mudada ? 'Voltar ao original' : 'Apagar')
       // 1.97.4 (o dono: "apagar quadro fora do padrão lá na esquerda sem lable"): o Apagar é só a lixeira, à esquerda do
-      // Salvar (o apagarPe); o Voltar ao original, que não apaga, continua embaixo, com o nome
-      : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes${ed.id && ed.minha && !ed.mudada ? ' pe-apagar' : ed.id ? '' : ' dois outro-pe'}">${ed.id && ed.minha && !ed.mudada ? apagarPe('rd-fim', 'Apagar ronda') : ''}${ed.id ? '' : `<button class="btn out outro" data-a="rd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="rd-salvar">${ed.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>
-        ${ed.id && ed.mudada ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim">${ic('rotate-ccw', 'ic-s')}Voltar ao original</button></div>` : ''}`;
+      // Salvar (o apagarPe); 1.166.0: o Voltar ao original, que não apaga, fica antes do pé, com o nome
+      : `${ed.erro ? `<div class="status erro rd-erro" role="alert"><span>${esc(ed.erro)}</span></div>` : ''}<div class="dados-acoes${ed.id && ed.minha && !ed.mudada ? ' pe-apagar' : ed.id ? '' : ' dois outro-pe'}">${ed.id && ed.minha && !ed.mudada ? apagarPe('rd-fim', 'Apagar ronda') : ''}${ed.id ? '' : `<button class="btn out outro" data-a="rd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="rd-salvar">${ed.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>`;
     return `${naJanela ? '' : topoTela(ed.id ? 'Editar ronda' : 'Nova ronda', 'Rondas')}
       ${/* 1.159.0 (o dono: "o que foi não deve ser retraivel, os nomes principais de algo nunca podem ser retraidos"): o
             cartão do Nome sem o título que fechava, que repetia o da janela */ ''}<section class="card" id="rd-ronda">
@@ -2011,7 +2060,8 @@
             Opções»): fechado, o título diz as ligadas */ ''}<section class="card" id="rd-opcoes">${cab('toggle', `Opções<span class="fl-val"> · ${ed.onde ? 'Por cômodo' : 'Nenhuma'}</span>`, '', 'rd-opcoes')}
         <div class="linha-sw"><div>${tituloLinha('casa', 'Por cômodo')}<span>A ronda passa cômodo por cômodo: você escolhe qual ao começar.</span></div>
           <button class="sw${ed.onde ? ' on' : ''}" data-a="rd-onde" role="switch" aria-checked="${!!ed.onde}" aria-label="Por cômodo"></button></div></section>
-      <div class="rd-acoes" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps
+      ${ed.id && ed.mudada ? `<div class="dados-acoes rd-fim"><button class="btn out" data-a="dados-pedir" data-v="rd-fim"${S.confirma === 'rd-fim' ? ' disabled' : ''}>${ic('rotate-ccw', 'ic-s')}Voltar ao original</button></div>` : ''}
+      <div class="jn-pe" id="rd-acoes">${fim}</div>`;  // 1.33.0 (o dono: "o Salvar não faz sentido estar em um card retraído"): os botões soltos no fim, como nos outros apps; 1.166.0: presos no fim da janela
   }
   function telaRondas(e) {
     const R = e.rondas || {}, L = S.rondas;
@@ -2480,8 +2530,8 @@
           ${qd.sensores.length ? lista(qd.sensores) : '<p class="vazio">Nenhum sensor.</p>'}</div>
         ${qd.sensores.length < teto ? `<div class="campo">${rotulo('qd-busca', 'plus', 'Adicionar sensor')}<input id="qd-busca" class="inp" maxlength="80" autocomplete="off" placeholder="Nome, cômodo ou sensor" value="${esc(S.qdBusca || '')}">
           <div class="qd-achados" id="qd-achados">${achados.slice(0, 12).map(s => `<button class="btn out rd-pronta" data-a="qd-por" data-v="${esc(s.id)}">${ic('plus', 'ic-s')}<span>${esc(s.nome)}<small>${esc([s.valor, s.area].filter(Boolean).join(' · '))}</small></span></button>`).join('') || (!S.qdAchados || S.qdAchados.length ? '' : S.qdBusca ? `<div class="bq-vazio">${nadaAchado('sensores')}</div>` : '<p class="vazio">Nenhum sensor no Home Assistant.</p>')}</div></div>` : ''}`}`}
-        </div>
-        ${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
+        </div></div>
+      <div class="jn-pe" id="qd-acoes">${S.confirma === 'qd-fim' ? confirma('qd-apagar', 'Apagar este quadro?', 'trash', 'Apagar')
     : `<div class="dados-acoes${qd.id && (!pronta || modelo) ? ' pe-apagar' : qd.id ? '' : ' dois outro-pe'}">${qd.id && (!pronta || modelo) ? apagarPe('qd-fim', 'Apagar quadro') : ''}${qd.id ? '' : `<button class="btn out outro" data-a="qd-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button>`}<button class="btn pri" data-a="qd-salvar">${qd.id ? `${ic('check', 'ic-s')}Salvar` : `${ic('plus', 'ic-s')}Adicionar`}</button></div>`}</div>`;
   }
 
@@ -2612,12 +2662,29 @@
   const eyebrowApp = () => `<p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="lado-ir" data-v="" tabindex="-1" aria-label="Ir para o início" title="Início">${ICONE_APP}Correr<span>IA</span></button>${S.ch.ola ? `<span class="ola"><span class="ola-sep"> · </span>Olá, ${esc(S.ch.ola)}</span>` : ''}</p>`;
   const topoTela = (titulo, volta) => `<header class="cab cab-sub"><div class="cab-l">${eyebrowApp()}<div class="cab-tela">${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}${volta === 'Conversa' && !lateral() ? novasB() : ''}</button>` : ''}<h1>${tituloTela(titulo)}</h1></div></div>
         <div class="cab-bts">${S.e ? botaoCheia(S.e) + botaoAdicionar(S.e) : ''}</div></header>`;
+  /* 1.166.0 (o dono, com as notas da versão dentro do app: "importante… isso vale para todos os apps?"): o que mudou na versão que
+     está rodando e, na linha que dobra, nas cinco de antes. O texto vem do CHANGELOG.md da imagem (o novidades.py) */
+  function carregarNovidades() {
+    S.novidades = [];
+    pedir('novidades').then(r => { S.novidades = r.versoes || []; if (S.tela === 'sobre') render(); }).catch(() => { S.novidades = undefined; });
+  }
+  // «**Nome**: o que mudou», com o nome em negrito; um ** sem par sai como veio
+  const negrito = t => { const p = esc(t).split('**'); return p.length % 2 ? p.map((x, i) => (i % 2 ? `<b>${x}</b>` : x)).join('') : esc(t); };
+  const versaoNova = v => `<h3 class="nov-v">Versão ${esc(v.versao)}</h3><ul class="nov-l">${v.itens.map(t => `<li>${negrito(t)}</li>`).join('')}</ul>`;
+  function cardNovidades() {
+    if (S.novidades === undefined) carregarNovidades();
+    const [esta, ...antes] = S.novidades, ab = !!S.novAntes;
+    return !esta ? '' : `<section class="card" id="novidades">${cab('megaphone', 'Novidades da versão')}${versaoNova(esta)}
+        ${antes.length ? `<div class="agrupar nov-antes${ab ? '' : ' fechado'}"><button type="button" class="agrupar-l" id="nov-antes" tabindex="-1" data-a="nov-antes" aria-expanded="${ab}">${ic('archive-restore', 'ic-s')}<span>Versões anteriores</span>${ic('chev', 'ic-s seta')}</button>
+          ${ab ? `<div class="nov-velhas">${antes.map(versaoNova).join('')}</div>` : ''}</div>` : ''}</section>`;
+  }
   function sobre(e) {
     const aqui = r => r === 'CorrerIA-ha';
     return `${topoTela('Sobre', 'Mais')}
       ${dobrarTudoBt('.card > .rot')}
       <div class="sobre-topo"><span class="sb-raio" aria-hidden="true">${ic('zap')}</span>
         <h2 class="sb-nome">Correr<span>IA</span> Code</h2><p class="sb-oque">desenvolvimento de softwares</p><p class="sb-lema">Feito na correria, rodado pela IA.</p></div>
+      ${cardNovidades()}
       <section class="card">${cab('hourglass', 'Por que CorrerIA?')}
         <p class="sb-txt">Porque eu sou um programador sem tempo: vivo na correria. Então eu uso a IA para rodar tudo isso aqui. Ela escreve, testa e publica; eu dou as ideias e reclamo dos botões tortos.</p></section>
       <section class="card">${cab('layers', 'Os apps')}
@@ -4180,6 +4247,7 @@
     pararFala();
     S.busca = {}; S.convAchadas = null;  // 1.60.0: a busca rápida é da tela de onde se saiu
     S.outro = {}; S.num = {};  // 1.159.0: o Outro que não foi salvo também
+    S.dadosPedidos = false;
     // 1.31.4: a Conversa abre sempre no chat: o que ficou aberto nela (perguntas prontas, Editar perguntas, o menu do clipe) fecha ao sair
     if (t || S.tela === 'ronda-escolha') Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
     S.tela = t;
@@ -4635,7 +4703,8 @@
       });
     };
     const rolar = () => {  // perto da borda de cima ou de baixo, a tela (ou a janela) rola sozinha
-      const box = doc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), borda = 70;
+      const pe = !doc && sc.querySelector(':scope > .jn-pe');  // 1.166.0: o fim da janela é em cima dos botões presos
+      const box = doc ? { top: 0, bottom: innerHeight } : { top: sc.getBoundingClientRect().top, bottom: (pe || sc).getBoundingClientRect()[pe ? 'top' : 'bottom'] }, borda = 70;
       const dy = st.ly < box.top + borda ? -Math.ceil((box.top + borda - st.ly) / 6) : st.ly > box.bottom - borda ? Math.ceil((st.ly - (box.bottom - borda)) / 6) : 0;
       if (dy) { sc.scrollTop += dy; pos(); }
       st.raf = requestAnimationFrame(rolar);
@@ -4658,11 +4727,11 @@
       await mudarQuadro({ mover: ls[de].id, para: ls[para].id, depois: de < para }, 'Salvo');
     } else if (g === 'qds' && S.qd) { moverEm(S.qd.sensores, de, para); render(); }  // os sensores do quadro na janela
     else if (g === 'rd' && S.ed) { moverEm(S.ed.etapas, de, para); render(); }  // as etapas da ronda no editor
-    else if (g === 'gr' && S.ag) {  // 1.140.0: a Ordem dos cartões dos Gráficos
-      const rows = cartoesGraficos(S.e, S.ag);
+    else if (ORDEM[g]) {  // 1.140.0: a Ordem dos cartões dos Gráficos; 1.166.0: e a do Relatório
+      const rows = ORDEM[g].rows(S.e);
       if (!rows[de] || !rows[para]) return;
       moverEm(rows, de, para);
-      await acao('config', { graficos_ordem: rows.map(r => r.id) }, 'Salvo');
+      await acao('config', { [ORDEM[g].ordem]: rows.map(r => r.id) }, 'Salvo');
     }
   }
   document.addEventListener('pointerdown', ev => {
@@ -4754,21 +4823,24 @@
         if (S.qd.modo === 'escolher' && !S.qd.sensores.length) S.qd.sensores = (S.qdAuto || []).map(s => ({ id: s.id, rotulo: s.nome, valor: s.valor, area: s.area }));
         render();
       }
-    } else if (a === 'gr-ordem-abrir') {  // 1.140.0
-      S.janela = 'gr-ordem'; S.confirma = '';
+    } else if (a === 'gr-ordem-abrir' || a === 'rel-ordem-abrir') {  // 1.140.0; 1.166.0: a do Relatório
+      S.janela = a.replace('-abrir', ''); S.confirma = '';
       render();
-    } else if (a === 'gr-mostrar') {
-      const id = el.dataset.v;
+    } else if (a === 'gr-mostrar' || a === 'rel-mostrar') {
+      const id = el.dataset.v, O = ORDEM[a.split('-')[0]];
       if (id.startsWith('q:')) {  // o quadro: a mesma chave dos Quadros
         const l = S.e.quadro.listas.find(x => x.id === id.slice(2));
         if (l) await mudarQuadro({ ligada: { [l.id]: !l.ligada } }, l.ligada ? 'Escondido' : 'À vista');
+      } else if (id === 'historico') {  // 1.166.0: a mesma chave do Filtros
+        toast(relHist() ? 'Escondido' : 'À vista');
+        trocarHist();
       } else {
-        const oc = new Set(((S.e && S.e.graficos) || {}).ocultos || []), vai = !oc.has(id);
+        const oc = new Set(O.de(S.e).ocultos || []), vai = !oc.has(id);
         if (vai) oc.add(id); else oc.delete(id);
-        await acao('config', { graficos_ocultos: [...oc] }, vai ? 'Escondido' : 'À vista');
+        await acao('config', { [O.ocultos]: [...oc] }, vai ? 'Escondido' : 'À vista');
       }
-    } else if (a === 'gr-ordem-voltar') {
-      await acao('config', { graficos_ordem: [] }, 'Ordem de sempre');
+    } else if (a === 'gr-ordem-voltar' || a === 'rel-ordem-voltar') {
+      await acao('config', { [ORDEM[a.split('-')[0]].ordem]: [] }, 'Ordem de sempre');
     } else if (a === 'qd-lista') {
       const l = S.e.quadro.listas.find(x => x.id === el.dataset.v);
       if (l) await mudarQuadro({ ligada: { [l.id]: !l.ligada } }, l.ligada ? 'Fora do quadro' : 'No quadro');
@@ -4903,7 +4975,15 @@
       const on = !!(S.e.sensores && S.e.sensores.ligado);
       await acao('config', { sensores: !on }, on ? 'Sensores desligados' : 'Sensores ligados');
     } else if (a === 'mcp-aprovar' || a === 'mcp-recusar') {
-      await acao('mcp/decidir', { id: el.dataset.v, aprovar: a === 'mcp-aprovar' }, a === 'mcp-aprovar' ? 'Aprovado: volte para a IA' : 'Recusado');
+      await acao('mcp/decidir', { id: el.dataset.v, aprovar: a === 'mcp-aprovar', so_ver: !!(S.mcpVer || {})[el.dataset.v] }, a === 'mcp-aprovar' ? 'Aprovado: volte para a IA' : 'Recusado');
+    } else if (a === 'mcp-pode') {  // 1.166.0: a escolha do pedido, que vai junto com o Aprovar
+      S.mcpVer = { ...S.mcpVer, [el.dataset.v]: el.dataset.pode === 'ver' };
+      render();
+    } else if (a === 'mcp-escolher') {
+      const c = S.e.mcp.conexoes.find(x => x.id === el.dataset.v), soVer = el.dataset.pode === 'ver';
+      if (c && !!c.so_ver !== soVer) await acao('mcp/escolher', { id: c.id, so_ver: soVer }, `${c.nome} ${soVer ? 'agora só vê os apps' : 'agora vê e muda os apps'}`);
+    } else if (a === 'mcp-desconectar-todas') {
+      if (await acao('mcp/desconectar-todas', {}, 'IAs desconectadas')) { S.confirma = ''; render(); }
     } else if (a === 'mcp-desconectar') {
       await acao('mcp/desconectar', { id: el.dataset.v }, 'Desconectado');
     } else if (a === 'ir-quadro') {  // 1.52.0: do Agora vazio para o Quadro (ou para os apps, sem nenhum)
@@ -5127,7 +5207,7 @@
       }
     } else if (a === 'janela') {  // 1.54.0: Ver backups, Ver versões
       S.janela = el.dataset.v; S.confirma = '';
-      if (!S.dados) await carregarDados();
+      if (S.dados) carregarDados(); else await carregarDados();  // 1.166.0: a lista de antes já aparece, e a de agora entra em seguida
       render();
     } else if (a === 'janela-fechar') {
       fecharJanela();
@@ -5156,6 +5236,8 @@
       S.confirma = el.dataset.v; render();
     } else if (a === 'dados-cancelar') {
       S.confirma = ''; S.importar = null; render();
+    } else if (a === 'backup-auto') {  // 1.166.0
+      await acao('config', { backup_auto: !S.e.backup_auto }, S.e.backup_auto ? 'Criar backup sozinho desligado' : 'Criar backup sozinho ligado');
     } else if (a === 'dados-escolher') {
       escolherArquivo($('#dados-arquivo'));
     } else if (a === 'dados-backup' || a === 'dados-restaurar' || a === 'dados-importar' || a === 'dados-zerar') {
@@ -5199,6 +5281,8 @@
       S.agEm = 0; veio('agora');
     } else if (a === 'tela-agora') {
       abrirTela('agora');
+    } else if (a === 'nov-antes') {  // 1.166.0: as Versões anteriores do Novidades da versão
+      S.novAntes = !S.novAntes; semPular('#nov-antes', render);
     } else if (a === 'opcoes' || a === 'sobre' || a === 'mais') {
       abrirTela(a);
     } else if (a === 'lado-dobrar') {
@@ -5217,7 +5301,7 @@
       S.e.aparencia = Object.assign({}, S.e.aparencia, { cor_dia: on }); render();
       await acao('config', { cor_dia: on }, on ? 'Cor do dia ligada' : 'Cor do dia desligada');
     } else if (a === 'aba') {
-      S.aba = el.dataset.v; guardar('correria-aba', S.aba); S.outro = {}; S.num = {}; render();
+      S.aba = el.dataset.v; guardar('correria-aba', S.aba); S.outro = {}; S.num = {}; S.dadosPedidos = false; render();
     } else if (a === 'voltar') {
       voltar();
     } else if (a === 'ch-enviar') {
@@ -5340,9 +5424,7 @@
       carregarRelatorio(true);
       const b = $('#rel-' + lado); if (b) b.focus({ preventScroll: true });
     } else if (a === 'rel-hist') {  // 1.110.0: o Mostrar histórico do Relatório de rondas
-      guardar(REL_HIST, relHist() ? '0' : '1');
-      carregarRelatorio(true);
-      render();
+      trocarHist();
     } else if (a === 'rondas-lado') {  // 1.62.0: as Rondas da barra lateral, a escolha da ronda
       if (S.tela !== 'ronda-escolha') abrirRondas('lado');
     } else if (a === 'conv-apagar') {

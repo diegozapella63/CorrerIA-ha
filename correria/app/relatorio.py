@@ -9,6 +9,7 @@ acaba em 14 dias), os mesmos dos Gráficos: o servidor manda em dados["casa"] o 
 (os de dados e, dos outros, o porquê), e o PDF desenha cada um como a tela, com a frase na cor do sinal."""
 import math
 from datetime import date, datetime, timedelta
+from functools import partial
 
 import pdf
 
@@ -196,8 +197,24 @@ def dados_relatorio(historico, disps, com_prazo, prazos=None, nomes_rondas=None,
     }
 
 
-def gerar_pdf(dados, cor="#FF5A4F", agora=None):
-    """Gera o PDF A4 do relatório das rondas usando pdf.Documento."""
+# 1.166.0: a Ordem dos cartões do Relatório. Os cartões na ordem de sempre; os gráficos da casa (casa:<id>) entram antes do Histórico
+CARTOES = ("resumo", "atrasadas", "rondas", "comodos", "pessoas", "historico")
+SEM_CARTOES = "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões."  # a mesma frase da tela, e a dos outros apps
+
+
+def em_ordem(ids, ordem):
+    """Os cartões (na ordem de sempre) na ordem guardada; o que não está nela fica no lugar de sempre: a conta do
+    ordenarCartoes da tela, para o PDF sair igual."""
+    pos = {x: i for i, x in enumerate(ordem or ())}
+    out = sorted((x for x in ids if x in pos), key=pos.get)
+    for i, x in enumerate(ids):
+        if x not in pos:
+            out.insert(min(i, len(out)), x)
+    return out
+
+
+def gerar_pdf(dados, cor="#FF5A4F", agora=None, ordem=(), ocultos=()):
+    """Gera o PDF A4 do relatório das rondas usando pdf.Documento. ordem e ocultos (1.166.0): a Ordem dos cartões da tela."""
     agora = agora or datetime.now()
     cor_rgb = pdf.cor_rgb(cor if str(cor or "").startswith("#") and len(str(cor)) == 7 else "#FF5A4F")
     ink = pdf.cor_rgb("#151922")
@@ -263,39 +280,42 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         doc.texto(tx, y + (72 if len(linhas) == 1 else 67) + 13 * k, pdf.cortar(t, M + W - 14 - tx, 10), 10, False, muted)
     y += h + 14
 
-    # KPIs
+    # cada número no cartão dele, como na tela: o ícone num quadrado na cor do app (o atrasado em vermelho) e o nome em cima,
+    # o número embaixo e a linha pequena; o Em dia com o anel das que têm prazo
     r = dados["resumo"]
     kpis = [
         ("Rondas feitas", str(r["feitas"]), f"{r['perguntas']} {'etapa' if r['perguntas'] == 1 else 'etapas'}"),
         ("Atrasadas", str(r["atrasadas"]), "precisa de atenção" if r["atrasadas"] == 1 else "precisam de atenção" if r["atrasadas"]
          else "tudo em dia" if r["com_prazo"] else "nenhum prazo vencido"),
-        ("Em dia", str(r["em_dia"]), f"de {r['com_prazo']} com prazo" if r["com_prazo"] else "nenhuma com prazo ainda"),
+        ("Em dia", str(r["em_dia"]), f"de {r['com_prazo']} com prazo" if r["com_prazo"] else "nenhuma com prazo"),
         ("Cômodos", str(r["comodos"]), "checados no período"),
     ]
-    # cada número no cartão dele, como na tela: o ícone num quadrado na cor do app (o atrasado em vermelho) e o nome em cima,
-    # o número embaixo e a linha pequena; o Em dia com o anel das que têm prazo
     claro = tuple(1 - 0.14 * (1 - c) for c in cor_rgb)
     claro_p = tuple(1 - 0.12 * (1 - c) for c in danger)
     kw = (W - 24) / 4
     icones = ("ronda", "alert", "check", "casa")
-    for i, (lbl, val, sub) in enumerate(kpis):
-        x = M + i * (kw + 8)
-        ruim = lbl == "Atrasadas" and r["atrasadas"]
-        doc.retangulo(x, y, kw, 66, borda=line, fundo=(1, 1, 1), esp=0.7, raio=8)
-        doc.icone_quadro(x + 10, y + 9, 17, ICONES[icones[i]], danger if ruim else T, claro_p if ruim else claro)
-        doc.texto(x + 33, y + 21, pdf.cortar(lbl, kw - 43, 8.5), tam=8.5, cor=muted)
-        doc.texto(x + 10, y + 45, val, tam=16, negrito=True, cor=danger if ruim else ink)
-        doc.texto(x + 10, y + 58, pdf.cortar(sub, kw - 20, 8), tam=8, cor=muted)
-        if lbl == "Em dia" and r["com_prazo"]:
-            tot = r["com_prazo"]
-            ax, ay, lado = x + kw - 10 - 30, y + 27, 30
-            doc.icone(ax, ay, lado, '<circle cx="12" cy="12" r="10"/>', line, 3)
-            feito = anel_svg(r["em_dia"], tot)
-            if feito:
-                doc.icone(ax, ay, lado, feito, danger if r["atrasadas"] else pdf.cor_rgb("#1a7f37"), 3)
-            t = f"{r['em_dia']}/{tot}"
-            doc.texto(ax + lado / 2, ay + lado / 2 + 2.6, t, 7 if len(t) > 5 else 7.6, True, ink, "centro")
-    y += 82
+
+    def numeros():
+        nonlocal y
+        cabe(82)
+        for i, (lbl, val, sub) in enumerate(kpis):
+            x = M + i * (kw + 8)
+            ruim = lbl == "Atrasadas" and r["atrasadas"]
+            doc.retangulo(x, y, kw, 66, borda=line, fundo=(1, 1, 1), esp=0.7, raio=8)
+            doc.icone_quadro(x + 10, y + 9, 17, ICONES[icones[i]], danger if ruim else T, claro_p if ruim else claro)
+            doc.texto(x + 33, y + 21, pdf.cortar(lbl, kw - 43, 8.5), tam=8.5, cor=muted)
+            doc.texto(x + 10, y + 45, val, tam=16, negrito=True, cor=danger if ruim else ink)
+            doc.texto(x + 10, y + 58, pdf.cortar(sub, kw - 20, 8), tam=8, cor=muted)
+            if lbl == "Em dia" and r["com_prazo"]:
+                tot = r["com_prazo"]
+                ax, ay, lado = x + kw - 10 - 30, y + 27, 30
+                doc.icone(ax, ay, lado, '<circle cx="12" cy="12" r="10"/>', line, 3)
+                feito = anel_svg(r["em_dia"], tot)
+                if feito:
+                    doc.icone(ax, ay, lado, feito, danger if r["atrasadas"] else pdf.cor_rgb("#1a7f37"), 3)
+                t = f"{r['em_dia']}/{tot}"
+                doc.texto(ax + lado / 2, ay + lado / 2 + 2.6, t, 7 if len(t) > 5 else 7.6, True, ink, "centro")
+        y += 82
 
     def secao(titulo, icone="ronda", primeira=24):
         nonlocal y
@@ -306,7 +326,8 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         doc.linha(M, y + 24, M + W, y + 24, cor=line, esp=0.7)
         y += 34
 
-    if dados["atrasadas"]:
+    def atrasadas():
+        nonlocal y
         secao("Rondas atrasadas", "alert")
         for a in dados["atrasadas"]:
             cabe(22)
@@ -319,8 +340,6 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
 
     def barras(titulo, lista, icone):
         nonlocal y
-        if not lista:
-            return
         secao(titulo, icone)
         mx = max(1, *(i["vezes"] for i in lista))
         for i in lista:
@@ -437,46 +456,36 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
         doc.texto(M + 10, y + 9.5, "a média do gasto da casa nos 3 últimos meses", 8.3, cor=muted)
         y += 16
 
-    def graficos_casa(graficos):
+    def grafico_casa(g):
         nonlocal y
-        if not graficos:
-            return
-        secao("Gráficos da casa", "gauge", 100)  # 1.137.0: sem a nota de baixo (o dono: "trirar esse texto perdido")
-        for g in graficos:
-            cabe(100)  # o título, a frase e o começo do gráfico na mesma folha
-            doc.icone_quadro(M, y, 17, ICONES[CASA_IC.get(g["id"], "gauge")], T, claro)
-            doc.texto(M + 24, y + 12.5, pdf.cortar(g["titulo"], W - 24, 11, True), 11, True, ink)
-            y += 26
-            if g.get("vazio"):
-                for v in g["vazio"]:
-                    porque(v)
-            else:
-                if g.get("frase"):
-                    frase(g["frase"], g.get("sinal"))
-                if g["id"] == "saude_da_casa":
-                    corpo_saude(g)
-                elif g["id"] == "carga_por_pessoa":
-                    corpo_carga(g)
-                elif g["id"] == "orcamento_realizado":
-                    corpo_orcamento(g)
-                elif g["id"] == "o_que_piorou":
-                    for x in g["linhas"]:
-                        linha_valor(x["titulo"], x["nome"], f"de {x['antes']} para {x['agora']}", True)
-                else:  # acaba_14_dias
-                    for x in g.get("linhas") or []:
-                        linha_valor(x["titulo"], sub_de(x), x["valor"], x.get("sinal") == "ruim")
-            for v in g.get("faltam") or []:
+        cabe(100)  # o título, a frase e o começo do gráfico na mesma folha
+        doc.icone_quadro(M, y, 17, ICONES[CASA_IC.get(g["id"], "gauge")], T, claro)
+        doc.texto(M + 24, y + 12.5, pdf.cortar(g["titulo"], W - 24, 11, True), 11, True, ink)
+        y += 26
+        if g.get("vazio"):
+            for v in g["vazio"]:
                 porque(v)
-            y += 12
+        else:
+            if g.get("frase"):
+                frase(g["frase"], g.get("sinal"))
+            if g["id"] == "saude_da_casa":
+                corpo_saude(g)
+            elif g["id"] == "carga_por_pessoa":
+                corpo_carga(g)
+            elif g["id"] == "orcamento_realizado":
+                corpo_orcamento(g)
+            elif g["id"] == "o_que_piorou":
+                for x in g["linhas"]:
+                    linha_valor(x["titulo"], x["nome"], f"de {x['antes']} para {x['agora']}", True)
+            else:  # acaba_14_dias
+                for x in g.get("linhas") or []:
+                    linha_valor(x["titulo"], sub_de(x), x["valor"], x.get("sinal") == "ruim")
+        for v in g.get("faltam") or []:
+            porque(v)
+        y += 12
 
-    barras("Por ronda", dados["por_ronda"], "ronda")
-    barras("Por cômodo", dados["por_comodo"], "casa")
-    if len(dados["por_pessoa"]) > 1:
-        barras("Por pessoa", dados["por_pessoa"], "users")
-
-    graficos_casa(dados.get("casa") or [])
-
-    if dados["historico"]:
+    def historico():
+        nonlocal y
         secao(f"Histórico ({dados['historico_total']})", "clock")
         for h in dados["historico"]:
             linha = f"{h['quando']} — {h['nome']}" + (f" ({h['onde']})" if h["onde"] else "") + f" · {h['pessoa']}"
@@ -486,6 +495,29 @@ def gerar_pdf(dados, cor="#FF5A4F", agora=None):
                 doc.texto(M, y + 9, ln, tam=9.2, cor=ink)
                 y += 13
             y += 2
+
+    # 1.166.0: os cartões que têm o que mostrar, na ordem da tela e sem os escondidos. Os gráficos da casa que ficam juntos vão
+    # embaixo de um título só (1.137.0: sem a nota de baixo; o dono: "trirar esse texto perdido")
+    da_casa = {f"casa:{g['id']}": g for g in dados.get("casa") or []}
+    secoes = {"resumo": numeros}
+    if dados["atrasadas"]:
+        secoes["atrasadas"] = atrasadas
+    for cartao, titulo, lista, icone in (("rondas", "Por ronda", dados["por_ronda"], "ronda"), ("comodos", "Por cômodo", dados["por_comodo"], "casa"),
+                                         ("pessoas", "Por pessoa", dados["por_pessoa"] if len(dados["por_pessoa"]) > 1 else [], "users")):
+        if lista:
+            secoes[cartao] = partial(barras, titulo, lista, icone)
+    if dados["historico"]:
+        secoes["historico"] = historico
+    vao = [x for x in em_ordem([*CARTOES[:-1], *da_casa, CARTOES[-1]], ordem) if x not in ocultos and (x in secoes or x in da_casa)]
+    for antes, x in zip(["", *vao], vao):
+        if x in secoes:
+            secoes[x]()
+            continue
+        if antes not in da_casa:
+            secao("Gráficos da casa", "gauge", 100)
+        grafico_casa(da_casa[x])
+    if not vao:
+        doc.texto(M, y + 10, SEM_CARTOES, 10, False, muted)
 
     # No pé de cada página, a marca da CorrerIA Code como no Sobre (no meio) e o número da página.
     n = len(doc.paginas)

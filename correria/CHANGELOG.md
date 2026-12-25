@@ -1,5 +1,23 @@
 # Mudanças
 
+## 1.166.0
+
+- **Só ver**: ao aprovar uma IA, escolha o que ela pode fazer: **Ver e mudar** ou **Só ver**. Em Só ver, ela lê os apps e
+  não muda nada. Para trocar depois, vá em **Mais › Configurações › MCP**, em **Conectados**. As que você já tinha
+  continuam em Ver e mudar.
+- **Desconectar todas**: com duas ou mais IAs conectadas, um botão embaixo da lista tira todas de uma vez. Só para quem
+  administra o Home Assistant.
+- **Rondas**: se o app reiniciar no meio de uma ronda, ela continua de onde parou, na tela e no WhatsApp.
+- **Criar backup sozinho**: vem ligado. Toda semana, um backup na pasta share. Com menos de 2 GB livres, ele espera. Para
+  desligar, vá em **Mais › Configurações › Dados**.
+- **Ordem dos cartões no Relatório**: no fim do Relatório, mude a ordem dos cartões e esconda os que você não usa. O PDF
+  sai igual à tela.
+- **Novidades da versão**: em **Mais › Sobre**, o que mudou nesta versão e nas cinco de antes.
+- **Salvar sempre à vista**: nas janelas de Rondas e de Quadros, o **Salvar** e a lixeira ficam presos no fim da janela e
+  não somem ao rolar.
+- **Avisos**: no celular, com uma janela aberta, o aviso aparece no alto e não cobre os botões.
+- **Letras**: no tema claro, os avisos em amarelo ficaram mais fáceis de ler; no pedido de uma IA, o código também.
+
 ## 1.165.1
 
 - **Estreias de hoje**: a ronda conta também os filmes da lista que estreiam hoje, com o OdisseIA 0.85.0 ou mais novo.

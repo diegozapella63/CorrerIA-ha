@@ -3929,7 +3929,7 @@ class BotoesComEstadoVazio(Base):
         self.tocar("ir-mcp")
         self.assertEqual(self.S("aba"), "mcp")
         self.estado("S.dados = { versoes: [], backups: [] };")
-        self.tocar("janela", v="versoes")  # os dados já lidos: não lê de novo
+        self.tocar("janela", v="versoes")  # os dados já lidos: a janela já abre com eles
         self.pg.wait_for_selector("#janela")
         self.tocar("janela-fechar")
         self.pg.evaluate("() => { const i = document.createElement('input'); i.id = 'dados-arquivo'; i.style.display = 'none'; document.body.appendChild(i); }")

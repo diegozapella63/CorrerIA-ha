@@ -275,7 +275,7 @@ com a chamada nova no `notebook.py`).
 
 ## Conector MCP
 
-A aba **MCP** (em Configurações) liga os apps em outras IAs, como um conector: o padrão MCP, com login. Serve para qualquer IA que aceite um conector personalizado remoto (como Claude, ChatGPT e Gemini). A IA vê as ferramentas de todos os apps ligados e lê e muda os dados: "quanto gastei com mercado em outubro?", "lança 45,90 de mercado no cartão", "o que tem na agenda amanhã?". Antes de mudar algo, ela mostra o que vai fazer.
+A aba **MCP** (em Configurações) liga os apps em outras IAs, como um conector: o padrão MCP, com login. Serve para qualquer IA que aceite um conector personalizado remoto (como Claude, ChatGPT e Gemini). A IA vê as ferramentas de todos os apps ligados, lê os dados e, se você deixar, muda: "quanto gastei com mercado em outubro?", "lança 45,90 de mercado no cartão", "o que tem na agenda amanhã?". Antes de mudar algo, ela mostra o que vai fazer.
 
 **A porta 443.** O Claude (e outras IAs) só conectam num endereço na porta 443, a do https, sem porta no fim (`https://casa-exemplo.duckdns.org/mcp`, nunca `…:8443/mcp`). Há dois jeitos:
 
@@ -285,7 +285,7 @@ A aba **MCP** (em Configurações) liga os apps em outras IAs, como um conector:
 1. Ligue **Ligar o conector** e escreva o **Endereço da casa na internet** (ex.: `https://casa-exemplo.duckdns.org`), ali mesmo na aba MCP. É separado do endereço do webhook do WhatsApp (mudar um não muda o outro): pode ser o mesmo, com o mesmo certificado, que o cartão também mostra, ou outro, como um domínio pelo túnel da Cloudflare enquanto a Meta continua chegando pelo Duck DNS na porta 8443; só o endereço do conector e o login ficam abertos, e só com essa opção ligada.
 2. Copie o **Endereço do conector** (ex.: `https://casa-exemplo.duckdns.org/mcp`).
 3. Na IA, nas configurações de conectores (ou apps conectados), adicione um **conector personalizado**: dê um nome (CorrerIA), cole o endereço que termina em `/mcp`, deixe o login em **OAuth**, sem cliente, e conecte. Em geral isso é feito no site da IA e passa a valer também no app do celular; algumas pedem um plano pago ou um modo de desenvolvedor ligado. Se ela perguntar como entrar, escolha entrar agora (OAuth); para o cliente, vale tanto a identidade publicada da IA (o endereço do documento dela, CIMD) quanto o registro automático.
-4. Abre uma página do CorrerIA com um **código**. Abra o CorrerIA no Home Assistant: o pedido aparece no alto da Conversa (e no sino do Home Assistant). Toque nele e confira o código e o endereço de quem pede (o do Claude é `claude.ai`). Está certo? Toque em **Aprovar**, e a página volta sozinha para a IA. Se não foi você que pediu, toque em **Recusar**.
+4. Abre uma página do CorrerIA com um **código**. Abra o CorrerIA no Home Assistant: o pedido aparece no alto da Conversa (e no sino do Home Assistant). Toque nele e confira o código e o endereço de quem pede (o do Claude é `claude.ai`). Está certo? Escolha o que ela pode fazer, **Ver e mudar** ou **Só ver**, e toque em **Aprovar**: a página volta sozinha para a IA. Se não foi você que pediu, toque em **Recusar**.
 
 **Se a IA não consegue chegar** ("não consegui conferir o servidor"), o cartão ajuda a achar o que falta:
 
@@ -312,7 +312,9 @@ Precisa de um **domínio seu** com o DNS na Cloudflare (o do Duck DNS não serve
 
 O webhook do WhatsApp pode usar o mesmo endereço (a URL de retorno muda junto). Com o túnel funcionando, o encaminhamento da 8443 no roteador pode sair.
 
-A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. Se quem aprovou sai do Home Assistant, a IA dele não entra mais, e a linha dela em **Conectados** avisa. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector; no que mexe na casa, com o que a IA pediu. Abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme não saem por aqui: a IA responde para você pedir na **Conversa** do CorrerIA, que espera o **Sim**. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
+**Ver e mudar ou Só ver.** Em **Ver e mudar**, a IA lê os apps e faz o que você pedir. Em **Só ver**, ela só lê: o que grava, apaga ou mexe na casa (também o aviso no celular e o vídeo na TV) nem aparece para ela e, se ela tentar, o CorrerIA recusa. Para trocar, toque na outra em **Conectados**: vale na hora, mas algumas IAs só percebem numa conversa nova. As IAs que você já tinha conectado continuam em Ver e mudar.
+
+A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. Perdeu o celular ou desconfiou de algo? Com duas ou mais, o **Desconectar todas**, embaixo da lista, tira todas de uma vez, e cada uma pede para conectar de novo. Ele só aparece para quem administra o Home Assistant. Se quem aprovou sai do Home Assistant, a IA dele não entra mais, e a linha dela em **Conectados** avisa. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector; no que mexe na casa, com o que a IA pediu. Abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme não saem por aqui: a IA responde para você pedir na **Conversa** do CorrerIA, que espera o **Sim**. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
 
 O que a IA lê vai para a empresa dela, como qualquer conversa com ela.
 
@@ -336,8 +338,9 @@ Para não guardar conversas para sempre, em **Configurações › Opções › C
 
 Em **Configurações › Dados** (o **Importar**, as **Versões anteriores**, o **Ver backups** e o **Começar do zero** aparecem só para quem administra o Home Assistant; exportar e criar backup são de todos):
 
-- **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share) nem o login do Gemini Notebook (entre com o Google de novo).
+- **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share) nem o login do Gemini Notebook (entre com o Google de novo), nem a ronda que está no meio.
 - **Backup na pasta share**: o **Criar backup** grava o mesmo arquivo em `share/correria/backups` (os 10 últimos); o **Ver backups** abre a lista, cada um com a data, o tamanho e o **Restaurar**.
+- **Criar backup sozinho**, no mesmo cartão (ligado de início): um backup por semana, o mesmo arquivo, quando há o que guardar. Um backup criado pelo botão também conta. Ficam os 10 últimos. Com menos de 2 GB livres no Home Assistant, ele espera, e o cartão avisa; o **Criar backup** continua valendo.
 - **Importar**: o **Escolher arquivo** troca tudo o que há agora pelo arquivo escolhido.
 - **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3 automáticas e as 3 de antes mais recentes: uma cópia automática nunca tira a de antes de uma mudança). O **Ver versões** abre a lista, com o porquê de cada uma e o **Restaurar**.
 - **As IAs conectadas** não mudam ao restaurar ou importar: a que você desconectou não volta com um backup antigo. Só numa instalação nova, que nunca teve uma, vêm as do backup.
@@ -391,6 +394,8 @@ Pela conversa dá para ver e mudar as opções: ligar o resumo, o horário e que
 
 **Relatório** (em **Mais**; no computador, na barra lateral, logo abaixo de **Roteiros** e dos **Gráficos**): em cima, o **Filtros**, que fecha pelo título, com o **Período** (**Últimos 7 dias**, **Este mês**, **Mês passado**, **Últimos 30 dias**, **Últimos 3 meses**, **Tudo** ou **Outro**, que abre o **De** e o **Até** no calendário), a ronda e a chave **Mostrar histórico** (desligada de início; o aparelho guarda); embaixo dele, sempre à vista, o **Baixar PDF**, que sai igual à tela, com os mesmos ícones e o anel do Em dia. Embaixo, o cabeçalho, o cartão **Resumo** com os números (os cartões do Relatório não fecham; o **Em dia** conta só o que tem prazo: cada ronda com o aviso ligado e, na Ronda da casa, cada cômodo), as rondas atrasadas, as barras por ronda, por cômodo e por pessoa, os **Gráficos da casa** (os cinco dos Gráficos, com os números de agora de cada app: o período e a ronda não mudam eles; no PDF também); no computador, as barras e os gráficos da casa ficam em duas colunas, como nos Gráficos e, com o Mostrar histórico ligado, o **Histórico** das rondas feitas.
 
+No fim do Relatório, **Ordem dos cartões** abre a lista: os números (**Resumo**), as rondas atrasadas, as barras, cada gráfico da casa e o **Histórico**. Arraste um cartão pela alça para mudar a ordem e desligue a chave dele para escondê-lo. Vale para a casa toda e para o PDF; a chave do Histórico é a mesma do **Mostrar histórico**, só deste aparelho. A ordem dos Gráficos é outra: mudar uma não muda a outra.
+
 ### Criar e mudar rondas
 
 Em **Mais › Rondas**, cada ronda tem o **Editar**, e o **Adicionar** do alto cria a **Nova ronda** (sem nenhuma ronda, o botão **Nova ronda** fica no fim da lista). O editor abre numa janela, por cima da lista (o X e o Voltar do celular fecham):
@@ -412,6 +417,8 @@ O **Modo avançado** (em **Mais › Configurações › Opções › Rondas**, d
 Uma ronda é um roteiro pronto que passa pelos apps, **uma pergunta de cada vez**, dentro da Conversa da tela do CorrerIA e também pelo **WhatsApp**. Comece por **Roteiros**: o botão no alto da Conversa ou, no computador, a linha da barra lateral. Em **Mais › Rondas** ficam todas as rondas, para editar, e o aviso de cada uma. O Modo avançado, o horário do aviso, quem recebe e as **Últimas rondas** ficam em **Mais › Configurações › Opções › Rondas**.
 
 Na primeira pergunta de cada assunto, o CorrerIA mostra antes o que já há no app (ou diz que não achou nada, ou que não conseguiu ler o app agora). Uma pergunta que só vale quando há alguma coisa (mudar ou tirar uma rotina, descartar um item) não aparece se o app não tem nada ali. Responda escrevendo ou falando; cada mudança espera o seu **Sim**. **Próxima** segue, **Voltar** repete a pergunta anterior e o **X** sai. **Fotos e PDFs**: mande pelo clipe e diga o que quer. O app do assunto lê o arquivo com a IA dele (tarefas no ResolvIA, compromissos no CronologIA, texto no MemorIA, lista de compras no EconomIA, itens no InventarIA, contas no GerencIA) e o CorrerIA mostra o que achou antes de criar qualquer coisa; cada app precisa do Usar IA dele ligado. A foto que você manda aparece em miniatura na conversa, e a resposta que veio da leitura dela mostra qual foi. A foto é lida uma vez: para outra leitura, mande a foto de novo. Se o app que respondeu não era o do assunto, toque no app certo em **Era para outro app?**, embaixo da resposta: o mesmo arquivo vai para ele. No meio de uma ronda, uma foto ou um PDF que você manda é da etapa: na dos itens e dos consumíveis, o InventarIA lê a foto e cadastra; numa etapa cujo app não recebe o arquivo, a resposta diz isso. Quando a etapa mostra o que há no app, **Abrir no …** leva a ele, já no lugar (o cômodo no InventarIA, as tarefas do cômodo no ResolvIA, as Rotinas no CronologIA); o Voltar do celular volta para a ronda. Uma lista maior do que cabe termina em **e mais N**.
+
+Se o app reiniciar no meio da ronda (uma atualização, a luz que caiu), ela continua de onde parou. A que ficou parada por mais de 12 horas sai sozinha.
 
 Os cômodos vêm do InventarIA. Se ele não responder na hora, a escolha usa os cômodos da última vez que ele respondeu ou os das rondas que você já fez, e diz no alto qual app não respondeu, com **Tentar de novo**. As perguntas desse app ficam de fora até ele voltar.
 
@@ -473,13 +480,14 @@ Para abrir o CorrerIA direto da tela inicial do celular (Android), sem passar pe
 
 ## Sobre
 
-Em **Mais**, por último, **Sobre**: a CorrerIA Code, os apps da família (com o link de cada um no GitHub) e o meu GitHub. É o mesmo Sobre dos outros apps.
+Em **Mais**, por último, **Sobre**: a CorrerIA Code, as **Novidades da versão** (o que mudou nesta e, em **Versões anteriores**, nas cinco de antes), os apps da família (com o link de cada um no GitHub) e o meu GitHub. É o mesmo Sobre dos outros apps.
 
 ## Custo e privacidade
 
 - A Meta não cobra as mensagens que as pessoas mandam. As respostas do CorrerIA são grátis até 1.000 por mês por número (regra da Meta desde outubro de 2026); depois disso, alguns centavos cada.
 - As perguntas e as respostas do WhatsApp passam pelos servidores da Meta. A IA é a do Home Assistant.
 - O login das IAs conectadas fica em `/data/mcp.json` (os tokens só como hash), também no backup.
+- A ronda que está no meio fica em `/data/ronda_agora.json`, fora dos backups, e some quando ela acaba.
 - As chaves do Gemini e do Claude ficam em `/data/config.json` (só para o app; a tela mostra só o fim); o custo estimado do Claude API e do Gemini API, em `/data/custo_ia.json`; a lista de modelos, em `/data/modelos.json` (fora do backup: o app lê de novo). O que os apps mandam pela central vai para o Google ou para a Anthropic, sem IMEI, número de série nem telefone.
 - A configuração e as conversas ficam em `/data` (config.json e conversas.json, só para o app) e entram no backup do Home Assistant.
 
@@ -488,6 +496,8 @@ Em **Mais**, por último, **Sobre**: a CorrerIA Code, os apps da família (com o
 **Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com um campo que fecha, ele fica no alto, à direita do título. Nas Rondas, na escolha da ronda e, no editor, nas Etapas e no Adicionar etapa, ele fica ao lado da busca; nos Quadros, ao lado do **Procurar** (com dois quadros ou mais; com um, numa linha fina no alto), e fecha os cartões dos blocos; nos Gráficos e no **Editar perguntas**, no fim de uma linha fina.
 
 O campo de busca fica no alto das **Rondas**, da escolha da ronda (pelo nome da ronda ou do cômodo), das **Conversas**, das **Configurações** e da **Memória da IA**, e no alto das **Etapas** e do **Adicionar etapa**, no editor da ronda. Ele filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, procura nos cartões de todas as abas. Nas Conversas, procura também dentro das mensagens e mostra o trecho achado. O X limpa o campo e a lista volta inteira.
+
+**Os botões de uma janela** (o **Salvar**, o **Adicionar**, a lixeira) ficam presos no fim dela (1.166.0): numa janela comprida, não precisa rolar até eles.
 
 No editor de uma ronda e no de um quadro, se você mudou algo e toca no X, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**: **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta continua editando; o Voltar de novo fecha sem salvar.
 

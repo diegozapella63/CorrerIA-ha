@@ -56,6 +56,7 @@ import uso
 import whatsapp
 import youtube
 import notebook
+import novidades
 import indicadores
 import central
 import provedores
@@ -86,6 +87,7 @@ def ler_versao():
 
 
 VERSAO = ler_versao()
+NOVIDADES = novidades.ler()  # 1.166.0: as Novidades da versão, no Sobre (o CHANGELOG.md, lido uma vez)
 DATA_DIR = os.environ.get("CORRERIA_DATA", "/data")
 SHARE_DIR = os.environ.get("CORRERIA_SHARE", "/share")
 SSL_DIR = os.environ.get("CORRERIA_SSL", "/ssl")
@@ -307,12 +309,18 @@ def conferir_dados():
 # 1.160.0 (o dono, a «só quem administra a casa pode apagar tudo, importar e restaurar»: "sim para todos"): o que troca ou apaga os
 # dados de todos. Exportar e Criar backup continuam de qualquer pessoa da casa
 SO_ADMIN = {"/api/dados/importar": "importar", "/api/dados/restaurar": "restaurar", "/api/dados/zerar": "zerar"}
+# 1.166.0 (CO-R42): e o que só existe aqui, com a frase dele (o administra.py é igual nos apps e só conhece os dados)
+SO_ADMIN_DAQUI = {"/api/mcp/desconectar-todas": "desconecta todas as IAs."}
 
 
 def recusa_dados(caminho, user_id):
     """None quando a pessoa pode fazer esse pedido; senão, (status, frase), o combinado dos 8 apps (administra.py)."""
+    ws = lambda cmd: haws.comando(HA_WS, TOKEN, cmd)
+    if caminho in SO_ADMIN_DAQUI:
+        sim = administra.administra(ws, user_id, DEV)
+        return None if sim else (503, administra.NAO_SEI) if sim is None else (403, f"{administra.SO} {SO_ADMIN_DAQUI[caminho]}")
     acao = SO_ADMIN.get(caminho)
-    return administra.recusa(lambda cmd: haws.comando(HA_WS, TOKEN, cmd), user_id, acao, DEV) if acao else None
+    return administra.recusa(ws, user_id, acao, DEV) if acao else None
 
 
 def dados_aviso():
@@ -367,8 +375,8 @@ def preco_kwh(v, calado=False):
     return round(n, 4)
 
 
-def ler_config():
-    c = ler_json(CONFIG_ARQ)
+def _config_de(c):
+    """As configurações inteiras, a partir do que está guardado em c (de nada, as de início)."""
     out = {"numero_id": str(c.get("numero_id") or ""), "token": str(c.get("token") or ""), "segredo": str(c.get("segredo") or ""),
            "verificacao": str(c.get("verificacao") or ""), "endereco": str(c.get("endereco") or ""), "ligado": c.get("ligado") is not False,
            "mcp": c.get("mcp") is True, "sensores": c.get("sensores") is True, "tunel": c.get("tunel") is True,
@@ -396,6 +404,10 @@ def ler_config():
            # 1.140.0: a ordem dos Gráficos (vazia: a de sempre) e os cartões escondidos (Hoje nos apps e os da casa; o de um
            # quadro se esconde pela chave dele nos Quadros)
            "graficos_ordem": cartoes(c.get("graficos_ordem")), "graficos_ocultos": cartoes(c.get("graficos_ocultos")),
+           # 1.166.0: e a do Relatório, à parte (a mesma na tela e no PDF)
+           "relatorio_ordem": cartoes(c.get("relatorio_ordem"), RELATORIO_RE), "relatorio_ocultos": cartoes(c.get("relatorio_ocultos"), RELATORIO_RE),
+           # 1.166.0 (CO-R43): o Criar backup sozinho, um por semana, ligado de início
+           "backup_auto": c.get("backup_auto") is not False,
            # 1.131.0 (o dono: «Claude direto e Gemini direto»; «o correria seja a central dessa configuração»): as chaves do
            # Gemini e do Claude só aqui (na tela, só o fim), o modelo de cada um e a central dos outros apps (ligada de início:
            # «Os apps podem usar estas chaves»), com os limites de cada app
@@ -441,6 +453,11 @@ def ler_config():
            # 1.47.0: o Quadro da Tela cheia (as listas de sensores que se alternam no painel)
            "quadro": quadro.limpar(c.get("quadro")),
            "pessoas": {k: whatsapp.so_digitos(v) for k, v in (c.get("pessoas") or {}).items() if PESSOA_RE.match(str(k)) and whatsapp.so_digitos(v)}}
+    return out
+
+
+def ler_config():
+    out = _config_de(ler_json(CONFIG_ARQ))
     if len(out["verificacao"]) < 16:  # o token de verificação que a Meta manda de volta ao cadastrar o webhook
         with _VERIF_TRAVA:  # a revisão: dois pedidos na primeira vez não gravam dois tokens (um deles não valeria)
             v = str(ler_json(CONFIG_ARQ).get("verificacao") or "")
@@ -478,14 +495,16 @@ def inteiro(v, de, ate):
 # ordem dos cards»; à pergunta se o CorrerIA também ganha: «sim»): a Ordem dos cartões dos Gráficos, para a casa toda. Os
 # cartões: hoje (Hoje nos apps), q:<id> (um quadro) e casa:<id> (um gráfico da casa)
 CARTAO_RE = re.compile(r"^(hoje|cotas|uso_ia|q:[A-Za-z0-9_-]{1,80}|casa:[a-z0-9_]{1,60})$")  # 1.152.0: e o Uso da IA
+# 1.166.0: os do Relatório: os números, as atrasadas, os gráficos (os das rondas e os da casa) e o histórico
+RELATORIO_RE = re.compile(r"^(resumo|atrasadas|rondas|comodos|pessoas|historico|casa:[a-z0-9_]{1,60})$")
 MAX_CARTOES = 200
 
 
-def cartoes(v):
-    """A lista de cartões dos Gráficos guardada: só os ids que valem, sem repetir, até MAX_CARTOES."""
+def cartoes(v, rx=CARTAO_RE):
+    """A lista de cartões guardada (dos Gráficos ou, com o RELATORIO_RE, do Relatório): só os ids que valem, sem repetir, até MAX_CARTOES."""
     out = []
     for x in v if isinstance(v, list) else []:
-        if isinstance(x, str) and CARTAO_RE.match(x) and x not in out:
+        if isinstance(x, str) and rx.match(x) and x not in out:
             out.append(x)
     return out[:MAX_CARTOES]
 
@@ -561,7 +580,7 @@ def salvar_config(corpo):
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
         if "quadro_mudar" in corpo:  # 1.158.0: só o que mudou (a tela manda assim), na lista de agora
             c["quadro"] = quadro.aplicar(c["quadro"], corpo["quadro_mudar"])
-        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook
+        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on", "backup_auto"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook; 1.166.0: o Criar backup sozinho
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError("Ligado ou desligado.")
@@ -574,9 +593,10 @@ def salvar_config(corpo):
             if not inteiro(corpo.get("apagar_dias"), 0, APAGAR_MAX):
                 raise ValueError(f"De 1 a {APAGAR_MAX} dias, ou 0 para guardar sempre.")
             c["apagar_dias"] = corpo.get("apagar_dias")
-        for k in ("graficos_ordem", "graficos_ocultos"):  # 1.140.0: a Ordem dos cartões dos Gráficos
+        # 1.140.0: a Ordem dos cartões dos Gráficos; 1.166.0: e a do Relatório
+        for k, rx in (("graficos_ordem", CARTAO_RE), ("graficos_ocultos", CARTAO_RE), ("relatorio_ordem", RELATORIO_RE), ("relatorio_ocultos", RELATORIO_RE)):
             if k in corpo:
-                if not isinstance(corpo[k], list) or len(corpo[k]) > MAX_CARTOES or cartoes(corpo[k]) != corpo[k]:
+                if not isinstance(corpo[k], list) or len(corpo[k]) > MAX_CARTOES or cartoes(corpo[k], rx) != corpo[k]:
                     raise ValueError("Essa ordem dos cartões não vale.")
                 c[k] = corpo[k]
         for k in ("resumo", "resumo_semana"):  # 1.42.0
@@ -1299,7 +1319,7 @@ ESQUECER_F = {"nome": "esquecer", "titulo": "Apagar da Memória da IA", "grava":
                           "required": ["frase"], "additionalProperties": False}}
 # 1.48.0 (o dono: "Pq cada coisa que tento usar na IA não funciona?… Eu te pedi uma análise aprofundada"; à auditoria da tela contra
 # as ferramentas: "Segue"): o que só a tela daqui fazia. Ficam só na tela, de propósito: o token da Meta, a chave secreta, os números
-# das pessoas, o WhatsApp, o conector MCP e o túnel ligados ou não, aprovar ou tirar uma IA conectada, o registro, a IA de cada uso,
+# das pessoas, o WhatsApp, o conector MCP e o túnel ligados ou não, aprovar ou tirar uma IA conectada (e o Só ver dela), o registro, a IA de cada uso,
 # o Testar no meu celular, restaurar, importar e começar do zero.
 _SEM_ARGS = {"type": "object", "properties": {}, "additionalProperties": False}
 _HORA = {"type": "string", "pattern": r"^([01]\d|2[0-3]):(00|30)$", "description": "HH:MM, de meia em meia hora."}
@@ -1307,21 +1327,22 @@ _QUEM = {"type": "array", "items": {"type": "string"}, "description": "Os nomes 
 OPCOES_F = {"nome": "opcoes", "titulo": "Opções do CorrerIA", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
             "descricao": "As opções de agora do CorrerIA: a Casa do Home Assistant, os sensores, em quantos dias as conversas paradas saem, "
                          "em quantos minutos a Conversa recolhe na Tela cheia, o Resumo do dia e da semana (o horário e quem recebe), o aviso "
-                         "das rondas (o horário e quem recebe) e as pessoas da casa. Mude com correria_mudar_opcoes."}
+                         "das rondas (o horário e quem recebe), o backup sozinho e as pessoas da casa. Mude com correria_mudar_opcoes."}
 MUDAR_OPCOES_F = {"nome": "mudar_opcoes", "titulo": "Mudar opções do CorrerIA", "grava": True, "apaga": False,
                   "descricao": "Muda opções do CorrerIA (só o que for mandado): casa (o Home Assistant como mais um app), sensores, "
                                "tela_cheia (o botão da Tela cheia, com o painel do CronologIA), youtube (o YouTube da Tela cheia) e rondas (as Rondas: o botão, o aviso e a ronda "
                                "pelo WhatsApp), quadros (as listas de sensores dos Gráficos e da Tela cheia), desligadas de início, apagar_conversas_dias (as conversas paradas há mais dias que isso saem na hora: de 1 a 3650; 0 = nunca), "
                                "recolher_minutos (em quantos minutos sem uso a Conversa recolhe na Tela cheia: de 1 a 120), "
                                "resumo_do_dia, resumo_da_semana, horario_resumo, resumo_para, horario_rondas e rondas_para (o aviso das "
-                               "rondas atrasadas). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
+                               "rondas atrasadas) e backup_sozinho (um backup por semana na pasta share, ligado de início). O prazo de cada ronda é o avisar_dias do correria_editar_ronda.",
                   "entrada": {"type": "object", "properties": {
                       "casa": {"type": "boolean"}, "sensores": {"type": "boolean"}, "tela_cheia": {"type": "boolean"}, "rondas": {"type": "boolean"},
                       "youtube": {"type": "boolean"},
                       "quadros": {"type": "boolean"}, "apagar_conversas_dias": {"type": "integer", "minimum": 0, "maximum": APAGAR_MAX},
                       "recolher_minutos": {"type": "integer", "minimum": 1, "maximum": RECOLHER_MAX},
                       "resumo_do_dia": {"type": "boolean"}, "resumo_da_semana": {"type": "boolean"}, "aviso_das_rondas": {"type": "boolean"},
-                      "horario_resumo": _HORA, "resumo_para": _QUEM, "horario_rondas": _HORA, "rondas_para": _QUEM}, "additionalProperties": False}}
+                      "horario_resumo": _HORA, "resumo_para": _QUEM, "horario_rondas": _HORA, "rondas_para": _QUEM,
+                      "backup_sozinho": {"type": "boolean"}}, "additionalProperties": False}}
 ETAPAS_F = {"nome": "etapas_prontas", "titulo": "Etapas prontas das rondas", "grava": False, "apaga": False,
             "descricao": "As etapas prontas que dá para pôr numa ronda (a de cada app: o código, o app, o título e a pergunta), como o "
                          "Adicionar etapa da tela. Só as dos apps ligados, salvo com todas true; app e busca filtram.",
@@ -1852,7 +1873,8 @@ def ias_ficam():
 
 
 def dados_estado():
-    return {"backups": copias.listar(BACKUPS_DIR), "versoes": copias.listar(VERSOES_DIR), "ias_ficam": ias_ficam()}
+    return {"backups": copias.listar(BACKUPS_DIR), "versoes": copias.listar(VERSOES_DIR), "ias_ficam": ias_ficam(),
+            **({"sem_espaco": True} if sem_espaco() else {})}  # 1.166.0: o cartão diz que o backup sozinho parou
 
 
 def exportar_zip():
@@ -1868,17 +1890,88 @@ def exportar_ou_erro():
     return z
 
 
+TRAVA_BACKUP = threading.RLock()  # 1.166.0: um backup de cada vez
+
+
 def fazer_backup():
-    z = exportar_ou_erro()
+    with TRAVA_BACKUP:
+        z = exportar_ou_erro()
+        try:
+            return copias.guardar(BACKUPS_DIR, z, copias.MAX_BACKUPS)
+        except OSError as e:
+            raise ValueError(f"Não consegui gravar na pasta share ({e.strerror or e}).") from None
+
+
+# 1.166.0 (CO-R43, igual nos 8 apps): o Criar backup sozinho. Um minuto depois de abrir e de hora em hora (o laco_sensores), se
+# não há backup dos últimos BACKUP_DIAS, o app cria um, pelo mesmo caminho do botão. Ele nunca enche o disco: com menos de
+# BACKUP_LIVRE na pasta share, espera; o botão continua valendo
+BACKUP_DIAS = 7
+BACKUP_LIVRE = 2_000_000_000
+
+
+def espaco_livre():
+    """Os bytes livres onde ficam os backups."""
+    return shutil.disk_usage(SHARE_DIR).free
+
+
+def sem_espaco():
+    """Menos de 2 GB livres na pasta share. Sem a resposta do sistema, vale que há espaço."""
     try:
-        return copias.guardar(BACKUPS_DIR, z, copias.MAX_BACKUPS)
-    except OSError as e:
-        raise ValueError(f"Não consegui gravar na pasta share ({e.strerror or e}).") from None
+        return espaco_livre() < BACKUP_LIVRE
+    except OSError:
+        return False
+
+
+def _tem_algo(v):
+    return any(map(_tem_algo, v.values())) if isinstance(v, dict) else bool(v)
+
+
+def casa_vazia():
+    """Nada que valha um backup: as opções como vieram e nenhuma conversa, ronda, IA conectada ou uso."""
+    c = ler_json(CONFIG_ARQ)
+    return dict(_config_de(c), verificacao="") == dict(_config_de({}), verificacao="") \
+        and not any(_tem_algo(ler_json(os.path.join(DATA_DIR, n))) for n in copias.ARQUIVOS if n != "config.json")
+
+
+def _pasta_aceita(pasta):
+    try:
+        os.makedirs(pasta, exist_ok=True)
+        return os.access(pasta, os.W_OK)
+    except OSError:
+        return False
+
+
+def backup_sozinho(agora=None):
+    """O backup da semana, se falta. Devolve o nome dele, ou None: desligado, já há um recente, a casa vazia, um arquivo dos
+    dados que não abre, a pasta share que não deixa gravar ou sem espaço, ou outro backup sendo feito agora."""
+    if not TRAVA_BACKUP.acquire(blocking=False):
+        return None
+    try:
+        if not ler_config()["backup_auto"] or not _pasta_aceita(BACKUPS_DIR):
+            return None
+        desde = (datetime.fromtimestamp(time.time() if agora is None else agora) - timedelta(days=BACKUP_DIAS)).isoformat(timespec="seconds")
+        if any(x["em"] > desde for x in copias.listar(BACKUPS_DIR)):
+            return None
+        conferir_dados()
+        if NAO_ABRIU or casa_vazia():
+            return None
+        if sem_espaco():
+            log("Dados: o backup da semana está parado: há menos de 2 GB livres na pasta share.")
+            return None
+        nome = fazer_backup()
+        log(f"Dados: o backup da semana ficou em share/correria/backups/{nome}.")
+        return nome
+    except (OSError, ValueError) as e:
+        log("Dados: não consegui criar o backup da semana.", e)
+        return None
+    finally:
+        TRAVA_BACKUP.release()
 
 
 def _dados_trocados():
     """Depois de importar, restaurar ou começar do zero: nada do que estava na memória vale mais."""
-    for d in (RONDAS_ATIVAS, FOTOS, FEITOS, PASSOS):
+    acabar_rondas()
+    for d in (FOTOS, FEITOS, PASSOS):
         d.clear()
     SEM_ESTRUTURA.clear()
     esquecer_volta()
@@ -2469,23 +2562,23 @@ def ronda_whatsapp(de, pessoa, texto):
     """Uma mensagem do WhatsApp que é das rondas: (a resposta, os botões) ou None (não é: segue para a IA)."""
     k = "wa:" + whatsapp.canonico(de)
     if not rondas_ligadas():  # 1.50.0: as rondas desligadas: tudo segue para a IA
-        RONDAS_ATIVAS.pop(k, None)
+        sair_da_ronda(k)
         RONDAS_WA.pop(k, None)
         return None
     t = re.sub(r"\s+", " ", casa.dobrar(texto)).strip().rstrip(".!?").strip()
     r = RONDAS_ATIVAS.get(k)
     if r and time.time() - r.get("em", 0) > RONDA_WA_HORAS * 3600:
-        RONDAS_ATIVAS.pop(k, None)
+        sair_da_ronda(k)
         r = None
     esc = RONDAS_WA.pop(k, None)
     if r:
         nome = rondas.RONDAS.get(r["id"], {}).get("nome", "Ronda")
         if SAIR_RONDA_RE.match(t):
-            RONDAS_ATIVAS.pop(k, None)
+            sair_da_ronda(k)
             return f"Saí da {nome}.", None
         if PROXIMA_RE.match(t):
             if r["i"] + 1 >= len(r["etapas"]):
-                RONDAS_ATIVAS.pop(k, None)
+                sair_da_ronda(k)
                 anotar_ronda(r["id"], r["onde"], pessoa, len(r["etapas"]))
                 threading.Thread(target=lambda: _tentar(conferir_rondas), daemon=True).start()
                 return f"{nome}{' · ' + r['onde'] if r['onde'] else ''} concluída.", None
@@ -2548,6 +2641,7 @@ def _ronda_wa_etapa(k, de, r, pessoa):
     r["em"] = time.time()
     guardar_pendente(k, None)  # mudou de etapa: o que esperava o sim da anterior não vale mais
     rot, texto, _nomes, confirmar, _link = _ronda_etapa(r, k, historico(de), pessoa, "whatsapp", "WhatsApp")
+    guardar_ronda(k)
     return f"*{rot}*\n{whatsapp.para_whatsapp(texto)}", sim_nao() if confirmar else BOTOES_RONDA
 
 
@@ -2956,6 +3050,11 @@ def laco_sensores():
                 conferir_rondas()
             except Exception as e:  # noqa: BLE001
                 log("Rondas:", e)
+        if volta % 60 == 1:  # 1.166.0: um minuto depois de abrir e de hora em hora, o backup da semana
+            try:
+                backup_sozinho()
+            except Exception as e:  # noqa: BLE001
+                log("Criar backup sozinho:", e)
         if volta % 60 == 0:  # 1.159.0: ao ligar e de hora em hora, a lista de modelos do Google e da Anthropic, sem segurar o resto
             threading.Thread(target=conferir_modelos, args=(volta == 0,), daemon=True).start()
         if volta % 60 == 0:  # 1.7.0: de hora em hora (e ao começar), as conversas velhas saem
@@ -2987,9 +3086,11 @@ def registrar_mcp(quem, f, args, texto, erro):
     só «Feito.»)."""
     nome = (quem.get("pessoa") or {}).get("nome")
     pedido = re.sub(r"\s+", " ", str((args or {}).get("pedido") or "")).strip()[:120] if f["app"]["app"] == casa.ID else ""
-    linha = "Não fiz: espera o Sim na Conversa" if texto == mcp.SO_NA_CONVERSA else texto.splitlines()[0] if texto else f["titulo"]
+    so_ver = texto == mcp.SO_VER  # 1.166.0 (CO-R41): o que ela tentou, com o nome da ferramenta
+    linha = ("Não fiz: espera o Sim na Conversa" if texto == mcp.SO_NA_CONVERSA else "Não fiz: está em Só ver" if so_ver
+             else texto.splitlines()[0] if texto else f["titulo"])
     registrar("erro" if erro else "mcp", quem.get("cliente") + (f" · {nome}" if nome else ""),
-              (f"«{pedido}» · " if pedido else "") + linha, f["app"]["nome"], canal="mcp")
+              (f"«{pedido}» · " if pedido else f"{f['titulo']} · " if so_ver else "") + linha, f["app"]["nome"], canal="mcp")
 
 
 def _sem_marcas(t):
@@ -3008,6 +3109,13 @@ def avisar_pedido(p):
     corpo = {"notification_id": "correria_conectar", "title": "CorrerIA",
              "message": f"{quem} quer se conectar aos apps. Código {p['codigo']}. Abra o CorrerIA para aprovar ou recusar."}
     threading.Thread(target=lambda: _tentar(ha_post, "/services/persistent_notification/create", corpo), daemon=True).start()
+
+
+def tirar_aviso_pedido():
+    """O pedido foi respondido (ou saiu): o aviso do sino sai."""
+    if TOKEN:
+        threading.Thread(target=lambda: _tentar(ha_post, "/services/persistent_notification/dismiss",
+                                                {"notification_id": "correria_conectar"}), daemon=True).start()
 
 
 def _tentar(fn, *args):
@@ -3210,7 +3318,7 @@ class Webhook(BaseHTTPRequestHandler):
             meta = f'{self.base()}/.well-known/oauth-protected-resource/mcp'
             aviso = f'Bearer resource_metadata="{meta}"' + (', error="invalid_token"' if token else "")
             return self.json(401, {"erro": "Conecte pelo CorrerIA (aprovado no Home Assistant)."}, {"WWW-Authenticate": aviso})
-        status, resp = MCP.http(corpo, {"pessoa": con.get("pessoa") or {}, "cliente": con.get("nome") or "MCP"})
+        status, resp = MCP.http(corpo, {"pessoa": con.get("pessoa") or {}, "cliente": con.get("nome") or "MCP", "so_ver": con.get("so_ver") is True})
         if resp is None:
             return self.responder(status)
         return self.json(status, resp)
@@ -3469,6 +3577,7 @@ def estado(chave=None):
         "youtube": dict({"ligado": c["youtube_on"], "chave": _fim(c["youtube_chave"])},
                         **({"cota": YT.cota_hoje(agora_iso()[:10])} if c["youtube_chave"] else {})),
         "graficos": {"ordem": c["graficos_ordem"], "ocultos": c["graficos_ocultos"]},  # 1.140.0
+        "relatorio": {"ordem": c["relatorio_ordem"], "ocultos": c["relatorio_ocultos"]},  # 1.166.0
         # 1.122.0: o Chrome virtual (disponivel: só no amd64; motivo: o porquê, fora dele)
         "chrome": CHROME.estado(),
         # 1.123.0: o Gemini Notebook (o cliente só pelo fim; nenhum token volta)
@@ -3507,6 +3616,7 @@ def estado(chave=None):
         "registro": [r for r in reg if canal_de(r) == "whatsapp"][:30],
         "registro_mcp": [r for r in reg if canal_de(r) == "mcp"][:30],
         "dados": dados_aviso(),  # 1.158.0: um arquivo dos dados que estragou
+        "backup_auto": c["backup_auto"],  # 1.166.0
         "aparencia": {"cor": c["cor"], "cor_dia": c["cor_dia"]},
         "atalho": atalho(),
         "uso_ia": USO.resumo(),
@@ -3964,7 +4074,7 @@ def apagar_conversa(chave, cid):
         return aberta
     if _mudar_tela(chave, mudar):
         guardar_pendente("tela:" + chave, None)
-        RONDAS_ATIVAS.pop(chave, None)  # a ronda é da conversa em que começou: apagar outra não acaba com ela
+        sair_da_ronda(chave)  # a ronda é da conversa em que começou: apagar outra não acaba com ela
     return {"mensagens": conversa_tela(chave), "conversa": conversa_aberta(chave), "conversas": conversas_tela(chave)}
 
 
@@ -4192,10 +4302,71 @@ def _conversar(corpo, pessoa, chave):
 
 
 # ---------- Rondas (1.18.0): um roteiro fixo pelos apps, uma etapa de cada vez, dentro da Conversa da tela ----------
-# A ronda em andamento de cada login fica na memória (some ao reiniciar o app: é só recomeçar). Cada etapa entra na conversa
+# A ronda em andamento de cada login fica na memória e, no fim de cada passo, no arquivo (1.166.0). Cada etapa entra na conversa
 # como uma mensagem da pessoa (só o rótulo: "Ronda da casa · Sala · Tarefas (1 de 4)") e a resposta da IA, que leu o app da
 # etapa e faz a pergunta; o que a pessoa responder segue pela Conversa de sempre, com o sim antes de qualquer mudança.
 RONDAS_ATIVAS = {}
+# 1.166.0 (CO-R45): o app reinicia no meio de uma ronda (uma atualização, a luz que caiu) e ela continua de onde parou, na tela e
+# no WhatsApp. O arquivo é só do momento: fora do Exportar e do backup (copias.ARQUIVOS; no do Home Assistant, o backup_exclude)
+RONDA_AGORA_ARQ = os.path.join(DATA_DIR, "ronda_agora.json")
+RONDA_HORAS = 12  # ao abrir o app, a parada há mais que isso sai (a do WhatsApp, o RONDA_WA_HORAS)
+TRAVA_AGORA = threading.Lock()
+
+
+def guardar_ronda(chave):
+    """O fim de um passo: a ronda desta chave vai para o arquivo como está; a que acabou sai dele. Gravada só com a pergunta já na
+    conversa: se o app fecha com a IA pensando, ela volta na etapa que a pessoa está lendo."""
+    with TRAVA_AGORA:
+        todas, r = ler_json(RONDA_AGORA_ARQ), RONDAS_ATIVAS.get(chave)
+        if r:
+            r["em"] = time.time()
+            todas[chave] = r
+        else:
+            todas.pop(chave, None)
+        _gravar_agora(todas)
+
+
+def _gravar_agora(todas):
+    if not todas:
+        return _sem_temporario(RONDA_AGORA_ARQ)
+    try:
+        gravar_arquivo(RONDA_AGORA_ARQ, json.dumps(todas, ensure_ascii=False))
+    except OSError as e:  # o disco cheio não para a ronda: ela segue na memória
+        log("Rondas: não consegui guardar a que está em andamento.", e)
+
+
+def sair_da_ronda(chave):
+    """A ronda em andamento desta chave acaba."""
+    if RONDAS_ATIVAS.pop(chave, None) is not None:
+        guardar_ronda(chave)
+
+
+def acabar_rondas():
+    """Todas acabam: uma ronda mudou no editor ou os dados foram trocados por outros."""
+    with TRAVA_AGORA:  # um passo que termina neste instante não põe de volta no arquivo as que acabaram
+        RONDAS_ATIVAS.clear()
+        _sem_temporario(RONDA_AGORA_ARQ)
+
+
+def voltar_rondas(agora=None):
+    """Ao abrir o app: as rondas em andamento continuam de onde pararam. Saem as paradas há mais de RONDA_HORAS e as que não
+    existem mais; de uma que mudou na versão nova, ficam as etapas que existem."""
+    agora, fica = time.time() if agora is None else agora, {}
+    for chave, r in (ler_json(RONDA_AGORA_ARQ) if rondas_ligadas() else {}).items():
+        try:
+            etapas = [(n, e) for n, e in enumerate(r["etapas"]) if rondas.etapa_de(r["id"], e)]
+            if etapas and agora - r["em"] <= (RONDA_WA_HORAS if chave.startswith("wa:") else RONDA_HORAS) * 3600:
+                fica[chave] = {"id": r["id"], "onde": str(r["onde"]), "i": min(sum(n < r["i"] for n, _e in etapas), len(etapas) - 1),
+                               "etapas": [e for _n, e in etapas], "opcoes": [str(x) for x in r["opcoes"]], "em": r["em"]}
+        except (KeyError, TypeError):
+            continue  # não é uma ronda daqui
+    RONDAS_ATIVAS.update(fica)
+    with TRAVA_AGORA:
+        _gravar_agora(fica)
+    if fica:
+        log(f"Rondas: {len(fica)} em andamento {'continua' if len(fica) == 1 else 'continuam'} de onde {'parou' if len(fica) == 1 else 'pararam'}.")
+
+
 # 1.30.0: as rondas que a pessoa criou ou mudou (Mais › Rondas › Editar), em /data/rondas_minhas.json; o rondas.montar põe por
 # cima das daqui. avancado: o modo avançado (escrever o que a IA lê e criar etapas livres), desligado de início.
 MINHAS_ARQ = os.path.join(DATA_DIR, "rondas_minhas.json")
@@ -4269,7 +4440,7 @@ def editar_rondas(c):
         gravar_arquivo(MINHAS_ARQ, json.dumps(m, ensure_ascii=False))
         montar_rondas()
     if acao != "avancado":  # uma ronda em andamento era a de antes: acaba
-        RONDAS_ATIVAS.clear()
+        acabar_rondas()
     return editor_rondas()
 
 
@@ -5461,7 +5632,7 @@ def texto_opcoes():
     return json.dumps({
         "usar_ia": c["ia_on"], "casa": c["casa"], "sensores": c["sensores"], "tela_cheia": c["cheia"], "youtube": c["youtube_on"], "rondas": rondas_ligadas(c), "quadros": c["quadros_on"], "apagar_conversas_dias": c["apagar_dias"], "recolher_minutos": c["recolher"],
         "resumo_do_dia": c["resumo"], "resumo_da_semana": c["resumo_semana"], "horario_resumo": c["resumo_hora"],
-        "resumo_para": _nomes_de(c["resumo_para"]), "aviso_das_rondas": c["ronda_aviso"], "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]),
+        "resumo_para": _nomes_de(c["resumo_para"]), "aviso_das_rondas": c["ronda_aviso"], "horario_rondas": c["ronda_hora"], "rondas_para": _nomes_de(c["ronda_para"]), "backup_sozinho": c["backup_auto"],
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
         "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
 
@@ -5472,7 +5643,7 @@ def mudar_opcoes(a):
     for k, c, rot in (("casa", "casa", "a Casa"), ("sensores", "sensores", "os sensores"), ("tela_cheia", "cheia", "a Tela cheia"),
                       ("youtube", "youtube_on", "o YouTube da Tela cheia"),
                       ("rondas", "rondas_on", "as Rondas"), ("quadros", "quadros_on", "os Quadros"), ("resumo_do_dia", "resumo", "o Resumo do dia"), ("resumo_da_semana", "resumo_semana", "o Resumo da semana"),
-                      ("aviso_das_rondas", "ronda_aviso", "o aviso das rondas no celular")):
+                      ("aviso_das_rondas", "ronda_aviso", "o aviso das rondas no celular"), ("backup_sozinho", "backup_auto", "o Criar backup sozinho")):
         if k in a:
             if not isinstance(a[k], bool):
                 raise ValueError(f"{k}: true ou false.")
@@ -5996,7 +6167,7 @@ def ronda_passo(corpo, pessoa, chave):
     acao = str(corpo.get("acao") or "")
     r = RONDAS_ATIVAS.get(chave)
     if acao == "sair":
-        RONDAS_ATIVAS.pop(chave, None)
+        sair_da_ronda(chave)
         return {"mensagens": conversa_tela(chave)[-MAX_TELA:], "conversa": conversa_aberta(chave), "ronda": rondas_estado(chave)}
     if acao == "iniciar":
         if not rondas_ligadas():
@@ -6019,7 +6190,7 @@ def ronda_passo(corpo, pessoa, chave):
         raise ValueError("Nenhuma ronda em andamento.")
     elif acao == "proxima":
         if r["i"] + 1 >= len(r["etapas"]):  # a última etapa: o cômodo fica feito e a ronda espera o próximo
-            RONDAS_ATIVAS.pop(chave, None)
+            sair_da_ronda(chave)
             nome = rondas.RONDAS[r["id"]]["nome"]
             cid, lista = _acrescentar_tela(chave, _ABERTA, [
                 {"papel": "eu", "texto": f"{r['onde'] or nome} · concluída", "em": agora_iso(), "ronda": True},
@@ -6048,6 +6219,7 @@ def ronda_passo(corpo, pessoa, chave):
     if link:
         ia_msg["abrir"] = link
     cid, lista = _acrescentar_tela(chave, cid, [eu, ia_msg])
+    guardar_ronda(chave)
     return {"mensagens": lista[-MAX_TELA:], "conversa": cid, "ronda": rondas_estado(chave)}
 
 
@@ -6306,6 +6478,8 @@ class Tela(BaseHTTPRequestHandler):
             return
         if p == "/api/estado":
             return self.enviar(200, estado(pessoa_da_tela(self.headers)[1]))
+        if p == "/api/novidades":  # 1.166.0: a versão que está rodando e as cinco de antes
+            return self.enviar(200, {"versoes": NOVIDADES})
         if p == "/api/conversa":
             pessoa, chave = pessoa_da_tela(self.headers)
             return self.enviar(200, {"mensagens": conversa_tela(chave), "pessoa": pessoa["nome"], "ola": ola_da_tela(self.headers),
@@ -6363,7 +6537,10 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, dados_r)
             cor = (qs.get("cor") or ["#FF5A4F"])[0]
             # 1.127.0: os gráficos da casa, os mesmos da tela (o casa_graficos dos Gráficos, guardado 10 minutos)
-            corpo = relatorio.gerar_pdf(dict(dados_r, casa=casa_graficos()["graficos"] if APPS.lista() else []), cor=cor)
+            # 1.166.0: na ordem da tela e sem os escondidos (a Ordem dos cartões do Relatório)
+            cfg = ler_config()
+            corpo = relatorio.gerar_pdf(dict(dados_r, casa=casa_graficos()["graficos"] if APPS.lista() else []), cor=cor,
+                                        ordem=cfg["relatorio_ordem"], ocultos=cfg["relatorio_ocultos"])
             hoje = datetime.now().strftime("%Y-%m-%d")
             return self.enviar(200, corpo, "application/pdf",
                                {"Content-Disposition": f'attachment; filename="correria-rondas-{hoje}.pdf"'})
@@ -6518,7 +6695,7 @@ class Tela(BaseHTTPRequestHandler):
                 pessoa, chave = pessoa_da_tela(self.headers)
                 return self.enviar(200, ronda_uma_vez(c, pessoa, chave))
             if p in ("/api/conversa/limpar", "/api/conversa/nova", "/api/conversa/abrir", "/api/conversa/apagar-todas"):
-                RONDAS_ATIVAS.pop(pessoa_da_tela(self.headers)[1], None)  # 1.18.0: a ronda é da conversa em que começou
+                sair_da_ronda(pessoa_da_tela(self.headers)[1])  # 1.18.0: a ronda é da conversa em que começou
             if p == "/api/conversa/limpar":  # apaga a conversa aberta (o botão antigo; hoje a lista tem o Apagar de cada uma)
                 chave = pessoa_da_tela(self.headers)[1]
                 _gravar_tela(chave, [])
@@ -6536,12 +6713,19 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, apagar_todas(pessoa_da_tela(self.headers)[1]))
             if p == "/api/conversa/lida":  # 1.158.0: {conversa, lidas}: a tela mostrou estas mensagens
                 return self.enviar(200, conversa_lida(pessoa_da_tela(self.headers)[1], str(c.get("conversa") or ""), c.get("lidas")))
-            if p == "/api/mcp/decidir":
+            if p == "/api/mcp/decidir":  # 1.166.0: so_ver: a conexão lê e não muda nada
                 pessoa, _ = pessoa_da_tela(self.headers)
-                AUT.decidir(c.get("id"), c.get("aprovar") is True, pessoa)
-                if TOKEN:
-                    threading.Thread(target=lambda: _tentar(ha_post, "/services/persistent_notification/dismiss",
-                                                            {"notification_id": "correria_conectar"}), daemon=True).start()
+                AUT.decidir(c.get("id"), c.get("aprovar") is True, pessoa, so_ver=c.get("so_ver") is True)
+                tirar_aviso_pedido()
+                return self.enviar(200, estado())
+            if p == "/api/mcp/escolher":  # 1.166.0 (CO-R41): {id, so_ver}: Só ver ou Ver e mudar numa IA conectada
+                if not isinstance(c.get("so_ver"), bool):
+                    raise ValueError("Escolha Ver e mudar ou Só ver.")
+                AUT.escolher(c.get("id"), c["so_ver"])
+                return self.enviar(200, estado())
+            if p == "/api/mcp/desconectar-todas":  # 1.166.0 (CO-R42): só quem administra (recusa_dados)
+                AUT.esquecer_tudo()
+                tirar_aviso_pedido()  # os pedidos em aberto saem junto
                 return self.enviar(200, estado())
             if p == "/api/mcp/desconectar":
                 AUT.desconectar(c.get("id"))
@@ -6636,6 +6820,7 @@ def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     conferir_dados()  # 1.158.0: o arquivo que estragou volta antes de qualquer gravação
     c = ler_config()  # cria o token de verificação na primeira vez
+    voltar_rondas()  # 1.166.0: a ronda que o app deixou no meio, antes de atender (a próxima mensagem do WhatsApp pode ser dela)
     hook = ServidorWebhook(("0.0.0.0", PORTA_WEBHOOK), Webhook)
     threading.Thread(target=hook.serve_forever, daemon=True).start()
     ligar_tunel(c["tunel"])

@@ -1,5 +1,5 @@
 name: CorrerIA
-version: "1.165.1"
+version: "1.166.0"
 image: ghcr.io/diegozapella63/correria
 slug: correria
 description: Os apps no WhatsApp (API oficial da Meta) e em qualquer IA com MCP. Pergunte, lance e marque como feito, com a IA.
@@ -43,3 +43,5 @@ backup_exclude:
   - "**/chrome/**/Code Cache/**"
   - "**/chrome/**/GPUCache/**"
   - "**/chrome/**/Service Worker/CacheStorage/**"
+  # 1.166.0: a ronda em andamento não vai no backup: voltando dias depois, ela já não vale
+  - "**/ronda_agora.json"

@@ -275,7 +275,7 @@ class TestIconesNoPdf(unittest.TestCase):
         # sem nenhum prazo: nem o anel, nem o «tudo em dia»
         r, so, desenhos = textos([])
         self.assertEqual((r["em_dia"], r["com_prazo"], r["atrasadas"]), (0, 0, 0))
-        self.assertIn("nenhuma com prazo ainda", so)
+        self.assertIn("nenhuma com prazo", so)
         self.assertIn("nenhum prazo vencido", so)
         self.assertNotIn("0/0", so)
 

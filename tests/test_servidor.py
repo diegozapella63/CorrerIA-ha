@@ -1941,7 +1941,7 @@ class TestMcpHttp(Base):
         st, r = pedir(url, metodo, corpo, cab)
         return st, (json.loads(r) if r and r[:1] in (b"{", b"[") else r)
 
-    def conectar(self):
+    def conectar(self, **escolha):  # escolha: o so_ver do pedido (o tests/test_so_ver.py)
         st, cli = self.j(self.url + "/registrar", "POST", {"client_name": "Claude", "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
                                                              "token_endpoint_auth_method": "none"})
         self.assertEqual(st, 201)
@@ -1956,7 +1956,7 @@ class TestMcpHttp(Base):
         pedido = est["mcp"]["pedidos"][0]
         self.assertIn(pedido["codigo"].encode(), pagina, "o mesmo código na página e no painel")
         self.assertEqual(self.j(f"{self.url}/autorizar/estado?p={pid}")[1], {"estado": "esperando"})
-        st, est = self.j(self.url_tela + "/api/mcp/decidir", "POST", {"id": pedido["id"], "aprovar": True}, {"X-Remote-User-Id": "u-ana"})
+        st, est = self.j(self.url_tela + "/api/mcp/decidir", "POST", {"id": pedido["id"], "aprovar": True, **escolha}, {"X-Remote-User-Id": "u-ana"})
         self.assertEqual((st, est["mcp"]["pedidos"]), (200, []))
         ir = self.j(f"{self.url}/autorizar/estado?p={pid}")[1]["ir"]
         code = urllib.parse.parse_qs(urllib.parse.urlparse(ir).query)["code"][0]
@@ -2354,7 +2354,7 @@ class TestTela(Base):
         dados = S.relatorio.dados_relatorio([], [], [])
         with mock.patch.object(S, "relatorio_rondas_dados", return_value=dados), mock.patch.object(S, "casa_graficos", return_value={"graficos": casa, "em": ""}) as cg, \
                 mock.patch.object(S.APPS, "lista", return_value=[{"app": "gerencia", "nome": "GerencIA"}]), \
-                mock.patch.object(S.relatorio, "gerar_pdf", side_effect=lambda d, cor: (visto.append(d), orig(d, cor=cor))[1]):
+                mock.patch.object(S.relatorio, "gerar_pdf", side_effect=lambda d, **k: (visto.append(d), orig(d, **k))[1]):
             st, corpo = pedir(self.url + "/api/relatorio.pdf?periodo=30d")
             self.assertEqual((st, corpo[:8]), (200, b"%PDF-1.4"))
             self.assertEqual(visto[-1]["casa"], casa)
@@ -2377,7 +2377,7 @@ class TestTela(Base):
             return st, json.loads(corpo)
 
         with mock.patch.object(S, "historico_rondas", return_value=hist), mock.patch.object(S.APPS, "lista", return_value=[]), \
-                mock.patch.object(S.relatorio, "gerar_pdf", side_effect=lambda d, cor: (visto.append(d), orig(d, cor=cor))[1]):
+                mock.patch.object(S.relatorio, "gerar_pdf", side_effect=lambda d, **k: (visto.append(d), orig(d, **k))[1]):
             st, d = le("?periodo=outro&de=2026-03-01&ate=2026-03-11")
             self.assertEqual((st, d["resumo"]["feitas"], [x["onde"] for x in d["historico"]]), (200, 2, ["Cozinha", "Sala"]), "o dia do Até entra inteiro")
             self.assertEqual(d["periodo"], {"chave": "outro", "texto": "01/03/2026 a 11/03/2026", "de": "2026-03-01", "ate": "2026-03-11"})

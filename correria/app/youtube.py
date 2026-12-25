@@ -40,7 +40,7 @@ FERRAMENTAS = [
          "busca": {"type": "string", "maxLength": 200, "description": "O que procurar no YouTube, como a pessoa falou."},
          "link": {"type": "string", "maxLength": 500, "description": "O endereço do vídeo ou da playlist."}},
          "additionalProperties": False},
-     "grava": False, "apaga": False},
+     "grava": False, "apaga": False, "age": True},  # age: não grava, mas abre um vídeo na TV (mcp.muda)
 ]
 
 

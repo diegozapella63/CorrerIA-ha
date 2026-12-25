@@ -392,6 +392,7 @@ class Apps:
             vistos.add(f["nome"])
             lista.append({"nome": f["nome"], "titulo": str(f.get("titulo") or f["nome"])[:80], "descricao": str(f.get("descricao") or "")[:1500],
                           "entrada": entrada, "grava": f.get("grava") is True, "apaga": f.get("apaga") is True,
+                          "age": not isinstance(f.get("grava"), bool),  # 1.166.0: a que não diz se grava fica fora do Só ver (mcp.muda)
                           # 1.17.0: os tipos de arquivo que a ferramenta recebe junto (a foto que a pessoa mandou)
                           "anexo": [str(t).lower() for t in f["anexo"] if isinstance(t, str)][:8] if isinstance(f.get("anexo"), list) else [],
                           # 1.99.0: as fotos vão junto se houver, e a ferramenta também serve sem elas (criar uma tarefa)

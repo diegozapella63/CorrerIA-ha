@@ -109,7 +109,7 @@ class Ferramentas:
                 out.append({"id": f"{app['app']}_perguntar", "app": app, "nome": PERGUNTAR, "titulo": f"Perguntar ao {app['nome']}",
                             "descricao": f"Faz uma pergunta ao {app['nome']} ({app['assunto'] or 'um app da CorrerIA Code'}); ele responde com a IA dele, com os dados dele.",
                             "entrada": {"type": "object", "properties": {"pergunta": {"type": "string"}}, "required": ["pergunta"], "additionalProperties": False},
-                            "grava": False, "apaga": False})
+                            "grava": False, "apaga": False, "age": True})  # age: a IA do app pode gravar lá (mcp.muda)
         if self.casa:
             out += [dict(f, id=f"{C.ID}_{f['nome']}", app=C.APP) for f in C.FERRAMENTAS]
         if self.youtube:
