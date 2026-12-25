@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.162.0
+
+- **Vamos começar**: sem nenhuma IA ou sem nenhum app ligado, a Conversa mostra um cartão só, igual nos 8 apps, com o passo que falta.
+- **Tecla /**: no computador, leva o cursor ao **Procurar** da tela; numa tela sem ele, vai para o das conversas. A dica aparece no campo.
+
 ## 1.161.0
 
 - **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra. Recolhido, o **Nova conversa** continua à mão; as conversas voltam com o menu aberto.

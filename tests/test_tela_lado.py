@@ -48,3 +48,28 @@ class Lado(Base):
         pg.set_viewport_size({"width": 390, "height": 800})
         pg.wait_for_selector("#lado", state="detached")
         self.assertEqual(self.erros, [])
+
+    def test_a_tecla_barra(self):
+        """1.162.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): a tecla «/» leva ao Procurar da
+        tela; sem ele, ao das conversas, mesmo com o menu recolhido. Com a dica no campo vazio, só no computador."""
+        self.abrir(largura=1280, altura=900)
+        pg = self.pg
+        pg.wait_for_selector("#lado #busca-conv")
+        foco = "() => [document.activeElement.id, document.activeElement.value]"
+        pg.click("#lado .side-link:has-text('Mais')")
+        pg.click("#app >> text=Configurações")
+        pg.wait_for_selector("#busca-config")
+        pg.evaluate("document.activeElement.blur()")  # a tela abre com o cursor no Procurar
+        self.assertTrue(pg.is_visible("#busca-config ~ kbd"))
+        pg.keyboard.press("/")
+        self.assertEqual(pg.evaluate(foco), ["busca-config", ""])
+        self.assertFalse(pg.is_visible("#busca-config ~ kbd"))
+        pg.keyboard.type("a/b")  # escrevendo, a barra é uma letra
+        self.assertEqual(pg.evaluate(foco), ["busca-config", "a/b"])
+        pg.click("#lado .side-link:has-text('Mais')")
+        pg.wait_for_selector("#busca-config", state="detached")
+        pg.click("#lado .side-dobra")
+        self.assertFalse(pg.is_visible("#busca-conv"))
+        pg.keyboard.press("/")
+        self.assertEqual(pg.evaluate(foco), ["busca-conv", ""])
+        self.assertEqual(self.erros, [])

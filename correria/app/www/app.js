@@ -102,6 +102,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     sparkles: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
     archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
     'archive-restore': '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
     arquivo: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
     spark: '<path d="M9.9 15.5a2 2 0 0 0-1.4-1.4L2.4 12.5a.5.5 0 0 1 0-1l6.1-1.6a2 2 0 0 0 1.4-1.4l1.6-6.1a.5.5 0 0 1 1 0l1.6 6.1a2 2 0 0 0 1.4 1.4l6.1 1.6a.5.5 0 0 1 0 1l-6.1 1.6a2 2 0 0 0-1.4 1.4l-1.6 6.1a.5.5 0 0 1-1 0z"/>',
@@ -381,7 +382,7 @@
   const nadaAchado = k => `<p class="lead">${NADA_ACHADO}</p>${limparBusca(k)}`;
   const campoBusca = (k, ph, lado = '') => {
     const campo = `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('busca', 'ic-s')}</span>
-      <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="Procurar" aria-label="${ph}" value="${esc(buscaTxt(k))}">
+      <input id="busca-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-busca="${k}" placeholder="Procurar" aria-label="${ph}" value="${esc(buscaTxt(k))}">${['conv', 'config', 'rondas', 'quadros'].includes(k) ? '<kbd aria-hidden="true">/</kbd>' : ''}
       <button type="button" class="busca-x" data-a="busca-limpar" data-v="${k}" aria-label="Limpar a busca"${buscaTxt(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
     return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
     <div class="bq-vazio" data-bq-vazio="${k}" hidden>${nadaAchado(k)}</div>`;
@@ -2698,6 +2699,17 @@
     return `${lista.length ? `<div class="ch-sug">${lista.map(t => `<button class="chip" data-a="ch-sug" data-v="${esc(t)}">${ic('sparkles', 'ic-s')}${esc(t)}</button>`).join('')}</div>` : ''}
       <button class="ch-ed-abrir" data-a="ch-ed-abrir">${ic('nova', 'ic-s')}Editar perguntas</button>`;
   }
+  // 1.162.0 (o começo igual nos 8 apps): a casa nova. O passo certo é a IA, que sem ela ninguém responde; depois, o primeiro app
+  const semNenhumaIA = e => !((e.ias || {}).lista || []).length && !(e.ia || {}).simulada;
+  function comeco(e) {
+    const passos = '<ol class="passos"><li>Abra o app.</li><li>Vá em <b>Mais › Configurações › Integrações</b>.</li><li>Ligue o <b>CorrerIA</b>.</li></ol>';
+    semDobra = true;
+    try {
+      return `<section class="card comeco" id="comeco">${cab('flag', 'Vamos começar')}${semNenhumaIA(e)
+        ? `<p class="lead">Escolha a IA que vai responder aqui.</p><div class="comeco-acts"><button class="btn pri" data-a="ir-ia">${ic('sparkles', 'ic-s')}Escolher a IA</button></div>`
+        : `<p class="lead">Ligue um app da família para perguntar e pedir por aqui:</p>${passos}`}</section>`;
+    } finally { semDobra = false; }
+  }
   function conversa(e) {
     const c = S.ch, M = c.msgs;
     let corpo;
@@ -2707,7 +2719,8 @@
     else if (!M.length && !c.enviando && FALTOU.conversa) corpo = cardDeNovo('conversa');
     else if (!M.length && !c.enviando) {
       // 1.158.0: os passos para ligar um app (o botão Configurações abria as do próprio CorrerIA, onde não há o que ligar)
-      if (!e.apps.length) corpo = '<div class="ch-vazio"><p>Nenhum app ligado. Para ligar um app da família:</p><ol class="passos"><li>Abra o app.</li><li>Vá em <b>Mais › Configurações › Integrações</b>.</li><li>Ligue o <b>CorrerIA</b>.</li></ol></div>';
+      // 1.162.0 (o começo igual nos 8 apps): sem IA ou sem app, o «Vamos começar»
+      if (!e.apps.length || semNenhumaIA(e)) corpo = comeco(e);
       else {
         corpo = `<div class="ch-vazio"><p>Pergunte ou peça algo aos apps${e.apps.some(a => (a.anexos || []).length) ? ', ou mande uma foto ou um PDF' : e.apps.some(a => (a.guarda || []).length) ? ', ou mande uma foto' : ''}.</p>
           ${blocoPerguntas(e)}</div>`;
@@ -3059,6 +3072,16 @@
   window.addEventListener('resize', () => { if (S.add) pintarAdd(); });
   // antes do teclas.js (registrado depois, no fim): o Esc fecha a janela do app (ou o menu), e as setas para o lado passam
   // do app para o que criar nele e de volta (para cima e para baixo, o teclas.js anda em cada lista)
+  /* 1.162.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): a tecla «/» leva ao Procurar da tela, como no ResolvIA; sem ele, ao das conversas (com o menu recolhido,
+     ele abre). Não vale com uma janela aberta nem enquanto se escreve. */
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented || S.novo || S.add || S.cheia || (window.__selectSheet && window.__selectSheet.isOpen())) return;
+    if ((ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable]')) || [...document.querySelectorAll('[role=dialog]')].some(d => d.offsetWidth)) return;
+    ev.preventDefault();
+    const campo = () => [...document.querySelectorAll('#app input[type=search]'), ...document.querySelectorAll('#lado input[type=search]')].find(i => i.offsetWidth);
+    if (!campo() && CURTO && lateral()) dobrarLado();
+    const c = campo(); if (c) { c.focus(); c.select(); }
+  });
   window.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && (S.novo || S.add)) {
       ev.preventDefault(); ev.stopImmediatePropagation();

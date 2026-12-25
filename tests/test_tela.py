@@ -156,14 +156,24 @@ class Tela(unittest.TestCase):
                        "url": self.app.url, "chave": "chave-" + "x" * 30, "versao": "1.37.0", "anexos": ["application/pdf", "image/jpeg", "image/png"]}, f)
 
     # ------------------------------------------------------------------------------------------------
+    def test_vamos_comecar_sem_ia(self):
+        """1.162.0: sem nenhuma IA, o passo é ela: o Escolher a IA leva ao cartão dela, também com um app ligado."""
+        self.abrir()
+        self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.e.ias = { lista: [] }; T.S.e.ia = { simulada: false }; T.render(); }")
+        self.assertEqual([self.texto("#comeco h2"), self.texto("#comeco .lead"), self.texto("#comeco .btn.pri")], ["Vamos começar", "Escolha a IA que vai responder aqui.", "Escolher a IA"])
+        self.assertEqual(self.pg.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
+        self.pg.click("#comeco .btn.pri")
+        self.assertEqual(self.pg.evaluate("[window.CORRERIA_TESTE.S.tela, window.CORRERIA_TESTE.S.aba]"), ["opcoes", "apps"])
+
     def test_comeca_pedindo_a_configuracao(self):
         self.abrir()
         self.assertEqual(self.texto(".cab h1"), "Conversa")
         # 1.158.0: os passos (o botão Configurações abria as do próprio CorrerIA, onde não há o que ligar), e a caixa de
         # pergunta apagada: sem nenhum app nem a casa, ninguém responde
-        self.assertEqual(self.texto(".ch-vazio p"), "Nenhum app ligado. Para ligar um app da família:")
-        self.assertEqual(self.pg.locator(".ch-vazio .passos li").all_inner_texts(), ["Abra o app.", "Vá em Mais › Configurações › Integrações.", "Ligue o CorrerIA."])
-        self.assertEqual(self.pg.locator(".ch-vazio button").count(), 0)
+        # 1.162.0 (o começo igual nos 8 apps): no cartão «Vamos começar», que não dobra
+        self.assertEqual([self.texto("#comeco h2"), self.texto("#comeco .lead")], ["Vamos começar", "Ligue um app da família para perguntar e pedir por aqui:"])
+        self.assertEqual(self.pg.locator("#comeco .passos li").all_inner_texts(), ["Abra o app.", "Vá em Mais › Configurações › Integrações.", "Ligue o CorrerIA."])
+        self.assertEqual(self.pg.locator("#comeco button, #comeco [data-dobra]").count(), 0)
         self.assertTrue(self.pg.is_disabled("#ch-txt") and self.pg.is_disabled("#ch-pri"))
         self.assertEqual(self.pg.get_attribute("#ch-txt", "placeholder"), "Ligue um app para perguntar")
         self.pg.evaluate("() => { const T = window.CORRERIA_TESTE; T.S.e.casa = { ligado: true, disponivel: true }; T.render(); }")

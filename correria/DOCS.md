@@ -10,6 +10,8 @@ Cada app, com a opção **CorrerIA** ligada nele (Mais › Configurações › I
 
 Usa a **API oficial do WhatsApp Business** (da Meta): sem risco de o número ser bloqueado, como acontece com os jeitos não oficiais.
 
+Sem nenhuma IA ou sem nenhum app ligado, a **Conversa** mostra **Vamos começar**, com o passo que falta.
+
 ## Do que precisa
 
 - Uma conta na Meta para desenvolvedores, com um app do tipo **Empresa** e o produto **WhatsApp**. Para começar, a Meta dá um **número de teste**, que conversa com até 5 números cadastrados. Para todo mundo conversar, depois, um número só do CorrerIA (um chip que não esteja no WhatsApp comum).
@@ -321,7 +323,7 @@ No computador (a partir de 1000 px de largura), fica a barra lateral dos outros 
 
 **Mensagens não lidas**: um número em vermelho ao lado da **Conversa** diz quantas respostas você não leu: o Resumo do dia, ou a resposta que chegou com você em outra tela ou em outro aparelho. Na lista, cada conversa mostra as dela. No celular, o número fica no botão **Conversas** (e no **‹ Conversa** das outras telas); na Tela cheia, no botão que abre a Conversa. Ele some quando você abre a conversa.
 
-**Atalhos no computador**: o **F2** abre o Adicionar (nas Rondas, a Nova ronda; nos Quadros, o Novo quadro); o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; o **F3** abre a Conversa e, aberta, fecha; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O **Esc** fecha a janela aberta. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas, pela alça de arrastar nem pela lixeira de uma linha. O contorno do foco só aparece quando você anda pelo teclado; um clique não deixa contorno.
+**Atalhos no computador**: o **F2** abre o Adicionar (nas Rondas, a Nova ronda; nos Quadros, o Novo quadro); o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; a tecla **/** faz o mesmo na tela e, sem o campo ali, vai para o das conversas; o **F3** abre a Conversa e, aberta, fecha; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O **Esc** fecha a janela aberta. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas, pela alça de arrastar nem pela lixeira de uma linha. O contorno do foco só aparece quando você anda pelo teclado; um clique não deixa contorno.
 
 **Campo obrigatório**: o nome de uma ronda e o de um quadro têm a borda na cor do app. Tocar em **Salvar** com ele vazio deixa a borda vermelha até você escrever; no computador, o cursor vai para ele; no celular, o teclado não abre sozinho.
 
