@@ -369,6 +369,25 @@ class Tela(unittest.TestCase):
         self.aviso("Pronto para ouvir")  # 1.137.0: o aviso diz o resultado
         S.salvar_config({"fala": ""})
 
+    def test_falar_pelo_gemini(self):
+        """1.164.0: com a chave do Gemini, ele entra na Fala para texto; escolhido, a tela diz para onde vai o áudio."""
+        app = AppFalso("CronologIA")
+        self.addCleanup(app.fechar)
+        app.publicar(S.SHARE_DIR, "cronologia")
+        c = S.ler_config()
+        S.gravar_config(dict(c, gemini_chave="teste-gemini-chave-de-mentira_" + "x" * 14))
+        self.addCleanup(lambda: S.gravar_config(dict(S.ler_config(), gemini_chave="", fala="")))
+        self.abrir()
+        self.opcoes("apps")
+        self.assertEqual(self.pg.locator("#f-fala option").last.inner_text().strip(), "Gemini API")
+        self.assertEqual(self.pg.locator("#falar .campo .dica").count(), 0)
+        self.pg.locator("#f-fala").evaluate("s => { s.value = 'correria.gemini'; s.dispatchEvent(new Event('change', { bubbles: true })); }")
+        self.pg.wait_for_selector("#falar .campo .dica")
+        self.assertIn("Transcreve com Gemini API.", self.texto("#falar .status"))
+        self.assertEqual(self.texto("#falar .campo .dica"), "O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.")
+        self.assertEqual(self.pg.locator("#f-lim-transcrever").input_value(), "100")
+        self.assertEqual(self.pg.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
+
     # ---- 0.16.0: a IA para conversar, como nos outros apps (fora do Home Assistant, duas de exemplo)
     def test_ia_para_conversar(self):
         """0.16.1: no padrão dos outros apps: o estado (verde quando está tudo certo), a caixa de seleção (a janela do app,

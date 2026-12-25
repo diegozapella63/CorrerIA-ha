@@ -194,11 +194,14 @@ API de cada um fica só no CorrerIA e serve para os outros apps da família tamb
   na dobra **Como criar outra chave** com ela.
 - **Chaves para os apps** (aparece com uma das chaves): **Dividir com os outros apps** (ligada de início): os outros
   apps usam o Claude e o Gemini daqui, sem você colar a chave em cada um. Eles usam para reconhecer o mesmo produto (o EconomIA acha o mesmo
-  produto com nomes diferentes nas lojas e nas ofertas), pesquisar na internet (o InventarIA acha o manual e a garantia) e fazer perguntas à IA,
+  produto com nomes diferentes nas lojas e nas ofertas), pesquisar na internet (o InventarIA acha o manual e a garantia), passar a fala para texto (o **Falar** de cada app, quando você escolhe lá o Gemini) e fazer perguntas à IA,
   que aparece nas caixas de seleção das IAs de cada app como **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**. Os
-  **Limite de cada app**: **Perguntas por dia** 200, **Pesquisas por dia** 30 e **Comparações de produto por minuto** 600
+  **Limite de cada app**: **Perguntas por dia** 200, **Pesquisas por dia** 30, **Falas por dia** 100 e **Comparações de produto por minuto** 600
   vezes; embaixo, recolhido, o **Quem usou** (cada app, o que usou, quando e quantas vezes hoje). Desligada, os apps voltam às IAs do Home Assistant. Ela não muda a IA do
   próprio CorrerIA (abaixo).
+- **Falar pelo Gemini**: com a chave do Gemini, a **Fala para texto** do cartão **Falar** tem também o **Gemini API**, para o
+  microfone da Conversa e os áudios do WhatsApp. O automático continua o do Home Assistant. O áudio vai para o Google; no
+  nível grátis, o Google usa o áudio para melhorar os produtos dele.
 - **As três escolhas da IA** (1.142.0, no cartão **IA**, como nos outros apps):
   - **Para conversar**: uma IA do Home Assistant (de início, a padrão de lá), o **Claude API** ou o **Gemini API** (estes dois aparecem com a chave). Vale para a Conversa, o WhatsApp e o Resumo.
   - **Para ler fotos e PDFs**: começa **Igual à de conversar**. Na Conversa da tela, a foto ou o PDF que não é de nenhum app é lido por ela («o que é isto?», «o que diz este papel?»). A foto para um app continua indo para ele, que a lê com a IA dele. Pela IA do Home Assistant, ela precisa ler foto (as outras aparecem apagadas, «só texto») e o arquivo passa pela pasta media e sai logo depois.

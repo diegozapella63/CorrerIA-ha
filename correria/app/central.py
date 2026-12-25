@@ -7,12 +7,15 @@ endereço e as rotas) e atende as rotas /api/central/* com a chave que cada app 
   com a Busca do Google).
 - POST /api/central/gerar {ia, task_name, instructions, structure?, anexos?} → {data, ia, modelo, uso}: o mesmo pedido do
   ai_task.generate_data, só que pelo Claude ou pelo Gemini daqui (os apps trocam só o caminho).
+- POST /api/central/transcrever {audio} → {texto, modelo, uso}: o Falar dos apps pelo Gemini (1.164.0).
 
 Cada pedido leva Authorization: Bearer <a chave do correria.json do app> (comparada em tempo constante) e X-App: <o id do
 app>. 401: a chave não confere; 403: a chave «Os apps podem usar estas chaves» está desligada; 429 {espera}: o limite do
-dia (gerar, buscar) ou do minuto (embeddings) de cada app; 503 {erro}: sem a chave ou o provedor fora; 502 {erro}: o
+dia (gerar, buscar, transcrever) ou do minuto (embeddings) de cada app; 503 {erro}: sem a chave ou o provedor fora; 502 {erro}: o
 provedor recusou ou respondeu fora do formato; 400 {erro}: o pedido. O contrato inteiro está no CONTRATO.md («Central do
 CorrerIA (v1)»). Só biblioteca padrão."""
+import base64
+import binascii
 import contextlib
 import hmac
 import json
@@ -24,12 +27,14 @@ import time
 from datetime import date, datetime, timedelta
 
 import apps as A
+import fala as F
 import provedores as P
 
-ROTAS = {"/api/central/embeddings": "embeddings", "/api/central/buscar": "buscar", "/api/central/gerar": "gerar"}
+ROTAS = {"/api/central/embeddings": "embeddings", "/api/central/buscar": "buscar", "/api/central/gerar": "gerar",
+         "/api/central/transcrever": "transcrever"}
 FAMILIA = {k: nome for k, nome, _ in A.FAMILIA}
-LIMITES_PADRAO = {"gerar": 200, "buscar": 30, "embeddings": 600}  # por app: gerar e buscar por dia; embeddings, textos por minuto
-LIMITES_OPCOES = {"gerar": (50, 100, 200, 500, 1000), "buscar": (10, 30, 60, 100), "embeddings": (100, 300, 600, 1200)}
+LIMITES_PADRAO = {"gerar": 200, "buscar": 30, "transcrever": 100, "embeddings": 600}  # por app e por dia; embeddings, textos por minuto
+LIMITES_OPCOES = {"gerar": (50, 100, 200, 500, 1000), "buscar": (10, 30, 60, 100), "transcrever": (50, 100, 200, 300), "embeddings": (100, 300, 600, 1200)}
 MAX_TEXTOS = 100
 MAX_LETRAS = 2000
 MAX_PERGUNTA = 2000
@@ -117,6 +122,7 @@ class Central:
             return out
         if cfg.get("gemini_chave"):
             out["embeddings"] = {"modelo": P.VETOR_MODELO, "dim": P.DIM, "rota": "/api/central/embeddings"}
+            out["transcrever"] = {"id": F.GEMINI, "nome": IAS[F.GEMINI][1], "modelo": P.FALA_MODELO, "rota": "/api/central/transcrever"}
         # 1.138.0: a busca com fonte pelo Claude ou pelo Gemini (ia: os que têm chave); o modelo é o de quando o app não diz qual
         busca = [i for i, (prov, _) in IAS.items() if cfg.get(f"{prov}_chave")]
         if busca:
@@ -279,6 +285,39 @@ class Central:
         # 1.151.0: com a IA no nome, para o Agrupar por IA do Uso da IA
         return self._chamar(app, f"busca:{app}:{prov}", modelo, 1, "buscar", cfg, fazer)
 
+    # transcrever (1.164.0): o áudio do Falar de um app, como o Assist manda (PCM de 16 kHz, 16 bits, mono), em base64
+    @staticmethod
+    def _conferir_transcrever(c):
+        try:
+            pcm = base64.b64decode(c["audio"], validate=True)
+        except (KeyError, TypeError, ValueError, binascii.Error):
+            raise ValueError("audio: o som em base64 (PCM de 16 kHz, 16 bits, mono).") from None
+        if not F.PCM_MIN <= len(pcm) <= F.PCM_MAX:
+            raise ValueError("audio: de 0,4 segundo a 2 minutos.")
+        return {"audio": pcm}
+
+    def _transcrever(self, app, p, cfg):
+        if not cfg.get("gemini_chave"):
+            raise _erro(503, "O CorrerIA está sem a chave do Gemini.")
+        usado = {}
+
+        def fazer():
+            texto, usado["uso"] = P.transcrever(cfg["gemini_chave"], p["audio"])
+            return texto, usado["uso"]
+        texto = self._chamar(app, f"fala:{app}:gemini", P.FALA_MODELO, 1, "transcrever", cfg, fazer)
+        return {"texto": texto, "modelo": P.FALA_MODELO, "uso": self._uso(P.FALA_MODELO, usado["uso"])}
+
+    @staticmethod
+    def _uso(modelo, u):
+        """O uso de um pedido, como o app recebe: os tokens e o custo estimado."""
+        usd, sem_preco = P.conta(modelo, u)
+        return {"entrada": u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0), "saida": u.get("saida", 0),
+                "custo_usd": usd,
+                # 1.141.0 (o dono, sobre a nota do custo nos outros apps: «Pode colocar o mês»): o mês da tabela de preços
+                "precos_de": P.PRECOS_DE,
+                # 1.159.0: um modelo que a tabela ainda não tem: o custo_usd não conta tudo
+                **({"sem_preco": True} if sem_preco else {})}
+
     # gerar
     @staticmethod
     def _conferir_gerar(c):
@@ -317,15 +356,8 @@ class Central:
             return dados, uso
         t = tarefa(app, p["task_name"])
         dados = self._chamar(app, f"direta:{app}:{prov}" + (f":{t}" if t else ""), modelo, 1, "gerar", cfg, fazer)
-        u, quem = usado["uso"], usado.get("modelo") or modelo
-        usd, sem_preco = P.conta(quem, u)
-        return {"data": dados, "ia": p["ia"], "modelo": quem,
-                "uso": {"entrada": u.get("entrada", 0) + u.get("cache_lida", 0) + u.get("cache_gravada", 0), "saida": u.get("saida", 0),
-                        "custo_usd": usd,
-                        # 1.141.0 (o dono, sobre a nota do custo nos outros apps: «Pode colocar o mês»): o mês da tabela de preços
-                        "precos_de": P.PRECOS_DE,
-                        # 1.159.0: um modelo que a tabela ainda não tem: o custo_usd não conta tudo
-                        **({"sem_preco": True} if sem_preco else {})}}
+        quem = usado.get("modelo") or modelo
+        return {"data": dados, "ia": p["ia"], "modelo": quem, "uso": self._uso(quem, usado["uso"])}
 
 
 class Custos:

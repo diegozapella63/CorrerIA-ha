@@ -51,6 +51,23 @@ class TestFala(unittest.TestCase):
         with self.assertRaisesRegex(F.ErroFala, "não aceita o áudio do WhatsApp"):
             self.f.texto(b"OggS")
 
+    def test_o_gemini_so_por_escolha(self):
+        """1.164.0: o Gemini entra no fim da lista, nunca é o automático e serve também sem fala para texto no Home Assistant."""
+        nome = ["Gemini (pelo CorrerIA)"]
+        f = F.Fala(self.ha.url + "/api", "token-ha", lambda *a: None, gemini=(lambda: nome[0], lambda audio, formato: f"{formato} {len(audio)}"))
+        self.assertEqual(f.status("wav")["nome"], "Home Assistant Cloud")
+        self.assertEqual([o["id"] for o in f.status("wav")["opcoes"]], ["stt.home_assistant_cloud", "stt.faster_whisper", "correria.gemini"])
+        self.assertEqual(f.status("wav", F.GEMINI)["nome"], "Gemini (pelo CorrerIA)")
+        self.assertEqual(f.texto(bytes(32000), "wav", F.GEMINI), "wav 32000")
+        self.ha.rotas["/api/states"] = (200, [])
+        f.cache.clear()
+        st = f.status("wav")
+        self.assertEqual((st["pronta"], st["sem_motor"], [o["id"] for o in st["opcoes"]]), (False, True, ["correria.gemini"]))
+        st = f.status("wav", F.GEMINI)
+        self.assertEqual((st["pronta"], st["automatico"], st["escolha_sumiu"]), (True, "", False))
+        nome[0] = ""
+        self.assertEqual((f.status("wav", F.GEMINI)["pronta"], f.status("wav", F.GEMINI)["opcoes"]), (False, []))
+
     def test_idioma_e_taxa(self):
         self.ha.rotas["/api/stt/stt.home_assistant_cloud"] = (200, dict(CLOUD, languages=["en", "pt-PT"], sample_rates=[48000, 8000]))
         m = self.f.motor()

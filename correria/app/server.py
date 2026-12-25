@@ -462,7 +462,7 @@ IA_ESCOLHA_RE = re.compile(r"^(ai_task\.[a-z0-9_]+|claude|gemini)?$")  # 1.142.0
 QUEM_RESPONDE = {"ha": "IA do Home Assistant", "claude": "Claude API", "gemini": "Gemini API"}  # 1.137.0: o dono: «Renomeia para Claude API e Gemini API»;  # 1.133.0: o Gemini  # 1.132.0: «Quem responde na Conversa»
 GEMINI_CHAVE_RE = re.compile(r"^[A-Za-z0-9._-]{30,200}$")  # 1.131.0: a do Google AI Studio (AIza…, 39 letras)
 CLAUDE_CHAVE_RE = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,250}$")  # e a do Claude Console (sk-ant-api03-…)
-STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80})?$")
+STT_RE = re.compile(r"^(stt\.[a-z0-9_]{1,80}|correria\.gemini)?$")  # 1.164.0: ou o Gemini daqui
 # 1.159.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada
 # quantos dias ela quer fazer/ quantas horas"): a tela mostra as de sempre e o Outro; aqui vale qualquer número da faixa
 RECOLHER_MAX = 120  # em minutos: a Conversa da Tela cheia recolhe depois de tanto sem uso (a tela: 1, 3, 5 e 10)
@@ -937,7 +937,23 @@ YT = youtube.YouTube(os.path.join(DATA_DIR, "youtube.json"), lambda arq, txt: gr
 CHROME = chrome.Chrome(DATA_DIR, log, SUPERVISOR, TOKEN or "", ligado=lambda: ler_config()["chrome_on"])
 NB = notebook.Notebook(os.path.join(DATA_DIR, "notebook.json"), SHARE_DIR, log, ligado=lambda: ler_config()["notebook_on"])  # 1.123.0: o Gemini Notebook (só mandar)
 IND = indicadores.Indicadores(lambda: APPS, log)  # 1.124.0: os números de todos os apps (a Conversa e os gráficos da casa)
-FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN)
+
+
+def fala_gemini(audio, formato):
+    """1.164.0: a fala em texto pela chave do Gemini daqui (o microfone da Conversa e os áudios do WhatsApp), no Uso da IA."""
+    comeco, uso, erro = time.time(), {}, None
+    try:
+        texto, uso = provedores.transcrever(ler_config()["gemini_chave"], audio, formato)
+        return texto
+    except provedores.ErroProvedor as e:
+        uso, erro = e.uso, e.tecnico
+        log("Falar pelo Gemini:", e.tecnico)
+        raise fala.ErroFala(str(e), de_novo=True) from None
+    finally:
+        registrar_direta("fala:correria:gemini", provedores.FALA_MODELO, uso, time.time() - comeco, erro)
+
+
+FALA = fala.Fala(HA_API, TOKEN, log, simulada=DEV and not TOKEN, gemini=(lambda: "Gemini API" if ler_config()["gemini_chave"] else "", fala_gemini))
 
 
 # ---------------------------------------------------------------- 1.131.0: o Claude e o Gemini direto, e a central dos apps
@@ -6132,7 +6148,7 @@ class Tela(BaseHTTPRequestHandler):
             self.wfile.write(corpo)
 
     def central(self):
-        """1.131.0: a central (embeddings, buscar, gerar) para os outros apps: a chave e o X-App de cada um no lugar do painel."""
+        """1.131.0: a central (embeddings, buscar, gerar e, 1.164.0, transcrever) para os outros apps: a chave e o X-App de cada um no lugar do painel."""
         try:
             corpo = self.corpo_json()
         except ValueError as e:
@@ -6165,6 +6181,7 @@ class Tela(BaseHTTPRequestHandler):
             raise ValueError("Pedido inválido.")
         if n > (42 * 1024 * 1024 if self.caminho() == "/api/dados/importar" else 22 * 1024 * 1024 if self.caminho() == "/api/conversa"
                 else 30 * 1024 * 1024 if self.caminho() == "/api/central/gerar"
+                else 6 * 1024 * 1024 if self.caminho() == "/api/central/transcrever"  # 1.164.0: 2 minutos de som em base64
                 else 4 * 1024 * 1024 if self.caminho() == "/api/nfce/ler" else 1024 * 1024):  # a conversa leva foto ou PDF; o
             # Importar, o .zip do backup; 1.131.0: o gerar da central, até 20 MB de anexos (em base64)
             self.descartar(n)

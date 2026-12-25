@@ -1,6 +1,8 @@
 """1.131.0: a central do CorrerIA (central.py e provedores.py): o central.json, a chave de cada app, a chave «Os apps podem
 usar estas chaves», os limites, os vetores na ordem, as fontes da busca, a estrutura do ai_task em JSON Schema, os anexos, os
 erros e o que nunca sai (IMEI, série, telefone). Sem rede: um Google e uma Anthropic de mentira. Dados inventados."""
+import base64
+import io
 import json
 import os
 import shutil
@@ -9,6 +11,7 @@ import threading
 import time
 import unittest
 import urllib.parse
+import wave
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
@@ -123,6 +126,15 @@ class Falsos:
                              "usageMetadata": {"promptTokenCount": 50, "candidatesTokenCount": 10}}
             return 200, {"candidates": [{"content": {"parts": [{"text": "Olá, Ana."}]}}]}
 
+        def falar(h, c):  # 1.164.0: o Gemini Transcribe
+            if self.modo.get("gemini") == 429:
+                return 429, {"error": {"status": "RESOURCE_EXHAUSTED", "details": [{"retryDelay": "37s"}]}}
+            if self.modo.get("gemini") == "torto":
+                return 200, {"status": "failed"}
+            ditos = [] if self.modo.get("gemini") == "vazio" else [{"type": "text", "text": "Comprar leite "}, {"type": "text", "text": "amanhã. "}]
+            return 200, {"status": "completed", "steps": [{"type": "thought"}, {"type": "model_output", "content": ditos}],
+                         "usage": {"total_input_tokens": 2000, "total_output_tokens": 100}}
+
         def mensagens(h, c):
             if h.headers.get("x-api-key") != CLAUDE:
                 return 401, {"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}
@@ -165,7 +177,7 @@ class Falsos:
                     {"type": "text", "text": json.dumps({"nome": "Furadeira", "itens": [{"qual": "{\"a\": 1}"}], "ok": True})}]}
             return 200, {"model": c["model"], "stop_reason": "end_turn", "usage": uso, "content": [{"type": "text", "text": "Olá, Beto."}]}
 
-        self.google = ServidorFalso({ROTA_VETOR: embed, "/models": lista_google, **{f"/models/{i}:generateContent": gerar for i in
+        self.google = ServidorFalso({ROTA_VETOR: embed, "/interactions": falar, "/models": lista_google, **{f"/models/{i}:generateContent": gerar for i in
                                      ("gemini-helium", "gemini-4-neon", "gemini-4-carbon", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-xenon", "gemini-2.5-flash")}})
         self.claude = ServidorFalso({"/v1/messages": mensagens, "/v1/models": lista_claude})
 
@@ -230,6 +242,8 @@ class TestArquivo(Base):
         self.assertEqual(d["embeddings"], {"modelo": "gemini-embedding-001", "dim": 768, "rota": "/api/central/embeddings"})
         self.assertEqual(d["buscar"], {"modelo": "gemini-helium", "rota": "/api/central/buscar", "ia": ["correria.gemini"]})
         self.assertEqual(d["ia"], [{"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-helium"}])
+        self.assertEqual(d["transcrever"], {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-transcribe-1",
+                                            "rota": "/api/central/transcrever"})  # 1.164.0: o Falar dos apps
         self.assertNotIn(GEMINI, json.dumps(d))  # nenhum segredo
         S.salvar_config({"claude_chave": CLAUDE, "claude_modelo": "claude-sonnet-5-6", "gemini_modelo": "gemini-4-carbon"})
         d = self.publico
@@ -306,7 +320,7 @@ class TestChaves(Base):
         e = S.estado()["central"]
         self.assertEqual([m["id"] for m in e["claude"]["modelos"]], ["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"])
         self.assertEqual((e["claude"]["modelo"], e["gemini"]["modelo"], e["apps"]), ("claude-opus-5-6", "gemini-helium", True))
-        self.assertEqual(e["limites"], {"gerar": 200, "buscar": 30, "embeddings": 600})
+        self.assertEqual(e["limites"], {"gerar": 200, "buscar": 30, "transcrever": 100, "embeddings": 600})
         with self.assertRaisesRegex(ValueError, "Modelo"):
             S.salvar_config({"claude_modelo": "claude-opus-5-5-20260101"})
         with self.assertRaisesRegex(ValueError, "Limite"):
@@ -314,7 +328,7 @@ class TestChaves(Base):
         with self.assertRaisesRegex(ValueError, "incompleta"):
             S.salvar_config({"gemini_chave": "x"})
         S.salvar_config({"central_limites": {"buscar": 10}})
-        self.assertEqual(S.ler_config()["central_limites"], {"gerar": 200, "buscar": 10, "embeddings": 600})
+        self.assertEqual(S.ler_config()["central_limites"], {"gerar": 200, "buscar": 10, "transcrever": 100, "embeddings": 600})
         self.assertEqual(C.limites({"gerar": 3, "buscar": "x"}), C.LIMITES_PADRAO)
 
 
@@ -554,6 +568,63 @@ class TestServicos(Base):
                                        "anexos": [{"tipo": "image/png", "base64": "iVBORw0KGgo="}]})
         self.assertEqual(st, 400)
         self.assertIn("pesquisar", r["erro"])
+
+
+    def test_1_164_a_fala_em_texto_pelo_gemini(self):
+        """O Falar dos apps: o som (PCM) vira um .wav para o Google, em português, sem ele guardar; o texto volta com o custo."""
+        self.chaves()
+        pcm = bytes(range(256)) * 100
+        st, r = self.central("transcrever", {"audio": base64.b64encode(pcm).decode()})
+        self.assertEqual((st, r["texto"], r["modelo"]), (200, "Comprar leite amanhã.", "gemini-transcribe-1"))
+        self.assertEqual(r["uso"], {"entrada": 2000, "saida": 100, "custo_usd": 0.00325, "precos_de": P.PRECOS_DE})
+        c = self.f.pedidos("google", "/interactions")[-1][3]
+        som = base64.b64decode(c["input"][0]["data"])
+        with wave.open(io.BytesIO(som)) as w:
+            self.assertEqual((w.getnchannels(), w.getsampwidth(), w.getframerate(), w.readframes(w.getnframes())), (1, 2, 16000, pcm))
+        self.assertEqual((c["model"], c["store"], c["input"][0]["mime_type"]), ("gemini-transcribe-1", False, "audio/wav"))
+        self.assertEqual(c["generation_config"]["transcription_config"]["language_codes"], ["pt-BR"])
+        self.assertEqual(S.CUSTOS.resumo()["tipos"][0]["tipo"], "fala:economia:gemini")
+        self.assertEqual([(u["nome"], u["servico"], u["hoje"]) for u in S.CENTRAL.usado()], [("EconomIA", "transcrever", 1)])
+
+    def test_1_164_a_fala_que_nao_da(self):
+        self.chaves()
+        som = {"audio": base64.b64encode(bytes(32000)).decode()}
+        for ruim in ({}, {"audio": 7}, {"audio": "não é base64"}, {"audio": base64.b64encode(bytes(100)).decode()}):
+            self.assertEqual(self.central("transcrever", ruim)[0], 400, ruim)
+        self.f.modo["gemini"] = "vazio"  # nada entendido: o app diz para tentar de novo
+        self.assertEqual(self.central("transcrever", som)[1]["texto"], "")
+        self.f.modo["gemini"] = "torto"
+        self.assertEqual(self.central("transcrever", som), (502, {"erro": "O Google não passou a fala para texto. Tente de novo."}))
+        self.f.modo["gemini"] = 429
+        self.assertEqual(self.central("transcrever", som)[1]["espera"], 37)
+        S.salvar_config({"central_limites": {"transcrever": 50}})
+        with mock.patch.object(S.CENTRAL, "_estado", return_value={"dia": {"data": "x", "contas": {"economia": {"transcrever": 50}}}, "usado": {}}):
+            self.assertEqual(self.central("transcrever", som)[1]["erro"], "O limite de 50 pedidos por dia deste app acabou.")
+        self.chaves(gemini=False)
+        self.assertEqual(self.central("transcrever", som), (503, {"erro": "O CorrerIA está sem a chave do Gemini."}))
+        self.assertNotIn("transcrever", self.publico)
+
+    def test_1_164_o_falar_daqui_pelo_gemini(self):
+        """O microfone da Conversa e o áudio do WhatsApp com o Gemini API escolhido; sem a chave, volta o automático."""
+        self.addCleanup(S.salvar_config, {"fala": ""})
+        self.assertEqual([o["id"] for o in S.estado()["fala_tela"]["opcoes"]], ["stt.simulada", "stt.outra_simulada"])
+        self.chaves(claude=False)
+        S.salvar_config({"fala": "correria.gemini"})
+        e = S.estado()
+        self.assertEqual((e["fala_tela"]["nome"], e["fala"]["nome"], e["fala_tela"]["automatico"]), ("Gemini API", "Gemini API", "Fala simulada (teste)"))
+        self.assertEqual(S.FALA.texto(bytes(32000), "wav", "correria.gemini"), "Comprar leite amanhã.")
+        S.FALA.texto(b"OggS-audio", "ogg", "correria.gemini")
+        self.assertEqual(self.f.pedidos("google", "/interactions")[-1][3]["input"][0], {"type": "audio", "mime_type": "audio/ogg", "data": base64.b64encode(b"OggS-audio").decode()})
+        self.assertEqual({t["tipo"]: t["chamadas"] for t in S.CUSTOS.resumo()["tipos"]}, {"fala:correria:gemini": 2})
+        self.f.modo["gemini"] = "torto"
+        with self.assertRaisesRegex(S.fala.ErroFala, "não passou a fala para texto") as x:
+            S.FALA.texto(bytes(32000), "wav", "correria.gemini")
+        self.assertTrue(x.exception.de_novo)
+        self.f.modo["gemini"] = "vazio"
+        with self.assertRaisesRegex(S.fala.ErroFala, "Não entendi"):
+            S.FALA.texto(bytes(32000), "wav", "correria.gemini")
+        self.chaves(gemini=False)
+        self.assertEqual((S.estado()["fala_tela"]["nome"], S.estado()["fala_tela"]["escolha_sumiu"]), ("Fala simulada (teste)", True))
 
 
 class TestErros(Base):

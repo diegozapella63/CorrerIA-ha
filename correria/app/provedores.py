@@ -3,7 +3,8 @@ de seleção das IAs»; «o correria seja a central dessa configuração»): as 
 meio, com as chaves que ficam só no /data do CorrerIA (config.json, 600). Só biblioteca padrão (urllib).
 
 - Gemini (Google AI Studio): os vetores de sentido (batchEmbedContents), a pergunta com a Busca do Google (generateContent
-  com google_search; as fontes do groundingMetadata) e o gerar (generateContent, com responseSchema quando há estrutura).
+  com google_search; as fontes do groundingMetadata), o gerar (generateContent, com responseSchema quando há estrutura) e a
+  fala em texto (interactions, com o Gemini Transcribe).
 - Claude (Anthropic): o gerar (POST /v1/messages, com output_config.format quando há estrutura) e o teste da chave, que
   também traz a lista de modelos (GET /v1/models). Nada de temperature, top_p nem top_k (a versão 2026-10-21 recusa); o
   effort vai sempre escrito; sem o thinking (o adaptativo é o padrão). Todos levam o fallback do servidor (fallbacks:
@@ -11,7 +12,7 @@ meio, com as chaves que ficam só no /data do CorrerIA (config.json, 600). Só b
 - Os modelos (1.159.0): o que cada chave pode usar vem do Google e da Anthropic (listar_gemini e listar_claude); quem escolhe
   o que aparece no campo Modelo é o modelos.py.
 
-Nenhum texto sai sem o limpar(): o IMEI, o número de série e o telefone viram «[…]». Os preços (US$ por milhão de tokens)
+Nenhum texto sai sem o limpar(): o IMEI, o número de série e o telefone viram «[…]» (o áudio da fala vai como veio). Os preços (US$ por milhão de tokens)
 ficam num lugar só, o PRECOS, com a data de quando foram conferidos."""
 import base64
 import binascii
@@ -19,6 +20,7 @@ import json
 import math
 import os
 import re
+import struct
 import time
 import urllib.error
 import urllib.parse
@@ -92,6 +94,7 @@ PRECOS = {
     "gemini-3.8-flash": (0.75, 3.75, 0.0, 0.0),
     "gemini-3.5-flash-lite": (0.30, 2.50, 0.0, 0.0),
     "gemini-embedding-001": (0.15, 0.0, 0.0, 0.0),
+    "gemini-transcribe-1": (1.25, 7.50, 0.0, 0.0),
 }
 PRECOS_2027 = {"gemini-3.8-flash": (1.50, 7.50, 0.0, 0.0)}  # o Google dobra o 3.8 Flash em 1º de janeiro de 2027
 # o pedido grande: acima de tantos tokens de entrada (com o cache) num pedido só, ele inteiro sai por este preço
@@ -292,6 +295,30 @@ def listar_gemini(chave):
         if not pagina:
             return out
     raise ErroProvedor(502, "O Google não terminou de mandar a lista de modelos.")
+
+
+# 1.164.0 (o dono, com a página das ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): a fala em texto pelo Gemini
+FALA_MODELO = "gemini-transcribe-1"
+
+
+def wav(pcm, taxa=16000):
+    """O PCM do microfone (16 bits, mono) com o cabeçalho de um .wav, que é o que o Google aceita."""
+    return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, taxa, taxa * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
+
+
+def transcrever(chave, audio, formato="wav", timeout=90):
+    """(o texto, o uso) do que foi dito: o PCM do microfone ("wav") ou o áudio do WhatsApp ("ogg"). store: False: o Google não
+    guarda a conversa. Sem nada entendido, o texto vem vazio."""
+    dado, tipo = (audio, "audio/ogg") if formato == "ogg" else (wav(audio), "audio/wav")
+    r = gemini_pedir(chave, "POST", "interactions", {
+        "model": FALA_MODELO, "input": [{"type": "audio", "data": base64.b64encode(dado).decode("ascii"), "mime_type": tipo}],
+        "generation_config": {"transcription_config": {"language_codes": ["pt-BR"], "mode": "smart"}}, "store": False}, timeout)
+    u = r.get("usage") if isinstance(r.get("usage"), dict) else {}
+    uso = {"entrada": int(u.get("total_input_tokens") or 0), "saida": int(u.get("total_output_tokens") or 0)}
+    if r.get("status") != "completed":
+        raise ErroProvedor(502, "O Google não passou a fala para texto. Tente de novo.", tecnico=f"a fala ficou em {str(r.get('status'))[:40]}", uso=uso)
+    partes = [p for s in r.get("steps") or [] if isinstance(s, dict) and s.get("type") == "model_output" for p in s.get("content") or []]
+    return "".join(str(p.get("text") or "") for p in partes if isinstance(p, dict) and p.get("type") == "text").strip(), uso
 
 
 def _uso_gemini(r):

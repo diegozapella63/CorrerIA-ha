@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.164.0
+
+- **Falar pelo Gemini**: com a chave do Gemini, a **Fala para texto** (Configurações › Integrações › Falar) tem mais uma
+  opção, o **Gemini API**. Vale para o microfone da Conversa e para os áudios do WhatsApp. O áudio vai para o Google; no nível grátis, o Google usa o áudio para melhorar os produtos dele.
+- **Nos outros apps**: cada um também pode usar o Gemini daqui para o Falar. O limite do dia fica em **Chaves para os
+  apps**, em **Falas por dia**.
+
 ## 1.163.0
 
 - **Instalar e atualizar**: o app chega montado, e o seu Home Assistant só baixa. Atualizar fica mais rápido, e a

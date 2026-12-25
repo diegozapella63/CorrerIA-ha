@@ -58,8 +58,8 @@ class Lado(Base):
         foco = "() => [document.activeElement.id, document.activeElement.value]"
         pg.click("#lado .side-link:has-text('Mais')")
         pg.click("#app >> text=Configurações")
-        pg.wait_for_selector("#busca-config")
-        pg.evaluate("document.activeElement.blur()")  # a tela abre com o cursor no Procurar
+        pg.wait_for_selector("#busca-config:focus")  # a tela abre com o cursor no Procurar
+        pg.evaluate("document.activeElement.blur()")
         self.assertTrue(pg.is_visible("#busca-config ~ kbd"))
         pg.keyboard.press("/")
         self.assertEqual(pg.evaluate(foco), ["busca-config", ""])

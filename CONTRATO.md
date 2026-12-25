@@ -55,7 +55,7 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
   formato (a recusa de segurança do Claude, a resposta cortada, a estrutura que não veio); 503 `{erro}` sem a chave do
   provedor, a chave recusada pelo provedor ou o provedor fora do ar.
 - **Os limites** (de cada app, em **Configurações › Integrações › Chaves para os apps**): `gerar` 200 pedidos por dia,
-  `buscar` 30 por dia, `embeddings` 600 textos por minuto (as escolhas: `central.LIMITES_OPCOES`). O dia vira à meia-noite
+  `buscar` 30 por dia, `transcrever` 100 por dia (1.164.0), `embeddings` 600 textos por minuto (as escolhas: `central.LIMITES_OPCOES`). O dia vira à meia-noite
   do CorrerIA; o `espera` do dia é até lá.
 - `POST /api/central/embeddings` `{"textos": ["…"], "tipo": "SEMANTIC_SIMILARITY"|"RETRIEVAL_QUERY"|"RETRIEVAL_DOCUMENT"}`
   (de 1 a 100 textos, cada um com até 2000 letras; sem `tipo`, SEMANTIC_SIMILARITY) → `{"modelo": "gemini-embedding-001",
@@ -83,8 +83,13 @@ apps junto; o que mudou em cada versão está no `HISTORICO.md`.
   reserva automática quando o modelo escolhido recusa); `custo_usd` é a estimativa pela tabela de preços do CorrerIA (a de
   `precos_de`, ano e mês). `"sem_preco": true` (1.159.0) só vem quando um modelo que respondeu não está na tabela: os tokens
   estão certos, e o `custo_usd` não soma o dele (0 quando foi só ele).
+- `POST /api/central/transcrever` (1.164.0) `{"audio": "<o som em base64: PCM de 16 kHz, 16 bits, mono, de 0,4 s a 2 min, como o
+  Assist manda>"}` → `{"texto", "modelo", "uso": {"entrada", "saida", "custo_usd", "precos_de"}}`, pelo Gemini Transcribe
+  (`interactions`, em português, com `store: false`). O `texto` vem vazio quando nada foi entendido. O `central.json` diz
+  `"transcrever": {"id": "correria.gemini", "nome", "modelo", "rota"}` só com a chave do Gemini. No app, é mais um motor da
+  **Fala para texto**, nunca o automático, com a frase que diz que o áudio vai para o Google.
 - **O que nunca sai**: em todo texto que vai para o Google ou para a Anthropic, o IMEI, o número de série e o telefone
   viram `[…]` (`provedores.limpar`); no `buscar`, uma pergunta em que ainda sobra um número desses volta 400.
 - **No CorrerIA**: o **Uso da IA** conta cada pedido como «<App>: comparar pelo sentido», «<App>: busca com fonte» e
-  «<App>: IA direta (Claude|Gemini)» (os tipos `sentido:<app>`, `busca:<app>` e `direta:<app>:claude|gemini`), com os
+  «<App>: IA direta (Claude|Gemini)» (os tipos `sentido:<app>`, `busca:<app>`, `fala:<app>:gemini` e `direta:<app>:claude|gemini`), com os
   tokens; o custo estimado fica em `/data/custo_ia.json`. O cartão **Chaves para os apps** mostra quem usou e quando.

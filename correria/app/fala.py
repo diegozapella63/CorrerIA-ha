@@ -1,8 +1,9 @@
 """Áudio para texto, pela fala para texto do Home Assistant (a mesma do Falar dos outros apps). Igual no CorrerIA e no
 OdisseIA (tools/iguais.py): o microfone da Conversa grava em PCM de 16 kHz, 16 bits, mono, como o Assist ("wav"); o WhatsApp
 do CorrerIA, em OGG/Opus ("ogg"). O motor do Home Assistant diz o que aceita (GET /api/stt/<motor>); o app usa o escolhido em
-Integrações › Falar ou, sem escolha, o primeiro que aceita o formato, começando pelo do Home Assistant Cloud. Só biblioteca
-padrão.
+Integrações › Falar ou, sem escolha, o primeiro que aceita o formato, começando pelo do Home Assistant Cloud. CorrerIA
+1.164.0: o Gemini, com a chave do CorrerIA, é mais um motor da lista, só para quem o escolhe (nunca o automático). Só
+biblioteca padrão.
 """
 import http.client
 import json
@@ -13,20 +14,23 @@ PREFERIDOS = ("stt.home_assistant_cloud",)
 PCM_TAXA = 16000
 PCM_MIN = PCM_TAXA * 2 * 0.4    # menos de 0,4 s: nada foi dito
 PCM_MAX = PCM_TAXA * 2 * 125    # um pouco mais de 2 minutos
+GEMINI = "correria.gemini"      # o Gemini na lista dos motores (o mesmo id das caixas das IAs)
 
 
 class ErroFala(Exception):
-    """de_novo: foi o Home Assistant que falhou agora; o mesmo áudio, mandado de novo, pode dar certo."""
+    """de_novo: foi o Home Assistant (ou o Gemini) que falhou agora; o mesmo áudio, mandado de novo, pode dar certo."""
     def __init__(self, texto, de_novo=False):
         super().__init__(texto)
         self.de_novo = de_novo
 
 
 class Fala:
-    def __init__(self, rest, token, log, simulada=False, exemplo=None):
+    def __init__(self, rest, token, log, simulada=False, exemplo=None, gemini=None):
         """simulada: fora do Home Assistant (no computador e nos testes), com dois motores de mentira; exemplo: o texto que
-        ela ouve (sem ele, uma pergunta do CorrerIA, uma para o WhatsApp e outra para o microfone)."""
+        ela ouve (sem ele, uma pergunta do CorrerIA, uma para o WhatsApp e outra para o microfone); gemini: (o nome dele na
+        lista, ou "" sem ele; o áudio em texto por ele, com o formato), duas funções do app."""
         self.rest, self.token, self.log, self.simulada, self.exemplo = rest.rstrip("/"), token, log, simulada, exemplo
+        self.gemini = gemini
         self.cache = {}
 
     def _pedir(self, metodo, caminho, corpo=None, cab=None, timeout=15):
@@ -52,10 +56,18 @@ class Fala:
         """{id, nome, idioma, taxa} do motor que aceita o áudio ("ogg": o do WhatsApp; "wav": o do microfone da tela), ou
         {motivo} quando nenhum aceita. escolha (a Fala para texto de Integrações › Falar): esse motor, se ele está no Home
         Assistant e aceita o áudio; senão, o automático (o primeiro, começando pelo do Home Assistant Cloud)."""
+        g = self._gemini() if escolha == GEMINI else []
+        if g:
+            return g[0]
         r = self.todos(formato)
         if not r.get("lista"):
             return {"motivo": r["motivo"]}
         return next((m for m in r["lista"] if escolha and m["id"] == escolha), r["lista"][0])
+
+    def _gemini(self):
+        """[o Gemini], quando dá para usar: ele aceita os dois áudios e só entra pela escolha da pessoa."""
+        nome = self.gemini[0]() if self.gemini else ""
+        return [{"id": GEMINI, "nome": nome, "idioma": "pt-BR", "taxa": PCM_TAXA}] if nome else []
 
     def todos(self, formato="ogg"):
         """{lista: os motores que aceitam o áudio, o automático primeiro} ou {lista: [], motivo}. Guardado por 5 minutos; sem a
@@ -112,14 +124,13 @@ class Fala:
 
     def status(self, formato="ogg", escolha=""):
         """Pronta ou o motivo; com a lista para escolher, o automático (o nome do primeiro) e se a escolhida sumiu."""
-        r = self.todos(formato)
-        if not r.get("lista"):
+        r, m = self.todos(formato), self.motor(formato, escolha)
+        opcoes = [{"id": x["id"], "nome": x["nome"]} for x in r["lista"] + self._gemini()]
+        if not m.get("id"):
             # sem_motor: o Home Assistant responde, mas não tem fala para texto; a tela diz «Veja abaixo como ligar.» fora: ele não
             # respondeu; a tela não mostra o Como configurar, que não ajuda
-            return {"pronta": False, "motivo": r["motivo"], "opcoes": [], "sem_motor": bool(r.get("sem_motor")), "fora": bool(r.get("fora"))}
-        m = self.motor(formato, escolha)
-        return {"pronta": True, "nome": m["nome"], "automatico": r["lista"][0]["nome"],
-                "opcoes": [{"id": x["id"], "nome": x["nome"]} for x in r["lista"]],
+            return {"pronta": False, "motivo": r["motivo"], "opcoes": opcoes, "sem_motor": bool(r.get("sem_motor")), "fora": bool(r.get("fora"))}
+        return {"pronta": True, "nome": m["nome"], "automatico": r["lista"][0]["nome"] if r["lista"] else "", "opcoes": opcoes,
                 "escolha_sumiu": bool(escolha) and m["id"] != escolha}
 
     def texto(self, audio, formato="ogg", escolha=""):
@@ -132,6 +143,11 @@ class Fala:
         m = self.motor(formato, escolha)
         if not m.get("id"):
             raise ErroFala(m["motivo"])
+        if m["id"] == GEMINI:
+            txt = self.gemini[1](audio, formato)
+            if not txt:
+                raise ErroFala("Não entendi o áudio.")
+            return txt
         if self.simulada:
             return self.exemplo or ("O que tem na agenda amanhã?" if formato == "wav" else "Quanto gastei com mercado este mês?")
         fmt = f"format=wav; codec=pcm; sample_rate={PCM_TAXA}" if formato == "wav" else f"format=ogg; codec=opus; sample_rate={m['taxa']}"

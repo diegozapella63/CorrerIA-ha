@@ -649,7 +649,7 @@
       ${X.nota ? `<p class="uso-nota">${X.nota}</p>` : ''}
       <div class="dados-acoes${C.chave ? ' dois' : ''}">${C.chave ? `<button class="btn perigo" data-a="ch-apagar" data-v="${prov}">${ic('trash', 'ic-s')}Apagar</button>` : ''}<button class="btn pri" data-a="ch-salvar" data-v="${prov}">${ic('check', 'ic-s')}Salvar e testar</button></div></section>`;
   }
-  const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'reconhecer o mesmo produto' };
+  const CH_SERV = { gerar: 'perguntas à IA', buscar: 'pesquisa na internet', embeddings: 'reconhecer o mesmo produto', transcrever: 'passar a fala para texto' };
   // 1.137.1 (a revisão ux-copy): no Modelo, uma palavra que compara («o mais capaz», «o mais barato») no lugar do preço por
   // milhão de tokens; 1.159.0: ela vem do servidor. 1.158.0: sem o nome da IA (o do cartão): inteiro, a caixa do celular
   // cortava a comparação
@@ -687,7 +687,7 @@
     return `<section class="card" id="central">${cab('plug', 'Chaves para os apps')}
       <div class="linha-sw" id="central-chave"><div>${tituloLinha('plug', 'Dividir com os outros apps')}<span>Eles usam o Claude e o Gemini daqui, sem colar a chave em cada um.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="central-ligar" role="switch" aria-checked="${on}" aria-label="Dividir com os outros apps"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box">${cotas}<div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('embeddings', 'Comparações de produto por minuto', 'gauge', 'vezes')}
+      ${on ? `<div class="sub-op"><div class="sub-box">${cotas}<div class="como">${tituloLinha('gauge', 'Limite de cada app')}</div>${sel('gerar', 'Perguntas por dia', 'spark', 'perguntas')}${sel('buscar', 'Pesquisas por dia', 'globe', 'pesquisas')}${sel('transcrever', 'Falas por dia', 'mic', 'falas')}${sel('embeddings', 'Comparações de produto por minuto', 'gauge', 'vezes')}
         <details class="uso-ult ch-usado"${S.chUsado ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Quem usou${U.length ? ` (${U.length})` : ''}</summary><ul>${usados || '<li>Nenhum app usou.</li>'}</ul></details></div></div>` : ''}
     </section>`;
   }
@@ -695,6 +695,8 @@
   /* 1.38.0 (o padrão da família): o Falar, com os textos dos outros apps: Pronto para ouvir · Transcreve com…, a Fala para
      texto (Automático: nome, ou um motor do Home Assistant), Verificar de novo e, sem fala para texto, Como configurar. A
      escolhida vale para o microfone da Conversa e para os áudios do WhatsApp. */
+  // 1.164.0: o Gemini, com a chave daqui, como mais um motor da lista; a frase aparece com ele escolhido, igual nos 8 apps
+  const FALA_GOOGLE = 'O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.';
   function cardFalar(e) {
     const f = e.fala_tela || {}, w = e.fala || {}, escolha = e.fala_escolha || '', ops = f.opcoes || [];
     const st = f.pronta ? ['', 'Pronto para ouvir', `Transcreve com ${esc(f.nome || 'a fala para texto do Home Assistant')}.${f.escolha_sumiu ? ' O escolhido não foi encontrado: usando o automático.' : ''}`]
@@ -706,7 +708,7 @@
       <p class="lead">Quem transforma a fala em texto, no microfone da Conversa e nos áudios do WhatsApp.</p>
       <div class="status ${st[0]}"><span><b>${st[1]}</b>${st[2] ? ` · ${st[2]}` : ''}</span></div>${wa}
       ${ops.length ? `<div class="campo">${rotulo('f-fala', 'mic', 'Fala para texto')}<select id="f-fala" class="inp" data-fala aria-label="Fala para texto">
-        <option value=""${escolha ? '' : ' selected'}>Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
+        <option value=""${escolha ? '' : ' selected'}>Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>${escolha === 'correria.gemini' && !f.escolha_sumiu ? `<span class="dica">${FALA_GOOGLE}</span>` : ''}</div>` : ''}
       <button class="btn out larga" data-a="fala-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button>
       ${f.pronta || f.fora ? '' : `<div class="como">${tituloLinha('info', 'Como configurar')}</div><ol class="passos">
         <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
@@ -1685,18 +1687,19 @@
     'teste:claude': 'Testar o modelo escolhido (Claude API)', 'teste:gemini': 'Testar o modelo escolhido (Gemini API)',  // 1.159.0
     'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Entender de qual app é cada pergunta (Gemini API)' };
   // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
-  const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA' };
+  const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA', correria: 'CorrerIA' };
   // 1.151.0 (o dono, com o print do custo: "tem coisas ali sem o app que originou ela, tem que ter sempre, tem que aparecer
   // APP: Conversa"): o que é do próprio CorrerIA também com o nome do app na frente, como as linhas dos outros apps
   function nomeUso(k) {
     if (TIPO_USO[k]) return `CorrerIA: ${TIPO_USO[k]}`;
-    const m = /^(sentido|busca|direta):([a-z0-9]+)(?::(claude|gemini))?(?::(.+))?$/.exec(String(k || ''));
+    const m = /^(sentido|busca|direta|fala):([a-z0-9]+)(?::(claude|gemini))?(?::(.+))?$/.exec(String(k || ''));
     if (!m) return String(k || '');
     const a = APP_NOME[m[2]] || m[2], q = m[3] === 'gemini' ? 'Gemini' : 'Claude';
     // 1.152.0 (o dono: "conversa é conversar, e pergunta à IA não é conversar também?"): o que o app pediu («GerencIA: Ler
     // holerite (Gemini)»); sem o nome do pedido (os de antes), «pedidos sem descrição». 1.152.1 (o dono: "precisa ser claro o
     // que é, estamos falando de custos"; "pedidos do app é igual escrever banana e mandioca"): o achar parecidos do EconomIA
     // diz o que é, «reconhecer o mesmo produto nas lojas e ofertas»
+    if (m[1] === 'fala') return `${a}: ${m[2] === 'correria' ? 'Passar' : 'passar'} a fala para texto (Gemini${m[2] === 'correria' ? ' API' : ''})`;  // 1.164.0
     return m[1] === 'sentido' ? `${a}: ${m[2] === 'economia' ? 'reconhecer o mesmo produto nas lojas e ofertas' : 'comparar textos pelo sentido'}` : m[1] === 'busca' ? `${a}: pesquisa na internet${m[3] ? ` (${q})` : ''}` : `${a}: ${m[4] ? maiuscula(m[4]) : 'pedidos antigos sem descrição'} (${q})`;
   }
   // 1.151.0 (o dono: "criar agrupamentos, por Agente (Claude, Gemini), por Tipo e App e por Modelo Aplicado (Conversa,
@@ -1704,10 +1707,10 @@
   // app e tipo (uma linha cada, como antes), só por app (quem gasta), por IA ou só pelo tipo (o que gasta)
   const AGRUPAR_USO = [['linha', 'App e tipo', 'list-checks'], ['app', 'App', 'package'], ['ia', 'IA', 'sparkles'], ['tipo', 'Tipo', 'tag']];
   const TIPO_GRUPO = { conversa: 'Conversa por chat', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
-    arquivo: 'Ler fotos e PDFs', teste: 'Testar o modelo escolhido', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', direta: 'Pedidos antigos sem descrição' };
+    arquivo: 'Ler fotos e PDFs', teste: 'Testar o modelo escolhido', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', fala: 'Passar a fala para texto', direta: 'Pedidos antigos sem descrição' };
   const maiuscula = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
   function grupoUso(k, por, ia) {
-    const s = String(k || ''), m = /^(sentido|busca|direta):([a-z0-9]+)(?::(?:claude|gemini))?(?::(.+))?$/.exec(s);
+    const s = String(k || ''), m = /^(sentido|busca|direta|fala):([a-z0-9]+)(?::(?:claude|gemini))?(?::(.+))?$/.exec(s);
     if (por === 'app') return m ? (APP_NOME[m[2]] || m[2]) : 'CorrerIA';
     // 1.152.0: o pedido do app pelo que ele pediu (a conversa do GerencIA junto da Conversa)
     // 1.152.3 (o dono: "os tipos do economia não deveriam aparecer no correria? já que lá tem o uso da IA de TODOS OS APPS?"): o
