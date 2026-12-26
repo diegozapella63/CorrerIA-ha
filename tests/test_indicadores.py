@@ -549,6 +549,49 @@ class TestNoServidor(RBase):
         self.j("/api/casa/graficos?novo=1")
         self.assertEqual(len(self.g.feitos), n + 1, "o Atualizar pergunta de novo")
 
+    def test_com_um_app_fechado_nada_diz_que_esta_tudo_bem(self):
+        """1.170.2: com apps fechados, a Saúde da casa dizia «100 de 100» e «Nada pede atenção agora», e ficava assim por 10
+        minutos, com eles de volta. O desligado (sem o correria.json) e o que só precisa de atualização não contam."""
+        nada = lambda n: {"nome": n, "valor": "", "nada": True}  # noqa: E731
+        self.ligar("economia", "EconomIA", [IND_F], {"indicadores": {"app": "economia", "itens": [{"id": "a", "titulo": "Itens na lista", "valor": 3, "sinal": "bom"}], "mensal": []}})
+        self.ligar("inventario", "InventarIA", [ferr("resumo")], {"resumo": "3 itens."})
+        t = S.quadro_casa(esperar=True)
+        self.assertEqual([f["app"] for f in t["faltam"]], ["inventario"], "este só precisa de atualização")
+        ver = lambda t: {"saude": Q._saude(S.quadro_saude())[1:], "piorou": Q._piorou(t), "acaba": Q._acaba(t), "orcamento": Q._orcamento(t)}  # noqa: E731
+        self.assertEqual(ver(t), {"saude": [nada("Nada pede atenção agora")], "piorou": [nada("Nada piorou no último mês")],
+                                  "acaba": [nada("Nada acaba nos próximos 14 dias")], "orcamento": [nada("Sem os gastos dos meses no GerencIA")]})
+        self.assertIn("Nada pede atenção agora.", [g.get("frase") for g in I.tela(t)])
+
+        for app, nome in (("gerencia", "GerencIA"), ("memoria", "MemorIA"), ("odisseia", "OdisseIA")):
+            self.ligar(app, nome, [IND_F], {})
+            arq = os.path.join(S.SHARE_DIR, app, "correria.json")
+            with open(arq, encoding="utf-8") as f:
+                d = json.load(f)
+            d["url"] = f"http://127.0.0.1:{porta_livre()}"  # fechado
+            with open(arq, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+        S.IND._guardado.clear()
+        S._casa_quadro.update(t=0.0, v=None, indo=False)
+        t = S.quadro_casa(esperar=True)
+        todos = nada("GerencIA, MemorIA e OdisseIA não responderam agora")
+        self.assertEqual(ver(t), {"saude": [todos], "piorou": [nada("GerencIA e OdisseIA não responderam agora")],
+                                  "acaba": [nada("GerencIA e MemorIA não responderam agora")], "orcamento": [nada("O GerencIA não respondeu agora")]},
+                         "cada quadro diz só os que contam nele")
+        self.assertEqual(Q._saude({"mudos": ["GerencIA"]}), [nada("O GerencIA não respondeu agora")], "nenhum respondeu: sem nota")
+        saude = next(g for g in I.tela(t) if g["id"] == "saude_da_casa")
+        self.assertNotIn("frase", saude)
+        self.assertIn("GerencIA, MemorIA e OdisseIA não responderam agora.", saude["faltam"])
+        self.assertNotIn("Nada pede atenção agora", S.IND.para_ia())
+
+    def test_a_leitura_sem_um_app_vale_um_minuto(self):
+        mudo, inteira = {"apps": [], "faltam": [{"app": "gerencia", "nome": "GerencIA", "porque": "x", "mudo": True}]}, {"apps": [], "faltam": []}
+        velho = {"apps": [], "faltam": [{"app": "gerencia", "nome": "GerencIA", "porque": "x", "velho": True}]}
+        for v, idade, pergunta in ((mudo, 50, False), (mudo, 61, True), (inteira, 61, False), (velho, 61, False), (inteira, I.CACHE + 1, True)):
+            with self.subTest(v=v, idade=idade), mock.patch.object(S.IND, "todos", return_value=inteira) as todos:
+                S._casa_quadro.update(t=S.time.time() - idade, v=v, indo=False)
+                S.quadro_casa(esperar=True)
+                self.assertEqual(todos.call_count, int(pergunta))
+
     def test_o_quadro_saude_da_casa(self):
         self.assertIn(("saude", "Saúde da casa"), [(m[0], m[1]) for m in Q.MODELOS])
         self.assertEqual((Q.VIS["saude"], Q.IC_PAGINA["saude"]), ("lista", "aviso"))

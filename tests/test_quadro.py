@@ -3,6 +3,7 @@ prontas (a energia de agora e por cômodo) e as da pessoa; as rotas da tela e as
 import json
 import os
 import unittest
+import unittest.mock
 
 from tests.test_rondas import Base, S
 from tests.test_servidor import pedir
@@ -172,7 +173,7 @@ class TestExtras172(unittest.TestCase):
         chamadas = []
         velho = (S.APPS.lista, S.APPS.usar, S.TOKEN, dict(S._extras_cache))
         S.APPS.lista = lambda: [{"app": "economia", "nome": "EconomIA"}]
-        S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0: chamadas.append(nome) or f"texto do {nome}"
+        S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0, maximo=0: chamadas.append(nome) or f"texto do {nome}"
         S.TOKEN = "x"
         S._extras_cache.clear()
         try:
@@ -191,7 +192,7 @@ class TestExtras172(unittest.TestCase):
         chamadas = []
         velho = (S.APPS.lista, S.APPS.usar, S.TOKEN, dict(S._extras_cache), dict(S._energia_mes_cache))
         S.APPS.lista = lambda: [{"app": "cronologia", "nome": "CronologIA"}, {"app": "gerencia", "nome": "GerencIA", "kwh_preco": 0.95}]
-        S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0: chamadas.append((nome, args.get("de"))) or f"{nome} {args.get('de') or args.get('busca')}"
+        S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0, maximo=0: chamadas.append((nome, args.get("de"))) or f"{nome} {args.get('de') or args.get('busca')}"
         S.TOKEN = "x"
         S._extras_cache.clear()
         S._energia_mes_cache.update(t=0.0, v=None)
@@ -1572,7 +1573,7 @@ class TestQuadros181NoServidor(Base):
                 with mock.patch.object(S, "rondas_ligadas", return_value=False):
                     self.assertIsNone(S.quadro_rondas(), "as Rondas desligadas: sem página")
             S.APPS.lista = lambda: [{"app": "odisseia", "nome": "OdisseIA"}]
-            S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0: f"{nome} {args.get('tipo') or '-'}"
+            S.APPS.usar = lambda a, nome, args, pessoa, cliente, timeout=0, maximo=0: f"{nome} {args.get('tipo') or '-'}"
             self.assertEqual(S.quadro_extras(["quero_ver", "quero_jogar", "quero_ler"]),
                              {"odisseia:buscar": "buscar -", "odisseia:buscar_jogos": "buscar jogo", "odisseia:buscar_livros": "buscar livro"})
         finally:
@@ -1752,6 +1753,41 @@ class TestQuadros1117(unittest.TestCase):
         ls = Q._contas_hoje(json.dumps(muitas))
         self.assertEqual((len(ls), ls[-1]), (Q.MAX_SENSORES, {"nome": "E mais 3", "valor": ""}))
         self.assertEqual((Q._contas_hoje(None), Q._contas_hoje("{}"), Q._contas_hoje("não é json")), ([], [], []))
+
+
+class TestCabemOito(Base):
+    """1.170.2: Compromissos de amanhã e Próximos 7 dias cortavam em oito sem dizer, e a agenda vinha só com os 100 primeiros
+    (com os remédios e as rotinas junto): o que era de noite, ou do fim da semana, não aparecia nem era contado."""
+    HOJE = Q.datetime.date(2026, 11, 30)
+
+    @staticmethod
+    def agenda(n, dia, **campos):
+        return [{"titulo": f"Compromisso {k}", "data": dia, "inicio": f"{7 + k // 60:02d}:{k % 60:02d}", **campos} for k in range(1, n + 1)]
+
+    def test_o_que_nao_coube_e_contado(self):
+        for fn, valor in ((Q._amanha, "07:01"), (Q._semana, "amanhã · 07:01")):
+            ls = fn(json.dumps({"eventos": self.agenda(21, "2026-12-01")}), self.HOJE)
+            self.assertEqual((len(ls), ls[0]["valor"], ls[-1]), (Q.MAX_SENSORES, valor, {"nome": "E mais 14", "valor": ""}), fn.__name__)
+            ls = fn(json.dumps({"eventos": self.agenda(Q.MAX_SENSORES, "2026-12-01")}), self.HOJE)
+            self.assertEqual((len(ls), ls[-1]["nome"]), (Q.MAX_SENSORES, "Compromisso 8"), "os oito cabem: sem o E mais")
+
+    def test_a_agenda_inteira(self):
+        """Os 500 do CronologIA passam das 60 mil letras em que uma resposta é cortada, e o JSON cortado não se lê."""
+        from tests.test_rondas import ferr
+        eventos = self.agenda(450, "2026-12-01", modelo="Remédio", calendario="Remédios da casa " + "x" * 120) + self.agenda(3, "2026-12-02")
+        a = self.ligar("cronologia", "CronologIA", [ferr("agenda")], {"agenda": {"encontrados": 453, "mostrando": 453, "eventos": eventos}})
+        S._extras_cache.clear()
+        self.addCleanup(S._extras_cache.clear)
+        with unittest.mock.patch.object(S, "TOKEN", "x"):
+            r = S.quadro_extras(["semana", "amanha"])
+        self.assertEqual([c["argumentos"]["limite"] for c in a.feitos], [500, 500])
+        self.assertGreater(len(r["cronologia:agenda_semana"]), 60000)
+        self.assertEqual([x["valor"] for x in Q._semana(r["cronologia:agenda_semana"], self.HOJE)], ["qua 02/12 · 07:01", "qua 02/12 · 07:02", "qua 02/12 · 07:03"])
+
+    def test_um_cronologia_que_manda_menos(self):
+        so_cem = {"encontrados": 171, "mostrando": 100, "eventos": self.agenda(100, "2026-12-01")}
+        self.assertEqual(Q._semana(json.dumps(so_cem), self.HOJE)[-1], {"nome": "E mais 93", "valor": ""})
+
 
 class TestQuadros1125(unittest.TestCase):
     """1.125.0 (o dono: «Já está na fila… de novos templates de quadros?»): os quadros dos números de cada app (a leitura

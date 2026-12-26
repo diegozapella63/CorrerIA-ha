@@ -3390,17 +3390,18 @@
     // só a resposta interessa: o resto da página (mais de 1 MB no EconomIA) não vem
     try { return (await fetch(url, { cache: 'no-store', signal: c.signal })).ok; } catch (e) { return false; } finally { clearTimeout(t); c.abort(); }
   }
+  const naoRespondeu = N => `O ${N.nome} não respondeu agora. Espere um pouco e tente de novo.`;
   // o app que não responde fecha a janela, com o aviso (e a volta ao menu); o que responde tem 30 s, depois de carregar, para abrir
   function vigiarNovo(N, q) {
     let carregou = 0;
-    q.addEventListener('load', () => { carregou = carregou || Date.now(); });
+    q.addEventListener('load', () => { carregou = carregou || Date.now(); ouvirEmBranco(q); });
     const olhar = async () => {
       if (S.novo !== N || N.pronto) return;
       const ok = await responde(N.src);
       if (S.novo !== N || N.pronto) return;
       if (ok && !(carregou && Date.now() - carregou > 30000)) { setTimeout(olhar, 5000); return; }
       fecharNovo();
-      toast(`O ${N.nome} não respondeu agora. Espere um pouco e tente de novo.`);
+      toast(naoRespondeu(N));
     };
     setTimeout(olhar, 3000);
   }
@@ -3439,12 +3440,37 @@
     const b = S.add ? $(`#nv-menu .nv-app[data-v="${N.volta.app}"]`) : $('#app [data-a="adicionar"]');
     if (b) b.focus();
   }
-  // o Voltar, o Esc e o toque fora: a janela do app decide (pode perguntar se salva); quem não disse pronto fecha em 3 s
+  /* 1.170.2: o app caiu com a janela aberta, e ela ficou em branco por cima de tudo: não sobra botão nem campo à vista na página
+     de lá (a janela viva tem sempre o X), ou o que está no quadro já nem é uma página daqui */
+  function novoEmBranco(q) {
+    let d = null;
+    try { d = q.contentDocument; } catch (e) { /* outra origem */ }
+    if (!d || !d.body) return true;
+    const vive = r => [...r.querySelectorAll('*')].some(x => (x.shadowRoot && vive(x.shadowRoot))
+      || (x.matches('button, input, textarea, select, a[href]') && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== 'hidden'));
+    return !vive(d);
+  }
+  // o Voltar, o Esc e o toque fora: a janela do app decide (pode perguntar se salva); quem não disse pronto fecha em 3 s, e a que
+  // ficou em branco, em 4 s, com o aviso (o app que ainda grava manda em 3 s que não salvou)
   function pedirFecharNovo() {
     const N = S.novo, q = $('#nv-janela iframe');
     if (!N) return;
     try { q.contentWindow.postMessage({ novo: 'fechar' }, location.origin); } catch (e) { /* o quadro ainda não abriu */ }
-    if (!N.pronto && !N.espera) N.espera = setTimeout(() => { if (S.novo === N) fecharNovo(); }, 3000);
+    if (N.espera) return;
+    N.espera = setTimeout(() => {
+      N.espera = null;
+      if (S.novo !== N || (N.pronto && !novoEmBranco(q))) return;
+      fecharNovo();
+      if (N.pronto) toast(naoRespondeu(N));
+    }, N.pronto ? 4000 : 3000);
+  }
+  // 1.170.2: com o foco no quadro em branco, o Esc e o toque (no celular, ele é a tela toda) vão para lá, onde ninguém ouve
+  const noEmBranco = ev => {
+    const N = S.novo, q = $('#nv-janela iframe');
+    if (N && N.pronto && q && (ev.type === 'click' || ev.key === 'Escape') && novoEmBranco(q)) pedirFecharNovo();
+  };
+  function ouvirEmBranco(q) {
+    try { ['click', 'keydown'].forEach(t => q.contentWindow.addEventListener(t, noEmBranco, true)); } catch (e) { /* outra origem */ }
   }
   window.addEventListener('message', ev => {
     const N = S.novo, q = $('#nv-janela iframe'), d = ev.data;
@@ -3470,6 +3496,7 @@
     } else if (d.novo === 'fechou') {
       fecharNovo(d.erro === 'tipo');
       if (d.erro === 'tipo') toast(`O ${N.nome} não tem esse cadastro. Atualize o app.`);
+      else if (d.erro === 'salvar') toast(`O ${N.nome} não salvou. Tente de novo.`);  // 1.170.2: a janela de lá fechou antes de gravar, e não gravou
     }
   });
   document.addEventListener('pointerover', ev => {

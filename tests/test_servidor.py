@@ -3218,6 +3218,24 @@ class TestSensores(Base):
         with mock.patch.object(S.APPS, "lista", return_value=[]):
             self.assertEqual(S.sensores_validos(dict(c, resumo=False)), [], "sem app ligado, nenhum da casa")
 
+    def test_1_170_2_os_sensores_dizem_quem_nao_respondeu(self):
+        """Com apps fechados, a saúde ia a 100 com «Nada pede atenção agora.», e o Hoje nos apps caía sem dizer por quê."""
+        apps_ = [{"app": "resolvia", "nome": "ResolvIA"}, {"app": "gerencia", "nome": "GerencIA"}]
+        bom = [{"app": "resolvia", "nome": "ResolvIA", "itens": [{"titulo": "Atrasadas", "valor": 0, "unidade": "", "sinal": "bom", "detalhe": ""}]}]
+        ruim = [{"app": "resolvia", "nome": "ResolvIA", "itens": [{"titulo": "Atrasadas", "valor": 5, "unidade": "", "sinal": "ruim", "detalhe": ""}]}]
+        falta = [{"app": "gerencia", "nome": "GerencIA", "porque": "O GerencIA não respondeu agora.", "mudo": True}]
+        mudos, c = {"correria:mudos": {"gerencia": "GerencIA"}}, dict(S.ler_config(), resumo=False)
+        casos = (({}, {"apps": bom, "faltam": []}, [], "Nada pede atenção agora."), (mudos, {"apps": bom, "faltam": falta}, ["GerencIA"], "O GerencIA não respondeu agora."),
+                 (mudos, {"apps": ruim, "faltam": falta}, ["GerencIA"], "1 número pede atenção, no ResolvIA. O GerencIA não respondeu agora."),
+                 (mudos, {"apps": [], "faltam": falta}, ["GerencIA"], "O GerencIA não respondeu agora."))
+        for hoje, casa, quem, frase in casos:
+            with self.subTest(frase=frase, casa=casa), mock.patch.object(S.APPS, "lista", return_value=apps_), mock.patch.object(S, "rondas_ligadas", return_value=False), \
+                    mock.patch.object(S, "quadro_apps", return_value=hoje), mock.patch.object(S, "quadro_casa", return_value=casa):
+                out = S.sensores_da_casa(c, S.sensores_validos(c))
+                saude, h = out["sensor.correria_saude_da_casa"], out["sensor.correria_hoje_nos_apps"]
+                self.assertEqual((saude["attributes"]["sem_resposta"], h["attributes"]["sem_resposta"]), (quem, quem))
+                self.assertEqual(saude["attributes"]["frase"], frase)
+
     def test_1_138_volta_depois_do_reinicio(self):
         """1.138.0 (sensores.md, SE-VA2): a cada 5 minutos, um sensor sumido (o Home Assistant reiniciou) manda todos na hora."""
         S.salvar_config({"sensores": True})

@@ -3056,7 +3056,8 @@ def sensores_da_casa(c, validos):
     out = {}
     if "sensor.correria_hoje_nos_apps" in validos:
         nomes = {a["app"]: a["nome"] for a in APPS.lista()}
-        linhas = [dict(l, app=nomes.get(app, app)) for app, v in (quadro_apps() or {}).items() if not app.startswith(("casa:", "correria:"))
+        lidos = quadro_apps() or {}
+        linhas = [dict(l, app=nomes.get(app, app)) for app, v in lidos.items() if not app.startswith(("casa:", "correria:"))
                   for l in (v or {}).get("linhas") or [] if l.get("tom") in ("atrasado", "hoje")]
         por_app = {}
         for l in linhas:
@@ -3064,13 +3065,16 @@ def sensores_da_casa(c, validos):
         out["sensor.correria_hoje_nos_apps"] = {"state": len(linhas), "attributes": {
             "friendly_name": "CorrerIA: hoje nos apps", "unit_of_measurement": "itens", "state_class": "measurement", "icon": "mdi:calendar-alert",
             "atrasadas": sum(1 for l in linhas if l["tom"] == "atrasado"), "por_app": por_app,
+            "sem_resposta": sorted((lidos.get("correria:mudos") or {}).values()),  # 1.170.2: sem eles, o número caía sem dizer por quê
             "itens": [{"app": l["app"], "texto": l["texto"], "detalhe": l.get("detalhe") or "", "tom": l["tom"]} for l in _de_todos(linhas, 20)]}}
     if "sensor.correria_saude_da_casa" in validos:
         t = quadro_casa(esperar=True) or {}
-        s = indicadores.saude(t.get("apps") or []) if isinstance(t, dict) else None
+        s, mudos = (indicadores.saude(t.get("apps") or []), indicadores.mudos(t)) if isinstance(t, dict) else (None, [])
+        frase = [s["frase"]] if s and (s["linhas"] or not mudos) else []  # 1.170.2: com um app sem responder, «Nada pede atenção agora» não vale
+        frase += [f"{quadro.nao_respondeu(mudos)}."] if mudos else []
         out["sensor.correria_saude_da_casa"] = {"state": s["nota"] if s else "unknown", "attributes": {
             "friendly_name": "CorrerIA: saúde da casa", "unit_of_measurement": "%", "state_class": "measurement", "icon": "mdi:home-heart",
-            "frase": s["frase"] if s else None, "piores": [{"app": x["nome"], "titulo": x["titulo"], "valor": x["valor"]} for x in (s or {}).get("linhas") or []],
+            "frase": " ".join(frase) or None, "sem_resposta": mudos, "piores": [{"app": x["nome"], "titulo": x["titulo"], "valor": x["valor"]} for x in (s or {}).get("linhas") or []],
             "por_app": {p["nome"]: p["ruins"] for p in (s or {}).get("apps") or []}}}
     if "sensor.correria_rondas_atrasadas" in validos:
         atras = ESTADO.get("rondas_atrasadas") or []
@@ -4110,6 +4114,8 @@ def email_na_conversa(chave, it):
         if not conv:
             conv = {"id": secrets.token_hex(4), "titulo": EMAILS_TITULO, "gov": True, "criada": agora_iso(), "mensagens": []}
             t["lista"].append(conv)
+        if any(isinstance(x, dict) and x.get("gov") == it["id"] for x in conv["mensagens"]):
+            return conv["id"]  # 1.170.2: já está lá: o CorrerIA fechou depois de escrever e antes de anotar que escreveu
         conv.update(mensagens=(conv["mensagens"] + [m])[-MAX_TELA:], atualizada=datetime.now().isoformat(timespec="microseconds"))
         return conv["id"]
     return _mudar_tela(chave, mudar)
@@ -5475,7 +5481,8 @@ QUADRO_EXTRAS_EXEMPLO = {
 
 def _buscar_extra(c, a, nome, args):
     try:
-        c["v"] = str(APPS.usar(a, nome, args, None, "CorrerIA", timeout=15) or "")
+        # 1.170.2: inteira (maximo=None): os 500 da agenda passam das 60 mil letras, e o JSON cortado no meio não se lê
+        c["v"] = str(APPS.usar(a, nome, args, None, "CorrerIA", timeout=15, maximo=None) or "")
     except Exception as e:  # noqa: BLE001 (o app fora do ar, ou sem a ferramenta)
         log(f"Quadro: {a['nome']} não respondeu ao {nome} ({e})")
         c["v"] = c["v"] if c["v"] is not None else ""
@@ -6004,11 +6011,14 @@ QUADRO_CASA_EXEMPLO = {"apps": [
                                                          "detalhe": "Café, Detergente e Sabão"}], "mensal": []}]}
 
 
+QUADRO_MUDO_SEG = 60  # 1.170.2: a leitura com um app sem responder vale 1 minuto (com 10, continuava sem ele depois de ele voltar)
+
+
 def quadro_casa(esperar=False):
     """1.125.0: os números de todos os apps (IND.todos) para os quadros da casa, guardados 10 minutos; velhos, um fio busca de
     novo e o quadro fica com o de antes (o painel não espera os apps)."""
     c = _casa_quadro
-    if time.time() - c["t"] < indicadores.CACHE or (c["indo"] and not esperar):
+    if time.time() - c["t"] < (QUADRO_MUDO_SEG if indicadores.mudos(c["v"]) else indicadores.CACHE) or (c["indo"] and not esperar):
         return c["v"]
 
     def buscar():
@@ -6028,9 +6038,9 @@ def quadro_casa(esperar=False):
 
 
 def quadro_saude(esperar=False):
-    """1.124.0: a nota da casa (o indicadores.saude), da leitura guardada do quadro_casa."""
+    """1.124.0: a nota da casa (o indicadores.saude), da leitura guardada do quadro_casa. 1.170.2: e os mudos, quem não respondeu."""
     t = quadro_casa(esperar)
-    return indicadores.saude(t["apps"]) if t else None
+    return {**(indicadores.saude(t["apps"]) or {}), "mudos": indicadores.mudos(t)} if t else None
 
 
 def agora_dados(pessoa, forcar=False):

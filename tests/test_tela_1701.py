@@ -138,6 +138,68 @@ class Adicionar(DaTela):
         self.pg.wait_for_selector("#nv-janela", state="detached")
 
 
+    # a janela de um app: o X apaga tudo e não diz nada, como a de um app que caiu depois de abrir
+    CAIU = """<!doctype html><meta charset="utf-8"><div id="j"><button id="x">X</button><input id="nome"><button id="salvar">Salvar</button></div><script>
+        const diz = (m) => parent.postMessage({tipo: 'item', ...m}, location.origin);
+        x.onclick = () => { j.hidden = true; }; salvar.onclick = () => diz({novo: 'fechou', erro: 'salvar'});
+        diz({novo: 'pronto'});</script>"""
+
+    def test_a_que_nao_salvou(self):
+        """1.170.2: a janela de lá fechou antes de gravar, e o app não gravou: o aviso, com o nome dele."""
+        self.abrir_com(lambda r: r.fulfill(body=self.CAIU, content_type="text/html"))
+        self.abrir_novo("inventario", "inventario:item")
+        self.pg.wait_for_selector("#nv-janela.pronto")
+        self.pg.frame_locator("#nv-janela iframe").locator("#salvar").click()
+        self.pg.wait_for_selector("#nv-janela", state="detached")
+        self.pg.wait_for_function("t => __avisos.includes(t)", arg="O InventarIA não salvou. Tente de novo.")
+        self.pg.wait_for_selector("#nv-menu #nv-sub-inventario:not([hidden])")
+
+    def test_a_que_ficou_em_branco_fecha(self):
+        """1.170.2: o app caiu com a janela aberta, e ela ficou em branco por cima do CorrerIA: nada a fechava."""
+        jeitos = {"Esc no quadro": lambda: self.pg.keyboard.press("Escape"),
+                  "Esc fora": lambda: (self.pg.evaluate("document.activeElement.blur()"), self.pg.keyboard.press("Escape")),
+                  "Voltar": lambda: self.pg.evaluate("history.back()"),
+                  "toque nela": lambda: self.pg.locator("#nv-janela iframe").click(),
+                  "toque fora": lambda: self.pg.mouse.click(4, 4)}
+        self.abrir_com(lambda r: r.fulfill(body=self.CAIU, content_type="text/html"))
+        for jeito, faz in jeitos.items():
+            with self.subTest(jeito=jeito):
+                self.pg.evaluate("__avisos.length = 0")
+                self.abrir_novo("inventario", "inventario:item")
+                self.pg.wait_for_selector("#nv-janela.pronto")
+                self.pg.frame_locator("#nv-janela iframe").locator("#x").click()
+                self.pg.frame_locator("#nv-janela iframe").locator("#j").wait_for(state="hidden")
+                faz()
+                self.ate(lambda: not self.pg.locator("#nv-janela").count(), 1000)
+                self.pg.wait_for_function("t => __avisos.includes(t)", arg=self.aviso_dele)
+                self.pg.wait_for_selector("#nv-menu #nv-sub-inventario:not([hidden])")
+                self.pg.keyboard.press("Escape")
+                self.pg.wait_for_selector("#nv-menu", state="detached")
+                self.pg.wait_for_function("!(history.state && history.state.painel)")
+
+    def test_a_viva_com_texto_nao_fecha(self):
+        """A janela que está de pé decide sozinha, por mais que demore: o que a pessoa escreveu fica. Também a que desenha tudo num shadowRoot."""
+        corpo = [""]
+        self.abrir_com(lambda r: r.fulfill(body=corpo[0], content_type="text/html"))
+        for raiz in ("document.querySelector('app-x')", "document.querySelector('app-x').attachShadow({mode: 'open'})"):
+            with self.subTest(raiz=raiz):
+                corpo[0] = f"""<!doctype html><meta charset="utf-8"><app-x></app-x><script>
+                    {raiz}.innerHTML = '<input id="nome"><button>Salvar</button>';
+                    parent.postMessage({{tipo: 'item', novo: 'pronto'}}, location.origin);</script>"""
+                self.abrir_novo("inventario", "inventario:item")
+                self.pg.wait_for_selector("#nv-janela.pronto")
+                nome = self.pg.frame_locator("#nv-janela iframe").locator("#nome")
+                nome.fill("Furadeira")
+                for faz in (lambda: nome.press("Escape"), lambda: self.pg.evaluate("history.back()"), lambda: self.pg.mouse.click(4, 4)):
+                    faz()
+                    self.pg.wait_for_timeout(100)
+                    self.pg.clock.fast_forward(4500)
+                    self.pg.wait_for_timeout(100)
+                    self.assertEqual((self.pg.locator("#nv-janela.pronto").count(), nome.input_value(), self.pg.evaluate("__avisos")), (1, "Furadeira", []))
+                self.pg.reload()
+                self.pg.wait_for_selector('#app [data-a="adicionar"]')
+
+
 class TelaCheia(DaTela):
     def setUp(self):
         super().setUp()

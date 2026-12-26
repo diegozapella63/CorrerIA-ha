@@ -83,6 +83,20 @@ def porques(faltam):
     return out + [f["porque"] for f in faltam if not (f.get("velho") and len(velhos) > 1 or f.get("mudo") and len(mudos) > 1)]
 
 
+def mudos(t, grafico=""):
+    """1.170.2: os nomes dos apps ligados que não responderam nesta leitura (o faltam do todos); com grafico, só os que contam nele
+    (o CASA). O desligado, o que não está instalado e o que precisa de atualização não entram."""
+    fontes = next((c[3] for c in CASA if c[0] == grafico), None)
+    return [f["nome"] for f in (t or {}).get("faltam") or [] if f.get("mudo") and (fontes is None or f["app"] in fontes)
+            and not (grafico == "o_que_piorou" and f["app"] in FORA_DO_PIOROU)]
+
+
+def _sem_certeza(g, faltam):
+    """1.170.2: «Nada pede atenção agora» não vale com um app sem responder: sem nenhuma linha, a frase sai, e quem não respondeu
+    é dito no lugar dela."""
+    return {k: v for k, v in g.items() if k != "frase"} if g.get("linhas") == [] and any(f.get("mudo") for f in faltam) else g
+
+
 class ErroFormato(A.ErroApp):
     """O app respondeu, mas não no formato do contrato (a tela diz isso, não «não respondeu»)."""
 
@@ -223,7 +237,7 @@ class Indicadores:
     def para_ia(self):
         """O JSON da ferramenta indicadores_da_casa: os números de cada app, os gráficos deles e os da casa, até 20 KB."""
         t = self.todos(graficos=True, para_ia=True)
-        casa = graficos_da_casa(t["apps"])
+        casa = [_sem_certeza(g, t["faltam"]) for g in graficos_da_casa(t["apps"])]
         out = {"em": t["em"], "como_ler": "sinal: ruim, bom ou neutro (quem diz é o app). Cite os números e diga o que está bom ou "
                                          "ruim; o que fazer, no app de cada um.",
                "casa": [{k: g[k] for k in ("id", "titulo", "nota", "sinal", "frase", "linhas") if k in g} for g in casa],
@@ -534,14 +548,15 @@ def tela(t, links=None):
     out = []
     for gid, titulo, fazer, fontes, vazio in CASA:
         g = fazer(t["apps"])
-        porque = porques([f for f in t["faltam"] if fontes is None or f["app"] in fontes])
+        faltam = [f for f in t["faltam"] if fontes is None or f["app"] in fontes]
+        porque = porques(faltam)
         if not g:
             veio = respondeu if fontes is None else respondeu & set(fontes)
             if not porque and not veio:
                 continue
             g = {"id": gid, "titulo": titulo, "sinal": "neutro", "vazio": ([vazio] if veio else []) + porque}
         elif porque:
-            g["faltam"] = porque
+            g = dict(_sem_certeza(g, faltam), faltam=porque)
         if g.get("abrir") in links:
             g["link"] = {"href": links[g["abrir"]][0], "texto": f"Abrir {o_app({'app': g['abrir'], 'nome': links[g['abrir']][1]})}"}
         out.append(g)

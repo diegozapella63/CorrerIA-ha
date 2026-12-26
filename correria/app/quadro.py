@@ -206,7 +206,7 @@ EXTRAS = {
     "milhas": (("gerencia", "beneficios", {}),),
     "a_venda": (("inventario", "vendas", {}),),
     "quero_ver": (("odisseia", "buscar", {"situacao": "quero", "limite": 20}),),
-    "amanha": (("cronologia", "agenda", {"de": "amanha", "ate": "depois de amanha", "limite": 30}, "cronologia:agenda_amanha"),),
+    "amanha": (("cronologia", "agenda", {"de": "amanha", "ate": "depois de amanha", "limite": 500}, "cronologia:agenda_amanha"),),
     "gastos_mes": (("gerencia", "gastos_mes", {}),),
     "assinaturas": (("gerencia", "assinaturas", {}),),
     "promocoes": (("economia", "promocoes", {}),),
@@ -217,7 +217,7 @@ EXTRAS = {
     "fora_padrao": (("gerencia", "fora_do_padrao", {}),),
     "cupons": (("economia", "cupons", {}),),
     "comece": (("resolvia", "comece_por_aqui", {}),),
-    "semana": (("cronologia", "agenda", {"limite": 100}, "cronologia:agenda_semana"),),
+    "semana": (("cronologia", "agenda", {"limite": 500}, "cronologia:agenda_semana"),),  # 1.170.2: o máximo dele (com 100, os remédios e as rotinas tomavam o lugar)
     "quero_jogar": (("odisseia", "buscar", {"situacao": "quero", "tipo": "jogo", "limite": 20}, "odisseia:buscar_jogos"),),
     "quero_ler": (("odisseia", "buscar", {"situacao": "quero", "tipo": "livro", "limite": 20}, "odisseia:buscar_livros"),),
     # 1.117.0 (as Contas de hoje e amanhã usam a mesma leitura das Faturas do cartão, gerencia:contas_a_pagar)
@@ -903,6 +903,12 @@ def _cortou(v, atrasadas=False):
     return falta > 0 and (not atrasadas or bool(ls) and ls[-1].get("tom") == "atrasado")
 
 
+def _com_mais(linhas):
+    """1.170.2: até MAX_SENSORES linhas; com mais, a última diz quantas ficaram de fora."""
+    falta = len(linhas) - MAX_SENSORES
+    return linhas[:MAX_SENSORES - 1] + [{"nome": f"E mais {falta + 1}", "valor": ""}] if falta > 0 else linhas
+
+
 def _do_app(app, apps, filtro=None, vazio="Tudo em dia", pelo_total=False):
     """1.68.0: o quadro pronto de um app: as linhas da ferramenta agora dele ({linhas: [{texto, detalhe?, tom?}], total});
     nada para agora, «Tudo em dia»; o app fora (não ligado no CorrerIA ou sem resposta), nenhuma linha. 1.72.0: filtro, só
@@ -1104,9 +1110,7 @@ def _contas_hoje(texto, hoje=None):
         tom = {"tom": "atrasado"} if atrasada else {"tom": "hoje"} if venc(c) == hoje else {}
         return {"nome": str(c.get("descricao") or "Conta"), "valor": f"{_reais(c.get('valor'))} · {quando}", **tom,
                 "cartao": {"ic": "fatura" if c.get("tipo") == "fatura" else "conta"}}
-    out = [linha(c) for c in cs]
-    falta = len(out) - MAX_SENSORES
-    return out[:MAX_SENSORES - 1] + [{"nome": f"E mais {falta + 1}", "valor": ""}] if falta > 0 else out
+    return _com_mais([linha(c) for c in cs])
 
 
 HORAS_RE = re.compile(r"^Horas de [^:]+: ([\d.,]+) h em (\d+) de (\d+) dias úteis(?:, ([\d.,]+) h por dia útil)?\.$")
@@ -1166,8 +1170,7 @@ def _lista_compras(texto):
         b = BARATO_RE.search(m.group(4))
         out.append({"nome": (f"{m.group(1)} × " if m.group(1) else "") + (m.group(2) or m.group(3)).strip(), "valor": f"{b.group(2)} · {b.group(1).strip()}" if b else "",  # 1.135.0: o preço primeiro
                     "cartao": {"ic": "compras"}})
-    falta = len(out) - MAX_SENSORES
-    return out[:MAX_SENSORES - 1] + [{"nome": f"E mais {falta + 1}", "valor": ""}] if falta > 0 else out
+    return _com_mais(out)
 
 
 def _continuar(texto):
@@ -1435,7 +1438,7 @@ def _amanha(texto, hoje=None):
                  key=lambda e: (not e.get("dia_todo"), str(e.get("inicio") or "")))
     if not evs:
         return [_nada("Nada marcado para amanhã")]
-    return [{"nome": str(e["titulo"]), "valor": "dia todo" if e.get("dia_todo") else str(e.get("inicio") or ""), "cartao": {"ic": "evento"}} for e in evs][:MAX_SENSORES]
+    return _com_mais([{"nome": str(e["titulo"]), "valor": "dia todo" if e.get("dia_todo") else str(e.get("inicio") or ""), "cartao": {"ic": "evento"}} for e in evs])
 
 
 def _gastos_mes(texto):
@@ -1553,13 +1556,21 @@ def _rondas(d):
             for x in its][:MAX_SENSORES]
 
 
+def _sem_estes(nomes):
+    """1.170.2: a linha de quem não respondeu nos quadros dos números da casa (indicadores.mudos), ou nenhuma."""
+    return [_nada(nao_respondeu(nomes))] if nomes else []
+
+
 def _saude(d):
     """1.124.0: Saúde da casa: a nota (0 a 100) em destaque e os números ruins de agora (o indicadores.saude do CorrerIA)."""
-    if not isinstance(d, dict) or not isinstance(d.get("nota"), int):
+    if not isinstance(d, dict):
         return []
-    out = [{"nome": "Nota da casa", "valor": f"{d['nota']} de 100", "destaque": True}]
+    aviso = _sem_estes(d.get("mudos"))  # 1.170.2: com quatro apps fechados, dizia «100 de 100» e «Nada pede atenção agora»
+    if not isinstance(d.get("nota"), int):
+        return aviso
+    out = [{"nome": "Nota da casa", "valor": f"{d['nota']} de 100", "destaque": True}, *aviso]
     out += [{"nome": f"{x.get('titulo')} · {x.get('nome')}", "valor": str(x.get("valor") or ""), "tom": "atrasado", "cartao": {"ic": "aviso"}}
-            for x in d.get("linhas") or [] if isinstance(x, dict)][:MAX_SENSORES - 1]
+            for x in d.get("linhas") or [] if isinstance(x, dict)][:MAX_SENSORES - len(out)]
     return out if len(out) > 1 else out + [_nada("Nada pede atenção agora")]
 
 
@@ -1576,8 +1587,8 @@ def _piorou(t):
         return []
     g = indicadores.piorou(aps)
     out = [{"nome": f"{x['titulo']} · {x['nome']}", "valor": f"{x['antes']} → {x['agora']}", "tom": "atrasado", "cartao": {"ic": "aviso"}}
-           for x in (g or {}).get("linhas") or []][:MAX_SENSORES]
-    return out or [_nada("Nada piorou no último mês")]
+           for x in (g or {}).get("linhas") or []]
+    return (_sem_estes(indicadores.mudos(t, "o_que_piorou")) + out)[:MAX_SENSORES] or [_nada("Nada piorou no último mês")]
 
 
 def _acaba(t):
@@ -1587,8 +1598,8 @@ def _acaba(t):
         return []
     g = indicadores.acaba(aps)
     out = [{"nome": f"{x['titulo']} · {x['nome']}", "valor": " · ".join(v for v in (x.get("valor"), x.get("detalhe")) if v)[:60],
-            **({"tom": "atrasado"} if x.get("sinal") == "ruim" else {}), "cartao": {"ic": "repor"}} for x in (g or {}).get("linhas") or []][:MAX_SENSORES]
-    return out or [_nada("Nada acaba nos próximos 14 dias")]
+            **({"tom": "atrasado"} if x.get("sinal") == "ruim" else {}), "cartao": {"ic": "repor"}} for x in (g or {}).get("linhas") or []]
+    return (_sem_estes(indicadores.mudos(t, "acaba_14_dias")) + out)[:MAX_SENSORES] or [_nada("Nada acaba nos próximos 14 dias")]
 
 
 def _orcamento(t):
@@ -1598,7 +1609,7 @@ def _orcamento(t):
         return []
     g = indicadores.orcamento(aps)
     if not g:
-        return [_nada("Sem os gastos dos meses no GerencIA")]
+        return _sem_estes(indicadores.mudos(t, "orcamento_realizado")) or [_nada("Sem os gastos dos meses no GerencIA")]
     return [{"nome": x["titulo"], "valor": f"{x['texto_realizado']} de {x['texto_orcamento']}", "n": x["realizado"],
              **({"tom": "atrasado"} if x.get("acima") else {})} for x in g["linhas"]][:MAX_SENSORES]
 
@@ -1875,8 +1886,8 @@ def _semana(texto, hoje=None):
                  key=lambda e: (str(e.get("data")), not e.get("dia_todo"), str(e.get("inicio") or "")))
     if not evs:
         return [_nada("Nada marcado nos próximos dias")]
-    return [{"nome": str(e["titulo"]), "valor": _dia_curto(e["data"], hoje) + ("" if e.get("dia_todo") or not e.get("inicio") else f" · {e['inicio']}"),
-             "cartao": {"ic": "evento"}} for e in evs][:MAX_SENSORES]
+    return _com_mais([{"nome": str(e["titulo"]), "valor": _dia_curto(e["data"], hoje) + ("" if e.get("dia_todo") or not e.get("inicio") else f" · {e['inicio']}"),
+                       "cartao": {"ic": "evento"}} for e in evs])
 
 
 def _quero(tipo, vazio):

@@ -270,6 +270,26 @@ class TestChegou(Base):
         self.assertEqual([a[0] for a in self.avisos[2:]], ["mobile_app_tablet_do_beto"])
         self.assertEqual([len(c["mensagens"]) for u in ("u-ana", "u-beto") for c in self.conversa(u)], [1, 1])
 
+    def test_caiu_entre_escrever_na_conversa_e_anotar(self):
+        """1.170.2: o CorrerIA que fecha logo depois de pôr o e-mail na Conversa, antes de anotar, não o põe de novo ao voltar."""
+        self.ligar_emails(recebe=["person.ana"])
+        self.chega()
+        de_verdade = S.email_na_conversa
+
+        def escreve_e_cai(chave, it):
+            de_verdade(chave, it)
+            raise SystemExit
+
+        with mock.patch.object(S, "email_na_conversa", side_effect=escreve_e_cai), self.assertRaises(SystemExit):
+            self.ler()
+        self.assertEqual(len(self.conversa()[0]["mensagens"]), 1)
+        novo = emails_gov.Emails(self.conta, self.emails.estado_arq, self.emails._ler, self.emails._gravar, self.emails.ia, self.emails.chegou, agora=lambda: self.relogio[0])
+        with mock.patch.object(S, "EMAILS", novo):
+            self.relogio[0] += 3600
+            novo.rodada()
+        self.assertEqual([x["gov"] for x in self.conversa()[0]["mensagens"]], ["m1"])
+        self.assertEqual(len(self.avisos), 1, "o celular, que não tinha recebido, recebe")
+
     def test_o_home_assistant_fora_do_ar_e_a_conversa_que_nao_abre(self):
         self.ligar_emails(recebe=["person.ana"])
         self.chega()
