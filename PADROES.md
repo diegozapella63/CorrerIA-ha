@@ -79,9 +79,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   importar e começar do zero pedem confirmação. Como fica na tela: **A aba Dados**, abaixo.
 - O que um app guarda para outros (a Memória da IA, o `integracao.json`) fica fora do Exportar e do Começar do zero.
 - **A proteção do app** (`apparmor.txt`, ao lado do `config.yaml`): o Home Assistant só deixa o app abrir as pastas e rodar
-  os programas que estão nesse arquivo. Pasta nova, programa novo ou conexão de outro tipo entra nele na mesma versão. Um
-  arquivo errado impede o app de abrir: a ação **Publicar** liga a imagem com ele (`.github/ligar.sh`) e reprova o que ele
-  barrar.
+  os programas que estão nesse arquivo. Pasta nova, arquivo de outro app na pasta share, programa novo ou conexão de outro
+  tipo entra nele na mesma versão. Um arquivo errado impede o app de abrir: a ação **Publicar** liga a imagem com ele
+  (`.github/ligar.sh`) e reprova o que ele barrar. Aqui, sem o Home Assistant, nada é barrado: o teste local não vê isso.
 - **O arquivo dos dados estragado** (a revisão da primeira versão): um arquivo que existe e não abre nunca é trocado por um
   vazio. O app guarda uma cópia dele ao lado, com outro nome, volta sozinho à versão anterior mais nova que abre e avisa no
   alto do Agora (no CorrerIA, onde a casa vê primeiro), no cartão **Os dados não abriram**: «O arquivo dos dados estragou.
