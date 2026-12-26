@@ -314,12 +314,18 @@ class Planilhas:
         self.log(f"Conta do Google: {self.nome(chave)} em dia.")
         return None
 
+    @staticmethod
+    def _frase(chave, e):
+        """1.169.0: o erro na linha da lista, com o próximo passo de quem não tenta de novo sozinho."""
+        isto = "o bloco" if chave.startswith("bloco:") else "a lista" if chave in L.POR_ID else "o Resumo do mês"
+        return f"{e} {(getattr(e, 'passo', '') or '').format(isto=isto)}".strip()
+
     def _falhou(self, chave, e):
         self.log(f"Conta do Google: {self.nome(chave)}: {e}")
         if getattr(e, "login", False):
             return  # fica na fila: quando a pessoa entrar de novo, ela vai
         vezes = (self._item(chave).get("vezes") or 0) + 1 if e.depois else 0
-        self._mudar_item(chave, erro=str(e), link=list(getattr(e, "link", None) or []) or None, pendente=e.depois, vezes=vezes,
+        self._mudar_item(chave, erro=self._frase(chave, e), link=list(getattr(e, "link", None) or []) or None, pendente=e.depois, vezes=vezes,
                          tentar=self.agora() + 60 * ESPERAS[min(vezes, len(ESPERAS)) - 1] if e.depois else 0)
 
     def _mes(self, agora):
@@ -337,13 +343,13 @@ class Planilhas:
         ap = next((a for a in self.apps().lista() if a["app"] == app), None)
         nome = next(n for a, n, _ in apps.FAMILIA if a == app)
         if not ap:
-            raise ErroLista(f"O {nome} não está ligado ao CorrerIA. Ligue nele, em Mais › Configurações › Integrações › CorrerIA, ou desmarque a lista.")
+            raise ErroLista(f"O {nome} não está ligado ao CorrerIA. No {nome}, ligue em Mais › Configurações › Integrações › CorrerIA.")
 
         def usar(ferramenta, args):
             try:
                 return self.apps().usar(ap, ferramenta, args, None, "CorrerIA", maximo=None)
             except apps.ErroFerramenta as e:
-                raise ErroLista(f"O {nome} recusou: {str(e).rstrip('. ')}. Toque em Atualizar agora para tentar de novo.") from e
+                raise ErroLista(f"O {nome} recusou: {str(e).rstrip('. ')}.", passo=L.DE_NOVO) from e
             except apps.ErroApp as e:
                 raise ErroLista(f"O {nome} não respondeu agora.", depois=True) from e
         return usar
@@ -361,12 +367,13 @@ class Planilhas:
             nome = f"Casa — Resumo de {notebook.titulo_do_mes(*notebook.mes_passado(agora)).split(' — ')[1]}"
             return dict(self._documento(chave, f"resumo-{mes}", nome, documentos.md_html(nome, self.resumo(agora)), novo=self._item(chave).get("mes") != mes), mes=mes)
         nome, folhas = documentos.ler_bloco(self._usar("memoria"), chave[6:])
+        nome = documentos.sem_marcas(nome)
         with self.trava:  # o bloco mudou de nome no MemorIA: a tela mostra o de agora
             e = self.escolhas()
             if any(f"bloco:{b['id']}" == chave and b["nome"] != nome for b in e["blocos"]):
                 e["blocos"] = [dict(b, nome=nome) if f"bloco:{b['id']}" == chave else b for b in e["blocos"]]
                 self._guardar(e)
-        nome = L.sem_numeros(documentos.sem_marcas(nome)).strip()
+        nome = L.sem_numeros(nome).strip()
         return self._documento(chave, chave, f"Casa — {nome}", documentos.bloco_html(nome, folhas))
 
     # ---- no Google
@@ -412,7 +419,8 @@ class Planilhas:
         """Um documento, sempre o mesmo: o conteúdo inteiro é trocado, e só quando mudou ou a pessoa pediu."""
         corpo = html.encode("utf-8", "ignore")
         if len(corpo) > MAX_BYTES:
-            raise ErroLista("O texto é grande demais para um documento do Google. O documento fica como estava.")
+            raise ErroLista("O texto é grande demais para um documento do Google. O documento fica como estava.",
+                            passo=L.DIVIDIR if chave.startswith("bloco:") else L.DESMARCAR)
         sha, it = hashlib.sha256(corpo).hexdigest(), self._item(chave)
 
         def criar(marca):
@@ -490,8 +498,8 @@ class Planilhas:
         if not chaves:
             raise ValueError("Nenhuma lista foi escolhida. A pessoa escolhe em Mais › Configurações › Integrações › Conta do Google.")
         nomes = {k: _norm(self.nome(k, e)) for k in chaves}
-        # um bloco do MemorIA pode ter o nome de uma lista: vale a lista, que vem antes
-        achadas = [k for k in chaves if nomes[k] == n or k == qual][:1] or [k for k in chaves if n and n in nomes[k]]
+        # um bloco do MemorIA pode ter o nome de uma lista: vale a lista, que vem antes. A chave de dentro (compras), só sem nome igual
+        achadas = [k for k in chaves if nomes[k] == n][:1] or [k for k in chaves if k == qual] or [k for k in chaves if n and n in nomes[k]]
         if len(achadas) != 1:
             raise ValueError(f"{'Escolha uma só' if achadas else 'Não achei essa lista'}. As escolhidas: {', '.join(self.nome(k, e) for k in chaves)}.")
         chave = achadas[0]
@@ -503,7 +511,7 @@ class Planilhas:
         finally:
             self.vez.release()
         if erro:
-            raise ValueError(f"{self.nome(chave, e)}: {erro}{' ' + erro.link[1] if getattr(erro, 'link', None) else ''}")
+            raise ValueError(f"{self.nome(chave, e)}: {self._frase(chave, erro)}{' ' + erro.link[1] if getattr(erro, 'link', None) else ''}")
         it = self._item(chave)
         quantas = it.get("linhas")
         return f"{self.nome(chave, e)}: em dia{'' if quantas is None else f', com 1 linha' if quantas == 1 else f', com {quantas} linhas'}. {self.endereco(it)}"

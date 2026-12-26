@@ -2334,6 +2334,7 @@
         ${S.nbLista.length ? '' : '<p class="uso-nota">Nenhum notebook seu.</p>'}</div>` : '';
     if (!nb.id) {
       return `<div class="status">Conectado · escolha o notebook</div>${lista}
+        ${S.nbNegou ? `<div class="yt-saiba"><ol><li>Ative a ${ativarApi('notebook', 'API do Gemini Notebook')} no mesmo projeto.</li><li>Toque em <b>Ver meus notebooks</b>.</li></ol></div>` : ''}
         <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('refresh', 'ic-s')}Ver meus notebooks</button><button class="btn nova" data-a="nb-criar" data-v="Casa">${ic('plus', 'ic-s')}Criar notebook</button></div>`;
     }
     const sw = (k, icone, t, sub) => `<div class="linha-sw" id="nb-${k}"><div>${tituloLinha(icone, t)}<span>${sub}</span></div>
@@ -2415,7 +2416,7 @@
       <div class="linha-sw" id="google-resumo"><div>${tituloLinha('file-text', 'Resumo do mês')}<span>Um documento por mês, com o que aconteceu nos apps.</span></div>
         <button class="sw${g.resumo.on ? ' on' : ''}" data-a="google-escolher" data-v="resumo" role="switch" aria-checked="${!!g.resumo.on}" aria-label="Resumo do mês"></button></div>
       ${g.memoria || blocos.length ? `<div class="campo" id="google-blocos">${tituloLinha('notebook-text', 'Blocos do MemorIA')}
-        ${blocos.length ? `${grupo('Blocos do MemorIA', blocos.map(b => chip(marcados.has(b.id), 'bloco:' + b.id, 'notebook-text', b.nome)))}<span class="dica">Um documento para cada.</span>${FALTOU.google_blocos ? deNovo('google_blocos') : ''}` : FALTOU.google_blocos ? deNovo('google_blocos') : `<span class="dica">${S.gBlocos ? 'Nenhum bloco.' : 'Procurando os blocos…'}</span>`}</div>` : ''}
+        ${blocos.length ? `${grupo('Blocos do MemorIA', blocos.map(b => chip(marcados.has(b.id), 'bloco:' + b.id, 'notebook-text', b.nome)))}${FALTOU.google_blocos ? deNovo('google_blocos') : '<span class="dica">Um documento para cada.</span>'}` : FALTOU.google_blocos ? deNovo('google_blocos') : `<span class="dica">${S.gBlocos ? 'Nenhum bloco.' : 'Procurando os blocos…'}</span>`}</div>` : ''}
       ${todas.length ? `<div class="campo">${tituloLinha('refresh', 'Atualizar')}${escolhaTempo('google_cada')}</div>
       ${g.cada ? `<div class="campo">${rotulo('google-hora', 'clock', 'Horário')}<select id="google-hora" class="inp" data-google-hora aria-label="Horário das planilhas">${HORAS.map(h => `<option value="${h}"${h === g.hora ? ' selected' : ''}>${h}</option>`).join('')}</select><span class="dica">Próxima vez: ${dia}.</span></div>` : ''}
       <div class="campo">${tituloLinha('cloud', 'No seu Google Drive')}<ul class="zips" id="google-arquivos">${todas.map(linhaDoGoogle).join('')}</ul></div>` : ''}
@@ -3513,12 +3514,20 @@
     } else ['--lx', '--ly', '--lw', '--lh'].forEach(k => st.removeProperty(k));
     if (l && l.w > 0) {
       clearTimeout(esperaLugar);
-      // 1.169.0: a Conversa abriu no fim com o tamanho provisório; no do painel, menor, a última linha ficava atrás da caixa
-      const li = document.body.classList.contains('espera-lugar') && $('#ch-lista[data-rolagem="fim"]');
       document.body.classList.remove('espera-lugar');
-      if (li) li.scrollTop = li.scrollHeight;
     }
     ytMedir();
+  }
+  // 1.169.0: na Tela cheia, a lista da Conversa muda de altura sozinha (o lugar do painel chega depois, o YouTube divide o
+  // quadro, a folha encolhe): quem estava no fim continua no fim, com a última linha à vista; quem subiu para ler, onde estava
+  let olhoLista = null;
+  function segurarFim(l) {
+    let alto = l.clientHeight, noFim = true;
+    l.scrollTop = l.scrollHeight;
+    if (olhoLista) olhoLista.disconnect();
+    l.addEventListener('scroll', () => { if (l.clientHeight === alto) noFim = l.scrollHeight - alto - l.scrollTop < 8; }, { passive: true });
+    olhoLista = new ResizeObserver(() => { alto = l.clientHeight; if (noFim) l.scrollTop = l.scrollHeight; });
+    olhoLista.observe(l);
   }
   // 1.120.0: com a Conversa e o YouTube abertos, o YouTube fica em cima (o vídeo inteiro na largura) e a Conversa embaixo
   function ytMedir() {
@@ -4450,7 +4459,7 @@
       } else {
         window.scrollTo(0, document.body.scrollHeight);
         const l = cabPainel() && $('#ch-lista');  // 1.4.0: no lugar da folha, a lista rola dentro do quadro
-        if (l) l.scrollTop = l.scrollHeight;
+        if (l) segurarFim(l);
       }
     }
     contarAoPainel();
@@ -5431,7 +5440,8 @@
       await acao('notebook/esquecer', {}, 'Cliente apagado');
     } else if (a === 'nb-lista') {
       el.disabled = true;
-      try { S.nbLista = (await pedir('notebook/notebooks')).notebooks; } catch (err) { toast(err.message); }
+      try { S.nbLista = (await pedir('notebook/notebooks')).notebooks; S.nbNegou = false; }
+      catch (err) { S.nbNegou = /API do Gemini Notebook/.test(err.message); toast(err.message); }  // 1.169.0: os passos, com o link
       el.disabled = false;
       render();
     } else if (a === 'nb-escolher') {

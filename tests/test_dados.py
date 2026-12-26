@@ -12,7 +12,7 @@ from unittest import mock
 
 import urllib.request
 
-from tests.base import diz_quem_administra
+from tests.base import diz_quem_administra, pelo_painel
 from tests.test_rondas import Base, S
 
 D = S.copias
@@ -240,7 +240,7 @@ class TestPelaTela(Base):
         self.CAB = {"X-Remote-User-Id": "u-que-saiu"}
         self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 403)
         self.CAB = {}
-        with mock.patch.object(S, "DEV", False):
+        with pelo_painel(S):
             self.assertEqual(self.j("/api/dados/zerar", {"confirmar": True})[0], 403)
         # sem a resposta do Home Assistant, ninguém apaga na dúvida
         self.CAB = Base.CAB

@@ -8,7 +8,7 @@ import urllib.parse
 from unittest import mock
 
 from tests import test_oauth as TO, test_servidor as TS
-from tests.base import AppFalso, ServidorFalso, FERRAMENTAS_FALSAS, diz_quem_administra, pasta_temp
+from tests.base import AppFalso, ServidorFalso, FERRAMENTAS_FALSAS, diz_quem_administra, pasta_temp, pelo_painel
 from tests.test_mcp import rpc
 import apps as A
 import ferramentas as F
@@ -225,7 +225,7 @@ class PelaPorta(TS.Base):
         cli = S.AUT.registrar({"client_name": "ChatGPT", "redirect_uris": ["https://chatgpt.com/volta"], "token_endpoint_auth_method": "none"})
         S.AUT.pedir({"response_type": ["code"], "client_id": [cli["client_id"]], "code_challenge": [TO.pkce()[1]], "code_challenge_method": ["S256"]}, "https://x")
         self.assertEqual(self.post("/api/mcp/desconectar-todas", {}, "u-beto"), (403, {"erro": "Só quem administra o Home Assistant desconecta todas as IAs."}))
-        with mock.patch.object(S, "DEV", False):
+        with pelo_painel(S):
             self.assertEqual(self.post("/api/mcp/desconectar-todas", {}, "")[0], 403, "sem o login do Home Assistant")
         with mock.patch.object(S.haws, "comando", side_effect=OSError("fora do ar")):
             st, r = self.post("/api/mcp/desconectar-todas", {})

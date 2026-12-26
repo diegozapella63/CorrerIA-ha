@@ -109,7 +109,9 @@ HA_API = os.environ.get("CORRERIA_HA_API", "http://supervisor/core/api")
 HA_WS = os.environ.get("CORRERIA_HA_WS", "ws://supervisor/core/websocket")  # 1.50.0: a Energia (energy/get_prefs)
 SUPERVISOR = os.environ.get("CORRERIA_SUPERVISOR", "http://supervisor")  # 1.89.0: o endereço da tela de cada app (addons/<slug>/info)
 GRAPH = os.environ.get("CORRERIA_GRAPH", whatsapp.GRAPH)
-PERMITIDOS = {"172.30.32.2", "127.0.0.1", "::1"}  # o painel do Home Assistant (ingress)
+# 1.169.0: só o painel do Home Assistant (ingress). A própria máquina (127.0.0.1) saiu: o Chrome virtual roda nela, e um site aberto nele
+# mandava pedidos ao CorrerIA como se fosse o painel (até «destranque a porta» na Conversa)
+PERMITIDOS = {"172.30.32.2"}
 CONFIG_ARQ = os.path.join(DATA_DIR, "config.json")
 USO = uso.Uso(os.path.join(DATA_DIR, "uso_ia.json"))  # Uso da IA: as chamadas da IA do WhatsApp e da tela
 CANAL = threading.local()  # o canal da pergunta que está na IA agora (whatsapp ou conversa), para o Uso da IA
@@ -1636,7 +1638,7 @@ def erro_ha(e):
     if isinstance(e, urllib.error.HTTPError):  # o Home Assistant respondeu: quem falhou foi a IA dele
         try:
             msg = json.loads(e.read() or b"{}").get("message")
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, http.client.HTTPException, OSError):  # também a recusa que chega cortada
             msg = None
         msg = str(msg or f"O Home Assistant respondeu {e.code}.")
         return SEM_IA if _ias_cache["v"] == [] else apps.frase_da_ia(msg), msg
@@ -1691,7 +1693,7 @@ def _chamar_ia(instrucoes):
         except urllib.error.HTTPError as e:
             try:
                 msg = str(json.loads(e.read() or b"{}").get("message") or "")
-            except (ValueError, AttributeError):
+            except (ValueError, AttributeError, http.client.HTTPException, OSError):
                 msg = ""
             if uso.resultado(msg) == "cota":  # sem cota: não é da estrutura, e sem ela também não iria
                 raise falhou(apps.LIMITE, msg) from None
@@ -6651,8 +6653,8 @@ class Tela(BaseHTTPRequestHandler):
             log(self.address_string(), fmt % args)
 
     def permitido(self):
-        # 1.169.0: o Chrome virtual roda nesta máquina, e uma página aberta nele alcança o painel pelo 127.0.0.1. O navegador diz de onde
-        # partiu o pedido: o que vem da página de outro site não muda nada aqui
+        # 1.169.0: o navegador diz de onde partiu o pedido: o que vem da página de outro site não muda nada aqui, venha de onde vier (um nome em
+        # http não traz este cabeçalho: quem fecha a porta ao Chrome virtual é o PERMITIDOS)
         if self.command == "POST" and (self.headers.get("Sec-Fetch-Site") or "").strip().lower() in ("cross-site", "same-site"):
             self.descartar(self.tamanho())
             self.enviar(403, {"erro": "Use o CorrerIA pelo painel do Home Assistant."})
@@ -6660,6 +6662,8 @@ class Tela(BaseHTTPRequestHandler):
         if DEV or self.client_address[0].replace("::ffff:", "") in PERMITIDOS:
             notar_tela(self.headers)
             return True
+        if self.command == "POST":
+            self.descartar(self.tamanho())
         self.send_error(403, "Use o CorrerIA pelo painel do Home Assistant.")
         return False
 

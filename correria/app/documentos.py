@@ -7,7 +7,7 @@ padrão."""
 import re
 from html import escape
 
-from planilhas_ler import ErroLista, objeto, sem_numeros
+from planilhas_ler import DIVIDIR, ErroLista, objeto, sem_numeros
 
 MAX_LETRAS = 1_000_000  # um documento do Google vai até 1,02 milhão
 CORTADA = "(continua: leia com memoria_ler_folha)"  # o fim de uma folha que não coube na leitura do bloco
@@ -53,8 +53,8 @@ def linha_html(t):
 
 
 def sem_marcas(t):
-    """O texto de um título, sem as marcas."""
-    antes = None
+    """O texto de um título, sem as marcas nem a metade de um emoji, que o corte do MemorIA deixa no fim de um nome comprido."""
+    antes, t = None, t.encode("utf-8", "ignore").decode("utf-8")
     while antes != t:
         antes, t = t, _FORMATO.sub(lambda m: next(x for x in (m.group(1), m.group(2), m.group(4)) if x is not None), t)
     return _LINK.sub(lambda m: m.group(1) or m.group(3), t)
@@ -130,6 +130,6 @@ def ler_bloco(usar, bloco):
                 raise ErroLista("O bloco mudou no meio da leitura.", depois=True)
         letras += len(texto)
         if letras > MAX_LETRAS:
-            raise ErroLista("O bloco é grande demais para um documento do Google. O documento fica como estava.")
+            raise ErroLista("O bloco é grande demais para um documento do Google. O documento fica como estava.", passo=DIVIDIR)
         folhas.append((n, texto))
     return str(v.get("nome") or "Bloco"), folhas

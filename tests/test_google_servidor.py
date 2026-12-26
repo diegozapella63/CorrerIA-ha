@@ -76,6 +76,20 @@ class TestPelaTela(Base):
         self.assertEqual((g["conta"]["conectado"], g["conta"]["email"], g["listas"][0]["on"]), (False, "", True))  # as escolhas ficam
         self.assertEqual(self.j("/api/google/esquecer", {})[1]["google"]["conta"]["cliente"], "")
 
+    def test_o_nome_de_um_bloco_com_a_metade_de_um_emoji(self):
+        """O MemorIA corta um nome comprido, às vezes no meio de um emoji: os blocos aparecem e o documento sai."""
+        self.os_apps(S)
+        nome = "Festa da Ana \ud83c"
+        self.casa["memoria"]["resumo"] = {"blocos": [{"id": "b1", "nome": nome, "folhas": 1}]}
+        ler = self.casa["memoria"]["ler_bloco"]
+        self.casa["memoria"]["ler_bloco"] = lambda a: dict(ler(a), nome=nome)
+        self.entrar()
+        st, r = self.j("/api/google/blocos")
+        self.assertEqual((st, [b["nome"].strip() for b in r["blocos"]]), (200, ["Festa da Ana"]))
+        st, r = self.j("/api/google/escolher", {"chave": "bloco:b1", "on": True, "nome": "Festa"})  # o nome que ficou guardado muda para o de agora
+        self.assertEqual((st, r["google"]["blocos"][0]["nome"].strip(), r["google"]["blocos"][0]["erro"]), (200, "Festa da Ana", ""))
+        self.assertIsNotNone(self.g.achar("Casa — Festa da Ana"))
+
     def test_sair_da_conta_com_a_chave_desligada(self):
         self.entrar()
         self.j("/api/config", {"planilhas_on": False})

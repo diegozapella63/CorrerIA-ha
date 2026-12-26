@@ -248,11 +248,12 @@ class Listas(DaTela):
         self.cartao(antes=lambda pg: pg.route("**/api/google/blocos", blocos))
         # não veio a lista: os marcados seguem à vista (dá para desmarcar)
         self.assertEqual(self.marcados("Blocos do MemorIA"), ["Mercado"])
-        self.ve("#google-blocos", "O MemorIA não respondeu agora.", "Tentar de novo")  # e diz que faltam os outros
+        self.assertNotIn("Um documento para cada.", self.ve("#google-blocos", "O MemorIA não respondeu agora.", "Tentar de novo"))  # e diz que faltam os outros
         falha.append(False)
         self.pg.click("#google-blocos button:not(.chip)")
         self.pg.wait_for_selector('#google [data-v="bloco:b2"]')
         self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#google-blocos .chip')].map(b => b.innerText.trim())"), ["Receitas da Carla <3", "Mercado"], "o que saiu de lá fica no fim")
+        self.ve("#google-blocos", "Um documento para cada.")
         self.tocar_lista("bloco:b2")
         self.pg.wait_for_function("document.querySelectorAll('#google-arquivos li').length === 2")
         self.assertEqual(self.marcados("Blocos do MemorIA"), ["Receitas da Carla <3", "Mercado"])
@@ -491,6 +492,21 @@ class PedidoDeConexao(DaTela):
         self.pg.wait_for_function("() => { const l = document.querySelector('#ch-lista'); return l.scrollHeight - l.scrollTop - l.clientHeight < 2; }")
         r = self.pg.evaluate(self.ONDE)
         self.assertGreaterEqual(min(r["acima"], r["abaixo"]), 0, r)
+        # 1.169.0: o lugar encolhe com a Conversa aberta (as Anotações embaixo, o YouTube em cima): a lista segue no fim
+        lugar = "h => parent.postMessage({painel: 'lugar', x: 900, y: 70, w: 500, h}, location.origin)"
+        alta = "() => document.querySelector('#ch-lista').clientHeight"
+        antes, fr = self.pg.evaluate(alta), next(f for f in self.pg.frames if "hassio_ingress" in f.url)
+        fr.evaluate(lugar, 420)
+        self.pg.wait_for_function("a => { const l = document.querySelector('#ch-lista'); return l.clientHeight < a && l.scrollHeight - l.scrollTop - l.clientHeight < 2; }", arg=antes)
+        r = self.pg.evaluate(self.ONDE)
+        self.assertGreaterEqual(min(r["acima"], r["abaixo"]), 0, r)
+        # quem subiu para ler fica onde estava
+        self.pg.evaluate("() => new Promise(r => { const l = document.querySelector('#ch-lista'); l.addEventListener('scroll', () => requestAnimationFrame(r), { once: true }); l.scrollTop = 200; })")
+        antes = self.pg.evaluate(alta)
+        fr.evaluate(lugar, 600)
+        self.pg.wait_for_function("a => document.querySelector('#ch-lista').clientHeight > a", arg=antes)
+        self.pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        self.assertEqual(self.pg.evaluate("document.querySelector('#ch-lista').scrollTop"), 200)
 
     def test_sem_mensagens_segue_no_alto(self):
         self.conversa([], [PEDIDO])
@@ -522,6 +538,21 @@ class DeOutroSite(DaTela):
             self.pg.click("button")
         self.assertEqual((foi.value.status, S.ler_config()["planilhas_on"]), (403, False))
 
+    def test_nem_por_um_nome_que_aponta_para_a_maquina(self):
+        """O dono de um site aponta um nome dele para o 127.0.0.1. Em http, o navegador não diz de onde o pedido partiu: a porta fechada
+        à própria máquina é que segura."""
+        nav = self.pw.chromium.launch(args=["--host-resolver-rules=MAP painel.exemplo 127.0.0.1"])
+        self.addCleanup(nav.close)
+        pg, vieram = nav.new_page(), []
+        pg.route("http://site.exemplo/**", lambda r: r.fulfill(content_type="text/html", body=f"""<form method="post" enctype="text/plain" action="http://painel.exemplo:{self.url.rstrip('/').rsplit(':', 1)[1]}/api/config">
+            <input type="hidden" name='{{"planilhas_on": true, "x": "' value='"}}'><button>Ver a foto</button></form>"""))
+        pg.on("request", lambda r: vieram.append(r) if r.method == "POST" else None)
+        pg.goto("http://site.exemplo/")
+        with mock.patch.object(S, "DEV", False), pg.expect_navigation() as foi:
+            pg.click("button")
+        self.assertNotIn("sec-fetch-site", vieram[0].all_headers(), "o navegador não avisa: a tranca do cabeçalho não veria")
+        self.assertEqual((foi.value.status, S.ler_config()["planilhas_on"]), (403, False))
+
 
 class OsOutrosTextos(DaTela):
     def test_o_que_o_exportar_e_o_comecar_do_zero_dizem(self):
@@ -549,7 +580,24 @@ class OsOutrosTextos(DaTela):
         self.pg.wait_for_selector("#f-nb-end")
         passos = self.pg.evaluate("[...document.querySelectorAll('#notebook .yt-saiba li')].map(x => x.innerText.trim())")
         self.assertEqual([p.split(" ")[0] for p in passos], ["Ative", "Toque", "No"])
-        self.assertEqual(self.pg.locator('#notebook .yt-saiba a[href="https://console.cloud.google.com/flows/enableapi?apiid=notebook.googleapis.com"]').count(), 1)
+        ativar = '#notebook .yt-saiba a[href="https://console.cloud.google.com/flows/enableapi?apiid=notebook.googleapis.com"]'
+        self.assertEqual(self.pg.locator(ativar).count(), 1)
+        # 1.169.0: quem pulou o Ative entra na conta, e o Google nega a lista: os passos voltam, com o link, até ela vir
+        falha = [False, True]
+        def notebooks(route):
+            route.fulfill(status=502, json={"erro": "O Google negou: confira se a API do Gemini Notebook está ativada no projeto do Google Cloud."}) if falha.pop() else route.fulfill(json={"notebooks": [{"id": "n1", "nome": "Casa"}]})
+        self.pg.route("**/api/notebook/notebooks", notebooks)
+        self.trocar("**/api/estado", lambda e: e["notebook"].update(conectado=True, notebook={}), self.pg)
+        self.recarregar()
+        self.opcoes("apps")
+        self.ve("#notebook", "Conectado · escolha o notebook")
+        self.assertEqual(self.pg.locator(ativar).count(), 0)
+        self.pg.click('[data-a="nb-lista"]')
+        self.ve("#notebook .yt-saiba", "Ative a API do Gemini Notebook no mesmo projeto.", "Toque em Ver meus notebooks.")
+        self.assertEqual(self.pg.locator(ativar).count(), 1)
+        self.pg.click('[data-a="nb-lista"]')
+        self.ve("#nb-lista", "Casa")
+        self.assertEqual(self.pg.locator(ativar).count(), 0)
 
     def test_a_regua(self):
         """O cartão em cada estado com nomes de 60 letras, em 320, 390 e 1280 px, nos dois temas."""

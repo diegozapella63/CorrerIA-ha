@@ -31,6 +31,11 @@ BETO = "5521912340002"
 CASA_ADM = [{"id": "u-ana", "is_owner": True, "group_ids": ["system-admin"]}, {"id": "u-beto", "is_owner": False, "group_ids": ["system-users"]}]
 
 
+def pelo_painel(servidor):
+    """Como na casa, sem o modo de desenvolvimento: o pedido do teste, que sai do 127.0.0.1, conta como vindo do painel do Home Assistant."""
+    return mock.patch.multiple(servidor, DEV=False, PERMITIDOS={"127.0.0.1"})
+
+
 def diz_quem_administra(teste, servidor, usuarios=None):
     """O Home Assistant de mentira responde quem administra a casa (CASA_ADM) ou, com um erro em usuarios, não responde."""
     def comando(url, token, cmd, timeout=10):

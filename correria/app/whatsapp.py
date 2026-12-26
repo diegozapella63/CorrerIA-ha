@@ -168,7 +168,7 @@ class WhatsApp:
         except urllib.error.HTTPError as e:
             try:
                 erro = (json.loads(e.read() or b"{}").get("error") or {})
-            except ValueError:
+            except (ValueError, http.client.HTTPException, OSError):
                 erro = {}
             codigo = erro.get("code")
             if "appsecret_proof" in str(erro.get("message") or ""):
@@ -218,6 +218,8 @@ class WhatsApp:
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 dados = r.read(MAX_MIDIA + 1)
+                if r.length and len(dados) <= MAX_MIDIA:  # 1.169.0: com um limite, o read não reclama do arquivo que chegou pela metade
+                    raise http.client.IncompleteRead(dados, r.length)
         except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             raise ErroWhatsApp("A Meta não deu o arquivo. Mande de novo, por favor.", tecnico=f"Não consegui baixar o arquivo da Meta ({getattr(e, 'reason', e)}).") from None
         if len(dados) > MAX_MIDIA:

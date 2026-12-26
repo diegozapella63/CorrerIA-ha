@@ -277,7 +277,7 @@ class Notebook:
         except urllib.error.HTTPError as e:
             try:
                 err = json.loads(e.read() or b"{}").get("error")
-            except ValueError:
+            except (ValueError, http.client.HTTPException, OSError):
                 err = ""
             finally:
                 e.close()
@@ -314,7 +314,7 @@ class Notebook:
             except urllib.error.HTTPError as e:
                 try:
                     err = (json.loads(e.read() or b"{}").get("error") or {})
-                except ValueError:
+                except (ValueError, http.client.HTTPException, OSError):
                     err = {}
                 finally:
                     e.close()
@@ -427,10 +427,11 @@ class Notebook:
     def mandar(self, titulo, conteudo, tipo="text/markdown", origem="correria"):
         """Manda uma fonte: o texto (Markdown) ou o arquivo (bytes). Devolve {estado: enviado|repetido, fonte_id, em};
         ErroNotebook com a frase quando não dá."""
-        titulo = " ".join(str(titulo or "").split())[:200] or "Sem título"
+        from planilhas_ler import sem_numeros  # aqui dentro: o planilhas_ler importa os meses daqui
+        titulo = " ".join(sem_numeros(titulo).split())[:200] or "Sem título"
         texto = isinstance(conteudo, str)
         if texto:
-            conteudo = sem_sensivel(conteudo).strip()
+            conteudo = sem_numeros(sem_sensivel(conteudo)).strip()  # 1.169.0: o telefone sem o DDD e a metade de um emoji também saem
             if not conteudo:
                 raise ErroNotebook("Nada para mandar.")
             bruto = conteudo.encode("utf-8")

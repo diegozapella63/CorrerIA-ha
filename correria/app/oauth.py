@@ -137,7 +137,7 @@ def buscar_cimd(url):
     try:
         with urllib.request.build_opener(_SemRedirecionar, _NosIPs(ips)).open(pedido, timeout=5) as r:
             corpo = r.read(CIMD_MAX + 1)
-    except (OSError, ValueError):
+    except (http.client.HTTPException, OSError, ValueError):
         raise ErroOAuth("invalid_client", "Não consegui ler o documento do cliente.") from None
     if len(corpo) > CIMD_MAX:
         raise ErroOAuth("invalid_client", "O documento do cliente é grande demais.")

@@ -31,29 +31,46 @@ NAO_ENTENDI = "O app respondeu de um jeito que não entendi."
 
 
 class ErroLista(ValueError):
-    """A lista não deu para ler inteira, com a frase para a pessoa. depois: vale tentar de novo sozinho."""
+    """A lista não deu para ler inteira, com a frase para a pessoa. depois: vale tentar de novo sozinho. passo: o que fazer, que
+    aparece na linha da lista ({isto}: a lista, o bloco ou o Resumo do mês)."""
 
-    def __init__(self, texto, depois=False):
+    def __init__(self, texto, depois=False, passo=""):
         super().__init__(texto)
-        self.depois = depois
+        self.depois, self.passo = depois, passo
+
+
+DESMARCAR = "Para tirar este aviso, desmarque {isto}."
+SEM_LISTA = "Se a lista não existe mais, oculte no ResolvIA, em Mais › Listas."
+SEM_CALENDARIO = "Se o calendário não existe mais, oculte no CronologIA, em Mais › Calendários."
+DE_NOVO = "Toque em Atualizar agora para tentar de novo. Se continuar, desmarque {isto}."
+DIVIDIR = "Divida o bloco em dois no MemorIA ou desmarque {isto}."
 
 
 # ---------------------------------------------------------------- o que não sai de casa
-_NOVE = r"(?:9[\s.-]?)?"  # o 9 do celular, colado ou separado: «(11) 9 8888-7777»
-_ANOS = r"(?!9[\s.-](?:19|20)\d\d[\s.-](?:19|20)\d\d)"  # «Lote 9 2025-2026» são anos
-_FONE = r"(?:(?:\+?55[\s.-]?)?(?:\(\d{2}\)|\d{2})[\s.-]?)?" + _NOVE + r"\d{4}[\s.-]?\d{4}"
+# os grupos de um telefone se separam por um espaço, um ponto ou um traço (também o comprido, que o celular põe sozinho), até três
+# deles juntos: «98888 - 7777». O ponto, a vírgula ou a barra da própria frase não seguram: «no 11 98888-7777.», «3333-4444/98888-7777»
+_TRACO = "[\u2010-\u2013-]"
+_SEP = r"(?:[^\S\n]|\.|" + _TRACO + ")"
+_S0, _S1 = _SEP + "{0,3}", _SEP + "{1,3}"
+_INI = r"(?:(?<![\d/])(?<!\d[.,-])|(?<=•/))"  # o meio de um número, de um código ou de um endereço da internet fica
+_FIM = r"(?!\d|[.,-]\d)"
+_NOVE = "(?:9" + _S0 + ")?"  # o 9 do celular, colado ou separado: «(11) 9 8888-7777»
+_ANOS = "(?!9" + _SEP + r"(?:19|20)\d\d" + _SEP + r"(?:19|20)\d\d)"  # «Lote 9 2025-2026» são anos
+_FONE = r"(?:(?:\+?55" + _S0 + r")?(?:\(0?\d{2}\)|0?\d{2})" + _S0 + ")?" + _NOVE + r"\d{4}" + _S0 + r"\d{4}"
 SEM_NUMERO = "•••"
 _NUMEROS = (
-    # com o +55; com o DDD entre parênteses; um celular (9 na frente) com o DDD ou com o traço; um fixo com o traço
-    re.compile(r"(?<!\d)\+?55[\s.-]?\(?\d{2}\)?[\s.-]?" + _NOVE + r"\d{4}[\s.-]?\d{4}(?!\d)"),
-    re.compile(r"\(\d{2}\)[\s.-]?" + _NOVE + r"\d{4}[\s.-]?\d{4}(?!\d)"),
-    re.compile(r"(?<![\d.,/-])\d{2}[\s.-]?" + _ANOS + r"9[\s.-]?\d{4}[\s.-]?\d{4}(?![\d.,/-])"),
-    re.compile(r"(?<![\d.,/-])" + _ANOS + r"9[\s.-]?\d{4}[\s.-]\d{4}(?![\d.,/-])"),
-    re.compile(r"(?<![\d.,/-])(?!(?:19|20)\d\d-(?:19|20)\d\d)[2-5]\d{3}-\d{4}(?![\d.,/-])"),  # 2024-2025 são anos
+    # com o +55; com o DDD entre parênteses; um celular (9 na frente) com o DDD
+    re.compile(r"(?<!\d)\+?55" + _S0 + r"\(?0?\d{2}\)?" + _S0 + _NOVE + r"\d{4}" + _S0 + r"\d{4}(?!\d)"),
+    re.compile(r"\(0?\d{2}\)" + _S0 + _NOVE + r"\d{4}" + _S0 + r"\d{4}(?!\d)"),
+    re.compile(_INI + r"0?\d{2}" + _S0 + _ANOS + "9" + _S0 + r"\d{4}" + _S0 + r"\d{4}" + _FIM),
+    # um celular sem o DDD, com o 9 colado ou solto. Uma medida como «9 1200 3000» sai junto: na dúvida, some
+    re.compile(_INI + r"(?:9\d{4}" + _S1 + "|" + _ANOS + "9" + _S1 + r"\d{4}" + _S0 + r")\d{4}" + _FIM),
+    # um fixo com o traço (2024-2025 são anos, e «4321-5678/2026» é o número de um papel)
+    re.compile("(?<!-)" + _INI + r"(?!(?:19|20)\d\d" + _TRACO + r"(?:19|20)\d\d)[2-5]\d{3}" + _TRACO + r"\d{4}" + _FIM + r"(?!/(?:19|20)\d\d(?!\d))"),
 )
 # depois da palavra: o telefone sem DDD e o número de série (que tem ao menos um algarismo)
 _FONE_ROTULO = re.compile(r"(\b(?:telefone|tel|fone|celular|cel|whats(?:app)?|zap)\b[^\d\n]{0,12}?)(" + _FONE + r")(?!\d)", re.I)
-_SERIE_ROTULO = re.compile(r"((?:\bimei\b|n[uú]mero de s[eé]rie|\bn[ºo°]?\.? de s[eé]rie|\bserial(?: number)?\b|\b(?:s/n|n/s|sn)\b)[\s:#ºo°.-]{0,4})((?=[\w/-]*\d)[\w/-]{4,40})", re.I)
+_SERIE_ROTULO = re.compile(r"((?:\bimei\b|n[uú]mero de s[eé]rie|\bn[ºo°]?\.? de s[eé]rie|\bserial(?: number)?\b|\b(?:s/n|n/s|sn)\b(?![\s.-]{0,4}\d{5}-\d{3}(?![\w-])))[\s:#ºo°.-]{0,4})((?=[\w/-]*\d)[\w/-]{4,40})", re.I)  # «Rua do Sol, SN - 89200-000»: o CEP fica
 _QUINZE = re.compile(r"(?<!\d)\d{2}[\s-]?\d{6}[\s-]?\d{6}[\s-]?\d(?!\d)")
 
 
@@ -70,7 +87,7 @@ def sem_numeros(texto):
     t = _QUINZE.sub(lambda m: SEM_NUMERO if _imei(m.group()) else m.group(), t)
     t = _SERIE_ROTULO.sub(lambda m: m.group(1) + SEM_NUMERO, t)
     t = _FONE_ROTULO.sub(lambda m: m.group(1) + SEM_NUMERO, t)
-    for r in _NUMEROS:
+    for r in _NUMEROS * 2:  # de novo: o segundo de «3333-4444/98888-7777»
         t = r.sub(SEM_NUMERO, t)
     return t
 
@@ -151,7 +168,7 @@ def _cortou(v, achou="encontrados"):
 
 
 def _muitas(o_que):
-    return ErroLista(f"{o_que} passou do que dá para ler de uma vez. A planilha fica como estava.")
+    return ErroLista(f"{o_que} passou do que dá para ler de uma vez. A planilha fica como estava.", passo=DESMARCAR)
 
 
 # ---------------------------------------------------------------- GerencIA
@@ -294,25 +311,42 @@ TAREFAS = (("Tarefa", TEXTO, 300), ("Lista", TEXTO, 150), ("Prazo", DATA, 95), (
            ("Equipamentos", TEXTO, 180), ("Pontos", NUMERO, 70), ("Notas", TEXTO, 300))
 
 
+def _das_tarefas(usar, **a):
+    """A resposta do tarefas do ResolvIA; com uma lista que não respondeu (o 2.185.4 diz qual), a planilha fica como estava."""
+    v = _json(usar, "tarefas", {**a, "limite": TAREFAS_LIMITE}, "tarefas")
+    if v.get("listas_sem_resposta"):
+        raise _sem_lista(v["listas_sem_resposta"])
+    return v
+
+
+def _sem_lista(nomes):
+    nome = nomes[0] if isinstance(nomes, list) else nomes
+    return ErroLista(f"O ResolvIA não conseguiu ler a lista {_txt(nome)}. A planilha fica como estava.", depois=True, passo=SEM_LISTA)
+
+
+def _sem_calendario(nome):
+    return ErroLista(f"O calendário {_txt(nome)} não respondeu. A planilha fica como estava.", depois=True, passo=SEM_CALENDARIO)
+
+
 def tarefas(usar, hoje):
     """As tarefas por fazer das listas à vista; se vier cortado, por lista e, na lista grande, com e sem prazo."""
     r = _json(usar, "resumo", {}, "listas")
     if not r["listas"]:  # o Home Assistant abrindo: sem isto, a planilha cheia ficava vazia
         raise ErroLista("O ResolvIA ainda não leu as listas. A planilha fica como estava.", depois=True)
-    fora = [_txt(x.get("nome")) for x in r["listas"] if x.get("indisponivel") and not x.get("oculta")]
+    fora = [x.get("nome") for x in r["listas"] if x.get("indisponivel") and not x.get("oculta")]
     if fora:
-        raise ErroLista(f"O ResolvIA não conseguiu ler a lista {fora[0]}. A planilha fica como estava.", depois=True)
-    v = _json(usar, "tarefas", {"limite": TAREFAS_LIMITE}, "tarefas")
+        raise _sem_lista(fora)
+    v = _das_tarefas(usar)
     ls = v["tarefas"]
     if _cortou(v, "encontradas"):
         ls = []
         for x in (x for x in r["listas"] if not x.get("oculta")):
-            p = _json(usar, "tarefas", {"lista": x.get("id"), "limite": TAREFAS_LIMITE}, "tarefas")
+            p = _das_tarefas(usar, lista=x.get("id"))
             if not _cortou(p, "encontradas"):
                 ls += p["tarefas"]
                 continue
             for quando in ("com_prazo", "sem_prazo"):
-                q = _json(usar, "tarefas", {"lista": x.get("id"), "quando": quando, "limite": TAREFAS_LIMITE}, "tarefas")
+                q = _das_tarefas(usar, lista=x.get("id"), quando=quando)
                 if _cortou(q, "encontradas"):
                     raise _muitas(f"A lista {_txt(x.get('nome'))}")
                 ls += q["tarefas"]
@@ -334,7 +368,7 @@ def _eventos(usar, de, ate):
     fora = v.get("calendarios_sem_resposta")
     if fora:
         nome = fora[0] if isinstance(fora, list) else fora
-        raise ErroLista(f"O calendário {_txt(nome.get('nome') if isinstance(nome, dict) else nome)} não respondeu. A planilha fica como estava.", depois=True)
+        raise _sem_calendario(nome.get("nome") if isinstance(nome, dict) else nome)
     if not _cortou(v):
         return v["eventos"]
     if de == ate:
@@ -355,7 +389,7 @@ def agenda(usar, hoje):
         raise ErroLista("O CronologIA ainda não leu os calendários. A planilha fica como estava.", depois=True)
     mudo = next((c for c in cals if c.get("fora_do_ar") and not c.get("oculto")), None)
     if mudo:
-        raise ErroLista(f"O calendário {_txt(mudo.get('nome'))} não respondeu. A planilha fica como estava.", depois=True)
+        raise _sem_calendario(mudo.get("nome"))
     ls = {(x.get("id"), x.get("data"), x.get("inicio")): x for x in _eventos(usar, hoje, hoje + timedelta(days=AGENDA_DIAS)) if x.get("modelo") not in FORA_DA_AGENDA}
     ls = sorted(ls.values(), key=lambda x: (str(x.get("data") or ""), str(x.get("inicio") or ""), str(x.get("titulo") or "")))
     return [Aba(1, "Próximos 30 dias", AGENDA, [

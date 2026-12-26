@@ -182,6 +182,13 @@ class TestMandar(Base):
         with self.assertRaises(N.ErroNotebook):
             self.nb.mandar("Vazio", "   ")
 
+    def test_so_o_numero_sai_do_texto(self):
+        """1.169.0: o telefone sem o DDD entre parênteses e a metade de um emoji, que o corte de um app deixa no fim de um título."""
+        self.conectar()
+        self.assertEqual(self.nb.mandar("Ana 98888-7777", "- Dentista 11 98888-7777.\n- Encanador 3333-4444, às 9 h\n- Festa da Ana \ud83c")["estado"], "enviado")
+        f = self.g.fontes["s1"]
+        self.assertEqual((f["nome"], f["conteudo"]), ("Ana •••", "- Dentista •••.\n- Encanador •••, às 9 h\n- Festa da Ana"))
+
     def test_mandar_arquivo_pelo_upload(self):
         self.conectar()
         pdf = b"%PDF-1.4 inventado"
@@ -479,7 +486,7 @@ class TestNoServidor(RBase):
     def test_o_resumo_do_mes(self):
         self.ligar("gerencia", "GerencIA", [ferr("indicadores"), ferr("agora")],
                    {"indicadores": {"renda_comprometida": {"valor": 41, "sinal": "ruim"}, "contato": "Telefone: (11) 98888-7777"}, "agora": {"linhas": []}})
-        self.ligar("odisseia", "OdisseIA", [ferr("agora")], {"agora": {"linhas": [{"nome": "Série de Exemplo", "valor": "ep. 3"}]}})
+        self.ligar("odisseia", "OdisseIA", [ferr("agora")], {"agora": {"linhas": [{"nome": "Série de Exemplo", "valor": "ep. 3"}, {"nome": "Festa da Ana \ud83c", "valor": "11 98888-7777."}]}})
         self.ligar("memoria", "MemorIA", [ferr("buscar")], {"buscar": "nada"})
         S.APPS.lista(forcar=True)
         rid = next(iter(rondas.RONDAS))

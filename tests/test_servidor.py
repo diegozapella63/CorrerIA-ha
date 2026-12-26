@@ -22,7 +22,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, certificado, diz_quem_administra, pasta_temp, ANA, ANA_WA, BETO, apagar_pasta, remover
+from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, certificado, diz_quem_administra, pasta_temp, ANA, ANA_WA, BETO, apagar_pasta, pelo_painel, remover
 S = importar_servidor()
 import apps  # noqa: E402
 import whatsapp as W  # noqa: E402
@@ -2485,11 +2485,15 @@ class TestTela(Base):
         c.close()
 
     def test_so_pelo_painel(self):
+        self.assertEqual(S.PERMITIDOS, {"172.30.32.2"}, "só o endereço do painel do Home Assistant")
+        with pelo_painel(S):
+            self.assertEqual(pedir(self.url + "/api/estado")[0], 200)
+        # 1.169.0: a própria máquina não entra. O Chrome virtual roda nela, e um site aberto nele mandava pedidos como se fosse o painel
+        antes = S.ler_config()
         with mock.patch.object(S, "DEV", False):
-            self.assertEqual(pedir(self.url + "/api/estado")[0], 200, "127.0.0.1 é permitido")
-            with mock.patch.object(S, "PERMITIDOS", set()):
-                self.assertEqual(pedir(self.url + "/api/estado")[0], 403)
-                self.assertEqual(pedir(self.url + "/api/config", "POST", {})[0], 403)
+            for m, rota, corpo in (("GET", "/", None), ("GET", "/api/estado", None), ("POST", "/api/config", {"planilhas_on": True}), ("POST", "/api/conversa", {"texto": "destranca a porta da frente"})):
+                self.assertEqual(pedir(self.url + rota, m, corpo)[0], 403, rota)
+        self.assertEqual(S.ler_config(), antes)
 
 
 # ---------------------------------------------------------------------------------------------------------------

@@ -224,6 +224,8 @@ def gemini_pedir(chave, metodo, caminho, corpo=None, timeout=60):
     except urllib.error.HTTPError as e:
         try:
             bruto = e.read()
+        except (http.client.HTTPException, OSError):  # a recusa que chega cortada: vale o código dela
+            bruto = b""
         finally:
             e.close()
         raise erro_google(e.code, bruto) from None
@@ -553,8 +555,11 @@ def claude_pedir(chave, metodo, caminho, corpo=None, beta=None, timeout=120, ten
                 v = json.loads(r.read() or b"{}")
                 return v if isinstance(v, dict) else {}
         except urllib.error.HTTPError as e:
+            bruto, depois = b"", e.headers.get("retry-after") if e.headers else None
             try:
-                bruto, depois = e.read(), e.headers.get("retry-after") if e.headers else None
+                bruto = e.read()
+            except (http.client.HTTPException, OSError):
+                pass
             finally:
                 e.close()
             err = _ler_erro(bruto)

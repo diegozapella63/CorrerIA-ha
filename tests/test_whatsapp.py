@@ -3,8 +3,10 @@ Brasil (com e sem o 9) e o cliente da Graph API (contra uma Meta de mentira)."""
 import hashlib
 import hmac
 import json
+import threading
 import unittest
 import unittest.mock
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from tests.base import MetaFalsa, ServidorFalso, porta_livre, ANA, ANA_WA
 import whatsapp as W
@@ -194,6 +196,24 @@ class TestCliente(unittest.TestCase):
             self.meta.rotas["/MIDIA5"] = (200, {"url": self.meta.url + "/arquivo/MIDIA1"})
             with self.assertRaisesRegex(W.ErroWhatsApp, "passa de 20 MB"):
                 self.wa.midia("MIDIA5")
+
+    def test_o_arquivo_que_chega_pela_metade(self):
+        """1.169.0: a internet cai no meio do arquivo: a foto cortada não é guardada como se fosse a inteira."""
+        class Metade(BaseHTTPRequestHandler):
+            log_message = lambda *a: None
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "200002")
+                self.end_headers()
+                self.wfile.write(b"x" * 70_000)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Metade)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.meta.rotas["/MIDIA6"] = (200, {"url": f"http://127.0.0.1:{srv.server_address[1]}/x", "mime_type": "image/jpeg"})
+        with self.assertRaisesRegex(W.ErroWhatsApp, "^A Meta não deu o arquivo. Mande de novo, por favor.$"):
+            self.wa.midia("MIDIA6")
 
     def test_sem_configurar_e_sem_rede(self):
         with self.assertRaisesRegex(W.ErroWhatsApp, "Falta configurar"):

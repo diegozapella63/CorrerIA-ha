@@ -19,6 +19,8 @@ O Home Assistant instala direto do GitHub (`repository.yaml` + `correria/config.
 
 No `config.yaml`, `url` aponta para o repositório e o `panel_admin` fica no padrão do Home Assistant (o painel só para administradores): aqui ficam o token da Meta, a chave secreta, os números das pessoas e a aprovação das IAs conectadas.
 
+A porta do painel (8099) só atende o Home Assistant (`PERMITIDOS`, o endereço do ingress), nunca a própria máquina: o Chrome virtual roda nela, e um site aberto ali mandaria pedidos como se fosse o painel (1.169.0). Nada daqui pode chamar o 8099 por dentro; nos testes, sem o `DEV`, use o `pelo_painel(S)` do `tests/base.py`.
+
 ## Estrutura
 
 ```

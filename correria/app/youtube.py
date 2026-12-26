@@ -115,7 +115,7 @@ def _motivo(e):
     corpo = {}
     try:
         corpo = json.loads(e.read(64 * 1024) or b"{}")
-    except (ValueError, OSError):
+    except (ValueError, http.client.HTTPException, OSError):
         pass
     erros = ((corpo.get("error") or {}).get("errors") or [{}]) if isinstance(corpo, dict) else [{}]
     razao = str((erros[0] or {}).get("reason") or "")

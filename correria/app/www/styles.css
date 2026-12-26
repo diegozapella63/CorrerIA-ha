@@ -1904,6 +1904,7 @@ body.cheia.cab-painel.espera-lugar #yt { visibility: hidden; }
 .yt-saiba ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .yt-saiba ol + p { margin-top: 10px; }  /* 1.169.0: a frase depois dos passos não encosta neles */
 .yt-saiba > p:last-child { margin-bottom: 0; }
+#google-blocos .chips-tempo + .lead { margin-top: 10px; }  /* 1.169.0: o erro no lugar da dica, com o vão dela */
 .yt-saiba + .campo { margin-top: 18px; }  /* 1.169.0: o campo depois dos passos, e os botões de baixo, não encostam no de cima */
 /* 1.130.0: o Como criar outra chave (a dobra das Últimas chamadas, com os passos dentro) */
 .yt-como { margin-top: 6px; }

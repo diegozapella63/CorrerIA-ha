@@ -322,7 +322,7 @@ class Apps:
             except urllib.error.HTTPError as e:
                 try:
                     msg = json.loads(e.read() or b"{}").get("erro")
-                except (ValueError, AttributeError):
+                except (ValueError, AttributeError, http.client.HTTPException, OSError):
                     msg = None
                 if e.code == 401:
                     self._quando = 0  # a chave mudou: lê os arquivos de novo na próxima

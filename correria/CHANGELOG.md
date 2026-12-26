@@ -9,7 +9,8 @@
   viram documentos do Google.
 - **Quando atualizar**: todo dia, toda semana, só quando você pedir ou a cada quantos dias quiser. O **Atualizar agora** faz
   na hora, e a Conversa também: «atualiza a planilha de tarefas».
-- **Gemini Notebook**: os passos para ligar ficaram mais curtos, pelo **Modo pessoal** do Google.
+- **Gemini Notebook**: os passos para ligar ficaram mais curtos, pelo **Modo pessoal** do Google. Um telefone escrito no meio
+  de uma frase também fica de fora do que vai para o notebook.
 - **IA que quer se conectar**: numa conversa longa, o pedido agora aparece embaixo da última mensagem. Antes ficava no alto,
   fora da vista.
 - **Quem aprova uma IA**: deixar uma IA se conectar, ou trocar **Só ver** por **Ver e mudar**, agora é só de quem administra o
@@ -23,6 +24,8 @@
   Intel e AMD, esta baixa uns 220 MB a mais.
 - **Chrome virtual e o painel**: um site aberto no Chrome virtual não consegue mais mandar pedidos ao CorrerIA.
 - **Google, Claude, WhatsApp e YouTube**: quando a internet cai no meio de uma resposta, a tela diz quem não respondeu.
+- **WhatsApp**: uma foto, um PDF ou um áudio que chega pela metade não é mais guardado como se estivesse inteiro. O CorrerIA
+  pede para mandar de novo.
 
 ## 1.168.0
 
