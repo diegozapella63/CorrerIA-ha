@@ -1553,7 +1553,10 @@ class TestComFerramentas(Base):
         self.mandar("lança feira")
         self.assertEqual(self.mandar("sim")[0][1], "- Não deu: Lançar Feira. Categoria não encontrada: Feiras.")
         for cru, limpo in (("Item 1: Categoria não encontrada: Consumíveis. As categorias dos consumíveis: Limpeza (c-limpeza), Outros (c-outros).", "Item 1: Categoria não encontrada: Consumíveis."),
-                           ("Não achei a tarefa (todo.casa:u9) nessa lista.\nVeja as tarefas.", "Não achei a tarefa nessa lista."), ("", "o app não aceitou."), ("Curto", "Curto")):
+                           ("Não achei a tarefa (todo.casa:u9) nessa lista.\nVeja as tarefas.", "Não achei a tarefa nessa lista."), ("", "o app não aceitou."), ("Curto", "Curto"),
+                           # 1.170.1: o app que não respondeu, com o que fazer (o segundo perdia a frase que evita fazer duas vezes)
+                           ("O GerencIA não respondeu agora.", "O GerencIA não respondeu agora. Espere um pouco e tente de novo."),
+                           *[("O GerencIA não respondeu a tempo. Confira no app se foi feito antes de pedir de novo.",) * 2]):
             self.assertEqual(S.erro_para_gente(cru), limpo)
 
     def test_ia_fora_do_ar(self):
@@ -2344,11 +2347,11 @@ class TestTela(Base):
         S.registrar("erro", "GerencIA", "Não deu", canal="tela")
         with S.TRAVA:  # uma linha de antes da 0.15.0, sem canal: pelo tipo
             cv = S.ler_conversas()
-            cv["registro"].insert(0, {"em": S.agora_iso(), "tipo": "mcp", "quem": "Gemini · Beto", "texto": "Feito", "app": "ResolvIA"})
+            cv["registro"].insert(0, {"em": S.agora_iso(), "tipo": "mcp", "quem": "Gemini · Beto", "texto": "Feito. id: todo.casa:a1", "app": "ResolvIA"})
             S._gravar_conversas(cv)
         e = S.estado()
         self.assertEqual([r["texto"] for r in e["registro"]], ["oi"], "a aba WhatsApp só com o WhatsApp")
-        self.assertEqual([r["texto"] for r in e["registro_mcp"]], ["Feito", "Lançado: Feira"], "a aba MCP com o que as IAs mudaram")
+        self.assertEqual([r["texto"] for r in e["registro_mcp"]], ["Feito.", "Lançado: Feira"], "a aba MCP com o que as IAs mudaram; 1.170.1: sem o id, também na linha gravada antes")
         st, e = self.json("/api/registro/limpar", {"canal": "mcp"})
         self.assertEqual((e["registro_mcp"], [r["texto"] for r in e["registro"]]), ([], ["oi"]), "Limpar na aba MCP só apaga as mudanças")
         st, e = self.json("/api/registro/limpar", {})

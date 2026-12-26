@@ -2262,7 +2262,7 @@ def erro_para_gente(texto):
     t = " ".join(str(texto or "").split())
     t = re.sub(r"\s*\((?:[a-z]+[-_.:])+[a-z0-9_.:|-]*\)", "", t)  # (c-limpeza), (todo.lista:abc)
     m = re.match(r"(.{12,}?[.!?])(?:\s|$)", t)
-    t = (m.group(1) if m else t)[:220].strip()
+    t = ia.o_que_fazer((m.group(1) if m else t)[:220].strip())
     return t or "o app não aceitou."
 
 
@@ -2345,7 +2345,7 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
             continue
         f = FERR.achar(str(a.get("ferramenta") or ""), lista)
         if not f:
-            mudo, resumo = FERR.mudo(str(a.get("ferramenta") or "")), a.get("resumo") or a.get("ferramenta")
+            mudo, resumo = ia.o_que_fazer(FERR.mudo(str(a.get("ferramenta") or "")) or ""), a.get("resumo") or a.get("ferramenta")
             linhas.append(f"- Não deu: {str(resumo).rstrip('. ')}. {mudo}" if mudo else f"- Não deu: {resumo} (o app não está mais ligado).")
             continue
         recusa = []
@@ -3890,7 +3890,7 @@ def estado(chave=None):
         "fala_tela": FALA.status("wav", c["fala"]),
         "fala_escolha": c["fala"],
         "registro": [r for r in reg if canal_de(r) == "whatsapp"][:30],
-        "registro_mcp": [r for r in reg if canal_de(r) == "mcp"][:30],
+        "registro_mcp": [dict(r, texto=ia.sem_ids(r.get("texto"))) for r in reg if canal_de(r) == "mcp"][:30],  # 1.170.1: também nas gravadas antes
         "dados": dados_aviso(),  # 1.158.0: um arquivo dos dados que estragou
         "backup_auto": c["backup_auto"],  # 1.166.0
         "avisos": {"parado": c["avisa_parado"], "modelo": c["modelo_aviso"], "para": c["modelo_para"]},  # 1.167.0
@@ -5650,7 +5650,7 @@ def nfce_enviar(corpo, pessoa=None):
     c = corpo or {}
     f = FERR.achar("inventario_cadastrar_itens")
     if not f:
-        raise ValueError(FERR.mudo("inventario_cadastrar_itens") or "Ligue o InventarIA nas integrações para enviar os itens do cupom.")
+        raise ValueError(ia.o_que_fazer(FERR.mudo("inventario_cadastrar_itens") or "") or "Ligue o InventarIA nas integrações para enviar os itens do cupom.")
     itens_in = c.get("itens")
     if not isinstance(itens_in, list) or not itens_in:
         raise ValueError("Escolha pelo menos um item para adicionar.")

@@ -291,6 +291,11 @@ class TestQuadrosProntos(unittest.TestCase):
             return {app: dict(S.limpar_agora(v), nome={"cronologia": "CronologIA", "resolvia": "ResolvIA", "inventario": "InventarIA"}[app])}
         self.assertEqual(Q.linhas_modelo("manutencoes", [], {}, antes("cronologia", "hoje", 25)), [Q._nada("São muitos itens: veja no CronologIA")])
         self.assertEqual(Q.linhas_modelo("manutencoes", [], {}, antes("cronologia", "hoje", 8)), [Q._nada("Nenhuma manutenção para agora")], "vieram todas")
+        # e com alguma entre as 8, diz que pode haver outra
+        limpar = {"texto": "Limpar o ar-condicionado", "tom": "hoje", "tipo": "manutencao"}
+        self.assertEqual([l["nome"] for l in Q.linhas_modelo("manutencoes", [], {}, antes("cronologia", "hoje", 13, depois=[limpar]))],
+                         ["Limpar o ar-condicionado", "Pode haver mais: veja no CronologIA"])
+        self.assertEqual([l["nome"] for l in Q.linhas_modelo("manutencoes", [], {}, antes("cronologia", "hoje", 9, depois=[limpar]))], ["Limpar o ar-condicionado"])
         # as atrasadas vêm na frente: sem nenhuma entre as 8, não há nenhuma
         self.assertEqual(Q.linhas_modelo("atrasadas", [], {}, antes("resolvia", "hoje", 13)), [Q._nada("Nenhuma atrasada")])
         self.assertEqual(Q._atencao(antes("cronologia", "hoje", 25)), [Q._nada("Tudo em dia agora")])

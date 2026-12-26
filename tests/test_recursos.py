@@ -231,8 +231,8 @@ class TestNoServidor(Base):
             a = self.ligar(app, nome, [ferr("lancar", grava=True)], {})
             a.url = f"http://127.0.0.1:{porta_livre()}"
             a.publicar(S.SHARE_DIR, app)
-        self.assertEqual(sim(), ("- Não deu: Lançar Feira. O GerencIA não respondeu agora.", []))
-        with self.assertRaisesRegex(ValueError, "^O InventarIA não respondeu agora.$"):
+        self.assertEqual(sim(), ("- Não deu: Lançar Feira. O GerencIA não respondeu agora. Espere um pouco e tente de novo.", []))
+        with self.assertRaisesRegex(ValueError, "^O InventarIA não respondeu agora. Espere um pouco e tente de novo.$"):
             S.nfce_enviar(cupom)
 
     def test_as_ferramentas_daqui_seguem_as_chaves(self):

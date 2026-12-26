@@ -20,7 +20,8 @@
 - **Conversa e IAs conectadas**: quando a IA erra um campo do pedido, ela recebe de volta o que corrigir. Antes, o pedido
   falhava ou era feito sem aquela parte, sem aviso.
 - **Nota fiscal em parcelas**: lançada logo que o GerencIA volta, a soma das parcelas dá o total certo.
-- **Conversa e Últimas mudanças**: o que foi feito aparece sem o código do compromisso, da conta, do item ou do título.
+- **Conversa e Últimas mudanças**: o que foi feito aparece sem o código do compromisso, da conta, do item ou do título. Quando
+  um app não responde, a Conversa diz se dá para tentar de novo ou se é melhor conferir no app antes.
 - **Sensor Hoje nos apps**: a lista dele traz itens de todos os apps, mesmo quando um deles tem o dia cheio.
 - **Resumo do mês**: no documento do Google e no Gemini Notebook, cada número vem com o nome e a unidade, como nos Gráficos.
 - **Número de série**: «Série ABC12345» também fica de fora das planilhas, dos documentos e do Gemini Notebook.

@@ -274,6 +274,13 @@ def sem_ids(t):
     return SEM_ID_RE.sub("", " ".join(frases[:1] + [f for f in frases[1:] if not _DE_FERR_RE.search(f)])).strip()
 
 
+def o_que_fazer(erro):
+    """1.170.1: o app que não respondeu, no «Não deu» da Conversa: depois da frase, o que fazer. O pedido que chegou a sair pode ter
+    sido feito."""
+    return erro + (" Espere um pouco e tente de novo." if erro.endswith(" não respondeu agora.") else
+                   " Confira no app se foi feito antes de pedir de novo." if erro.endswith(" não respondeu a tempo.") else "")
+
+
 # 1.101.0 (o dono, com o «Feito!» do InventarIA que terminava em «, id» e o código do item): também o «id» sem os dois pontos, com o valor que tem
 # número, ponto, traço ou dois pontos (nunca uma palavra, como «id do item»); entre parênteses some com eles, depois de uma
 # vírgula some com ela
@@ -674,7 +681,7 @@ class Agente:
                                         "resultado": str(res or "")[:600], "erro": bool(erro)})
                     resumo = str(c.get("resumo") or "").strip()[:200] or f["titulo"]
                     primeira = sem_ids((str(res or "").strip().splitlines() or [""])[0])
-                    linhas_d.append(f"- Não deu: {resumo.rstrip('. ')}. {primeira}".rstrip() if erro else f"- {primeira or 'feito.'}")
+                    linhas_d.append(f"- Não deu: {resumo.rstrip('. ')}. {o_que_fazer(primeira)}".rstrip() if erro else f"- {primeira or 'feito.'}")
                 feito_agora = ("" if falhou else "Feito!\n") + "\n".join(linhas_d)
                 if not gravar:
                     return {"resposta": feito_agora, "pendente": [], "apps": usados, "feitos": feitos_d,

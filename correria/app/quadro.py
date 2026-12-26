@@ -922,8 +922,11 @@ def _do_app(app, apps, filtro=None, vazio="Tudo em dia", pelo_total=False):
     elif falta > 0 and pelo_total and linhas:  # um recall na frente tirou o lugar da última
         linhas.append({"nome": f"E mais {falta}", "valor": ""})
     # 1.170.1: «Nenhuma garantia vencendo» só com todas as linhas do app na mão (as atrasadas vêm na frente: sem nenhuma, não há)
-    if not linhas and filtro and _cortou(v, atrasadas=filtro({"tom": "atrasado"})):
-        vazio = f"São muitos itens: veja no {v.get('nome') or 'app'}"
+    if filtro and falta <= 0 and _cortou(v, atrasadas=filtro({"tom": "atrasado"})):
+        onde = f"veja no {v.get('nome') or 'app'}"
+        if linhas:  # um app de antes manda 8 de 13: com três manutenções entre elas, o quadro parecia completo
+            linhas = linhas[:MAX_SENSORES - 1] + [{"nome": f"Pode haver mais: {onde}", "valor": ""}]
+        vazio = f"São muitos itens: {onde}"
     return linhas or [_nada(vazio)]
 
 
