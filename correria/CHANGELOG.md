@@ -2,10 +2,10 @@
 
 ## 1.170.2
 
-- **Compromissos de amanhã e Próximos 7 dias**: os quadros paravam no oitavo compromisso, sem avisar. Agora a última linha diz
-  quantos há além dos que aparecem, como «E mais 5».
+- **Quadros de lista**, como **Compromissos de amanhã**, **Próximos 7 dias**, **Faturas**, **Promoções** e **Lembretes**: paravam
+  no oitavo item, sem avisar. Agora a última linha diz quantos há além dos que aparecem, como «E mais 5».
 - **Saúde da casa, O que acaba e O que piorou**: com um app parado, diziam que estava tudo bem. Agora dizem o nome dele, também
-  nos sensores, e se acertam cerca de um minuto depois de ele voltar.
+  nos sensores, e se acertam cerca de um minuto depois de ele voltar. Os quadros da agenda e das contas também voltam nesse tempo.
 - **Adicionar**: se o app não salvou, aparece «O EconomIA não salvou. Tente de novo.» A janela que ficou em branco porque o app
   parou agora fecha com o **Esc**, com o **Voltar** ou com um toque.
 - **E-mails do governo**: se o CorrerIA reiniciava logo depois de receber um e-mail, ele aparecia duas vezes na Conversa.

@@ -1065,8 +1065,8 @@ def _aniversarios(texto, hoje=None):
     evs = [e for e in d["eventos"] if isinstance(e, dict) and e.get("titulo")]
     if not evs:
         return [_nada("Nenhum aniversário nesta semana")]
-    return [{"nome": str(e["titulo"]), "valor": _dia_curto(e.get("data"), hoje), **({"tom": "hoje"} if _dia_curto(e.get("data"), hoje) == "hoje" else {}),
-             "cartao": {"ic": "evento"}} for e in evs][:MAX_SENSORES]
+    return _com_mais([{"nome": str(e["titulo"]), "valor": _dia_curto(e.get("data"), hoje), **({"tom": "hoje"} if _dia_curto(e.get("data"), hoje) == "hoje" else {}),
+             "cartao": {"ic": "evento"}} for e in evs])
 
 
 def _faturas(texto, hoje=None):
@@ -1077,8 +1077,8 @@ def _faturas(texto, hoje=None):
     fs = [c for c in d["contas"] if isinstance(c, dict) and c.get("tipo") == "fatura" and c.get("situacao") != "paga"]
     if not fs:
         return [_nada("Nenhuma fatura a pagar")]
-    return [{"nome": str(c.get("descricao") or "Fatura"), "valor": f"{_reais(c.get('valor'))} · " + ("atrasada" if c.get("situacao") == "atrasada" else f"vence {_dia_curto(c.get('vencimento'), hoje)}"),
-             **({"tom": "atrasado"} if c.get("situacao") == "atrasada" else {}), "cartao": {"ic": "fatura"}} for c in fs][:MAX_SENSORES]
+    return _com_mais([{"nome": str(c.get("descricao") or "Fatura"), "valor": f"{_reais(c.get('valor'))} · " + ("atrasada" if c.get("situacao") == "atrasada" else f"vence {_dia_curto(c.get('vencimento'), hoje)}"),
+             **({"tom": "atrasado"} if c.get("situacao") == "atrasada" else {}), "cartao": {"ic": "fatura"}} for c in fs])
 
 
 def _contas_hoje(texto, hoje=None):
@@ -1147,7 +1147,7 @@ def _investimentos(texto):
                   key=lambda i: -_num(i["valor_hoje"]))
     linhas = [{"nome": "Patrimônio", "valor": _reais(pat.get("patrimonio")), "destaque": True}] if _num(pat.get("patrimonio")) is not None else []
     linhas += [{"nome": str(i.get("nome") or "Investimento"), "valor": _reais(i["valor_hoje"]), "n": round(_num(i["valor_hoje"]), 2)} for i in meus]
-    return linhas[:MAX_SENSORES] or [_nada("Nenhum investimento")]
+    return _com_mais(linhas) or [_nada("Nenhum investimento")]
 
 
 # 1.170.1: o nome vai até os dois-pontos de antes da lista ou do preço («Pilhas AA: em cartela: sem preço na última busca» era cortado
@@ -1214,8 +1214,8 @@ def _metas(texto):
         if m.get("tipo") == "plano":
             return f"{_reais(m.get('falta'))} a mais por mês"
         return f"faltam {_reais(m.get('falta'))}" + (" por mês" if m.get("por") == "mês" else "")
-    return [{"nome": str(m["ganha"]) + (f" · {m['programa']}" if m.get("programa") else ""), "valor": falta(m),
-             **({"tom": "hoje"} if m.get("ja") else {}), **({"n": round(_num(m.get("pct")) or 0, 1)} if m.get("tipo") != "plano" else {})} for m in ms][:MAX_SENSORES]
+    return _com_mais([{"nome": str(m["ganha"]) + (f" · {m['programa']}" if m.get("programa") else ""), "valor": falta(m),
+             **({"tom": "hoje"} if m.get("ja") else {}), **({"n": round(_num(m.get("pct")) or 0, 1)} if m.get("tipo") != "plano" else {})} for m in ms])
 
 
 # ---------------------------------------------------------------- 1.79.0: mais quadros prontos (o dono: "Todos")
@@ -1395,7 +1395,7 @@ def _milhas(texto):
                 continue
             vence = re.sub(r"(\d{4})-(\d{2})-(\d{2})", lambda m: f"{m.group(3)}/{m.group(2)}", p[4])
             out.append({"nome": p[0] + (f" · {p[1]}" if p[1] not in ("", "-") else ""), "valor": f"{p[2]} milhas" + (f" · vencem {vence}" if vence not in ("", "-") else "")})
-    return out[:MAX_SENSORES]
+    return _com_mais(out)
 
 
 def _a_venda(texto):
@@ -1408,7 +1408,7 @@ def _a_venda(texto):
         return [_nada("Nada à venda agora")]
     linhas = [{"nome": "À venda", "valor": f"{d.get('total_a_venda') or len(its)}" + (f" · {_reais(d['soma_pedida'])}" if _num(d.get("soma_pedida")) else ""), "destaque": True}]
     linhas += [{"nome": str(i["nome"]), "valor": _reais(i["preco_pedido"]) if _num(i.get("preco_pedido")) else "sem preço"} for i in its]
-    return linhas[:MAX_SENSORES]
+    return _com_mais(linhas)
 
 
 def _quero_ver(texto):
@@ -1450,7 +1450,7 @@ def _gastos_mes(texto):
     if not cats:
         return [_nada("Nenhum gasto no mês")]
     linhas = [{"nome": "Total", "valor": _reais(d.get("total")), "destaque": True}] if _num(d.get("total")) is not None else []
-    return (linhas + [{"nome": str(c["nome"]), "valor": _reais(c["valor"]), "n": round(_num(c["valor"]), 2)} for c in cats])[:MAX_SENSORES]
+    return _com_mais(linhas + [{"nome": str(c["nome"]), "valor": _reais(c["valor"]), "n": round(_num(c["valor"]), 2)} for c in cats])
 
 
 def _assinaturas(texto):
@@ -1462,8 +1462,8 @@ def _assinaturas(texto):
     if not its:
         return [_nada("Nenhuma assinatura")]
     linhas = [{"nome": "Por mês", "valor": _reais(d.get("total_mes")), "destaque": True}] if _num(d.get("total_mes")) is not None else []
-    return (linhas + [{"nome": str(a["nome"]) + (f" · {a['plano']}" if a.get("plano") else ""), "valor": _reais(a["valor_mes"]) + (f" · dia {a['dia']}" if a.get("dia") else ""),
-                       "n": round(_num(a["valor_mes"]), 2)} for a in its])[:MAX_SENSORES]
+    return _com_mais(linhas + [{"nome": str(a["nome"]) + (f" · {a['plano']}" if a.get("plano") else ""), "valor": _reais(a["valor_mes"]) + (f" · dia {a['dia']}" if a.get("dia") else ""),
+                       "n": round(_num(a["valor_mes"]), 2)} for a in its])
 
 
 def _promocoes(texto):
@@ -1477,8 +1477,8 @@ def _promocoes(texto):
     def era(i):  # 1.135.0: o preço de antes e quanto caiu
         p, a = _num(i.get("preco")), _num(i.get("preco_normal"))
         return f"era {_reais(a)}" + (f" (−{round((1 - p / a) * 100)}%)" if a and a > p else "") if a else ""
-    return [{"nome": str(i["produto"]), "valor": " · ".join(x for x in (_reais(i["preco"]), str(i.get("loja") or "").strip(), era(i)) if x),
-             "cartao": {"ic": "compras"}} for i in its][:MAX_SENSORES]
+    return _com_mais([{"nome": str(i["produto"]), "valor": " · ".join(x for x in (_reais(i["preco"]), str(i.get("loja") or "").strip(), era(i)) if x),
+             "cartao": {"ic": "compras"}} for i in its])
 
 
 def _por_pessoa(texto):
@@ -1494,7 +1494,7 @@ def _por_pessoa(texto):
     out = [linha(str(p["nome"]), p) for p in d["pessoas"] if isinstance(p, dict) and p.get("nome")]
     if isinstance(d.get("da_casa"), dict) and _num(d["da_casa"].get("pendentes")):
         out.append(linha("Da casa", d["da_casa"]))
-    return out[:MAX_SENSORES] or [_nada("Nenhuma tarefa aberta")]
+    return _com_mais(out) or [_nada("Nenhuma tarefa aberta")]
 
 
 def _lembretes(texto):
@@ -1505,8 +1505,8 @@ def _lembretes(texto):
     its = sorted((x for x in d["hoje"] if isinstance(x, dict) and x.get("bloco")), key=lambda x: (bool(x.get("passou")), str(x.get("hora") or "")))
     if not its:
         return [_nada("Nada abre hoje")]
-    return [{"nome": str(x["bloco"]) + (f" · {x['titulo']}" if x.get("titulo") else ""), "valor": str(x.get("hora") or "") + (" · passou" if x.get("passou") else ""),
-             "cartao": {"ic": "bloco"}} for x in its][:MAX_SENSORES]
+    return _com_mais([{"nome": str(x["bloco"]) + (f" · {x['titulo']}" if x.get("titulo") else ""), "valor": str(x.get("hora") or "") + (" · passou" if x.get("passou") else ""),
+             "cartao": {"ic": "bloco"}} for x in its])
 
 
 # 1.81.0 (o dono, à revisão dos quadros que ainda cabem: "Todos")
@@ -1552,8 +1552,8 @@ def _rondas(d):
     def quando(x):
         n = x.get("dias")
         return "nunca feita" if not isinstance(n, int) else f"há {n} dia{'s' if n != 1 else ''}"
-    return [{"nome": str(x["nome"]) + (f" · {x['onde']}" if x.get("onde") else ""), "valor": quando(x), "tom": "atrasado", "cartao": {"ic": "tarefa"}}
-            for x in its][:MAX_SENSORES]
+    return _com_mais([{"nome": str(x["nome"]) + (f" · {x['onde']}" if x.get("onde") else ""), "valor": quando(x), "tom": "atrasado", "cartao": {"ic": "tarefa"}}
+            for x in its])
 
 
 def _sem_estes(nomes):
@@ -1588,7 +1588,7 @@ def _piorou(t):
     g = indicadores.piorou(aps)
     out = [{"nome": f"{x['titulo']} · {x['nome']}", "valor": f"{x['antes']} → {x['agora']}", "tom": "atrasado", "cartao": {"ic": "aviso"}}
            for x in (g or {}).get("linhas") or []]
-    return (_sem_estes(indicadores.mudos(t, "o_que_piorou")) + out)[:MAX_SENSORES] or [_nada("Nada piorou no último mês")]
+    return _com_mais(_sem_estes(indicadores.mudos(t, "o_que_piorou")) + out) or [_nada("Nada piorou no último mês")]
 
 
 def _acaba(t):
@@ -1599,7 +1599,7 @@ def _acaba(t):
     g = indicadores.acaba(aps)
     out = [{"nome": f"{x['titulo']} · {x['nome']}", "valor": " · ".join(v for v in (x.get("valor"), x.get("detalhe")) if v)[:60],
             **({"tom": "atrasado"} if x.get("sinal") == "ruim" else {}), "cartao": {"ic": "repor"}} for x in (g or {}).get("linhas") or []]
-    return (_sem_estes(indicadores.mudos(t, "acaba_14_dias")) + out)[:MAX_SENSORES] or [_nada("Nada acaba nos próximos 14 dias")]
+    return _com_mais(_sem_estes(indicadores.mudos(t, "acaba_14_dias")) + out) or [_nada("Nada acaba nos próximos 14 dias")]
 
 
 def _orcamento(t):
@@ -1610,8 +1610,8 @@ def _orcamento(t):
     g = indicadores.orcamento(aps)
     if not g:
         return _sem_estes(indicadores.mudos(t, "orcamento_realizado")) or [_nada("Sem os gastos dos meses no GerencIA")]
-    return [{"nome": x["titulo"], "valor": f"{x['texto_realizado']} de {x['texto_orcamento']}", "n": x["realizado"],
-             **({"tom": "atrasado"} if x.get("acima") else {})} for x in g["linhas"]][:MAX_SENSORES]
+    return _com_mais([{"nome": x["titulo"], "valor": f"{x['texto_realizado']} de {x['texto_orcamento']}", "n": x["realizado"],
+             **({"tom": "atrasado"} if x.get("acima") else {})} for x in g["linhas"]])
 
 
 def _itens(t, app, ids, nada):
@@ -1647,7 +1647,7 @@ def _puladas(texto):
             "tom": "atrasado", "cartao": {"ic": "rotina"}} for x in d.get("mais_puladas") or [] if isinstance(x, dict)]
     out += [{"nome": str(x.get("nome") or ""), "valor": str(x.get("atraso") or x.get("ultima_vez") or "")[:40], "cartao": {"ic": "rotina"}}
             for x in d.get("esquecidas") or [] if isinstance(x, dict)]
-    return out[:MAX_SENSORES] or [_nada("Nenhuma rotina esquecida")]
+    return _com_mais(out) or [_nada("Nenhuma rotina esquecida")]
 
 
 def _novidades_jogos(texto):
@@ -1665,7 +1665,7 @@ def _novidades_jogos(texto):
             titulo = resto.split(" (fonte:")[0].split(". ")[0].strip()
             (novas if nova else velhas).append({"nome": f"{jogo} · {titulo}"[:80], "valor": ("Nova · " if nova else "") + cab.strip()[:40],
                                                "cartao": {"ic": "jogo"}})
-    return (novas + velhas)[:MAX_SENSORES] or [_nada("Nada novo dos jogos")]
+    return _com_mais(novas + velhas) or [_nada("Nada novo dos jogos")]
 
 
 # ---------- 1.128.0: os quatro novos (os textos das ferramentas como cada app devolve; o bom com o tom «hoje», o verde do
@@ -1769,7 +1769,7 @@ def _compras_semana(repor, roteiro, hoje=None):
         if (d - hoje).days <= 7:
             semana.append({"nome": m[1], "valor": f"volta {_dia_curto(d.isoformat(), hoje)}", "cartao": {"ic": "repor"}})
     out += (agora + semana) or ([_nada("Nada para repor nesta semana")] if str(repor or "").strip() else [])
-    return out[:MAX_SENSORES] if out else [_nada("Nada para comprar nesta semana")]
+    return _com_mais(out) if out else [_nada("Nada para comprar nesta semana")]
 
 
 FERIADO_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}) \([^)]*\): (.+)$")
@@ -1820,7 +1820,7 @@ def _beneficios(texto):
             venc = "(vencido)" in p[3]
             sobra = re.sub(r"\b(\d{4})-(\d\d)-(\d\d)\b", r"\3/\2/\1", p[3].replace(" (vencido)", ""))
             out.append({"nome": p[0], "valor": sobra, **({"tom": "atrasado"} if venc else {}), "cartao": {"ic": "beneficio"}})
-    return out[:MAX_SENSORES] or [_nada("Nenhum benefício")]
+    return _com_mais(out) or [_nada("Nenhum benefício")]
 
 
 def _fora_padrao(texto):
@@ -1835,7 +1835,7 @@ def _fora_padrao(texto):
             continue
         pct = re.search(r"\+(\d+)%\)", m.group(2))
         out.append({"nome": m.group(1), "valor": m.group(2).split(" (")[0] + (f" · +{pct.group(1)}%" if pct else ""), "cartao": {"ic": "aviso"}})
-    return out[:MAX_SENSORES] or [_nada("Nada fora do padrão")]
+    return _com_mais(out) or [_nada("Nada fora do padrão")]
 
 
 def _cupons(texto):
@@ -1853,7 +1853,7 @@ def _cupons(texto):
         ben = re.split(r" \(| até \d{2}/|, guardado pela pessoa", resto)[0].strip()
         out.append({"nome": f"{loja.strip()} · {ben}", "valor": " · ".join(x for x in (cod.group(1) if cod else "", f"até {ate.group(1)}" if ate else "") if x),
                     "cartao": {"ic": "beneficio"}})
-    return out[:MAX_SENSORES] or [_nada("Nenhum cupom válido")]
+    return _com_mais(out) or [_nada("Nenhum cupom válido")]
 
 
 def _comece(texto):
@@ -1868,7 +1868,7 @@ def _comece(texto):
             out.append({"nome": m.group(1), "valor": m.group(2), "cartao": {"ic": "tarefa"}})
     t = texto.strip()
     vazio = "Tudo feito" if "já foram feitas" in t else "Nenhuma tarefa pendente" if t.startswith("Nenhuma tarefa") else "Nada escolhido ainda"
-    return out[:MAX_SENSORES] or [_nada(vazio)]
+    return _com_mais(out) or [_nada(vazio)]
 
 
 SEM_NA_SEMANA = ("Remédio", "Rotina da casa")  # os modelos da CronologIA que já estão na Agenda de hoje, todo dia

@@ -1784,6 +1784,39 @@ class TestCabemOito(Base):
         self.assertGreater(len(r["cronologia:agenda_semana"]), 60000)
         self.assertEqual([x["valor"] for x in Q._semana(r["cronologia:agenda_semana"], self.HOJE)], ["qua 02/12 · 07:01", "qua 02/12 · 07:02", "qua 02/12 · 07:03"])
 
+    def test_os_outros_quadros_de_lista(self):
+        """Também nas faturas, nas promoções, no que está à venda, nas assinaturas, nos lembretes, nos cupons e nos benefícios."""
+        n = range(1, 13)
+        for fn, dado, cabem in (
+                (Q._faturas, {"contas": [{"tipo": "fatura", "descricao": f"Cartão {i}", "valor": i, "vencimento": "2026-12-20"} for i in n]}, 5),
+                (Q._promocoes, {"itens": [{"produto": f"Item {i}", "preco": i} for i in n]}, 5),
+                (Q._a_venda, {"a_venda": [{"nome": f"Item {i}"} for i in n]}, 6),  # a 1ª linha é a do total
+                (Q._assinaturas, {"total_mes": 78, "assinaturas": [{"nome": f"Serviço {i}", "valor_mes": i} for i in n]}, 6),
+                (Q._lembretes, {"hoje": [{"bloco": f"Bloco {i}", "hora": f"{i:02d}:00"} for i in n]}, 5),
+                (Q._cupons, "\n".join(f"- Loja {i}: 10% (código C{i})" for i in n), 5),
+                (Q._beneficios, "Benefícios (nome | de onde | o que é | situação):\n" + "\n".join(f"Vale {i} | Banco | desconto | sobram {i}" for i in n), 5)):
+            ls = fn(dado if isinstance(dado, str) else json.dumps(dado))
+            self.assertEqual((len(ls), ls[-1]), (Q.MAX_SENSORES, {"nome": f"E mais {cabem}", "valor": ""}), fn.__name__)
+
+    def test_o_app_que_nao_respondeu_e_perguntado_de_novo_logo(self):
+        from tests.test_rondas import ferr
+        a = self.ligar("cronologia", "CronologIA", [ferr("agenda")], {"agenda": {"eventos": self.agenda(1, "2026-12-01")}})
+        S._extras_cache.clear()
+        self.addCleanup(S._extras_cache.clear)
+        with unittest.mock.patch.object(S, "TOKEN", "x"):
+            with unittest.mock.patch.object(S.APPS, "usar", side_effect=OSError("fechado")):
+                self.assertEqual(S.quadro_extras(["amanha"]), {})
+            c = S._extras_cache["cronologia:agenda_amanha"]
+            self.assertAlmostEqual(S.QUADRO_EXTRAS_SEG - (S.time.time() - c["t"]), S.QUADRO_MUDO_SEG, delta=5)
+            c["t"] -= S.QUADRO_MUDO_SEG + 1  # um minuto depois, com o app de volta
+            S.quadro_extras(["amanha"])
+            fim = S.time.time() + 10
+            while c["indo"] and S.time.time() < fim:
+                S.time.sleep(.05)
+            self.assertIn("Compromisso 1", S.quadro_extras(["amanha"])["cronologia:agenda_amanha"])
+            self.assertGreater(S.QUADRO_EXTRAS_SEG - (S.time.time() - c["t"]), S.QUADRO_MUDO_SEG * 5, "a boa vale os 10 minutos")
+        self.assertEqual(len(a.feitos), 1)
+
     def test_um_cronologia_que_manda_menos(self):
         so_cem = {"encontrados": 171, "mostrando": 100, "eventos": self.agenda(100, "2026-12-01")}
         self.assertEqual(Q._semana(json.dumps(so_cem), self.HOJE)[-1], {"nome": "E mais 93", "valor": ""})

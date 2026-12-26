@@ -5480,14 +5480,16 @@ QUADRO_EXTRAS_EXEMPLO = {
 
 
 def _buscar_extra(c, a, nome, args):
+    vale = QUADRO_EXTRAS_SEG
     try:
         # 1.170.2: inteira (maximo=None): os 500 da agenda passam das 60 mil letras, e o JSON cortado no meio não se lê
         c["v"] = str(APPS.usar(a, nome, args, None, "CorrerIA", timeout=15, maximo=None) or "")
     except Exception as e:  # noqa: BLE001 (o app fora do ar, ou sem a ferramenta)
         log(f"Quadro: {a['nome']} não respondeu ao {nome} ({e})")
         c["v"] = c["v"] if c["v"] is not None else ""
+        vale = QUADRO_MUDO_SEG  # 1.170.2: com 10 minutos, o quadro seguia fora depois de o app voltar
     finally:
-        c["t"], c["indo"] = time.time(), False
+        c["t"], c["indo"] = time.time() - QUADRO_EXTRAS_SEG + vale, False
 
 
 # 1.77.0: o quadro Energia de hoje (o histórico do dia dos medidores), guardado 10 minutos como as ferramentas dos apps
