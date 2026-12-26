@@ -126,8 +126,9 @@ class TestPelaTela(Base):
 
     def test_o_mes_que_passou_vem_primeiro(self):
         """O indicadores diz como a casa está agora, com os meses à parte: o do resumo vem com o nome dele, e o mês pela metade não vem."""
-        a, m = notebook.mes_passado(datetime.now())
-        mes, antes, agora = f"{a}-{m:02d}", f"{a - 1}-{m:02d}", datetime.now().strftime("%Y-%m")
+        hoje = datetime.fromtimestamp(self.plan.agora())  # o dia da casa inventada, não o do computador
+        a, m = notebook.mes_passado(hoje)
+        mes, antes, agora = f"{a}-{m:02d}", f"{a - 1}-{m:02d}", hoje.strftime("%Y-%m")
         casa = casa_de_exemplo()
         casa["gerencia"]["indicadores"] = {"app": "GerencIA", "em": "2026-12-25", "saldo": 77.5, "ligar": "(11) 98888-7777", "mensal": [
             {"mes": antes, "gasto_total": 900.0}, {"mes": mes, "gasto_total": 1020.0}, {"mes": agora, "gasto_total": 5.0}]}
@@ -136,7 +137,7 @@ class TestPelaTela(Base):
         self.entrar()
         self.j("/api/google/escolher", {"chave": "resumo", "on": True})
         html = next(x for x in self.g.arquivos.values() if x["name"].startswith("Casa — Resumo de "))["html"].split("<h2>GerencIA</h2>")[1].split("<h2>")[0]
-        do_mes, resto = html.split(f"<h3>No dia {datetime.now():%d/%m/%Y}</h3>")
+        do_mes, resto = html.split(f"<h3>No dia {hoje:%d/%m/%Y}</h3>")
         self.assertEqual(do_mes, f"<h3>Em {notebook.MESES[m - 1]}</h3><ul><li>gasto_total: 1020.0</li></ul>")
         hoje, dos_meses = resto.split("<h3>Nos meses de antes</h3>")
         self.assertEqual(hoje, "<ul><li>saldo: 77.5</li><li>ligar: •••</li></ul>")
