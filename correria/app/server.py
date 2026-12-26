@@ -5308,29 +5308,13 @@ def tempo_previsao(est):
     return prev
 
 
-def _quadro_de(q, est, mapa, todas=False):
-    """As páginas das listas ligadas (todas: também com o quadro da Tela cheia desligado, para os Gráficos). A Energia do
-    Home Assistant, a previsão do tempo e o agora dos apps (1.68.0) só são lidos quando alguma lista ligada usa."""
-    # 1.121.0: a lista de um recurso desligado no app fica guardada, mas não vira página
-    lista_apps = APPS.lista()
-    q = dict(q, listas=[dict(l, ligada=False) if l["ligada"] and quadro_desligado(l.get("pronta"), lista_apps) else l for l in q["listas"]])
-    ligadas = [l for l in q["listas"] if l["ligada"]]
-    usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
+def _leituras_do_quadro(usa):
+    """O que as listas prontas leem dos apps: {chave: o que veio}, ou None. usa(*prontas): alguma lista é de uma delas."""
     dos_apps = usa("atencao", *[m[0] for m in quadro.MODELOS if m[3] and m[0] not in quadro.EXTRAS and m[0] not in quadro.CASA_Q])
     apps_ = quadro_apps() if dos_apps else None
     extras = [t for t in quadro.EXTRAS if usa(t)]  # 1.72.0: o Combustível e o Saldo e mês leem outra ferramenta do app
     if extras:
         apps_ = {**(apps_ or {}), **quadro_extras(extras)}
-    if usa("energia_hoje"):  # 1.77.0: o histórico dos medidores de energia do Home Assistant
-        apps_ = {**(apps_ or {}), "casa:energia_hoje": quadro_energia_hoje()}
-    if usa("agua_hoje"):  # 1.79.0: o mesmo para os medidores de água
-        apps_ = {**(apps_ or {}), "casa:agua_hoje": quadro_energia_hoje("water")}
-    if usa("energia_mes"):  # 1.79.0: as estatísticas do mês (o recorder do Home Assistant, pelo WebSocket)
-        apps_ = {**(apps_ or {}), "casa:energia_mes": quadro_energia_mes(est)}
-    if usa("gas_hoje"):  # 1.81.0: o Gás de hoje, a Energia solar e as Rondas para fazer
-        apps_ = {**(apps_ or {}), "casa:gas_hoje": quadro_energia_hoje("gas")}
-    if usa("solar"):
-        apps_ = {**(apps_ or {}), "casa:solar": quadro_solar()}
     if usa("rondas"):
         apps_ = {**(apps_ or {}), "correria:rondas": quadro_rondas()}
     if usa("saude"):  # 1.124.0
@@ -5339,6 +5323,28 @@ def _quadro_de(q, est, mapa, todas=False):
         apps_ = {**(apps_ or {}), "correria:cotas": quadro_cotas()}
     if usa(*quadro.CASA_Q):  # 1.125.0: os quadros dos números dos apps, da mesma leitura guardada
         apps_ = {**(apps_ or {}), "correria:casa": quadro_casa()}
+    return apps_
+
+
+def _quadro_de(q, est, mapa, todas=False):
+    """As páginas das listas ligadas (todas: também com o quadro da Tela cheia desligado, para os Gráficos). A Energia do
+    Home Assistant, a previsão do tempo e o agora dos apps (1.68.0) só são lidos quando alguma lista ligada usa."""
+    # 1.121.0: a lista de um recurso desligado no app fica guardada, mas não vira página
+    lista_apps = APPS.lista()
+    q = dict(q, listas=[dict(l, ligada=False) if l["ligada"] and quadro_desligado(l.get("pronta"), lista_apps) else l for l in q["listas"]])
+    ligadas = [l for l in q["listas"] if l["ligada"]]
+    usa = lambda *ps: any(l.get("pronta") in ps for l in ligadas)  # noqa: E731
+    apps_ = _leituras_do_quadro(usa)
+    if usa("energia_hoje"):  # 1.77.0: o histórico dos medidores de energia do Home Assistant
+        apps_ = {**(apps_ or {}), "casa:energia_hoje": quadro_energia_hoje()}
+    if usa("agua_hoje"):  # 1.79.0: o mesmo para os medidores de água
+        apps_ = {**(apps_ or {}), "casa:agua_hoje": quadro_energia_hoje("water")}
+    if usa("energia_mes"):  # 1.79.0: as estatísticas do mês (o recorder do Home Assistant, pelo WebSocket)
+        apps_ = {**(apps_ or {}), "casa:energia_mes": quadro_energia_mes(est)}
+    if usa("gas_hoje"):  # 1.81.0
+        apps_ = {**(apps_ or {}), "casa:gas_hoje": quadro_energia_hoje("gas")}
+    if usa("solar"):
+        apps_ = {**(apps_ or {}), "casa:solar": quadro_solar()}
     return quadro.paginas(dict(q, ligado=True) if todas else q, est, mapa, quadro_energia(est) if usa("energia", "comodos") else [],
                           tempo_previsao(est) if usa("tempo") else None, apps_)
 
@@ -5819,10 +5825,13 @@ def quadro_texto():
     if ok is not None:
         est = [x for x in est if x.get("entity_id") in ok or str(x.get("entity_id", "")).startswith("weather.")]
     q = ler_config()["quadro"]
-    # 1.170.1: e o Atenção agora, que lê os apps e não é de um só (sozinho no Quadro, a IA lia «nada para mostrar agora»)
-    dos_apps = any(l.get("pronta") == "atencao" or l.get("pronta") in quadro.MODELO and quadro.MODELO[l["pronta"]][3] for l in q["listas"])
-    return quadro.texto(q, est, mapa, quadro_energia(est), tempo_previsao(est), quadro_apps() if dos_apps else None,
-                        {a["app"] for a in APPS.lista()}, {t for t in (*quadro.SO_COM, "por_fazer") if quadro_desligado(t)})
+    # 1.170.1: e o Atenção agora, que lê os apps e não é de um só, e os que leem outra ferramenta do app (o Saldo e mês, a Lista de
+    # compras): a IA lia «nada para mostrar agora»
+    fora = {t for t in (*quadro.SO_COM, "por_fazer") if quadro_desligado(t)}
+    prontas = {l.get("pronta") for l in q["listas"]} - fora
+    dos_apps = any(p == "atencao" or p in quadro.MODELO and quadro.MODELO[p][3] for p in prontas)
+    lidas = {**((quadro_apps() or {}) if dos_apps else {}), **(_leituras_do_quadro(lambda *ps: any(p in prontas for p in ps)) or {})}
+    return quadro.texto(q, est, mapa, quadro_energia(est), tempo_previsao(est), lidas or None, {a["app"] for a in APPS.lista()}, fora)
 
 
 # 1.52.0 (o dono: "tirar fora a parte de conversas se não usar IA, colocar algumas coisas do tipo agora com os dados da tela
@@ -5831,8 +5840,8 @@ def quadro_texto():
 # `agora` de cada app ({linhas: [{texto, detalhe?, tom?: atrasado|hoje}], total?}), sem a IA. Guardado 60 s (a casa toda).
 AGORA_SEG = 25  # 1.53.0: a tela pede a cada 30 s e sempre recebe o de agora (era 60: até um minuto e meio de atraso)
 # 1.170.1: eram 8 linhas para tudo, e um quadro que mostra só um tipo (as Manutenções, as Garantias) dizia que não havia nenhuma
-# quando ela vinha depois da oitava. Guarda até 40; só o Hoje nos apps corta em 8
-AGORA_LINHAS = 40
+# quando ela vinha depois da oitava. O CronologIA e o InventarIA mandam até 40 de cada tipo: ficam todas, e só o Hoje nos apps corta em 8
+AGORA_LINHAS = 300
 HOJE_LINHAS = 8
 _agora_cache = {"t": 0.0, "v": None}
 
@@ -5842,9 +5851,11 @@ def _uma_linha(v, n=90):
 
 
 def ferramenta_aceita(app, nome, campo):
-    """1.159.1: a ferramenta do app tem esse campo na entrada? Sem a lista (o app fora do ar ou de antes), não."""
+    """1.159.1: a ferramenta do app tem esse campo na entrada? Sem a lista (o app fora do ar ou de antes), não. 1.170.1: a falta de
+    resposta guardada não decide: pergunta de novo (a nota em 3 vezes, lançada logo que o GerencIA voltava, perdia um centavo)."""
     try:
-        f = next((x for x in APPS.ferramentas(app)["ferramentas"] if x["nome"] == nome), None)
+        cache = 0 if isinstance(APPS.guardado(app), apps.SemResposta) else 60
+        f = next((x for x in APPS.ferramentas(app, cache)["ferramentas"] if x["nome"] == nome), None)
     except Exception:  # noqa: BLE001 (sem a lista, vale o de antes: quem chama usa a ferramenta e ouve o erro dela)
         return False
     return bool(f and campo in (f["entrada"].get("properties") or {}))

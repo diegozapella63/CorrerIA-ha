@@ -393,7 +393,7 @@ class TestChromeCdpEServer(unittest.TestCase):
                 self.assertEqual(cdp.fechadas, ["nf1"])
 
                 # 1.148.0: ponte autenticada /api/central/gerencia/* para o InventarIA lançar o gasto da nota
-                ger_app = {"app": "gerencia", "nome": "GerencIA", "ferramentas": True}
+                ger_app = {"app": "gerencia", "nome": "GerencIA", "ferramentas": True, "chave": "chave-ger-teste", "url": "http://127.0.0.1:9"}
                 ger_chamadas = []
 
                 def _ger_usar(app, fn, args, pessoa, cliente, timeout=10):
@@ -460,6 +460,12 @@ class TestChromeCdpEServer(unittest.TestCase):
                         self.assertNotIn("valor_total", lancar(parcelas=3, valor_total=100), "um GerencIA de antes recusaria o argumento")
                     with mock.patch.object(S.APPS, "ferramentas", side_effect=apps.SemResposta("O GerencIA não respondeu.")):
                         self.assertNotIn("valor_total", lancar(parcelas=3, valor_total=100), "sem a lista das ferramentas, o de antes")
+                    # 1.170.1: o GerencIA que acabou de voltar: a falta de resposta guardada não vale, pergunta de novo
+                    S.APPS._falhas["gerencia"] = (S.time.time(), (ger_app["chave"], ger_app["url"]), apps.SemResposta("O GerencIA não respondeu agora."))
+                    self.addCleanup(S.APPS._falhas.pop, "gerencia", None)
+                    with mock.patch.object(S.APPS, "_ler_ferramentas", return_value=conhece("valor", "parcelas", "valor_total")) as leu:
+                        self.assertEqual(lancar(parcelas=3, valor_total=100)["valor_total"], 100.0)
+                        leu.assert_called_once()
 
                 # 1.150.1: o GerencIA sem responder vira a resposta certa (antes, um nome errado no except dava erro 500)
                 with mock.patch.object(S.APPS, "lista", return_value=[ger_app]), \

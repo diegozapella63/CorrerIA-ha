@@ -9,13 +9,17 @@
 - **Adicionar**: a janela de um app parado ficava em «Abrindo…» para sempre. Agora ela fecha e avisa. O **Esc** também fecha a
   janela do CronologIA, do ResolvIA e do MemorIA.
 - **Quadros dos apps**: num dia cheio, o quadro de Manutenções ou o de Garantias dizia que não havia nenhuma. Agora eles leem
-  até 40 linhas de cada app, e não só as 8 primeiras.
+  tudo o que cada app manda, e não só as 8 primeiras linhas.
+- **O que há nos quadros**: quando você pergunta à IA, ela lê também o **Saldo e mês**, a **Lista de compras** e os outros
+  quadros dos apps. Antes, ouvia que não havia nada para mostrar.
+- **O que piorou no mês**: ver mais episódios ou economizar mais não conta como piora.
 - **Lista de compras e Benefícios**: no quadro, o nome do produto aparece inteiro, o preço vem sem vírgula sobrando, e a data,
   como 25/12/2027.
 - **Conversa, rondas e IAs conectadas**: o que o app continua a fazer com uma opção desligada não some mais. É o caso da
   reposição do EconomIA, das faturas por e-mail do GerencIA e das férias do CronologIA.
-- **IAs conectadas**: quando a IA erra um campo do pedido, ela recebe de volta o que corrigir. Antes, o pedido falhava ou era
-  feito sem aquela parte, sem aviso.
+- **Conversa e IAs conectadas**: quando a IA erra um campo do pedido, ela recebe de volta o que corrigir. Antes, o pedido
+  falhava ou era feito sem aquela parte, sem aviso.
+- **Nota fiscal em parcelas**: lançada logo que o GerencIA volta, a soma das parcelas dá o total certo.
 - **Últimas mudanças**: cada linha vem sem o código do compromisso ou da conta no fim.
 - **Resumo do mês**: no documento do Google e no Gemini Notebook, cada número vem com o nome e a unidade, como nos Gráficos.
 - **Número de série**: «Série ABC12345» também fica de fora das planilhas, dos documentos e do Gemini Notebook.

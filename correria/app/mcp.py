@@ -14,8 +14,7 @@ _ONDE_TROCA = "pedir na Conversa do CorrerIA ou trocar esta conexão para Ver e 
 SO_VER = "Não fiz: esta conexão é de Só ver, ela lê e não muda nada. Diga para a pessoa " + _ONDE_TROCA
 SO_VER_INSTRUCOES = ("Esta conexão é de Só ver: você lê os apps e a casa, mas não grava, não apaga e não mexe em nada. Se a pessoa pedir uma "
                      "mudança, diga para ela " + _ONDE_TROCA)
-# 1.170.1: depois do que foi ignorado calado (a opção ou o campo que não existe), o que a IA faz com a resposta
-LIDO_ASSIM = "Se a resposta não levou isso em conta, chame de novo com o que vale."
+# 1.170.1: o F.LIDO_ASSIM de uma que muda
 FEITO_ASSIM = "Já foi feito assim: se ficou errado, corrija o que foi feito, sem fazer outro."
 
 
@@ -123,7 +122,7 @@ class Servidor:
             if anotar and self.ao_gravar:
                 self.ao_gravar(quem, f, args, texto, erro)
             if avisos and not erro:
-                texto = f"Atenção: {'; '.join(avisos[:8])}. {FEITO_ASSIM if muda(f) else LIDO_ASSIM}\n\n{texto}"
+                texto = f"Atenção: {'; '.join(avisos[:8])}. {FEITO_ASSIM if muda(f) else F.LIDO_ASSIM}\n\n{texto}"
             return {"content": [{"type": "text", "text": texto}], "isError": bool(erro)}
         if metodo in ("resources/list", "resources/templates/list"):
             return {"resources" if metodo == "resources/list" else "resourceTemplates": []}

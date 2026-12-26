@@ -906,6 +906,13 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
 ## Os apps conversam
 
 - Pela pasta `/share` do Home Assistant e por eventos. Mudar um formato exige mudar o outro app junto.
+- **O outro app fechado** (26/12, com os 8 ligados entre si e fechados um por vez): o que uma pessoa manda a outro app nunca se
+  perde em silêncio. O que dá para esperar fica numa fila (no `/data`, ou no `recados.json` do `lib/recados.js`) e vai quando
+  ele volta, uma vez só e com o dia em que foi feito, e a tela diz que vai depois: um evento não chega a um app fechado. O que
+  ele recusa sai da fila, e o que alguém mudou lá depois vale mais. O que não dá para esperar falha na hora, com «O GerencIA não
+  respondeu. Espere um pouco e tente de novo.»; a gravação que pode ter chegado não vai de novo sozinha. O que se lê do outro
+  fica guardado da última vez, com o dia, e um quadro só diz «em dia» ou «nenhum» quando ele respondeu. O item do outro app se
+  acha pelo id; pelo nome, também pelos de antes.
 - `share/<app>/integracao.json` começa igual em todos: `app` (o id, como no `correria.json`), `nome`, `versao` e
   `gravado_em` (ISO 8601 com o fuso), depois os campos de cada app. O ResolvIA e o CronologIA ainda gravam o nome em
   `app` e quem lê aceita os dois.

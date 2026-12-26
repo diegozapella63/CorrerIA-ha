@@ -273,8 +273,13 @@ SIM_NAO = {"true": True, "sim": True, "yes": True, "1": True, "false": False, "n
 NUM_RE = re.compile(r"[+-]?\d+(?:[.,]\d\d?)?")  # 3, 12,50 e 12.5; o 1.234 tem duas leituras: esse, quem lê é o app
 
 
+# 1.170.1: depois do que foi ignorado calado (a opção ou o campo que não existe), o que a IA faz com a resposta
+LIDO_ASSIM = "Se a resposta não levou isso em conta, chame de novo com o que vale."
+
+
 def conferir(f, args, muda):
-    """1.170.1: os argumentos de uma IA de fora (o MCP) contra a entrada que a ferramenta declara: (os argumentos, o que não serve, o que avisar).
+    """1.170.1: os argumentos de uma IA de fora (o MCP) e os das leituras da Conversa contra a entrada que a ferramenta declara: (os
+    argumentos, o que não serve, o que avisar).
     O que só tem um jeito de ler vira o tipo certo: o "false" e o "12,50" em texto (cada app fazia uma coisa: recusar, ler ou ignorar calado) e
     a lista de textos num campo de texto (ia para o nome como «['x']»). O que não serve volta com o que mandar: um objeto no lugar de um texto
     dava erro 500. A opção que não existe só avisa, porque há app que aceita mais do que declara («mês» em dias, semanas e meses). O que falta,

@@ -224,6 +224,16 @@ class TestGraficosDaCasa(unittest.TestCase):
         g = I.piorou([I.limpar(c, {"app": "cronologia", "nome": "CronologIA"})])
         self.assertEqual((g["sinal"], g["frase"], g["linhas"]), ("bom", "Nada piorou no último mês contra o anterior.", []))
         self.assertIsNone(I.piorou([I.limpar(odisseia(), {"app": "odisseia", "nome": "OdisseIA"})]), "sem 2 meses fechados")
+        # 1.170.1: ver mais ou menos num mês não é pior, e a economia que cresceu (EconomIA) entrava como piora
+        meses = lambda *ms: [{"mes": f"2026-{10 + n}", **m} for n, m in enumerate(ms)]  # noqa: E731
+        o = I.limpar({"app": "odisseia", "em": "2026-12-14", "itens": [], "mensal": meses({"entraram": 2, "concluidos": 9, "episodios": 4, "paginas": 10},
+                                                                                          {"entraram": 9, "concluidos": 2, "episodios": 40, "paginas": 300}, {"parcial": True})},
+                     {"app": "odisseia", "nome": "OdisseIA"})
+        self.assertEqual(I.piorou([o])["linhas"], [])
+        e = lambda a, b: [x["titulo"] for x in I.piorou([I.limpar({"app": "economia", "em": "2026-12-14", "itens": [  # noqa: E731
+            {"id": "economia", "titulo": "Economia de verdade (3 meses)", "valor": 90, "unidade": "R$"}], "mensal": meses({"economia": a}, {"economia": b}, {"parcial": True})},
+            {"app": "economia", "nome": "EconomIA"})])["linhas"]]
+        self.assertEqual((e(40, 90), e(90, 40)), ([], ["Economia de verdade (3 meses)"]))
         # 1.137.0 (o dono: "no memoria pode tirar do que piorou, o objetivo do memoria é nem precisar mexer muito mesmo"): as
         # edições que caíram na MemorIA não entram; sozinha, ela nem conta como fonte
         m = {"app": "memoria", "em": "2026-12-14", "itens": [{"id": "edicoes", "titulo": "Edições", "valor": 1, "unidade": ""}],

@@ -282,7 +282,7 @@ class TestQuadrosProntos(unittest.TestCase):
         atencao = Q._atencao(apps)
         self.assertEqual((atencao[0]["valor"], len(atencao), atencao[-1]["nome"]), ("12 atrasados", 8, "E mais 6"))
         self.assertEqual(Q.linhas_modelo("atrasadas", [], {}, {"resolvia": apps["cronologia"]})[-1]["nome"], "E mais 5", "8 de 12, e o quadro diz quantas faltam")
-        self.assertEqual(len(S.limpar_agora({"linhas": linhas * 5, "total": 60})["linhas"]), 40)
+        self.assertEqual([len(S.limpar_agora({"linhas": linhas * n, "total": 12 * n})["linhas"]) for n in (10, 30)], [120, 300], "40 de cada tipo cabem")
 
     def test_um_app_de_antes_so_manda_8_linhas(self):
         """1.170.1: sem todas as linhas na mão, o quadro não diz que não há nenhuma nem que o total é aquele."""
@@ -1048,6 +1048,29 @@ class TestAgora152(Base):
         st, r = self.get("/api/agora")
         self.assertNotIn("tempo", [p["id"] for p in r["paginas"]], "sem esperar o tempo do que ficou guardado")
         self.assertLess(S.AGORA_SEG, 30, "a tela lê a cada 30 s e recebe sempre o de agora")
+
+    def test_a_ia_le_os_quadros_de_outra_ferramenta_do_app(self):
+        """1.170.1: o Saldo e mês e a Lista de compras leem outra ferramenta do app: a IA lia «nada para mostrar agora» para eles."""
+        from unittest import mock
+        from tests.test_rondas import ferr
+        velho, S.TOKEN = (S.TOKEN, dict(S._extras_cache)), "token-de-teste"
+        S._extras_cache.clear()
+
+        def volta():
+            S.TOKEN = velho[0]
+            S._extras_cache.clear()
+            S._extras_cache.update(velho[1])
+        self.addCleanup(volta)
+        self.ligar("economia", "EconomIA", [ferr("lista")], {"lista": "Lista Semanal (1 item):\n- 2 × Café: mais barato no Mercado Azul, R$ 14,90"})
+        q = {"ligado": True, "listas": [{"id": t, "pronta": t, "ligada": True} for t in ("lista_compras", "solar", "combustivel")]}
+        S.salvar_config({"quadro": q})
+        with mock.patch.object(S, "quadro_estados", return_value=([], {})), mock.patch.object(S, "assist_expostos", return_value=None), \
+                mock.patch.object(S, "quadro_energia", return_value=[]), mock.patch.object(S, "tempo_previsao", return_value=None), \
+                mock.patch.object(S, "quadro_desligado", side_effect=lambda t, lista=None: t == "combustivel"):
+            txt = S.quadro_texto()
+        self.assertIn("- Lista de compras (quadro pronto): 2 × Café R$ 14,90 · Mercado Azul", txt)
+        self.assertRegex(txt, r"- Energia solar \(quadro pronto\): o valor aparece só na tela\n")
+        self.assertRegex(txt, r"- Combustível \(quadro pronto\): desligado no app(?:\n|$)")
 
     def test_agora(self):
         from tests.test_rondas import ferr

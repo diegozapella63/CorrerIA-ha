@@ -28,11 +28,12 @@ SINAIS = ("ruim", "bom", "neutro")
 # os números em que mais é melhor (os outros, os problemas: atrasadas, vencidas, esquecidas, parados…, mais é pior)
 MELHOR_MAIOR = {"feito_esperado", "doses_no_horario", "poupanca_pct", "saldo_previsto_mes", "bens_valor_hoje", "bens_12_meses",
                 "amados", "feitas_30_dias", "pontos_30_dias", "concluidas_semana", "edicoes", "edicoes_semana", "checks_feitos",
-                "receita_total"}
+                "receita_total", "economia"}  # 1.170.1: a Economia de verdade do EconomIA (a que crescia entrava no O que piorou)
 # os que não são bons nem ruins por si (o tamanho da fila, o valor dos bens, que cai com o tempo, quem fez mais): não entram
 # no O que piorou
 NEUTROS = {"fila", "em_andamento", "renda", "bens_valor_hoje", "bens_12_meses", "amados", "odiados", "garantias_90_dias",
-           "feitas_30_dias", "pontos_30_dias", "criadas_semana", "folhas_novas"}
+           "feitas_30_dias", "pontos_30_dias", "criadas_semana", "folhas_novas",
+           "entraram", "concluidos", "episodios", "paginas"}  # 1.170.1: os do OdisseIA (ver mais ou menos num mês não é pior)
 # 1.127.0: e o gasto total do mês (o mensal do GerencIA 1.168.0)
 GASTOS = (("mercado", "Mercado"), ("farmacia", "Farmácia"), ("combustivel", "Combustível"), ("gasto_total", "Gasto total"))
 # 1.127.0: os do mensal em reais (sem o item do mesmo id, o O que piorou escreve R$). 1.170.1: e o pet shop do EconomIA

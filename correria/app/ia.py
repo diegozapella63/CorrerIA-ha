@@ -279,6 +279,8 @@ def sem_ids(t):
 # conta: k-1» e o «O deste mês: id v:…» do GerencIA e, no fim da frase, o do InventarIA, que é uma palavra só («… id escritorio»)
 _ID_TXT = (r"\bids?(?:(?: d[aeo] \w+)?\s*[:=]\s*|\s+)(?=[\w.:@/|+-]*[\d_.:-])[\w.:@/|+-]+"
            r"(?:,\s*(?=[\w.:@/|+-]*[\d_.:-])[\w.:@/|+-]+)*")
+# o de um calendário sem uid leva o título inteiro («casa|Dentista da Ana|2027-01-15T…»), e um uid pode ter =, { e %: vai até a data
+_ID_TXT = (r"(?:\bid\s*:\s*\w+(?:\.\w+)?\|[^\n]*?\|\d{4}-?\d\d-?\d\d(?:T\d\d:?\d\d(?::?\d\d)?(?:Z|[+-]\d\d:?\d\d)?)?(?![\w|])|" + _ID_TXT + ")")
 SEM_ID_RE = re.compile(rf"\s*\(\s*{_ID_TXT}\s*\)|\s*[,;]\s*{_ID_TXT}|(?:\s*\bO deste mês:)?\s*{_ID_TXT}|(?<=[.…)])\s+id [\w-]+\.?$")
 
 
@@ -718,6 +720,11 @@ class Agente:
                     passo("Pesquisando na internet…" if f is PESQUISA else f"Lendo o arquivo no {f['app']['nome']}…" if f.get("anexo") and anexo
                           else f"Consultando o {f['app']['nome']}…")
                     leu_de_fora = leu_de_fora or f is PESQUISA or bool(f.get("anexo") and anexo) or bool(f.get("de_fora"))
+                    # 1.170.1: a opção que não existe era ignorada calada pelo app, e a resposta falava de tudo como se fosse só dela
+                    args, nao_serve, avisos = F.conferir(f, args, False)
+                    if nao_serve:
+                        anotar(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → ERRO: não foi chamada: {'; '.join(nao_serve[:8])}. Corrija e chame de novo.", c, erro=True)
+                        continue
                     marca = chave_leitura(f, args) if f.get("anexo") and anexo else None
                     if marca and marca in lido:  # já lido nesta conversa: a mesma leitura, sem chamar o app de novo
                         res, erro = lido[marca], False
@@ -732,7 +739,8 @@ class Agente:
                     info["usou"].append({"ferramenta": f["id"], "argumentos": args})
                     if f["app"]["nome"] not in usados:
                         usados.append(f["app"]["nome"])
-                    anotar(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → {'ERRO: ' if erro else ''}{cortado(res, f.get("max_resultado") or MAX_RESULTADO)}", c, erro=erro)
+                    aviso = f"Atenção: {'; '.join(avisos[:8])}. {F.LIDO_ASSIM}\n" if avisos and not erro else ""
+                    anotar(f"{f['id']}({json.dumps(args, ensure_ascii=False)}) → {'ERRO: ' if erro else ''}{aviso}{cortado(res, f.get("max_resultado") or MAX_RESULTADO)}", c, erro=erro)
                 # 1.9.0: as leituras além das 4 voltam como não feitas, para a IA pedir de novo (antes sumiam)
                 for f, c in todas_ler[MAX_CHAMADAS:]:
                     args = c.get("argumentos") if isinstance(c.get("argumentos"), dict) else {}

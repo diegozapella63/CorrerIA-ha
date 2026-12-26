@@ -51,8 +51,9 @@ class TestPorFazer(unittest.TestCase):
         self.assertEqual((l["tom"], l["cartao"]["ic"], l["valor"]), ("atrasado", "recall", "2 · Televisão e Aspirador"))
 
     def test_os_nomes_vem_tambem_das_linhas_que_nao_cabem(self):
-        """Com 40 consumíveis acabando, as notas e as novidades passam das AGORA_LINHAS que o CorrerIA guarda (1.170.1: eram 8)."""
-        v = S.limpar_agora(agora(notas=2, novas=2, cons=41))
+        """Com muitos consumíveis na frente, as notas e as novidades podem passar das AGORA_LINHAS que o CorrerIA guarda (1.170.1: eram 8)."""
+        with mock.patch.object(S, "AGORA_LINHAS", 8):
+            v = S.limpar_agora(agora(notas=2, novas=2, cons=12))
         self.assertEqual({l["tipo"] for l in v["linhas"]}, {"consumivel"})
         self.assertEqual([l["valor"] for l in Q.linhas_modelo("por_fazer", [], {}, {"inventario": v})],
                          ["2 · Mercado Sol e Farmácia Lua", "2 · Televisão e Aspirador"])

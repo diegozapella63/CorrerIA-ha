@@ -45,6 +45,8 @@ PRONTAS = (("tempo", "Tempo"), ("energia", "Energia agora"), ("comodos", "Energi
 FIXOS = ("aseguir", "depois", "tarefasdia", "folha", "placar", "agora")  # a CronologIA desenha (só na Tela cheia; o Placar também nos Gráficos)
 SEM_SENSORES = ("placar", "tempo", "aseguir", "depois", "tarefasdia", "folha", "agora")  # as prontas que não têm sensores para escolher
 DESLIGADAS = ("agora",)  # as prontas que começam desligadas em toda casa (o Tempo, só numa que já tinha o quadro)
+# 1.170.1: as que somam os medidores da casa, expostos ao Assist ou não: a IA fica sabendo que o valor está na tela
+SO_NA_TELA = ("energia_hoje", "agua_hoje", "gas_hoje", "energia_mes", "solar")
 # 1.76.0 (o dono: "criar também o bloco da direita"; "nas opções bloco inferior esquerdo, bloco superior esquerdo e por aí vai";
 # "e também vamos ter bloco do meio esquerdo… e bloco do meio da direita"): três colunas da Tela cheia, cada uma com o bloco
 # de cima, o do meio e o de baixo; cada bloco troca de lista no seu tempo
@@ -2430,7 +2432,8 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
                 "o CronologIA desenha, só na Tela cheia e só com algo acontecendo" if l.get("pronta") == "agora" else \
                 "o CronologIA desenha, só na Tela cheia" if l.get("pronta") in FIXOS else \
                 "; ".join(f"{x['nome']} {x['valor']}".rstrip() for x in p["linhas"]) if p else \
-                nao_respondeu([mudo]) if mudo else "nada para mostrar agora"
+                "desligado no app" if l.get("pronta") in desligados else \
+                nao_respondeu([mudo]) if mudo else "o valor aparece só na tela" if l.get("pronta") in SO_NA_TELA else "nada para mostrar agora"
             out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")
     livres = modelos_texto(q, apps_ligados, desligados)
     return "\n".join(out + ([livres] if livres else []))

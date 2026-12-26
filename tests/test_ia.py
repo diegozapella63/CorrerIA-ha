@@ -75,6 +75,23 @@ class TestAgente(unittest.TestCase):
         self.assertIn("gerencia_resumo({}) → Hoje no GerencIA: 3 contas, R$ 120,00.", p2, "o resultado volta para a IA")
         self.assertEqual(self.app.feitos[0]["cliente"], "WhatsApp")
 
+    def test_a_leitura_com_um_campo_errado(self):
+        """1.170.1: numa leitura, a opção que não existe era ignorada calada pelo app, e a resposta falava de tudo; um objeto no lugar de um
+        texto dava erro 500. A IA fica sabendo dos dois, e o que só tem um jeito de ler vira o tipo certo."""
+        campos = {"tipo": {"type": "string", "enum": ["despesa", "receita"]}, "meses": {"type": "integer"}, "busca": {"type": "string"}}
+        app = AppFalso("GerencIA", ferramentas=[{"nome": "resumo", "titulo": "Resumo", "descricao": "O que tem.", "grava": False, "apaga": False,
+                                                 "entrada": {"type": "object", "properties": campos, "additionalProperties": False}}])
+        self.addCleanup(app.fechar)
+        app.publicar(self.share, "gerencia")
+        ag = self.agente({"chamar": [{"ferramenta": "gerencia_resumo", "argumentos": {"tipo": "gasto", "meses": "3"}}], "resposta": ""},
+                         {"chamar": [{"ferramenta": "gerencia_resumo", "argumentos": {"busca": {"nome": "Feira"}}}], "resposta": ""},
+                         {"chamar": [], "resposta": "Pronto."})
+        self.assertEqual(ag.responder(self.hist("quanto gastei?"), ANA, "correria", "CorrerIA", AGORA)["resposta"], "Pronto.")
+        self.assertEqual([c["argumentos"] for c in app.feitos], [{"tipo": "gasto", "meses": 3}], "a segunda nem chegou ao app")
+        self.assertIn("→ Atenção: tipo não tem a opção «gasto» (tem: despesa, receita). Se a resposta não levou isso em conta, chame de novo com o que vale.\nHoje no GerencIA",
+                      self.ia.pedidos[1])
+        self.assertIn("→ ERRO: não foi chamada: busca tem de ser um texto. Corrija e chame de novo.", self.ia.pedidos[2])
+
     def test_argumentos_no_campo_json_do_gemini(self):
         """1.35.1 (o dono: «Argumento desconhecido: json» depois do Sim): com a saída estruturada, o Gemini do Home Assistant
         põe os argumentos num campo «json» de texto; eles vão para o app como objeto (também em texto, ou com o json dentro)."""
@@ -493,6 +510,8 @@ class TestCriarNaHora175(unittest.TestCase):
         for do_app, para_a_pessoa in (
                 ("Criado: Dentista · 15/01/2027 (sexta) 15:00–16:00 · Casa. id: calendar.casa|fake-91|2027-01-15T15:00:00-03:00", "Criado: Dentista · 15/01/2027 (sexta) 15:00–16:00 · Casa."),
                 ("Criado: Feira · Casa. id: calendar.casa|abc1@google.com_20270115T110000Z|2027-01-15T08:00:00+00:00", "Criado: Feira · Casa."),
+                ("Criado: Dentista da Ana · Casa. id: calendar.casa|Dentista da Ana|2027-01-15T15:00:00-03:00", "Criado: Dentista da Ana · Casa."),
+                ("Criado: Feira · Casa. id: calendar.casa|{a1=b%20c}|2027-01-15", "Criado: Feira · Casa."),
                 ("Banco cadastrado: Banco Azul. id da conta: k-ac8b62751668de", "Banco cadastrado: Banco Azul."),
                 ("Fixo cadastrado: Luz · R$ 90,00. O deste mês: id v:r-ab12:2027-01.", "Fixo cadastrado: Luz · R$ 90,00."),
                 ("Cômodo criado: Escritório, código ESC. Os itens vão ser ESC-001, ESC-002… id escritorio", "Cômodo criado: Escritório, código ESC. Os itens vão ser ESC-001, ESC-002…"),
