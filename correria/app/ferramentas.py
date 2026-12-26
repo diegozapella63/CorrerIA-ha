@@ -32,7 +32,7 @@ _SO_COM = {
     "inventario": {"consumiveis": "avaliar pareceres avaliar_varios amados_e_odiados comprei substituir_consumivel substituir_por_foto "
                                   "arquivar_consumivel gosto_consumivel odiar_marca",
                    "novidades": "novidades conferir_novidades apps_novidades apps_computador",
-                   "ia": "apagar_pesquisa recursos buscar_recursos", "bens": "fipe", "areas": "novo_comodo editar_comodo ordenar_comodos"},
+                   "ia": "apagar_pesquisa recursos buscar_recursos", "bens": "fipe", "areas": "novo_comodo editar_comodo ordenar_comodos", "aparelhos": "pilhas"},
     "odisseia": {"livros": "buscar_livro lendo"},
 }
 SO_COM = {app: {nome: rid for rid, nomes in m.items() for nome in nomes.split()} for app, m in _SO_COM.items()}

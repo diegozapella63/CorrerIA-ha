@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.171.0
+
+- **Baterias fracas**: ao lado de quanto falta, o quadro mostra a pilha do aparelho, como «12% · CR2032». O tipo vem do InventarIA
+  1.227.0, com **Usar aparelhos do Home Assistant** ligado nas Configurações dele. Lá, o Agora põe a pilha na lista de compras.
+
 ## 1.170.2
 
 - **Quadros de lista**, como **Compromissos de amanhã**, **Próximos 7 dias**, **Faturas**, **Promoções** e **Lembretes**: paravam

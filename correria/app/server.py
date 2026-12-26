@@ -5470,6 +5470,8 @@ QUADRO_EXTRAS_EXEMPLO = {
         ],
     }, ensure_ascii=False),
     # 1.146.0: Amados e odiados (InventarIA, na prévia; dados inventados)
+    "inventario:pilhas": json.dumps({"aparelhos": [{"nome": "Sensor da porta", "pilha": "CR2032", "bateria": "12%", "fraca": True,
+                                                   "sensores": ["sensor.sensor_porta_bateria"]}]}, ensure_ascii=False),
     "inventario:amados_e_odiados": json.dumps({
         "amados": [{"nome": "Café Torrado Exemplo", "por_que": "sabor forte"}],
         "odiados": [{"nome": "Detergente Exemplo", "por_que": "resseca as mãos"}],
@@ -5775,6 +5777,14 @@ def sem_por_fazer(lista):
     return "" if any(apps.recurso_ligado(lista, f"inventario.{r}") for r in ("areas", "consumiveis", "novidades")) else "Desligado no InventarIA."
 
 
+def _tem_ferramenta(a, nome):
+    """O app publica essa ferramenta agora (a versão dele a tem, e a opção dela está ligada lá)."""
+    try:
+        return any(f["nome"] == nome for f in APPS.ferramentas(a)["ferramentas"])
+    except Exception:  # noqa: BLE001  o app fora do ar
+        return False
+
+
 def quadro_extras(tipos):
     """{"<app>:<ferramenta>": texto} das ferramentas dos quadros prontos de tipos (quadro.EXTRAS), dos apps ligados aqui."""
     if not TOKEN and DEV:
@@ -5788,7 +5798,7 @@ def quadro_extras(tipos):
             # 1.79.0: o quarto item é o nome do guardado (a mesma ferramenta com outros argumentos, como a agenda de amanhã)
             app, nome, args = e[:3]
             a, chave = por_app.get(app), e[3] if len(e) > 3 else f"{app}:{nome}"
-            if not a:
+            if not a or t == "baterias" and not _tem_ferramenta(a, nome):  # 1.171.0: as Baterias fracas valem sem o InventarIA
                 continue
             c = _extras_cache.setdefault(chave, {"t": 0.0, "v": None, "indo": False})
             if c["v"] is None and not c["indo"]:  # a primeira vez espera (como o quadro_apps)

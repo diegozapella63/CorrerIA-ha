@@ -235,6 +235,8 @@ EXTRAS = {
     "voo": (("cronologia", "voos", {}),),
     # 1.146.0
     "amados": (("inventario", "amados_e_odiados", {}),),
+    # 1.171.0: o quadro é da casa; o InventarIA só diz a pilha de cada um
+    "baterias": (("inventario", "pilhas", {}),),
 }
 BATERIA_FRACA = 20
 # os sensores de temperatura que não são do cômodo (o do processador de um roteador, o de uma bateria)
@@ -702,8 +704,18 @@ def _aberturas(estados, mapa):
         [{"nome": _nome_de(s), "valor": " · ".join(x for x in (mapa.get(s["entity_id"]), como) if x)} for s, como in abertos[:MAX_SENSORES - 1]]
 
 
-def _baterias(estados):
-    """1.68.0: Baterias fracas: as de BATERIA_FRACA% ou menos (e as que o aparelho diz que estão fracas), a mais fraca antes."""
+def _pilhas(texto):
+    """1.171.0: {sensor: «CR2032»} do inventario_pilhas em JSON; sem ele (o InventarIA de antes, ou a opção desligada lá), {}."""
+    try:
+        linhas = json.loads(texto or "{}").get("aparelhos") or []
+        return {str(eid): _corta(a.get("pilha"), 24) for a in linhas if a.get("pilha") for eid in a.get("sensores") or []}
+    except (ValueError, AttributeError, TypeError):
+        return {}
+
+
+def _baterias(estados, pilhas=None):
+    """1.68.0: Baterias fracas: as de BATERIA_FRACA% ou menos (e as que o aparelho diz que estão fracas), a mais fraca antes.
+    1.171.0: com a pilha que o aparelho usa, do InventarIA (pilhas: {sensor: tipo})."""
     vistos, fracas = 0, []
     for s in estados:
         eid, a = str(s.get("entity_id") or ""), s.get("attributes") or {}
@@ -723,8 +735,10 @@ def _baterias(estados):
     if not vistos:
         return []
     fracas.sort(key=lambda x: x[0])
+    tipo = lambda s: (pilhas or {}).get(s["entity_id"])  # noqa: E731
     return [{"nome": "Fracas", "valor": str(len(fracas)) if fracas else f"todas acima de {BATERIA_FRACA}%", "destaque": True}] + \
-        [{"nome": _nome_de(s), "valor": v, "cartao": {"ic": "bateria", "grande": v}, "tom": "atrasado",  # 1.73.0
+        [{"nome": _nome_de(s), "valor": f"{v} · {tipo(s)}" if tipo(s) else v, "tom": "atrasado",
+          "cartao": {"ic": "bateria", "grande": v, **({"pequeno": tipo(s)} if tipo(s) else {})},  # 1.73.0
           **({"n": round(n, 1), "de": 100} if n >= 0 else {})} for n, s, v in fracas[:MAX_SENSORES - 1]]  # 1.135.0: a barra de 0 a 100
 
 
@@ -2228,7 +2242,7 @@ def linhas_modelo(tipo, estados, mapa=None, apps=None):
     if tipo == "aberturas":
         return _aberturas(estados, mapa)
     if tipo == "baterias":
-        return _baterias(estados)
+        return _baterias(estados, _pilhas((apps or {}).get("inventario:pilhas")))
     casa = {"tocando": _tocando, "ar": _ar, "seguranca": _seguranca, "sem_resposta": _sem_resposta}
     if tipo in casa:
         return casa[tipo](estados, mapa)
