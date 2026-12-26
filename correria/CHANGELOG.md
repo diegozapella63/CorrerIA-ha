@@ -12,6 +12,17 @@
 - **Gemini Notebook**: os passos para ligar ficaram mais curtos, pelo **Modo pessoal** do Google.
 - **IA que quer se conectar**: numa conversa longa, o pedido agora aparece embaixo da última mensagem. Antes ficava no alto,
   fora da vista.
+- **Quem aprova uma IA**: deixar uma IA se conectar, ou trocar **Só ver** por **Ver e mudar**, agora é só de quem administra o
+  Home Assistant.
+- **Gráficos**: num quadro de números, um nome de duas linhas não desce mais só o número dele: os números ficam na mesma
+  altura.
+- **Conversa**: entende melhor os pedidos das novidades dos outros apps, como quanto resta de um remédio, de quem é a vez e a
+  nota de uma loja no Reclame Aqui.
+- **Teclado**: nos campos dos cartões de **Configurações**, o Enter salva.
+- **Chrome virtual**: cada atualização do CorrerIA traz o Chrome mais novo, com as correções de segurança. Nos computadores
+  Intel e AMD, esta baixa uns 220 MB a mais.
+- **Chrome virtual e o painel**: um site aberto no Chrome virtual não consegue mais mandar pedidos ao CorrerIA.
+- **Google, Claude, WhatsApp e YouTube**: quando a internet cai no meio de uma resposta, a tela diz quem não respondeu.
 
 ## 1.168.0
 
@@ -24,10 +35,6 @@
   **Novo quadro**.
 - **Consumíveis e garantias**: o «mais» no fim do quadro não conta mais as notas e as novidades do InventarIA.
 - **Portas e alarme**: um pedido escrito com letras escondidas, ou de outro alfabeto, também espera o Sim.
-- **Gráficos**: num quadro de números, um nome de duas linhas não desce mais só o número dele: os números ficam na mesma
-  altura.
-- **Conversa**: entende melhor os pedidos das novidades dos outros apps, como quanto resta de um remédio, de quem é a vez e a
-  nota de uma loja no Reclame Aqui.
 
 ## 1.167.0
 

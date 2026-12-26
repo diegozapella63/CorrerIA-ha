@@ -14,6 +14,7 @@ Tudo fica em /data/google.json (600), fora do Exportar e do backup do app; da te
 tiraria também a do Gemini Notebook, que usa o mesmo cliente."""
 import base64
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -36,6 +37,8 @@ DESLIGADA_RAZOES = {"accessNotConfigured", "SERVICE_DISABLED"}
 ESCOPO_RAZOES = {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}
 CHEIO_RAZOES = {"storageQuotaExceeded", "teamDriveFileLimitExceeded"}
 MAX_TIMEOUT = 120
+# o http.client.HTTPException é a resposta cortada no meio (IncompleteRead), que não é OSError
+SEM_RESPOSTA = (urllib.error.URLError, OSError, http.client.HTTPException, ValueError)
 VENCEU = "O login do Google venceu. Entre com o Google de novo."
 FALTOU = "Faltou a permissão de criar planilhas e documentos. Entre com o Google de novo e marque a caixa dela."
 COLE = "Cole o endereço inteiro que apareceu no navegador (começa com http://127.0.0.1)."
@@ -43,11 +46,12 @@ COLE = "Cole o endereço inteiro que apareceu no navegador (começa com http://1
 
 class ErroGoogle(ValueError):
     """Uma falha com a frase para a pessoa (o servidor responde 400 com ela). link: o próximo passo, (o rótulo, o endereço);
-    depois: vale tentar de novo sozinho (a rede, o 429, o Google fora do ar); login: só entrando de novo; codigo: o do Google."""
+    depois: vale tentar de novo sozinho (a rede, o 429, o Google fora do ar); login: só entrando de novo; cliente: o Google não
+    reconhece o ID ou a chave secreta; codigo: o do Google."""
 
-    def __init__(self, texto, link=None, depois=False, login=False, codigo=0):
+    def __init__(self, texto, link=None, depois=False, login=False, cliente=False, codigo=0):
         super().__init__(texto)
-        self.link, self.depois, self.login, self.codigo = link, depois, login, codigo
+        self.link, self.depois, self.login, self.cliente, self.codigo = link, depois, login, cliente, codigo
 
 
 def mascarar(email):
@@ -64,6 +68,16 @@ def _miolo(jwt):
         return v if isinstance(v, dict) else {}
     except (IndexError, ValueError):
         return {}
+
+
+def _da_recusa(e):
+    """O «error» que veio com a recusa, ou None: o corpo pode vir vazio, em HTML ou cortado no meio."""
+    try:
+        return json.loads(e.read() or b"{}").get("error")
+    except (*SEM_RESPOSTA, AttributeError):
+        return None
+    finally:
+        e.close()
 
 
 def _razoes(err):
@@ -228,23 +242,38 @@ class Conta:
                 v = json.loads(r.read() or b"{}")
             return v if isinstance(v, dict) else {}
         except urllib.error.HTTPError as e:
-            try:
-                err = json.loads(e.read() or b"{}").get("error")
-            except (ValueError, AttributeError):
-                err = ""
-            finally:
-                e.close()
+            err = _da_recusa(e)
             if err == "invalid_grant" and entrando:
                 raise ErroGoogle("Esse endereço já foi usado ou venceu: toque em Entrar com o Google de novo.") from e
             if err == "invalid_grant":
                 raise self._venceu() from e
-            if err in ("invalid_client", "unauthorized_client"):
-                raise ErroGoogle("O Google não reconheceu o cliente: confira o ID e a chave secreta.") from e
+            if err in ("invalid_client", "unauthorized_client", "deleted_client", "disabled_client"):  # a chave secreta errada ou trocada, ou o cliente apagado
+                c = self.publico()
+                raise ErroGoogle("O Google não reconheceu o cliente. " + (
+                    "Confira o cartão do Gemini Notebook e entre com o Google de novo." if c["do_notebook"] and c["tem_notebook"]
+                    else "Toque em Apagar o ID do cliente e cole o ID e a chave secreta do Google Cloud."), cliente=True) from e
             if e.code == 429 or e.code >= 500:
                 raise ErroGoogle("O Google não respondeu agora. Tente de novo.", depois=True, codigo=e.code) from e
             raise ErroGoogle(f"O Google recusou o login ({e.code}).", codigo=e.code) from e
-        except (urllib.error.URLError, OSError, ValueError) as e:
+        except SEM_RESPOSTA as e:
             raise ErroGoogle("Não consegui falar com o Google agora.", depois=True) from e
+
+    def _renovar(self, d):
+        """O acesso novo. Se o Google não reconhece mais a chave secreta guardada, vale a de agora do Gemini Notebook, que a pessoa
+        pode ter trocado lá; sem outra, nada tenta até ela entrar de novo."""
+        cid, seg = self.emprestado()
+        chaves = [d["client_secret"]] + ([seg] if d.get("do_notebook") and cid == d["client_id"] and seg not in ("", d["client_secret"]) else [])
+        for n, chave in enumerate(chaves, 1):
+            try:
+                r = self._token({"refresh_token": d["refresh_token"], "client_id": d["client_id"], "client_secret": chave, "grant_type": "refresh_token"})
+            except ErroGoogle as e:
+                if e.cliente and n == len(chaves):
+                    raise self._venceu(str(e)) from e
+                if not e.cliente:
+                    raise
+            else:
+                d["client_secret"] = chave
+                return r
 
     def acesso(self, novo=False):
         """O acesso de agora (vale uma hora). novo: renova mesmo que pareça valer."""
@@ -256,8 +285,7 @@ class Conta:
                 raise ErroGoogle("Entre com o Google em Mais › Configurações › Integrações › Conta do Google.", login=True)
             if not novo and d.get("access_token") and float(d.get("expira") or 0) > self.agora():
                 return d["access_token"]
-            r = self._token({"refresh_token": d["refresh_token"], "client_id": d["client_id"], "client_secret": d["client_secret"],
-                             "grant_type": "refresh_token"})
+            r = self._renovar(d)
             d.update(access_token=r.get("access_token") or "", expira=self.agora() + int(r.get("expires_in") or 3600) - 60)
             self.gravar(d)
             return d["access_token"]
@@ -265,7 +293,7 @@ class Conta:
     # ---- as APIs
     def pedir(self, metodo, url, corpo=None, bruto=None, tipo="application/json", tentativas=3):
         """Um pedido às APIs do Google com o acesso da conta. O 429 espera e tenta de novo; o 401 renova o acesso uma vez."""
-        dados = bruto if bruto is not None else json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode() if corpo is not None else None
+        dados = bruto if bruto is not None else json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "ignore") if corpo is not None else None
         novo, n = False, 0
         while True:
             req = urllib.request.Request(url, data=dados, method=metodo,
@@ -275,12 +303,7 @@ class Conta:
                     v = json.loads(r.read() or b"{}")
                 return v if isinstance(v, dict) else {}
             except urllib.error.HTTPError as e:
-                try:
-                    err = json.loads(e.read() or b"{}").get("error")
-                except (ValueError, AttributeError):
-                    err = None
-                finally:
-                    e.close()
+                err = _da_recusa(e)
                 err = err if isinstance(err, dict) else {"message": str(err or "")}
                 razoes = _razoes(err)
                 if e.code == 401 and not novo:
@@ -291,7 +314,7 @@ class Conta:
                     n += 1
                     continue
                 raise self._erro(e.code, err, razoes, url) from e
-            except (urllib.error.URLError, OSError, ValueError) as e:
+            except SEM_RESPOSTA as e:
                 raise ErroGoogle("Não consegui falar com o Google agora.", depois=True) from e
 
     def _erro(self, codigo, err, razoes, url):
@@ -311,7 +334,8 @@ class Conta:
         if codigo == 403 and razoes & CHEIO_RAZOES:
             return ErroGoogle("O seu Google Drive está cheio. Libere espaço e toque em Atualizar agora.", codigo=codigo)
         if codigo == 413:
-            return ErroGoogle("Ficou grande demais para o Google.", codigo=codigo)
+            return ErroGoogle("Ficou grande demais para o Google: desmarque esta lista ou este bloco.", codigo=codigo)
         if codigo >= 500:
             return ErroGoogle("O Google não respondeu agora.", depois=True, codigo=codigo)
-        return ErroGoogle("O Google não deixou mexer neste arquivo." if codigo == 403 else f"O Google recusou ({codigo}).", codigo=codigo)
+        return ErroGoogle("O Google não deixou mudar este arquivo. Confira no Google Drive se você pode editar e toque em Atualizar agora." if codigo == 403
+                          else f"O Google recusou ({codigo}). Toque em Atualizar agora para tentar de novo.", codigo=codigo)

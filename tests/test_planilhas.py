@@ -186,7 +186,7 @@ class TestCortadas(Base):
             return {"encontrados": len(v), "mostrando": min(300, len(v)), "lancamentos": v[:300]}
         dez = self.ler("lancamentos", "gerencia", "lancamentos", f)[-1]
         self.assertEqual((dez.titulo, len(dez.linhas), len({x[1] for x in dez.linhas})), ("Dezembro 2026", 1240, 1240))
-        self.nao("O dia 01/01/2026 passou do que dá", "lancamentos", "gerencia", "lancamentos", lambda a: {"encontrados": 2000, "mostrando": 1000, "lancamentos": []})
+        self.nao("O dia 22/12/2025 passou do que dá", "lancamentos", "gerencia", "lancamentos", lambda a: {"encontrados": 2000, "mostrando": 1000, "lancamentos": []})
 
     def test_os_itens_por_comodo_e_por_categoria(self):
         ls = [dict(ITENS[0], id=f"i{n}", nome=f"Item {n}", comodo="Sala" if n < 30 else "Cozinha", categoria="Móveis" if n % 2 else "Outros") for n in range(40)] + [dict(ITENS[0], id="carro", comodo="Bens")]
@@ -225,6 +225,70 @@ class TestCortadas(Base):
         self.nao("O dia 25/12/2026 passou", "agenda", "cronologia", "agenda", lambda a: {"encontrados": 9, "mostrando": 1, "eventos": []})
         for fora in (["Trabalho"], [{"nome": "Trabalho"}], "Trabalho"):
             self.nao("O calendário Trabalho não respondeu", "agenda", "cronologia", "agenda", lambda a, x=fora: dict(f(a), calendarios_sem_resposta=x), depois=True)
+
+    def test_a_agenda_sem_um_calendario(self):
+        """O calendário fora do ar no Home Assistant sai calado da resposta do CronologIA: sem ele, a planilha fica como estava."""
+        pessoal, casa = self.apps.casa["cronologia"]["calendarios"]["calendarios"]
+        self.p.escolher("agenda", True)
+        pl = self.g.planilha("Casa — Agenda")
+        antes = pl.ver("Próximos 30 dias")
+        self.apps.casa["cronologia"]["agenda"] = {"encontrados": 0, "mostrando": 0, "eventos": []}
+        nao_leu = "O CronologIA ainda não leu os calendários. A planilha fica como estava."
+        for r, frase in (({"calendarios": [dict(pessoal, fora_do_ar=True), casa]}, "O calendário Pessoal não respondeu. A planilha fica como estava."),
+                         ("Nenhum calendário no Home Assistant.", nao_leu), ({"calendarios": 3}, nao_leu), ({"calendarios": []}, nao_leu)):
+            self.apps.casa["cronologia"]["calendarios"] = r
+            self.p.pedir(["agenda"])
+            self.assertEqual((self.um("agenda")["erro"], self.um("agenda")["espera"], pl.ver("Próximos 30 dias")), (frase, True, antes), r)
+        self.apps.casa["cronologia"]["calendarios"] = (400, "As ferramentas estão desligadas no CronologIA.")  # a recusa diz o que o app disse
+        self.p.pedir(["agenda"])
+        self.assertEqual((self.um("agenda")["erro"], self.um("agenda")["espera"]),
+                         ("O CronologIA recusou: As ferramentas estão desligadas no CronologIA. Toque em Atualizar agora para tentar de novo.", False))
+        # escondido no CronologIA, o calendário fora do ar não faz falta
+        self.apps.casa["cronologia"]["calendarios"] = {"calendarios": [dict(pessoal, fora_do_ar=True, oculto=True), dict(casa, oculto=True)]}
+        self.p.pedir(["agenda"])
+        self.assertEqual((self.um("agenda")["erro"], len(pl.ver("Próximos 30 dias"))), ("", 1))
+
+    def test_as_tarefas_antes_de_o_resolvia_ler_as_listas(self):
+        self.p.escolher("tarefas", True)
+        antes = self.g.planilha("Casa — Tarefas").ver("Tarefas")
+        self.apps.casa["resolvia"] = {"resumo": {"listas": []}, "tarefas": {"encontradas": 0, "mostrando": 0, "tarefas": []}}
+        self.p.pedir(["tarefas"])
+        self.assertEqual((self.um("tarefas")["erro"], self.um("tarefas")["espera"], self.g.planilha("Casa — Tarefas").ver("Tarefas")),
+                         ("O ResolvIA ainda não leu as listas. A planilha fica como estava.", True, antes))
+
+    def test_o_fixo_que_o_dia_util_leva_para_o_outro_mes(self):
+        """O GerencIA só acha um fixo no período do mês dele: o aluguel de 1/1, adiantado para 31/12, só vem em quem pede janeiro."""
+        def f(a):
+            v = [{"id": "f1", "data": "2026-12-31", "descricao": "Aluguel", "valor": 1000}] if a["de"] <= "2027-01-01" <= a["ate"] else []
+            return {"encontrados": len(v), "mostrando": len(v), "lancamentos": v}
+        self.assertEqual([(x.titulo, [y[1] for y in x.linhas]) for x in self.ler("lancamentos", "gerencia", "lancamentos", f) if x.linhas], [("Dezembro 2026", ["Aluguel"])])
+
+    def test_o_preco_de_uma_busca_de_antes(self):
+        """EconomIA 1.153.0: o preço que não veio na última busca diz o dia dele, sem o ano."""
+        texto = "Lista de compras (1 itens). Preços da última busca, de 22/12/2026.\n- Leite integral: mais barato no Mercado Sol, R$ 5,49{}; comprado 2 vezes, a última em 20/12/2026, a cada 7 dias"
+        for resto, dia, tam, medida, outras in (
+                (", visto em 21/12 (Mercado Lua R$ 6,00), 1 L", date(2026, 12, 21), "1 L", "", "Mercado Lua R$ 6,00"),
+                (", visto em 21/12, 2 L (R$ 2,75 por litro)", date(2026, 12, 21), "2 L", "R$ 2,75 por litro", ""),
+                (", visto em 21/12", date(2026, 12, 21), "", "", ""),
+                (", visto em 23/12, 1 L", date(2026, 12, 23), "1 L", "", ""),  # o Buscar de um item só, depois da busca de todos
+                (", visto em 30/12, 1 L", date(2025, 12, 30), "1 L", "", ""),
+                (" (Mercado Lua R$ 6,00 visto em 21/12, Atacado (Vila) R$ 7,00), 500 ml (R$ 10,98 por litro)", date(2026, 12, 22), "500 ml", "R$ 10,98 por litro",
+                 "Mercado Lua R$ 6,00 visto em 21/12, Atacado (Vila) R$ 7,00")):
+            linha = self.ler("compras", "economia", "lista", texto.format(resto))[0].linhas[0]
+            self.assertEqual(linha[3:9], ["Mercado Sol", 5.49, dia, tam, medida, outras], resto)
+
+    def test_a_nota_que_o_app_cortou(self):
+        """O app corta a nota em 300 letras, como o JavaScript conta (um emoji vale 2): a planilha põe «…», e a metade do emoji sai."""
+        cortada, meio = "🎂" + "x" * 298, "x" * 299 + "\ud83c"
+        self.apps.casa["resolvia"]["tarefas"] = lambda a: {"encontradas": 3, "mostrando": 3, "tarefas": [dict(TAREFAS[2], id=str(i), notas=n) for i, n in enumerate((cortada, meio, "curta 🎂"))]}
+        self.p.escolher("tarefas", True)
+        self.assertEqual(self.um("tarefas")["erro"], "")
+        self.assertEqual(sorted(x[9] for x in self.g.planilha("Casa — Tarefas").ver("Tarefas")[1:]), sorted([cortada + "…", "x" * 299 + "…", "curta 🎂"]))
+        self.apps.casa["cronologia"]["agenda"] = {"encontrados": 1, "mostrando": 1, "eventos": [
+            {"id": "e1", "titulo": "Festa", "data": "2026-12-26", "dia_todo": True, "notas": meio, "local": "Rua " + "y" * 196}]}
+        self.p.escolher("agenda", True)
+        linha = self.g.planilha("Casa — Agenda").ver("Próximos 30 dias")[1]
+        self.assertEqual((self.um("agenda")["erro"], linha[7], linha[10]), ("", "Rua " + "y" * 196 + "…", "x" * 299 + "…"))
 
     def test_a_lista_de_compras_que_nao_bate(self):
         for t in (COMPRAS.replace("(3 itens)", "(4 itens)"), "outra coisa", COMPRAS.replace("R$ 5,49 (Mercado Lua", "caro (Mercado Lua"), ""):
@@ -277,7 +341,7 @@ class TestNoGoogle(Base):
         # criou, e a gravação não foi aceita: a próxima vez continua na mesma
         self.g.erros = [(200, {"id": "a", "trashed": False}), (200, {"sheets": []}), (400, {})]
         self.p.pedir()
-        self.assertEqual(self.um("tarefas")["erro"], "O Google recusou (400).")
+        self.assertEqual(self.um("tarefas")["erro"], "O Google recusou (400). Toque em Atualizar agora para tentar de novo.")
         self.p.pedir()
         self.assertEqual((self.um("tarefas")["erro"], len(self.g.arquivos)), ("", 1))
 
@@ -363,6 +427,18 @@ class TestDocumentos(Base):
         self.assertEqual([b["nome"] for b in self.p.publico([])["blocos"]], ["Mercado", "Receitas da Carla <3"])  # o nome de agora
         self.assertIn('<span style="color:#0b67a8">Farinha</span> e <span style="font-size:15pt">ovos</span>', self.g.achar("Casa — Receitas da Carla <3")["html"])
 
+    def test_o_telefone_e_a_metade_de_um_emoji_nao_vao(self):
+        """No nome do bloco, que vira o do arquivo e o título, e no Resumo do mês."""
+        ler = self.apps.casa["memoria"]["ler_bloco"]
+        self.apps.casa["memoria"]["ler_bloco"] = lambda a: dict(ler(a), nome="Marceneiro (11) 9 8888-7777 \ud83c")
+        self.p.escolher("bloco:b1", True, "Marceneiro")
+        self.assertEqual(self.um("bloco:b1")["erro"], "")
+        d = self.g.achar("Casa — Marceneiro •••")
+        self.assertIn("<title>Marceneiro •••</title>", d["html"])
+        self.p.resumo = lambda agora: "# Casa\n\n- Dentista (11) 98888-7777 em 29/12 às 15:00 \ud83c"
+        self.p.escolher("resumo", True)
+        self.assertIn("<li>Dentista ••• em 29/12 às 15:00 </li>", self.g.achar("Casa — Resumo de novembro de 2026")["html"])
+
     def test_o_documento_so_muda_quando_o_texto_muda(self):
         self.p.escolher("bloco:b1", True, "Mercado")
         d = self.g.achar("Casa — Mercado")
@@ -380,7 +456,7 @@ class TestDocumentos(Base):
         self.assertEqual((self.um("bloco:b1")["nova"], self.g.achar("Casa — Feira")["trocas"]), (True, 0))
         self.apps.casa["memoria"]["ler_bloco"] = lambda a: (400, "Bloco não encontrado.")
         self.p.pedir()
-        self.assertEqual((self.um("bloco:b1")["erro"], self.um("bloco:b1")["espera"]), ("O MemorIA recusou: Bloco não encontrado.", False))
+        self.assertEqual((self.um("bloco:b1")["erro"], self.um("bloco:b1")["espera"]), ("O MemorIA recusou: Bloco não encontrado. Toque em Atualizar agora para tentar de novo.", False))
 
     def test_um_bloco_grande_le_as_folhas_que_faltam(self):
         folhas = {n: f"Folha {n}\n" + "x" * 10 for n in range(1, 6)}
@@ -432,7 +508,10 @@ class TestOQueNaoSai(unittest.TestCase):
     def test_so_o_numero_sai(self):
         for antes, depois in (("Conta de telefone", "Conta de telefone"), ("Telefone sem fio", "Telefone sem fio"), ("ligar (11) 99999-1234 hoje", "ligar ••• hoje"),
                               ("+55 11 99999-1234", "•••"), ("11 99999-1234", "•••"), ("99999-1234", "•••"), ("Telefone da Maria do 3 andar: 3333-4444", "Telefone da Maria do 3 andar: •••"),
-                              ("tel. 33334444", "tel. •••"), ("IMEI 356938035643809", "IMEI •••"), ("35 693803 564380 9", "•••"), ("código 123456789012345", "código 123456789012345"),
+                              ("tel. 33334444", "tel. •••"), ("(11) 9 8888-7777", "•••"), ("11 9 8888-7777", "•••"), ("+55 (11) 9 8888-7777", "•••"),
+                              ("9 8888-7777", "•••"), ("WhatsApp da Ana: 9 8888 7777", "WhatsApp da Ana: •••"), ("SN: 5CD1234ABC", "SN: •••"),
+                              ("Lote 9 2026-2027", "Lote 9 2026-2027"), ("Bloco 12 9 2025 2026", "Bloco 12 9 2025 2026"), ("R$ 12.345,67 em 25/12/2026 às 19:30", "R$ 12.345,67 em 25/12/2026 às 19:30"),
+                              ("IMEI 356938035643809", "IMEI •••"), ("35 693803 564380 9", "•••"), ("código 123456789012345", "código 123456789012345"),
                               ("anotar o número de série da TV", "anotar o número de série da TV"), ("Número de série: ABC1234", "Número de série: •••"), ("S/N XK-99812", "S/N •••"),
                               ("Rua do Sol, s/n, 90000-000", "Rua do Sol, s/n, 90000-000"), ("ano letivo 2024-2025", "ano letivo 2024-2025"), ("Pedido 912345678", "Pedido 912345678"),
                               ("Boleto 34191.79001 01043.510047", "Boleto 34191.79001 01043.510047")):
@@ -589,6 +668,14 @@ class TestPelaIA(Base):
         for qual, trecho in (("agenda", "Não achei essa lista. As escolhidas: Lançamentos, Tarefas, Resumo do mês, Mercado"), ("", "Não achei essa lista"), ("m", "Escolha uma só")):
             with self.assertRaisesRegex(ValueError, trecho):
                 self.p.atualizar(qual)
+
+    def test_o_bloco_com_o_nome_de_uma_lista(self):
+        """«Tarefas» é a lista: o bloco do MemorIA com o mesmo nome não impede de atualizá-la pelo nome."""
+        ler = self.apps.casa["memoria"]["ler_bloco"]
+        self.apps.casa["memoria"]["ler_bloco"] = lambda a: dict(ler(a), nome="Tarefas")
+        self.p.escolher("bloco:b1", True, "Tarefas")
+        self.p.escolher("tarefas", True)
+        self.assertIn("Tarefas: em dia, com 3 linhas. https://docs.google.com/spreadsheets/d/", self.p.atualizar("Tarefas"))
 
     def test_as_falhas_na_resposta(self):
         with self.assertRaisesRegex(ValueError, "Nenhuma lista foi escolhida"):

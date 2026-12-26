@@ -5,6 +5,7 @@ Documentação: https://developers.facebook.com/docs/whatsapp/cloud-api
 """
 import hashlib
 import hmac
+import http.client
 import json
 import re
 import urllib.error
@@ -174,7 +175,7 @@ class WhatsApp:
                 raise ErroWhatsApp(SEGREDO_ERRADO, codigo) from None
             raise ErroWhatsApp(ERROS.get(codigo) or erro.get("message") or NAO_RESPONDEU, codigo,
                                f"A Meta respondeu {e.code}: {erro.get('message') or 'sem dizer o motivo'}") from None
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             raise ErroWhatsApp(NAO_RESPONDEU, tecnico=f"Não consegui falar com a Meta ({getattr(e, 'reason', e)}).") from None
 
     def texto(self, para, texto):
@@ -217,7 +218,7 @@ class WhatsApp:
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 dados = r.read(MAX_MIDIA + 1)
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             raise ErroWhatsApp("A Meta não deu o arquivo. Mande de novo, por favor.", tecnico=f"Não consegui baixar o arquivo da Meta ({getattr(e, 'reason', e)}).") from None
         if len(dados) > MAX_MIDIA:
             raise ErroWhatsApp("O arquivo passa de 20 MB: mande um menor.")

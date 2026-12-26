@@ -15,7 +15,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from tests.base import importar_servidor, ServidorFalso
+from tests.base import importar_servidor, pasta_temp, ServidorFalso
 from tests.test_servidor import esperar
 S = importar_servidor()
 import chrome  # noqa: E402
@@ -559,6 +559,24 @@ class TestNaTela(unittest.TestCase):
         self.assertEqual(self.j("POST", "/api/navegia/ligar", {})[0], 404)
 
 
+class TestOEnderecoDaTela(unittest.TestCase):
+    """O endereço da tela no navegador, que o ingress manda a cada pedido e vai para o chrome.json."""
+
+    def test_o_cabecalho_novo_do_home_assistant(self):
+        """1.169.0: o X-Forwarded-Prefix (só ele no Home Assistant 2027.12) vale quando o X-Ingress-Path não vem."""
+        ana, outro = "/api/hassio_ingress/CasaDaAna_123", "/api/hassio_ingress/OutroToken_456"
+        arq = os.path.join(pasta_temp(), "tela.txt")
+        with mock.patch.object(S, "TELA_ARQ", arq), mock.patch.object(S, "_TELA_SELF", ""), mock.patch.object(S, "publicar_chrome") as pub:
+            S.notar_tela({"X-Forwarded-Prefix": ana + "/"})
+            self.assertEqual(S.tela_correria(), ana)
+            with open(arq, encoding="utf-8") as f:
+                self.assertEqual(f.read(), ana)
+            S.notar_tela({"X-Ingress-Path": ana, "X-Forwarded-Prefix": outro})
+            S.notar_tela({"X-Forwarded-Prefix": "/outro/lugar"})
+            S.notar_tela(None)
+            self.assertEqual((S.tela_correria(), pub.call_count), (ana, 1), "com os dois, o de sempre; o resto não vale")
+
+
 class TestImagem(unittest.TestCase):
     """Sem o Docker aqui: o que dá para conferir da imagem, lendo."""
 
@@ -575,6 +593,10 @@ class TestImagem(unittest.TestCase):
                       "o teste pergunta ao CorrerIA, na porta da tela (não ao neko, na 8080)")
         self.assertNotIn("HEALTHCHECK", ler("correria", "Dockerfile"), "nos outros computadores, sem teste: «started» na hora")
         self.assertIn("rm -f /etc/neko/supervisord/supervisord.rendergroup.conf", d)
+        # 1.169.0: o Chrome da imagem do neko é o do dia em que ela saiu; o número da versão de hoje, no ADD, refaz a camada que o põe em dia
+        em_dia = d.index("ADD https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE ")
+        self.assertLess(em_dia, d.index("apt-get install -y --no-install-recommends --only-upgrade google-chrome-stable"))
+        self.assertLess(em_dia, d.index("COPY app/ /app/"), "antes do app: com o mesmo Chrome, a camada não baixa de novo")
         self.assertIn("COPY chrome/ /etc/correria/chrome/", d)
         self.assertIn("COPY chrome/policies.json /etc/opt/chrome/policies/managed/policies.json", d)
         self.assertIn("COPY config.yaml /app/config.yaml", d)

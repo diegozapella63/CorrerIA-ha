@@ -93,7 +93,7 @@ def md_html(titulo, md):
         while nivel > n:
             out, nivel = out + "</li></ul>", nivel - 1
 
-    for l in str(md or "").split("\n"):
+    for l in sem_numeros(md).split("\n"):
         t = re.match(r"(#{1,3}) +(.+)", l)
         item = re.match(r"( *)- (.*)", l)
         if item:

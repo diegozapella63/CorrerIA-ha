@@ -155,6 +155,7 @@ class GoogleFalso(ServidorFalso):
         self.email, self.sub, self.escopos = EMAIL, "1001", ESCOPOS
         self.refresh, self.acesso = "rt-inventado-1", "at-inventado-1"
         self.desafio, self.trocas = "", 0
+        self.segredo, self.sem_cliente = SEGREDO, ""  # a chave secreta que vale, e o erro de quem apagou o cliente
         dono = self
 
         class Rotas(dict):
@@ -193,8 +194,8 @@ class GoogleFalso(ServidorFalso):
         return r
 
     def _token(self, f):
-        if f.get("client_id") != CID or f.get("client_secret") != SEGREDO:
-            return 401, {"error": "invalid_client"}
+        if self.sem_cliente or f.get("client_id") != CID or f.get("client_secret") != self.segredo:
+            return 401, {"error": self.sem_cliente or "invalid_client"}
         if f.get("grant_type") == "authorization_code":
             certo = base64.urlsafe_b64encode(hashlib.sha256(f.get("code_verifier", "").encode()).digest()).rstrip(b"=").decode()
             if f.get("code") != "codigo-bom" or certo != self.desafio:
@@ -321,7 +322,8 @@ def casa_de_exemplo():
                        "resumo": {"comodos": [{"id": "Sala", "nome": "Sala"}, {"id": "Cozinha", "nome": "Cozinha"}], "categorias": [{"id": "Móveis", "nome": "Móveis"}]}},
         "economia": {"lista": COMPRAS},
         "resolvia": {"tarefas": lambda a: _lista(TAREFAS, a, "tarefas", "encontradas", 500), "resumo": {"listas": LISTAS_TAREFAS}},
-        "cronologia": {"agenda": lambda a: _lista([x for x in EVENTOS if a["de"] <= x["data"] <= a["ate"]], a, "eventos", maximo=500)},
+        "cronologia": {"agenda": lambda a: _lista([x for x in EVENTOS if a["de"] <= x["data"] <= a["ate"]], a, "eventos", maximo=500),
+                       "calendarios": {"calendarios": [{"id": "calendar.pessoal", "nome": "Pessoal"}, {"id": "calendar.casa", "nome": "Casa"}]}},
         "memoria": {"resumo": {"blocos": BLOCOS}, "ler_bloco": _ler_bloco, "ler_folha": lambda a: (400, "Folha não encontrada.")},
     }
 

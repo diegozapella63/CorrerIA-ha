@@ -16,6 +16,7 @@ Nenhum texto sai sem o limpar(): o IMEI, o número de série e o telefone viram 
 ficam num lugar só, o PRECOS, com a data de quando foram conferidos."""
 import base64
 import binascii
+import http.client
 import json
 import math
 import os
@@ -226,7 +227,7 @@ def gemini_pedir(chave, metodo, caminho, corpo=None, timeout=60):
         finally:
             e.close()
         raise erro_google(e.code, bruto) from None
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         raise ErroProvedor(503, "O Google não respondeu agora.") from None
 
 
@@ -574,7 +575,7 @@ def claude_pedir(chave, metodo, caminho, corpo=None, beta=None, timeout=120, ten
                     ao_sumir("claude")
                 raise ErroProvedor(502, "A Anthropic não aceitou o pedido.", tecnico=f"A Anthropic recusou o pedido ({e.code}): {msg}".rstrip(": "), codigo=e.code) from None
             raise ErroProvedor(503, "O Claude está fora do ar ou sobrecarregado agora.", tecnico=f"O Claude não respondeu direito ({e.code}): {msg}".rstrip(": "), codigo=e.code) from None
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             raise ErroProvedor(503, "A Anthropic não respondeu agora.") from None
     raise ErroProvedor(503, "O Claude está fora do ar agora.")  # pragma: no cover (o laço sempre devolve ou levanta)
 

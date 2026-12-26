@@ -175,6 +175,12 @@ class Tela166(Base):
         fr.locator(".conexao").nth(1).wait_for()
         self.assertEqual(fr.locator('[data-v="mcp-todas"]').count(), 0)
         self.assertEqual(fr.locator('[data-a="mcp-desconectar"]').count(), 2, "uma a uma, continua de qualquer pessoa da casa")
+        # 1.169.0: aprovar e trocar o que a IA pode também são de quem administra
+        self.assertEqual(fr.locator('[data-a="mcp-escolher"]').count(), 0)
+        self.pedido()
+        fr.locator(".pedido").wait_for(timeout=20000)
+        self.assertIn("Quem administra o Home Assistant aprova.", fr.locator(".pedido").inner_text())
+        self.assertEqual(fr.locator('[data-a="mcp-aprovar"], [data-a="mcp-recusar"], [data-a="mcp-pode"]').count(), 0)
         self.abrir()
         self.falhar("**/api/mcp/desconectar-todas", "Só quem administra o Home Assistant desconecta todas as IAs.", 403)
         self.ir("opcoes", "mcp")

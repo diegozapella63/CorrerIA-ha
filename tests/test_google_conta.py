@@ -1,12 +1,15 @@
 """CorrerIA 1.169.0: a conta do Google (google_conta.py) contra um Google de mentira: o login com o PKCE e o state, a permissão que
 faltou, o ID e a chave secreta do Gemini Notebook, o login que venceu, e a frase de cada recusa das APIs. Nada de verdade: nenhum
 token, conta ou e-mail."""
+import http.client
+import io
 import json
 import os
 import stat
 import unittest
 import urllib.error
 import urllib.parse
+from unittest import mock
 
 from tests.base import pasta_temp
 from tests.google_falso import CID, DESLIGADA, EMAIL, SEGREDO, GoogleFalso, erro
@@ -189,6 +192,48 @@ class TestAcesso(Base):
         self.g.entrar(self.c)
         self.assertEqual((self.c.conectado(), self.c.publico()["vencido"]), (True, ""))
 
+    def test_a_chave_secreta_trocada_no_gemini_notebook(self):
+        """A pessoa trocou a chave secreta no Google Cloud e colou a nova no Gemini Notebook: vale ela, sem entrar de novo."""
+        self.do_nb[:] = [CID, SEGREDO]
+        self.g.entrar(self.c)
+        self.g.arquivos["x"] = {"trashed": False}
+        self.do_nb[1] = self.g.segredo = "GOCSPX-a_nova_inventada"
+        self.t[0] += 3600
+        self.pedir()
+        self.assertEqual((self.g.trocas, self.c.ler()["client_secret"], self.c.conectado()), (1, self.do_nb[1], True))
+        # nenhuma das duas serve: diz onde conferir, e não tenta mais até ela entrar de novo
+        self.g.segredo = "GOCSPX-outra_inventada"
+        self.t[0] += 3600
+        frase = "O Google não reconheceu o cliente. Confira o cartão do Gemini Notebook e entre com o Google de novo."
+        self.assertTrue(self.recusa(frase, self.pedir).login)
+        n = len(self.g.pedidos)
+        self.recusa(frase, self.pedir)
+        self.assertEqual((len(self.g.pedidos), self.c.publico()["vencido"], self.c.conectado()), (n, frase, False))
+        self.do_nb[1] = self.g.segredo
+        self.g.entrar(self.c)
+        self.assertEqual((self.c.conectado(), self.c.publico()["vencido"]), (True, ""))
+
+    def test_o_cliente_apagado_no_google(self):
+        frase = "O Google não reconheceu o cliente. Toque em Apagar o ID do cliente e cole o ID e a chave secreta do Google Cloud."
+        for erro_ in ("deleted_client", "disabled_client", "unauthorized_client", "invalid_client"):
+            self.g.sem_cliente = ""
+            self.entrar()
+            self.g.sem_cliente = erro_
+            self.t[0] += 3600
+            self.assertTrue(self.recusa(frase, self.pedir).login, erro_)
+            self.assertEqual((self.c.conectado(), self.c.publico()["vencido"]), (False, frase), erro_)
+            self.c.esquecer()
+
+    def test_o_google_fora_do_ar_na_hora_de_renovar(self):
+        """Sem resposta, o login continua valendo: não é a chave secreta."""
+        self.do_nb[:] = [CID, SEGREDO]
+        self.g.entrar(self.c)
+        self.do_nb[1] = "GOCSPX-a_nova_inventada"
+        self.t[0] += 3600
+        with mock.patch.object(self.g, "_token", return_value=(503, {})):
+            self.assertTrue(self.recusa("O Google não respondeu agora", self.pedir).depois)
+        self.assertEqual((self.c.conectado(), self.c.ler()["client_secret"]), (True, SEGREDO))
+
     def test_dois_401_seguidos_e_login_vencido(self):
         self.entrar()
         self.g.erros = [erro(401), erro(401)]
@@ -233,8 +278,9 @@ class TestRecusas(Base):
         casos = (((403, DESLIGADA), "/v4/spreadsheets/x", "Falta ativar a API do Google Planilhas", False, "sheets.googleapis.com"),
                  (erro(403, "accessNotConfigured"), "/drive/v3/files/x", "Falta ativar a API do Google Drive", False, "drive.googleapis.com"),
                  (erro(403, "storageQuotaExceeded"), "/drive/v3/files/x", "Drive está cheio", False, ""),
-                 (erro(403, "insufficientFilePermissions"), "/drive/v3/files/x", "não deixou mexer neste arquivo", False, ""),
-                 (erro(413), "/drive/v3/files/x", "grande demais", False, ""), (erro(400, "badRequest"), "/drive/v3/files/x", "recusou (400)", False, ""),
+                 (erro(403, "insufficientFilePermissions"), "/drive/v3/files/x", "não deixou mudar este arquivo. Confira no Google Drive se você pode editar e toque em Atualizar agora.", False, ""),
+                 (erro(413), "/drive/v3/files/x", "grande demais para o Google: desmarque esta lista ou este bloco.", False, ""),
+                 (erro(400, "badRequest"), "/drive/v3/files/x", "recusou (400). Toque em Atualizar agora para tentar de novo.", False, ""),
                  ((502, "<html>"), "/drive/v3/files/x", "não respondeu agora", True, ""), ((500, {"error": "texto"}), "/drive/v3/files/x", "não respondeu agora", True, ""))
         for resposta, caminho, trecho, depois, api in casos:
             self.g.erros = [resposta]
@@ -247,6 +293,22 @@ class TestRecusas(Base):
     def test_sem_rede(self):
         self.c.abrir = lambda *a, **k: (_ for _ in ()).throw(TimeoutError("demorou"))
         self.assertTrue(self.recusa("Não consegui falar com o Google", self.pedir).depois)
+
+    def test_a_resposta_cortada_no_meio(self):
+        """O IncompleteRead do Python não é OSError: sem tratar, passava por tudo e a tela mostrava um erro sem frase."""
+        class Cortada(io.BytesIO):
+            def read(self, *a):
+                raise http.client.IncompleteRead(b'{"id"')
+
+        def recusada(req, **k):
+            raise urllib.error.HTTPError(req.full_url, 503, "fora", {}, Cortada())
+        for renova in (False, True):  # no pedido e no acesso que se renova
+            self.t[0] += 3600 if renova else 0
+            self.c.abrir = lambda *a, **k: Cortada()
+            self.assertTrue(self.recusa("Não consegui falar com o Google", self.pedir).depois)
+            self.c.abrir = recusada
+            self.assertTrue(self.recusa("não respondeu agora", self.pedir).depois)
+        self.assertTrue(self.c.conectado())
 
 
 if __name__ == "__main__":

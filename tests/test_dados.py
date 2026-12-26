@@ -72,6 +72,13 @@ class TestZip(unittest.TestCase):
             D.ler_zip(zipar(correria_json=man, config_json="{}"))
         with mock.patch.object(D, "MAX_ARQUIVO", 1), self.assertRaisesRegex(D.ErroDados, "Um arquivo do backup passa de"):
             D.ler_zip(zipar(correria_json=man, config_json="{}"))
+        # 1.169.0: um .zip de poucos KB que abre em mais que isso, também no manifesto, é recusado sem abrir
+        gordo = io.BytesIO()
+        with zipfile.ZipFile(gordo, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(D.MANIFESTO, b" " * (D.MAX_ARQUIVO + 1))
+        self.assertLess(len(gordo.getvalue()), 100_000)
+        with mock.patch.object(zipfile.ZipFile, "read", side_effect=AssertionError("abriu")), self.assertRaisesRegex(D.ErroDados, "Um arquivo do backup passa de"):
+            D.ler_zip(gordo.getvalue())
         arqs, _ = D.ler_zip(zipar(correria_json=man, config_json="{}", intruso_json="{}"))
         self.assertEqual(list(arqs), ["config.json"], "um arquivo que não é do app fica de fora")
 

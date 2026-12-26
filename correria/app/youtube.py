@@ -6,6 +6,7 @@ Data API v3 (search.list) com a chave grátis da pessoa (Configurações › Int
 (600) e nunca volta para a tela. O youtube_tocar (a IA, pela voz ou pelo Pedir algo) deixa o vídeo no `pedido`, que a
 Tela cheia lê e abre. Só biblioteca padrão."""
 import html
+import http.client
 import json
 import os
 import re
@@ -140,7 +141,7 @@ def buscar(chave, q, limite=MAX_RESULTADOS):
         d = _pegar(url)
     except urllib.error.HTTPError as e:
         raise ErroYouTube(_motivo(e)) from None
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         raise ErroYouTube("O YouTube não respondeu. Tente de novo.") from None
     out = []
     for it in d.get("items") or []:
@@ -168,7 +169,7 @@ def testar_chave(chave):
         _pegar(url)
     except urllib.error.HTTPError as e:
         raise ValueError(_motivo(e)) from None
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         raise ValueError("O YouTube não respondeu. Tente de novo.") from None
     return chave
 
@@ -181,7 +182,7 @@ def titulo(v):
         return {"titulo": _texto(d.get("title")), "canal": _texto(d.get("author_name")), "embutivel": True}
     except urllib.error.HTTPError as e:
         return {"titulo": "", "canal": "", "embutivel": e.code != 401}
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         return {"titulo": "", "canal": "", "embutivel": True}
 
 

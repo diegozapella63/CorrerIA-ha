@@ -337,13 +337,13 @@ class Planilhas:
         ap = next((a for a in self.apps().lista() if a["app"] == app), None)
         nome = next(n for a, n, _ in apps.FAMILIA if a == app)
         if not ap:
-            raise ErroLista(f"O {nome} não está ligado ao CorrerIA.")
+            raise ErroLista(f"O {nome} não está ligado ao CorrerIA. Ligue nele, em Mais › Configurações › Integrações › CorrerIA, ou desmarque a lista.")
 
         def usar(ferramenta, args):
             try:
                 return self.apps().usar(ap, ferramenta, args, None, "CorrerIA", maximo=None)
             except apps.ErroFerramenta as e:
-                raise ErroLista(f"O {nome} recusou: {e}") from e
+                raise ErroLista(f"O {nome} recusou: {str(e).rstrip('. ')}. Toque em Atualizar agora para tentar de novo.") from e
             except apps.ErroApp as e:
                 raise ErroLista(f"O {nome} não respondeu agora.", depois=True) from e
         return usar
@@ -366,7 +366,7 @@ class Planilhas:
             if any(f"bloco:{b['id']}" == chave and b["nome"] != nome for b in e["blocos"]):
                 e["blocos"] = [dict(b, nome=nome) if f"bloco:{b['id']}" == chave else b for b in e["blocos"]]
                 self._guardar(e)
-        nome = documentos.sem_marcas(nome)
+        nome = L.sem_numeros(documentos.sem_marcas(nome)).strip()
         return self._documento(chave, chave, f"Casa — {nome}", documentos.bloco_html(nome, folhas))
 
     # ---- no Google
@@ -410,14 +410,14 @@ class Planilhas:
 
     def _documento(self, chave, marca, nome, html, novo=False):
         """Um documento, sempre o mesmo: o conteúdo inteiro é trocado, e só quando mudou ou a pessoa pediu."""
-        corpo = html.encode()
+        corpo = html.encode("utf-8", "ignore")
         if len(corpo) > MAX_BYTES:
             raise ErroLista("O texto é grande demais para um documento do Google. O documento fica como estava.")
         sha, it = hashlib.sha256(corpo).hexdigest(), self._item(chave)
 
         def criar(marca):
             limite = secrets.token_hex(16)
-            meta = json.dumps({"name": nome, "mimeType": DOCUMENTO, "appProperties": marca}, ensure_ascii=False).encode()
+            meta = json.dumps({"name": nome, "mimeType": DOCUMENTO, "appProperties": marca}, ensure_ascii=False).encode("utf-8", "ignore")
             bruto = (f"--{limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode() + meta
                      + f"\r\n--{limite}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n".encode() + corpo + f"\r\n--{limite}--\r\n".encode())
             return self.conta.pedir("POST", f"{self.subir}?uploadType=multipart&fields=id", bruto=bruto, tipo=f"multipart/related; boundary={limite}")
@@ -490,7 +490,8 @@ class Planilhas:
         if not chaves:
             raise ValueError("Nenhuma lista foi escolhida. A pessoa escolhe em Mais › Configurações › Integrações › Conta do Google.")
         nomes = {k: _norm(self.nome(k, e)) for k in chaves}
-        achadas = [k for k in chaves if nomes[k] == n or k == qual] or [k for k in chaves if n and n in nomes[k]]
+        # um bloco do MemorIA pode ter o nome de uma lista: vale a lista, que vem antes
+        achadas = [k for k in chaves if nomes[k] == n or k == qual][:1] or [k for k in chaves if n and n in nomes[k]]
         if len(achadas) != 1:
             raise ValueError(f"{'Escolha uma só' if achadas else 'Não achei essa lista'}. As escolhidas: {', '.join(self.nome(k, e) for k in chaves)}.")
         chave = achadas[0]

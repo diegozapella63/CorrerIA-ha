@@ -4,13 +4,18 @@ import io
 import json
 import os
 import unittest
+import urllib.error
+import urllib.request
 import zipfile
+from datetime import datetime
 from unittest import mock
 
-from tests.google_falso import CID, EMAIL, SEGREDO, NoServidor
+from tests import google_falso
+from tests.google_falso import CID, EMAIL, SEGREDO, NoServidor, casa_de_exemplo
 from tests.test_rondas import Base as RBase, S
 import dados as copias  # noqa: E402
 import mcp  # noqa: E402
+import notebook  # noqa: E402
 
 LISTAS = ["lancamentos", "investimentos", "itens", "compras", "tarefas", "agenda"]
 
@@ -105,6 +110,26 @@ class TestPelaTela(Base):
         self.assertNotIn("<h2>GerencIA</h2>", d["html"])
 
 
+    def test_o_mes_que_passou_vem_primeiro(self):
+        """O indicadores diz como a casa está agora, com os meses à parte: o do resumo vem com o nome dele, e o mês pela metade não vem."""
+        a, m = notebook.mes_passado(datetime.now())
+        mes, antes, agora = f"{a}-{m:02d}", f"{a - 1}-{m:02d}", datetime.now().strftime("%Y-%m")
+        casa = casa_de_exemplo()
+        casa["gerencia"]["indicadores"] = {"app": "GerencIA", "em": "2026-12-25", "saldo": 77.5, "ligar": "(11) 98888-7777", "mensal": [
+            {"mes": antes, "gasto_total": 900.0}, {"mes": mes, "gasto_total": 1020.0}, {"mes": agora, "gasto_total": 5.0}]}
+        with mock.patch.object(google_falso, "casa_de_exemplo", lambda: casa):
+            self.os_apps(S)
+        self.entrar()
+        self.j("/api/google/escolher", {"chave": "resumo", "on": True})
+        html = next(x for x in self.g.arquivos.values() if x["name"].startswith("Casa — Resumo de "))["html"].split("<h2>GerencIA</h2>")[1].split("<h2>")[0]
+        do_mes, resto = html.split(f"<h3>No dia {datetime.now():%d/%m/%Y}</h3>")
+        self.assertEqual(do_mes, f"<h3>Em {notebook.MESES[m - 1]}</h3><ul><li>gasto_total: 1020.0</li></ul>")
+        hoje, dos_meses = resto.split("<h3>Nos meses de antes</h3>")
+        self.assertEqual(hoje, "<ul><li>saldo: 77.5</li><li>ligar: •••</li></ul>")
+        self.assertIn("gasto_total: 900.0", dos_meses)
+        self.assertNotIn("gasto_total: 5.0", html)
+
+
 class TestPelaIA(Base):
     def ferramenta(self, nome):
         return next((f for f in S.FERR.todas() if f["id"] == nome), None)
@@ -134,6 +159,25 @@ class TestPelaIA(Base):
         self.assertEqual((op["listas_em_planilhas"], "a Conta do Google" in op["so_na_tela"]), (True, True))
 
 
+class TestDeOutroSite(Base):
+    def test_a_pagina_de_outro_site_nao_muda_nada(self):
+        """O Chrome virtual alcança o painel pelo 127.0.0.1: o pedido que partiu de um site aberto nele é recusado."""
+        def mandar(**cab):
+            r = urllib.request.Request(self.url + "/api/config", json.dumps({"planilhas_on": True}).encode(), {"Content-Type": "text/plain", **cab})
+            try:
+                with urllib.request.urlopen(r, timeout=20) as x:
+                    return x.status
+            except urllib.error.HTTPError as e:
+                self.assertEqual(json.load(e)["erro"], "Use o CorrerIA pelo painel do Home Assistant.")
+                return e.code
+        for de in ("cross-site", "same-site", "Cross-Site"):
+            self.assertEqual(mandar(**{"Sec-Fetch-Site": de}), 403, de)
+            self.assertFalse(S.ler_config()["planilhas_on"], de)
+        for cab in ({"Sec-Fetch-Site": "same-origin"}, {}):  # a tela do app, e o navegador que não diz (sem https)
+            S.salvar_config({"planilhas_on": False})
+            self.assertEqual((mandar(**cab), S.ler_config()["planilhas_on"]), (200, True), cab)
+
+
 class TestDados(Base):
     def test_o_backup_leva_as_escolhas_e_nunca_o_login(self):
         self.os_apps(S)
@@ -148,6 +192,20 @@ class TestDados(Base):
         for segredo in (SEGREDO, CID, EMAIL, self.g.refresh, self.g.acesso, "arquivo-inventado-1"):
             self.assertNotIn(segredo, tudo)
         self.assertIn('"listas": ["tarefas"]', tudo)
+
+    def test_as_listas_marcadas_no_backup_vao_na_hora(self):
+        """Importar com a conta ligada: as listas que vieram marcadas vão agora, e não só no próximo horário (ou nunca, no «só quando eu pedir»)."""
+        self.os_apps(S)
+        self.entrar()
+        self.j("/api/google/escolher", {"chave": "tarefas", "on": True})
+        self.j("/api/google/quando", {"cada": 0})
+        corpo = copias.montar_zip(S.DATA_DIR, "9.9.9", "2026-12-25T15:00:00-03:00")
+        self.j("/api/google/escolher", {"chave": "tarefas", "on": False})
+        self.j("/api/google/escolher", {"chave": "agenda", "on": True})
+        self.g.arquivos.clear()
+        S.trocar_dados(corpo, "importar")
+        g = self.j("/api/estado")[1]["google"]
+        self.assertEqual(([x["id"] for x in g["listas"] if x["on"]], [a["name"] for a in self.g.arquivos.values()]), (["tarefas"], ["Casa — Tarefas"]))
 
     def test_o_comecar_do_zero_esquece_tudo_daqui(self):
         self.os_apps(S)

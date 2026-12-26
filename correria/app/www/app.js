@@ -768,15 +768,17 @@
     const lead = 'Pergunte e peça aos apps de dentro de qualquer IA que aceite um conector MCP.';
     if (!m.ligado) return `<section class="card" id="mcp">${cab('plug', 'Conector MCP')}
       <p class="lead">${lead}</p>${sw}</section>`;
-    const pedidos = (m.pedidos || []).map(p => `<div class="pedido"><div class="pedido-t"><b>${esc(p.nome)} quer se conectar</b><span>Código <b class="cod">${esc(p.codigo)}</b> · ${esc(p.host)}</span></div>
-        ${mcpPode('mcp-pode', p.id, p.nome, (S.mcpVer || {})[p.id], true)}
-        <div class="btns"><button class="btn out" data-a="mcp-recusar" data-v="${esc(p.id)}">${ic('x', 'ic-s')}Recusar</button><button class="btn pri" data-a="mcp-aprovar" data-v="${esc(p.id)}">${ic('check', 'ic-s')}Aprovar</button></div></div>`).join('');
+    // 1.169.0: aprovar e trocar o que a IA pode é de quem administra, como o servidor confere
+    const dono = administra();
+    const pedidos = (m.pedidos || []).map(p => `<div class="pedido"><div class="pedido-t"><b>${esc(p.nome)} quer se conectar</b><span>Código <b class="cod">${esc(p.codigo)}</b> · ${esc(p.host)}</span>${dono ? '' : '<span>Quem administra o Home Assistant aprova.</span>'}</div>
+        ${dono ? mcpPode('mcp-pode', p.id, p.nome, (S.mcpVer || {})[p.id], true) : ''}
+        ${dono ? `<div class="btns"><button class="btn out" data-a="mcp-recusar" data-v="${esc(p.id)}">${ic('x', 'ic-s')}Recusar</button><button class="btn pri" data-a="mcp-aprovar" data-v="${esc(p.id)}">${ic('check', 'ic-s')}Aprovar</button></div>` : ''}</div>`).join('');
     const C = m.conexoes || [], conexoes = C.map(c => `<div class="conexao"><span class="av">${esc((c.nome || '?').slice(0, 1).toUpperCase())}</span>
         <div class="conexao-t"><b>${esc(c.nome)}</b>${c.saiu ? `<span class="saiu">${esc(c.pessoa || 'Quem aprovou')} não está mais no Home Assistant, e esta IA não entra mais.</span>`
           : `<span>${[c.pessoa, c.usado ? 'usou ' + quando(c.usado) : ''].filter(Boolean).map(esc).join(' · ')}</span>`}</div>
-        <button class="btn peq out" data-a="mcp-desconectar" data-v="${esc(c.id)}">${ic('unlink', 'ic-s')}Desconectar</button>${c.saiu ? '' : mcpPode('mcp-escolher', c.id, c.nome, c.so_ver)}</div>`).join('');
+        <button class="btn peq out" data-a="mcp-desconectar" data-v="${esc(c.id)}">${ic('unlink', 'ic-s')}Desconectar</button>${c.saiu || !dono ? '' : mcpPode('mcp-escolher', c.id, c.nome, c.so_ver)}</div>`).join('');
     // 1.166.0 (CO-R42): com duas ou mais, todas de uma vez; é de quem administra o Home Assistant, como o servidor confere
-    const todas = C.length < 2 || !administra() ? '' : S.confirma === 'mcp-todas'
+    const todas = C.length < 2 || !dono ? '' : S.confirma === 'mcp-todas'
       ? confirma('mcp-desconectar-todas', `Desconectar as ${C.length} IAs? Cada uma vai pedir para conectar de novo.`, 'unlink', 'Desconectar todas')
       : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="mcp-todas">${ic('unlink', 'ic-s')}Desconectar todas</button></div>`;
     const w = e.webhook || {};  // 0.15.0: o endereço público e o certificado aqui também (antes: "Escreva o endereço público na aba WhatsApp")
@@ -2296,13 +2298,12 @@
   // 1.169.0: o Modo pessoal do Google em primeiro (uma página só cria o projeto e o ID, e o acesso não vence); o caminho de quem já
   // tem um projeto, numa frase embaixo. Os mesmos passos no Gemini Notebook e na Conta do Google
   const ativarApi = (api, nome) => site(`https://console.cloud.google.com/flows/enableapi?apiid=${api}.googleapis.com`, nome);
-  const passosGoogle = (antes = '', depois = '') => `<div class="yt-saiba"><p>Uma vez só, com a sua conta pessoal do Google:</p><ol>${antes}
+  const passosGoogle = (antes = '') => `<div class="yt-saiba"><p>Uma vez só, com a sua conta pessoal do Google:</p><ol>${antes}
       <li>No ${site('https://console.cloud.google.com/auth/overview/personal', 'Modo pessoal')} do Google Cloud, escolha <b>App para computador</b>, aceite os termos e toque em <b>Continuar</b>.</li>
-      <li>Cole aqui o ID e a chave secreta que aparecem.</li>${depois}</ol>
+      <li>Cole aqui o ID e a chave secreta que aparecem.</li></ol>
       <p>Já tem um projeto? Crie nele, em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, um <b>ID do cliente OAuth</b> do tipo <b>App para computador</b>. Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b>: em <b>Teste</b>, o acesso vence em 7 dias.</p></div>`;
   const NB_PASSOS = () => passosGoogle(`
-      <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>`, `
-      <li>Ative a ${ativarApi('notebook', 'API do Gemini Notebook')} no mesmo projeto.</li>`);
+      <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>`);
   function cardNotebook(e) {
     const n = e.notebook || {}, on = !!n.ligado;
     const chave = `<div class="linha-sw" id="nb-chave"><div>${tituloLinha('notebook', 'Usar o Gemini Notebook')}<span>Um notebook seu do Google recebe o resumo do mês e o que você pedir.</span></div>
@@ -2318,7 +2319,8 @@
     }
     if (!n.conectado) {
       return `<div class="status manual">Falta entrar com o Google</div>
-        <div class="yt-saiba"><ol><li>Toque em <b>Entrar com o Google</b>, escolha a conta e toque em <b>Continuar</b>.</li>
+        <div class="yt-saiba"><ol><li>Ative a ${ativarApi('notebook', 'API do Gemini Notebook')} no mesmo projeto.</li>
+          <li>Toque em <b>Entrar com o Google</b>, escolha a conta e toque em <b>Continuar</b>.</li>
           <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol>
           <p>Se aparecer <b>redirect_uri_mismatch</b>: o cliente não é do tipo App para computador. Toque em <b>Apagar o ID do cliente</b>, crie outro, do tipo <b>App para computador</b>, e cole o ID e a chave novos.</p></div>
         <div class="campo">${rotulo('f-nb-end', 'link', 'Endereço copiado')}<input id="f-nb-end" class="inp" type="text" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1…"></div>
@@ -2373,6 +2375,7 @@
       ${on ? `<div class="sub-op"><div class="sub-box">${g.conta.conectado ? listasGoogle(g) : loginGoogle(g.conta)}</div></div>` : ''}</section>`;
   }
   function loginGoogle(c) {
+    c = { ...c, do_notebook: c.do_notebook && c.tem_notebook };  // o ID pode ter saído do Gemini Notebook depois: aí é uma cópia daqui
     const campo = (id, icone, titulo, tipo, dica) => `<div class="campo">${rotulo('f-' + id, icone, titulo)}<input id="f-${id}" class="inp" type="${tipo}" data-f="${id}" value="${esc(S.form[id] || '')}" autocomplete="off" spellcheck="false" placeholder="${dica}"></div>`;
     if (!c.cliente) {
       return `${passosGoogle()}
@@ -2396,7 +2399,7 @@
   function linhaDoGoogle(x) {
     const o = x.doc ? 'o' : 'a';
     return `<li><span><b>${esc(x.nome)}</b>${andandoG(x) ? '<small>Atualizando…</small>' : x.em ? `<small>Atualizad${o} ${esc(quandoCurto(x.em).replace(' ', ' às '))}</small>` : ''}
-        ${x.erro && !x.fazendo ? `<small class="erro">${esc(x.erro)}${x.espera ? ' Tento de novo sozinho.' : ''}${x.link.length ? ` ${site(esc(x.link[1]), esc(x.link[0]))}` : ''}</small>` : ''}${x.nova ? `<small>${x.doc ? 'O documento de antes foi apagado: este é novo.' : 'A planilha de antes foi apagada: esta é nova.'}</small>` : ''}</span>
+        ${x.erro && !x.fazendo ? `<small class="erro">${esc(x.erro)}${x.espera ? ' Tento de novo sozinho.' : ''}${x.link.length ? ` ${site(esc(x.link[1]), esc(x.link[0]))}` : ''}</small>` : ''}${x.nova ? `<small>${x.doc ? 'Não achei o documento de antes: este é novo.' : 'Não achei a planilha de antes: esta é nova.'}</small>` : ''}</span>
         ${x.abrir ? `<a class="btn out peq" href="${esc(x.abrir)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(x.nome)} no Google">${ic('external-link', 'ic-s')}Abrir</a>` : ''}</li>`;
   }
   function listasGoogle(g) {
@@ -2412,11 +2415,11 @@
       <div class="linha-sw" id="google-resumo"><div>${tituloLinha('file-text', 'Resumo do mês')}<span>Um documento por mês, com o que aconteceu nos apps.</span></div>
         <button class="sw${g.resumo.on ? ' on' : ''}" data-a="google-escolher" data-v="resumo" role="switch" aria-checked="${!!g.resumo.on}" aria-label="Resumo do mês"></button></div>
       ${g.memoria || blocos.length ? `<div class="campo" id="google-blocos">${tituloLinha('notebook-text', 'Blocos do MemorIA')}
-        ${blocos.length ? `${grupo('Blocos do MemorIA', blocos.map(b => chip(marcados.has(b.id), 'bloco:' + b.id, 'notebook-text', b.nome)))}<span class="dica">Um documento para cada.</span>` : FALTOU.google_blocos ? deNovo('google_blocos') : `<span class="dica">${S.gBlocos ? 'Nenhum bloco.' : 'Procurando os blocos…'}</span>`}</div>` : ''}
+        ${blocos.length ? `${grupo('Blocos do MemorIA', blocos.map(b => chip(marcados.has(b.id), 'bloco:' + b.id, 'notebook-text', b.nome)))}<span class="dica">Um documento para cada.</span>${FALTOU.google_blocos ? deNovo('google_blocos') : ''}` : FALTOU.google_blocos ? deNovo('google_blocos') : `<span class="dica">${S.gBlocos ? 'Nenhum bloco.' : 'Procurando os blocos…'}</span>`}</div>` : ''}
       ${todas.length ? `<div class="campo">${tituloLinha('refresh', 'Atualizar')}${escolhaTempo('google_cada')}</div>
       ${g.cada ? `<div class="campo">${rotulo('google-hora', 'clock', 'Horário')}<select id="google-hora" class="inp" data-google-hora aria-label="Horário das planilhas">${HORAS.map(h => `<option value="${h}"${h === g.hora ? ' selected' : ''}>${h}</option>`).join('')}</select><span class="dica">Próxima vez: ${dia}.</span></div>` : ''}
       <div class="campo">${tituloLinha('cloud', 'No seu Google Drive')}<ul class="zips" id="google-arquivos">${todas.map(linhaDoGoogle).join('')}</ul></div>` : ''}
-      <div class="dados-acoes${todas.length ? ' dois' : ''}"><button class="btn perigo" data-a="google-sair">${ic('unlink', 'ic-s')}Sair da conta</button>${todas.length ? `<button class="btn pri" data-a="google-atualizar"${andando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${andando ? 'Atualizando…' : 'Atualizar agora'}</button>` : ''}</div>`;
+      <div class="dados-acoes${todas.length ? ' dois' : ''}"><button class="btn perigo" data-a="google-sair">${ic('unlink', 'ic-s')}Sair da conta</button>${todas.length ? `<button class="btn out" data-a="google-atualizar"${andando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${andando ? 'Atualizando…' : 'Atualizar agora'}</button>` : ''}</div>`;
   }
   // «hoje às 21:30», «amanhã às 06:00», «03/01 às 06:00»
   function quandoG(iso) {
@@ -2925,7 +2928,9 @@
 
   /* ---------- Conversar com a IA: a mesma ponte do WhatsApp, pela tela (texto, foto ou PDF; vai para o app do assunto) */
   function formatar(t) {  // o jeito do WhatsApp (*negrito*, _itálico_, listas com "- ") em HTML
-    const linha = l => esc(junto(l)).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$|[.,!?])/g, '$1<i>$2</i>');
+    // 1.169.0: a planilha e o documento da casa abrem com um toque, com o nome no lugar do endereço
+    const linha = l => esc(junto(l)).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$|[.,!?])/g, '$1<i>$2</i>')
+      .replace(/https:\/\/docs\.google\.com\/(?:spreadsheets|document)\/d\/[\w-]+\/edit(?:#gid=\d+)?/g, u => site(u, 'Abrir no Google'));
     return String(t || '').split(/\n{2,}/).map(par => {
       const ls = par.split('\n');
       if (ls.every(l => /^\s*[-•]\s+/.test(l))) return `<ul>${ls.map(l => `<li>${linha(l.replace(/^\s*[-•]\s+/, ''))}</li>`).join('')}</ul>`;
@@ -3506,7 +3511,13 @@
       st.setProperty('--lx', Math.round(r.left + l.x) + 'px'); st.setProperty('--ly', Math.round(r.top + l.y) + 'px');
       st.setProperty('--lw', Math.round(l.w) + 'px'); st.setProperty('--lh', Math.round(l.h) + 'px');
     } else ['--lx', '--ly', '--lw', '--lh'].forEach(k => st.removeProperty(k));
-    if (l && l.w > 0) { clearTimeout(esperaLugar); document.body.classList.remove('espera-lugar'); }
+    if (l && l.w > 0) {
+      clearTimeout(esperaLugar);
+      // 1.169.0: a Conversa abriu no fim com o tamanho provisório; no do painel, menor, a última linha ficava atrás da caixa
+      const li = document.body.classList.contains('espera-lugar') && $('#ch-lista[data-rolagem="fim"]');
+      document.body.classList.remove('espera-lugar');
+      if (li) li.scrollTop = li.scrollHeight;
+    }
     ytMedir();
   }
   // 1.120.0: com a Conversa e o YouTube abertos, o YouTube fica em cima (o vídeo inteiro na largura) e a Conversa embaixo
@@ -5874,6 +5885,11 @@
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target.id === 'ch-txt' && comTeclado()) { ev.preventDefault(); enviarConversa(); }
     if (ev.key === 'Enter' && !ev.isComposing && ev.target.id === 'ch-ed-txt') { ev.preventDefault(); perguntaNova(); }
     if (ev.key === 'Enter' && !ev.isComposing && ev.target.dataset && ev.target.dataset.edI != null) { ev.preventDefault(); ev.target.blur(); }
+    // 1.169.0 (o padrão da família): num campo de uma linha de um cartão, o Enter faz o botão verde de baixo dele (Salvar, Concluir)
+    if (ev.key === 'Enter' && !ev.isComposing && !ev.defaultPrevented && ev.target.matches && ev.target.matches('.card input.inp:not([readonly]):not([type="search"])') && !document.getElementById('janela')) {
+      const verde = [...ev.target.closest('.ch-ed-nova, .sub-box, .card').querySelectorAll('.btn.pri')].find(b => !b.disabled && ev.target.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (verde) { ev.preventDefault(); verde.click(); }
+    }
   });
   async function anexarArquivos(fs) {
     for (const f of fs) {

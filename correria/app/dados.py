@@ -53,6 +53,13 @@ def montar_zip(data_dir, versao, agora_iso, fora=()):
     return saida.getvalue()
 
 
+def _do_zip(z, nome):
+    """O texto de um arquivo do .zip, com o tamanho conferido antes de ler: um .zip de poucos KB pode abrir em GB."""
+    if z.getinfo(nome).file_size > MAX_ARQUIVO:
+        raise ErroDados(f"Um arquivo do backup passa de {MAX_ARQUIVO // 1048576} MB, o máximo para importar.")
+    return z.read(nome).decode("utf-8")
+
+
 def ler_zip(dados):
     """Confere um .zip do CorrerIA e devolve ({arquivo: texto}, manifesto). ErroDados diz o que há de errado."""
     if not dados or len(dados) > MAX_ZIP:
@@ -62,16 +69,14 @@ def ler_zip(dados):
         nomes = z.namelist()
         if MANIFESTO not in nomes:
             raise ErroDados(NAO_E)
-        man = json.loads(z.read(MANIFESTO).decode("utf-8"))
+        man = json.loads(_do_zip(z, MANIFESTO))
         if not isinstance(man, dict) or man.get("app") != "correria":
             raise ErroDados(NAO_E)
         arquivos = {}
         for nome in ARQUIVOS:
             if nome not in nomes:
                 continue
-            if z.getinfo(nome).file_size > MAX_ARQUIVO:
-                raise ErroDados(f"Um arquivo do backup passa de {MAX_ARQUIVO // 1048576} MB, o máximo para importar.")
-            texto = z.read(nome).decode("utf-8")
+            texto = _do_zip(z, nome)
             if not isinstance(json.loads(texto), dict):
                 raise ErroDados("O arquivo está danificado. Exporte de novo e tente outra vez.")
             arquivos[nome] = texto

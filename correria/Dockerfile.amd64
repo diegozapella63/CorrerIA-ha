@@ -19,6 +19,16 @@ RUN set -eux; \
     python3 -c "import sys, ssl, zlib, json, sqlite3, zoneinfo, http.server, urllib.request; assert sys.version_info >= (3, 12), sys.version"; \
     rm -f /etc/neko/supervisord/supervisord.rendergroup.conf
 
+# 1.169.0: o Chrome da imagem do neko é o do dia em que ela saiu, sem as correções de segurança de depois. O arquivo do ADD só
+# tem o número da versão estável de hoje: quando ele muda, a camada de baixo é refeita e o Chrome vem em dia.
+ADD https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE /etc/correria/chrome-estavel
+RUN set -eux; \
+    google-chrome --version; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends --only-upgrade google-chrome-stable; \
+    rm -rf /var/lib/apt/lists/*; \
+    google-chrome --version
+
 # o teste de saúde da imagem do neko pergunta na porta 8080 (o neko sozinho); aqui ele pergunta ao CorrerIA (a porta 8099).
 # 1.125.3: não pode ser HEALTHCHECK NONE. O Supervisor (supervisor/apps/app.py) vê um teste ({"Test": ["NONE"]}), deixa o app
 # em «startup» até o Docker dizer saudável ou não, e com o NONE o Docker nunca diz: a tela ficava em «The app is starting».

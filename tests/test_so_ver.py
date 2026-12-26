@@ -195,7 +195,7 @@ class PelaPorta(TS.Base):
         corpo = urllib.parse.urlencode({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"]}).encode()
         st, novo = self.j(self.url + "/token", "POST", corpo, {"Content-Type": "application/x-www-form-urlencoded"})
         self.assertEqual((st, "gerencia_lancar" in self.nomes(novo)), (200, False), "o token renovado continua em Só ver")
-        self.assertEqual(self.post("/api/mcp/escolher", {"id": con["id"], "so_ver": False}, "u-beto")[0], 200, "como o Desconectar de uma: quem usa a tela")
+        self.assertEqual(self.post("/api/mcp/escolher", {"id": con["id"], "so_ver": False})[0], 200, "1.169.0: só quem administra (o de quem não administra está no teste de baixo)")
         self.assertIn("gerencia_lancar", self.nomes(novo))
         self.assertEqual(self.post("/api/mcp/escolher", {"id": con["id"], "so_ver": "sim"}), (400, {"erro": "Escolha Ver e mudar ou Só ver."}))
         self.assertEqual(self.post("/api/mcp/escolher", {"id": "x-nada", "so_ver": True}), (400, {"erro": "Essa conexão não existe mais."}))
@@ -206,6 +206,18 @@ class PelaPorta(TS.Base):
         with open(S.MCP_ARQ, encoding="utf-8") as f:
             self.assertNotIn("so_ver", f.read())
         self.assertIn("gerencia_lancar", self.nomes(tok))
+
+    def test_so_quem_administra_deixa_uma_ia_entrar(self):
+        """1.169.0: quem não administra não aprova pelo endereço do app, nem passa de Só ver para Ver e mudar uma IA que já entrou."""
+        self.conectar(so_ver=True)
+        con = S.AUT.conexoes()[0]
+        cli = S.AUT.registrar({"client_name": "ChatGPT", "redirect_uris": ["https://chatgpt.com/volta"], "token_endpoint_auth_method": "none"})
+        p = S.AUT.pedir({"response_type": ["code"], "client_id": [cli["client_id"]], "code_challenge": [TO.pkce()[1]], "code_challenge_method": ["S256"]}, "https://x")
+        self.assertEqual(self.post("/api/mcp/decidir", {"id": p["id"], "aprovar": True}, "u-beto"), (403, {"erro": "Só quem administra o Home Assistant deixa uma IA se conectar."}))
+        self.assertEqual(self.post("/api/mcp/escolher", {"id": con["id"], "so_ver": False}, "u-beto"), (403, {"erro": "Só quem administra o Home Assistant muda o que uma IA conectada pode fazer."}))
+        self.assertTrue(S.AUT.conexoes()[0]["so_ver"])
+        self.assertEqual([x["id"] for x in S.estado()["mcp"]["pedidos"]], [p["id"]], "o pedido continua esperando")
+        self.assertEqual(self.post("/api/mcp/decidir", {"id": p["id"], "aprovar": True})[0], 200, "quem administra aprova")
 
     def test_desconectar_todas(self):
         """CO-R42: só quem administra; as IAs, o pedido em aberto e o aviso dele saem, e cada uma pede para conectar de novo."""

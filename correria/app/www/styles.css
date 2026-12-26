@@ -385,6 +385,8 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 .dados-acoes .btn { width: 100%; min-width: 0; text-decoration: none; }
 /* 1.158.0: até 359 px, um botão por linha («Salvar e testar» encostava na borda); o Criar backup e o Ver backups cabem lado a lado */
 @media (max-width: 359px) { .dados-acoes.dois { grid-template-columns: 1fr; } #backup .dados-acoes.dois { grid-template-columns: 1fr 1fr; } }
+/* 1.169.0: no quadro da Conta do Google e no do Gemini Notebook, um por linha no celular («Entrar com o Google» ficava sem o ícone) */
+@media (max-width: 480px) { #google .dados-acoes.dois, #notebook .dados-acoes.dois { grid-template-columns: 1fr; } }
 /* 1.54.0: Criar backup e Ver backups numa linha também em 320 px (o texto não quebra: o ícone sai antes) */
 .dados-acoes.dois .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 /* 1.119.0 (o dono: "Botões devem ter ícone"): o Criar backup e o Ver backups ficam com o ícone; o semcorte.js quebra o nome antes */

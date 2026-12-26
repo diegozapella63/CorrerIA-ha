@@ -15,6 +15,7 @@ a pessoa digita lá dentro) fica em /data/chrome (700). Só biblioteca padrão."
 import base64
 import glob
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -262,7 +263,7 @@ class Chrome:
                     ip = str(a).split("/")[0]
                     if ip_valido(ip):
                         return ip
-        except (urllib.error.URLError, OSError, ValueError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
             self.log("Chrome virtual: não consegui o endereço da casa no Supervisor:", e)
         return ""
 
@@ -437,7 +438,7 @@ class Chrome:
     def saudavel(self):
         try:
             return self._neko("GET", "/health")[0] == 200
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             return False
 
     # ---- 1.136.0 (o dono: "não tem como o chrome ficar na tela cheia ali?", "ou seja, ocupar o card do chrome virtual inteiro?"): a tela no formato do lugar
@@ -453,7 +454,7 @@ class Chrome:
                 return {"ok": True, "largura": self._tela[1][0], "altura": self._tela[1][1]}
             try:
                 feito = self._pedir_tela(alvo)
-            except (urllib.error.URLError, OSError, ValueError) as e:
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
                 self.log("Chrome virtual: o neko não mudou a tela:", e)
                 return {"ok": False}
             self._tela = (alvo, feito)
@@ -513,7 +514,7 @@ class Chrome:
             raise ValueError("O Chrome virtual ainda não está pronto.")
         try:
             lista = self._cdp_http("GET", "/json/list")
-        except (urllib.error.URLError, OSError, ValueError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
             raise ValueError("Não consegui falar com o navegador do Chrome virtual agora.") from e
         if not isinstance(lista, list):
             return []
@@ -544,7 +545,7 @@ class Chrome:
                     pass
             _cdp_comando(ws_b, "Browser.setWindowBounds", {"windowId": wid, "bounds": {"windowState": estado}})
             return True
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             return False
 
     def restaurar_janela(self, fechar_notas=None):
@@ -568,7 +569,7 @@ class Chrome:
                     try:
                         self._cdp_http("GET", "/json/close/" + urllib.parse.quote(aid, safe=""))
                         fechadas += 1
-                    except (urllib.error.URLError, OSError, ValueError):
+                    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
                         pass
                 try:
                     _cdp_comando(outras[0]["webSocketDebuggerUrl"], "Page.bringToFront")
@@ -606,7 +607,7 @@ class Chrome:
                 if tela_cheia:
                     self.definir_tela_cheia(True, target_id=aid)
                 return {"ok": True, "url": u, "aba": aid}
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             pass
         if not abas:
             raise ValueError("Nenhuma aba aberta no Chrome virtual.")
@@ -685,7 +686,7 @@ class Chrome:
         if h.command == "GET" and caminho in ("/", "/index.html") and not re.search(r"(^|&)token=", busca):
             try:
                 token = self.entrar()
-            except (urllib.error.URLError, OSError, ValueError) as e:
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
                 self.log("Chrome virtual: o neko ainda não aceitou o login:", e)
                 token = ""
             if not token:

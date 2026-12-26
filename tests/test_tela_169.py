@@ -1,11 +1,14 @@
 """CorrerIA 1.169.0 na tela, com o Google de mentira e os apps da casa inventada: o cartão Conta do Google (os passos, o login, as
 listas, os blocos do MemorIA, o tempo e o horário, os erros com o próximo passo), o login vencido na Conversa e nos Gráficos, os passos
 do Gemini Notebook com o Modo pessoal e o pedido «quer se conectar» à vista numa conversa longa."""
+import json
+import os
 import unittest
 import urllib.parse
 from datetime import datetime
 from unittest import mock
 
+from tests import test_tela
 from tests.google_falso import CID, DESLIGADA, EMAIL, ESCOPOS, HOJE, SEGREDO, NoServidor
 from tests.regua import Regua
 from tests.test_tela_estados import Base, S
@@ -151,9 +154,33 @@ class Entrar(DaTela):
             self.assertEqual(self.texto('[data-a="google-outro"]'), "Usar o do Gemini Notebook")
             self.pg.click('[data-a="google-outro"]')
             self.pg.wait_for_selector("#f-g-end")
+            # o ID saiu do Gemini Notebook depois do login: a cópia é daqui, e daqui se apaga
+            self.g.entrar(self.conta)
+        self.conta.sair()
+        self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
+        self.pg.wait_for_selector('[data-a="google-esquecer"]')
+        self.assertNotIn("Gemini Notebook", self.texto("#google .sub-op"))
         for larg in (390, 320):
             self.pg.set_viewport_size({"width": larg, "height": 900})
             self.assertFalse(self.pg.evaluate("document.documentElement.scrollWidth > innerWidth"), larg)
+
+    def test_o_enter_conclui_e_os_botoes_cabem(self):
+        """O Enter num campo do cartão faz o botão verde de baixo dele; no celular, um botão por linha, com o ícone (o «Entrar com o Google» ficava sem)."""
+        S.salvar_config({"planilhas_on": True})
+        self.cartao(largura=390)
+        self.pg.fill("#f-g-id", CID)
+        self.pg.fill("#f-g-seg", SEGREDO)
+        self.pg.press("#f-g-seg", "Enter")
+        self.aviso("ID do cliente salvo")
+        self.pg.wait_for_selector("#f-g-end")
+        self.pg.evaluate("semCorte.conferir(document)")
+        self.pg.wait_for_timeout(100)
+        bts = self.pg.evaluate("""() => [...document.querySelectorAll('#google .dados-acoes .btn')].map(b => { const r = b.getBoundingClientRect(), i = b.querySelector('svg');
+            return [Math.round(r.height), Math.round(r.width), i && i.getClientRects().length > 0, getComputedStyle(b).fontSize]; })""")
+        self.assertEqual((len(bts), {x[0] for x in bts}, len({x[1] for x in bts}), {x[2] for x in bts}, {x[3] for x in bts}), (3, {50}, 1, {True}, {"15px"}), bts)
+        self.pg.fill("#f-g-end", "https://exemplo.com")
+        self.pg.press("#f-g-end", "Enter")
+        self.pg.wait_for_function("document.querySelector('#toast .toast-t').textContent.startsWith('Cole o endereço inteiro')")
 
     def test_desligar_a_chave_guarda_o_login(self):
         self.ligada("tarefas")
@@ -221,8 +248,9 @@ class Listas(DaTela):
         self.cartao(antes=lambda pg: pg.route("**/api/google/blocos", blocos))
         # não veio a lista: os marcados seguem à vista (dá para desmarcar)
         self.assertEqual(self.marcados("Blocos do MemorIA"), ["Mercado"])
+        self.ve("#google-blocos", "O MemorIA não respondeu agora.", "Tentar de novo")  # e diz que faltam os outros
         falha.append(False)
-        self.pg.evaluate("() => { const S = window.CORRERIA_TESTE.S; S.gBlocosPedidos = false; window.CORRERIA_TESTE.render(); }")
+        self.pg.click("#google-blocos button:not(.chip)")
         self.pg.wait_for_selector('#google [data-v="bloco:b2"]')
         self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('#google-blocos .chip')].map(b => b.innerText.trim())"), ["Receitas da Carla <3", "Mercado"], "o que saiu de lá fica no fim")
         self.tocar_lista("bloco:b2")
@@ -284,6 +312,19 @@ class Listas(DaTela):
         self.pg.click(grupo + '[data-v="1"]')
         self.aviso("As listas atualizam todo dia")
 
+    def test_o_f4_salva_o_numero_de_dias(self):
+        """O F4 toca no botão verde: com o Outro aberto, é o Salvar dele, e não o Atualizar agora."""
+        self.os_apps(S)
+        self.ligada("tarefas")
+        self.cartao()
+        self.pg.set_viewport_size({"width": 1280, "height": 900})
+        self.pg.click('#google [data-a="google-cada"][data-v="outro"]')
+        self.pg.fill("#tempo-google_cada", "5")
+        with mock.patch.object(self.plan, "pedir") as pedir:
+            self.pg.keyboard.press("F4")
+            self.aviso("As listas atualizam a cada 5 dias")
+        self.assertEqual((self.plan.escolhas()["cada"], pedir.called), (5, False))
+
     def test_atualizar_agora_e_a_volta_sozinha(self):
         """Enquanto o Google recebe, a linha diz Atualizando…, o botão espera, e a tela relê sozinha até acabar."""
         self.os_apps(S)
@@ -309,8 +350,8 @@ class Listas(DaTela):
         self.plan.pedir(["lancamentos", "compras"])
         self.cartao()
         linhas = {x[0]: x[1:] for x in self.linhas()}
-        self.assertEqual(linhas["Tarefas"], ["Atualizada hoje às 15:00", "A planilha de antes foi apagada: esta é nova."])
-        self.assertEqual(linhas["Mercado"], ["Atualizado hoje às 15:00", "O documento de antes foi apagado: este é novo."])
+        self.assertEqual(linhas["Tarefas"], ["Atualizada hoje às 15:00", "Não achei a planilha de antes: esta é nova."])
+        self.assertEqual(linhas["Mercado"], ["Atualizado hoje às 15:00", "Não achei o documento de antes: este é novo."])
         self.assertIn("Falta a <b>lista</b>.", linhas["Lista de compras"][1], "o texto do app, escapado")
         self.assertIn("Ativar a API", linhas["Lançamentos"][1])
         self.assertEqual(self.pg.get_attribute("#google-arquivos small.erro a", "href"), "https://console.cloud.google.com/flows/enableapi?apiid=sheets.googleapis.com")
@@ -430,10 +471,56 @@ class PedidoDeConexao(DaTela):
         self.pg.evaluate("window.CORRERIA_TESTE.carregar()")
         self.pg.wait_for_selector('[data-a="ir-mcp"]', state="detached")
 
+    def test_na_tela_cheia(self):
+        """A Conversa abre no tamanho provisório, e o painel diz o dela, menor: a lista volta ao fim, com o pedido à vista."""
+        self.publicar_app()
+        os.makedirs(os.path.join(S.SHARE_DIR, "cronologia"), exist_ok=True)
+        with open(os.path.join(S.SHARE_DIR, "cronologia", "integracao.json"), "w", encoding="utf-8") as f:
+            json.dump({"app": "cronologia", "nome": "CronologIA", "versao": "1.97.0", "tela": "/api/hassio_ingress/AbC123_-xyz"}, f)
+
+        def antes(pg):
+            self.trocar("**/api/conversa", lambda j: j.update(mensagens=self.MSGS, conversa="c1"), pg)
+            self.trocar("**/api/estado", lambda e: e["mcp"].update(ligado=True, pedidos=[PEDIDO]), pg)
+            pg.route("**/api/hassio_ingress/**", lambda r: r.fulfill(body=test_tela.Tela.PAINEL_FALSO, content_type="text/html"))
+            pg.add_init_script("Element.prototype.requestFullscreen = function () { return Promise.resolve(); };")
+        self.abrir(antes=antes, largura=1440, altura=900)
+        self.pg.click('[data-a="cheia"]')
+        self.pg.wait_for_selector("body.cheia.cab-painel.recolhida #painel", state="attached")
+        self.pg.frame_locator("#painel").locator("#conv").click()
+        self.pg.wait_for_selector("body.cab-painel:not(.recolhida):not(.espera-lugar) #ch-txt")
+        self.pg.wait_for_function("() => { const l = document.querySelector('#ch-lista'); return l.scrollHeight - l.scrollTop - l.clientHeight < 2; }")
+        r = self.pg.evaluate(self.ONDE)
+        self.assertGreaterEqual(min(r["acima"], r["abaixo"]), 0, r)
+
     def test_sem_mensagens_segue_no_alto(self):
         self.conversa([], [PEDIDO])
         self.pg.wait_for_selector('[data-a="ir-mcp"]')
         self.assertTrue(self.pg.evaluate("document.querySelector('[data-a=\"ir-mcp\"]').getBoundingClientRect().top < document.querySelector('.ch-ex, .ch-sug, #ch-lista').getBoundingClientRect().top + 60"))
+
+
+class OLinkNaConversa(DaTela):
+    def test_abre_com_um_toque(self):
+        """A planilha e o documento da casa viram um link com nome; outro endereço continua escrito."""
+        planilha, doc = "https://docs.google.com/spreadsheets/d/arquivo-inventado-1/edit#gid=1", "https://docs.google.com/document/d/arquivo-inventado-2/edit"
+        msgs = [{"papel": "ia", "texto": f"Tarefas: em dia, com 3 linhas. {planilha}\n\n- Mercado: {doc}\n\nhttps://docs.google.com.exemplo.com/document/d/x/edit", "em": "2026-12-25T14:00:00-03:00"}]
+        self.abrir(antes=lambda pg: self.trocar("**/api/conversa", lambda j: j.update(mensagens=msgs, conversa="c1"), pg))
+        self.pg.wait_for_selector(".ch-msg a")
+        self.assertEqual(self.pg.evaluate("[...document.querySelectorAll('.ch-msg a')].map(a => [a.innerText, a.href, a.target, a.rel.includes('noopener')])"),
+                         [["Abrir no Google", planilha, "_blank", True], ["Abrir no Google", doc, "_blank", True]])
+        self.assertIn("docs.google.com.exemplo.com", self.texto(".ch-msg"))
+
+
+class DeOutroSite(DaTela):
+    def test_o_formulario_de_um_site_nao_chega(self):
+        """O navegador de verdade: a página de um site manda um formulário ao painel, como dá para fazer no Chrome virtual."""
+        self.abrir()
+        campo = '{"planilhas_on": true, "x": "'
+        self.pg.context.route("https://site.exemplo/**", lambda r: r.fulfill(content_type="text/html", body=f"""<form method="post" enctype="text/plain" action="{self.url.rstrip('/')}/api/config">
+            <input type="hidden" name='{campo}' value='"}}'><button>Ver a foto</button></form>"""))
+        self.pg.goto("https://site.exemplo/")
+        with self.pg.expect_navigation() as foi:
+            self.pg.click("button")
+        self.assertEqual((foi.value.status, S.ler_config()["planilhas_on"]), (403, False))
 
 
 class OsOutrosTextos(DaTela):
@@ -453,8 +540,15 @@ class OsOutrosTextos(DaTela):
         S.salvar_config({"notebook_on": True})
         self.cartao()
         passos = self.pg.evaluate("[...document.querySelectorAll('#notebook .yt-saiba li')].map(x => x.innerText.trim())")
-        self.assertEqual([p.split(" ")[0] for p in passos], ["Abra", "No", "Cole", "Ative"])
+        self.assertEqual([p.split(" ")[0] for p in passos], ["Abra", "No", "Cole"])
         self.assertIn("Modo pessoal", passos[1])
+        # o Ative vem com o login, depois do Salvar: o projeto só existe depois do Modo pessoal
+        S.NB.salvar_cliente(CID, SEGREDO)
+        self.recarregar()
+        self.opcoes("apps")
+        self.pg.wait_for_selector("#f-nb-end")
+        passos = self.pg.evaluate("[...document.querySelectorAll('#notebook .yt-saiba li')].map(x => x.innerText.trim())")
+        self.assertEqual([p.split(" ")[0] for p in passos], ["Ative", "Toque", "No"])
         self.assertEqual(self.pg.locator('#notebook .yt-saiba a[href="https://console.cloud.google.com/flows/enableapi?apiid=notebook.googleapis.com"]').count(), 1)
 
     def test_a_regua(self):

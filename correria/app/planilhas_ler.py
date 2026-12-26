@@ -39,19 +39,21 @@ class ErroLista(ValueError):
 
 
 # ---------------------------------------------------------------- o que não sai de casa
-_FONE = r"(?:(?:\+?55[\s.-]?)?(?:\(\d{2}\)|\d{2})[\s.-]?)?9?\d{4}[\s.-]?\d{4}"
+_NOVE = r"(?:9[\s.-]?)?"  # o 9 do celular, colado ou separado: «(11) 9 8888-7777»
+_ANOS = r"(?!9[\s.-](?:19|20)\d\d[\s.-](?:19|20)\d\d)"  # «Lote 9 2025-2026» são anos
+_FONE = r"(?:(?:\+?55[\s.-]?)?(?:\(\d{2}\)|\d{2})[\s.-]?)?" + _NOVE + r"\d{4}[\s.-]?\d{4}"
 SEM_NUMERO = "•••"
 _NUMEROS = (
     # com o +55; com o DDD entre parênteses; um celular (9 na frente) com o DDD ou com o traço; um fixo com o traço
-    re.compile(r"(?<!\d)\+?55[\s.-]?\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}(?!\d)"),
-    re.compile(r"\(\d{2}\)[\s.-]?9?\d{4}[\s.-]?\d{4}(?!\d)"),
-    re.compile(r"(?<![\d.,/-])\d{2}[\s.-]?9\d{4}[\s.-]?\d{4}(?![\d.,/-])"),
-    re.compile(r"(?<![\d.,/-])9\d{4}[\s.-]\d{4}(?![\d.,/-])"),
+    re.compile(r"(?<!\d)\+?55[\s.-]?\(?\d{2}\)?[\s.-]?" + _NOVE + r"\d{4}[\s.-]?\d{4}(?!\d)"),
+    re.compile(r"\(\d{2}\)[\s.-]?" + _NOVE + r"\d{4}[\s.-]?\d{4}(?!\d)"),
+    re.compile(r"(?<![\d.,/-])\d{2}[\s.-]?" + _ANOS + r"9[\s.-]?\d{4}[\s.-]?\d{4}(?![\d.,/-])"),
+    re.compile(r"(?<![\d.,/-])" + _ANOS + r"9[\s.-]?\d{4}[\s.-]\d{4}(?![\d.,/-])"),
     re.compile(r"(?<![\d.,/-])(?!(?:19|20)\d\d-(?:19|20)\d\d)[2-5]\d{3}-\d{4}(?![\d.,/-])"),  # 2024-2025 são anos
 )
 # depois da palavra: o telefone sem DDD e o número de série (que tem ao menos um algarismo)
 _FONE_ROTULO = re.compile(r"(\b(?:telefone|tel|fone|celular|cel|whats(?:app)?|zap)\b[^\d\n]{0,12}?)(" + _FONE + r")(?!\d)", re.I)
-_SERIE_ROTULO = re.compile(r"((?:\bimei\b|n[uú]mero de s[eé]rie|\bn[ºo°]?\.? de s[eé]rie|\bserial(?: number)?\b|\bs/n\b)[\s:#ºo°.-]{0,4})((?=[\w/-]*\d)[\w/-]{4,40})", re.I)
+_SERIE_ROTULO = re.compile(r"((?:\bimei\b|n[uú]mero de s[eé]rie|\bn[ºo°]?\.? de s[eé]rie|\bserial(?: number)?\b|\b(?:s/n|n/s|sn)\b)[\s:#ºo°.-]{0,4})((?=[\w/-]*\d)[\w/-]{4,40})", re.I)
 _QUINZE = re.compile(r"(?<!\d)\d{2}[\s-]?\d{6}[\s-]?\d{6}[\s-]?\d(?!\d)")
 
 
@@ -62,8 +64,9 @@ def _imei(s):
 
 
 def sem_numeros(texto):
-    """O texto sem telefone, IMEI nem número de série: só o número sai."""
-    t = str(texto or "")
+    """O texto sem telefone, IMEI nem número de série: só o número sai. A metade de um emoji, que o corte de um app deixa no fim de uma
+    nota, também: o Google recusava a planilha inteira por ela."""
+    t = str(texto or "").encode("utf-8", "ignore").decode("utf-8")
     t = _QUINZE.sub(lambda m: SEM_NUMERO if _imei(m.group()) else m.group(), t)
     t = _SERIE_ROTULO.sub(lambda m: m.group(1) + SEM_NUMERO, t)
     t = _FONE_ROTULO.sub(lambda m: m.group(1) + SEM_NUMERO, t)
@@ -77,6 +80,12 @@ def _txt(v):
     """Um texto de célula: uma linha por linha, sem os números que não saem de casa."""
     t = sem_numeros("\n".join(" ".join(x.split()) for x in str(v if v is not None else "").split("\n")).strip())
     return t if len(t) <= MAX_CELULA else t[:MAX_CELULA] + "…"
+
+
+def _nota(v, corte=300):
+    """Um texto que o app cortou acaba com «…» (o corte dele conta como o JavaScript: um emoji vale 2)."""
+    t = _txt(v)
+    return t + "…" if len(str(v or "").encode("utf-16-le", "surrogatepass")) // 2 >= corte else t
 
 
 def _cap(v):
@@ -174,7 +183,10 @@ def lancamentos(usar, hoje):
     """Uma aba por mês. A de um mês sem nada só existe se for a de hoje, ou se já teve linhas (e aí elas saem)."""
     abas = []
     for a, m in meses_do_ano(hoje):
-        ls = sorted(_periodo(usar, date(a, m, 1), date(a, m, monthrange(a, m)[1])), key=lambda x: (str(x.get("data") or ""), str(x.get("descricao") or "")))
+        de, ate = date(a, m, 1), date(a, m, monthrange(a, m)[1])
+        # com folga dos dois lados: o fixo que o dia útil leva para o mês vizinho, o GerencIA só acha no período do mês dele
+        ls = [x for x in _periodo(usar, de - timedelta(days=10), ate + timedelta(days=10)) if de.isoformat() <= str(x.get("data") or "") <= ate.isoformat()]
+        ls = sorted(ls, key=lambda x: (str(x.get("data") or ""), str(x.get("descricao") or "")))
         abas.append(Aba(a * 100 + m, f"{MESES[m - 1].capitalize()} {a}", LANCAMENTOS, [
             [_dia(x.get("data")), _txt(x.get("descricao")), _cap(x.get("tipo")), _txt(x.get("categoria")), _txt(x.get("conta")), _num(x.get("valor")),
              _cap(x.get("situacao")), _dia(x.get("data_caixa") or x.get("data")), _txt(x.get("parcela")),
@@ -235,8 +247,18 @@ COMPRAS = (("Produto", TEXTO, 260), ("Quantidade", NUMERO, 95), ("Listas", TEXTO
            ("Tamanho", TEXTO, 95), ("Preço por medida", TEXTO, 150), ("Outras lojas", TEXTO, 260), ("Vezes que comprou", NUMERO, 145), ("Última compra", DATA, 115),
            ("A cada (dias)", NUMERO, 105))
 _COMPRA = re.compile(r"- (?:(\d+(?:[.,]\d+)?) × )?(.+): ((?:em |sem lista\b|mais barato no |sem preço na última busca).*)")
-_PRECO = re.compile(r"mais barato no (.+?), R\$ ([\d.]+,\d{2})(?: \((?!R\$ [\d.,]+ por )(.+?)\))?(?:, ([^()]+?))?(?: \((R\$ [\d.,]+ por [^()]+)\))?")
+# o «visto em 21/12» vem quando o preço é de uma busca de antes (EconomIA 1.153.0)
+_PRECO = re.compile(r"mais barato no (.+?), R\$ ([\d.]+,\d{2})(?:, visto em (?P<dia>\d{2})/(?P<mes>\d{2}))?(?: \((?!R\$ [\d.,]+ por )(?P<outras>.+?)\))?"
+                    r"(?:, (?P<tam>[^()]+?))?(?: \((?P<medida>R\$ [\d.,]+ por [^()]+)\))?")
 _COMPRADO = re.compile(r"comprado (\d+) vez(?:es)?, a última em (\d{2}/\d{2}/\d{4})(?:, a cada (\d+) dias)?")
+
+
+def _visto(p, de, hoje):
+    """O dia do preço: o da última busca ou o do «visto em 21/12» (sem o ano: é o de hoje, ou o anterior)."""
+    if not p["dia"]:
+        return de
+    d = _dia(f"{p['dia']}/{p['mes']}/{hoje.year}")
+    return d if d and d <= hoje else _dia(f"{p['dia']}/{p['mes']}/{hoje.year - 1}")
 
 
 def compras(usar, hoje):
@@ -258,7 +280,7 @@ def compras(usar, hoje):
             # «Semanal e Mensal», como o EconomIA escreve: uma lista pode se chamar «Churrasco e festa»
             em = partes[0][3:] if partes[0].startswith("em ") else ""
             linhas.append([_txt(m.group(2)), _num(m.group(1) or 1), _txt(em), _txt(p.group(1)) if p else "", _reais(p.group(2)) if p else None,
-                           de if p else None, _txt(p.group(4)) if p else "", _txt(p.group(5)) if p else "", _txt(p.group(3)) if p else "",
+                           _visto(p, de, hoje) if p else None, _txt(p["tam"]) if p else "", _txt(p["medida"]) if p else "", _txt(p["outras"]) if p else "",
                            int(c.group(1)) if c else None, _dia(c.group(2)) if c else None, int(c.group(3)) if c and c.group(3) else None])
             if not p and any(x.startswith("mais barato no ") for x in partes):
                 raise ErroLista(NAO_ENTENDI, depois=True)
@@ -275,6 +297,8 @@ TAREFAS = (("Tarefa", TEXTO, 300), ("Lista", TEXTO, 150), ("Prazo", DATA, 95), (
 def tarefas(usar, hoje):
     """As tarefas por fazer das listas à vista; se vier cortado, por lista e, na lista grande, com e sem prazo."""
     r = _json(usar, "resumo", {}, "listas")
+    if not r["listas"]:  # o Home Assistant abrindo: sem isto, a planilha cheia ficava vazia
+        raise ErroLista("O ResolvIA ainda não leu as listas. A planilha fica como estava.", depois=True)
     fora = [_txt(x.get("nome")) for x in r["listas"] if x.get("indisponivel") and not x.get("oculta")]
     if fora:
         raise ErroLista(f"O ResolvIA não conseguiu ler a lista {fora[0]}. A planilha fica como estava.", depois=True)
@@ -297,7 +321,7 @@ def tarefas(usar, hoje):
     juntos = lambda x, k: _txt(", ".join(str(y) for y in x.get(k) if y)) if isinstance(x.get(k), list) else _txt(x.get(k))  # noqa: E731
     return [Aba(1, "Tarefas", TAREFAS, [
         [_txt(x.get("texto")), _txt(x.get("lista")), _dia(x.get("prazo")), _hora(str(x.get("prazo") or "")[11:16]), "Sim" if x.get("atrasada") else "", _cap(x.get("repete")),
-         juntos(x, "comodos"), juntos(x, "equipamentos"), _num(x.get("pontos")), _txt(x.get("notas"))] for x in ls])]
+         juntos(x, "comodos"), juntos(x, "equipamentos"), _num(x.get("pontos")), _nota(x.get("notas"))] for x in ls])]
 
 
 # ---------------------------------------------------------------- CronologIA
@@ -320,12 +344,23 @@ def _eventos(usar, de, ate):
 
 
 def agenda(usar, hoje):
-    """Os compromissos, as contas e a manutenção dos próximos 30 dias, sem as rotinas e os remédios."""
+    """Os compromissos, as contas e a manutenção dos próximos 30 dias, sem as rotinas e os remédios. A ferramenta deixa de lado o calendário
+    que o Home Assistant diz que está fora do ar: com um assim, ou antes de lerem o primeiro, a planilha fica como estava."""
+    texto = usar("calendarios", {})  # fora do try: a frase de quando o app não respondeu também é um ValueError
+    try:
+        cals = [c for c in json.loads(texto)["calendarios"] if isinstance(c, dict)]
+    except (ValueError, TypeError, KeyError):  # sem nenhum, vem um texto
+        cals = []
+    if not cals:
+        raise ErroLista("O CronologIA ainda não leu os calendários. A planilha fica como estava.", depois=True)
+    mudo = next((c for c in cals if c.get("fora_do_ar") and not c.get("oculto")), None)
+    if mudo:
+        raise ErroLista(f"O calendário {_txt(mudo.get('nome'))} não respondeu. A planilha fica como estava.", depois=True)
     ls = {(x.get("id"), x.get("data"), x.get("inicio")): x for x in _eventos(usar, hoje, hoje + timedelta(days=AGENDA_DIAS)) if x.get("modelo") not in FORA_DA_AGENDA}
     ls = sorted(ls.values(), key=lambda x: (str(x.get("data") or ""), str(x.get("inicio") or ""), str(x.get("titulo") or "")))
     return [Aba(1, "Próximos 30 dias", AGENDA, [
         [_dia(x.get("data")), _hora(x.get("inicio")), _hora(x.get("fim")), _txt(x.get("titulo")), _dia(x.get("ate") or x.get("termina")), _cap(x.get("quem") or x.get("de")),
-         _txt(x.get("calendario")), _txt(x.get("local")), _num(x.get("valor")), _cap(x.get("repete")), _txt(x.get("notas"))] for x in ls])]
+         _txt(x.get("calendario")), _nota(x.get("local"), 200), _num(x.get("valor")), _cap(x.get("repete")), _nota(x.get("notas"))] for x in ls])]
 
 
 # ---------------------------------------------------------------- o registro
@@ -336,6 +371,6 @@ LISTAS = (  # na ordem da tela; arquivo: o nome da planilha no Drive (só quando
     Lista("itens", "inventario", ("buscar_itens", "resumo"), "Itens da casa", "Casa — Itens", itens),
     Lista("compras", "economia", ("lista",), "Lista de compras", "Casa — Lista de compras", compras),
     Lista("tarefas", "resolvia", ("tarefas", "resumo"), "Tarefas", "Casa — Tarefas", tarefas),
-    Lista("agenda", "cronologia", ("agenda",), "Agenda", "Casa — Agenda", agenda),
+    Lista("agenda", "cronologia", ("agenda", "calendarios"), "Agenda", "Casa — Agenda", agenda),
 )
 POR_ID = {x.id: x for x in LISTAS}

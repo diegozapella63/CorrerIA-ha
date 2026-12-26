@@ -16,6 +16,7 @@ cheio é o Google (1.130.0: o cartão guarda com quantas fontes foi, o cheio_em,
 biblioteca padrão."""
 import glob
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -285,7 +286,7 @@ class Notebook:
             if err == "invalid_client":
                 raise ErroNotebook("O Google não reconheceu o cliente: confira o ID e a chave secreta.") from e
             raise ErroNotebook(f"O Google recusou o login ({e.code}).") from e
-        except (urllib.error.URLError, OSError, ValueError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
             raise ErroDeNovo("Não consegui falar com o Google agora.") from e
 
     def _acesso(self):
@@ -341,7 +342,7 @@ class Notebook:
                 if e.code == 400 and err.get("status") in CHEIO_STATUS and CHEIO_RE.search(msg) and LIMITE_RE.search(msg):
                     raise ErroCheio() from e
                 raise ErroNotebook(f"O Google recusou ({e.code}): {(err.get('message') or '')[:200]}".rstrip(": ")) from e
-            except (urllib.error.URLError, OSError, ValueError) as e:
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
                 raise ErroDeNovo("Não consegui falar com o Google agora.") from e
         raise ErroDeNovo("O Google não respondeu.")  # pragma: no cover (o laço sempre volta ou levanta)
 
@@ -580,7 +581,7 @@ class Notebook:
         try:
             with self.abrir(urllib.request.Request(self.descoberta), timeout=20) as r:
                 doc = json.loads(r.read() or b"{}")
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             return sorted(d.get("novidades") or [])
         novos = sorted(metodos(doc) - CONHECIDOS)
         if novos and novos != sorted(d.get("novidades") or []):

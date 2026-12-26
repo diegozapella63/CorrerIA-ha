@@ -82,7 +82,7 @@ Com a chave salva, os passos ficam na dobra **Como criar outra chave**; o **Saib
 
 **A porta do Chrome virtual**: o vídeo vem do servidor direto para a TV pela porta **52000** (UDP; quando o UDP não passa, TCP), só na rede de casa. Não encaminhe essa porta no roteador e não mude o número dela em **Configurações › Aplicativos › CorrerIA › Configuração › Rede**: o CorrerIA avisa o Chrome desse número, e outro número deixa a tela preta. A tela, o teclado e o mouse vão pelo próprio CorrerIA (o painel do Home Assistant).
 
-**Na primeira atualização com o Chrome virtual (1.122.0)**, o Home Assistant baixa perto de **1 GB** nos computadores Intel/AMD, que ocupa uns **2 GB** (o Chrome vem na imagem do CorrerIA), mesmo com a opção desligada. Depois, para conferir: ligue **Chrome virtual** em Configurações › Opções › Tela cheia; na Tela cheia, abra o YouTube e escolha **Chrome virtual**; no **Log** do CorrerIA, procure **codificação: Intel**; confira o vídeo, o teclado, o mouse e o som; entre na sua conta do Google, lá dentro; e deixe 20 minutos sem ninguém (o log diz **20 minutos sem ninguém: desligando**).
+**Na primeira atualização com o Chrome virtual (1.122.0)**, o Home Assistant baixa perto de **1 GB** nos computadores Intel/AMD, que ocupa uns **3 GB** (o Chrome vem na imagem do CorrerIA), mesmo com a opção desligada. Desde a 1.169.0, cada atualização do CorrerIA traz também o Chrome mais novo, com as correções de segurança: quando saiu um, são uns **220 MB** a mais. Para conferir se tudo funciona: ligue **Chrome virtual** em Configurações › Opções › Tela cheia; na Tela cheia, abra o YouTube e escolha **Chrome virtual**; no **Log** do CorrerIA, procure **codificação: Intel**; confira o vídeo, o teclado, o mouse e o som; entre na sua conta do Google, lá dentro; e deixe 20 minutos sem ninguém (o log diz **20 minutos sem ninguém: desligando**).
 
 **De início, o básico**: a **Tela cheia**, o **YouTube** dela e as **Rondas** começam desligados; cada uma liga pela chave dela em **Configurações › Opções**. A **IA** (a Conversa e as respostas no WhatsApp) começa ligada e tem a chave **Usar IA** em **Configurações › Integrações › IA**: desligada, a Conversa mostra só o que já houve, o WhatsApp responde que a IA está desligada, o Resumo e as Rondas param, e somem a Memória da IA, o Falar e o Uso da IA. O conector MCP (Claude, Gemini) e a Tela cheia continuam.
 
@@ -317,7 +317,7 @@ apps que estão ligados.
 | **Tarefas** | ResolvIA | as tarefas por fazer, com o prazo; sem as listas ocultas |
 | **Agenda** | CronologIA | os próximos 30 dias; sem as rotinas da casa e sem os remédios |
 
-- **Resumo do mês**: um documento por mês, com o que aconteceu nos apps no mês que passou. Se um app não responder na hora, o documento diz qual: o **Atualizar agora** faz o do mês de novo.
+- **Resumo do mês**: um documento por mês, com os números do mês que passou e como a casa estava no dia em que ele foi feito. Se um app não responder na hora, o documento diz qual: o **Atualizar agora** faz o do mês de novo.
 - **Blocos do MemorIA**: um documento para cada bloco que você escolher, com todas as folhas.
 
 **Quando atualizar**: **Todo dia**, **Toda semana**, **Só quando eu pedir** ou **Outro** (de 1 a 365 dias), no **Horário** que
@@ -326,7 +326,8 @@ planilha de compras?».
 
 **O que você escreve na planilha**: as abas do CorrerIA são refeitas a cada vez, e o que você escrever nelas se perde. Para as
 suas contas, crie uma aba sua na mesma planilha: ele não mexe nela, e as colunas dele nunca mudam de lugar. Dá para mudar o nome
-da planilha, mudar de pasta e compartilhar. Num documento, o texto todo é trocado quando algo muda no app. Se você apagar uma
+da planilha, mudar de pasta e compartilhar. Com um ID do cliente de outro projeto do Google, ele cria planilhas novas, e as de
+antes ficam no seu Drive. Num documento, o texto todo é trocado quando algo muda no app. Se você apagar uma
 planilha ou um documento, na próxima vez ele cria outro e avisa.
 
 **O que nunca vai**: telefones, IMEI e números de série. No lugar do número aparece «•••».
@@ -388,7 +389,7 @@ O webhook do WhatsApp pode usar o mesmo endereço (a URL de retorno muda junto).
 
 **Ver e mudar ou Só ver.** Em **Ver e mudar**, a IA lê os apps e faz o que você pedir. Em **Só ver**, ela só lê: o que grava, apaga ou mexe na casa (também o aviso no celular e o vídeo na TV) nem aparece para ela e, se ela tentar, o CorrerIA recusa. Para trocar, toque na outra em **Conectados**: vale na hora, mas algumas IAs só percebem numa conversa nova. As IAs que você já tinha conectado continuam em Ver e mudar.
 
-A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. Perdeu o celular ou desconfiou de algo? Com duas ou mais, o **Desconectar todas**, embaixo da lista, tira todas de uma vez, e cada uma pede para conectar de novo. Ele só aparece para quem administra o Home Assistant. Se quem aprovou sai do Home Assistant, a IA dele não entra mais, e a linha dela em **Conectados** avisa. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector; no que mexe na casa, com o que a IA pediu. Abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme só saem por aqui com o **Aprovar no celular** ligado; sem ele, a IA responde para você pedir na **Conversa** do CorrerIA, que espera o **Sim**. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
+Quem administra o Home Assistant aprova, recusa e escolhe entre **Só ver** e **Ver e mudar**. A conexão fica com a pessoa que aprovou (as mudanças são registradas no nome dela). Em **Conectados** aparecem as IAs conectadas e quando usaram; **Desconectar** tira na hora. Perdeu o celular ou desconfiou de algo? Com duas ou mais, o **Desconectar todas**, embaixo da lista, tira todas de uma vez, e cada uma pede para conectar de novo. Ele só aparece para quem administra o Home Assistant. Se quem aprovou sai do Home Assistant, a IA dele não entra mais, e a linha dela em **Conectados** avisa. O que elas mudam aparece em **Últimas mudanças** (recolhidas), embaixo do conector; no que mexe na casa, com o que a IA pediu. Abrir ou destrancar uma porta, o portão ou a garagem e mexer no alarme só saem por aqui com o **Aprovar no celular** ligado; sem ele, a IA responde para você pedir na **Conversa** do CorrerIA, que espera o **Sim**. Desligado, o endereço do conector some da internet (as conexões voltam a valer quando ligar de novo).
 
 O que a IA lê vai para a empresa dela, como qualquer conversa com ela.
 
