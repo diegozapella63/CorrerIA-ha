@@ -1,5 +1,5 @@
-"""1.169.0: a conta do Google da casa, para as planilhas e os documentos (planilhas.py): o login e os pedidos às APIs do
-Google Planilhas e do Google Drive. Só biblioteca padrão.
+"""1.169.0: a conta do Google da casa, para as planilhas e os documentos (planilhas.py) e, 1.170.0, os e-mails do governo
+(emails_gov.py): o login e os pedidos às APIs do Google Planilhas, do Google Drive e do Gmail. Só biblioteca padrão.
 
 O login é o do Gemini Notebook (notebook.py): OAuth 2.0 com o cliente «App para computador» do projeto do próprio dono no
 Google Cloud, o endereço de retorno no próprio aparelho (a página não abre, e tudo bem) e o dono cola o endereço final. Aqui vai
@@ -8,6 +8,8 @@ também o PKCE (S256), e o state é sempre conferido. Se o Gemini Notebook já t
 A permissão é a drive.file: o CorrerIA só vê e só muda os arquivos que ele mesmo criou, nunca o resto do Drive. O openid e o
 email dizem com qual conta a pessoa entrou (na tela, só o começo: a…@gmail.com). Num cliente de computador, o Google não junta
 permissões aos poucos: as três vão no mesmo pedido, e a pessoa pode desmarcar uma. Por isso o scope da resposta é conferido.
+A de ler o Gmail (1.170.0) só é pedida com os E-mails do governo ligados, junto com as outras. Quem não a dá entra do mesmo jeito:
+as planilhas funcionam, e o cartão diz o que falta (o permite, pelos `escopos` que o Google deu).
 
 Tudo fica em /data/google.json (600), fora do Exportar e do backup do app; da tela só volta o fim da chave secreta. Um login que venceu
 (vencido) não tenta mais nada até a pessoa entrar de novo. Sair da conta só esquece o login aqui: tirar a permissão no Google
@@ -31,7 +33,7 @@ DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
 ESCOPO = f"{DRIVE_FILE} openid email"
 E_MAIL = ("email", "https://www.googleapis.com/auth/userinfo.email")  # pedido como email, volta com o nome inteiro
 ATIVAR = "https://console.cloud.google.com/flows/enableapi?apiid="
-APIS = {"sheets.googleapis.com": "Google Planilhas", "drive.googleapis.com": "Google Drive"}
+APIS = {"sheets.googleapis.com": "Google Planilhas", "drive.googleapis.com": "Google Drive", "gmail.googleapis.com": "Gmail"}
 LIMITE_RAZOES = {"rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED", "RESOURCE_EXHAUSTED", "dailyLimitExceeded"}
 DESLIGADA_RAZOES = {"accessNotConfigured", "SERVICE_DISABLED"}
 ESCOPO_RAZOES = {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}
@@ -40,7 +42,7 @@ MAX_TIMEOUT = 120
 # o http.client.HTTPException é a resposta cortada no meio (IncompleteRead), que não é OSError
 SEM_RESPOSTA = (urllib.error.URLError, OSError, http.client.HTTPException, ValueError)
 VENCEU = "O login do Google venceu. Entre com o Google de novo."
-FALTOU = "Faltou a permissão de criar planilhas e documentos. Entre com o Google de novo e marque a caixa dela."
+FALTOU = "Faltou a permissão de criar planilhas e documentos. Entre com o Google de novo e marque todas as caixas."
 COLE = "Cole o endereço inteiro que apareceu no navegador (começa com http://127.0.0.1)."
 
 
@@ -78,6 +80,13 @@ def _da_recusa(e):
         return None
     finally:
         e.close()
+
+
+def _api(url):
+    """Qual das APIS é a do endereço. O caminho também diz: o do Gmail e o das planilhas são só deles."""
+    u = urllib.parse.urlparse(url)
+    onde = f"{u.hostname or ''}{u.path}"
+    return "gmail.googleapis.com" if "gmail" in onde else "sheets.googleapis.com" if "sheets" in onde or "/spreadsheets" in onde else "drive.googleapis.com"
 
 
 def _razoes(err):
@@ -126,6 +135,11 @@ class Conta:
         d = self.ler() if d is None else d
         return bool(d.get("refresh_token") and not d.get("vencido"))
 
+    def permite(self, escopo):
+        """Se o login de agora deu esta permissão. O de antes da 1.170.0 não guardou quais: só tem as das planilhas."""
+        d = self.ler()
+        return self.conectado(d) and escopo in (d.get("escopos") or ESCOPO.split())
+
     def quem(self):
         """De quem é a conta: um código que só muda quando a conta muda (o e-mail não sai do google.json)."""
         d = self.ler()
@@ -163,18 +177,19 @@ class Conta:
                     d = {}
             self.gravar(d)
 
-    def endereco_login(self):
-        """O endereço do consentimento, com o state e o desafio do PKCE deste login."""
+    def endereco_login(self, mais=()):
+        """O endereço do consentimento, com o state e o desafio do PKCE deste login. mais (1.170.0): as permissões além das de sempre."""
+        escopo = " ".join((ESCOPO, *mais))
         with self.trava:
             d = self.ler()
             cid, _, _ = self.cliente(d)
             if not cid:
                 raise ErroGoogle("Primeiro o ID e a chave secreta do cliente.")
-            d["estado"], d["verificador"] = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
+            d["estado"], d["verificador"], d["pedido"] = secrets.token_urlsafe(24), secrets.token_urlsafe(64), escopo
             self.gravar(d)
         desafio = base64.urlsafe_b64encode(hashlib.sha256(d["verificador"].encode()).digest()).rstrip(b"=").decode()
         return notebook.AUTORIZAR + "?" + urllib.parse.urlencode({
-            "client_id": cid, "redirect_uri": notebook.RETORNO, "response_type": "code", "scope": ESCOPO, "access_type": "offline",
+            "client_id": cid, "redirect_uri": notebook.RETORNO, "response_type": "code", "scope": escopo, "access_type": "offline",
             "prompt": "consent", "state": d["estado"], "code_challenge": desafio, "code_challenge_method": "S256"})
 
     def concluir_login(self, colado):
@@ -193,7 +208,7 @@ class Conta:
             raise ErroGoogle("Primeiro o ID e a chave secreta do cliente.")
         r = self._token({"code": q["code"][0], "client_id": cid, "client_secret": seg, "redirect_uri": notebook.RETORNO,
                          "grant_type": "authorization_code", "code_verifier": d.get("verificador") or ""}, entrando=True)
-        deu = str(r.get("scope") or ESCOPO).split()  # sem o scope na resposta, é o que foi pedido
+        deu = str(r.get("scope") or d.get("pedido") or ESCOPO).split()  # sem o scope na resposta, é o que foi pedido
         if DRIVE_FILE not in deu:
             raise ErroGoogle(FALTOU)
         if not set(E_MAIL) & set(deu):
@@ -203,10 +218,11 @@ class Conta:
         quem = _miolo(r.get("id_token"))
         with self.trava:
             d = self.ler()
-            for k in ("estado", "verificador", "vencido", "outro"):
+            for k in ("estado", "verificador", "pedido", "vencido", "outro"):
                 d.pop(k, None)
             d.update(client_id=cid, client_secret=seg, do_notebook=do_nb, refresh_token=r["refresh_token"], access_token=r.get("access_token") or "",
-                     expira=self.agora() + int(r.get("expires_in") or 3600) - 60, email=str(quem.get("email") or ""), sub=str(quem.get("sub") or ""))
+                     expira=self.agora() + int(r.get("expires_in") or 3600) - 60, email=str(quem.get("email") or ""), sub=str(quem.get("sub") or ""),
+                     escopos=sorted(deu))
             self.gravar(d)
 
     def sair(self):
@@ -231,8 +247,15 @@ class Conta:
                 d.pop(k, None)
             d["vencido"] = texto
             self.gravar(d)
-        self.log("Conta do Google: o login não vale mais; as planilhas param até entrar de novo.")
+        self.log("Conta do Google: o login não vale mais; nada é lido nem gravado até entrar de novo.")
         return ErroGoogle(texto, login=True, codigo=401)
+
+    def _sem(self, escopo):
+        """O Google recusou esta permissão: o login continua valendo para o resto."""
+        with self.trava:
+            d = self.ler()
+            d["escopos"] = [e for e in d.get("escopos") or ESCOPO.split() if e != escopo]
+            self.gravar(d)
 
     def _token(self, campos, entrando=False):
         req = urllib.request.Request(self.token_url, data=urllib.parse.urlencode(campos).encode(), method="POST",
@@ -251,7 +274,9 @@ class Conta:
                 c = self.publico()
                 raise ErroGoogle("O Google não reconheceu o cliente. " + (
                     "Confira o cartão do Gemini Notebook e entre com o Google de novo." if c["do_notebook"] and c["tem_notebook"]
-                    else "Toque em Apagar o ID do cliente e cole o ID e a chave secreta do Google Cloud."), cliente=True) from e
+                    # com a conta dentro, falta só permitir o Gmail: o Apagar o ID do cliente aparece depois de sair
+                    else ("Toque em Sair da conta, depois em Apagar o ID do cliente, e cole" if entrando and c["conectado"] else "Toque em Apagar o ID do cliente e cole")
+                    + " o ID e a chave secreta do Google Cloud."), cliente=True) from e
             if e.code == 429 or e.code >= 500:
                 raise ErroGoogle("O Google não respondeu agora. Tente de novo.", depois=True, codigo=e.code) from e
             raise ErroGoogle(f"O Google recusou o login ({e.code}).", codigo=e.code) from e
@@ -319,23 +344,31 @@ class Conta:
 
     def _erro(self, codigo, err, razoes, url):
         """A frase de cada recusa, com o próximo passo."""
-        msg = str(err.get("message") or "")
+        import emails_gov  # aqui: ele importa este módulo
+        msg, api = str(err.get("message") or ""), _api(url)
+        gmail = api == "gmail.googleapis.com"
         self.log(f"Conta do Google: {codigo} {' '.join(sorted(r for r in razoes if r))} {msg[:200]}".rstrip())
         if codigo == 401:
             return self._venceu()
         if codigo == 429 or razoes & LIMITE_RAZOES:
             return ErroGoogle("O Google pediu para esperar um pouco.", depois=True, codigo=codigo)
         if codigo == 403 and (razoes & DESLIGADA_RAZOES or "has not been used in project" in msg):
-            api = "sheets.googleapis.com" if "sheets" in (urllib.parse.urlparse(url).hostname or "") or "/spreadsheets" in url else "drive.googleapis.com"
-            return ErroGoogle(f"Falta ativar a API do {APIS[api]}. Depois de ativar, espere alguns minutos e toque em Atualizar agora.",
+            return ErroGoogle(f"Falta ativar a API do {APIS[api]}. Depois de ativar, espere alguns minutos e toque em {'Conferir' if gmail else 'Atualizar'} agora.",
                               link=("Ativar a API", ATIVAR + api), codigo=codigo)
         if codigo == 403 and razoes & ESCOPO_RAZOES:
-            return self._venceu(FALTOU)
+            if not gmail:
+                return self._venceu(FALTOU)
+            self._sem(emails_gov.LER)
+            return ErroGoogle(emails_gov.PERMITIR, login=True, codigo=codigo)
         if codigo == 403 and razoes & CHEIO_RAZOES:
             return ErroGoogle("O seu Google Drive está cheio. Libere espaço e toque em Atualizar agora.", codigo=codigo)
         if codigo == 413:
             return ErroGoogle("Ficou grande demais para o Google: desmarque esta lista ou este bloco.", codigo=codigo)
         if codigo >= 500:
             return ErroGoogle("O Google não respondeu agora.", depois=True, codigo=codigo)
-        return ErroGoogle("O Google não deixou mudar este arquivo. Confira no Google Drive se você pode editar e toque em Atualizar agora." if codigo == 403
-                          else f"O Google recusou ({codigo}). Toque em Atualizar agora para tentar de novo.", codigo=codigo)
+        if gmail and "mail service not enabled" in msg.lower():
+            return ErroGoogle("Essa conta do Google não tem o Gmail. Entre com a conta que recebe os e-mails.", codigo=codigo)
+        if codigo == 403:
+            return ErroGoogle("O Google não deixou ler o Gmail. Toque em Conferir agora para tentar de novo." if gmail else
+                              "O Google não deixou mudar este arquivo. Confira no Google Drive se você pode editar e toque em Atualizar agora.", codigo=codigo)
+        return ErroGoogle(f"O Google recusou ({codigo}). Toque em {'Conferir' if gmail else 'Atualizar'} agora para tentar de novo.", codigo=codigo)

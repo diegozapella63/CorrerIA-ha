@@ -43,8 +43,10 @@ class TestPelaTela(Base):
         self.os_apps(S)
         g = self.j("/api/estado")[1]["google"]
         self.assertEqual((g["ligado"], g["conta"]["conectado"], g["conta"]["cliente"], [x["id"] for x in g["listas"]], g["memoria"]), (False, False, "", LISTAS, True))
-        for rota, corpo in (("cliente", {}), ("login", {}), ("escolher", {"chave": "tarefas", "on": True}), ("atualizar", {})):
+        for rota, corpo in (("escolher", {"chave": "tarefas", "on": True}), ("quando", {}), ("atualizar", {})):
             self.assertEqual(self.j("/api/google/" + rota, corpo), (400, {"erro": "As Listas em planilhas estão desligadas."}))
+        for rota in ("cliente", "login", "concluir"):  # 1.170.0: o login serve também aos e-mails do governo
+            self.assertEqual(self.j("/api/google/" + rota, {}), (400, {"erro": "Ligue antes as Listas em planilhas ou os E-mails do governo."}))
         self.assertEqual(self.j("/api/google/blocos")[0], 400)
         g = self.entrar()
         self.assertEqual((g["conta"]["conectado"], g["conta"]["email"], g["conta"]["do_notebook"]), (True, "a…@exemplo.com", False))
@@ -132,7 +134,7 @@ class TestPelaTela(Base):
         casa = casa_de_exemplo()
         casa["gerencia"]["indicadores"] = {"app": "GerencIA", "em": "2026-12-25", "saldo": 77.5, "ligar": "(11) 98888-7777", "mensal": [
             {"mes": antes, "gasto_total": 900.0}, {"mes": mes, "gasto_total": 1020.0}, {"mes": agora, "gasto_total": 5.0}]}
-        with mock.patch.object(google_falso, "casa_de_exemplo", lambda: casa):
+        with mock.patch.object(google_falso, "casa_de_exemplo", lambda postos: casa):
             self.os_apps(S)
         self.entrar()
         self.j("/api/google/escolher", {"chave": "resumo", "on": True})

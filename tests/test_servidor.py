@@ -2,6 +2,7 @@
 o endereço, a assinatura, https com o certificado), responder pelo app da família e a tela. A Meta e o GerencIA são de
 mentira; pessoas e números inventados (Ana, Beto)."""
 import base64
+import http.client
 import io
 import hashlib
 import hmac
@@ -1513,6 +1514,10 @@ class TestComFerramentas(Base):
         with mock.patch.object(S, "ha_post", ha(cheia)):
             self.assertEqual(S._chamar_ia("x"), '{"chamar": [], "resposta": "Oi."}')
         self.assertEqual((pedidos, S.SEM_ESTRUTURA), ([True, False], set()), "o passageiro: tenta sem, mas não culpa a estrutura")
+        pedidos.clear()
+        with mock.patch.object(S, "ha_post", ha(recusa)), mock.patch.object(urllib.error.HTTPError, "read", side_effect=http.client.IncompleteRead(b"{"), create=True):
+            self.assertEqual(S._chamar_ia("x"), '{"chamar": [], "resposta": "Oi."}')
+        self.assertEqual((pedidos, S.SEM_ESTRUTURA), ([True, False], set()), "a recusa que chegou cortada também não")
         modo["fora"] = True
         with mock.patch.object(S, "ha_post", ha(cheia)), self.assertRaisesRegex(S.ia.ErroIA, "^A IA não respondeu. Tente de novo.$") as e:
             S._chamar_ia("x")

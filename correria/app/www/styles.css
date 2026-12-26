@@ -458,6 +458,15 @@ ul.zips a.btn { text-decoration: none; }
 .ch-outros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 2px; max-width: 420px; }
 .ch-outros > span { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
 .ch-outros .btn { width: 100%; min-width: 0; }
+/* 1.170.0: um e-mail do governo na Conversa: os botões lado a lado, na largura da lista (num celular, «Pôr no calendário» quebrava); e o
+   que não passou na conferência do Gmail, com o sinal do lado */
+#app .ch-msg[data-gov] { width: 100%; max-width: 100%; }
+.ch-msg[data-gov] > .ch-bolha { align-self: flex-start; max-width: 88%; }
+body.lado .ch-msg[data-gov] > .ch-bolha { max-width: min(78%, 900px); }
+[data-gov] > .ch-outros .btn, [data-gov] > .dados-conf .btn { padding-left: 10px; padding-right: 10px; }
+[data-gov] .btn[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--on-accent); }  /* já está lá: o mesmo toque tira */
+.ch-bolha.falso { display: flex; gap: 8px; }
+.ch-bolha.falso > .ic-s { margin-top: 3px; color: var(--danger); }
 .ch-abrir { margin: 8px 0 2px; width: 100%; max-width: 280px; text-decoration: none; }
 .ch-sug { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .chip { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); color: var(--text); font-size: 15px; }
@@ -2090,3 +2099,13 @@ ul.cg-orc > li.ruim small { color: var(--danger); }
   .cab:not(:has(.bt-icone:nth-child(3))) .eyebrow { max-height: 42px; padding-block: 8px; margin-block: -8px; }
   .eyebrow .brand.ir-inicio { max-height: 41px; line-height: 41px; margin-block: -9px -8px; }
 }
+/* 1.170.0: o cartão Conta do Google com as duas chaves: o quadro da primeira, a segunda chave; os endereços, que são compridos, um por linha */
+#google .sub-op + .linha-sw { margin-top: 14px; }
+#google .op-testar + .dados-acoes { margin-top: 10px; }
+.chips-tempo.um { grid-template-columns: minmax(0, 1fr); }
+/* e, com a IA desligada, os e-mails do governo no alto dos Gráficos: o começo da lista logo embaixo do título, e os botões perto do texto */
+#gov-emails .zips { margin-top: 0; }
+#gov-emails .zips li { padding: 14px 0; }
+#gov-emails .zips li:first-child { padding-top: 0; }
+#gov-emails .zips li:last-child { padding-bottom: 0; }
+#gov-emails :is(.ch-outros, .ch-desfazer) { margin: 0; }

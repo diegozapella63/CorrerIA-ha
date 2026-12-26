@@ -1,6 +1,7 @@
 """1.169.0: um Google de mentira para os testes da conta do Google: o login (o token, com o PKCE conferido), o Drive (criar, achar pela
-marca, trocar o conteúdo, a lixeira) e as Planilhas (o batchUpdate que faz tudo ou não faz nada, como o de verdade). Nenhum token, conta
-ou e-mail de verdade: tudo inventado. E uma casa inventada (casa_de_exemplo), com as respostas das ferramentas de cada app."""
+marca, trocar o conteúdo, a lixeira) e as Planilhas (o batchUpdate que faz tudo ou não faz nada, como o de verdade). 1.170.0: e o Gmail
+(procurar e ler, com a permissão dele). Nenhum token, conta ou e-mail de verdade: tudo inventado. E uma casa inventada (casa_de_exemplo),
+com as respostas das ferramentas de cada app."""
 import base64
 import copy
 import hashlib
@@ -12,11 +13,14 @@ from datetime import date, datetime, timedelta
 from unittest import mock
 
 from tests.base import AppFalso, ServidorFalso, pasta_temp, remover
+from tests.test_gov import msg
 
 CID = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com"
 SEGREDO = "GOCSPX-segredo_de_teste_inventado"
 EMAIL = "ana.inventada@exemplo.com"
 ESCOPOS = "openid https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email"  # como o Google responde
+LER_GMAIL = "https://www.googleapis.com/auth/gmail.readonly"
+GMAIL = "/gmail/v1/users/me/messages"
 PLANILHA, DOCUMENTO = "application/vnd.google-apps.spreadsheet", "application/vnd.google-apps.document"
 DESLIGADA = {"error": {"code": 403, "status": "PERMISSION_DENIED", "message": "Google Sheets API has not been used in project 123 before or it is disabled.",
                        "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "SERVICE_DISABLED"}]}}
@@ -156,6 +160,8 @@ class GoogleFalso(ServidorFalso):
         self.refresh, self.acesso = "rt-inventado-1", "at-inventado-1"
         self.desafio, self.trocas = "", 0
         self.segredo, self.sem_cliente = SEGREDO, ""  # a chave secreta que vale, e o erro de quem apagou o cliente
+        # 1.170.0: a caixa do Gmail, do e-mail mais velho para o mais novo; marca_gmail: a pessoa marca a caixa dele no consentimento
+        self.caixa, self.marca_gmail, self.deu_gmail = [], True, False
         dono = self
 
         class Rotas(dict):
@@ -173,10 +179,19 @@ class GoogleFalso(ServidorFalso):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(endereco).query)
         assert q["code_challenge_method"] == ["S256"]
         self.desafio = q["code_challenge"][0]
-        return q["redirect_uri"][0] + "/?" + urllib.parse.urlencode({"state": q["state"][0], "code": codigo, "scope": self.escopos})
+        self.deu_gmail = self.marca_gmail and LER_GMAIL in q["scope"][0].split()
+        return q["redirect_uri"][0] + "/?" + urllib.parse.urlencode({"state": q["state"][0], "code": codigo, "scope": self.dados()})
 
-    def entrar(self, conta):
-        conta.concluir_login(self.consentir(conta.endereco_login()))
+    def dados(self):
+        """As permissões que a pessoa deu."""
+        return " ".join(x for x in (self.escopos, LER_GMAIL if self.deu_gmail else "") if x)
+
+    def entrar(self, conta, mais=()):
+        conta.concluir_login(self.consentir(conta.endereco_login(mais)))
+
+    def chega(self, mid, quando, etiquetas=("INBOX",), **k):
+        """Um e-mail inventado na caixa, na hora `quando` (segundos); k: de, ar (o Authentication-Results), assunto, html, puro."""
+        self.caixa.append({**msg(**k), "id": mid, "internalDate": str(int(quando * 1000)), "labelIds": list(etiquetas)})
 
     def responder(self, h, corpo):
         caminho, _, busca = h.path.partition("?")
@@ -201,13 +216,33 @@ class GoogleFalso(ServidorFalso):
             if f.get("code") != "codigo-bom" or certo != self.desafio:
                 return 400, {"error": "invalid_grant"}
             quem = base64.urlsafe_b64encode(json.dumps({"sub": self.sub, "email": self.email}).encode()).rstrip(b"=").decode()
-            return 200, {"access_token": self.acesso, "expires_in": 3599, "refresh_token": self.refresh, "scope": self.escopos, "id_token": f"e30.{quem}.assinatura"}
+            return 200, {"access_token": self.acesso, "expires_in": 3599, "refresh_token": self.refresh, "scope": self.dados(), "id_token": f"e30.{quem}.assinatura"}
         if f.get("refresh_token") == self.refresh:
             self.trocas += 1
             return 200, {"access_token": self.acesso, "expires_in": 3599}
         return 400, {"error": "invalid_grant", "error_description": "Token has been expired or revoked."}
 
+    def _gmail(self, h, mid, q):
+        """O Gmail de mentira: só leitura, com a permissão dele."""
+        assert h.command == "GET", "do Gmail, só leitura"
+        if not self.deu_gmail:
+            c, e = erro(403, "insufficientPermissions", "Request had insufficient authentication scopes.", "PERMISSION_DENIED")
+            e["error"]["details"] = [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]
+            return c, e
+        if mid:
+            assert q == {"format": "full"}
+            m = next((x for x in self.caixa if x["id"] == mid), None)
+            return (200, m) if m else erro(404, "notFound", "Requested entity was not found.", "NOT_FOUND")
+        m = re.fullmatch(r"from:\((.+)\) after:(\d+)", q["q"])
+        de = lambda x: next(c["value"] for c in x["payload"]["headers"] if c["name"] == "From").lower()  # noqa: E731
+        ids = [{"id": x["id"], "threadId": x["id"]} for x in reversed(self.caixa)
+               if int(x["internalDate"]) / 1000 >= int(m[2]) and any(r in de(x) for r in m[1].split(" OR ")) and not {"SPAM", "TRASH"} & set(x["labelIds"])]
+        i, n = int(q.get("pageToken") or 0), int(q["maxResults"])
+        return 200, {**({"messages": ids[i:i + n]} if ids else {}), **({"nextPageToken": str(i + n)} if i + n < len(ids) else {}), "resultSizeEstimate": len(ids)}
+
     def _api(self, h, caminho, q, corpo):
+        if caminho == GMAIL or caminho.startswith(GMAIL + "/"):
+            return self._gmail(h, urllib.parse.unquote(caminho[len(GMAIL) + 1:]), q)
         if caminho == "/drive/v3/files" and h.command == "GET":
             m = re.fullmatch(r"appProperties has \{ key='correria' and value='([\w.:-]+)' \} and trashed=false", q["q"])
             return 200, {"files": [{"id": i} for i, a in reversed(self.arquivos.items()) if a["marca"] == m.group(1) and not a["trashed"]][:int(q["pageSize"])]}
@@ -313,17 +348,46 @@ def _ler_bloco(a):
             "folhas": [{"n": i + 1, "id": f"{b['id']}-f{i + 1}", "titulo": t.split("\n")[0], "texto": t} for i, t in enumerate(fs)]}
 
 
-def casa_de_exemplo():
-    """app -> {ferramenta: a resposta, ou uma função(argumentos) -> a resposta ou (400, a frase)}."""
+def _guarda(postos, app):
+    """O criar e o apagar do GerencIA (as contas) e do CronologIA (os compromissos), com as respostas de verdade deles: o id no fim da
+    primeira linha, e a frase de quando ele não existe mais. postos: {id: (o app, os argumentos)}."""
+    def criar(a):
+        n = len(postos) + 1
+        igual = next((k for k, v in postos.items() if v == (app, a)), "")
+        pid = f"c0ffee{n}" if app == "gerencia" else f"calendar.casa|evento-{n}@exemplo.com|{a.get('data')}"
+        postos[pid] = (app, a)
+        if app == "gerencia":
+            return f"Lançado: {a['data']}, {a['descricao']}, R$ {a['valor']}, a pagar. id: {pid}" + (f"\nAtenção: já havia um lançamento igual (id {igual}). Se foi engano, apague um deles." if igual else "")
+        return f"Criado: {a['data']}, dia todo: {a['titulo']}, calendário Casa. id: {pid}"
+
+    def apagar(a):
+        if postos.pop(a["id"], None):
+            return "Apagado: o que estava lá"
+        return 400, (f"Não encontrei o lançamento {a['id']}. Busque o id com gerencia_lancamentos." if app == "gerencia" else
+                     f"Evento não encontrado: {a['id']}. Busque de novo com cronologia_agenda.")
+    return criar, apagar
+
+
+GRAVAM = {"lancar", "apagar_lancamento", "criar_compromisso", "apagar_compromisso"}
+
+
+def casa_de_exemplo(postos=None):
+    """app -> {ferramenta: a resposta, ou uma função(argumentos) -> a resposta ou (400, a frase)}. postos (1.170.0): onde fica o que os
+    botões dos e-mails do governo põem."""
+    postos = {} if postos is None else postos
+    lancar, apagar_lancamento = _guarda(postos, "gerencia")
+    criar_compromisso, apagar_compromisso = _guarda(postos, "cronologia")
     return {
         "gerencia": {"lancamentos": lambda a: _lista([x for x in LANCAMENTOS if a["de"] <= x["data"] <= a["ate"]][::-1], a, "lancamentos"),
-                     "investimentos": {"patrimonio": {}, "investimentos": INVESTIMENTOS}, "indicadores": {"gastos do mês": 2210.3}},
+                     "investimentos": {"patrimonio": {}, "investimentos": INVESTIMENTOS}, "indicadores": {"gastos do mês": 2210.3},
+                     "lancar": lancar, "apagar_lancamento": apagar_lancamento},
         "inventario": {"buscar_itens": lambda a: _lista([x for x in ITENS if a.get("comodo") in (None, x["comodo"])], a, "itens", maximo=200, padrao=50),
                        "resumo": {"comodos": [{"id": "Sala", "nome": "Sala"}, {"id": "Cozinha", "nome": "Cozinha"}], "categorias": [{"id": "Móveis", "nome": "Móveis"}]}},
         "economia": {"lista": COMPRAS},
         "resolvia": {"tarefas": lambda a: _lista(TAREFAS, a, "tarefas", "encontradas", 500), "resumo": {"listas": LISTAS_TAREFAS}},
         "cronologia": {"agenda": lambda a: _lista([x for x in EVENTOS if a["de"] <= x["data"] <= a["ate"]], a, "eventos", maximo=500),
-                       "calendarios": {"calendarios": [{"id": "calendar.pessoal", "nome": "Pessoal"}, {"id": "calendar.casa", "nome": "Casa"}]}},
+                       "calendarios": {"calendarios": [{"id": "calendar.pessoal", "nome": "Pessoal"}, {"id": "calendar.casa", "nome": "Casa"}]},
+                       "criar_compromisso": criar_compromisso, "apagar_compromisso": apagar_compromisso},
         "memoria": {"resumo": {"blocos": BLOCOS}, "ler_bloco": _ler_bloco, "ler_folha": lambda a: (400, "Folha não encontrada.")},
     }
 
@@ -335,7 +399,7 @@ class AppDaCasa(AppFalso):
     """Um app da casa inventada, com o contrato das ferramentas e as respostas dele."""
 
     def __init__(self, app, respostas):
-        lista = [{"nome": n, "titulo": n, "descricao": n, "entrada": {"type": "object", "properties": {}}, "grava": False, "apaga": False} for n in respostas]
+        lista = [{"nome": n, "titulo": n, "descricao": n, "entrada": {"type": "object", "properties": {}}, "grava": n in GRAVAM, "apaga": n.startswith("apagar_")} for n in respostas]
         super().__init__(NOMES[app], ferramentas=lista)
 
         def rota(h, c):
@@ -352,24 +416,30 @@ class NoServidor:
     cada atualização feita na hora do pedido."""
 
     def ligar_google(self, S):
+        import emails_gov
         import google_conta
         import planilhas
         self.g = GoogleFalso()
         self.addCleanup(self.g.fechar)
-        self.dir, agora = pasta_temp(self), lambda: datetime.combine(HOJE, datetime.min.time()).timestamp() + 15 * 3600
+        self.relogio = [datetime.combine(HOJE, datetime.min.time()).timestamp() + 15 * 3600]
+        self.dir, agora = pasta_temp(self), lambda: self.relogio[0]
         self.conta = google_conta.Conta(os.path.join(self.dir, "google.json"), S.GOOGLE.emprestado, log=lambda *a: None, agora=agora, dormir=lambda s: None)
         self.plan = planilhas.Planilhas(self.conta, os.path.join(self.dir, "planilhas_estado.json"), S.PLAN._ler, S.PLAN._gravar, S.PLAN.apps, log=lambda *a: None,
                                         ligado=S.PLAN.ligado, resumo=S.PLAN.resumo, agora=agora, fundo=lambda f: f())
         self.g.ligar(self.conta, self.plan)
-        for nome, novo in (("GOOGLE", self.conta), ("PLAN", self.plan)):
-            p = mock.patch.object(S, nome, novo)
+        self.emails = emails_gov.Emails(self.conta, os.path.join(self.dir, "emails_gov_estado.json"), S.EMAILS._ler, S.EMAILS._gravar, S.EMAILS.ia, S.EMAILS.chegou,
+                                        log=lambda *a: None, agora=agora)
+        for onde, nome, novo in ((S, "GOOGLE", self.conta), (S, "PLAN", self.plan), (S, "EMAILS", self.emails), (emails_gov, "GMAIL", self.g.url + GMAIL)):
+            p = mock.patch.object(onde, nome, novo)
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(remover, S.PLANILHAS_ARQ)
+        self.addCleanup(remover, S.EMAILS_ARQ)
 
     def os_apps(self, S, *quais):
         """Os seis apps da casa inventada (ou só estes), com as ferramentas que as listas leem."""
-        self.casa = casa_de_exemplo()
+        self.postos = {}
+        self.casa = casa_de_exemplo(self.postos)
         for app in quais or self.casa:
             a = AppDaCasa(app, self.casa[app])
             self.addCleanup(a.fechar)

@@ -551,7 +551,9 @@ class Agente:
         info.update(letras=[], usou=[], todas=len(todas), ferramentas=len(lista), motivo=esc["motivo"])
         passo = passo or (lambda t: None)
         pedido = str(historico[-1].get("texto") or "") if historico else ""
-        leu_de_fora = desconfiou = False
+        # 1.170.0: o que a IA contou de um e-mail segue na conversa como fala dela: enquanto estiver no histórico, tudo espera o Sim
+        ids_de_fora, desconfiou = {f["id"] for f in todas if f.get("de_fora")}, False
+        leu_de_fora = any(isinstance(u, dict) and u.get("ferramenta") in ids_de_fora for m in historico for u in m.get("usou") or [])
         resultados, usados = [], []
         devolver = []  # 1.132.0: (a chamada, o texto, erro) desta rodada, para o motor (o tool_result de cada chamada)
 
@@ -712,7 +714,7 @@ class Agente:
                         continue
                     passo("Pesquisando na internet…" if f is PESQUISA else f"Lendo o arquivo no {f['app']['nome']}…" if f.get("anexo") and anexo
                           else f"Consultando o {f['app']['nome']}…")
-                    leu_de_fora = leu_de_fora or f is PESQUISA or bool(f.get("anexo") and anexo)
+                    leu_de_fora = leu_de_fora or f is PESQUISA or bool(f.get("anexo") and anexo) or bool(f.get("de_fora"))
                     marca = chave_leitura(f, args) if f.get("anexo") and anexo else None
                     if marca and marca in lido:  # já lido nesta conversa: a mesma leitura, sem chamar o app de novo
                         res, erro = lido[marca], False

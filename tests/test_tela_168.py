@@ -73,7 +73,8 @@ class Mapa(Base):
         self.quadro(("agora", "Acontecendo agora", "agora", "meio_meio"), *((i, i, i, "esq_cima", False) for i in ("tempo", "energia", "comodos", "aseguir", "depois", "tarefasdia", "folha", "placar")))
         self.abrir(largura=320)
         self.ir_aos_quadros()
-        self.assertEqual(self.pg.evaluate("""() => { const n = document.querySelector('.qd-lugar[data-v="meio_meio"] > span').firstChild, r = document.createRange();
+        self.assertEqual(self.pg.evaluate("""async () => { await document.fonts.ready;  // com a letra reserva, mais larga, a palavra se partia
+            const n = document.querySelector('.qd-lugar[data-v="meio_meio"] > span').firstChild, r = document.createRange();
             return n.textContent.split(' ').map(p => { const i = n.textContent.indexOf(p); r.setStart(n, i); r.setEnd(n, i + p.length); return [p, r.getClientRects().length]; }); }"""),
                          [["Acontecendo", 1], ["agora", 1]])
 

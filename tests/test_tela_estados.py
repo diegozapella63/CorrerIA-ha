@@ -3437,6 +3437,9 @@ class Varios(Base):
         self.abrir(largura=1280, altura=900, antes=lambda pg: self.api("**/api/conversas*", get={"conversas": [{"id": "c1", "titulo": "Contas", "atualizada": AGORA, "mensagens": 1}]}, pg=pg))
         self.pg.click('#lado [data-a="conv-todas-lado"]')
         self.ve("#lado .side-conf", "Apagar a conversa?")
+        self.pg.focus('#lado [data-a="lado-todas-nao"]')
+        self.pg.keyboard.press("Tab")  # 1.170.0: num grupo de escolhas o Tab pulava o segundo botão da pergunta
+        self.assertEqual(self.pg.evaluate("document.activeElement.dataset.a"), "conv-apagar-todas")
         self.pg.click('#lado [data-a="lado-todas-nao"]')
         self.pg.wait_for_selector("#lado .side-conf", state="detached")
 

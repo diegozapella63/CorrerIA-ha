@@ -211,6 +211,7 @@
     if (n) S.ch.novas[r.conversa] = n; else delete S.ch.novas[r.conversa];
   }
   function quantasNovas(id) {  // de uma conversa ou, sem o id, de todas
+    if (!iaOn(S.e)) return 0;  // 1.170.0: sem a IA não há Conversa para abrir (os e-mails do governo ficam nos Gráficos)
     const { novas, conversa, msgs } = S.ch, vendo = vendoConversa();
     if (vendo && msgs === null) return 0;  // abrindo: a conversa que vai aparecer é quem diz
     return Object.keys(novas).reduce((t, k) => t + ((!id || k === id) && !(vendo && k === conversa) ? novas[k] : 0), 0);
@@ -231,6 +232,14 @@
     return api.post('conversa/lida', { conversa, lidas }).then(r => { c.novas = r.nao_lidas || {}; }).catch(() => { /* a próxima leitura do estado traz o número de volta */ })
       .then(() => { c.lendo -= 1; c.lidaEm = Date.now(); pintarNovas(); });
   }
+  // 1.170.0: a tela, ao ser redesenhada sozinha, vai para o fim da conversa: quem está lendo o meio dela continua na mesma mensagem,
+  // também quando uma de cima muda de altura (outra pessoa dispensou um e-mail, e os botões dele saíram)
+  function semDescer(fazer) {
+    const lista = $('#ch-lista'), noPainel = cabPainel() && lista, r = noPainel || document.scrollingElement, topo = noPainel ? r.getBoundingClientRect().top : 0;
+    const lendo = !S.tela && iaOn(S.e) && lista && r.scrollHeight - r.clientHeight - r.scrollTop > 8;
+    const k = lendo ? [...lista.children].findIndex(m => m.matches('.ch-msg') && m.getBoundingClientRect().bottom > topo + 90) : -1;
+    if (k < 0) fazer(); else semPular(`#ch-lista > :nth-child(${k + 1})`, fazer);
+  }
   function lerNovas(ja) {
     const c = S.ch, podeLer = () => c.novas[c.conversa] && c.msgs && vendoConversa() && !c.enviando && !c.trocando;
     const marcar = () => {
@@ -244,7 +253,7 @@
     };
     if (!podeLer()) return;
     if (!c.msgs.some(m => m.nova)) {  // chegou depois de a conversa carregar: lê de novo
-      if (!c.relendo) { c.relendo = true; carregarConversa().then(() => { c.relendo = false; }); }
+      if (!c.relendo) { c.relendo = true; carregarConversa(semDescer).then(() => { c.relendo = false; }); }
     } else if (ja) marcar();
     else if (!c.vistaEm) c.vistaEm = setTimeout(marcar, 800);
   }
@@ -688,8 +697,13 @@
   })).observe(document.body, { childList: true });
   // 1.167.0 (CO-R47): o que saiu, no alto dos Gráficos e da Conversa, até alguém abrir a lista. Só conta uma novidade: não entra no número
   const linhasModelos = e => Object.keys(CH).flatMap(p => (((e.central || {})[p] || {}).linhas || []).map(t => `<button class="aviso-topo novo" data-a="ir-modelos" data-v="${p}">${ic('sparkles', 'ic-s')}<span>${esc(t)}</span>${ic('chev', 'ic-s')}</button>`)).join('');
-  // 1.169.0: o login do Google que não vale mais: as planilhas pararam, e a pessoa vai direto ao cartão
-  const linhaGoogle = e => { const g = e.google || {}; return g.ligado && (g.conta || {}).vencido ? `<button class="aviso-topo" data-a="ir-google">${ic('cloud', 'ic-s')}<span>As planilhas do Google pararam: entre com o Google de novo.</span>${ic('chev', 'ic-s')}</button>` : ''; };
+  // 1.169.0: o login do Google que não vale mais: o que dele parou, e a pessoa vai direto ao cartão. 1.170.0: os e-mails do governo param
+  // também sem a permissão do Gmail; quem nunca a deu não ganha o aviso (o cartão diz)
+  const linhaGoogle = e => {
+    const g = e.google || {}, m = e.emails || {}, venceu = !!(g.conta || {}).vencido;
+    const parou = [g.ligado && venceu ? 'as planilhas do Google' : '', m.on && (venceu || (m.ultima && (m.erro || {}).login)) ? 'os e-mails do governo' : ''].filter(Boolean);
+    return parou.length ? `<button class="aviso-topo" data-a="ir-google">${ic('cloud', 'ic-s')}<span>${maiuscula(juntarE(parou))} pararam: entre com o Google de novo.</span>${ic('chev', 'ic-s')}</button>` : '';
+  };
   const resta = n => (n > 0 ? `${n === 1 ? 'Resta' : 'Restam'} ${n}` : 'Acabou');
   // 1.146.0: faixa colorida de uso/cota (mesmo visual do YouTube: verde < 70%, amarelo 70–89%, vermelho >= 90% ou cheio)
   function faixaCota(rotulo, usado, limite, unidade, extra, tomForcado) {
@@ -1451,7 +1465,7 @@
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
     const falta = !A && !!FALTOU.agora;  // 1.158.0: não carregou: o porquê no alto e, embaixo, o que veio (o Uso da IA, os da casa)
-    const saiu = linhaGoogle(e) + linhasModelos(e);  // 1.167.0; 1.169.0: e a do Google
+    const saiu = linhaGoogle(e) + linhasModelos(e) + cardGov(e);  // 1.167.0; 1.169.0: e a do Google; 1.170.0: e os e-mails do governo, sem a Conversa
     if (!A && !falta) return `${topo}${saiu}<p class="vazio">Abrindo…</p>`;
     // 1.76.0: os da CronologIA só na Tela cheia; 1.140.0: na Ordem dos cartões, sem os escondidos
     const rows = cartoesGraficos(e, A || { paginas: [], apps: [], em_dia: [] }), cards = rows.filter(r => r.html && !r.off).map(r => r.html()).join('');
@@ -1582,7 +1596,7 @@
         <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
         <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
       ${dono ? `<section class="card" id="zerar">${cab('trash', 'Começar do zero')}
-        <p class="lead">Apaga as conversas, as rondas feitas, as que você criou ou mudou e o Uso da IA. As configurações e as IAs conectadas ficam. ${(e.google || {}).ligado ? 'A Conta do Google sai, e as planilhas continuam no seu Drive. ' : ''}Antes, o app guarda uma cópia em Versões anteriores.</p>
+        <p class="lead">Apaga as conversas, as rondas feitas, as que você criou ou mudou e o Uso da IA. As configurações e as IAs conectadas ficam. ${(e.google || {}).ligado ? 'A Conta do Google sai, e as planilhas continuam no seu Drive. ' : (e.emails || {}).on ? 'A Conta do Google sai. ' : ''}${(e.emails || {}).on ? 'Os E-mails do governo desligam. ' : ''}Antes, o app guarda uma cópia em Versões anteriores.</p>
         ${S.confirma === 'zerar' ? confirma('dados-zerar', 'Apagar tudo, menos as configurações?', 'trash', 'Apagar tudo')
           : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}</section>` : ''}`;
   }
@@ -1796,7 +1810,8 @@
     'pesquisa:gemini': 'Pesquisa na internet (Gemini API)', 'pesquisa:claude': 'Pesquisa na internet (Claude API)',
     arquivo: 'Ler fotos e PDFs', 'arquivo:claude': 'Ler fotos e PDFs (Claude API)', 'arquivo:gemini': 'Ler fotos e PDFs (Gemini API)',  // 1.142.0
     'teste:claude': 'Testar o modelo escolhido (Claude API)', 'teste:gemini': 'Testar o modelo escolhido (Gemini API)',  // 1.159.0
-    'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Entender de qual app é cada pergunta (Gemini API)' };
+    'resumo:claude': 'Resumo do dia e da semana (Claude API)', 'resumo:gemini': 'Resumo do dia e da semana (Gemini API)', 'ferramentas:sentido': 'Entender de qual app é cada pergunta (Gemini API)',
+    email: 'Resumir os e-mails do governo', 'email:claude': 'Resumir os e-mails do governo (Claude API)', 'email:gemini': 'Resumir os e-mails do governo (Gemini API)' };  // 1.170.0
   // 1.131.0: os apps que usam a central daqui (1.135.0, nas palavras de quem usa): «EconomIA: achar parecidos», «InventarIA: pesquisa na internet», «GerencIA: perguntas à IA (Claude)»
   const APP_NOME = { cronologia: 'CronologIA', economia: 'EconomIA', gerencia: 'GerencIA', inventario: 'InventarIA', memoria: 'MemorIA', odisseia: 'OdisseIA', resolvia: 'ResolvIA', correria: 'CorrerIA' };
   // 1.151.0 (o dono, com o print do custo: "tem coisas ali sem o app que originou ela, tem que ter sempre, tem que aparecer
@@ -1818,7 +1833,7 @@
   // app e tipo (uma linha cada, como antes), só por app (quem gasta), por IA ou só pelo tipo (o que gasta)
   const AGRUPAR_USO = [['linha', 'App e tipo', 'list-checks'], ['app', 'App', 'package'], ['ia', 'IA', 'sparkles'], ['tipo', 'Tipo', 'tag']];
   const TIPO_GRUPO = { conversa: 'Conversa por chat', whatsapp: 'Responder no WhatsApp', pesquisa: 'Pesquisa na internet', busca: 'Pesquisa na internet', resumo: 'Resumo do dia e da semana',
-    arquivo: 'Ler fotos e PDFs', teste: 'Testar o modelo escolhido', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', fala: 'Passar a fala para texto', direta: 'Pedidos antigos sem descrição' };
+    arquivo: 'Ler fotos e PDFs', teste: 'Testar o modelo escolhido', ferramentas: 'Entender de qual app é cada pergunta', sentido: 'Reconhecer o mesmo produto', fala: 'Passar a fala para texto', direta: 'Pedidos antigos sem descrição', email: 'Resumir os e-mails do governo' };
   const maiuscula = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
   function grupoUso(k, por, ia) {
     const s = String(k || ''), m = /^(sentido|busca|direta|fala):([a-z0-9]+)(?::(?:claude|gemini))?(?::(.+))?$/.exec(s);
@@ -1962,15 +1977,19 @@
     google_cada: { a: 'google-cada', nome: 'Atualizar as planilhas', icone: 'calendar', prontas: [1, 7, 0], inicio: 1, de: 0, max: 365, rotulo: 'Dias', uns: ['dia', 'dias'],
       nomes: { 1: 'Todo dia', 7: 'Toda semana', 0: 'Só quando eu pedir' }, icones: { 0: 'user' }, ler: e => (e.google || {}).cada, gravar: (n, dito) => acao('google/quando', { cada: n }, dito),
       dito: q => (!q ? 'As listas atualizam só quando você pedir' : `As listas atualizam ${{ '1 dia': 'todo dia', '7 dias': 'toda semana' }[q] || `a cada ${q}`}`) },
+    // 1.170.0: os e-mails do governo: guardado em minutos, com o Outro em horas (o vezes)
+    gov_minutos: { a: 'gov-minutos', nome: 'Conferir a cada', icone: 'clock', prontas: [15, 30, 60, 360, 1440], inicio: 60, de: 15, max: 168, vezes: 60, rotulo: 'Horas', uns: ['hora', 'horas'],
+      nomes: { 15: '15 min', 30: '30 min', 60: '1 hora', 360: '6 horas', 1440: '1 dia' }, ler: e => (e.emails || {}).minutos, gravar: (n, dito) => acao('emails/mudar', { minutos: n }, dito),
+      dito: q => `Confere os e-mails a cada ${q}` },
   };
-  const tempoDe = k => { const T = TEMPOS[k], n = T.ler ? T.ler(S.e || {}) : (S.e || {})[k]; return Number.isInteger(n) && n >= T.de && n <= T.max ? n : T.inicio; };
+  const tempoDe = k => { const T = TEMPOS[k], n = T.ler ? T.ler(S.e || {}) : (S.e || {})[k]; return Number.isInteger(n) && n >= T.de && n <= T.max * (T.vezes || 1) ? n : T.inicio; };
   // o que se escreve no número fica no S.num: a tela redesenha sozinha a cada poucos segundos, e o campo nascia vazio de novo
   const digitado = (id, guardado) => esc(S.num[id] != null ? S.num[id] : guardado);
   function escolhaTempo(k) {
     const T = TEMPOS[k], n = tempoDe(k), id = 'tempo-' + k, outro = !!S.outro[k] || !T.prontas.includes(n);
     const chip = (v, txt, on, icone) => `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="${T.a}" data-k="${k}" data-v="${v}">${ic(icone, 'ic-s')}${txt}</button>`;
     return `<div class="chips-tempo" role="radiogroup" aria-label="${T.nome}">${T.prontas.map(v => chip(v, (T.nomes || {})[v] || (v ? `${v} ${T.un}` : 'Sempre'), !outro && n === v, (T.icones || {})[v] || (v ? T.icone : 'check'))).join('')}${chip('outro', 'Outro', outro, 'nova')}</div>
-        ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="${id}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="${String(T.max).length}" autocomplete="off" aria-label="${T.rotulo}" placeholder="${T.rotulo}" value="${digitado(id, T.prontas.includes(n) ? '' : n)}">
+        ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="${id}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="${String(T.max).length}" autocomplete="off" aria-label="${T.rotulo}" placeholder="${T.rotulo}" value="${digitado(id, T.prontas.includes(n) ? '' : Math.round(n / (T.vezes || 1)))}">
           <button class="btn pri" id="${id}-ok" data-a="tempo-salvar" data-k="${k}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">De 1 a ${T.max} ${T.uns[1]}.</span>` : ''}`;
   }
   function cardConversas() {
@@ -1991,7 +2010,7 @@
   // 1.21.0: o aviso no celular, como nos outros apps: o Horário (de meia em meia hora, sem AM/PM), o Quem recebe (um
   // botão por pessoa da casa; o app olha para a pessoa, nunca para um aparelho) e o Testar no meu celular
   const HORAS = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
-  function quemRecebe(R, aPessoa = 'ronda-pessoa', aTestar = 'ronda-testar') {
+  function quemRecebe(R, aPessoa = 'ronda-pessoa', aTestar = 'ronda-testar', ninguem = '') {
     const P = S.avisoPessoas, para = new Set(R.para || []);
     const eu = P && P.pessoas ? P.pessoas.find(p => p.eu) : null;
     const porque = !P || !P.pessoas ? (P && P.erro) || '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : !eu.celular ? 'Nenhum celular ligado a você no Home Assistant.' : '';
@@ -2005,6 +2024,7 @@
       const corP = p => PALETA.find(c => c.id === p.cor);
       h += `<div class="quem">${P.pessoas.map(p => `<button class="quem-p${para.has(p.id) ? ' on' : ''}${corP(p) ? ' pcor' : ''}" data-a="${aPessoa}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}"${corP(p) ? ` style="--c:${corP(p).fill}"` : ''}>${corP(p) ? '<i class="pdot" aria-hidden="true"></i>' : ic('user', 'ic-s')}<b>${esc(p.nome)}</b>${p.celular ? '' : '<span>sem celular</span>'}</button>`).join('')}</div>`;
       const sem = P.pessoas.filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
+      if (ninguem && !P.pessoas.some(p => para.has(p.id))) h += `<span class="dica">${ninguem}</span>`;  // 1.170.0
       if (sem.length) h += `<span class="dica">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant.</span>`;
     }
     return h + `</div><button class="btn out op-testar" data-a="${aTestar}"${eu && eu.celular ? '' : ' disabled'}>${ic('send', 'ic-s')}Testar no meu celular</button>${porque ? `<p class="dica op-porque">${esc(porque)}</p>` : ''}`;  // 1.137.0: o porquê na tela (no celular o title não aparece)
@@ -2363,20 +2383,27 @@
   }
   /* 1.169.0: Configurações › Integrações › Conta do Google, desligada de início: cada lista que a pessoa escolher vira uma planilha no
      Google Drive dela, sempre a mesma, e o Resumo do mês e os blocos do MemorIA, documentos. O login é o do Gemini Notebook (com o ID
-     do cliente que já está lá, se houver); da conta só vem o começo do e-mail; do cliente, o fim da chave; e nenhum token */
+     do cliente que já está lá, se houver); da conta só vem o começo do e-mail; do cliente, o fim da chave; e nenhum token.
+     1.170.0 (CO-R51): a segunda chave, os E-mails do governo, com a mesma conta: o login aparece uma vez, no quadro da primeira ligada, e
+     quem já tinha entrado só para as planilhas permite o Gmail no quadro dos e-mails, sem perder as planilhas */
   const G_ICONES = { lancamentos: 'wallet', investimentos: 'trending-up', itens: 'package', compras: 'cart', tarefas: 'list-checks', agenda: 'calendar-days' };
   function carregarBlocosG() {
     return pedir('google/blocos').then(r => { S.gBlocos = r.blocos || []; veio('google_blocos'); render(); }).catch(err => { FALTOU.google_blocos = err; render(); });
   }
   function cardGoogle(e) {
-    const g = e.google || {}, on = !!g.ligado;
+    const g = e.google || {}, m = e.emails || {}, quadro = corpo => `<div class="sub-op"><div class="sub-box">${corpo}</div></div>`;
+    const chave = (id, a, on, icone, nome, frase) => `<div class="linha-sw" id="${id}"><div>${tituloLinha(icone, nome)}<span>${frase}</span></div>
+        <button class="sw${on ? ' on' : ''}" data-a="${a}" role="switch" aria-checked="${!!on}" aria-label="${nome}"></button></div>`;
     return `<section class="card" id="google">${cab('cloud', 'Conta do Google')}
-      <div class="linha-sw" id="google-chave"><div>${tituloLinha('sheet', 'Listas em planilhas')}<span>As listas da casa em planilhas do seu Google Drive, sempre em dia.</span></div>
-        <button class="sw${on ? ' on' : ''}" data-a="google-ligar" role="switch" aria-checked="${on}" aria-label="Listas em planilhas"></button></div>
-      ${on ? `<div class="sub-op"><div class="sub-box">${g.conta.conectado ? listasGoogle(g) : loginGoogle(g.conta)}</div></div>` : ''}</section>`;
+      ${chave('google-chave', 'google-ligar', g.ligado, 'sheet', 'Listas em planilhas', 'As listas da casa em planilhas do seu Google Drive, sempre em dia.')}
+      ${g.ligado ? quadro(g.conta.conectado ? listasGoogle(g) : loginGoogle(e)) : ''}
+      ${chave('emails-chave', 'emails-ligar', m.on, 'mail', 'E-mails do governo', `Os avisos do governo que chegam no seu Gmail viram mensagem ${iaOn(e) ? 'na Conversa' : 'nos Gráficos'} e no celular.`)}
+      ${m.on ? quadro(emailsGov(e)) : ''}</section>`;
   }
-  function loginGoogle(c) {
-    c = { ...c, do_notebook: c.do_notebook && c.tem_notebook };  // o ID pode ter saído do Gemini Notebook depois: aí é uma cópia daqui
+  // falta: já entrou, e só o Gmail não foi permitido; a mesma conta entra de novo, e o que ela já tinha dado continua valendo
+  function loginGoogle(e, falta = '') {
+    const g = e.google.conta, c = { ...g, do_notebook: g.do_notebook && g.tem_notebook };  // o ID pode ter saído do Gemini Notebook depois: aí é uma cópia daqui
+    const ativar = [...(e.google.ligado && !falta ? [['sheets', 'Google Planilhas'], ['drive', 'Google Drive']] : []), ...(e.emails.on ? [['gmail', 'Gmail']] : [])].map(x => 'o ' + ativarApi(...x));
     const campo = (id, icone, titulo, tipo, dica) => `<div class="campo">${rotulo('f-' + id, icone, titulo)}<input id="f-${id}" class="inp" type="${tipo}" data-f="${id}" value="${esc(S.form[id] || '')}" autocomplete="off" spellcheck="false" placeholder="${dica}"></div>`;
     if (!c.cliente) {
       return `${passosGoogle()}
@@ -2384,16 +2411,17 @@
         ${campo('g-seg', 'lock', 'Chave secreta do cliente', 'password', 'Cole aqui')}
         <div class="dados-acoes${c.tem_notebook ? ' dois' : ''}">${c.tem_notebook ? `<button class="btn out" data-a="google-outro">${ic('notebook', 'ic-s')}Usar o do Gemini Notebook</button>` : ''}<button class="btn pri" data-a="google-cliente">${ic('check', 'ic-s')}Salvar</button></div>`;
     }
-    return `<div class="status ${c.vencido ? 'erro' : 'manual'}">${esc(c.vencido || 'Falta entrar com o Google')}</div>
-        <div class="yt-saiba">${c.do_notebook ? '<p>Vale o ID do cliente que já está no Gemini Notebook.</p>' : ''}<ol>${c.vencido ? '' : `
-          <li>Ative o ${ativarApi('sheets', 'Google Planilhas')} e o ${ativarApi('drive', 'Google Drive')} no mesmo projeto.</li>`}
-          <li>Toque em <b>Entrar com o Google</b>, escolha a conta, marque todas as caixas e toque em <b>Continuar</b>.</li>
-          <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol>${c.vencido || c.do_notebook ? '' : `
+    return `<div class="status ${c.vencido ? 'erro' : 'manual'}">${esc(c.vencido || falta || 'Falta entrar com o Google')}</div>
+        <div class="yt-saiba">${c.do_notebook && !falta ? '<p>Vale o ID do cliente que já está no Gemini Notebook.</p>' : ''}<ol>${c.vencido ? '' : `
+          <li>Ative ${juntarE(ativar)} no mesmo projeto.</li>`}
+          <li>Toque em <b>Entrar com o Google</b>, escolha a ${falta ? 'mesma ' : ''}conta, marque todas as caixas e toque em <b>Continuar</b>.</li>
+          <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol>${c.vencido || c.do_notebook || falta ? '' : `
           <p>Se aparecer <b>redirect_uri_mismatch</b>: o cliente não é do tipo App para computador. Toque em <b>Apagar o ID do cliente</b> e crie outro.</p>`}</div>
         ${campo('g-end', 'link', 'Endereço copiado', 'text', 'http://127.0.0.1…')}
         <div class="dados-acoes dois"><button class="btn out" data-a="google-login">${ic('external-link', 'ic-s')}Entrar com o Google</button><button class="btn pri" data-a="google-concluir">${ic('check', 'ic-s')}Concluir</button></div>
-        <div class="dados-acoes">${c.do_notebook ? `<button class="btn out" data-a="google-outro" data-v="1">${ic('key', 'ic-s')}Usar outro ID do cliente</button>` : `<button class="btn perigo" data-a="google-esquecer">${ic('trash', 'ic-s')}Apagar o ID do cliente</button>`}</div>`;
+        ${falta ? '' : `<div class="dados-acoes">${c.do_notebook ? `<button class="btn out" data-a="google-outro" data-v="1">${ic('key', 'ic-s')}Usar outro ID do cliente</button>` : `<button class="btn perigo" data-a="google-esquecer">${ic('trash', 'ic-s')}Apagar o ID do cliente</button>`}</div>`}`;
   }
+  const SAIR_G = () => `<button class="btn perigo" data-a="google-sair">${ic('unlink', 'ic-s')}Sair da conta</button>`;
   // uma de cada: a última vez, o erro com o próximo passo e o Abrir
   const andandoG = x => x.fazendo || (x.espera && !x.erro);
   const doGoogle = g => (g && g.conta && g.ligado && g.conta.conectado ? [...g.listas.filter(x => x.on), ...(g.resumo.on ? [{ ...g.resumo, nome: 'Resumo do mês', doc: true }] : []), ...g.blocos.map(x => ({ ...x, doc: true }))] : []);
@@ -2420,7 +2448,62 @@
       ${todas.length ? `<div class="campo">${tituloLinha('refresh', 'Atualizar')}${escolhaTempo('google_cada')}</div>
       ${g.cada ? `<div class="campo">${rotulo('google-hora', 'clock', 'Horário')}<select id="google-hora" class="inp" data-google-hora aria-label="Horário das planilhas">${HORAS.map(h => `<option value="${h}"${h === g.hora ? ' selected' : ''}>${h}</option>`).join('')}</select><span class="dica">Próxima vez: ${dia}.</span></div>` : ''}
       <div class="campo">${tituloLinha('cloud', 'No seu Google Drive')}<ul class="zips" id="google-arquivos">${todas.map(linhaDoGoogle).join('')}</ul></div>` : ''}
-      <div class="dados-acoes${todas.length ? ' dois' : ''}"><button class="btn perigo" data-a="google-sair">${ic('unlink', 'ic-s')}Sair da conta</button>${todas.length ? `<button class="btn out" data-a="google-atualizar"${andando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${andando ? 'Atualizando…' : 'Atualizar agora'}</button>` : ''}</div>`;
+      <div class="dados-acoes${todas.length ? ' dois' : ''}">${SAIR_G()}${todas.length ? `<button class="btn out" data-a="google-atualizar"${andando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${andando ? 'Atualizando…' : 'Atualizar agora'}</button>` : ''}</div>`;
+  }
+  /* 1.170.0 (CO-R51): o quadro dos E-mails do governo: de quem, de quanto em quanto tempo e quem recebe. O que a tela promete é o que
+     existe: a multa e a Carteira de Trabalho não mandam e-mail. O login fica aqui só com as planilhas desligadas */
+  function emailsGov(e) {
+    const g = e.google, m = e.emails, so = !g.ligado, outro = !!S.outro.gov;
+    const topo = '<p class="lead">O pedágio eletrônico avisa por e-mail. A multa e a Carteira de Trabalho avisam pelo aplicativo.</p>';
+    if (!g.conta.conectado) return topo + (so ? loginGoogle(e) : '<div class="status manual">Falta entrar com o Google</div>');
+    if (!m.permitido) return `${topo}${loginGoogle(e, 'Falta permitir o Gmail')}${so ? `<div class="dados-acoes">${SAIR_G()}</div>` : ''}`;
+    if (S.rondas == null && !S.rondasPedidas) { S.rondasPedidas = true; carregarRondas(); }  // traz também as pessoas da casa
+    const chip = (on, v, icone, nome) => `<button class="chip${on ? ' on' : ''}" data-a="emails-de" data-v="${esc(v)}" aria-pressed="${on}">${ic(icone, 'ic-s')}${esc(nome)}</button>`;
+    const veio = m.novos ? `${m.novos} ${m.novos === 1 ? 'novo' : 'novos'}` : 'nada novo';
+    return `${topo}${so ? `<div class="status">Conectado · ${esc(g.conta.email).replace('…', '…\u2060')}</div>` : ''}
+      ${m.erro ? `<div class="status erro"><span>${esc(m.erro.texto)}${m.erro.link ? ` ${site(esc(m.erro.link[1]), esc(m.erro.link[0]))}` : ''}</span></div>` : ''}
+      <div class="campo">${tituloLinha('landmark', 'De quem')}
+        <div class="chips-tempo um" role="group" aria-label="De quem">${chip(m.gov, 'gov.br', 'landmark', 'Todo endereço .gov.br')}${m.outros.map(r => chip(true, r, 'mail', r)).join('')}
+          <button class="chip${outro ? ' on' : ''}" data-a="emails-outro" aria-expanded="${outro}">${ic('nova', 'ic-s')}Outro</button></div>
+        ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="f-gov-de" class="inp" type="text" inputmode="email" data-f="gov-de" value="${esc(S.form['gov-de'] || '')}" maxlength="190" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Endereço" placeholder="Endereço">
+          <button class="btn pri" id="gov-de-ok" data-a="emails-de-salvar">${ic('check', 'ic-s')}Salvar</button></div>` : ''}
+        <span class="dica">${outro ? 'Um endereço, ou só o que vem depois do @.' : m.remetentes.length ? 'O app lê só os e-mails de quem está marcado.' : 'Escolha de quem são os e-mails.'}</span></div>
+      <div class="campo">${tituloLinha('repeat', 'Conferir a cada')}${escolhaTempo('gov_minutos')}${m.ultima ? `<span class="dica" id="gov-ultima">Última vez: ${quandoG(m.ultima)}, ${veio}.</span>` : ''}</div>
+      ${quemRecebe({ para: m.recebe }, 'emails-pessoa', 'emails-testar', 'Escolha quem recebe.')}
+      <div class="dados-acoes${so ? ' dois' : ''}">${so ? SAIR_G() : ''}<button class="btn out" data-a="emails-conferir"${m.lendo || !m.remetentes.length || !m.recebe.length ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${m.lendo ? 'Conferindo…' : 'Conferir agora'}</button></div>`;
+  }
+  /* os botões de um e-mail, embaixo da mensagem dele na Conversa (ou do resumo dele nos Gráficos, com a IA desligada). O mesmo botão põe e
+     tira. Antes, a pergunta no lugar dos botões, com o Não e o Sim: nada vai para outro app só com o primeiro toque */
+  const GOV_ONDE = { contas: { ic: 'wallet', por: 'Pôr nas contas', em: 'Nas contas', tirar: 'Tirar das contas' }, calendario: { ic: 'calendar-plus', por: 'Pôr no calendário', em: 'No calendário', tirar: 'Tirar do calendário' } };
+  const itensGov = e => ((e || {}).emails || {}).itens || [];
+  // «R$ 830,00, vence em 15/01/2027»; no prazo, «até 31/01/2027»
+  const govMais = x => [x.valor ? x.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '', x.vencimento ? `${x.valor ? 'vence em' : 'até'} ${diaBR(x.vencimento)}` : ''].filter(Boolean).join(', ');
+  function botoesGov(id) {
+    const x = itensGov(S.e).find(i => i.id === id), P = S.govPede;
+    if (!x) return '';
+    if (P && P.id === id) {
+      const O = GOV_ONDE[P.onde], t = `<b>${esc(x.titulo)}</b>`, contas = P.onde === 'contas';
+      const pergunta = !P.por ? `Tirar ${t} ${contas ? 'das contas do GerencIA' : 'do calendário do CronologIA'}?`
+        : contas ? `Pôr ${t} nas contas do GerencIA: ${govMais(x)}${x.vencimento ? '' : ', com a data de hoje'}?` : `Pôr ${t} no calendário do CronologIA, em ${diaBR(x.vencimento)}?`;
+      return `<div class="ch-outros"><span>${ic(O.ic, 'ic-s')}<span>${pergunta}</span></span>
+        <button class="btn out" data-a="gov-nao" data-v="${esc(id)}"${P.indo ? ' disabled' : ''}>${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="gov-sim" data-v="${esc(id)}"${P.indo ? ' disabled' : ''}>${ic('check', 'ic-s')}${!P.indo ? 'Sim' : P.por ? 'Pondo…' : 'Tirando…'}</button></div>`;
+    }
+    const bts = x.botoes.map(k => { const O = GOV_ONDE[k], on = x.feito.includes(k); return `<button class="btn out" data-a="gov-pede" data-v="${esc(id)}" data-onde="${k}" aria-pressed="${on}"${on ? ` aria-label="${O.tirar}" title="${O.tirar}"` : ''}>${ic(on ? 'check' : O.ic, 'ic-s')}${on ? O.em : O.por}</button>`; });
+    bts.push(`<button class="btn out" data-a="gov-dispensar" data-v="${esc(id)}">${ic('x', 'ic-s')}Dispensar</button>`);
+    return `<div class="${bts.length > 1 ? 'ch-outros' : 'ch-desfazer'}">${bts.join('')}</div>`;
+  }
+  // a tela, ao ser redesenhada, vai para o fim da conversa: aqui, a mensagem tocada fica no mesmo lugar
+  const govNoLugar = (id, fazer) => semPular(`[data-gov="${CSS.escape(id)}"]`, fazer);
+  async function govMandar(rota, corpo) {
+    let r = null;
+    try { r = await api.post('emails/' + rota, corpo); } catch (err) { toast(err.message); }
+    govNoLugar(corpo.id, () => { S.govPede = null; if (r) mudou(r); render(); });
+    return r;
+  }
+  function cardGov(e) {
+    const L = iaOn(e) ? [] : itensGov(e);
+    return L.length ? `<section class="card" id="gov-emails">${cab('mail', 'E-mails do governo')}<ul class="zips">${L.map(x => `<li data-gov="${esc(x.id)}"><span><b>${esc(x.titulo)}</b><small>${esc([x.de, diaBR(x.dia)].filter(Boolean).join(' · '))}</small>
+        <small>${esc([x.resumo, govMais(x) && maiuscula(govMais(x)) + '.', x.onde].filter(Boolean).join(' '))}</small></span><div class="dados-conf">${botoesGov(x.id)}</div></li>`).join('')}</ul></section>` : '';
   }
   // «hoje às 21:30», «amanhã às 06:00», «03/01 às 06:00»
   function quandoG(iso) {
@@ -3035,9 +3118,11 @@
       // 1.22.0: uma etapa de ronda leva o link do app dela (m.abrir: {texto, href}, sempre /app/<slug>…)
       const abrirApp = m => m.abrir && /^\/app\/[a-z0-9_]+([/?][^"<>\s]*)?$/.test(m.abrir.href || '')
         ? `<a class="btn out ch-abrir" data-a="abrir-app" href="${esc(m.abrir.href)}" target="_top">${ic('link', 'ic-s')}${esc(m.abrir.texto || 'Abrir')}</a>` : '';
+      // 1.170.0: a última, para o que vem embaixo dela: o e-mail do governo que chega depois não esconde o Sim de uma mudança que espera
+      const fim = M.map(m => !m.gov).lastIndexOf(true);
       // 1.10.0: a mudança que espera o sim (a última mensagem): o Sim e o Não para tocar, embaixo
       // 1.25.0: o app que leu o arquivo pode não ser o do assunto: embaixo da resposta, um toque manda o mesmo arquivo a outro
-      const outrosApps = (m, k) => k === M.length - 1 && (m.outros || []).length && !c.enviando
+      const outrosApps = (m, k) => k === fim && (m.outros || []).length && !c.enviando
         ? `<div class="ch-outros"><span>${ic('link', 'ic-s')}Era para outro app?</span>${m.outros.map(o => `<button class="btn out" data-a="ch-para" data-app="${esc(o.app)}" data-nome="${esc(o.nome)}">${ic('chev', 'ic-s')}${esc(o.nome)}</button>`).join('')}</div>` : '';
       // 1.26.0: a resposta que veio da leitura de um arquivo diz qual (a miniatura, quando a tela a fez)
       const leuArquivo = (m, k) => {
@@ -3046,9 +3131,9 @@
         return `<small class="ch-leu">${de && de.mini ? `<img class="ch-mini" src="${esc(de.mini)}" alt="" width="28" height="28" loading="lazy" decoding="async">` : ic('clip', 'ic-s')}${esc(m.arquivo)}</small>`;
       };
       // 1.27.0: o Desfazer embaixo do «Feito!», por 10 minutos
-      const desfazer = (m, k) => k === M.length - 1 && m.desfazer && !c.enviando && Date.now() - new Date(m.em).getTime() < 10 * 60 * 1000
+      const desfazer = (m, k) => k === fim && m.desfazer && !c.enviando && Date.now() - new Date(m.em).getTime() < 10 * 60 * 1000
         ? `<div class="ch-desfazer"><button class="btn out" data-a="ch-desfazer">${ic('voltar', 'ic-s')}Desfazer</button></div>` : '';
-      const sim = k => k === M.length - 1 && M[k].confirmar && !c.enviando
+      const sim = k => k === fim && M[k].confirmar && !c.enviando
         ? `<div class="ch-sim"><button class="btn out" data-a="ch-resp" data-v="Não">${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="ch-resp" data-v="Sim">${ic('check', 'ic-s')}Sim</button></div>` : '';
       // 1.132.0: as fontes da busca na web do Claude direto: o nome de cada site, num link que abre fora
       const fontes = m => {
@@ -3057,7 +3142,7 @@
       };
       // 1.99.0: as miniaturas de todas as fotos da mensagem
       const minis = m => (m.minis || (m.mini ? [m.mini] : [])).map(x => `<img class="ch-mini" src="${esc(x)}" alt="" width="40" height="40" loading="lazy" decoding="async">`).join('');
-      corpo = M.map((m, k) => `<div class="ch-msg ${m.papel === 'ia' ? 'ia' : 'eu'}${m.ronda ? ' ronda' : ''}"><div class="ch-bolha">${m.anexo ? `<span class="ch-anexo">${minis(m) || ic('clip', 'ic-s')}${esc(m.anexo)}</span>` : ''}${m.texto ? (m.papel === 'ia' ? formatar(m.texto) : `<p>${esc(m.texto)}</p>`) : ''}</div>${fontes(m)}${sim(k)}${desfazer(m, k)}${outrosApps(m, k)}${abrirApp(m)}${leuArquivo(m, k)}${m.app ? `<small class="ch-app">${esc(m.app)}</small>` : ''}</div>`).join('')
+      corpo = M.map((m, k) => `<div class="ch-msg ${m.papel === 'ia' ? 'ia' : 'eu'}${m.ronda ? ' ronda' : ''}"${m.gov ? ` data-gov="${esc(m.gov)}"` : ''}><div class="ch-bolha${m.falso ? ' falso' : ''}">${m.falso ? ic('alert', 'ic-s') : ''}${m.anexo ? `<span class="ch-anexo">${minis(m) || ic('clip', 'ic-s')}${esc(m.anexo)}</span>` : ''}${m.texto ? (m.papel === 'ia' ? formatar(m.texto) : `<p>${esc(m.texto)}</p>`) : ''}</div>${fontes(m)}${m.gov ? botoesGov(m.gov) : ''}${sim(k)}${desfazer(m, k)}${outrosApps(m, k)}${abrirApp(m)}${leuArquivo(m, k)}${m.app ? `<small class="ch-app">${esc(m.app)}</small>` : ''}</div>`).join('')
         + (c.enviando ? '<div class="ch-msg ia"><div class="ch-bolha ch-pensando" aria-label="Pensando"><span></span><span></span><span></span><em id="ch-passo">' + esc(c.passo || '') + '</em></div></div>' : '');
     }
     const le = e.apps.some(a => (a.anexos || []).length || (a.guarda || []).length), f = c.fala, ouvindo = f === 'ouvindo' || f === 'abrindo';
@@ -4319,7 +4404,7 @@
     if (achadas) return itens;
     const n = L.length;
     return itens + (S.ladoTodas
-      ? `<div class="side-conf" role="group" aria-label="Apagar todas"><p>Apagar ${n === 1 ? 'a conversa' : `as ${n} conversas`}?</p>
+      ? `<div class="side-conf"><p>Apagar ${n === 1 ? 'a conversa' : `as ${n} conversas`}?</p>
           <div class="side-conf-bts"><button class="btn out" data-a="lado-todas-nao">${ic('x', 'ic-s')}Cancelar</button>
           <button class="btn perigo" data-a="conv-apagar-todas">${ic('trash', 'ic-s')}Apagar</button></div></div>`
       : `<button class="side-todas" data-a="conv-todas-lado">${ic('trash', 'ic-s')}<span>Apagar todas</span></button>`);
@@ -4611,9 +4696,9 @@
     if (S.tela === 'ronda-escolha' && !S.ch.rondas) { S.tela = ''; render(); }  // a escolha não volta pelo Avançar do navegador
     if (!S.tela) S.rondaDaConversa = false;
   });
-  function carregarConversa() {
-    return api.conversa().then(r => { veio('conversa'); S.ch.msgs = r.mensagens || []; S.ch.pessoa = r.pessoa || ''; S.ch.ola = r.ola || ''; S.ch.conversa = r.conversa || null; S.ch.ronda = (r.ronda && r.ronda.ativa) || null; S.ch.rondaFeitos = (r.ronda && r.ronda.feitos) || []; render(); })
-      .catch(err => { S.ch.msgs = S.ch.msgs || []; FALTOU.conversa = err; if (S.ch.msgs.length) toast(err.message); render(); });
+  function carregarConversa(como = f => f()) {  // como: o semDescer, na leitura que a tela faz sozinha
+    return api.conversa().then(r => { veio('conversa'); S.ch.msgs = r.mensagens || []; S.ch.pessoa = r.pessoa || ''; S.ch.ola = r.ola || ''; S.ch.conversa = r.conversa || null; S.ch.ronda = (r.ronda && r.ronda.ativa) || null; S.ch.rondaFeitos = (r.ronda && r.ronda.feitos) || []; como(render); })
+      .catch(err => { S.ch.msgs = S.ch.msgs || []; FALTOU.conversa = err; if (S.ch.msgs.length) toast(err.message); como(render); });
   }
   /* ---------- Rondas (1.18.0): um roteiro fixo pelos apps, uma etapa de cada vez, dentro da Conversa. O botão no alto
      abre a escolha (a ronda e o cômodo); em andamento, a faixa em cima da caixa diz a etapa e tem Voltar, Próxima e Sair.
@@ -4850,7 +4935,7 @@
       abrirCupomNfce(texto, true);
       return;
     }
-    const anexos = c.anexos, ult = (c.msgs || [])[(c.msgs || []).length - 1];
+    const anexos = c.anexos, ult = (c.msgs || []).filter(m => !m.gov).pop();  // 1.170.0: o e-mail que chegou depois não tira o código
     const mudanca = ult && ult.confirmar && ult.mudanca;  // 1.158.0: o Sim diz de qual mudança é (a mesma pessoa em duas telas)
     c.enviando = true;
     for (const a of anexos) if (!a.mini) a.mini = await miniatura(a.b64);
@@ -4883,11 +4968,12 @@
   }
 
   // na conversa, só redesenha quando muda o que ela mostra (um pedido para conectar, os apps): assim a lista não pula
-  const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel, e.dados, linhaGoogle(e)]));
+  const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel, e.dados, linhaGoogle(e), itensGov(e)]));
   /* 1.167.0: a leitura de cada poucos segundos que saiu antes de uma mudança e chegou depois traz o que havia antes dela: a chave que
      a pessoa acabou de ligar voltava atrás até a leitura seguinte. Essa não vale, e a tela lê de novo */
   let mudouEm = 0;
-  const mudou = e => { S.e = e; mudouEm = Date.now(); };
+  // 1.170.0: os e-mails do governo que chegaram só vêm na leitura e nos botões deles: na resposta de uma chave, valem os de antes
+  const mudou = e => { if (e.emails && !e.emails.itens) e.emails.itens = itensGov(S.e); S.e = e; mudouEm = Date.now(); };
   async function carregar() {
     const saiu = Date.now(), c = S.ch;
     try {
@@ -4897,8 +4983,10 @@
       // 1.158.0: o que a pessoa não leu; a leitura que saiu antes de a tela marcar uma mensagem como lida não vale
       const mudaram = !c.lendo && saiu >= (c.lidaEm || 0) && JSON.stringify(novas) !== JSON.stringify(c.novas);
       if (mudaram) c.novas = novas;
+      // o que chegou embaixo da última mensagem (um pedido de conexão, os dados que não abriram) é para ver já: a tela vai até lá
+      const noFim = x => pendentes(x) + avisoDados(x), parada = !!S.e && (!noFim(e) || noFim(e) === noFim(S.e));
       S.e = e; veio('abertura');
-      if (outro) render();
+      if (outro) (parada ? semDescer : f => f())(render);
       if (mudaram) { pintarNovas(); lerNovas(); }
       religar();
     } catch (err) {
@@ -5037,16 +5125,16 @@
     } else if (a === 'casa') {
       const on = !!(S.e.casa && S.e.casa.ligado);
       await acao('config', { casa: !on }, on ? 'Casa desligada' : 'Casa ligada');
-    } else if (a === 'recolher' || a === 'apagar-dias' || a === 'google-cada' || a === 'tempo-salvar') {  // 1.159.0: com o Outro (TEMPOS)
+    } else if (a === 'recolher' || a === 'apagar-dias' || a === 'google-cada' || a === 'gov-minutos' || a === 'tempo-salvar') {  // 1.159.0: com o Outro (TEMPOS)
       const k = el.dataset.k, T = TEMPOS[k], id = 'tempo-' + k, campo = $('#' + id);
       if (el.dataset.v === 'outro') {  // só abre o campo: nada muda até o Salvar
         S.outro[k] = true; render();
         const i = $('#' + id); if (i) i.focus({ preventScroll: true });
         return;
       }
-      const n = Number(a === 'tempo-salvar' ? campo && campo.value : el.dataset.v);
-      if (a === 'tempo-salvar' && !(n >= 1 && n <= T.max)) { recusar(campo); toast(`De 1 a ${T.max} ${T.uns[1]}.`); return; }
-      const dito = T.dito(n && `${n} ${T.uns[n === 1 ? 0 : 1]}`);
+      const v = Number(a === 'tempo-salvar' ? campo && campo.value : el.dataset.v), n = a === 'tempo-salvar' ? v * (T.vezes || 1) : v;
+      if (a === 'tempo-salvar' && !(v >= 1 && v <= T.max)) { recusar(campo); toast(`De 1 a ${T.max} ${T.uns[1]}.`); return; }
+      const dito = T.dito(T.vezes && a !== 'tempo-salvar' ? T.nomes[n] : v && `${v} ${T.uns[v === 1 ? 0 : 1]}`);
       if (!await (T.gravar ? T.gravar(n, dito) : acao('config', { [k]: n }, dito))) return;  // não gravou: o que se escreveu fica
       delete S.outro[k]; delete S.num[id];
       if (k === 'apagar_dias') S.ch.lista = undefined;
@@ -5207,8 +5295,8 @@
       toast('Montando o resumo…');
       try { await api.post('resumo/testar', {}); toast('Resumo enviado para o seu celular'); carregarConversa(); } catch (err) { toast(err.message); }
       el.disabled = false;
-    } else if (a === 'ronda-testar' || a === 'modelo-testar') {
-      try { await api.post(a === 'ronda-testar' ? 'ronda/testar' : 'modelo/testar', {}); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
+    } else if (a === 'ronda-testar' || a === 'modelo-testar' || a === 'emails-testar') {
+      try { await api.post(a.replace('-', '/'), {}); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
     } else if (a === 'aprovar-ligar') {  // 1.168.0: o Aprovar no celular
       const on = !!(S.e.aprovar || {}).ligado;
       await acao('config', { aprovar: !on }, 'Aprovar no celular ' + (on ? 'desligado' : 'ligado'));
@@ -5424,7 +5512,39 @@
     } else if (a === 'google-atualizar') {
       await acao('google/atualizar', {});
     } else if (a === 'google-sair') {
-      await acao('google/sair', {}, 'Você saiu da conta. As planilhas continuam no Drive.');
+      await acao('google/sair', {}, `Você saiu da conta.${S.e.google.ligado ? ' As planilhas continuam no Drive.' : ''}`);
+    } else if (a === 'emails-ligar') {  // 1.170.0 (CO-R51): os E-mails do governo
+      const on = !!(S.e.emails || {}).on;
+      await acao('emails/mudar', { on: !on }, on ? 'E-mails do governo desligados' : 'E-mails do governo ligados');
+    } else if (a === 'emails-de') {  // o mesmo toque põe e tira; o endereço tirado some da tela, e o Desfazer o traz de volta
+      const v = el.dataset.v, marca = !el.classList.contains('on');
+      if (await acao('emails/mudar', { remetente: v, marca }) && !marca && v !== 'gov.br') toast(`Sem os e-mails de ${v}`, { rotulo: 'Desfazer', fazer: () => acao('emails/mudar', { remetente: v, marca: true }) });
+    } else if (a === 'emails-outro') {
+      S.outro.gov = !S.outro.gov; render();
+      const i = $('#f-gov-de'); if (i) i.focus({ preventScroll: true });
+    } else if (a === 'emails-de-salvar') {
+      const i = $('#f-gov-de');
+      if (!i.value.trim()) { recusar(i); toast('Escreva um endereço, ou só o que vem depois do @.'); return; }
+      if (await acao('emails/mudar', { remetente: i.value, marca: true })) { delete S.outro.gov; delete S.form['gov-de']; render(); } else recusar(i);
+    } else if (a === 'emails-pessoa') {
+      const para = new Set(S.e.emails.recebe);
+      if (para.has(el.dataset.v)) para.delete(el.dataset.v); else para.add(el.dataset.v);
+      await acao('emails/mudar', { recebe: [...para] });
+    } else if (a === 'emails-conferir') {
+      await acao('emails/conferir', {});
+    } else if (a === 'gov-pede') {  // os botões de um e-mail: primeiro, a pergunta
+      const id = el.dataset.v, onde = el.dataset.onde;
+      govNoLugar(id, () => { S.govPede = { id, onde, por: el.getAttribute('aria-pressed') !== 'true' }; render(); });
+    } else if (a === 'gov-nao') {
+      govNoLugar(el.dataset.v, () => { S.govPede = null; render(); });
+    } else if (a === 'gov-sim') {
+      const P = S.govPede;
+      govNoLugar(P.id, () => { P.indo = true; render(); });
+      const r = await govMandar('fazer', { id: P.id, onde: P.onde, por: P.por });
+      if (r) toast(r.dito);
+    } else if (a === 'gov-dispensar') {
+      const id = el.dataset.v;
+      if (await govMandar('dispensar', { id })) toast('E-mail dispensado', { rotulo: 'Desfazer', fazer: () => govMandar('dispensar', { id, on: false }) });
     } else if (a === 'nb-login' || a === 'google-login') {
       const w = window.open('', '_blank');  // já no toque (depois de esperar o servidor, o navegador barraria a aba)
       try {
@@ -5716,7 +5836,8 @@
         Object.assign(S.ch, { msgs: r.mensagens || [], conversa: r.conversa || null, lista: r.conversas, texto: a === 'ch-nova' ? '' : S.ch.texto, anexos: [], rapidas: false, menu: false });
         trocou();
         // 1.8.0: pela barra lateral, de outra tela, abre a Conversa
-        if (S.tela === 'conversas') voltar(); else if (S.tela && lateral()) abrirTela(''); else render();
+        // 1.170.0: e pelo aviso de um e-mail, no celular, de qualquer tela
+        if (S.tela === 'conversas') voltar(); else if (S.tela) abrirTela(''); else render();
         // 1.57.3 (o dono: "quando clico em nova conversa não deixar focado já na pergunta para abrir o teclado"): só com teclado de verdade
         if (a === 'ch-nova' && !noCelular()) setTimeout(() => { const t = $('#ch-txt'); if (t) t.focus(); }, 60);
       } catch (err) { toast(err.message); if (a === 'conv-abrir') carregarLista(); }
@@ -6069,7 +6190,7 @@
     // não aparecia); o render devolve o foco a ele (voltarFoco, pelo id)
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.readOnly && !(a.matches('[data-busca]') && !a.value)) return;
     // 1.158.0: também a cada 4 segundos enquanto falta algo pela conexão (o app reiniciando, a rede que caiu)
-    const logo = !S.e || (S.e.mcp && S.e.mcp.ligado) || Object.values(FALTOU).some(x => x.caiu) || (S.tela === 'opcoes' && doGoogle(S.e.google).some(andandoG));
+    const logo = !S.e || (S.e.mcp && S.e.mcp.ligado) || Object.values(FALTOU).some(x => x.caiu) || (S.tela === 'opcoes' && (doGoogle(S.e.google).some(andandoG) || (S.e.emails || {}).lendo));
     if (!logo && Date.now() - ultimaCarga < 9500) return;
     ultimaCarga = Date.now();
     carregar();
@@ -6098,7 +6219,7 @@
     };
     const abrirCaminho = (p, vez = 0) => {
       if (!S.e) { if (vez < 50) setTimeout(() => abrirCaminho(p, vez + 1), 300); return; }
-      const m = /^\/conversa\/(.+)$/.exec(p);
+      const m = /^\/conversa\/([^/]+)/.exec(p);  // 1.170.0: depois dela pode vir o id do e-mail, para cada aviso ter o seu endereço
       if (m) { let id = m[1]; try { id = decodeURIComponent(id); } catch (e) { /* como veio */ } tocar('conv-abrir', id); }
       else if (p === '/rondas') tocar('rondas-lado');
       else if (/^\/modelos(\/(gemini|claude))?$/.test(p)) tocar('ir-modelos', p.slice(9));  // 1.167.0: o aviso de um modelo novo

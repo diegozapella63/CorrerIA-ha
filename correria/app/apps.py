@@ -59,7 +59,7 @@ PALAVRAS = {
     "youtube": "youtube video videos tocar toca clipe clipes",
     # 1.126.0: as de mudar o próprio CorrerIA (o quadro, as rondas, as opções, a Memória da IA, o backup, o notebook)
     "correria": "quadro* ronda* opcao opcoes configur* esquec* backup* notebook* etapa* resumo_do_dia aviso avisos recolher planilha* documento* "
-                "google drive",
+                "google drive governo",
 }
 # 1.126.0: o jeito de perguntar que diz o app sem uma palavra dele («onde está a furadeira?», «tenho leite em casa?»)
 FRASES = {

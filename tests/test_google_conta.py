@@ -1,6 +1,6 @@
 """CorrerIA 1.169.0: a conta do Google (google_conta.py) contra um Google de mentira: o login com o PKCE e o state, a permissão que
-faltou, o ID e a chave secreta do Gemini Notebook, o login que venceu, e a frase de cada recusa das APIs. Nada de verdade: nenhum
-token, conta ou e-mail."""
+faltou, o ID e a chave secreta do Gemini Notebook, o login que venceu, e a frase de cada recusa das APIs. 1.170.0: a permissão do Gmail,
+que a pessoa pode não dar. Nada de verdade: nenhum token, conta ou e-mail."""
 import http.client
 import io
 import json
@@ -12,7 +12,8 @@ import urllib.parse
 from unittest import mock
 
 from tests.base import pasta_temp
-from tests.google_falso import CID, DESLIGADA, EMAIL, SEGREDO, GoogleFalso, erro
+from tests.google_falso import CID, DESLIGADA, EMAIL, GMAIL, LER_GMAIL, SEGREDO, GoogleFalso, erro
+import emails_gov  # noqa: E402
 import google_conta as G
 
 
@@ -224,6 +225,14 @@ class TestAcesso(Base):
             self.assertEqual((self.c.conectado(), self.c.publico()["vencido"]), (False, frase), erro_)
             self.c.esquecer()
 
+    def test_a_conta_dentro_e_o_cliente_trocado(self):
+        """1.170.0: falta só permitir o Gmail, e a tela não mostra o Apagar o ID do cliente: ele aparece depois do Sair da conta."""
+        self.entrar()
+        self.g.segredo = "GOCSPX-outra_inventada"
+        self.recusa("O Google não reconheceu o cliente. Toque em Sair da conta, depois em Apagar o ID do cliente, e cole o ID e a chave secreta do Google Cloud.",
+                    lambda: self.g.entrar(self.c))
+        self.assertTrue(self.c.conectado(), "o que já valia continua valendo")
+
     def test_o_google_fora_do_ar_na_hora_de_renovar(self):
         """Sem resposta, o login continua valendo: não é a chave secreta."""
         self.do_nb[:] = [CID, SEGREDO]
@@ -309,6 +318,82 @@ class TestRecusas(Base):
             self.c.abrir = recusada
             self.assertTrue(self.recusa("não respondeu agora", self.pedir).depois)
         self.assertTrue(self.c.conectado())
+
+
+class TestGmail(Base):
+    """1.170.0: os e-mails do governo."""
+
+    def test_so_pede_o_gmail_com_os_emails_ligados(self):
+        self.c.salvar_cliente(CID, SEGREDO)
+        pedido = lambda url: urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["scope"][0]  # noqa: E731
+        self.assertEqual(pedido(self.c.endereco_login()), G.ESCOPO)
+        self.assertEqual(pedido(self.c.endereco_login([emails_gov.LER])), f"{G.ESCOPO} {LER_GMAIL}")
+        self.assertEqual(emails_gov.LER, LER_GMAIL)
+        self.assertFalse(self.c.permite(G.DRIVE_FILE), "antes de entrar, nada")
+        self.g.entrar(self.c, [emails_gov.LER])
+        self.assertTrue(self.c.permite(LER_GMAIL) and self.c.permite(G.DRIVE_FILE))
+        self.assertNotIn("pedido", self.c.ler())
+        self.assertEqual(self.pedir(caminho=GMAIL + "?q=from:(gov.br)+after:1&maxResults=100"), {"resultSizeEstimate": 0})
+        self.c.sair()
+        self.assertFalse(self.c.permite(LER_GMAIL))
+
+    def test_quem_desmarca_o_gmail_entra_assim_mesmo(self):
+        self.g.marca_gmail = False
+        self.c.salvar_cliente(CID, SEGREDO)
+        self.g.entrar(self.c, [emails_gov.LER])
+        self.assertEqual((self.c.conectado(), self.c.permite(G.DRIVE_FILE), self.c.permite(LER_GMAIL)), (True, True, False))
+        # marcando depois, vale
+        self.g.marca_gmail = True
+        self.g.entrar(self.c, [emails_gov.LER])
+        self.assertTrue(self.c.permite(LER_GMAIL))
+
+    def test_o_login_da_1_169_so_tem_as_das_planilhas(self):
+        self.entrar()
+        d = self.c.ler()
+        del d["escopos"]
+        self.c.gravar(d)
+        self.assertEqual((self.c.permite(G.DRIVE_FILE), self.c.permite(LER_GMAIL)), (True, False))
+        # e continua valendo enquanto a pessoa não termina o login novo
+        self.c.endereco_login([emails_gov.LER])
+        self.assertEqual((self.c.conectado(), self.c.permite(G.DRIVE_FILE), self.c.permite(LER_GMAIL)), (True, True, False))
+
+    def test_sem_o_scope_na_resposta_vale_o_que_foi_pedido(self):
+        self.c.salvar_cliente(CID, SEGREDO)
+        token = self.g._token
+        self.g._token = lambda f: (200, {**token(f)[1], "scope": ""})
+        self.g.entrar(self.c, [emails_gov.LER])
+        self.assertTrue(self.c.permite(LER_GMAIL))
+        self.g.entrar(self.c)
+        self.assertFalse(self.c.permite(LER_GMAIL))
+
+    def test_o_gmail_que_o_google_deixou_de_permitir(self):
+        self.c.salvar_cliente(CID, SEGREDO)
+        self.g.entrar(self.c, [emails_gov.LER])
+        self.g.deu_gmail = False
+        e = self.recusa(emails_gov.PERMITIR, self.pedir, caminho=GMAIL + "/m1?format=full")
+        self.assertEqual((e.login, e.depois, e.codigo, e.link), (True, False, 403, None))
+        # o login continua para as planilhas
+        self.assertEqual((self.c.conectado(), self.c.permite(LER_GMAIL), self.c.permite(G.DRIVE_FILE), self.c.publico()["vencido"]), (True, False, True, ""))
+
+    def test_cada_recusa_do_gmail(self):
+        self.entrar()
+        do_gmail = GMAIL + "?q=x"
+        self.g.erros = [(403, DESLIGADA)]
+        e = self.recusa("Falta ativar a API do Gmail. Depois de ativar, espere alguns minutos e toque em Conferir agora.", self.pedir, caminho=do_gmail)
+        self.assertEqual(e.link, ("Ativar a API", "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com"))
+        for resposta, frase in ((erro(403, "forbidden"), "O Google não deixou ler o Gmail. Toque em Conferir agora para tentar de novo."),
+                                (erro(400, "failedPrecondition", "Mail service not enabled"), "Essa conta do Google não tem o Gmail. Entre com a conta que recebe os e-mails."),
+                                (erro(400, "invalidArgument", "Invalid query"), "O Google recusou (400). Toque em Conferir agora para tentar de novo.")):
+            self.g.erros = [resposta]
+            e = self.recusa(frase, self.pedir, caminho=do_gmail)
+            self.assertEqual((e.login, e.depois), (False, False))
+        self.g.erros = [erro(403, "rateLimitExceeded")] * 3
+        self.assertTrue(self.recusa("O Google pediu para esperar um pouco.", self.pedir, caminho=do_gmail).depois)
+
+    def test_qual_e_a_api_do_endereco(self):
+        for url, api in ((emails_gov.GMAIL + "?q=sheets", "Gmail"), ("https://sheets.googleapis.com/v4/spreadsheets/abc", "Google Planilhas"),
+                         ("https://www.googleapis.com/drive/v3/files?q=name='gmail'", "Google Drive"), ("https://www.googleapis.com/upload/drive/v3/files", "Google Drive")):
+            self.assertEqual(G.APIS[G._api(url)], api, url)
 
 
 if __name__ == "__main__":

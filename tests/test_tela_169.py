@@ -124,7 +124,7 @@ class Entrar(DaTela):
         nova.value.wait_for_url("https://accounts.google.com/**")
         self.pg.fill("#f-g-end", self.g.consentir(nova.value.url))
         self.pg.click('[data-a="google-concluir"]')
-        self.aviso("Faltou a permissão de criar planilhas e documentos. Entre com o Google de novo e marque a caixa dela.")
+        self.aviso("Faltou a permissão de criar planilhas e documentos. Entre com o Google de novo e marque todas as caixas.")
         self.pg.wait_for_selector('[data-a="google-concluir"]:not([disabled])')
         self.assertFalse(self.conta.publico()["conectado"])
 

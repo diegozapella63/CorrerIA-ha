@@ -340,6 +340,55 @@ na Conversa avisa: toque nela e entre com o Google de novo.
 continua ligado. O login fica só em `/data/google.json`, fora do backup do CorrerIA: num backup restaurado, as suas escolhas
 voltam, e você entra com o Google de novo.
 
+## Conta do Google: os e-mails do governo
+
+No mesmo cartão, a chave **E-mails do governo** (desligada de início) traz para o CorrerIA os avisos que os órgãos mandam para o
+seu Gmail. Cada um vira uma mensagem na Conversa e um aviso no celular, com o resumo, o valor e o vencimento.
+
+**O que chega por e-mail**: o do pedágio eletrônico e os avisos de muitos órgãos. A multa e a Carteira de Trabalho avisam pelo
+aplicativo (o **CNH do Brasil** e o **Carteira de Trabalho Digital**) e não aparecem aqui.
+
+**Ligar**:
+
+1. Ligue **E-mails do governo**.
+2. Na primeira vez, faça os passos 2 a 6 de cima. No passo 4, ative o [Gmail](https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com).
+3. Se você já entrou para as planilhas, o cartão diz **Falta permitir o Gmail**. Ative o Gmail no mesmo projeto, toque em **Entrar com o Google**, escolha a mesma conta e marque todas as caixas. Sem essa permissão, as planilhas continuam do mesmo jeito.
+
+Vale o que chegar depois de ligar. O CorrerIA só lê: no Gmail nada muda, nem o «não lido».
+
+- **De quem**: o **Todo endereço .gov.br** já vem marcado. Em **Outro**, escreva um endereço, ou só o que vem depois do @, como o da empresa do pedágio. Cada um vira um botão, e o mesmo toque tira. São até 12.
+- **Conferir a cada**: **15 min**, **30 min**, **1 hora**, **6 horas**, **1 dia** ou **Outro** (de 1 a 168 horas). O **Conferir agora** procura na hora.
+- **Quem recebe**: a mensagem na Conversa e o aviso no celular vão só para quem está marcado. O **Testar no meu celular** manda um exemplo só para você.
+
+**Embaixo de cada mensagem**:
+
+- **Pôr nas contas**: leva a conta para o GerencIA, como uma despesa a pagar, com o valor e o vencimento.
+- **Pôr no calendário**: leva o prazo para o CronologIA. Sem o GerencIA, a conta também vai para lá, no dia do vencimento.
+- **Dispensar**: tira os botões, para todos que recebem. A mensagem fica na Conversa.
+
+Os dois primeiros aparecem com o app ligado, e nada vai para ele antes do seu **Sim**. O botão marcado (**Nas contas** ou **No
+calendário**) tira o que foi posto. Nada é lançado nem pago sozinho, e um e-mail não vira duas contas.
+
+Quem está em **Quem recebe** também pergunta pela Conversa («chegou algo do governo?») e pede «põe o IPVA nas contas». Uma IA
+conectada em **Só ver** só lê.
+
+**Golpe por e-mail**: o CorrerIA só acredita em quem o Gmail conferiu. O e-mail que se diz do governo e não passa vira um alerta na
+Conversa (com a IA desligada, nos **Gráficos**), no máximo um por dia de cada remetente, sem o assunto e sem aviso no celular.
+Nenhum link de e-mail aparece no CorrerIA: para pagar ou responder, abra o site ou o aplicativo do órgão. Ao lado do nome de quem
+mandou vem o domínio que o Gmail conferiu, como em «Detran (detran.exemplo.gov.br)»: confira por ele, porque no nome cada um escreve
+o que quer.
+
+**O que vai para a IA e o que fica guardado**: a IA da Conversa lê o texto do e-mail para fazer o resumo. Ela lê sem ferramenta
+nenhuma: uma ordem escrita no e-mail não faz nada. O CPF e os números compridos, como o do código de barras, não vão. Se a IA não
+responde, o CorrerIA tenta de novo sozinho; depois de três vezes, a mensagem chega só com o assunto. No **Uso da IA**, a linha é
+**Resumir os e-mails do governo**. Ficam guardados, por
+30 dias, quem mandou, o assunto, o dia e o resumo; o texto do e-mail, nunca. A mensagem fica na Conversa, como as outras. Com a IA
+desligada, nada vai para ela: o assunto, quem mandou e o dia aparecem no alto dos **Gráficos** e no celular.
+
+**Quando algo não dá certo**, o cartão diz o que houve e o que fazer. Sem internet ou com o Google fora do ar, o CorrerIA tenta de
+novo sozinho. As escolhas entram no backup. O login e o que chegou ficam de fora: num backup restaurado, valem os e-mails que
+chegarem dali em diante.
+
 ## Conector MCP
 
 A aba **MCP** (em Configurações) liga os apps em outras IAs, como um conector: o padrão MCP, com login. Serve para qualquer IA que aceite um conector personalizado remoto (como Claude, ChatGPT e Gemini). A IA vê as ferramentas de todos os apps ligados, lê os dados e, se você deixar, muda: "quanto gastei com mercado em outubro?", "lança 45,90 de mercado no cartão", "o que tem na agenda amanhã?". Antes de mudar algo, ela mostra o que vai fazer.
@@ -419,7 +468,7 @@ Em **Configurações › Dados** (o **Importar**, as **Versões anteriores**, o 
 - **Importar**: o **Escolher arquivo** troca tudo o que há agora pelo arquivo escolhido.
 - **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3 automáticas e as 3 de antes mais recentes: uma cópia automática nunca tira a de antes de uma mudança). O **Ver versões** abre a lista, com o porquê de cada uma e o **Restaurar**.
 - **As IAs conectadas** não mudam ao restaurar ou importar: a que você desconectou não volta com um backup antigo. Só numa instalação nova, que nunca teve uma, vêm as do backup.
-- **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. A Conta do Google sai, com as listas escolhidas; as planilhas continuam no seu Drive. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
+- **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. A Conta do Google sai, com as listas escolhidas; as planilhas continuam no seu Drive. Os E-mails do governo desligam. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
 
 O **Backup na pasta share** também sai pela conversa («faz um backup do CorrerIA»). Restaurar, importar e começar do zero, só aqui.
 

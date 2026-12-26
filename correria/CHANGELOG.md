@@ -1,5 +1,20 @@
 # Mudanças
 
+## 1.170.0
+
+- **E-mails do governo**: os avisos do governo que chegam no seu Gmail viram mensagem na Conversa e no celular. Cada
+  mensagem traz o resumo, o valor e o vencimento. Vem desligado. Para ligar, vá em **Mais › Configurações › Integrações**, em
+  **Conta do Google**: o cartão mostra os passos.
+- **O que não chega por e-mail**: a multa e a Carteira de Trabalho avisam só pelo aplicativo do governo.
+- **Pôr nas contas** e **Pôr no calendário**: embaixo da mensagem, um toque e o Sim levam a conta para o GerencIA ou o prazo
+  para o CronologIA. O mesmo botão tira. Nada é lançado nem pago sozinho.
+- **De quem**: vale todo endereço .gov.br. Em **Outro**, acrescente os que quiser, como o da empresa do pedágio. O app lê só os
+  e-mails de quem está marcado.
+- **Conferir a cada**: 15 minutos, 1 hora, 1 dia ou o tempo que você escolher. O **Conferir agora** procura na hora.
+- **E-mail falso**: o que se diz do governo e não passa na conferência do Gmail vira um alerta na Conversa. Os links dos e-mails
+  nunca aparecem, e ao lado do nome de quem mandou vem o endereço do órgão, conferido pelo Gmail.
+- **Conversa**: uma mensagem que chega sozinha não leva mais para o fim quem está lendo o começo da conversa.
+
 ## 1.169.0
 
 - **Conta do Google**: as listas da casa em planilhas do seu Google Drive, sempre em dia: lançamentos, investimentos, itens da
