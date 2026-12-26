@@ -268,8 +268,10 @@ def cria_na_hora(f, args, pedido):
 
 def sem_ids(t):
     """1.75.0 (o dono, com o «Feito!» que terminava em «id: todo.tarefas_…:a001…»): o id que o app manda para a IA não
-    aparece para a pessoa."""
-    return SEM_ID_RE.sub("", str(t or "")).strip()
+    aparece para a pessoa. 1.170.1: nem a frase que diz à IA qual ferramenta usar («Por 30 dias, inventario_trazer_de_volta com o
+    id sal-013 devolve com tudo.»); a primeira, que conta o que foi feito, fica sempre."""
+    frases = re.split(r"(?<=[.!?…)])\s+", str(t or "").strip())
+    return SEM_ID_RE.sub("", " ".join(frases[:1] + [f for f in frases[1:] if not _DE_FERR_RE.search(f)])).strip()
 
 
 # 1.101.0 (o dono, com o «Feito!» do InventarIA que terminava em «, id» e o código do item): também o «id» sem os dois pontos, com o valor que tem
@@ -277,11 +279,14 @@ def sem_ids(t):
 # vírgula some com ela
 # 1.170.1: também o do CronologIA, com barras em pé (calendar.casa|uid|2027-01-15T15:00:00-03:00: sobrava «|uid|…» no «Feito!»), o «id da
 # conta: k-1» e o «O deste mês: id v:…» do GerencIA e, no fim da frase, o do InventarIA, que é uma palavra só («… id escritorio»)
-_ID_TXT = (r"\bids?(?:(?: d[aeo] \w+)?\s*[:=]\s*|\s+)(?=[\w.:@/|+-]*[\d_.:-])[\w.:@/|+-]+"
+_ID_TXT = (r"\bids?(?:(?: (?:d[aeo]|n[ao]s?) \w+)?\s*[:=]\s*|\s+)(?=[\w.:@/|+-]*[\d_.:-])[\w.:@/|+-]+"
            r"(?:,\s*(?=[\w.:@/|+-]*[\d_.:-])[\w.:@/|+-]+)*")
 # o de um calendário sem uid leva o título inteiro («casa|Dentista da Ana|2027-01-15T…»), e um uid pode ter =, { e %: vai até a data
 _ID_TXT = (r"(?:\bid\s*:\s*\w+(?:\.\w+)?\|[^\n]*?\|\d{4}-?\d\d-?\d\d(?:T\d\d:?\d\d(?::?\d\d)?(?:Z|[+-]\d\d:?\d\d)?)?(?![\w|])|" + _ID_TXT + ")")
-SEM_ID_RE = re.compile(rf"\s*\(\s*{_ID_TXT}\s*\)|\s*[,;]\s*{_ID_TXT}|(?:\s*\bO deste mês:)?\s*{_ID_TXT}|(?<=[.…)])\s+id [\w-]+\.?$")
+# e o do OdisseIA, na frente do nome («Adicionado: t3fa90c12 | Mar de Estrelas (2023)…»)
+SEM_ID_RE = re.compile(rf"\s*\(\s*{_ID_TXT}\s*\)|\s*[,;]\s*{_ID_TXT}|(?:\s*\bO deste mês:)?\s*{_ID_TXT}|(?<=[.…)])\s+id:? [\w-]+\.?$"
+                       r"|(?<=[:-] )t[0-9a-f]{8} \| ")
+_DE_FERR_RE = re.compile(r"\b(?:casa|correria|cronologia|economia|gerencia|inventario|memoria|odisseia|resolvia)_[a-z][a-z_]*\b")
 
 
 # 1.75.0: o texto da IA junto do pedido do sim que conta como feito o que ainda espera o sim («Tarefa criada na lista…»)

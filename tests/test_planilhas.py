@@ -553,6 +553,7 @@ class TestOQueNaoSai(unittest.TestCase):
                               ("serie no 12345678", "serie no •••"), ("TV, série (12-3456-78), na sala", "TV, série (•••), na sala"), ("Série 2021-33445", "Série •••")):
             self.assertEqual(L.sem_numeros(antes), depois)
         for fica in ("Ver a série 1883", "Série 90210", "Série 9-1-1", "série S01E02-E03", "série 1x01-1x08", "série 20h30-22h00", "Estreia da série 25/12/2026", "série 2026-12-25",
+                     "Estreia da série 10/2026", "série 12-2026, na TV", "Série 25-12-2026", "Série 15-12-10-8 no supino", "Série 11-22-63",
                      "1ª série 2024-2025", "série 1000 Quilos", "uma série de 12 aulas", "Impressora série L3250", "TV da série CU7000", "as séries 12345678"):
             self.assertEqual(L.sem_numeros(fica), fica)
 

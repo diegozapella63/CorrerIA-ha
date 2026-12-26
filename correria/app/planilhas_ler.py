@@ -72,9 +72,10 @@ _NUMEROS = (
 _FONE_ROTULO = re.compile(r"(\b(?:telefone|tel|fone|celular|cel|whats(?:app)?|zap)\b[^\d\n]{0,12}?)(" + _FONE + r")(?!\d)", re.I)
 _SERIE_ROTULO = re.compile(r"((?:\bimei\b|n[uú]mero de s[eé]rie|\bn[ºo°]?\.? de s[eé]rie|\bserial(?: number)?\b|\b(?:s/n|n/s|sn)\b(?![\s.-]{0,4}\d{5}-\d{3}(?![\w-])))[\s:#ºo°.-]{0,4})((?=[\w/-]*\d)[\w/-]{4,40})", re.I)  # «Rua do Sol, SN - 89200-000»: o CEP fica
 # 1.170.1: «Série ABC12345», sem o «nº de». A palavra é também a da TV e a da escola: o código tem 7 ou mais letras e algarismos (três ou
-# mais algarismos) ou 6 algarismos; um dia, dois anos, uma hora e um episódio (S01E02, 1x05) ficam
+# mais algarismos) ou 6 algarismos; um dia (25-12-2026), um mês (10/2026), dois anos, uma hora, um episódio (S01E02, 1x05) e as
+# repetições de um exercício (15-12-10-8) ficam
 _SERIE_SO = re.compile(r"(\bs[eé]rie\b[\s:#.(-]{0,4}(?:n[ºo°.]{0,2}[\s:#-]{1,3}|n[º°]\.?)?)"
-                       r"(?!\d{1,2}/\d{1,2}(?!\d)|(?:19|20)\d\d[/-]\d{1,4}(?!\d)|\d{1,2}[xh]\d{1,3}(?!\w)|[st]\d{1,2}e\d)"
+                       r"(?!\d{1,2}/\d{1,2}(?!\d)|\d{1,2}(?:[/-]\d{1,2})*(?:[/-](?:19|20)\d\d)?(?![\w/-])|(?:19|20)\d\d[/-]\d{1,4}(?!\d)|\d{1,2}[xh]\d{1,3}(?!\w)|[st]\d{1,2}e\d)"
                        r"(?:(?=[\w/-]*[^\W\d_])(?=(?:[\w/-]*?\d){3})[\w/-]{7,40}|(?=(?:[/-]?\d){6})[\d/-]{6,40})", re.I)
 _QUINZE = re.compile(r"(?<!\d)\d{2}[\s-]?\d{6}[\s-]?\d{6}[\s-]?\d(?!\d)")
 

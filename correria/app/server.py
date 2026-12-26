@@ -3041,6 +3041,15 @@ def sensores_validos(c):
                               ("sensor.correria_resumo_do_dia", bool(c["resumo"] and c["ia_on"]))) if vale]
 
 
+def _de_todos(linhas, n):
+    """Até n linhas, na ordem delas, uma de cada app por vez: um app com o dia cheio não deixa os outros de fora (1.170.1)."""
+    vez = {}
+    for l in linhas:
+        vez.setdefault(l["app"], []).append(l)
+    ficam = sorted((i, j) for j, ls in enumerate(vez.values()) for i in range(len(ls)))[:n]
+    return [l for j, ls in enumerate(vez.values()) for i, l in enumerate(ls) if (i, j) in ficam]
+
+
 def sensores_da_casa(c, validos):
     """1.138.0 (sensores.md, SE-CO1 a SE-CO4): o Hoje nos apps (o que pede atenção hoje: atrasado ou de hoje), a Saúde da
     casa (a nota de 0 a 100), as rondas atrasadas e o Resumo do dia (a hora do último, com o texto). Só os que valem."""
@@ -3055,7 +3064,7 @@ def sensores_da_casa(c, validos):
         out["sensor.correria_hoje_nos_apps"] = {"state": len(linhas), "attributes": {
             "friendly_name": "CorrerIA: hoje nos apps", "unit_of_measurement": "itens", "state_class": "measurement", "icon": "mdi:calendar-alert",
             "atrasadas": sum(1 for l in linhas if l["tom"] == "atrasado"), "por_app": por_app,
-            "itens": [{"app": l["app"], "texto": l["texto"], "detalhe": l.get("detalhe") or "", "tom": l["tom"]} for l in linhas[:20]]}}
+            "itens": [{"app": l["app"], "texto": l["texto"], "detalhe": l.get("detalhe") or "", "tom": l["tom"]} for l in _de_todos(linhas, 20)]}}
     if "sensor.correria_saude_da_casa" in validos:
         t = quadro_casa(esperar=True) or {}
         s = indicadores.saude(t.get("apps") or []) if isinstance(t, dict) else None

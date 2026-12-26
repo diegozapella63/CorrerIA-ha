@@ -1158,6 +1158,12 @@ class TestAgora152(Base):
         self.assertEqual((r["sem_resposta"], r["em_dia"], atencao(r)), ("O GerencIA não respondeu agora.", [], [Q._nada("O GerencIA não respondeu agora")]))
         self.assertIn("- Atenção agora (quadro pronto): O GerencIA não respondeu agora\n", S.quadro_texto(), "sozinho no Quadro, a IA lia «nada para mostrar agora»")
         self.assertEqual(S.sensores_da_casa({}, {"sensor.correria_hoje_nos_apps"})["sensor.correria_hoje_nos_apps"]["state"], 12)
+        cheio = {a: {"linhas": [{"texto": f"{a} {i}", "tom": "atrasado"} for i in range(n)], "total": n} for a, n in (("cronologia", 40), ("gerencia", 1), ("inventario", 3))}
+        with mock.patch.object(S, "quadro_apps", lambda: cheio):
+            h = S.sensores_da_casa({}, {"sensor.correria_hoje_nos_apps"})["sensor.correria_hoje_nos_apps"]
+        itens = [x["texto"] for x in h["attributes"]["itens"]]
+        self.assertEqual((h["state"], len(itens), itens[:2], itens[15:]), (44, 20, ["cronologia 0", "cronologia 1"], ["cronologia 15", "gerencia 0", "inventario 0", "inventario 1", "inventario 2"]),
+                         "os 20 itens do sensor têm os de todos os apps")
         # o que responde fora do formato também não disse o que tem
         self.ligar("resolvia", "ResolvIA", [ferr("agora")], {"agora": "Texto que não é o formato."})
         self.assertEqual(self.get("/api/agora?novo=1")[1]["sem_resposta"], "GerencIA e ResolvIA não responderam agora.")

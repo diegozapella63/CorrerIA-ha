@@ -515,10 +515,17 @@ class TestCriarNaHora175(unittest.TestCase):
                 ("Banco cadastrado: Banco Azul. id da conta: k-ac8b62751668de", "Banco cadastrado: Banco Azul."),
                 ("Fixo cadastrado: Luz · R$ 90,00. O deste mês: id v:r-ab12:2027-01.", "Fixo cadastrado: Luz · R$ 90,00."),
                 ("Cômodo criado: Escritório, código ESC. Os itens vão ser ESC-001, ESC-002… id escritorio", "Cômodo criado: Escritório, código ESC. Os itens vão ser ESC-001, ESC-002…"),
-                ("Categoria criada: Som (azul). id som", "Categoria criada: Som (azul).")):
+                ("Categoria criada: Som (azul). id som", "Categoria criada: Som (azul)."),
+                ("Adicionado: t3fa90c12 | Mar de Estrelas (2023) · série · quero ver · Beto", "Adicionado: Mar de Estrelas (2023) · série · quero ver · Beto"),
+                ("Apagado: Abajur (SAL-013, Sala de estar, R$ 120.00, id sal-013). Por 30 dias, inventario_trazer_de_volta com o id sal-013 devolve com tudo.",
+                 "Apagado: Abajur (SAL-013, Sala de estar, R$ 120.00)."),
+                ("Vendido: Bicicleta por R$ 900,00, em 26/12/2026. Saiu do inventário (id nos vendidos: 3fa90c12bb).", "Vendido: Bicicleta por R$ 900,00, em 26/12/2026. Saiu do inventário."),
+                ("Categoria criada: Cozinha · azul. id: cozinha", "Categoria criada: Cozinha · azul."),
+                ("Apagado: Dentista · 15/01/2027 · Casa. Para desfazer: cronologia_trazer_de_volta, id ap-12.", "Apagado: Dentista · 15/01/2027 · Casa."),
+                ("Folha não encontrada. Veja os ids em memoria_resumo.", "Folha não encontrada.")):
             self.assertEqual(I.sem_ids(do_app), para_a_pessoa)
-        for fica in ("Teste: Id inválido: Teste. Use o id de cronologia_agenda ou de cronologia_resumo.", "Folha não encontrada. Veja os ids em memoria_resumo.",
-                     "Por 30 dias, dá para trazer de volta com o id do item"):
+        for fica in ("Use o id de cronologia_agenda ou de cronologia_resumo.", "Criada em Casa: arrumar a memoria_ram do notebook",
+                     "Criada em Casa: Pão. Ficou na lista Semanal. Dá para desfazer.", "Por 30 dias, dá para trazer de volta com o id do item"):
             self.assertEqual(I.sem_ids(fica), fica)
 
     def test_1_106_1_contexto_foto_e_pergunta_com_gravacao(self):
