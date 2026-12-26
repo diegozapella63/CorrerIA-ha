@@ -22,7 +22,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, certificado, pasta_temp, ANA, ANA_WA, BETO, apagar_pasta, remover
+from tests.base import importar_servidor, AppFalso, MetaFalsa, ServidorFalso, certificado, diz_quem_administra, pasta_temp, ANA, ANA_WA, BETO, apagar_pasta, remover
 S = importar_servidor()
 import apps  # noqa: E402
 import whatsapp as W  # noqa: E402
@@ -1936,6 +1936,7 @@ class TestMcpHttp(Base):
         self.app = AppFalso("GerencIA")
         self.addCleanup(self.app.fechar)
         self.app.publicar(S.SHARE_DIR, "gerencia")
+        diz_quem_administra(self, S)  # 1.169.0: só quem administra deixa uma IA se conectar
 
     def j(self, url, metodo="GET", corpo=None, cab=None):
         st, r = pedir(url, metodo, corpo, cab)
