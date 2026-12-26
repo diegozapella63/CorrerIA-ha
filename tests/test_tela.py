@@ -1181,8 +1181,9 @@ class Tela(unittest.TestCase):
         # com os quadros desligados e as Cotas escondidas: 1.167.0, a frase da família e o caminho para a Ordem dos cartões (o botão
         # Quadros, de quando não há dado nenhum, está no test_sem_nada_sem_apps_e_quando_falha)
         q = S.ler_config()["quadro"]
-        # 1.150.1: as Cotas aparecem com algum app ligado; escondidas na Ordem dos cartões, a tela fica vazia
-        S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]]), "graficos_ocultos": ["cotas"]})
+        # 1.150.1: as Cotas aparecem com algum app ligado; escondidas na Ordem dos cartões, a tela fica vazia (1.170.1: o Hoje nos apps
+        # também escondido: com os apps fechados, ele fica e diz quem não respondeu)
+        S.salvar_config({"quadro": dict(q, listas=[dict(l, ligada=False) for l in q["listas"]]), "graficos_ocultos": ["cotas", "hoje"]})
         a.fechar(); b.fechar()
         S._agora_cache.update(t=0.0, v=None)
         self.recarregar()

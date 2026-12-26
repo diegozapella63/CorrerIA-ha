@@ -375,7 +375,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "Use gerencia_projecao com meses 12 e conte quanto há hoje e quanto os investimentos viram em um ano (o TOTAL é o dos investimentos).", se_tem=True),
     _e("promocao", "Preços bons", "Promoção de verdade", "economia", "EconomIA", "economia_historico_precos", "Quer aproveitar algum desses preços?",
        "Use economia_historico_precos sem produto e conte só os itens da lista que estão abaixo da média hoje (o preço, a loja e a média; até 8; "
-       "o TOTAL é só o dos que estão abaixo da média).", se_tem=True, so_com="economia.online"),
+       "o TOTAL é só o dos que estão abaixo da média).", se_tem=True),
     _e("precos_hoje", "Busca", "Preços de hoje", "economia", "EconomIA", "economia_buscar_agora", "Quer que eu busque os preços agora?",
        "Use economia_lista e diga quantos itens há na lista e quantos estão sem preço (o TOTAL é o dos itens da lista).", se_tem=True, tambem=("economia_lista",)),
     _e("memoria_ia", "Memória", "Memória da IA", "correria", "CorrerIA", "correria_esquecer", "Alguma dessas frases não vale mais?",
@@ -438,7 +438,7 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        "das categorias).", se_tem=True),
     _e("por_pessoa", "Quem faz", "Quem faz o quê", "resolvia", "ResolvIA", "resolvia_por_pessoa", "Alguém está com tarefa demais?",
        "Use resolvia_por_pessoa e conte quantas tarefas abertas cada pessoa tem, com as atrasadas, e as da casa, sem dono (o TOTAL é o das "
-       "pessoas com alguma tarefa).", se_tem=True),
+       "pessoas com alguma tarefa).", se_tem=True, so_com="resolvia.responsaveis"),
     _e("dia_fixo", "Dia fixo", "Voltar num dia certo", "resolvia", "ResolvIA", "resolvia_editar_tarefa", "Alguma tarefa deveria voltar sempre no mesmo dia?",
        "Use resolvia_repeticoes e conte as tarefas que voltam a cada tantos dias depois de concluídas (o nome e de quanto em quanto tempo; até 8; "
        "sem as que já voltam num dia da semana ou do mês). O TOTAL é só o dessas. Para mudar, resolvia_editar_tarefa com repetir_semana ou "
@@ -527,11 +527,11 @@ MAIS = {"mais": {"nome": "Mais etapas", "onde": None, "resumo": "", "etapas": [
        se_tem=True, tambem=("gerencia_indicadores",)),
     _e("sem_marca", "Marcas", "Sem marca escolhida", "economia", "EconomIA", "economia_escolher_marca", "Quer que eu veja a marca mais em conta de algum desses?",
        "Use economia_lista e conte os itens da lista sem marca no nome (como «leite» ou «sabão em pó»; até 6). O TOTAL é só o desses.",
-       se_tem=True, tambem=("economia_lista",), so_com="economia.online",
+       se_tem=True, tambem=("economia_lista",),
        depois="Para escolher, use economia_escolher_marca com o produto e diga a mais em conta; para trocar o nome na lista, economia_mudar_item."),
     _e("repor_14", "Reposição 14 dias", "Acaba em 14 dias", "economia", "EconomIA", "economia_por_na_lista", "Ponho na lista algum desses?",
        "Use economia_reposicao e conte o que está na hora de repor ou acaba nos próximos 14 dias e ainda não está na lista (o nome e o dia; até 8). "
-       "O TOTAL é só o desses.", se_tem=True, tambem=("economia_reposicao",), so_com="economia.repor"),
+       "O TOTAL é só o desses.", se_tem=True, tambem=("economia_reposicao",)),
     _e("novidades_jogos", "Novidades dos jogos", "Novidades dos jogos", "odisseia", "OdisseIA", "odisseia_marcar", "Quer voltar a jogar algum desses?",
        "Use odisseia_novidades e conte as novidades novas desde a última olhada (o jogo, o que é e a data; até 6). O TOTAL é só o das novas.",
        se_tem=True, tambem=("odisseia_novidades",), so_com="odisseia.jogos"),

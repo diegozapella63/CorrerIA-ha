@@ -489,6 +489,18 @@ class TestCriarNaHora175(unittest.TestCase):
                          "Cadastrado em Sala: Ventilador (SAL-007, Sala, R$ 150,00).")
         self.assertEqual(I.sem_ids("Pronto (id sal-007)."), "Pronto.")
         self.assertEqual(I.sem_ids("O id do item é outro"), "O id do item é outro", "uma palavra depois do id fica")
+        # 1.170.1: o do CronologIA tem barras em pé; o do GerencIA pode dizer de que é; o do InventarIA é uma palavra só, no fim
+        for do_app, para_a_pessoa in (
+                ("Criado: Dentista · 15/01/2027 (sexta) 15:00–16:00 · Casa. id: calendar.casa|fake-91|2027-01-15T15:00:00-03:00", "Criado: Dentista · 15/01/2027 (sexta) 15:00–16:00 · Casa."),
+                ("Criado: Feira · Casa. id: calendar.casa|abc1@google.com_20270115T110000Z|2027-01-15T08:00:00+00:00", "Criado: Feira · Casa."),
+                ("Banco cadastrado: Banco Azul. id da conta: k-ac8b62751668de", "Banco cadastrado: Banco Azul."),
+                ("Fixo cadastrado: Luz · R$ 90,00. O deste mês: id v:r-ab12:2027-01.", "Fixo cadastrado: Luz · R$ 90,00."),
+                ("Cômodo criado: Escritório, código ESC. Os itens vão ser ESC-001, ESC-002… id escritorio", "Cômodo criado: Escritório, código ESC. Os itens vão ser ESC-001, ESC-002…"),
+                ("Categoria criada: Som (azul). id som", "Categoria criada: Som (azul).")):
+            self.assertEqual(I.sem_ids(do_app), para_a_pessoa)
+        for fica in ("Teste: Id inválido: Teste. Use o id de cronologia_agenda ou de cronologia_resumo.", "Folha não encontrada. Veja os ids em memoria_resumo.",
+                     "Por 30 dias, dá para trazer de volta com o id do item"):
+            self.assertEqual(I.sem_ids(fica), fica)
 
     def test_1_106_1_contexto_foto_e_pergunta_com_gravacao(self):
         """1.106.1: a mensagem com foto mostra [anexou …], a resposta anterior mostra o app e a IA não pode misturar

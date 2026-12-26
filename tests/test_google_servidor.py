@@ -132,19 +132,21 @@ class TestPelaTela(Base):
         a, m = notebook.mes_passado(hoje)
         mes, antes, agora = f"{a}-{m:02d}", f"{a - 1}-{m:02d}", hoje.strftime("%Y-%m")
         casa = casa_de_exemplo()
-        casa["gerencia"]["indicadores"] = {"app": "GerencIA", "em": "2026-12-25", "saldo": 77.5, "ligar": "(11) 98888-7777", "mensal": [
-            {"mes": antes, "gasto_total": 900.0}, {"mes": mes, "gasto_total": 1020.0}, {"mes": agora, "gasto_total": 5.0}]}
+        casa["gerencia"]["indicadores"] = {"app": "gerencia", "em": "2026-12-25", "itens": [
+            {"id": "saldo_previsto_mes", "titulo": "Fim do mês", "valor": 77.5, "unidade": "R$", "sinal": "bom", "detalhe": "ligar para (11) 98888-7777"}],
+            "mensal": [{"mes": antes, "gasto_total": 900.0}, {"mes": mes, "gasto_total": 1020.0, "feito_esperado": None}, {"mes": agora, "gasto_total": 5.0}]}
         with mock.patch.object(google_falso, "casa_de_exemplo", lambda postos: casa):
             self.os_apps(S)
         self.entrar()
         self.j("/api/google/escolher", {"chave": "resumo", "on": True})
         html = next(x for x in self.g.arquivos.values() if x["name"].startswith("Casa — Resumo de "))["html"].split("<h2>GerencIA</h2>")[1].split("<h2>")[0]
         do_mes, resto = html.split(f"<h3>No dia {hoje:%d/%m/%Y}</h3>")
-        self.assertEqual(do_mes, f"<h3>Em {notebook.MESES[m - 1]}</h3><ul><li>gasto_total: 1020.0</li></ul>")
+        # 1.170.1: em frases, com o nome e a unidade de cada número (antes, «gasto_total: 1020.0» e «feito_esperado: None»)
+        self.assertEqual(do_mes, f"<h3>Em {notebook.MESES[m - 1]}</h3><ul><li>Gasto total: R$ 1.020</li></ul>")
         hoje, dos_meses = resto.split("<h3>Nos meses de antes</h3>")
-        self.assertEqual(hoje, "<ul><li>saldo: 77.5</li><li>ligar: •••</li></ul>")
-        self.assertIn("gasto_total: 900.0", dos_meses)
-        self.assertNotIn("gasto_total: 5.0", html)
+        self.assertEqual(hoje, "<ul><li>Fim do mês: R$ 77,50<ul><li>ligar para •••</li></ul></li></ul>")
+        self.assertEqual(dos_meses, f"<ul><li>{notebook.MESES[m - 1].capitalize()} de {a - 1} · Gasto total: R$ 900</li></ul>")
+        self.assertNotRegex(html, r"R\$ 5\b")
 
 
 class TestPelaIA(Base):

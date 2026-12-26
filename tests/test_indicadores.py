@@ -6,6 +6,7 @@ Davi; Banco Sol)."""
 import json
 import os
 import unittest
+from datetime import date
 from unittest import mock
 
 from tests.base import pasta_temp, porta_livre
@@ -294,6 +295,63 @@ class TestGraficosDaCasa(unittest.TestCase):
                          [("saude_da_casa", None), ("carga_por_pessoa", None),
                           ("o_que_piorou", ["O gráfico aparece com 2 meses fechados de histórico."])])
         self.assertEqual(I.tela({"apps": [], "faltam": []}), [])
+
+
+class TestResumoDoMes(unittest.TestCase):
+    """1.170.1: o documento «Casa — Resumo de novembro de 2026» levava o JSON dos apps («feito_esperado: None», «id: rotinas_atrasadas»,
+    «sinal: ruim»), e o app sem o mês entrava com os números de hoje sem dizer que eram de hoje."""
+    HOJE = date(2026, 12, 14)
+
+    def texto(self, r, mes="2026-11"):
+        return I.em_texto(I.limpar(r, {"app": r["app"], "nome": r["app"]}), mes, self.HOJE)
+
+    def test_em_frases_com_o_nome_e_a_unidade(self):
+        self.assertEqual(self.texto(gerencia()), "\n\n".join([
+            "### Em novembro",
+            "- Renda comprometida: 70%\n- Quanto sobrou: 5%\n- Mercado: R$ 1.000\n- Farmácia: R$ 110\n- Combustível: R$ 310",
+            "### No dia 14/12/2026",
+            "- Renda comprometida: 74% (74% da renda vai para fixos, parcelas e assinaturas)\n- Fim do mês: −R$ 350 (vai faltar R$ 350 em dezembro)\n"
+            "- Uso do limite do cartão: 45% (Banco Sol: 45% do limite)\n- Saldo em caixa previsto: R$ 800 em 14/12/2026; −R$ 120 em 20/12/2026",
+            "### Nos meses de antes",
+            "- Setembro de 2026 · Renda comprometida: 60% · Quanto sobrou: 15% · Mercado: R$ 900 · Farmácia: R$ 120 · Combustível: R$ 300\n"
+            "- Outubro de 2026 · Renda comprometida: 62% · Quanto sobrou: 12% · Mercado: R$ 950 · Farmácia: R$ 100 · Combustível: R$ 320"]))
+        self.assertIn("- Ana: Em 30 dias: 30 feitas e 120 pontos.\n- Beto: Em 30 dias: 6 feitas e 20 pontos.", self.texto(cronologia()))
+
+    def test_o_app_sem_o_mes_diz_o_dia(self):
+        """O MemorIA, o OdisseIA e o ResolvIA acabaram de chegar: só o mês de agora, que não entra; os números são do dia."""
+        r = {"app": "memoria", "itens": [{"id": "edicoes_semana", "titulo": "Folhas escritas ou mudadas em 7 dias", "valor": 13, "unidade": "folhas",
+                                          "sinal": "bom", "detalhe": "nos 7 dias de antes, 0"}],
+             "mensal": [{"mes": "2026-12", "parcial": True, "edicoes": 13}]}
+        self.assertEqual(self.texto(r), "### No dia 14/12/2026\n\n- Folhas escritas ou mudadas em 7 dias: 13 (nos 7 dias de antes, 0)")
+
+    def test_o_numero_do_mes_nao_fala_dos_30_dias(self):
+        """O título é o do número de agora: num mês que passou, sem os «(30 dias)», «este mês» e «na semana»; o que veio sem valor, fora."""
+        r = {"app": "cronologia", "itens": [
+                {"id": "feito_esperado", "titulo": "Rotinas e manutenções feitas (30 dias)", "valor": 0, "unidade": "%", "sinal": "ruim", "detalhe": "0 de 40"},
+                {"id": "consumo_mes", "titulo": "Consumíveis comprados este mês", "valor": 3, "unidade": "consumíveis"},
+                {"id": "criadas_semana", "titulo": "Criadas na semana", "valor": 6, "unidade": "itens"},
+                {"id": "assinaturas_mes", "titulo": "Assinaturas do mês", "valor": 39.9, "unidade": "R$", "detalhe": "Streaming R$ 39,90"},
+                {"id": "sem_numero", "titulo": "Nota da loja", "valor": None, "detalhe": "sem compras"}, {"id": "vazio", "titulo": "Vazio", "valor": None}],
+             "mensal": [{"mes": "2026-10", "feito_esperado": None},
+                        {"mes": "2026-11", "feito_esperado": 80, "consumo_mes": 2, "criadas_semana": 10.5, "gasto_total": 2623.23, "petshop": 80,
+                         "concluidos": 4, "episodios": 9, "folhas_novas": 1}]}
+        self.assertEqual(self.texto(r), "\n\n".join([
+            "### Em novembro",
+            "- Rotinas e manutenções feitas: 80%\n- Consumíveis comprados no mês: 2\n- Criadas por semana: 10,5\n- Gasto total: R$ 2.623,23\n"
+            "- Pet shop: R$ 80\n- Concluídos: 4\n- Episódios vistos: 9\n- Folhas novas: 1",
+            "### No dia 14/12/2026",
+            "- Rotinas e manutenções feitas (30 dias): 0% (0 de 40)\n- Consumíveis comprados este mês: 3\n- Criadas na semana: 6\n"
+            "- Assinaturas do mês: R$ 39,90 (Streaming R$ 39,90)\n- Nota da loja: sem compras"]))
+        self.assertEqual(self.texto({"app": "odisseia", "itens": [], "mensal": []}), "", "sem número nenhum: nada a dizer")
+        # o Gemini Notebook tira a linha que fala de telefone: a conta do telefone vai na linha dela, e o total fica
+        r = {"app": "gerencia", "itens": [{"id": "contas_14_dias", "titulo": "Contas em 14 dias", "valor": 330, "unidade": "R$", "detalhe": "Telefone 30/12 R$ 120, Água 31/12 R$ 210"}]}
+        self.assertEqual(self.texto(r), "### No dia 14/12/2026\n\n- Contas em 14 dias: R$ 330\n  - Telefone 30/12 R$ 120, Água 31/12 R$ 210")
+
+    def test_a_virada_do_ano(self):
+        r = {"app": "gerencia", "itens": [], "mensal": [{"mes": "2025-12", "mercado": 5}, {"mes": "2026-11", "mercado": 7}, {"mes": "2026-12", "mercado": 9},
+                                                        {"mes": "2027-01", "parcial": True, "mercado": 1}]}
+        self.assertEqual(I.em_texto(I.limpar(r, {"app": "gerencia", "nome": "GerencIA"}), "2026-12", date(2027, 1, 1)),
+                         "### Em dezembro\n\n- Mercado: R$ 9\n\n### Nos meses de antes\n\n- Dezembro de 2025 · Mercado: R$ 5\n- Novembro de 2026 · Mercado: R$ 7")
 
 
 class TestIndicadores(unittest.TestCase):

@@ -169,7 +169,7 @@ MODELOS = (
 MODELO = {m[0]: m for m in MODELOS}
 # 1.121.0: o recurso do app de que cada quadro pronto depende (o recursos do correria.json): desligado no app, o quadro fica
 # indisponível no Novo quadro, sai dos Gráficos e da Tela cheia e não pergunta nada ao app; sem dizer, vale
-SO_COM = {"promocoes": "economia.online", "cupons": "economia.online", "combustivel": "economia.postos",
+SO_COM = {"combustivel": "economia.postos",
           "quero_jogar": "odisseia.jogos", "quero_ler": "odisseia.livros", "episodios": "odisseia.series", "continuar": "odisseia.series",
           "remedios": "cronologia.remedios", "manutencoes": "cronologia.manutencao", "placar": "cronologia.recompensas",
           "beneficios": "gerencia.beneficios", "milhas": "gerencia.beneficios", "metas": "gerencia.beneficios", "horas": "gerencia.horas",
@@ -887,6 +887,20 @@ def so_nada(pagina):
     return bool(ls) and not (pagina or {}).get("placar") and all(isinstance(l, dict) and l.get("nada") for l in ls)
 
 
+def nao_respondeu(nomes):
+    """1.170.1: «O GerencIA não respondeu agora»; «CronologIA e GerencIA não responderam agora» (o porques dos indicadores)."""
+    return f"O {nomes[0]} não respondeu agora" if len(nomes) == 1 else f"{indicadores.juntar(nomes)} não responderam agora"
+
+
+def _cortou(v, atrasadas=False):
+    """1.170.1: o app diz que tem mais linhas do que mandou (um de antes manda só as 8 primeiras). As notas por lançar e as
+    novidades do InventarIA não contam: vão no outros. atrasadas: só se pode haver uma atrasada entre as que não vieram; elas
+    vêm na frente, então a última que veio é uma."""
+    ls = [l for l in v.get("linhas") or [] if isinstance(l, dict) and not (v.get("outros") and l.get("tipo") in ("nota", "novidade", "recall"))]
+    falta = (v.get("total") or 0) - (v.get("outros") or 0) - len(ls)
+    return falta > 0 and (not atrasadas or bool(ls) and ls[-1].get("tom") == "atrasado")
+
+
 def _do_app(app, apps, filtro=None, vazio="Tudo em dia", pelo_total=False):
     """1.68.0: o quadro pronto de um app: as linhas da ferramenta agora dele ({linhas: [{texto, detalhe?, tom?}], total});
     nada para agora, «Tudo em dia»; o app fora (não ligado no CorrerIA ou sem resposta), nenhuma linha. 1.72.0: filtro, só
@@ -905,6 +919,9 @@ def _do_app(app, apps, filtro=None, vazio="Tudo em dia", pelo_total=False):
         linhas[-1] = {"nome": f"E mais {falta + 1}", "valor": ""}
     elif falta > 0 and pelo_total and linhas:  # um recall na frente tirou o lugar da última
         linhas.append({"nome": f"E mais {falta}", "valor": ""})
+    # 1.170.1: «Nenhuma garantia vencendo» só com todas as linhas do app na mão (as atrasadas vêm na frente: sem nenhuma, não há)
+    if not linhas and filtro and _cortou(v, atrasadas=filtro({"tom": "atrasado"})):
+        vazio = f"São muitos itens: veja no {v.get('nome') or 'app'}"
     return linhas or [_nada(vazio)]
 
 
@@ -1124,8 +1141,10 @@ def _investimentos(texto):
     return linhas[:MAX_SENSORES] or [_nada("Nenhum investimento")]
 
 
-LISTA_RE = re.compile(r"^- (?:(\d+) × )?([^:]+):(.*)$")
-BARATO_RE = re.compile(r"mais barato no ([^,;]+), (R\$ [\d.,]+)")
+# 1.170.1: o nome vai até os dois-pontos de antes da lista ou do preço («Pilhas AA: em cartela: sem preço na última busca» era cortado
+# em «Pilhas AA»); o preço, até os centavos (com «, visto em 21/12» depois, saía «R$ 4,89,»)
+LISTA_RE = re.compile(r"^- (?:(\d+) × )?(?:(.+): (?=em |sem lista\b|mais barato no |sem preço)|([^:]+):)(.*)$")
+BARATO_RE = re.compile(r"mais barato no (.+?), (R\$ \d[\d.]*(?:,\d\d)?)")
 
 
 def _lista_compras(texto):
@@ -1139,8 +1158,8 @@ def _lista_compras(texto):
         m = LISTA_RE.match(linha.strip())
         if not m:
             continue
-        b = BARATO_RE.search(m.group(3))
-        out.append({"nome": (f"{m.group(1)} × " if m.group(1) else "") + m.group(2).strip(), "valor": f"{b.group(2)} · {b.group(1).strip()}" if b else "",  # 1.135.0: o preço primeiro
+        b = BARATO_RE.search(m.group(4))
+        out.append({"nome": (f"{m.group(1)} × " if m.group(1) else "") + (m.group(2) or m.group(3)).strip(), "valor": f"{b.group(2)} · {b.group(1).strip()}" if b else "",  # 1.135.0: o preço primeiro
                     "cartao": {"ic": "compras"}})
     falta = len(out) - MAX_SENSORES
     return out[:MAX_SENSORES - 1] + [{"nome": f"E mais {falta + 1}", "valor": ""}] if falta > 0 else out
@@ -1768,7 +1787,7 @@ CASA_Q = {"piorou": _piorou, "acaba": _acaba, "orcamento": _orcamento, "pendenci
 
 def _beneficios(texto):
     """Benefícios: a parte «Benefícios (nome | de onde | o que é | situação):» do gerencia_beneficios (em texto): o que sobra
-    de cada um e até quando; o vencido em vermelho."""
+    de cada um e até quando (1.170.1: 25/12/2027; o GerencIA manda 2027-12-25); o vencido em vermelho."""
     if not isinstance(texto, str) or not texto.strip():
         return []
     out, dentro = [], False
@@ -1783,7 +1802,8 @@ def _beneficios(texto):
         p = [x.strip() for x in t.split(" | ")]
         if dentro and len(p) >= 4 and p[0]:
             venc = "(vencido)" in p[3]
-            out.append({"nome": p[0], "valor": p[3].replace(" (vencido)", ""), **({"tom": "atrasado"} if venc else {}), "cartao": {"ic": "beneficio"}})
+            sobra = re.sub(r"\b(\d{4})-(\d\d)-(\d\d)\b", r"\3/\2/\1", p[3].replace(" (vencido)", ""))
+            out.append({"nome": p[0], "valor": sobra, **({"tom": "atrasado"} if venc else {}), "cartao": {"ic": "beneficio"}})
     return out[:MAX_SENSORES] or [_nada("Nenhum benefício")]
 
 
@@ -2089,18 +2109,20 @@ def _voo(texto, agora=None):
 
 # ---------- 1.146.0: Atenção agora (atrasados de todos os apps) e Amados e odiados (InventarIA) ----------
 def _atencao(apps):
-    """Só o que está atrasado agora em CronologIA, GerencIA, ResolvIA e InventarIA (tom == 'atrasado')."""
+    """Só o que está atrasado agora em CronologIA, GerencIA, ResolvIA e InventarIA (tom == 'atrasado'). 1.170.1: o que está ligado
+    e não respondeu (correria:mudos) fica dito: sem ele, «Tudo em dia agora» e o total enganavam."""
     if not isinstance(apps, dict):
         return []
     fontes = (("cronologia", "CronologIA"), ("gerencia", "GerencIA"), ("resolvia", "ResolvIA"), ("inventario", "InventarIA"))
-    ligados = [k for k, _ in fontes if isinstance(apps.get(k), dict)]
-    if not ligados:
+    mudos = [nome for k, nome in fontes if k in (apps.get("correria:mudos") or {})]
+    if not mudos and not any(isinstance(apps.get(k), dict) for k, _ in fontes):
         return []
-    achados = []
+    achados, mais = [], False
     for chave, nome_app in fontes:
         v = apps.get(chave)
         if not isinstance(v, dict):
             continue
+        mais = mais or _cortou(v, atrasadas=True)
         for l in v.get("linhas") or []:
             if not isinstance(l, dict) or not l.get("texto") or l.get("tom") != "atrasado":
                 continue
@@ -2112,13 +2134,16 @@ def _atencao(apps):
                 "tom": "atrasado",
                 **({"cartao": {"ic": l["tipo"]}} if l.get("tipo") in IC_TIPO else {}),
             })
+    aviso = [_nada(nao_respondeu(mudos))] if mudos else []
     if not achados:
-        return [_nada("Tudo em dia agora")]
+        return aviso or [_nada("Tudo em dia agora")]
     total = len(achados)
-    linhas = [{"nome": "Pedem atenção agora", "valor": f"{total} atrasado" + ("s" if total != 1 else ""), "destaque": True, "tom": "atrasado"}]
-    linhas += achados[:MAX_SENSORES - 1]
-    if total > MAX_SENSORES - 1:
-        linhas[-1] = {"nome": f"E mais {total - (MAX_SENSORES - 2)}", "valor": "", "tom": "atrasado"}
+    linhas = [{"nome": "Pedem atenção agora", "valor": ("pelo menos " if mais else "") + f"{total} atrasado" + ("s" if total != 1 else ""),
+               "destaque": True, "tom": "atrasado"}, *aviso]
+    vagas = MAX_SENSORES - len(linhas)
+    linhas += achados[:vagas]
+    if total > vagas:
+        linhas[-1] = {"nome": f"E mais {total - vagas + 1}", "valor": "", "tom": "atrasado"}
     return linhas
 
 
@@ -2386,7 +2411,7 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
     q = limpar(q)
     pags = {p["id"]: p for p in paginas(dict(q, ligado=True, listas=[dict(l, ligada=True) for l in q["listas"]]), estados, mapa, energia, previsao, apps)}
     auto = "os aparelhos da Energia do Home Assistant" if automatico(energia)[0] else "todos os sensores de potência"
-    tempo = tempo_txt
+    tempo, mudos = tempo_txt, (apps or {}).get("correria:mudos") or {}
     out = [f"Quadro (as listas dos Gráficos do CorrerIA e da Tela cheia). Na Tela cheia: {'ligado' if q['ligado'] else 'desligado'}; "
            "nove blocos (três colunas, cada uma com o de cima, o do meio e o de baixo); cada bloco troca de lista no seu tempo. "
            "Acontecendo agora, A seguir, Depois, Tarefas do dia, a Folha do MemorIA e o Placar são do CronologIA e só aparecem na Tela cheia "
@@ -2397,14 +2422,15 @@ def texto(q, estados, mapa=None, energia=None, previsao=None, apps=None, apps_li
             if l is None:
                 out.append("- nenhuma lista")
                 continue
-            p = pags.get(l["id"])
+            p, mudo = pags.get(l["id"]), mudos.get(MODELO.get(l.get("pronta"), ("",) * 4)[3])  # 1.170.1: o app do quadro não respondeu
             n = len(l["sensores"])
             pronta = " (quadro pronto)" if l.get("pronta") in MODELO else "" if not l.get("pronta") or l["pronta"] in SEM_SENSORES else \
                 f" (pronta, com {n} sensor{'es' if n != 1 else ''} escolhido{'s' if n != 1 else ''})" if n else f" (pronta, automática: {auto})"
             mostra = "o Placar do CronologIA" if l.get("pronta") == "placar" else \
                 "o CronologIA desenha, só na Tela cheia e só com algo acontecendo" if l.get("pronta") == "agora" else \
                 "o CronologIA desenha, só na Tela cheia" if l.get("pronta") in FIXOS else \
-                "; ".join(f"{x['nome']} {x['valor']}".rstrip() for x in p["linhas"]) if p else "nada para mostrar agora"
+                "; ".join(f"{x['nome']} {x['valor']}".rstrip() for x in p["linhas"]) if p else \
+                nao_respondeu([mudo]) if mudo else "nada para mostrar agora"
             out.append(f"- {l['nome']}{pronta}{'' if l['ligada'] else ' (desligada)'}: {mostra}")
     livres = modelos_texto(q, apps_ligados, desligados)
     return "\n".join(out + ([livres] if livres else []))

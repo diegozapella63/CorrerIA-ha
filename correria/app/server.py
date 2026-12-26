@@ -2345,7 +2345,8 @@ def executar(acoes, pessoa, cliente, chave=None, falhas=None):
             continue
         f = FERR.achar(str(a.get("ferramenta") or ""), lista)
         if not f:
-            linhas.append(f"- Não deu: {a.get('resumo') or a.get('ferramenta')} (o app não está mais ligado).")
+            mudo, resumo = FERR.mudo(str(a.get("ferramenta") or "")), a.get("resumo") or a.get("ferramenta")
+            linhas.append(f"- Não deu: {str(resumo).rstrip('. ')}. {mudo}" if mudo else f"- Não deu: {resumo} (o app não está mais ligado).")
             continue
         recusa = []
         if chave and chave.startswith("tela:"):
@@ -3277,7 +3278,7 @@ def registrar_mcp(quem, f, args, texto, erro):
     pedido = re.sub(r"\s+", " ", str((args or {}).get("pedido") or "")).strip()[:120] if f["app"]["app"] == casa.ID else ""
     so_ver = texto == mcp.SO_VER  # 1.166.0 (CO-R41): o que ela tentou, com o nome da ferramenta
     linha = ("Não fiz: espera o Sim na Conversa" if texto == mcp.SO_NA_CONVERSA else "Não fiz: está em Só ver" if so_ver
-             else texto.splitlines()[0] if texto else f["titulo"])
+             else (ia.sem_ids(texto.splitlines()[0]) if texto else "") or f["titulo"])  # 1.170.1: sem o id, como no «Feito!»
     registrar("erro" if erro else "mcp", quem.get("cliente") + (f" · {nome}" if nome else ""),
               (f"«{pedido}» · " if pedido else f"{f['titulo']} · " if so_ver else "") + linha, f["app"]["nome"], canal="mcp")
 
@@ -4304,21 +4305,19 @@ def resumo_do_mes(hoje, abre="O resumo que o CorrerIA manda ao Gemini Notebook t
             continue
         try:
             txt = APPS.usar(ap, nome, {}, None, "CorrerIA", timeout=30)
+            v = _ler_json(txt)
+            # 1.169.0: o indicadores diz como a casa está agora, com os meses à parte: o mês do resumo vem primeiro, com o nome dele.
+            # 1.170.1: em frases, com os nomes e as unidades da tela Gráficos (o em_texto)
+            num = indicadores.limpar(v, ap) if nome == "indicadores" and isinstance(v, dict) and ("itens" in v or "mensal" in v) else None
         except Exception as e:  # noqa: BLE001
             log(f"Resumo do mês: {ap['nome']} não respondeu ({e})")
             mudos.append(ap["nome"])
             continue
-        v = _ler_json(txt)
-        # 1.169.0: o indicadores diz como a casa está agora, com os meses à parte: o mês do resumo vem primeiro, com o nome dele
-        meses = [x for x in v.get("mensal") or [] if isinstance(x, dict)] if isinstance(v, dict) and isinstance(v.get("mensal"), list) else []
-        do_mes = next((x for x in meses if x.get("mes") == mes), None)
-        if do_mes:
-            antes = [x for x in meses if str(x.get("mes") or "") < mes]
-            corpo = f"### Em {notebook.MESES[m - 1]}\n\n{notebook.json_para_md({k: x for k, x in do_mes.items() if k != 'mes'})}\n\n### No dia {hoje:%d/%m/%Y}\n\n" \
-                + notebook.json_para_md({k: x for k, x in v.items() if k not in ("app", "em", "mensal")}) \
-                + (f"\n\n### Nos meses de antes\n\n{notebook.json_para_md(antes)}" if antes else "")
-        else:
+        if num:
+            corpo = indicadores.em_texto(num, mes, hoje)
+        else:  # o app de antes, sem o indicadores: o resumo ou o agora dele, como vier
             corpo = notebook.json_para_md(v) if isinstance(v, (dict, list)) else str(txt or "").strip()[:20000]
+            corpo = corpo and f"### No dia {hoje:%d/%m/%Y}\n\n{corpo}"
         if corpo:
             partes += ["", f"## {ap['nome']}", "", corpo]
     c = ler_config()
@@ -5355,14 +5354,17 @@ QUADRO_APPS_EXEMPLO = {
 }
 
 
-def _guardar_apps(lista):
+def _guardar_apps(lista, mudos):
     # 1.168.0: também o outros (sem ele, o «E mais» do Consumíveis e garantias contava as notas e as novidades) e o por_fazer
-    _apps_cache.update(t=time.time(), v={a["app"]: {k: a[k] for k in ("linhas", "total", "outros", "por_fazer") if k in a} for a in lista})
+    # 1.170.1: o nome, e os que não responderam (correria:mudos), para o Atenção agora não dizer que está tudo em dia sem eles
+    _apps_cache.update(t=time.time(), v={**{a["app"]: {k: a[k] for k in ("nome", "linhas", "total", "outros", "por_fazer") if k in a} for a in lista},
+                                         **({"correria:mudos": mudos} if mudos else {})})
 
 
 def _buscar_apps():
+    mudos = {}
     try:
-        _guardar_apps(agora_apps(None)[0])
+        _guardar_apps(agora_apps(None, mudos=mudos)[0], mudos)
     except Exception as e:  # noqa: BLE001
         log(f"Quadro: o agora dos apps não veio ({e})")
     finally:
@@ -5633,7 +5635,7 @@ def nfce_enviar(corpo, pessoa=None):
     c = corpo or {}
     f = FERR.achar("inventario_cadastrar_itens")
     if not f:
-        raise ValueError("Ligue o InventarIA nas integrações para enviar os itens do cupom.")
+        raise ValueError(FERR.mudo("inventario_cadastrar_itens") or "Ligue o InventarIA nas integrações para enviar os itens do cupom.")
     itens_in = c.get("itens")
     if not isinstance(itens_in, list) or not itens_in:
         raise ValueError("Escolha pelo menos um item para adicionar.")
@@ -5817,7 +5819,8 @@ def quadro_texto():
     if ok is not None:
         est = [x for x in est if x.get("entity_id") in ok or str(x.get("entity_id", "")).startswith("weather.")]
     q = ler_config()["quadro"]
-    dos_apps = any(l.get("pronta") in quadro.MODELO and quadro.MODELO[l["pronta"]][3] for l in q["listas"])
+    # 1.170.1: e o Atenção agora, que lê os apps e não é de um só (sozinho no Quadro, a IA lia «nada para mostrar agora»)
+    dos_apps = any(l.get("pronta") == "atencao" or l.get("pronta") in quadro.MODELO and quadro.MODELO[l["pronta"]][3] for l in q["listas"])
     return quadro.texto(q, est, mapa, quadro_energia(est), tempo_previsao(est), quadro_apps() if dos_apps else None,
                         {a["app"] for a in APPS.lista()}, {t for t in (*quadro.SO_COM, "por_fazer") if quadro_desligado(t)})
 
@@ -5827,7 +5830,10 @@ def quadro_texto():
 # os sensores e o Placar, este pela ferramenta placar da CronologIA) e, no alto, Hoje nos apps: a ferramenta de leitura
 # `agora` de cada app ({linhas: [{texto, detalhe?, tom?: atrasado|hoje}], total?}), sem a IA. Guardado 60 s (a casa toda).
 AGORA_SEG = 25  # 1.53.0: a tela pede a cada 30 s e sempre recebe o de agora (era 60: até um minuto e meio de atraso)
-AGORA_LINHAS = 8
+# 1.170.1: eram 8 linhas para tudo, e um quadro que mostra só um tipo (as Manutenções, as Garantias) dizia que não havia nenhuma
+# quando ela vinha depois da oitava. Guarda até 40; só o Hoje nos apps corta em 8
+AGORA_LINHAS = 40
+HOJE_LINHAS = 8
 _agora_cache = {"t": 0.0, "v": None}
 
 
@@ -5901,17 +5907,19 @@ def _ler_json(texto):
         return None
 
 
-def agora_apps(pessoa, placar=False, so=None):
+def agora_apps(pessoa, placar=False, so=None, mudos=None):
     """Hoje nos apps (os que têm a ferramenta agora) e o placar da CronologIA: (apps, placar). Os apps de uma vez, cada um
     com até 8 segundos. O placar vem no agora da CronologIA 1.126.0; numa de antes, pela ferramenta placar. so (1.83.0): só
-    esse app (a prévia do Placar pergunta só à CronologIA)."""
-    pedidos = []
+    esse app (a prévia do Placar pergunta só à CronologIA). mudos (1.170.1): o dicionário que recebe {app: nome} de quem não
+    respondeu; o app de antes, sem a ferramenta, não entra."""
+    pedidos, sem = [], {}
     for a in APPS.lista():
         if so and a["app"] != so:
             continue
         try:
             nomes = {f["nome"] for f in APPS.ferramentas(a)["ferramentas"]}
         except Exception:  # noqa: BLE001 (o app fora do ar fica de fora)
+            sem[a["app"]] = a["nome"]
             continue
         if "agora" in nomes:
             pedidos.append((a, "agora", {}))
@@ -5935,6 +5943,10 @@ def agora_apps(pessoa, placar=False, so=None):
         v = limpar_agora(res.get((a["app"], nome))) if nome == "agora" else None
         if v is not None:
             apps_.append({"app": a["app"], "nome": a["nome"], **v, **({"abrir": apps.painel_de(a)} if apps.painel_de(a) else {})})
+        elif nome == "agora":
+            sem[a["app"]] = a["nome"]
+    if mudos is not None:
+        mudos.update(sem)
     do_agora = res.get(("cronologia", "agora"))
     if quadro_desligado("placar"):  # 1.121.0: as Recompensas desligadas na CronologIA, sem placar
         return apps_, None
@@ -6002,7 +6014,7 @@ def quadro_saude(esperar=False):
 
 
 def agora_dados(pessoa, forcar=False):
-    """GET /api/agora: {paginas (as listas ligadas do Quadro, o Placar com os pontos), apps, em_dia}."""
+    """GET /api/agora: {paginas (as listas ligadas do Quadro, o Placar com os pontos), apps, em_dia, sem_resposta? (1.170.1)}."""
     agora = time.time()
     if not forcar and _agora_cache["v"] is not None and agora - _agora_cache["t"] < AGORA_SEG:
         return _agora_cache["v"]
@@ -6010,8 +6022,9 @@ def agora_dados(pessoa, forcar=False):
     q = c["quadro"]
     est, mapa = quadro_estados() if c["quadros_on"] else ([], {})
     pags = [p for p in _quadro_de(q, est, mapa, todas=True) if not p.get("fixo")] if c["quadros_on"] else []  # 1.60.0: os Quadros desligados, nenhum; 1.76.0: os da CronologIA só na Tela cheia
-    lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags))
-    _guardar_apps(lista_apps)  # 1.68.0: os quadros prontos dos apps aproveitam
+    mudos = {}
+    lista_apps, placar = agora_apps(pessoa, placar=any(p.get("placar") for p in pags), mudos=mudos)
+    _guardar_apps(lista_apps, mudos)  # 1.68.0: os quadros prontos dos apps aproveitam
     pags =[dict(p, placar=placar) if p.get("placar") else p for p in pags if not p.get("placar") or placar]
     cotas_lst = quadro_cotas(forcar=forcar)  # 1.147.0: cartão Cotas das integrações direto nos Gráficos (igual ao quadro)
     # 1.150.1 (o dono, com o print dos Gráficos sem o cartão: "as cotas não aparecem aqui"): com algum app ligado, o cartão
@@ -6020,7 +6033,9 @@ def agora_dados(pessoa, forcar=False):
                  "linhas": quadro._cotas(cotas_lst) if cotas_lst else [quadro._nada("Lendo as cotas dos apps…" if _cotas_cache["indo"] or _cotas_cache["v"] is None
                                                                                    else "Nenhum app mandou as cotas")],
                  "estilo": "proprio", "vis": "barras", "ic": "sensor"} if cotas_lst or lista_apps or APPS.lista() else None
-    v = {"paginas": pags, "apps": [a for a in lista_apps if a["linhas"]], "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],
+    v = {"paginas": pags, "apps": [dict(a, linhas=a["linhas"][:HOJE_LINHAS]) for a in lista_apps if a["linhas"]],
+         "em_dia": [a["nome"] for a in lista_apps if not a["linhas"]],
+         **({"sem_resposta": f"{quadro.nao_respondeu(sorted(mudos.values()))}."} if mudos else {}),
          **({"cotas": cotas_pag} if cotas_pag else {}),
          "em": datetime.now().astimezone().isoformat(timespec="seconds")}
     _agora_cache.update(t=agora, v=v)

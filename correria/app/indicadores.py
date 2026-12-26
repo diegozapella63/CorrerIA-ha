@@ -11,11 +11,13 @@ Cada app tem a ferramenta `indicadores` (só lê): {app, em, itens[{id, titulo, 
   O que piorou no mês, o Orçamento × realizado e O que acaba nos próximos 14 dias.
 Só números e os nomes das pessoas que já estão nos apps; nenhum texto livre além dos títulos e detalhes que o app manda."""
 import json
+import re
 import threading
 import time
 from datetime import date
 
 import apps as A
+import notebook
 
 FERRAMENTA = "indicadores"
 CACHE = 600            # 10 minutos
@@ -33,7 +35,8 @@ NEUTROS = {"fila", "em_andamento", "renda", "bens_valor_hoje", "bens_12_meses", 
            "feitas_30_dias", "pontos_30_dias", "criadas_semana", "folhas_novas"}
 # 1.127.0: e o gasto total do mês (o mensal do GerencIA 1.168.0)
 GASTOS = (("mercado", "Mercado"), ("farmacia", "Farmácia"), ("combustivel", "Combustível"), ("gasto_total", "Gasto total"))
-MOEDA = {"receita_total"} | {i for i, _ in GASTOS}  # 1.127.0: os do mensal em reais (sem o item do mesmo id, o O que piorou escreve R$)
+# 1.127.0: os do mensal em reais (sem o item do mesmo id, o O que piorou escreve R$). 1.170.1: e o pet shop do EconomIA
+MOEDA = {"receita_total", "petshop"} | {i for i, _ in GASTOS}
 TITULOS = {"feitas_30_dias": "Feitas em 30 dias", "pontos_30_dias": "Pontos em 30 dias", "fila": "Na fila", "em_andamento": "Em andamento",
            "parados": "Parados", "doses_no_horario": "Doses no horário", "doses_esquecidas": "Doses esquecidas",
            "doses_atrasadas": "Doses atrasadas", "feito_esperado": "Feito × esperado", "mercado": "Mercado", "farmacia": "Farmácia",
@@ -44,7 +47,10 @@ TITULOS = {"feitas_30_dias": "Feitas em 30 dias", "pontos_30_dias": "Pontos em 3
            "abertas": "Abertas", "atrasadas": "Atrasadas",  # 1.127.0: o pessoas do ResolvIA 2.162.0 (o de antes: pendentes e atrasados)
            "garantias_30_dias": "Garantias que acabam em 30 dias", "consumo_mes": "Consumíveis comprados no mês",  # 1.127.0: o InventarIA 1.182.0
            "contas_14_dias": "Contas nos próximos 14 dias", "assinaturas_mes": "Assinaturas no mês", "gasto_total": "Gasto total",
-           "receita_total": "Receita total"}  # 1.127.0: o GerencIA 1.168.0
+           "receita_total": "Receita total",  # 1.127.0: o GerencIA 1.168.0
+           # 1.170.1: os números de cada mês do OdisseIA, do MemorIA e do EconomIA (saíam «Concluidos», «Episodios», «Petshop»)
+           "entraram": "Entraram na lista", "concluidos": "Concluídos", "episodios": "Episódios vistos", "paginas": "Páginas lidas",
+           "folhas_novas": "Folhas novas", "petshop": "Pet shop"}
 # 1.127.0: o O que acaba lê também os de 7 dias (os compromissos da CronologIA, os lembretes do MemorIA) e os de 30 (as garantias
 # do InventarIA 1.182.0); nunca um número em que mais é melhor (o feitas_30_dias, se um app o mandar como item)
 ACABA_FIM = ("14_dias", "_7_dias", "_30_dias")
@@ -264,6 +270,65 @@ def _fmt(v, unidade=""):
         return f"{'−' if v < 0 else ''}R$ {s}"
     n = f"{v:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".").removesuffix(",0")
     return f"{n}%" if unidade == "%" else n
+
+
+# ---------------------------------------------------------------- o Resumo do mês (o documento do Google e o Gemini Notebook)
+
+def _escrito(v, unidade):
+    """O número num documento: como na tela, com os centavos quando tem."""
+    if unidade != "R$" or round(v, 2) == round(v):
+        return _fmt(v, unidade)
+    s = f"{abs(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{'−' if v < 0 else ''}R$ {s}"
+
+
+def _de_um_mes(x, itens):
+    """Os números de um mês do mensal: [«Mercado: R$ 1.020»]. O título é o do número de agora, que fala dos 30 dias, deste mês ou da
+    semana: num mês que passou, sem os 30 dias, com «no mês» e com «por semana» (a média das semanas dele)."""
+    un, out = {i["id"]: i["unidade"] for i in itens}, []
+    for k, v in x.items():
+        if _num(v) is None:
+            continue
+        t = re.sub(r"\s*\([^()]*\)$", "", titulo_de(k, itens))
+        t = re.sub(r"\bn?este mês\b", "no mês", re.sub(r" na semana$", " por semana", t))
+        unidade = un.get(k) or ("R$" if k in MOEDA else "%" if k.endswith("_pct") or k == "feito_esperado" else "")
+        out.append(f"{t}: {_escrito(v, unidade)}")
+    return out
+
+
+def _dia_br(iso):
+    return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}" if len(iso) == 10 else iso
+
+
+def em_texto(r, mes, hoje):
+    """1.170.1: os números de um app (a resposta já no limpar) em Markdown, para o Resumo do mês: os do mês do resumo, os de agora
+    («No dia 26/12/2026», sempre: o app que não tem aquele mês entra só com eles) e, numa linha por mês, os dos meses de antes. Antes
+    ia o JSON do app («feito_esperado: None», «sinal: ruim»). O Gemini Notebook tira a linha que fala de telefone ou de número de série:
+    o detalhe que fala («Telefone 30/12 R$ 120») vai numa linha só dele, e o número fica."""
+    partes = []
+    do_mes = next((x for x in r["mensal"] if x["mes"] == mes), None)
+    if do_mes and (ditos := _de_um_mes(do_mes, r["itens"])):
+        partes += [f"### Em {_mes_nome(mes)}", "\n".join(f"- {t}" for t in ditos)]
+    agora = []
+    for i in r["itens"]:
+        det = i["detalhe"]
+        if i["valor"] is not None:
+            agora.append(f"- {i['titulo']}: {_escrito(i['valor'], i['unidade'])}"
+                         + (f"\n  - {det}" if notebook.SENSIVEL_RE.search(det) else f" ({det})" if det else ""))
+        elif det:
+            agora.append(f"- {i['titulo']}: {det}")
+    saldos = r.get("saldo_previsto") or []  # o GerencIA: só os dias em que muda
+    muda = [d for n, d in enumerate(saldos) if not n or d["saldo"] != saldos[n - 1]["saldo"]]
+    if muda:
+        agora.append("- Saldo em caixa previsto: " + "; ".join(f"{_escrito(d['saldo'], 'R$')} em {_dia_br(d['dia'])}" for d in muda))
+    agora += [f"- {nome}: {texto_carga([{'titulo': titulo_de(k, r['itens']), 'valor': n} for k, n in nums.items()])}"
+              for nome, nums in (r.get("pessoas") or {}).items()]
+    if agora:
+        partes += [f"### No dia {hoje:%d/%m/%Y}", "\n".join(agora)]
+    antes = [(x["mes"], ditos) for x in r["mensal"] if x["mes"] < mes and (ditos := _de_um_mes(x, r["itens"]))]
+    if antes:
+        partes += ["### Nos meses de antes", "\n".join(f"- {_mes_nome(m).capitalize()} de {m[:4]} · {' · '.join(ditos)}" for m, ditos in antes)]
+    return "\n\n".join(partes)
 
 
 def saude(apps_):

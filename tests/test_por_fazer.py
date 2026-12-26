@@ -15,12 +15,12 @@ AGORA_F = [{"nome": "agora", "titulo": "Agora", "descricao": "O que precisa de a
 
 
 def agora(notas=0, novas=0, recall=False, cons=0):
-    """A resposta do agora do InventarIA, na ordem dele: os recalls, os consumíveis (até 8), as notas (até 4) e as novidades (até 4)."""
+    """A resposta do agora do InventarIA, na ordem dele: os recalls, os consumíveis (até 40), as notas (até 4) e as novidades (até 4)."""
     ler = [{"texto": n, "detalhe": "novidade: som novo", "tipo": "novidade"} for n in ("Televisão", "Aspirador", "Geladeira", "Notebook")][:novas]
     if recall:
         ler[0] = {"texto": "Televisão", "detalhe": "Recall da fonte", "tom": "atrasado", "tipo": "recall"}
     papel = [{"texto": n, "detalhe": "nota por lançar · 24/12/2026", "tipo": "nota"} for n in ("Mercado Sol", "Farmácia Lua", "Padaria Exemplo", "Posto Exemplo")][:notas]
-    linhas = ler[:1] * recall + [{"texto": f"Consumível {i}", "detalhe": "acaba amanhã", "tipo": "consumivel"} for i in range(min(8, cons))]
+    linhas = ler[:1] * recall + [{"texto": f"Consumível {i}", "detalhe": "acaba amanhã", "tipo": "consumivel"} for i in range(min(40, cons))]
     return {"linhas": linhas + papel + ler[recall:], "total": cons + notas + novas, **({"notas_por_lancar": notas} if notas else {}),
             **({"novidades_para_ler": novas} if novas else {})}
 
@@ -51,8 +51,8 @@ class TestPorFazer(unittest.TestCase):
         self.assertEqual((l["tom"], l["cartao"]["ic"], l["valor"]), ("atrasado", "recall", "2 · Televisão e Aspirador"))
 
     def test_os_nomes_vem_tambem_das_linhas_que_nao_cabem(self):
-        """Com 8 consumíveis acabando, as notas e as novidades passam das AGORA_LINHAS que o CorrerIA guarda."""
-        v = S.limpar_agora(agora(notas=2, novas=2, cons=9))
+        """Com 40 consumíveis acabando, as notas e as novidades passam das AGORA_LINHAS que o CorrerIA guarda (1.170.1: eram 8)."""
+        v = S.limpar_agora(agora(notas=2, novas=2, cons=41))
         self.assertEqual({l["tipo"] for l in v["linhas"]}, {"consumivel"})
         self.assertEqual([l["valor"] for l in Q.linhas_modelo("por_fazer", [], {}, {"inventario": v})],
                          ["2 · Mercado Sol e Farmácia Lua", "2 · Televisão e Aspirador"])

@@ -1094,8 +1094,10 @@
       ${a.total > a.linhas.length ? `<p class="ag-mais">e mais ${a.total - a.linhas.length}</p>` : ''}</div>`;
     // 1.79.0 (o dono: "hoje nos apps quebrar em duas colunas quando tela grande"): os apps na .ag-apps-cols (.duas com dois
     // ou mais), que o CSS põe em duas colunas no computador
+    // 1.170.1: o app que não respondeu sumia daqui sem uma palavra
+    const falta = A.sem_resposta ? `<p class="cg-${A.apps.length ? 'falta' : 'vazio'}">${ic('info', 'ic-s')}${esc(A.sem_resposta)}</p>` : '';
     return `<section class="card" id="ag-apps">${cab('layers', 'Hoje nos apps')}
-      <div class="ag-apps-cols${A.apps.length > 1 ? ' duas' : ''}">${A.apps.map(app).join('')}</div></section>`;
+      ${A.apps.length ? `<div class="ag-apps-cols${A.apps.length > 1 ? ' duas' : ''}">${A.apps.map(app).join('')}</div>` : ''}${falta}</section>`;
   }
   /* 1.137.0 (o dono: "nos gráficos do correria deixa o placar naquele modelo padrão bonitão"): o desenho do placar da
      CronologIA (o _renderPlacarNow): com duas pessoas, o duelo (a inicial na bolinha, a coroa em quem está na frente, os pontos
@@ -1431,7 +1433,7 @@
   }
   function cartoesGraficos(e, A) {
     const G = e.graficos || { ordem: [], ocultos: [] }, oc = new Set(G.ocultos), rows = [];
-    if (A.apps.length) rows.push({ id: 'hoje', ic: 'layers', nome: 'Hoje nos apps', off: oc.has('hoje'), html: () => cardHojeApps(A) });
+    if (A.apps.length || A.sem_resposta) rows.push({ id: 'hoje', ic: 'layers', nome: 'Hoje nos apps', off: oc.has('hoje'), html: () => cardHojeApps(A) });
     const pags = new Map(A.paginas.filter(p => !p.fixo).map(p => [p.id, p]));
     const pag = p => () => (p.placar ? cardPlacarAgora(p) : cardPagina(p));
     const listas = quadrosOn(e) ? e.quadro.listas.filter(l => !FIXOS_CR.includes(l.pronta)) : [];
@@ -3380,6 +3382,28 @@
     const h = matchMedia('(min-width: 1000px)').matches ? alturaDentro(q) : 0;
     box.style.height = h > 0 ? `${h}px` : '';
   }
+  /* 1.170.1 (achado com um app fechado): a janela do Adicionar ficava em «Abrindo…» para sempre, e a Tela cheia abria toda em
+     branco, sem texto nem botão, e continuava assim depois de o CronologIA voltar. Por um app fechado responde o Home Assistant, com
+     uma página de erro que chega no quadro como se fosse a dele; quem abriu de verdade diz «pronto». Sem o «pronto», pergunta-se */
+  async function responde(url) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
+    // só a resposta interessa: o resto da página (mais de 1 MB no EconomIA) não vem
+    try { return (await fetch(url, { cache: 'no-store', signal: c.signal })).ok; } catch (e) { return false; } finally { clearTimeout(t); c.abort(); }
+  }
+  // o app que não responde fecha a janela, com o aviso (e a volta ao menu); o que responde tem 30 s, depois de carregar, para abrir
+  function vigiarNovo(N, q) {
+    let carregou = 0;
+    q.addEventListener('load', () => { carregou = carregou || Date.now(); });
+    const olhar = async () => {
+      if (S.novo !== N || N.pronto) return;
+      const ok = await responde(N.src);
+      if (S.novo !== N || N.pronto) return;
+      if (ok && !(carregou && Date.now() - carregou > 30000)) { setTimeout(olhar, 5000); return; }
+      fecharNovo();
+      toast(`O ${N.nome} não respondeu agora. Espere um pouco e tente de novo.`);
+    };
+    setTimeout(olhar, 3000);
+  }
   function pintarNovo() {
     const N = S.novo;
     let el = document.getElementById('nv-janela');
@@ -3393,6 +3417,7 @@
         <p class="nv-abrindo">${ic(icApp(N.app))}Abrindo…</p><iframe src="${esc(N.src)}" title="${esc(N.rotulo)} no ${esc(N.nome)}"></iframe></div>`;
       document.body.appendChild(el);
       if (teclado()) el.querySelector('.nv-quadro').focus({ preventScroll: true });
+      vigiarNovo(N, el.querySelector('iframe'));
     }
     el.classList.toggle('pronto', !!N.pronto);
   }
@@ -3431,7 +3456,8 @@
       medirNovo();
       clearInterval(N.mede);
       N.mede = setInterval(medirNovo, 250);
-      if (teclado()) q.focus();
+      // 1.170.1: o foco que o app já pôs num campo dele fica: o focus() no quadro tirava, e o Esc não chegava à janela de lá
+      if (teclado() && document.activeElement !== q) q.focus();
     } else if (d.novo === 'salvo') {
       fecharNovo(true);
       toast(`Salvo no ${N.nome}`);
@@ -3638,6 +3664,7 @@
     else if (d.painel === 'sair') cheia(false);
     else if (d.painel === 'adicionar') adicionarDoPainel(d, q);  // 1.87.0
     else if (d.painel === 'pronto') {
+      q.dataset.pronto = '1'; semPainel(false);  // 1.170.1
       if (d.blocos >= 2) { QD.blocos2 = true; QD.blocos9 = d.blocos >= 9; QD.placar = d.placar !== false; QD.tem = d.tem && typeof d.tem === 'object' ? d.tem : {}; }
       contarAoPainel(); mandarQuadro();
       if (YT.botaoPainel !== (d.youtube === true)) { YT.botaoPainel = d.youtube === true; render(); }  // 1.120.0: a CronologIA desenha o botão do YouTube
@@ -4121,6 +4148,35 @@
       if (!on && doc.fullscreenElement && doc.exitFullscreen) doc.exitFullscreen().catch(() => {});
     } catch (err) { /* o navegador não deixa: o painel e a conversa, sem o monitor todo */ }
   }
+  // 1.170.1: o painel que não abriu (o vigiarPainel): a frase e o Sair no meio da tela
+  function semPainel(on) {
+    let el = $('#sem-painel');
+    if (!on || el) { if (!on && el) el.remove(); return; }
+    el = document.createElement('div');
+    el.id = 'sem-painel';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<p class="vazio">O CronologIA não respondeu agora. Tentando de novo…</p><button type="button" class="btn out" data-a="cheia">${ic('minimize', 'ic-s')}Sair da tela cheia</button>`;
+    document.body.appendChild(el);
+  }
+  // o painel com os botões no alto (o CronologIA 1.97.0 ou mais novo) diz «pronto» quando abre. O que carregou e não disse: fechado, a
+  // frase, e a pergunta a cada 5 s; de volta, o quadro abre de novo (cada vez com mais espera, se ele responde e não abre), sem pôr uma
+  // entrada no histórico (o Sair volta só uma). O que está carregando não recomeça
+  function vigiarPainel(q) {
+    let parou = false, voltas = 0, relogio = 0;
+    const daqui = ms => { clearTimeout(relogio); relogio = setTimeout(olhar, ms); };
+    const acabou = () => q !== $('#painel') || !!q.dataset.pronto;
+    const olhar = async () => {
+      if (acabou()) return;
+      const url = S.e.painel, ok = !!url && await responde(url);
+      if (acabou()) return;
+      semPainel(!ok);
+      if (!ok) { parou = true; voltas = 0; }
+      else if (parou) { parou = false; voltas++; q.contentWindow.location.replace(url); }
+      daqui(ok ? 15000 : 5000);
+    };
+    q.addEventListener('load', () => { parou = true; daqui(Math.min(60000, 1500 * 4 ** voltas)); });
+    daqui(10000);
+  }
   function cheia(on, voltou) {
     if (!!S.cheia === on || (on && !podeCheia(S.e))) return;
     S.cheia = on;
@@ -4147,7 +4203,8 @@
       quadro.src = S.e.painel;
       quadro.addEventListener('load', contarAoPainel);
       document.body.insertBefore(quadro, $('#app'));
-    } else if (!on && quadro) quadro.remove();
+      if (cabPainel()) vigiarPainel(quadro);
+    } else if (!on && quadro) { quadro.remove(); semPainel(false); }
     if (on) history.pushState({ ...(history.state || {}), cheia: 1 }, '');
     else if (!voltou && history.state && history.state.cheia) history.go(amplo && history.state.ytAmplo ? -2 : -1);
     monitorTodo(on);

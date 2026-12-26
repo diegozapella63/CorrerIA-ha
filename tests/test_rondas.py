@@ -1499,9 +1499,9 @@ class TestEtapas1125(unittest.TestCase):
             self.assertIn(e["grupo"], rondas.VAZIO, "cada grupo novo diz o que não achou")
         self.assertEqual(rondas.vazio("revisao", "diario", 0), "O diário está em dia.")
         self.assertEqual(rondas.vazio("revisao", "puladas", 2), "2 rotinas puladas demais no CronologIA.")
-        self.assertEqual({k: por_id[k].get("so_com") for k in ("remedio_atraso", "boleto", "atrasadas_sobem", "sem_marca", "repor_14", "novidades_jogos")},
+        self.assertEqual({k: por_id[k].get("so_com") for k in ("remedio_atraso", "boleto", "atrasadas_sobem", "novidades_jogos")},
                          {"remedio_atraso": "cronologia.remedios", "boleto": "cronologia.contas", "atrasadas_sobem": "resolvia.prazos",
-                          "sem_marca": "economia.online", "repor_14": "economia.repor", "novidades_jogos": "odisseia.jogos"})
+                          "novidades_jogos": "odisseia.jogos"})
         rv = rondas.PADRAO["revisao"]
         self.assertEqual((rv["nome"], rv["onde"], [e["id"] for e in rv["etapas"]][:3]), ("Revisão do mês", None, ["saude_casa", "piorou_casa", "caixa"]))
         self.assertEqual(rondas.precisa_todas(rondas.etapa_de("revisao", "puladas")), ("cronologia_editar_compromisso", "cronologia_rotinas_esquecidas"))
@@ -1522,8 +1522,10 @@ class TestEtapas1125(unittest.TestCase):
                 "odisseia": {"jogos": False}}
         d2 = self._disp(ids, [dict(a, recursos=desl.get(a["app"], {})) for a in lista])
         todas = [x for v in d2.values() for x in v]
-        for eid in ("remedio_atraso", "boleto", "atrasadas_sobem", "sem_marca", "repor_14", "novidades_jogos"):
+        for eid in ("remedio_atraso", "boleto", "atrasadas_sobem", "novidades_jogos"):
             self.assertNotIn(eid, todas, eid)
+        for eid in ("sem_marca", "repor_14"):  # 1.170.1: o EconomIA faz as duas com o Online e a Reposição desligados
+            self.assertIn(eid, todas, eid)
         self.assertIn("puladas", d2["revisao"], "as outras ficam")
         # sem a ferramenta, sem a etapa: sem as Rotinas esquecidas (uma CronologIA de antes), sem as puladas e as esquecidas
         d3 = self._disp(ids - {"cronologia_rotinas_esquecidas", "correria_indicadores_da_casa"}, lista)

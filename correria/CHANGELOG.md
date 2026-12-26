@@ -1,5 +1,25 @@
 # Mudanças
 
+## 1.170.1
+
+- **App que não responde**: o **Hoje nos apps** e o quadro **Atenção agora** dizem o nome dele. Antes, com um app parado, o quadro
+  podia dizer que estava tudo em dia.
+- **Tela cheia**: com o CronologIA parado, a tela ficava toda em branco. Agora ela diz que ele não respondeu e mostra o **Sair
+  da tela cheia**. Quando ele volta, o painel abre sozinho.
+- **Adicionar**: a janela de um app parado ficava em «Abrindo…» para sempre. Agora ela fecha e avisa. O **Esc** também fecha a
+  janela do CronologIA, do ResolvIA e do MemorIA.
+- **Quadros dos apps**: num dia cheio, o quadro de Manutenções ou o de Garantias dizia que não havia nenhuma. Agora eles leem
+  até 40 linhas de cada app, e não só as 8 primeiras.
+- **Lista de compras e Benefícios**: no quadro, o nome do produto aparece inteiro, o preço vem sem vírgula sobrando, e a data,
+  como 25/12/2027.
+- **Conversa, rondas e IAs conectadas**: o que o app continua a fazer com uma opção desligada não some mais. É o caso da
+  reposição do EconomIA, das faturas por e-mail do GerencIA e das férias do CronologIA.
+- **IAs conectadas**: quando a IA erra um campo do pedido, ela recebe de volta o que corrigir. Antes, o pedido falhava ou era
+  feito sem aquela parte, sem aviso.
+- **Últimas mudanças**: cada linha vem sem o código do compromisso ou da conta no fim.
+- **Resumo do mês**: no documento do Google e no Gemini Notebook, cada número vem com o nome e a unidade, como nos Gráficos.
+- **Número de série**: «Série ABC12345» também fica de fora das planilhas, dos documentos e do Gemini Notebook.
+
 ## 1.170.0
 
 - **E-mails do governo**: os avisos do governo que chegam no seu Gmail viram mensagem na Conversa e no celular. Cada

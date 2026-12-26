@@ -3,6 +3,8 @@ respostas JSON, sem sessão) com JSON-RPC 2.0. Aqui só o protocolo: initialize,
 ferramentas de todos os apps (ferramentas.Ferramentas). O login (OAuth) fica no oauth.py e o HTTP no server.py."""
 import json
 
+import ferramentas as F
+
 VERSOES = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 # 1.158.0: o que espera o Sim da pessoa (Servidor.espera_sim) não é feito por aqui: numa IA de fora não há onde tocar no Sim
 SO_NA_CONVERSA = "Não fiz: abrir, destrancar e mexer no alarme esperam o Sim da pessoa. Peça na Conversa do CorrerIA."
@@ -12,6 +14,9 @@ _ONDE_TROCA = "pedir na Conversa do CorrerIA ou trocar esta conexão para Ver e 
 SO_VER = "Não fiz: esta conexão é de Só ver, ela lê e não muda nada. Diga para a pessoa " + _ONDE_TROCA
 SO_VER_INSTRUCOES = ("Esta conexão é de Só ver: você lê os apps e a casa, mas não grava, não apaga e não mexe em nada. Se a pessoa pedir uma "
                      "mudança, diga para ela " + _ONDE_TROCA)
+# 1.170.1: depois do que foi ignorado calado (a opção ou o campo que não existe), o que a IA faz com a resposta
+LIDO_ASSIM = "Se a resposta não levou isso em conta, chame de novo com o que vale."
+FEITO_ASSIM = "Já foi feito assim: se ficou errado, corrija o que foi feito, sem fazer outro."
 
 
 class Erro(Exception):
@@ -99,18 +104,26 @@ class Servidor:
                 raise Erro(-32602, "arguments deve ser um objeto.")
             f = self.ferr.achar(str(nome or ""))
             if not f:
+                mudo = self.ferr.mudo(str(nome or ""))  # 1.170.1: a ferramenta existe, o app dela é que não respondeu
+                if mudo:
+                    return {"content": [{"type": "text", "text": mudo}], "isError": True}
                 raise Erro(-32602, f"Ferramenta desconhecida: {nome}.")
             recusada = so_ver and muda(f)
             anotar = f["grava"] or recusada
+            args, ruins, avisos = (args or {}, [], []) if recusada else F.conferir(f, args or {}, muda(f))
             if recusada:
                 texto, erro = SO_VER, True
-            elif self.espera_sim and self.espera_sim(f, args or {}):
+            elif ruins:  # 1.170.1: nem chegou ao app: volta só para a IA, sem ir para as Últimas mudanças
+                texto, erro, anotar = f"Não fiz: {'; '.join(ruins[:8])}.", True, False
+            elif self.espera_sim and self.espera_sim(f, args):
                 # 1.168.0: com o Aprovar no celular, o Sim ou o Não de quem aprova; quem foi perguntado ele mesmo anota
-                texto, erro, anotar = (self.aprovacoes and self.aprovacoes.pedir(quem, (args or {}).get("pedido"))) or (SO_NA_CONVERSA, True, True)
+                texto, erro, anotar = (self.aprovacoes and self.aprovacoes.pedir(quem, args.get("pedido"))) or (SO_NA_CONVERSA, True, True)
             else:
-                texto, erro = self.ferr.usar(f, args or {}, quem.get("pessoa"), quem.get("cliente") or "MCP")
+                texto, erro = self.ferr.usar(f, args, quem.get("pessoa"), quem.get("cliente") or "MCP")
             if anotar and self.ao_gravar:
-                self.ao_gravar(quem, f, args or {}, texto, erro)
+                self.ao_gravar(quem, f, args, texto, erro)
+            if avisos and not erro:
+                texto = f"Atenção: {'; '.join(avisos[:8])}. {FEITO_ASSIM if muda(f) else LIDO_ASSIM}\n\n{texto}"
             return {"content": [{"type": "text", "text": texto}], "isError": bool(erro)}
         if metodo in ("resources/list", "resources/templates/list"):
             return {"resources" if metodo == "resources/list" else "resourceTemplates": []}

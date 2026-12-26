@@ -16,17 +16,18 @@ PERGUNTAR = "__perguntar"
 # ainda mandar, a ferramenta cujo recurso o app diz false (o recursos do correria.json) sai daqui também. O app pode dizer
 # o recurso na ferramenta (so_com); senão, vale esta tabela (o recurso -> os nomes). O «ia» (Usar IA do app) tira o
 # ler_arquivo e o <app>_perguntar, que usam a IA do app.
+# 1.170.1: só o que o próprio app tira com o recurso desligado. O que ele continua a oferecer e a fazer (a Reposição e o Buscar agora do
+# EconomIA, as faturas do GerencIA, as Férias e a ferramenta que liga o Placar no CronologIA) nunca sai daqui.
 _SO_COM = {
-    "cronologia": {"recompensas": "placar dar_pontos demeritos definir_premio premio_entregue recompensas", "feriados": "feriados ferias",
+    "cronologia": {"recompensas": "placar dar_pontos demeritos definir_premio premio_entregue", "feriados": "feriados",
                    "resolvia": "levar_para_resolvia trazer_tarefas"},
-    "resolvia": {"pontos": "pontos", "responsaveis": "por_pessoa"},
+    "resolvia": {"pontos": "pontos"},
     "memoria": {"categorias": "nova_categoria editar_categoria", "notebook": "mandar_ao_notebook"},  # 1.123.0: o recurso dela é o notebook
     "gerencia": {"horas": "horas lancar_horas apagar_horas",
                  "beneficios": "beneficios beneficios_sozinho novo_beneficio editar_beneficio usar_beneficio identificar_beneficios "
                                "procurar_beneficios novo_programa_milhas atualizar_milhas metas nova_meta editar_meta",
-                 "oportunidades": "oportunidades", "email": "faturas_do_email lancar_fatura_do_email ignorar_fatura_do_email regra_remetente",
-                 "dicas": "dicas dispensar_dica"},
-    "economia": {"online": "buscar_agora", "postos": "combustivel", "repor": "repor repor_dias reposicao reposto tirar_da_reposicao"},
+                 "oportunidades": "oportunidades", "email": "regra_remetente", "dicas": "dicas dispensar_dica"},
+    "economia": {"postos": "combustivel"},
     # 1.121.1: os nomes do SO_COM do próprio InventarIA (1.179.5); o valor_hoje (a depreciação do GerencIA) não tira ferramenta
     "inventario": {"consumiveis": "avaliar pareceres avaliar_varios amados_e_odiados comprei substituir_consumivel substituir_por_foto "
                                   "arquivar_consumivel gosto_consumivel odiar_marca",
@@ -200,6 +201,11 @@ class Ferramentas:
     def achar(self, fid, lista=None):
         return next((f for f in (lista if lista is not None else self.todas()) if f["id"] == fid), None)
 
+    def mudo(self, fid):
+        """1.170.1: por que o achar não achou: o que o app da ferramenta respondeu na última leitura («O OdisseIA não respondeu agora.»).
+        "" quando ele está no ar (a ferramenta não existe) ou não está ligado."""
+        return next((e for a in self.apps.lista() if fid.startswith(a["app"] + "_") for e in [self.erros.get(a["app"])] if e), "")
+
     def usar(self, f, argumentos, pessoa, cliente, anexo=None, recusa=None):
         """Chama a ferramenta; devolve (texto, erro). erro: o app recusou (argumento inválido) ou não respondeu.
         anexo (1.17.0): a foto que a pessoa mandou há pouco; só vai para a ferramenta que recebe aquele tipo. 1.99.0: também
@@ -259,3 +265,75 @@ def resumo_args(args):
             continue
         partes.append(f"{k}: {v}" if not isinstance(v, bool) else (k if v else f"sem {k}"))
     return re.sub(r"\s+", " ", ", ".join(partes))[:200]
+
+
+# 1.170.1: o que cada tipo da entrada pede, nas palavras que voltam para a IA
+QUER = {"string": "um texto", "integer": "um número inteiro", "number": "um número", "boolean": "true ou false", "array": "uma lista", "object": "um objeto"}
+SIM_NAO = {"true": True, "sim": True, "yes": True, "1": True, "false": False, "nao": False, "no": False, "0": False}
+NUM_RE = re.compile(r"[+-]?\d+(?:[.,]\d\d?)?")  # 3, 12,50 e 12.5; o 1.234 tem duas leituras: esse, quem lê é o app
+
+
+def conferir(f, args, muda):
+    """1.170.1: os argumentos de uma IA de fora (o MCP) contra a entrada que a ferramenta declara: (os argumentos, o que não serve, o que avisar).
+    O que só tem um jeito de ler vira o tipo certo: o "false" e o "12,50" em texto (cada app fazia uma coisa: recusar, ler ou ignorar calado) e
+    a lista de textos num campo de texto (ia para o nome como «['x']»). O que não serve volta com o que mandar: um objeto no lugar de um texto
+    dava erro 500. A opção que não existe só avisa, porque há app que aceita mais do que declara («mês» em dias, semanas e meses). O que falta,
+    a faixa de um número e o campo que não existe, cada app recusa sozinho; nas daqui (a casa e o CorrerIA), o campo que não existe é recusado
+    nas que mudam (muda) e avisado nas que leem, e o null é o mesmo que não mandar."""
+    daqui = f["app"]["app"] in (PROPRIO["app"], C.ID, Y.APP["app"])
+    ruins, avisos = [], []
+
+    def dobra(v):
+        return re.sub(r"[\s-]+", "_", C.dobrar(str(v)).strip())
+
+    def objeto(entrada, v, onde=""):
+        campos, certo = entrada.get("properties"), {}
+        if not isinstance(campos, dict):
+            return v
+        for k, x in v.items():
+            p = campos.get(k)
+            if daqui and (x is None or x == "" and p and p.get("type") != "string"):
+                continue
+            if daqui and not p:
+                (ruins if muda else avisos).append(f"{onde}{k} não existe nesta ferramenta (os campos: {', '.join(campos) or 'nenhum'})")
+            certo[k] = valor(p, x, f"{onde}{k}") if isinstance(p, dict) else x
+        return certo
+
+    def valor(p, v, nome):
+        tipo = p.get("type") if isinstance(p.get("type"), str) else ""
+        if v in (None, "") or tipo not in QUER:
+            return v
+        serve = True
+        if tipo == "boolean" and not isinstance(v, bool):
+            v = SIM_NAO.get(dobra(v))
+            serve = v is not None
+        elif tipo in ("integer", "number"):
+            if isinstance(v, str) and NUM_RE.fullmatch(v.strip()):
+                v = float(v.strip().replace(",", "."))
+            if isinstance(v, float) and v.is_integer():
+                v = int(v)
+            serve = not isinstance(v, (bool, dict, list)) and (not isinstance(v, str) or tipo == "number" and bool(re.search(r"\d", v)))
+        elif tipo == "string":
+            if isinstance(v, list) and not any(isinstance(x, (dict, list)) for x in v):
+                v = ", ".join(str(x) for x in v if x is not None)
+            serve = not isinstance(v, (dict, list))
+        elif tipo == "array":
+            itens = p.get("items") if isinstance(p.get("items"), dict) else {}
+            serve = isinstance(v, (list, str)) or not isinstance(v, dict) and itens.get("type") != "object"
+            if isinstance(v, list):
+                v = [valor(itens, x, f"{nome}[{n}]") for n, x in enumerate(v, 1)]
+        elif tipo == "object":
+            serve = isinstance(v, (dict, str))
+            if isinstance(v, dict):
+                v = objeto(p, v, nome + ".")
+        if not serve:
+            ruins.append(f"{nome} tem de ser {QUER[tipo]}")
+        elif isinstance(p.get("enum"), list) and v not in p["enum"]:
+            igual = next((o for o in p["enum"] if dobra(o) == dobra(v)), None)
+            if igual is not None:
+                v = igual
+            elif not daqui:  # as daqui recusam sozinhas
+                avisos.append(f"{nome} não tem a opção «{v}» (tem: {', '.join(map(str, p['enum']))})")
+        return v
+
+    return objeto(f["entrada"], args), ruins, avisos

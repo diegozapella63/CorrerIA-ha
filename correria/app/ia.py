@@ -275,8 +275,11 @@ def sem_ids(t):
 # 1.101.0 (o dono, com o «Feito!» do InventarIA que terminava em «, id» e o código do item): também o «id» sem os dois pontos, com o valor que tem
 # número, ponto, traço ou dois pontos (nunca uma palavra, como «id do item»); entre parênteses some com eles, depois de uma
 # vírgula some com ela
-_ID_TXT = r"\bids?(?:\s*[:=]\s*|\s+)(?=[\w.:@/-]*[\d_.:-])[\w.:@/-]+(?:,\s*(?=[\w.:@/-]*[\d_.:-])[\w.:@/-]+)*"
-SEM_ID_RE = re.compile(rf"\s*\(\s*{_ID_TXT}\s*\)|\s*[,;]\s*{_ID_TXT}|\s*{_ID_TXT}")
+# 1.170.1: também o do CronologIA, com barras em pé (calendar.casa|uid|2027-01-15T15:00:00-03:00: sobrava «|uid|…» no «Feito!»), o «id da
+# conta: k-1» e o «O deste mês: id v:…» do GerencIA e, no fim da frase, o do InventarIA, que é uma palavra só («… id escritorio»)
+_ID_TXT = (r"\bids?(?:(?: d[aeo] \w+)?\s*[:=]\s*|\s+)(?=[\w.:@/|+-]*[\d_.:-])[\w.:@/|+-]+"
+           r"(?:,\s*(?=[\w.:@/|+-]*[\d_.:-])[\w.:@/|+-]+)*")
+SEM_ID_RE = re.compile(rf"\s*\(\s*{_ID_TXT}\s*\)|\s*[,;]\s*{_ID_TXT}|(?:\s*\bO deste mês:)?\s*{_ID_TXT}|(?<=[.…)])\s+id [\w-]+\.?$")
 
 
 # 1.75.0: o texto da IA junto do pedido do sim que conta como feito o que ainda espera o sim («Tarefa criada na lista…»)

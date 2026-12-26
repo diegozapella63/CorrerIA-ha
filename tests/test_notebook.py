@@ -185,9 +185,9 @@ class TestMandar(Base):
     def test_so_o_numero_sai_do_texto(self):
         """1.169.0: o telefone sem o DDD entre parênteses e a metade de um emoji, que o corte de um app deixa no fim de um título."""
         self.conectar()
-        self.assertEqual(self.nb.mandar("Ana 98888-7777", "- Dentista 11 98888-7777.\n- Encanador 3333-4444, às 9 h\n- Festa da Ana \ud83c")["estado"], "enviado")
+        self.assertEqual(self.nb.mandar("Ana 98888-7777", "- Dentista 11 98888-7777.\n- Encanador 3333-4444, às 9 h\n- Geladeira, série ABC12345\n- Festa da Ana \ud83c")["estado"], "enviado")
         f = self.g.fontes["s1"]
-        self.assertEqual((f["nome"], f["conteudo"]), ("Ana •••", "- Dentista •••.\n- Encanador •••, às 9 h\n- Festa da Ana"))
+        self.assertEqual((f["nome"], f["conteudo"]), ("Ana •••", "- Dentista •••.\n- Encanador •••, às 9 h\n- Geladeira, série •••\n- Festa da Ana"))
 
     def test_mandar_arquivo_pelo_upload(self):
         self.conectar()
@@ -485,7 +485,9 @@ class TestNoServidor(RBase):
 
     def test_o_resumo_do_mes(self):
         self.ligar("gerencia", "GerencIA", [ferr("indicadores"), ferr("agora")],
-                   {"indicadores": {"renda_comprometida": {"valor": 41, "sinal": "ruim"}, "contato": "Telefone: (11) 98888-7777"}, "agora": {"linhas": []}})
+                   {"indicadores": {"itens": [{"id": "renda_comprometida_pct", "titulo": "Renda comprometida", "valor": 41, "unidade": "%", "sinal": "ruim",
+                                               "detalhe": "Telefone: (11) 98888-7777"}], "mensal": [{"mes": "2026-12", "parcial": True, "mercado": 5}]},
+                    "agora": {"linhas": []}})
         self.ligar("odisseia", "OdisseIA", [ferr("agora")], {"agora": {"linhas": [{"nome": "Série de Exemplo", "valor": "ep. 3"}, {"nome": "Festa da Ana \ud83c", "valor": "11 98888-7777."}]}})
         self.ligar("memoria", "MemorIA", [ferr("buscar")], {"buscar": "nada"})
         S.APPS.lista(forcar=True)
@@ -503,8 +505,8 @@ class TestNoServidor(RBase):
         self.assertEqual(f["nome"], "Casa — novembro de 2026")
         md = f["conteudo"]
         self.assertIn("## GerencIA", md)
-        self.assertIn("valor: 41", md)
-        self.assertIn("## OdisseIA", md)
+        self.assertIn("## GerencIA\n\n### No dia 01/12/2026\n\n- Renda comprometida: 41%\n\n", md, "1.170.1: em frase, com o dia; o detalhe com o telefone sai sozinho")
+        self.assertIn("## OdisseIA\n\n### No dia 01/12/2026\n\n- linhas:", md, "o app de antes, sem o indicadores: o agora dele")
         self.assertNotIn("## MemorIA", md, "sem indicadores, resumo nem agora")
         self.assertNotIn("98888", md, "nunca o telefone")
         self.assertIn(f"Rondas feitas: {rondas.RONDAS[rid]['nome']} (1)", md)

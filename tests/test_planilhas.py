@@ -547,6 +547,15 @@ class TestOQueNaoSai(unittest.TestCase):
                      "550e8400-e29b-4821-7733-446655440000", "Medidas 190 x 90 x 2000", "Valor 98.888,77", "Nota 000.123.456"):
             self.assertEqual(L.sem_numeros(fica), fica)
 
+    def test_a_serie_sem_o_n_de(self):
+        """1.170.1: «Série ABC12345», sem o «nº de», ia inteiro para as planilhas e para o Gemini Notebook. A série da TV e a da escola ficam."""
+        for antes, depois in (("Geladeira, Série ABC12345", "Geladeira, Série •••"), ("série: RZ8N70ABCDE", "série: •••"), ("Série nº 5CD1234ABC.", "Série nº •••."),
+                              ("serie no 12345678", "serie no •••"), ("TV, série (12-3456-78), na sala", "TV, série (•••), na sala"), ("Série 2021-33445", "Série •••")):
+            self.assertEqual(L.sem_numeros(antes), depois)
+        for fica in ("Ver a série 1883", "Série 90210", "Série 9-1-1", "série S01E02-E03", "série 1x01-1x08", "série 20h30-22h00", "Estreia da série 25/12/2026", "série 2026-12-25",
+                     "1ª série 2024-2025", "série 1000 Quilos", "uma série de 12 aulas", "Impressora série L3250", "TV da série CU7000", "as séries 12345678"):
+            self.assertEqual(L.sem_numeros(fica), fica)
+
     def test_os_valores(self):
         self.assertEqual([L._num(x) for x in (None, "", True, "2 pares", "3", "3,5", 4, float("nan"))], [None, None, None, None, 3, 3.5, 4, None])
         self.assertEqual([L._dia(x) for x in ("2026-02-30", "x", None, "05/01/2027", "2026-12-25 10:00")], [None, None, None, date(2027, 1, 5), date(2026, 12, 25)])

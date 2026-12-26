@@ -2012,7 +2012,12 @@ class TestMcpHttp(Base):
         st, r = self.mcp(tok, "tools/call", {"name": "gerencia_lancar", "arguments": {"descricao": "Feira", "valor": 12}})
         self.assertEqual(r["result"]["isError"], False)
         self.assertEqual((self.app.feitos[-1]["pessoa"]["nome"], self.app.feitos[-1]["cliente"]), ("Ana", "Claude"))
-        self.assertEqual(self.registro()[-1], ("mcp", "Claude · Ana", "Lançado: Feira · R$ 12. id: l1"))
+        self.assertEqual(self.registro()[-1], ("mcp", "Claude · Ana", "Lançado: Feira · R$ 12."), "1.170.1: nas Últimas mudanças, sem o id")
+        self.assertIn("id: l1", r["result"]["content"][0]["text"], "a IA recebe o id")
+        for do_app, linha in (("Criado: Dentista · 15/01/2027 (sexta) 15:00–16:00 · Casa. id: calendar.casa|u91|2027-01-15T15:00:00-03:00", "Criado: Dentista · 15/01/2027 (sexta) 15:00–16:00 · Casa."),
+                              ("id: l9", "Lançar gasto"), ("", "Lançar gasto")):
+            S.registrar_mcp({"cliente": "Claude"}, S.FERR.achar("gerencia_lancar"), {}, do_app, False)
+            self.assertEqual(self.registro()[-1], ("mcp", "Claude", linha))
         self.assertEqual(pedir(self.url + "/mcp")[0], 405)
         self.assertEqual(pedir(self.url + "/mcp", "DELETE")[0], 405)
         conid = est["mcp"]["conexoes"][0]["id"]

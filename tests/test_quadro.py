@@ -272,6 +272,55 @@ class TestQuadrosProntos(unittest.TestCase):
         self.assertEqual((len(compras), compras[-1]["nome"]), (8, "E mais 4"))
         self.assertEqual(Q.linhas_modelo("agenda", [], {}, apps), [], "o app fora: sem o quadro")
 
+    def test_o_que_vem_depois_da_oitava_linha(self):
+        """1.170.1 (com os 8 apps ligados entre si): o CorrerIA guardava só as 8 primeiras linhas de cada app, e com 8 rotinas na frente
+        as Manutenções diziam «Nenhuma manutenção para agora» com uma vencida logo abaixo."""
+        linhas = [{"texto": f"Rotina {i}", "detalhe": "atrasada", "tom": "atrasado", "tipo": "rotina"} for i in range(11)]
+        linhas.append({"texto": "Limpar o ar-condicionado", "detalhe": "vencida há 4 dias", "tom": "atrasado", "tipo": "manutencao"})
+        apps = {"cronologia": S.limpar_agora({"linhas": linhas, "total": 12})}
+        self.assertEqual([(l["nome"], l["valor"]) for l in Q.linhas_modelo("manutencoes", [], {}, apps)], [("Limpar o ar-condicionado", "vencida há 4 dias")])
+        atencao = Q._atencao(apps)
+        self.assertEqual((atencao[0]["valor"], len(atencao), atencao[-1]["nome"]), ("12 atrasados", 8, "E mais 6"))
+        self.assertEqual(Q.linhas_modelo("atrasadas", [], {}, {"resolvia": apps["cronologia"]})[-1]["nome"], "E mais 5", "8 de 12, e o quadro diz quantas faltam")
+        self.assertEqual(len(S.limpar_agora({"linhas": linhas * 5, "total": 60})["linhas"]), 40)
+
+    def test_um_app_de_antes_so_manda_8_linhas(self):
+        """1.170.1: sem todas as linhas na mão, o quadro não diz que não há nenhuma nem que o total é aquele."""
+        def antes(app, tom, total, tipo="rotina", **mais):
+            v = {"linhas": [{"texto": f"Item {i}", "tom": tom, "tipo": tipo} for i in range(8)] + mais.pop("depois", []), "total": total, **mais}
+            return {app: dict(S.limpar_agora(v), nome={"cronologia": "CronologIA", "resolvia": "ResolvIA", "inventario": "InventarIA"}[app])}
+        self.assertEqual(Q.linhas_modelo("manutencoes", [], {}, antes("cronologia", "hoje", 25)), [Q._nada("São muitos itens: veja no CronologIA")])
+        self.assertEqual(Q.linhas_modelo("manutencoes", [], {}, antes("cronologia", "hoje", 8)), [Q._nada("Nenhuma manutenção para agora")], "vieram todas")
+        # as atrasadas vêm na frente: sem nenhuma entre as 8, não há nenhuma
+        self.assertEqual(Q.linhas_modelo("atrasadas", [], {}, antes("resolvia", "hoje", 13)), [Q._nada("Nenhuma atrasada")])
+        self.assertEqual(Q._atencao(antes("cronologia", "hoje", 25)), [Q._nada("Tudo em dia agora")])
+        self.assertEqual(Q._atencao(antes("cronologia", "atrasado", 25))[0]["valor"], "pelo menos 8 atrasados")
+        self.assertEqual(Q._atencao(antes("cronologia", "atrasado", 8))[0]["valor"], "8 atrasados")
+        # as notas por lançar e as novidades do InventarIA não são garantias que faltaram
+        nota = [{"texto": "Mercado Exemplo", "tipo": "nota"}]
+        so_notas = antes("inventario", "", 28, "consumivel", depois=nota, notas_por_lancar=20)
+        self.assertEqual(Q.linhas_modelo("garantias", [], {}, so_notas), [Q._nada("Nenhuma garantia vencendo")])
+        self.assertEqual(Q.linhas_modelo("garantias", [], {}, antes("inventario", "", 30, "consumivel", depois=nota, notas_por_lancar=20)),
+                         [Q._nada("São muitos itens: veja no InventarIA")])
+        self.assertEqual(Q._atencao(antes("inventario", "atrasado", 30, "consumivel", depois=nota, notas_por_lancar=20))[0]["valor"], "pelo menos 8 atrasados")
+
+    def test_o_app_que_nao_respondeu_no_atencao_agora(self):
+        """1.170.1: com o GerencIA fechado, o Atenção agora dizia «Tudo em dia agora» ou um total sem ele."""
+        em_dia, mudo = {"resolvia": {"linhas": [], "total": 0}}, {"correria:mudos": {"gerencia": "GerencIA", "economia": "EconomIA"}}
+        self.assertEqual(Q._atencao({**em_dia, **mudo}), [Q._nada("O GerencIA não respondeu agora")], "o EconomIA não entra no Atenção agora")
+        self.assertEqual(Q._atencao({**em_dia, "correria:mudos": {"economia": "EconomIA"}}), [Q._nada("Tudo em dia agora")])
+        self.assertEqual(Q._atencao({"correria:mudos": {"gerencia": "GerencIA", "cronologia": "CronologIA"}}),
+                         [Q._nada("CronologIA e GerencIA não responderam agora")], "nenhum respondeu: o quadro não some calado")
+        muitas = {"resolvia": {"linhas": [{"texto": f"Tarefa {i}", "tom": "atrasado"} for i in range(9)], "total": 9}}
+        linhas = Q._atencao({**muitas, **mudo})
+        self.assertEqual([l["nome"] for l in linhas], ["Pedem atenção agora", "O GerencIA não respondeu agora", *(f"Tarefa {i}" for i in range(5)), "E mais 4"])
+        q = Q.limpar({"ligado": True, "listas": [{"id": t, "pronta": t, "ligada": True} for t in ("atencao", "contas", "tarefas", "agenda")]})
+        texto = Q.texto(q, [], {}, apps={**em_dia, **mudo})
+        self.assertIn("- Atenção agora (quadro pronto): O GerencIA não respondeu agora\n", texto)
+        self.assertIn("- Contas (quadro pronto): O GerencIA não respondeu agora\n", texto, "a IA lia «nada para mostrar agora»")
+        self.assertIn("- Tarefas (quadro pronto): Tudo em dia\n", texto)
+        self.assertIn("- Agenda de hoje (quadro pronto): nada para mostrar agora\n", texto, "o CronologIA não está ligado")
+
     def test_consumiveis_e_garantias_so_com_os_dois(self):
         """1.159.1: o agora do InventarIA 1.215.0 traz também os recalls, as notas por lançar e as novidades para ler: o quadro
         Consumíveis e garantias mostra e conta só o que o nome dele diz, e cada linha tem o ícone do tipo."""
@@ -1063,6 +1112,33 @@ class TestAgora152(Base):
         S.APPS._ferr.clear()
         self.assertEqual(self.get("/api/agora")[1]["apps"], [], "o app fora do ar fica de fora")
 
+    def test_diz_qual_app_nao_respondeu(self):
+        """1.170.1: um app fechado sumia do Hoje nos apps sem uma palavra, e o Atenção agora dizia «Tudo em dia agora»."""
+        from unittest import mock
+        from tests.test_rondas import ferr
+        for p in (mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "quadro_estados", lambda: ([], {})), mock.patch.object(S, "quadro_energia", lambda est: []),
+                  mock.patch.object(S, "tempo_previsao", lambda est: None), mock.patch.object(S, "assist_expostos", lambda: None),
+                  mock.patch.object(S, "quadro_cotas", lambda forcar=False: []), mock.patch.dict(S._apps_cache, t=0.0, v=None, indo=False)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.ligar("cronologia", "CronologIA", [ferr("agora")], {"agora": {"linhas": [{"texto": f"Item {i}", "tom": "hoje"} for i in range(12)], "total": 12}})
+        ger = self.ligar("gerencia", "GerencIA", [ferr("agora")], {"agora": {"linhas": []}})
+        self.ligar("inventario", "InventarIA", [ferr("resumo")], {"resumo": "sem agora"})
+        S.salvar_config({"quadro": {"ligado": True, "listas": [{"id": "atencao", "pronta": "atencao", "ligada": True}]}})
+        atencao = lambda r: next(p["linhas"] for p in r["paginas"] if p["id"] == "atencao")  # noqa: E731
+        r = self.get("/api/agora?novo=1")[1]
+        self.assertEqual((r.get("sem_resposta"), r["em_dia"], atencao(r)), (None, ["GerencIA"], [Q._nada("Tudo em dia agora")]), "o InventarIA de antes, sem o agora, não é um app mudo")
+        self.assertEqual((len(r["apps"][0]["linhas"]), r["apps"][0]["total"], len(S._apps_cache["v"]["cronologia"]["linhas"])), (8, 12, 12), "8 no Hoje nos apps, e todas para os quadros")
+        ger.fechar()
+        self.get("/api/agora?novo=1")
+        r = self.get("/api/agora?novo=1")[1]
+        self.assertEqual((r["sem_resposta"], r["em_dia"], atencao(r)), ("O GerencIA não respondeu agora.", [], [Q._nada("O GerencIA não respondeu agora")]))
+        self.assertIn("- Atenção agora (quadro pronto): O GerencIA não respondeu agora\n", S.quadro_texto(), "sozinho no Quadro, a IA lia «nada para mostrar agora»")
+        self.assertEqual(S.sensores_da_casa({}, {"sensor.correria_hoje_nos_apps"})["sensor.correria_hoje_nos_apps"]["state"], 12)
+        # o que responde fora do formato também não disse o que tem
+        self.ligar("resolvia", "ResolvIA", [ferr("agora")], {"agora": "Texto que não é o formato."})
+        self.assertEqual(self.get("/api/agora?novo=1")[1]["sem_resposta"], "GerencIA e ResolvIA não responderam agora.")
+
     def test_previsao_do_tempo(self):
         from unittest import mock
         S._tempo_cache.update(t=0.0, id=None, v=[])
@@ -1215,6 +1291,12 @@ class TestQuadros177(unittest.TestCase):
         lista = "Lista de compras (2 itens).\n- 2 × Arroz: mais barato no Mercado Bom, R$ 25,90 (Outro R$ 27,00); comprado 1 vez\n- Leite: sem preço na última busca"
         self.assertEqual(Q._lista_compras(lista), [{"nome": "2 × Arroz", "valor": "R$ 25,90 · Mercado Bom", "cartao": {"ic": "compras"}}, {"nome": "Leite", "valor": "", "cartao": {"ic": "compras"}}])
         self.assertEqual(Q._lista_compras("A lista de compras está vazia."), [{"nome": "A lista está vazia", "valor": "", "nada": True}])
+        # 1.170.1: o nome com dois-pontos inteiro, e o preço sem a vírgula do «visto em»; a loja com vírgula no nome
+        lista = ("Lista de compras (4 itens).\n- 2 × Pilhas AA: em cartela: em Semanal; mais barato no Atacado Mar, R$ 4,89, visto em 21/12 (Outro R$ 5,00), 4 unidades\n"
+                 "- Pilhas AA: em cartela: sem preço na última busca\n- Kit: arroz e feijão: sem lista; mais barato no Mercado Sol, Centro, R$ 1.234,56; comprado 1 vez\n"
+                 "- Chá: um começo que não conheço")
+        self.assertEqual([(x["nome"], x["valor"]) for x in Q._lista_compras(lista)],
+                         [("2 × Pilhas AA: em cartela", "R$ 4,89 · Atacado Mar"), ("Pilhas AA: em cartela", ""), ("Kit: arroz e feijão", "R$ 1.234,56 · Mercado Sol, Centro"), ("Chá", "")])
         resumo = "3 títulos (Séries: 1 vendo).\nSéries em andamento:\n- s1 | Série Boa (2024) · série · vendo · parou em T2E3 · faltam 5\nEpisódios que saem nos próximos 14 dias:\n- 01/12: Outra"
         self.assertEqual(Q._continuar(resumo), [{"nome": "Série Boa", "valor": "parou em T2E3 · faltam 5", "cartao": {"ic": "serie"}}])
         self.assertEqual(Q._continuar("A lista da casa está vazia."), [{"nome": "Nenhuma série em andamento", "valor": "", "nada": True}])
@@ -1378,8 +1460,8 @@ class TestQuadros181(unittest.TestCase):
         self.assertEqual(Q._rondas(None), [], "as Rondas desligadas: sem página")
 
     def test_os_dos_apps(self):
-        ben = ("Benefícios (nome | de onde | o que é | situação):\nCrédito | Cartão Exemplo | - | sobra R$ 30,00 de R$ 50,00, até 10/12/2026\n"
-               "Cashback | Banco Exemplo | - | sobra R$ 5,00 de R$ 10,00, até 01/11/2026 (vencido)\n\n"
+        ben = ("Benefícios (nome | de onde | o que é | situação):\nCrédito | Cartão Exemplo | - | sobra R$ 30,00 de R$ 50,00, até 2026-12-10\n"
+               "Cashback | Banco Exemplo | - | sobra R$ 5,00 de R$ 10,00, até 2026-11-01 (vencido)\n\n"
                "Milhas (programa | de quem | saldo | nível | vencem | trocas que já dão):\nProg | Ana | 1.000 | - | - | -")
         self.assertEqual(Q._beneficios(ben), [{"nome": "Crédito", "valor": "sobra R$ 30,00 de R$ 50,00, até 10/12/2026", "cartao": {"ic": "beneficio"}},
                                               {"nome": "Cashback", "valor": "sobra R$ 5,00 de R$ 10,00, até 01/11/2026", "tom": "atrasado", "cartao": {"ic": "beneficio"}}])
