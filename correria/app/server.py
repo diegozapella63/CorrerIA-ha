@@ -56,6 +56,8 @@ import uso
 import whatsapp
 import youtube
 import notebook
+import google_conta
+import planilhas
 import novidades
 import indicadores
 import central
@@ -230,9 +232,10 @@ VOLTOU_ARQ = os.path.join(DATA_DIR, "voltou.json")
 NAO_ABRIU = set()
 NAO_ABRIU_TXT = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup em Mais › Configurações › Dados."
 _RUINS = {}  # o arquivo ruim que já foi copiado e procurado nas versões: {nome: (data, tamanho)}
-SO_CONTAS = ("uso_ia.json", "custo_ia.json", "youtube.json", "ronda_pulos.json")  # sem versão boa, recomeçam (a cópia fica ao lado)
+SO_CONTAS = ("uso_ia.json", "custo_ia.json", "youtube.json", "ronda_pulos.json", "planilhas.json")  # sem versão boa, recomeçam (a cópia fica ao lado)
 DE_QUE = {"config.json": "das configurações", "conversas.json": "das conversas", "rondas.json": "das rondas", "rondas_minhas.json": "das rondas", "ronda_pulos.json": "das rondas",
-          "mcp.json": "das IAs conectadas", "uso_ia.json": "do Uso da IA", "custo_ia.json": "do Uso da IA"}
+          "mcp.json": "das IAs conectadas", "uso_ia.json": "do Uso da IA", "custo_ia.json": "do Uso da IA",
+          "planilhas.json": "das planilhas do Google"}
 
 
 def nao_abriu(caminho):
@@ -408,6 +411,9 @@ def _config_de(c):
            # 1.123.0 (o dono: "Faz a integração Gemini notebook no CorrerIA"): o Gemini Notebook, desligado de início; o login
            # e os tokens ficam no notebook.json (/data, 600), fora do config e do backup
            "notebook_on": c.get("notebook_on") is True,
+           # 1.169.0: as Listas em planilhas (a conta do Google), desligadas de início; as escolhas ficam no planilhas.json, e o
+           # login no google.json (/data, 600), fora do config e do backup
+           "planilhas_on": c.get("planilhas_on") is True,
            # 1.140.0: a ordem dos Gráficos (vazia: a de sempre) e os cartões escondidos (Hoje nos apps e os da casa; o de um
            # quadro se esconde pela chave dele nos Quadros)
            "graficos_ordem": cartoes(c.get("graficos_ordem")), "graficos_ocultos": cartoes(c.get("graficos_ocultos")),
@@ -594,7 +600,7 @@ def salvar_config(corpo):
             c["quadro"] = quadro.conferir(corpo.get("quadro"))
         if "quadro_mudar" in corpo:  # 1.158.0: só o que mudou (a tela manda assim), na lista de agora
             c["quadro"] = quadro.aplicar(c["quadro"], corpo["quadro_mudar"])
-        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on", "backup_auto", "avisa_parado", "modelo_aviso", "gemini_novo", "claude_novo"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook; 1.166.0: o Criar backup sozinho
+        for k in ("cheia", "rondas_on", "ia_on", "quadros_on", "youtube_on", "chrome_on", "notebook_on", "backup_auto", "avisa_parado", "modelo_aviso", "gemini_novo", "claude_novo", "planilhas_on"):  # 1.50.0; 1.60.0: os Quadros; 1.120.0: o YouTube; 1.122.0: o Chrome virtual; 1.123.0: o Gemini Notebook; 1.166.0: o Criar backup sozinho
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError("Ligado ou desligado.")
@@ -977,6 +983,13 @@ YT = youtube.YouTube(os.path.join(DATA_DIR, "youtube.json"), lambda arq, txt: gr
 # 1.122.0: o Chrome virtual (o neko na imagem do amd64), ligado só quando a Tela cheia pede, com a opção ligada
 CHROME = chrome.Chrome(DATA_DIR, log, SUPERVISOR, TOKEN or "", ligado=lambda: ler_config()["chrome_on"])
 NB = notebook.Notebook(os.path.join(DATA_DIR, "notebook.json"), SHARE_DIR, log, ligado=lambda: ler_config()["notebook_on"])  # 1.123.0: o Gemini Notebook (só mandar)
+# 1.169.0: a conta do Google (o login, com o ID e a chave secreta do Gemini Notebook, se ele já tem) e as listas em planilhas
+GOOGLE = google_conta.Conta(os.path.join(DATA_DIR, "google.json"), lambda: tuple(str(NB.ler().get(k) or "") for k in ("client_id", "client_secret")), log)
+PLANILHAS_ARQ = os.path.join(DATA_DIR, "planilhas.json")
+PLAN = planilhas.Planilhas(GOOGLE, os.path.join(DATA_DIR, "planilhas_estado.json"), lambda: ler_json(PLANILHAS_ARQ),
+                           lambda d: gravar_arquivo(PLANILHAS_ARQ, json.dumps(d, ensure_ascii=False)), lambda: APPS, log,
+                           ligado=lambda: ler_config()["planilhas_on"], resumo=lambda agora: resumo_do_mes(agora, "O resumo da casa pelo CorrerIA"),
+                           fuso=os.environ.get("TZ") or "")
 IND = indicadores.Indicadores(lambda: APPS, log)  # 1.124.0: os números de todos os apps (a Conversa e os gráficos da casa)
 
 
@@ -1480,6 +1493,17 @@ INDICADORES_F = {"nome": "indicadores_da_casa", "titulo": "Indicadores da casa",
                               "pedidos de análise: «como estamos», «o que piorou», «resumo do mês», «como está a casa». Cite os números, diga "
                               "o que está bom e o que está ruim pelo sinal e em qual app agir; os apps em sem_os_numeros ficaram de fora "
                               "(diga isso). Para um app só, a ferramenta indicadores dele."}
+# 1.169.0: as listas da casa em planilhas do Google. Ligar, entrar na conta e escolher as listas, só na tela
+PLANILHAS_F = {"nome": "planilhas", "titulo": "Planilhas do Google", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
+               "descricao": "As listas da casa que a pessoa escolheu guardar no Google Drive (uma planilha para cada: Lançamentos e Investimentos do "
+                            "GerencIA, Itens da casa do InventarIA, Lista de compras do EconomIA, Tarefas do ResolvIA e Agenda do CronologIA) e os "
+                            "documentos (o Resumo do mês e os blocos do MemorIA): quando cada um foi atualizado, o link e o erro, se houve. Use "
+                            "quando a pessoa pedir o link de uma planilha. Entrar na conta, escolher as listas e o horário, só na tela."}
+ATUALIZAR_PLANILHA_F = {"nome": "atualizar_planilha", "titulo": "Atualizar uma planilha do Google", "grava": True, "apaga": False,
+                        "descricao": "Atualiza agora uma das planilhas ou um dos documentos que a pessoa já escolheu (os de correria_planilhas) e "
+                                     "devolve o link. Não escolhe uma lista nova nem muda o horário: isso, só na tela.",
+                        "entrada": {"type": "object", "properties": {"lista": {"type": "string", "description": "O nome da lista, do Resumo do mês ou do bloco, como em correria_planilhas."}},
+                                    "required": ["lista"], "additionalProperties": False}}
 COTAS_F = {"nome": "cotas", "titulo": "Cotas das integrações", "grava": False, "apaga": False, "entrada": _SEM_ARGS,
            "descricao": "Quanto da cota gratuita das APIs configuradas em todos os apps já foi usado (YouTube, Gemini Notebook e Chaves para "
                         "os apps no CorrerIA, AirLabs no CronologIA, SerpApi, Brave Search e Google no EconomIA, Google Cloud Vision e "
@@ -1553,7 +1577,10 @@ FERR = ferramentas.Ferramentas(lambda: APPS, log, casa=lambda: CASA if (TOKEN an
                                          (INDICADORES_F, lambda args, pessoa: json.dumps(IND.para_ia(), ensure_ascii=False, separators=(",", ":"))),
                                          (COTAS_F, lambda args, pessoa: texto_cotas()),
                                          (NOTEBOOK_F, lambda args, pessoa: NB.guardar(args.get("titulo"), args.get("texto"), str((pessoa or {}).get("nome") or "")),
-                                          lambda: notebook_ligado() and NB.enviar_on("guardar"))])  # o APPS de agora (os testes trocam)
+                                          lambda: notebook_ligado() and NB.enviar_on("guardar")),
+                                         (PLANILHAS_F, lambda args, pessoa: PLAN.texto(), lambda: ler_config()["planilhas_on"]),
+                                         (ATUALIZAR_PLANILHA_F, lambda args, pessoa: PLAN.atualizar(args.get("lista")),
+                                          lambda: ler_config()["planilhas_on"] and GOOGLE.conectado())])  # o APPS de agora (os testes trocam)
 SIM_RE = re.compile(r"^\s*(sim|s|ss|pode|pode sim|pode fazer|ok|okay|confirmo|confirma|confirmado|isso|isso mesmo|manda|faz|faça|beleza|blz|certo|claro|bora|fechado)\s*[.!]*\s*$", re.I)
 NAO_RE = re.compile(r"^\s*(n|nao|não|cancela|cancelar|deixa|deixa pra l[aá]|esquece|nada)\b", re.I)
 # 1.39.1 (o dono: «Não entendi, não é o mesmo item» virou «Tudo bem, não mudei nada»): só um «não» (sem mais nada) fica nisso;
@@ -2102,6 +2129,9 @@ def comecar_do_zero():
             _sem_temporario(os.path.join(DATA_DIR, nome))
         NAO_ABRIU.clear()
         copias.zerar(DATA_DIR)
+    GOOGLE.esquecer()  # 1.169.0: o login do Google e as escolhas; as planilhas continuam no Drive
+    PLAN.esquecer()
+    salvar_config({"planilhas_on": False})
     _dados_trocados()
     log("Dados: começou do zero (as configurações ficam).")
 
@@ -3780,6 +3810,8 @@ def estado(chave=None):
         "chrome": CHROME.estado(),
         # 1.123.0: o Gemini Notebook (o cliente só pelo fim; nenhum token volta)
         "notebook": dict(NB.publico(), ligado=c["notebook_on"]),
+        # 1.169.0: a conta do Google (o e-mail só pelo começo) e cada lista: a última vez, o link e o erro
+        "google": dict(PLAN.publico(todas), ligado=c["planilhas_on"]),
         # 1.131.0: as chaves do Gemini e do Claude (só o fim), a central dos apps e o custo das chamadas diretas
         "central": central_estado(c), "custo_ia": custo_estado(),
         # 1.47.0: o Quadro da Tela cheia (disponivel: dentro do Home Assistant, ou no computador, com os sensores de exemplo)
@@ -3904,22 +3936,73 @@ def notebook_post(p, c):
     return estado()
 
 
+def google_get(p):
+    if not ler_config()["planilhas_on"]:
+        raise ValueError("As Listas em planilhas estão desligadas.")
+    if p == "/api/google/blocos":  # os blocos do MemorIA, para escolher quais viram documento
+        return {"blocos": PLAN.blocos()}
+    raise LookupError("Não achei.")
+
+
+def google_post(p, c):
+    """1.169.0: Configurações › Integrações › Conta do Google. Os erros voltam em frases (ErroGoogle e ErroLista são ValueError)."""
+    if p == "/api/google/sair":
+        GOOGLE.sair()
+        return estado()
+    if not ler_config()["planilhas_on"]:
+        raise ValueError("As Listas em planilhas estão desligadas.")
+    if p == "/api/google/cliente":
+        GOOGLE.salvar_cliente(c.get("client_id"), c.get("client_secret"))
+    elif p == "/api/google/outro":  # um ID só daqui, no lugar do do Gemini Notebook (ou voltar ao dele)
+        GOOGLE.usar_outro(c.get("on") is True)
+    elif p == "/api/google/esquecer":  # o ID e a chave secreta escritos aqui, com o login
+        GOOGLE.esquecer()
+    elif p == "/api/google/login":
+        return {"url": GOOGLE.endereco_login()}
+    elif p == "/api/google/concluir":
+        GOOGLE.concluir_login(c.get("endereco"))
+        PLAN.pedir()  # as que já estavam escolhidas (um login que tinha vencido) vão agora
+    elif p == "/api/google/escolher":
+        if not isinstance(c.get("on"), bool):
+            raise ValueError("Ligado ou desligado.")
+        PLAN.escolher(c.get("chave"), c["on"], c.get("nome"))
+    elif p == "/api/google/quando":
+        PLAN.quando(c)
+    elif p == "/api/google/atualizar":
+        PLAN.pedir([c["chave"]] if c.get("chave") else None)
+    else:
+        raise LookupError("Não achei.")
+    return estado()
+
+
+def laco_planilhas():
+    """1.169.0: de minuto em minuto, as planilhas da hora marcada e as que esperam para tentar de novo."""
+    while True:
+        try:
+            PLAN.rodada()
+        except Exception as e:  # noqa: BLE001
+            log("Conta do Google:", e)
+        time.sleep(60)
+
+
 def apps_do_notebook():
     """Os apps ligados que podem mandar ao notebook (o recurso <app>.notebook do correria.json; sem ele, ligado)."""
     return [a["app"] for a in APPS.lista() if apps.recurso_ligado([a], f"{a['app']}.notebook")]
 
 
-def resumo_do_mes(hoje):
+def resumo_do_mes(hoje, abre="O resumo que o CorrerIA manda ao Gemini Notebook todo dia 1"):
     """1.123.0: o Resumo do mês passado para o Gemini Notebook, em Markdown: de cada app ligado, o indicadores (ou o resumo,
-    ou o agora), só com as ferramentas do que está ligado nele; e o do CorrerIA (as rondas, o Uso da IA e os apps)."""
+    ou o agora), só com as ferramentas do que está ligado nele; e o do CorrerIA (as rondas, o Uso da IA e os apps, com os que
+    não responderam: antes, o app só sumia do resumo). abre (1.169.0): a primeira frase, para o documento do Google."""
     a, m = notebook.mes_passado(hoje)
     mes = f"{a}-{m:02d}"
-    partes = [f"# {notebook.titulo_do_mes(a, m)}", "", f"O resumo que o CorrerIA manda ao Gemini Notebook todo dia 1 (feito em {hoje:%d/%m/%Y})."]
-    lista = APPS.lista()
+    partes = [f"# {notebook.titulo_do_mes(a, m)}", "", f"{abre} (feito em {hoje:%d/%m/%Y})."]
+    lista, mudos = APPS.lista(), []
     for ap in lista:
         try:
             nomes = {f["nome"] for f in APPS.ferramentas(ap)["ferramentas"] if apps.recurso_ligado([ap], ferramentas.so_com(ap, f))}
         except Exception:  # noqa: BLE001 (o app fora do ar fica de fora)
+            mudos.append(ap["nome"])
             continue
         nome = next((n for n in ("indicadores", "resumo", "agora") if n in nomes), None)
         if not nome:
@@ -3927,7 +4010,8 @@ def resumo_do_mes(hoje):
         try:
             txt = APPS.usar(ap, nome, {}, None, "CorrerIA", timeout=30)
         except Exception as e:  # noqa: BLE001
-            log(f"Gemini Notebook: {ap['nome']} não respondeu ({e})")
+            log(f"Resumo do mês: {ap['nome']} não respondeu ({e})")
+            mudos.append(ap["nome"])
             continue
         v = _ler_json(txt)
         corpo = notebook.json_para_md(v) if isinstance(v, (dict, list)) else str(txt or "").strip()[:20000]
@@ -3935,6 +4019,8 @@ def resumo_do_mes(hoje):
             partes += ["", f"## {ap['nome']}", "", corpo]
     c = ler_config()
     proprio = [f"- Apps ligados: {', '.join(x['nome'] for x in lista) or 'nenhum'}"]
+    if mudos:
+        proprio.append(f"- Sem resposta: {', '.join(mudos)}")
     if rondas_ligadas(c):
         feitas = {}
         for x in historico_rondas():
@@ -5868,8 +5954,9 @@ def texto_opcoes():
         "aviso_app_parado": c["avisa_parado"], "aviso_modelo_novo": c["modelo_aviso"], "modelo_novo_para": _nomes_de(c["modelo_para"]),
         **{f"{prov}_{k}": v for prov in modelos.FIXOS if c[f"{prov}_chave"] for k, v in (("modelo", MODELOS.nome(prov, c[f"{prov}_modelo"])), ("mais_novo", c[f"{prov}_novo"]))},
         "whatsapp": wa_ligado(c), "conector_mcp": c["mcp"], "pessoas_da_casa": [p["nome"] for p in pessoas_ha()],
-        "aprovar_no_celular": c["aprovar"], "quem_aprova": _nomes_de(c["aprovar_para"]) or "quem conectou a IA",
-        "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o Aprovar no celular, o túnel, os tokens e os números das pessoas mudam só na tela."}, ensure_ascii=False)
+        "aprovar_no_celular": c["aprovar"], "quem_aprova": _nomes_de(c["aprovar_para"]) or "quem conectou a IA", "listas_em_planilhas": c["planilhas_on"],
+        "so_na_tela": "O Usar IA, o WhatsApp, o conector MCP, o Aprovar no celular, a Conta do Google, o túnel, os tokens e os números das pessoas mudam só na tela."},
+        ensure_ascii=False)
 
 
 def mudar_opcoes(a):
@@ -6817,6 +6904,11 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, notebook_get(p))
             except (ValueError, LookupError) as e:
                 return self.enviar(400, {"erro": str(e)})
+        if p.startswith("/api/google/"):  # 1.169.0: os blocos do MemorIA que dão para virar documento
+            try:
+                return self.enviar(200, google_get(p))
+            except (ValueError, LookupError) as e:
+                return self.enviar(400, {"erro": str(e)})
         if p == "/chrome" or p.startswith("/chrome/"):  # 1.122.0: a tela do Chrome virtual (o neko), pelo ingress daqui
             return self.chrome()
         if p == "/api/chrome":  # 1.122.0: o Chrome virtual (a Tela cheia pergunta até ficar pronto)
@@ -6917,6 +7009,8 @@ class Tela(BaseHTTPRequestHandler):
                 return self.enviar(200, testar_aviso_modelo(self.headers.get("X-Remote-User-Id") or ""))
             if p.startswith("/api/notebook/"):  # 1.123.0
                 return self.enviar(200, notebook_post(p, c))
+            if p.startswith("/api/google/"):  # 1.169.0
+                return self.enviar(200, google_post(p, c))
             if p == "/api/pessoa":
                 salvar_pessoa(c.get("id"), c.get("numero"))
                 return self.enviar(200, estado())
@@ -7104,6 +7198,7 @@ def main():
     publicar_chrome(c)  # 1.147.0: o chrome.json para o InventarIA usar o Chrome virtual no cupom fiscal
     threading.Thread(target=laco_sensores, daemon=True).start()
     threading.Thread(target=laco_notebook, daemon=True).start()  # 1.123.0
+    threading.Thread(target=laco_planilhas, daemon=True).start()  # 1.169.0
     cc = certificado()
     log(f"CorrerIA {VERSAO}: tela na porta {PORTA}; webhook e MCP na porta {PORTA_WEBHOOK} ({'https, ' + os.path.basename(cc[0]) if cc else 'http, sem certificado em ' + SSL_DIR})")
     tela = _ServidorTela(("0.0.0.0", PORTA), Tela)

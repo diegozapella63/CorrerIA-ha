@@ -43,6 +43,7 @@ Precisa do Home Assistant 2025.8 ou mais novo.
 - **Qualquer IA com MCP**: o conector, com login aprovado no painel do Home Assistant (pela porta 443 do roteador ou pelo túnel da Cloudflare). Você escolhe se cada uma pode mudar os apps ou só ver. Com o **Aprovar no celular**, abrir uma porta ou mexer no alarme espera o Sim no celular de quem você escolher.
 - **Memória da IA**: uma memória só, da casa, compartilhada por todos os apps.
 - **Gemini Notebook**: o resumo do mês, o que você pede na Conversa e o que os apps mandam vão para um notebook seu do Google (por enquanto, só mandar).
+- **Conta do Google**: as listas da casa (lançamentos, investimentos, itens, compras, tarefas e agenda) em planilhas do seu Google Drive, e o Resumo do mês e os blocos do MemorIA em documentos, sempre em dia.
 - **Uso da IA**: quantas vezes o app chamou a IA, com os tokens estimados, o tamanho do pedido e o site onde ver o consumo. A cada pergunta, só vão para a IA as ferramentas dos apps que ela cita, e a conversa continua do ponto em que parou («e no mês passado?»).
 - **Sensores no Home Assistant**: o que vence hoje nos apps, a nota da casa, as rondas atrasadas, o resumo do dia, o certificado e a conta do WhatsApp, para usar nas automações.
 - **Dados**: exportar, backup na pasta share (um por semana, sozinho), importar, versões anteriores e começar do zero.
@@ -80,6 +81,8 @@ correria/app/indicadores.py   os gráficos da casa, com os números de todos os 
 correria/app/relatorio.py     o Relatório e o PDF
 correria/app/youtube.py       o YouTube da Tela cheia
 correria/app/notebook.py      o Gemini Notebook
+correria/app/google_conta.py  a Conta do Google (o login)
+correria/app/planilhas.py     as listas da casa em planilhas do Google (com planilhas_ler.py e documentos.py)
 correria/app/dados.py         exportar, backup, importar e começar do zero
 correria/app/www/             interface (HTML, CSS e JavaScript, sem etapa de build)
 correria/chrome/              o Chrome virtual (só nos computadores Intel/AMD)

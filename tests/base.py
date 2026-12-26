@@ -164,7 +164,7 @@ class ServidorFalso:
                 self.end_headers()
                 self.wfile.write(dados)
 
-            do_GET = do_POST = do_PUT = do_DELETE = _responder
+            do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = _responder
 
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.srv.daemon_threads = True

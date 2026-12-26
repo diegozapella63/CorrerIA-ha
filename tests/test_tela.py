@@ -5543,7 +5543,8 @@ def _nb_cartao(self):
     self.aviso("Gemini Notebook ligado")
     self.pg.wait_for_selector("#f-nb-id")
     passos = self.texto("#notebook .yt-saiba")
-    for t in ("notebook.google.com", "Em produção", "7 dias", "No Modo pessoal, pule este passo.", "um ID do cliente OAuth novo, do tipo App para computador"):
+    # 1.169.0: o Modo pessoal em primeiro (uma página só), e o caminho de quem já tem um projeto numa frase embaixo
+    for t in ("notebook.google.com", "No Modo pessoal do Google Cloud, escolha App para computador", "Já tem um projeto?", "Em produção", "7 dias", "um ID do cliente OAuth do tipo App para computador"):
         self.assertIn(t, passos)
     self.assertNotIn("redirect_uri_mismatch", passos, "1.137.0 (CO4): o aviso do erro só nos passos de entrar")  # 1.127.0: o cliente da Web dá «Erro 400: redirect_uri_mismatch»
     self.pg.click('[data-a="nb-cliente"]')

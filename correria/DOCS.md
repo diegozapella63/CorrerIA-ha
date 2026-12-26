@@ -260,17 +260,18 @@ Google.
 **Ligar, uma vez só** (com uma conta pessoal do Google: contas do Google Workspace, de empresa ou escola, ainda não usam a API):
 
 1. Abra o [notebook.google.com](https://notebook.google.com) uma vez com a conta (sem isso, o Google responde «conta não encontrada»).
-2. No [Google Cloud](https://console.cloud.google.com/projectcreate), crie um projeto e ative a **API do Gemini Notebook** nele.
-3. Em **Público-alvo**, deixe o app **Em produção** (sem verificar, para uso próprio). Em **Teste**, o Google desliga o acesso em 7 dias. Um projeto novo no **Modo pessoal** do Google não precisa deste passo: o acesso não vence, e só a sua conta entra.
-4. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo **App para computador** (não **Aplicativo da Web**: com ele o Google responde «redirect_uri_mismatch»); um cliente novo, não o do Home Assistant. Cole o ID e a chave secreta no cartão.
-5. Toque em **Entrar com o Google**, escolha a conta e toque em **Continuar**. No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com `http://127.0.0.1`), cole em **Endereço copiado** e toque em **Concluir**.
-6. Escolha o notebook (o único da conta já fica escolhido) ou toque em **Criar notebook** («Casa»).
+2. No [Modo pessoal](https://console.cloud.google.com/auth/overview/personal) do Google Cloud, escolha **App para computador**, aceite os termos e toque em **Continuar**. Aparecem o **ID do cliente** e a **chave secreta**: cole os dois no cartão e toque em **Salvar**. Não tem custo, só a sua conta entra, e o acesso não vence.
+3. Ative a [API do Gemini Notebook](https://console.cloud.google.com/flows/enableapi?apiid=notebook.googleapis.com) no mesmo projeto.
+4. Toque em **Entrar com o Google**, escolha a conta e toque em **Continuar**. No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com `http://127.0.0.1`), cole em **Endereço copiado** e toque em **Concluir**.
+5. Escolha o notebook (o único da conta já fica escolhido) ou toque em **Criar notebook** («Casa»).
+
+**Já tem um projeto no Google Cloud?** No lugar do passo 2, crie nele, em [Credenciais](https://console.cloud.google.com/apis/credentials), um **ID do cliente OAuth** do tipo **App para computador** (não **Aplicativo da Web**, e um novo, não o do Home Assistant). Em [Público-alvo](https://console.cloud.google.com/auth/audience), deixe o app **Em produção** (sem verificar, para uso próprio): em **Teste**, o Google desliga o acesso em 7 dias.
 
 Se aparecer **redirect_uri_mismatch**: crie outro ID do cliente, do tipo **App para computador**, e cole o ID e a chave novos (no cartão, **Apagar o ID do cliente** e depois o novo; o login do cliente velho sai junto).
 
 **O que vai** (cada um com a chave no cartão):
 
-- **Resumo do mês**: no dia 1, às 6 h, uma fonte «Casa — novembro de 2026» com o mês que passou: de cada app ligado, os indicadores (ou o resumo, ou o agora dele), e do CorrerIA as rondas feitas, o Uso da IA e os apps ligados. Uma fonte por mês: 50 fontes duram 4 anos.
+- **Resumo do mês**: no dia 1, às 6 h, uma fonte «Casa — novembro de 2026» com o mês que passou: de cada app ligado, os indicadores (ou o resumo, ou o agora dele), e do CorrerIA as rondas feitas, o Uso da IA e os apps ligados (e quais não responderam). Uma fonte por mês: 50 fontes duram 4 anos.
 - **Guardar pela Conversa**: quando você pede («guarda isso no notebook»), a IA usa a ferramenta `notebook_guardar`. Ela só aparece com o notebook conectado.
 - **O que os apps mandam**: dentro de cada app, o «Mandar ao Gemini Notebook» (o MemorIA primeiro) deixa o arquivo na pasta dele, e o CorrerIA manda em até um minuto.
 
@@ -286,6 +287,58 @@ novo (ler, perguntar, apagar), o registro diz «Gemini Notebook: métodos novos 
 A leitura entra como a ferramenta `notebook_perguntar`, ao lado da `notebook_guardar` (no `server.py`, em `NOTEBOOK_F`,
 com a chamada nova no `notebook.py`).
 
+## Conta do Google: as listas em planilhas
+
+Em **Configurações › Integrações › Conta do Google** (desligada de início), cada lista da casa que você escolher vira uma
+planilha no seu Google Drive, sempre a mesma, e o CorrerIA põe em dia sozinho. O **Resumo do mês** e os blocos do MemorIA que
+você escolher viram documentos do Google. O CorrerIA só enxerga os arquivos que ele mesmo criou: o resto do seu Drive fica fora
+do alcance dele.
+
+**Ligar, uma vez só** (com uma conta pessoal do Google):
+
+1. Ligue **Listas em planilhas**. Se o Gemini Notebook já está ligado, o cartão usa o mesmo ID do cliente: vá direto ao passo 4.
+2. No [Modo pessoal](https://console.cloud.google.com/auth/overview/personal) do Google Cloud, escolha **App para computador**, aceite os termos e toque em **Continuar**. Aparecem o **ID do cliente** e a **chave secreta**. Não tem custo, só a sua conta entra, e o acesso não vence.
+3. Cole os dois no cartão e toque em **Salvar**.
+4. Ative o [Google Planilhas](https://console.cloud.google.com/flows/enableapi?apiid=sheets.googleapis.com) e o [Google Drive](https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com) no mesmo projeto.
+5. Toque em **Entrar com o Google**, escolha a conta, marque todas as caixas e toque em **Continuar**.
+6. No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com `http://127.0.0.1`), cole em **Endereço copiado** e toque em **Concluir**.
+
+**Já tem um projeto no Google Cloud?** No lugar do passo 2, crie nele, em [Credenciais](https://console.cloud.google.com/apis/credentials), um **ID do cliente OAuth** do tipo **App para computador**. Em [Público-alvo](https://console.cloud.google.com/auth/audience), deixe o app **Em produção**: em **Teste**, o acesso vence em 7 dias. Se aparecer **redirect_uri_mismatch**, o cliente é de outro tipo: toque em **Apagar o ID do cliente** e crie outro.
+
+**Quais listas**: toque em cada uma que você quer; o mesmo toque tira. A planilha é criada na hora. Só aparecem as listas dos
+apps que estão ligados.
+
+| Lista | De onde vem | O que tem |
+|---|---|---|
+| **Lançamentos** | GerencIA | os lançamentos do ano, uma aba por mês; até março, também os três últimos meses do ano passado |
+| **Investimentos** | GerencIA | cada investimento, com o valor de hoje, o rendimento e o vencimento |
+| **Itens da casa** | InventarIA | os itens, com o cômodo, o valor, a garantia e com quem está; sem os consumíveis |
+| **Lista de compras** | EconomIA | cada produto, com a loja mais barata e o preço da última busca |
+| **Tarefas** | ResolvIA | as tarefas por fazer, com o prazo; sem as listas ocultas |
+| **Agenda** | CronologIA | os próximos 30 dias; sem as rotinas da casa e sem os remédios |
+
+- **Resumo do mês**: um documento por mês, com o que aconteceu nos apps no mês que passou. Se um app não responder na hora, o documento diz qual: o **Atualizar agora** faz o do mês de novo.
+- **Blocos do MemorIA**: um documento para cada bloco que você escolher, com todas as folhas.
+
+**Quando atualizar**: **Todo dia**, **Toda semana**, **Só quando eu pedir** ou **Outro** (de 1 a 365 dias), no **Horário** que
+você escolher. O **Atualizar agora** faz tudo na hora. Pela Conversa, peça «atualiza a planilha de tarefas» ou «qual é o link da
+planilha de compras?».
+
+**O que você escreve na planilha**: as abas do CorrerIA são refeitas a cada vez, e o que você escrever nelas se perde. Para as
+suas contas, crie uma aba sua na mesma planilha: ele não mexe nela, e as colunas dele nunca mudam de lugar. Dá para mudar o nome
+da planilha, mudar de pasta e compartilhar. Num documento, o texto todo é trocado quando algo muda no app. Se você apagar uma
+planilha ou um documento, na próxima vez ele cria outro e avisa.
+
+**O que nunca vai**: telefones, IMEI e números de série. No lugar do número aparece «•••».
+
+**Quando algo não dá certo**, a linha da lista diz o que houve e o que fazer, e a planilha fica como estava: uma lista nunca vai
+pela metade. Sem internet, com o Google fora do ar ou com pedidos demais, ele tenta de novo sozinho. Se o login vencer, uma linha
+na Conversa avisa: toque nela e entre com o Google de novo.
+
+**Sair da conta** esquece o login; as planilhas e os documentos continuam no seu Drive. O Gemini Notebook tem o login dele e
+continua ligado. O login fica só em `/data/google.json`, fora do backup do CorrerIA: num backup restaurado, as suas escolhas
+voltam, e você entra com o Google de novo.
+
 ## Conector MCP
 
 A aba **MCP** (em Configurações) liga os apps em outras IAs, como um conector: o padrão MCP, com login. Serve para qualquer IA que aceite um conector personalizado remoto (como Claude, ChatGPT e Gemini). A IA vê as ferramentas de todos os apps ligados, lê os dados e, se você deixar, muda: "quanto gastei com mercado em outubro?", "lança 45,90 de mercado no cartão", "o que tem na agenda amanhã?". Antes de mudar algo, ela mostra o que vai fazer.
@@ -298,7 +351,7 @@ A aba **MCP** (em Configurações) liga os apps em outras IAs, como um conector:
 1. Ligue **Ligar o conector** e escreva o **Endereço da casa na internet** (ex.: `https://casa-exemplo.duckdns.org`), ali mesmo na aba MCP. É separado do endereço do webhook do WhatsApp (mudar um não muda o outro): pode ser o mesmo, com o mesmo certificado, que o cartão também mostra, ou outro, como um domínio pelo túnel da Cloudflare enquanto a Meta continua chegando pelo Duck DNS na porta 8443; só o endereço do conector e o login ficam abertos, e só com essa opção ligada.
 2. Copie o **Endereço do conector** (ex.: `https://casa-exemplo.duckdns.org/mcp`).
 3. Na IA, nas configurações de conectores (ou apps conectados), adicione um **conector personalizado**: dê um nome (CorrerIA), cole o endereço que termina em `/mcp`, deixe o login em **OAuth**, sem cliente, e conecte. Em geral isso é feito no site da IA e passa a valer também no app do celular; algumas pedem um plano pago ou um modo de desenvolvedor ligado. Se ela perguntar como entrar, escolha entrar agora (OAuth); para o cliente, vale tanto a identidade publicada da IA (o endereço do documento dela, CIMD) quanto o registro automático.
-4. Abre uma página do CorrerIA com um **código**. Abra o CorrerIA no Home Assistant: o pedido aparece no alto da Conversa (e no sino do Home Assistant). Toque nele e confira o código e o endereço de quem pede (o do Claude é `claude.ai`). Está certo? Escolha o que ela pode fazer, **Ver e mudar** ou **Só ver**, e toque em **Aprovar**: a página volta sozinha para a IA. Se não foi você que pediu, toque em **Recusar**.
+4. Abre uma página do CorrerIA com um **código**. Abra o CorrerIA no Home Assistant: o pedido aparece na Conversa, embaixo da última mensagem (e no sino do Home Assistant). Toque nele e confira o código e o endereço de quem pede (o do Claude é `claude.ai`). Está certo? Escolha o que ela pode fazer, **Ver e mudar** ou **Só ver**, e toque em **Aprovar**: a página volta sozinha para a IA. Se não foi você que pediu, toque em **Recusar**.
 
 **Se a IA não consegue chegar** ("não consegui conferir o servidor"), o cartão ajuda a achar o que falta:
 
@@ -359,13 +412,13 @@ Para não guardar conversas para sempre, em **Configurações › Opções › C
 
 Em **Configurações › Dados** (o **Importar**, as **Versões anteriores**, o **Ver backups** e o **Começar do zero** aparecem só para quem administra o Home Assistant; exportar e criar backup são de todos):
 
-- **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share) nem o login do Gemini Notebook (entre com o Google de novo), nem a ronda que está no meio.
+- **Exportar** baixa um arquivo .zip com o que o CorrerIA guarda: as configurações, as suas chaves (o token e a chave secreta do WhatsApp, as do Gemini, do Claude e do YouTube), as IAs conectadas, as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. Quem tem esse arquivo usa as suas contas: guarde como uma senha. Não vão a Memória da IA (é de todos os apps e fica na pasta share), nem o login do Gemini Notebook e o da Conta do Google (entre com o Google de novo), nem a ronda que está no meio.
 - **Backup na pasta share**: o **Criar backup** grava o mesmo arquivo em `share/correria/backups` (os 10 últimos); o **Ver backups** abre a lista, cada um com a data, o tamanho e o **Restaurar**.
 - **Criar backup sozinho**, no mesmo cartão (ligado de início): um backup por semana, o mesmo arquivo, quando há o que guardar. Um backup criado pelo botão também conta. Ficam os 10 últimos. Com menos de 2 GB livres no Home Assistant, ele espera, e o cartão avisa; o **Criar backup** continua valendo.
 - **Importar**: o **Escolher arquivo** troca tudo o que há agora pelo arquivo escolhido.
 - **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3 automáticas e as 3 de antes mais recentes: uma cópia automática nunca tira a de antes de uma mudança). O **Ver versões** abre a lista, com o porquê de cada uma e o **Restaurar**.
 - **As IAs conectadas** não mudam ao restaurar ou importar: a que você desconectou não volta com um backup antigo. Só numa instalação nova, que nunca teve uma, vêm as do backup.
-- **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
+- **Começar do zero** (o **Apagar tudo**) apaga tudo, menos as configurações: as conversas, as rondas (as feitas, as que você pulou e as que você criou) e o Uso da IA. A Conta do Google sai, com as listas escolhidas; as planilhas continuam no seu Drive. Ficam as configurações (o WhatsApp, os números, a aparência) e as IAs conectadas. A Memória da IA também fica: é de todos os apps (apague as frases pelo cartão).
 
 O **Backup na pasta share** também sai pela conversa («faz um backup do CorrerIA»). Restaurar, importar e começar do zero, só aqui.
 

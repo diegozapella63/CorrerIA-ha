@@ -78,6 +78,16 @@ def fim(s):
     return f"••••{s[-4:]}" if len(s) >= 8 else ("••••" if s else "")
 
 
+def conferir_cliente(client_id, client_secret):
+    """O ID e a chave secreta do cliente do Google Cloud, sem espaços; ErroNotebook quando não parecem certos."""
+    cid, seg = str(client_id or "").strip(), str(client_secret or "").strip()
+    if not re.fullmatch(r"[0-9]{6,30}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com", cid):
+        raise ErroNotebook("O ID do cliente termina em .apps.googleusercontent.com: copie de novo do Google Cloud.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", seg):
+        raise ErroNotebook("A chave secreta do cliente não parece certa: copie de novo do Google Cloud.")
+    return cid, seg
+
+
 def sem_sensivel(texto):
     """Tira as linhas com IMEI, número de série ou telefone (a regra do InventarIA)."""
     return "\n".join(l for l in str(texto or "").split("\n") if not SENSIVEL_RE.search(l))
@@ -161,7 +171,7 @@ class Notebook:
 
     def gravar(self, d):
         d.pop("plano", None)  # 1.130.0: o Plano do Google saiu; o de antes some na próxima gravação
-        _gravar(self.arquivo, json.dumps(d, ensure_ascii=False))
+        gravar_so_dono(self.arquivo, json.dumps(d, ensure_ascii=False))
 
     def mudar(self, **k):
         with self.trava:
@@ -198,11 +208,7 @@ class Notebook:
 
     # ---- o login
     def salvar_cliente(self, client_id, client_secret):
-        cid, seg = str(client_id or "").strip(), str(client_secret or "").strip()
-        if not re.fullmatch(r"[0-9]{6,30}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com", cid):
-            raise ErroNotebook("O ID do cliente termina em .apps.googleusercontent.com: copie de novo do Google Cloud.")
-        if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", seg):
-            raise ErroNotebook("A chave secreta do cliente não parece certa: copie de novo do Google Cloud.")
+        cid, seg = conferir_cliente(client_id, client_secret)
         with self.trava:
             d = self.ler()
             if d.get("client_id") != cid:  # outro cliente: o login de antes não vale
@@ -547,7 +553,7 @@ class Notebook:
         v = {"conectado": self.pronto(d) and bool(self.ligado()), "notebook": (d.get("notebook") or {}).get("nome") or "", "fontes_usadas": int(d.get("fontes") or 0),
              "cheio": bool(d.get("cheio_em")), "ultimo": d.get("ultimo_por") if isinstance(d.get("ultimo_por"), dict) else {}}
         try:
-            _gravar(os.path.join(self.share_dir, "correria", "notebook", "estado.json"), json.dumps(v, ensure_ascii=False))
+            gravar_so_dono(os.path.join(self.share_dir, "correria", "notebook", "estado.json"), json.dumps(v, ensure_ascii=False))
         except OSError as e:
             self.log("Gemini Notebook: não consegui gravar o estado.json", e)
 
@@ -601,7 +607,7 @@ def _ler_meta(arq):
     return {"titulo": t, "app": str(m.get("app") or ""), "pedido_em": str(m.get("pedido_em") or "")}
 
 
-def _gravar(caminho, texto):
+def gravar_so_dono(caminho, texto):
     """Inteiro, de uma vez, 600."""
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     tmp = f"{caminho}.{os.getpid()}.{secrets.token_hex(3)}.tmp"

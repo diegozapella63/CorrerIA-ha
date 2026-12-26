@@ -1,5 +1,18 @@
 # Mudanças
 
+## 1.169.0
+
+- **Conta do Google**: as listas da casa em planilhas do seu Google Drive, sempre em dia: lançamentos, investimentos, itens da
+  casa, lista de compras, tarefas e agenda. Vem desligada. Para ligar, vá em **Mais › Configurações › Integrações**, em
+  **Conta do Google**: o cartão mostra os passos.
+- **Resumo do mês e MemorIA em documentos**: no mesmo cartão, o resumo de cada mês e os blocos do MemorIA que você escolher
+  viram documentos do Google.
+- **Quando atualizar**: todo dia, toda semana, só quando você pedir ou a cada quantos dias quiser. O **Atualizar agora** faz
+  na hora, e a Conversa também: «atualiza a planilha de tarefas».
+- **Gemini Notebook**: os passos para ligar ficaram mais curtos, pelo **Modo pessoal** do Google.
+- **IA que quer se conectar**: numa conversa longa, o pedido agora aparece embaixo da última mensagem. Antes ficava no alto,
+  fora da vista.
+
 ## 1.168.0
 
 - **Aprovar no celular**: quando uma IA conectada pede para abrir uma porta ou mexer no alarme, o celular pergunta: **Sim**
@@ -11,6 +24,10 @@
   **Novo quadro**.
 - **Consumíveis e garantias**: o «mais» no fim do quadro não conta mais as notas e as novidades do InventarIA.
 - **Portas e alarme**: um pedido escrito com letras escondidas, ou de outro alfabeto, também espera o Sim.
+- **Gráficos**: num quadro de números, um nome de duas linhas não desce mais só o número dele: os números ficam na mesma
+  altura.
+- **Conversa**: entende melhor os pedidos das novidades dos outros apps, como quanto resta de um remédio, de quem é a vez e a
+  nota de uma loja no Reclame Aqui.
 
 ## 1.167.0
 

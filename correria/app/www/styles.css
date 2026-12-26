@@ -392,6 +392,7 @@ ul.rd-etapas > li:last-child { border-bottom: 0; }
 /* 1.158.0: «Os dados não abriram» na coluna da Conversa ao lado da Tela cheia: os dois botões dividem a linha dela */
 body.cheia #dados-aviso .dados-acoes.dois { grid-template-columns: 1fr 1fr; justify-content: stretch; }
 .dados-acoes + .linha-sw { margin-top: 18px; }
+.dados-acoes + .dados-acoes { margin-top: 10px; }
 #backup .status { margin: 18px 0; }  /* 1.166.0: o backup sozinho parado, sem espaço */
 /* 1.118.0: o Adicionar e abrir outro e o Adicionar, do mesmo tamanho, na largura da janela; o nome longo quebra a linha */
 .dados-acoes.outro-pe, .janela .dados-acoes.outro-pe { grid-template-columns: 1fr 1fr; }
@@ -412,6 +413,10 @@ ul.zips li:last-child { border-bottom: 0; padding-bottom: 0; }
 ul.zips li > span { flex: 1; min-width: 0; }
 ul.zips small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 ul.zips .dados-conf { flex-basis: 100%; }
+/* 1.169.0: as planilhas do Google: o erro de cada uma, o Abrir (um link) sem o sublinhado e a lista a 10 px do título dela */
+ul.zips small.erro { color: var(--danger); overflow-wrap: anywhere; }
+ul.zips a.btn { text-decoration: none; }
+.campo > ul.zips { margin-top: 0; }
 /* 1.27.0: o passo de agora ao lado dos pontos, o Desfazer embaixo do Feito e a lista das Lembranças */
 .ch-pensando { align-items: center; }
 .ch-pensando em { font-style: normal; color: var(--muted); font-size: 14px; margin-left: 4px; }
@@ -1895,6 +1900,9 @@ body.cheia.cab-painel.espera-lugar #yt { visibility: hidden; }
 .yt-saiba { margin: 10px 0 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, var(--bg)); font-size: 14.5px; color: var(--text-2); }
 .yt-saiba p { margin: 0 0 8px; }
 .yt-saiba ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.yt-saiba ol + p { margin-top: 10px; }  /* 1.169.0: a frase depois dos passos não encosta neles */
+.yt-saiba > p:last-child { margin-bottom: 0; }
+.yt-saiba + .campo { margin-top: 18px; }  /* 1.169.0: o campo depois dos passos, e os botões de baixo, não encostam no de cima */
 /* 1.130.0: o Como criar outra chave (a dobra das Últimas chamadas, com os passos dentro) */
 .yt-como { margin-top: 6px; }
 /* 1.144.0: cota diária do YouTube com cor por faixa (verde / aviso / vermelho), igual às cotas dos apps */

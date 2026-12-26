@@ -20,6 +20,7 @@
     'thumbs-down': '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
     'door-open': '<path d="M11 20H2"/><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z"/><path d="M11 4H8a2 2 0 0 0-2 2v14"/><path d="M14 12h.01"/><path d="M22 20h-3"/>',  // 1.87.2: o Cômodo do InventarIA 1.141.0
     notebook: '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/>',  // 1.87.2: o Bloco do MemorIA
+    sheet: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="3" x2="21" y1="15" y2="15"/><line x1="9" x2="9" y1="9" y2="21"/><line x1="15" x2="15" y1="9" y2="21"/>',
     'notebook-text': '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5"/><path d="M9.5 12H16"/><path d="M9.5 16H14"/>',  // a Folha
     tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',  // a Categoria do MemorIA; 1.89.0: e o Item à venda do InventarIA
     monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',  // 1.116.2: o App do computador do InventarIA 1.176.0
@@ -256,7 +257,7 @@
   /* 1.158.0: o que não carregou. A tela diz o porquê, com o Tentar de novo embaixo; quando a conexão volta, tudo o que faltou
      por ela é lido sozinho (o religar, na próxima leitura do estado que dá certo) */
   const FALTOU = {};  // {o que: o erro}
-  const LER = { abertura: () => carregar(), conversa: () => carregarConversa(), conversas: () => carregarLista(), agora: () => { carregarAgora(); if (FALTOU.casa) carregarCasa(); },
+  const LER = { abertura: () => carregar(), google_blocos: () => carregarBlocosG(), conversa: () => carregarConversa(), conversas: () => carregarLista(), agora: () => { carregarAgora(); if (FALTOU.casa) carregarCasa(); },
     casa: () => carregarCasa(), relatorio: () => carregarRelatorio(true), rondas: () => carregarRondas(), escolha: () => (S.ch.rondas ? lerEscolhaRondas() : veio('escolha')),
     dados: () => carregarDados(), memoria: () => carregarLembrancas() };
   const veio = k => { delete FALTOU[k]; };
@@ -687,6 +688,8 @@
   })).observe(document.body, { childList: true });
   // 1.167.0 (CO-R47): o que saiu, no alto dos Gráficos e da Conversa, até alguém abrir a lista. Só conta uma novidade: não entra no número
   const linhasModelos = e => Object.keys(CH).flatMap(p => (((e.central || {})[p] || {}).linhas || []).map(t => `<button class="aviso-topo novo" data-a="ir-modelos" data-v="${p}">${ic('sparkles', 'ic-s')}<span>${esc(t)}</span>${ic('chev', 'ic-s')}</button>`)).join('');
+  // 1.169.0: o login do Google que não vale mais: as planilhas pararam, e a pessoa vai direto ao cartão
+  const linhaGoogle = e => { const g = e.google || {}; return g.ligado && (g.conta || {}).vencido ? `<button class="aviso-topo" data-a="ir-google">${ic('cloud', 'ic-s')}<span>As planilhas do Google pararam: entre com o Google de novo.</span>${ic('chev', 'ic-s')}</button>` : ''; };
   const resta = n => (n > 0 ? `${n === 1 ? 'Resta' : 'Restam'} ${n}` : 'Acabou');
   // 1.146.0: faixa colorida de uso/cota (mesmo visual do YouTube: verde < 70%, amarelo 70–89%, vermelho >= 90% ou cheio)
   function faixaCota(rotulo, usado, limite, unidade, extra, tomForcado) {
@@ -830,7 +833,8 @@
     </section>`;
   }
 
-  // um pedido de uma IA para conectar esperando: aparece no alto da conversa e das Opções (quem abriu o app só para aprovar)
+  // um pedido de uma IA para conectar esperando: aparece no alto da conversa e das Opções (quem abriu o app só para aprovar).
+  // 1.169.0: numa conversa com mensagens, embaixo da última, onde a tela abre (no alto, ficava fora da vista)
   function pendentes(e) {
     const n = ((e.mcp || {}).pedidos || []).length;
     if (!n || (S.tela === 'opcoes' && S.aba === 'mcp')) return '';
@@ -854,7 +858,7 @@
     const aba = abasDe(e).some(([k]) => k === S.aba) ? S.aba : 'apps';
     const corpoDe = aba => aba === 'whatsapp' ? cardWhatsApp(e) + (e.config.whatsapp ? cardWebhook(e) + cardPessoas(e) + cardMensagens(e) : '') : aba === 'mcp' ? cardMcp(e)
       : aba === 'dados' ? cardDados(e) : aba === 'aparencia' ? cardTema() + cardCor(e) : aba === 'opcoes' ? cardQuadro(e) + (e.ia_on !== false ? cardResumo(e) + cardRondas(e) + cardConversas(e) : '') + cardAvisos(e) + cardTelaCheia(e) + cardAtalho(e) + cardAprovar(e)
-        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardChave(e, 'gemini') + cardChave(e, 'claude') + cardCentral(e) + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
+        : cardApps(e) + cardIA(e) + (e.ia_on !== false ? cardMemoria() + cardFalar(e) + cardUso(e) : '') + cardChave(e, 'gemini') + cardChave(e, 'claude') + cardCentral(e) + cardCasa(e) + (e.cheia && e.youtube && e.youtube.ligado ? cardYouTube(e) : '') + cardNotebook(e) + cardGoogle(e) + cardSensores(e);  // 1.50.0: sem a IA, some o que é dela; 1.120.0: o YouTube
     // 1.60.0 (o dono: "botões de busca rápida de uma config, vale para todos os apps"): com algo escrito na busca, os cartões
     // de todas as abas, um embaixo do outro, e o filtro pelo texto de cada um
     const busca = !!semAcento(buscaTxt('config'));
@@ -1445,7 +1449,7 @@
       // com a barra lateral, os Gráficos vêm dela (saíram do Mais na 1.68.0), sem o ‹ Mais
       : topoTela('Gráficos', lateral() ? '' : 'Mais');
     const falta = !A && !!FALTOU.agora;  // 1.158.0: não carregou: o porquê no alto e, embaixo, o que veio (o Uso da IA, os da casa)
-    const saiu = linhasModelos(e);  // 1.167.0
+    const saiu = linhaGoogle(e) + linhasModelos(e);  // 1.167.0; 1.169.0: e a do Google
     if (!A && !falta) return `${topo}${saiu}<p class="vazio">Abrindo…</p>`;
     // 1.76.0: os da CronologIA só na Tela cheia; 1.140.0: na Ordem dos cartões, sem os escondidos
     const rows = cartoesGraficos(e, A || { paginas: [], apps: [], em_dia: [] }), cards = rows.filter(r => r.html && !r.off).map(r => r.html()).join('');
@@ -1554,7 +1558,7 @@
         <p class="lead">${naoAbriu()}</p>
         <p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.</p></section>
       ` : ''}<section class="card" id="exportar">${cab('baixar', 'Exportar')}
-        <p class="lead">Leva as configurações, as conversas e as suas chaves (WhatsApp, Gemini, Claude e YouTube): guarde como uma senha. O Gemini Notebook, você liga de novo.</p>
+        <p class="lead">Leva as configurações, as conversas e as suas chaves (WhatsApp, Gemini, Claude e YouTube): guarde como uma senha. O Gemini Notebook e a Conta do Google, você liga de novo.</p>
         <div class="exp-linha"><span class="exp-ic">${ic('arquivo', 'ic-s')}</span><div><b>Tudo (ZIP)</b><small>As configurações, as conversas, as rondas e o Uso da IA.</small></div>
           ${ruim ? `<button class="btn out" disabled>${zip}</button>` : `<a class="btn out" href="api/dados/exportar" download>${zip}</a>`}</div></section>
       <section class="card" id="backup">${cab('archive', 'Backup na pasta share')}
@@ -1576,7 +1580,7 @@
         <p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
         <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia/memoria_ia.json</code>).</p></section>
       ${dono ? `<section class="card" id="zerar">${cab('trash', 'Começar do zero')}
-        <p class="lead">Apaga as conversas, as rondas feitas, as que você criou ou mudou e o Uso da IA. As configurações e as IAs conectadas ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
+        <p class="lead">Apaga as conversas, as rondas feitas, as que você criou ou mudou e o Uso da IA. As configurações e as IAs conectadas ficam. ${(e.google || {}).ligado ? 'A Conta do Google sai, e as planilhas continuam no seu Drive. ' : ''}Antes, o app guarda uma cópia em Versões anteriores.</p>
         ${S.confirma === 'zerar' ? confirma('dados-zerar', 'Apagar tudo, menos as configurações?', 'trash', 'Apagar tudo')
           : `<div class="dados-acoes"><button class="btn perigo" data-a="dados-pedir" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}</section>` : ''}`;
   }
@@ -1952,14 +1956,18 @@
       dito: q => (q ? `As conversas sem uso por ${q} saem sozinhas` : 'As conversas ficam guardadas') },
     recolher: { a: 'recolher', nome: 'Recolher a Conversa sozinha', icone: 'hourglass', prontas: [1, 3, 5, 10], inicio: 3, de: 1, max: 120, un: 'min', rotulo: 'Minutos', uns: ['minuto', 'minutos'],
       dito: q => `Recolhe depois de ${q} sem uso` },
+    // 1.169.0: as planilhas do Google (ler e gravar: fora do config; nomes e icones: os das prontas)
+    google_cada: { a: 'google-cada', nome: 'Atualizar as planilhas', icone: 'calendar', prontas: [1, 7, 0], inicio: 1, de: 0, max: 365, rotulo: 'Dias', uns: ['dia', 'dias'],
+      nomes: { 1: 'Todo dia', 7: 'Toda semana', 0: 'Só quando eu pedir' }, icones: { 0: 'user' }, ler: e => (e.google || {}).cada, gravar: (n, dito) => acao('google/quando', { cada: n }, dito),
+      dito: q => (!q ? 'As listas atualizam só quando você pedir' : `As listas atualizam ${{ '1 dia': 'todo dia', '7 dias': 'toda semana' }[q] || `a cada ${q}`}`) },
   };
-  const tempoDe = k => { const n = (S.e || {})[k], T = TEMPOS[k]; return Number.isInteger(n) && n >= T.de && n <= T.max ? n : T.inicio; };
+  const tempoDe = k => { const T = TEMPOS[k], n = T.ler ? T.ler(S.e || {}) : (S.e || {})[k]; return Number.isInteger(n) && n >= T.de && n <= T.max ? n : T.inicio; };
   // o que se escreve no número fica no S.num: a tela redesenha sozinha a cada poucos segundos, e o campo nascia vazio de novo
   const digitado = (id, guardado) => esc(S.num[id] != null ? S.num[id] : guardado);
   function escolhaTempo(k) {
     const T = TEMPOS[k], n = tempoDe(k), id = 'tempo-' + k, outro = !!S.outro[k] || !T.prontas.includes(n);
     const chip = (v, txt, on, icone) => `<button role="radio" aria-checked="${on}" class="chip${on ? ' on' : ''}" data-a="${T.a}" data-k="${k}" data-v="${v}">${ic(icone, 'ic-s')}${txt}</button>`;
-    return `<div class="chips-tempo" role="radiogroup" aria-label="${T.nome}">${T.prontas.map(v => chip(v, v ? `${v} ${T.un}` : 'Sempre', !outro && n === v, v ? T.icone : 'check')).join('')}${chip('outro', 'Outro', outro, 'nova')}</div>
+    return `<div class="chips-tempo" role="radiogroup" aria-label="${T.nome}">${T.prontas.map(v => chip(v, (T.nomes || {})[v] || (v ? `${v} ${T.un}` : 'Sempre'), !outro && n === v, (T.icones || {})[v] || (v ? T.icone : 'check'))).join('')}${chip('outro', 'Outro', outro, 'nova')}</div>
         ${outro ? `<div class="ch-ed-nova ronda-outro"><input id="${id}" class="inp" type="text" inputmode="numeric" data-digitos maxlength="${String(T.max).length}" autocomplete="off" aria-label="${T.rotulo}" placeholder="${T.rotulo}" value="${digitado(id, T.prontas.includes(n) ? '' : n)}">
           <button class="btn pri" id="${id}-ok" data-a="tempo-salvar" data-k="${k}">${ic('check', 'ic-s')}Salvar</button></div><span class="dica">De 1 a ${T.max} ${T.uns[1]}.</span>` : ''}`;
   }
@@ -2285,11 +2293,16 @@
      volta o fim (••••.com), e nenhum token. */
   const NB_ESTADO = { enviado: 'Enviado', repetido: 'Já estava', erro: 'Não enviado' };
   const NB_ORIGEM = o => (o === 'resumo' ? 'Resumo do mês' : String(o || '').startsWith('conversa') ? 'Conversa' : String(o || '').split('/')[0]);
-  const NB_PASSOS = () => `<div class="yt-saiba"><p>Uma vez só, com a sua conta pessoal do Google:</p><ol>
-      <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>
-      <li>No ${site('https://console.cloud.google.com/projectcreate', 'Google Cloud')}, crie um projeto e ative a <b>API do Gemini Notebook</b> nele.</li>
-      <li>Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b> (sem verificar). Em <b>Teste</b>, o Google desliga o acesso em 7 dias. No <b>Modo pessoal</b>, pule este passo.</li>
-      <li>Em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, crie um <b>ID do cliente OAuth</b> novo, do tipo <b>App para computador</b>. Cole aqui o ID e a chave secreta.</li></ol></div>`;
+  // 1.169.0: o Modo pessoal do Google em primeiro (uma página só cria o projeto e o ID, e o acesso não vence); o caminho de quem já
+  // tem um projeto, numa frase embaixo. Os mesmos passos no Gemini Notebook e na Conta do Google
+  const ativarApi = (api, nome) => site(`https://console.cloud.google.com/flows/enableapi?apiid=${api}.googleapis.com`, nome);
+  const passosGoogle = (antes = '', depois = '') => `<div class="yt-saiba"><p>Uma vez só, com a sua conta pessoal do Google:</p><ol>${antes}
+      <li>No ${site('https://console.cloud.google.com/auth/overview/personal', 'Modo pessoal')} do Google Cloud, escolha <b>App para computador</b>, aceite os termos e toque em <b>Continuar</b>.</li>
+      <li>Cole aqui o ID e a chave secreta que aparecem.</li>${depois}</ol>
+      <p>Já tem um projeto? Crie nele, em ${site('https://console.cloud.google.com/apis/credentials', 'Credenciais')}, um <b>ID do cliente OAuth</b> do tipo <b>App para computador</b>. Em ${site('https://console.cloud.google.com/auth/audience', 'Público-alvo')}, deixe o app <b>Em produção</b>: em <b>Teste</b>, o acesso vence em 7 dias.</p></div>`;
+  const NB_PASSOS = () => passosGoogle(`
+      <li>Abra o ${site('https://notebook.google.com', 'notebook.google.com')} uma vez, para a conta passar a ter o Gemini Notebook.</li>`, `
+      <li>Ative a ${ativarApi('notebook', 'API do Gemini Notebook')} no mesmo projeto.</li>`);
   function cardNotebook(e) {
     const n = e.notebook || {}, on = !!n.ligado;
     const chave = `<div class="linha-sw" id="nb-chave"><div>${tituloLinha('notebook', 'Usar o Gemini Notebook')}<span>Um notebook seu do Google recebe o resumo do mês e o que você pedir.</span></div>
@@ -2344,6 +2357,72 @@
       ${sw('pasta', 'inbox', 'O que os apps mandam', 'O que você manda ao notebook dentro de cada app, como os blocos do MemorIA.')}
       <details class="uso-ult nb-ult"${S.nbAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos envios${(n.ultimos || []).length ? ` (${n.ultimos.length})` : ''}</summary><ul>${ult || '<li>Nada enviado.</li>'}</ul></details>
       <div class="dados-acoes dois"><button class="btn out" data-a="nb-lista">${ic('notebook', 'ic-s')}Trocar notebook</button><button class="btn perigo" data-a="nb-desconectar">${ic('unlink', 'ic-s')}Desconectar</button></div>`;
+  }
+  /* 1.169.0: Configurações › Integrações › Conta do Google, desligada de início: cada lista que a pessoa escolher vira uma planilha no
+     Google Drive dela, sempre a mesma, e o Resumo do mês e os blocos do MemorIA, documentos. O login é o do Gemini Notebook (com o ID
+     do cliente que já está lá, se houver); da conta só vem o começo do e-mail; do cliente, o fim da chave; e nenhum token */
+  const G_ICONES = { lancamentos: 'wallet', investimentos: 'trending-up', itens: 'package', compras: 'cart', tarefas: 'list-checks', agenda: 'calendar-days' };
+  function carregarBlocosG() {
+    return pedir('google/blocos').then(r => { S.gBlocos = r.blocos || []; veio('google_blocos'); render(); }).catch(err => { FALTOU.google_blocos = err; render(); });
+  }
+  function cardGoogle(e) {
+    const g = e.google || {}, on = !!g.ligado;
+    return `<section class="card" id="google">${cab('cloud', 'Conta do Google')}
+      <div class="linha-sw" id="google-chave"><div>${tituloLinha('sheet', 'Listas em planilhas')}<span>As listas da casa em planilhas do seu Google Drive, sempre em dia.</span></div>
+        <button class="sw${on ? ' on' : ''}" data-a="google-ligar" role="switch" aria-checked="${on}" aria-label="Listas em planilhas"></button></div>
+      ${on ? `<div class="sub-op"><div class="sub-box">${g.conta.conectado ? listasGoogle(g) : loginGoogle(g.conta)}</div></div>` : ''}</section>`;
+  }
+  function loginGoogle(c) {
+    const campo = (id, icone, titulo, tipo, dica) => `<div class="campo">${rotulo('f-' + id, icone, titulo)}<input id="f-${id}" class="inp" type="${tipo}" data-f="${id}" value="${esc(S.form[id] || '')}" autocomplete="off" spellcheck="false" placeholder="${dica}"></div>`;
+    if (!c.cliente) {
+      return `${passosGoogle()}
+        ${campo('g-id', 'key', 'ID do cliente', 'text', '…apps.googleusercontent.com')}
+        ${campo('g-seg', 'lock', 'Chave secreta do cliente', 'password', 'Cole aqui')}
+        <div class="dados-acoes${c.tem_notebook ? ' dois' : ''}">${c.tem_notebook ? `<button class="btn out" data-a="google-outro">${ic('notebook', 'ic-s')}Usar o do Gemini Notebook</button>` : ''}<button class="btn pri" data-a="google-cliente">${ic('check', 'ic-s')}Salvar</button></div>`;
+    }
+    return `<div class="status ${c.vencido ? 'erro' : 'manual'}">${esc(c.vencido || 'Falta entrar com o Google')}</div>
+        <div class="yt-saiba">${c.do_notebook ? '<p>Vale o ID do cliente que já está no Gemini Notebook.</p>' : ''}<ol>${c.vencido ? '' : `
+          <li>Ative o ${ativarApi('sheets', 'Google Planilhas')} e o ${ativarApi('drive', 'Google Drive')} no mesmo projeto.</li>`}
+          <li>Toque em <b>Entrar com o Google</b>, escolha a conta, marque todas as caixas e toque em <b>Continuar</b>.</li>
+          <li>No fim, a página não abre, e tudo bem: copie o endereço inteiro da barra (começa com http://127.0.0.1) e cole aqui.</li></ol>${c.vencido || c.do_notebook ? '' : `
+          <p>Se aparecer <b>redirect_uri_mismatch</b>: o cliente não é do tipo App para computador. Toque em <b>Apagar o ID do cliente</b> e crie outro.</p>`}</div>
+        ${campo('g-end', 'link', 'Endereço copiado', 'text', 'http://127.0.0.1…')}
+        <div class="dados-acoes dois"><button class="btn out" data-a="google-login">${ic('external-link', 'ic-s')}Entrar com o Google</button><button class="btn pri" data-a="google-concluir">${ic('check', 'ic-s')}Concluir</button></div>
+        <div class="dados-acoes">${c.do_notebook ? `<button class="btn out" data-a="google-outro" data-v="1">${ic('key', 'ic-s')}Usar outro ID do cliente</button>` : `<button class="btn perigo" data-a="google-esquecer">${ic('trash', 'ic-s')}Apagar o ID do cliente</button>`}</div>`;
+  }
+  // uma de cada: a última vez, o erro com o próximo passo e o Abrir
+  const andandoG = x => x.fazendo || (x.espera && !x.erro);
+  const doGoogle = g => (g && g.conta && g.ligado && g.conta.conectado ? [...g.listas.filter(x => x.on), ...(g.resumo.on ? [{ ...g.resumo, nome: 'Resumo do mês', doc: true }] : []), ...g.blocos.map(x => ({ ...x, doc: true }))] : []);
+  function linhaDoGoogle(x) {
+    const o = x.doc ? 'o' : 'a';
+    return `<li><span><b>${esc(x.nome)}</b>${andandoG(x) ? '<small>Atualizando…</small>' : x.em ? `<small>Atualizad${o} ${esc(quandoCurto(x.em).replace(' ', ' às '))}</small>` : ''}
+        ${x.erro && !x.fazendo ? `<small class="erro">${esc(x.erro)}${x.espera ? ' Tento de novo sozinho.' : ''}${x.link.length ? ` ${site(esc(x.link[1]), esc(x.link[0]))}` : ''}</small>` : ''}${x.nova ? `<small>${x.doc ? 'O documento de antes foi apagado: este é novo.' : 'A planilha de antes foi apagada: esta é nova.'}</small>` : ''}</span>
+        ${x.abrir ? `<a class="btn out peq" href="${esc(x.abrir)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(x.nome)} no Google">${ic('external-link', 'ic-s')}Abrir</a>` : ''}</li>`;
+  }
+  function listasGoogle(g) {
+    if (g.memoria && !S.gBlocosPedidos) { S.gBlocosPedidos = true; carregarBlocosG(); }
+    const chip = (on, chave, icone, nome) => `<button class="chip${on ? ' on' : ''}" data-a="google-escolher" data-v="${esc(chave)}" data-nome="${esc(nome)}" aria-pressed="${!!on}">${ic(icone, 'ic-s')}${esc(nome)}</button>`;
+    const grupo = (nome, chips) => `<div class="chips-tempo" role="group" aria-label="${nome}">${chips.join('')}</div>`;
+    // os blocos do MemorIA, na ordem de lá; um marcado que saiu de lá (apagado, arquivado) fica no fim, para dar para desmarcar
+    const marcados = new Set(g.blocos.map(b => b.id)), B = g.memoria && S.gBlocos || [], blocos = [...B, ...g.blocos.filter(b => !B.some(x => x.id === b.id))];
+    const todas = doGoogle(g), andando = todas.some(andandoG), dia = quandoG(g.proxima);
+    return `<div class="status">Conectado · ${esc(g.conta.email).replace('…', '…\u2060')}</div>
+      <div class="campo">${tituloLinha('sheet', 'Quais listas')}
+        ${g.listas.length ? `${grupo('Quais listas', g.listas.map(x => chip(x.on, x.id, G_ICONES[x.id], x.nome)))}<span class="dica">Uma planilha para cada. Telefones, IMEI e números de série ficam de fora.</span>` : '<span class="dica">Nenhum app ligado tem uma lista.</span>'}</div>
+      <div class="linha-sw" id="google-resumo"><div>${tituloLinha('file-text', 'Resumo do mês')}<span>Um documento por mês, com o que aconteceu nos apps.</span></div>
+        <button class="sw${g.resumo.on ? ' on' : ''}" data-a="google-escolher" data-v="resumo" role="switch" aria-checked="${!!g.resumo.on}" aria-label="Resumo do mês"></button></div>
+      ${g.memoria || blocos.length ? `<div class="campo" id="google-blocos">${tituloLinha('notebook-text', 'Blocos do MemorIA')}
+        ${blocos.length ? `${grupo('Blocos do MemorIA', blocos.map(b => chip(marcados.has(b.id), 'bloco:' + b.id, 'notebook-text', b.nome)))}<span class="dica">Um documento para cada.</span>` : FALTOU.google_blocos ? deNovo('google_blocos') : `<span class="dica">${S.gBlocos ? 'Nenhum bloco.' : 'Procurando os blocos…'}</span>`}</div>` : ''}
+      ${todas.length ? `<div class="campo">${tituloLinha('refresh', 'Atualizar')}${escolhaTempo('google_cada')}</div>
+      ${g.cada ? `<div class="campo">${rotulo('google-hora', 'clock', 'Horário')}<select id="google-hora" class="inp" data-google-hora aria-label="Horário das planilhas">${HORAS.map(h => `<option value="${h}"${h === g.hora ? ' selected' : ''}>${h}</option>`).join('')}</select><span class="dica">Próxima vez: ${dia}.</span></div>` : ''}
+      <div class="campo">${tituloLinha('cloud', 'No seu Google Drive')}<ul class="zips" id="google-arquivos">${todas.map(linhaDoGoogle).join('')}</ul></div>` : ''}
+      <div class="dados-acoes${todas.length ? ' dois' : ''}"><button class="btn perigo" data-a="google-sair">${ic('unlink', 'ic-s')}Sair da conta</button>${todas.length ? `<button class="btn pri" data-a="google-atualizar"${andando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${andando ? 'Atualizando…' : 'Atualizar agora'}</button>` : ''}</div>`;
+  }
+  // «hoje às 21:30», «amanhã às 06:00», «03/01 às 06:00»
+  function quandoG(iso) {
+    const d = new Date(iso), amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    return (d.toDateString() === amanha.toDateString() ? `amanhã ${String(iso).slice(11, 16)}` : quandoCurto(iso)).replace(' ', ' às ');
   }
   // 1.52.0: os blocos (e o tempo de troca de cada um) só valem com a Tela cheia ligada e o Quadro no painel
   const comBlocos = e => !!(e && e.painel && e.cheia && e.quadro && e.quadro.ligado && e.quadro.usar);
@@ -2986,14 +3065,14 @@
         <button class="ch-op" role="menuitem" data-a="ch-camera">${ic('camera', 'ic-s')}Tirar foto</button>
         <button class="ch-op" role="menuitem" data-a="ch-galeria">${ic('image', 'ic-s')}Escolher fotos</button>
         <button class="ch-op" role="menuitem" data-a="ch-anexar">${ic('arquivo', 'ic-s')}Escolher arquivo</button></div>` : '';
-    const temMsgs = !!(M && M.length) || c.enviando, aviso = (S.cheia ? '' : linhasModelos(e)) + avisoDados(e);
+    const temMsgs = !!(M && M.length) || c.enviando, aviso = (S.cheia ? '' : linhaGoogle(e) + linhasModelos(e)) + avisoDados(e);
     return `<header class="cab"><div class="cab-l">${eyebrowApp()}<h1>${tituloTela('Conversa')}</h1></div>
         <div class="cab-bts">${lateral() ? '' : `<button class="bt-icone aviso" data-a="conversas" data-novas-nome="Conversas" aria-label="${nomeNovas('Conversas')}" title="Conversas">${ic('conversas')}${novasB()}</button>
           ${M && M.length ? `<button class="bt-icone" data-a="ch-nova" aria-label="Nova conversa" title="Nova conversa">${ic('nova')}</button>` : ''}`}
           ${e.apps.length && rondasOn(e) && !lateral() ? `<button class="bt-icone${c.rondas || c.ronda ? ' on' : ''}${nAtras(e) ? ' aviso' : ''}" data-a="rondas" aria-label="${nAtras(e) ? `Roteiros: ${nAtras(e)} ${nAtras(e) === 1 ? 'ronda atrasada' : 'rondas atrasadas'}` : 'Roteiros'}" title="Roteiros" aria-expanded="${c.rondas ? 'true' : 'false'}">${ic('ronda')}${nAtrasB(nAtras(e))}</button>` : ''}
           ${botaoCheia(e)}${botaoAdicionar(e)}${lateral() || S.cheia ? '' : `<button class="bt-icone" data-a="mais" aria-label="Mais" title="Mais">${ic('mais')}</button>`}</div></header>
-      ${pendentes(e)}${temMsgs ? '' : aviso}
-      <div class="ch-lista" id="ch-lista"${temMsgs ? ' data-rolagem="fim"' : ''}>${corpo}${temMsgs ? aviso : ''}</div>
+      ${temMsgs ? '' : pendentes(e) + aviso}
+      <div class="ch-lista" id="ch-lista"${temMsgs ? ' data-rolagem="fim"' : ''}>${corpo}${temMsgs ? aviso + pendentes(e) : ''}</div>
       ${semIA ? `<div class="ch-pe"><div class="ch-vazio ch-sem-ia" id="ch-sem-ia"><p>${ic('sparkles', 'ic-s')}A IA do CorrerIA está desligada.</p><button class="btn out" data-a="ir-ia">${ic('gear', 'ic-s')}Ligar a IA</button></div></div>` : `<div class="ch-pe" data-rolagem-pe>
         ${faixaRonda()}
         ${aberto ? `<div class="ch-rapidas">${blocoPerguntas(e)}</div>` : ''}${menu}
@@ -4404,7 +4483,7 @@
     pararFala();
     S.busca = {}; S.convAchadas = null;  // 1.60.0: a busca rápida é da tela de onde se saiu
     S.outro = {}; S.num = {};  // 1.159.0: o Outro que não foi salvo também
-    S.dadosPedidos = false;
+    S.dadosPedidos = false; S.gBlocosPedidos = false;
     // 1.31.4: a Conversa abre sempre no chat: o que ficou aberto nela (perguntas prontas, Editar perguntas, o menu do clipe) fecha ao sair
     if (t || S.tela === 'ronda-escolha') Object.assign(S.ch, { rondas: null, rapidas: false, editando: null, menu: false });
     S.tela = t;
@@ -4784,7 +4863,7 @@
   }
 
   // na conversa, só redesenha quando muda o que ela mostra (um pedido para conectar, os apps): assim a lista não pula
-  const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel, e.dados]));
+  const assinatura = e => (S.tela ? JSON.stringify(e) : JSON.stringify([(e.mcp || {}).pedidos, e.apps.map(a => [a.app, a.anexos, a.guarda]), e.painel, e.dados, linhaGoogle(e)]));
   /* 1.167.0: a leitura de cada poucos segundos que saiu antes de uma mudança e chegou depois traz o que havia antes dela: a chave que
      a pessoa acabou de ligar voltava atrás até a leitura seguinte. Essa não vale, e a tela lê de novo */
   let mudouEm = 0;
@@ -4938,7 +5017,7 @@
     } else if (a === 'casa') {
       const on = !!(S.e.casa && S.e.casa.ligado);
       await acao('config', { casa: !on }, on ? 'Casa desligada' : 'Casa ligada');
-    } else if (a === 'recolher' || a === 'apagar-dias' || a === 'tempo-salvar') {  // 1.159.0: com o Outro (TEMPOS)
+    } else if (a === 'recolher' || a === 'apagar-dias' || a === 'google-cada' || a === 'tempo-salvar') {  // 1.159.0: com o Outro (TEMPOS)
       const k = el.dataset.k, T = TEMPOS[k], id = 'tempo-' + k, campo = $('#' + id);
       if (el.dataset.v === 'outro') {  // só abre o campo: nada muda até o Salvar
         S.outro[k] = true; render();
@@ -4947,7 +5026,8 @@
       }
       const n = Number(a === 'tempo-salvar' ? campo && campo.value : el.dataset.v);
       if (a === 'tempo-salvar' && !(n >= 1 && n <= T.max)) { recusar(campo); toast(`De 1 a ${T.max} ${T.uns[1]}.`); return; }
-      if (!await acao('config', { [k]: n }, T.dito(n && `${n} ${T.uns[n === 1 ? 0 : 1]}`))) return;  // não gravou: o que se escreveu fica
+      const dito = T.dito(n && `${n} ${T.uns[n === 1 ? 0 : 1]}`);
+      if (!await (T.gravar ? T.gravar(n, dito) : acao('config', { [k]: n }, dito))) return;  // não gravou: o que se escreveu fica
       delete S.outro[k]; delete S.num[id];
       if (k === 'apagar_dias') S.ch.lista = undefined;
       render();
@@ -5199,6 +5279,12 @@
       if (!campo) return;
       $('#ch-' + prov).scrollIntoView({ block: 'start' });
       window.__selectSheet.open(campo);
+    } else if (a === 'ir-google') {  // 1.169.0: da linha do login que venceu
+      S.aba = 'apps'; guardar('correria-aba', 'apps');
+      if (S.tela !== 'opcoes') abrirTela('opcoes'); else render();
+      const fechado = $('#google > .rot[aria-expanded="false"]');
+      if (fechado) fechado.click();
+      const c = $('#google'); if (c) c.scrollIntoView({ block: 'start' });
     } else if (a === 'ir-mcp') {
       S.aba = 'mcp'; guardar('correria-aba', 'mcp');
       if (S.tela !== 'opcoes') abrirTela('opcoes'); else render();
@@ -5297,10 +5383,32 @@
       const id = (($('#f-nb-id') || {}).value || '').trim(), seg = (($('#f-nb-seg') || {}).value || '').trim();
       if (!id || !seg) { toast('Cole o ID e a chave secreta do cliente.'); return; }
       await acao('notebook/cliente', { client_id: id, client_secret: seg }, 'ID do cliente salvo');
-    } else if (a === 'nb-login') {
+    } else if (a === 'google-ligar') {  // 1.169.0: a Conta do Google
+      const on = !!(S.e.google && S.e.google.ligado);
+      await acao('config', { planilhas_on: !on }, on ? 'Listas em planilhas desligadas' : 'Listas em planilhas ligadas');
+    } else if (a === 'google-cliente') {
+      const id = $('#f-g-id'), seg = $('#f-g-seg'), falta = [id, seg].find(x => !x.value.trim());
+      if (falta) { recusar(falta); toast('Cole o ID e a chave secreta do cliente.'); return; }
+      if (await acao('google/cliente', { client_id: id.value, client_secret: seg.value }, 'ID do cliente salvo')) { delete S.form['g-id']; delete S.form['g-seg']; }
+    } else if (a === 'google-outro') {  // com o data-v, um ID só daqui; sem ele, o do Gemini Notebook
+      await acao('google/outro', { on: !!el.dataset.v });
+    } else if (a === 'google-esquecer') {
+      await acao('google/esquecer', {}, 'ID do cliente apagado');
+    } else if (a === 'google-concluir') {
+      const v = $('#f-g-end').value.trim();
+      if (!v) { recusar($('#f-g-end')); toast('Cole o endereço que você copiou da barra.'); return; }
+      el.disabled = true;
+      if (await acao('google/concluir', { endereco: v }, 'Conta do Google conectada')) delete S.form['g-end']; else el.disabled = false;
+    } else if (a === 'google-escolher') {  // uma lista, o Resumo do mês ou um bloco: o mesmo toque põe e tira
+      await acao('google/escolher', { chave: el.dataset.v, on: !el.classList.contains('on'), nome: el.dataset.nome || '' });
+    } else if (a === 'google-atualizar') {
+      await acao('google/atualizar', {});
+    } else if (a === 'google-sair') {
+      await acao('google/sair', {}, 'Você saiu da conta. As planilhas continuam no Drive.');
+    } else if (a === 'nb-login' || a === 'google-login') {
       const w = window.open('', '_blank');  // já no toque (depois de esperar o servidor, o navegador barraria a aba)
       try {
-        const r = await api.post('notebook/login');
+        const r = await api.post(a === 'nb-login' ? 'notebook/login' : 'google/login');
         if (w) { w.opener = null; w.location.href = r.url; } else window.open(r.url, '_blank', 'noopener');
       } catch (err) { if (w) w.close(); toast(err.message); }
     } else if (a === 'nb-concluir') {
@@ -5812,6 +5920,10 @@
       acao('config', { resumo_hora: el.value }, `Resumo às ${el.value}`);
       return;
     }
+    if (el.matches('[data-google-hora]')) {  // 1.169.0
+      acao('google/quando', { hora: el.value }, `As planilhas atualizam às ${el.value}`);
+      return;
+    }
     if (el.matches('[data-ronda-hora]')) {  // 1.21.0: o horário do aviso das rondas
       acao('config', { ronda_hora: el.value }, `Aviso às ${el.value}`);
       return;
@@ -5931,7 +6043,7 @@
     // não aparecia); o render devolve o foco a ele (voltarFoco, pelo id)
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.readOnly && !(a.matches('[data-busca]') && !a.value)) return;
     // 1.158.0: também a cada 4 segundos enquanto falta algo pela conexão (o app reiniciando, a rede que caiu)
-    const logo = !S.e || (S.e.mcp && S.e.mcp.ligado) || Object.values(FALTOU).some(x => x.caiu);
+    const logo = !S.e || (S.e.mcp && S.e.mcp.ligado) || Object.values(FALTOU).some(x => x.caiu) || (S.tela === 'opcoes' && doGoogle(S.e.google).some(andandoG));
     if (!logo && Date.now() - ultimaCarga < 9500) return;
     ultimaCarga = Date.now();
     carregar();

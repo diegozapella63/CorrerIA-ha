@@ -253,7 +253,7 @@ class Configuracoes(Base):
             self.pg.set_input_files("#dados-arquivo", {"name": "meu.zip", "mimeType": "application/zip", "buffer": b"PK-inventado"})
             self.pg.wait_for_selector("#importar .dados-conf")
             self.assertEqual(self.pg.inner_text("#importar .dados-conf p"), f"Trocar tudo pelo arquivo meu.zip{fim}?")
-        self.assertEqual(self.pg.inner_text("#exportar .lead"), "Leva as configurações, as conversas e as suas chaves (WhatsApp, Gemini, Claude e YouTube): guarde como uma senha. O Gemini Notebook, você liga de novo.")
+        self.assertEqual(self.pg.inner_text("#exportar .lead"), "Leva as configurações, as conversas e as suas chaves (WhatsApp, Gemini, Claude e YouTube): guarde como uma senha. O Gemini Notebook e a Conta do Google, você liga de novo.")
 
     def test_o_limpar_no_fim_das_mensagens(self):
         """1.158.0: no cabeçalho, o Limpar deixava o título em duas linhas no celular; agora vem depois da última mensagem."""

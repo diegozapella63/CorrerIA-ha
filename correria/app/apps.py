@@ -58,7 +58,8 @@ PALAVRAS = {
             "camera* aspirador* televisao tv som volume musica cena* abre abrir fecha fechar aquecedor* ventilador* bateria* garagem",
     "youtube": "youtube video videos tocar toca clipe clipes",
     # 1.126.0: as de mudar o próprio CorrerIA (o quadro, as rondas, as opções, a Memória da IA, o backup, o notebook)
-    "correria": "quadro* ronda* opcao opcoes configur* esquec* backup* notebook* etapa* resumo_do_dia aviso avisos recolher",
+    "correria": "quadro* ronda* opcao opcoes configur* esquec* backup* notebook* etapa* resumo_do_dia aviso avisos recolher planilha* documento* "
+                "google drive",
 }
 # 1.126.0: o jeito de perguntar que diz o app sem uma palavra dele («onde está a furadeira?», «tenho leite em casa?»)
 FRASES = {
@@ -405,12 +406,13 @@ class Apps:
         self._ferr[app["app"]] = (time.time(), app["chave"], v)
         return v
 
-    def usar(self, app, nome, argumentos, pessoa, cliente, timeout=60, anexo=None, anexos=None):
+    def usar(self, app, nome, argumentos, pessoa, cliente, timeout=60, anexo=None, anexos=None, maximo=MAX_TEXTO):
         """Chama uma ferramenta do app; devolve o texto do resultado (ErroFerramenta: argumento inválido). anexo
         (1.17.0): {tipo, nome, b64}, a foto que a pessoa mandou, para uma ferramenta que recebe arquivo. anexos (1.99.0):
-        todas as fotos da mensagem (até 6, a última também é o anexo), para quem guarda mais de uma."""
+        todas as fotos da mensagem (até 6, a última também é o anexo), para quem guarda mais de uma. maximo (1.169.0): até quantas
+        letras da resposta; None, inteira (as listas que viram planilha)."""
         r = self._pedir(app, app["ferramentas"], {"nome": nome, "argumentos": argumentos if isinstance(argumentos, dict) else {},
                                                   "pessoa": pessoa or {}, "cliente": cliente, **({"anexo": anexo} if anexo else {}),
                                                   **({"anexos": anexos} if anexos and len(anexos) > 1 else {})},
                         timeout=max(timeout, 150) if anexos and len(anexos) > 1 else timeout, ferramenta=True)  # 1.101.0: o app lê cada foto
-        return str(r.get("texto") if r.get("texto") is not None else json.dumps(r, ensure_ascii=False))[:MAX_TEXTO]
+        return str(r.get("texto") if r.get("texto") is not None else json.dumps(r, ensure_ascii=False))[:maximo]
